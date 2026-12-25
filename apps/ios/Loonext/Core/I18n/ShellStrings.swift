@@ -346,18 +346,6 @@ enum ShellStrings {
                 "We can notify you about new texts, missed calls and tasks assigned "
                 + "to you. You can change this in Settings.",
 
-            // ── Settings › Profile: the language THIS person reads (#228) ─────
-            "shell.languageTitle": "Your language",
-            "shell.languageDescription":
-                "The language this app is drawn in for you. Everyone on the crew "
-                + "picks their own, so changing it here changes nothing for anybody else.",
-            "shell.languageSameAsPhone": "Same as my phone",
-            "shell.languageFollowingDevice": "Right now that is {language}.",
-            "shell.languageNotCustomers":
-                "This is not the language your customers are texted in. That one "
-                + "belongs to the workspace, under Workspace.",
-            "shell.languageSaved": "Language updated.",
-
             /*
              * ── When calling itself refuses (#136…) ──────────────────────────
              *
@@ -805,18 +793,6 @@ enum ShellStrings {
                 "Nous pouvons vous aviser des nouveaux textos, des appels manqués et "
                 + "des tâches qui vous sont assignées. Vous pouvez changer cela dans "
                 + "les paramètres.",
-
-            "shell.languageTitle": "Votre langue",
-            "shell.languageDescription":
-                "La langue dans laquelle cette application vous est présentée. Chaque "
-                + "membre de l'équipe choisit la sienne, alors la changer ici ne change "
-                + "rien pour les autres.",
-            "shell.languageSameAsPhone": "Comme mon téléphone",
-            "shell.languageFollowingDevice": "En ce moment, c'est {language}.",
-            "shell.languageNotCustomers":
-                "Ce n'est pas la langue des textos envoyés à vos clients. Celle-là "
-                + "appartient à l'espace de travail, sous Espace de travail.",
-            "shell.languageSaved": "Langue mise à jour.",
 
             // ── When calling itself refuses ───────────────────────────────────
             "shell.ringing": "Sonnerie…",

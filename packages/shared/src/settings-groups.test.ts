@@ -7,8 +7,8 @@ import type { SettingsSectionId } from './settings-visibility';
 /** Every id the visibility rule knows; the capability table is keyed on all of them. */
 const ALL_SECTIONS: SettingsSectionId[] = [
   "workspace", "team", "numbers", "hours", "calling", "templates", "ai", "usage",
-  "billing", "payments", "history", "notifications", "profile", "account",
-  "devices", "help", "whatsNew", "webhooks", "apiKeys", "blockedNumbers",
+  "billing", "payments", "history", "notifications", "account", "devices",
+  "help", "whatsNew", "webhooks", "apiKeys", "blockedNumbers",
 ];
 
 describe("#727 settings groups", () => {
@@ -27,7 +27,7 @@ describe("#727 settings groups", () => {
 
   it("SG-3: sorting keeps sections that share an id in their given order", () => {
     const rows = [
-      { id: "profile" as const, slug: "profile" },
+      { id: "account" as const, slug: "account" },
       { id: "hours" as const, slug: "business-hours" },
       { id: "workspace" as const, slug: "workspace" },
       { id: "hours" as const, slug: "automatic-texts" },
@@ -36,7 +36,7 @@ describe("#727 settings groups", () => {
       "workspace",
       "business-hours",
       "automatic-texts",
-      "profile",
+      "account",
     ]);
   });
 });

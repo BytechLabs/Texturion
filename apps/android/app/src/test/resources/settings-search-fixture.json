@@ -14,7 +14,6 @@
    "payments",
    "history",
    "notifications",
-   "profile",
    "account",
    "devices",
    "help",
@@ -26,7 +25,6 @@
   "member": [
    "team",
    "notifications",
-   "profile",
    "account",
    "devices",
    "help",
@@ -1527,29 +1525,53 @@
    ]
   },
   {
-   "id": "profile:display-name",
-   "section": "profile",
+   "id": "account:display-name",
+   "section": "account",
    "anchor": "display-name",
    "page": null,
    "en": [
-    "Display name",
+    "Name",
+    "profile",
     "my name",
-    "name",
+    "display name",
     "avatar",
     "photo",
     "picture"
    ],
    "fr": [
-    "Nom affiché",
+    "Nom",
+    "profil",
     "mon nom",
-    "nom",
+    "nom affiché",
     "avatar",
     "photo"
    ]
   },
   {
-   "id": "profile:theme",
-   "section": "profile",
+   "id": "account:your-language",
+   "section": "account",
+   "anchor": "your-language",
+   "page": null,
+   "en": [
+    "Your language",
+    "app language",
+    "french",
+    "english",
+    "français",
+    "translate"
+   ],
+   "fr": [
+    "Votre langue",
+    "langue de l'application",
+    "anglais",
+    "français",
+    "english",
+    "traduire"
+   ]
+  },
+  {
+   "id": "account:theme",
+   "section": "account",
    "anchor": "theme",
    "page": null,
    "en": [
@@ -1570,8 +1592,8 @@
    ]
   },
   {
-   "id": "profile:shortcuts",
-   "section": "profile",
+   "id": "account:shortcuts",
+   "section": "account",
    "anchor": "shortcuts",
    "page": null,
    "en": [
@@ -1586,56 +1608,6 @@
     "touches",
     "palette de commandes",
     "raccourci"
-   ]
-  },
-  {
-   "id": "profile:sign-out",
-   "section": "profile",
-   "anchor": "sign-out",
-   "page": null,
-   "en": [
-    "Sign out",
-    "log out",
-    "logout",
-    "leave"
-   ],
-   "fr": [
-    "Se déconnecter",
-    "déconnexion",
-    "quitter"
-   ]
-  },
-  {
-   "id": "profile:calendar",
-   "section": "profile",
-   "anchor": "calendar",
-   "page": null,
-   "en": [
-    "Calendar",
-    "two-way calendar sync",
-    "google calendar",
-    "outlook",
-    "calendar connection",
-    "time zone",
-    "sync tasks",
-    "calendar feed",
-    "ics",
-    "subscribe calendar",
-    "apple calendar",
-    "read only calendar"
-   ],
-   "fr": [
-    "Calendrier",
-    "synchronisation bidirectionnelle du calendrier",
-    "google agenda",
-    "outlook",
-    "connexion au calendrier",
-    "fuseau horaire",
-    "agenda",
-    "flux de calendrier",
-    "ics",
-    "s'abonner au calendrier",
-    "calendrier en lecture seule"
    ]
   },
   {
@@ -1701,7 +1673,8 @@
     "passkey"
    ],
    "fr": [
-    "Authentification à deux facteurs",
+    "Double authentification",
+    "authentification à deux facteurs",
     "2fa",
     "mfa",
     "sécurité",
@@ -1710,18 +1683,66 @@
    ]
   },
   {
+   "id": "account:calendar",
+   "section": "account",
+   "anchor": "calendar",
+   "page": null,
+   "en": [
+    "Calendar",
+    "two-way calendar sync",
+    "google calendar",
+    "outlook",
+    "calendar connection",
+    "sync tasks",
+    "calendar feed",
+    "ics",
+    "subscribe calendar",
+    "apple calendar",
+    "calendar link"
+   ],
+   "fr": [
+    "Calendrier",
+    "synchronisation bidirectionnelle du calendrier",
+    "google agenda",
+    "outlook",
+    "connexion au calendrier",
+    "agenda",
+    "flux de calendrier",
+    "ics",
+    "s'abonner au calendrier",
+    "lien de calendrier"
+   ]
+  },
+  {
+   "id": "account:sign-out",
+   "section": "account",
+   "anchor": "sign-out",
+   "page": null,
+   "en": [
+    "Sign out",
+    "log out",
+    "logout",
+    "leave"
+   ],
+   "fr": [
+    "Se déconnecter",
+    "déconnexion",
+    "quitter"
+   ]
+  },
+  {
    "id": "account:leave-workspace",
    "section": "account",
    "anchor": "leave-workspace",
    "page": null,
    "en": [
-    "Leave this workspace",
+    "Leave workspace",
     "quit",
     "exit",
     "leave"
    ],
    "fr": [
-    "Quitter cet espace",
+    "Quitter l'espace de travail",
     "partir",
     "quitter"
    ]
@@ -1732,14 +1753,14 @@
    "anchor": "delete-account",
    "page": null,
    "en": [
-    "Delete your account",
+    "Delete account",
     "remove account",
     "close account",
     "erase me",
     "privacy"
    ],
    "fr": [
-    "Supprimer votre compte",
+    "Supprimer le compte",
     "effacer mon compte",
     "fermer le compte",
     "confidentialité"
@@ -1948,8 +1969,7 @@
     "numbers:numbers-list",
     "hours:business-hours",
     "hours:closed-dates",
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -1961,8 +1981,7 @@
     "numbers:numbers-list",
     "hours:business-hours",
     "hours:closed-dates",
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2006,9 +2025,9 @@
    "ids": [
     "history:audit-log",
     "workspace:workspace-name",
-    "profile:sign-out",
     "account:change-email",
     "account:change-password",
+    "account:sign-out",
     "devices:my-devices"
    ]
   },
@@ -2083,7 +2102,7 @@
     "workspace:night-texting",
     "calling:after-hours-calls",
     "notifications:quiet-hours-row",
-    "profile:theme"
+    "account:theme"
    ]
   },
   {
@@ -2091,7 +2110,8 @@
    "locale": "en",
    "visible": "all",
    "ids": [
-    "workspace:language"
+    "workspace:language",
+    "account:your-language"
    ]
   },
   {
@@ -2126,8 +2146,7 @@
     "hours:business-hours",
     "hours:closed-dates",
     "payments:payments-setup",
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2139,8 +2158,7 @@
     "numbers:numbers-list",
     "hours:business-hours",
     "hours:closed-dates",
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2164,8 +2182,7 @@
     "numbers:numbers-list",
     "hours:business-hours",
     "hours:closed-dates",
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2177,8 +2194,7 @@
     "numbers:numbers-list",
     "hours:business-hours",
     "hours:closed-dates",
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2204,8 +2220,8 @@
     "account:leave-workspace",
     "calling:after-hours-calls",
     "notifications:quiet-hours-row",
-    "profile:theme",
-    "profile:sign-out"
+    "account:theme",
+    "account:sign-out"
    ]
   },
   {
@@ -2215,6 +2231,7 @@
    "ids": [
     "workspace:language",
     "ai:ai-catchup",
+    "account:your-language",
     "usage:usage-counting"
    ]
   },
@@ -2233,7 +2250,8 @@
    "locale": "fr",
    "visible": "all",
    "ids": [
-    "workspace:language"
+    "workspace:language",
+    "account:your-language"
    ]
   },
   {
@@ -2241,7 +2259,8 @@
    "locale": "fr",
    "visible": "all",
    "ids": [
-    "workspace:language"
+    "workspace:language",
+    "account:your-language"
    ]
   },
   {
@@ -2265,8 +2284,7 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2274,8 +2292,7 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2306,9 +2323,9 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "profile:sign-out",
     "account:change-email",
     "account:change-password",
+    "account:sign-out",
     "devices:my-devices"
    ]
   },
@@ -2363,14 +2380,16 @@
    "visible": "member",
    "ids": [
     "notifications:quiet-hours-row",
-    "profile:theme"
+    "account:theme"
    ]
   },
   {
    "query": "language",
    "locale": "en",
    "visible": "member",
-   "ids": []
+   "ids": [
+    "account:your-language"
+   ]
   },
   {
    "query": "pass",
@@ -2392,8 +2411,7 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2401,8 +2419,7 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2422,8 +2439,7 @@
    "locale": "fr",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2431,8 +2447,7 @@
    "locale": "fr",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2450,15 +2465,17 @@
    "ids": [
     "account:leave-workspace",
     "notifications:quiet-hours-row",
-    "profile:theme",
-    "profile:sign-out"
+    "account:theme",
+    "account:sign-out"
    ]
   },
   {
    "query": "langue",
    "locale": "fr",
    "visible": "member",
-   "ids": []
+   "ids": [
+    "account:your-language"
+   ]
   },
   {
    "query": "facturation",
@@ -2470,13 +2487,17 @@
    "query": "français",
    "locale": "fr",
    "visible": "member",
-   "ids": []
+   "ids": [
+    "account:your-language"
+   ]
   },
   {
    "query": "francais",
    "locale": "fr",
    "visible": "member",
-   "ids": []
+   "ids": [
+    "account:your-language"
+   ]
   },
   {
    "query": "ete",

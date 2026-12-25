@@ -552,7 +552,7 @@ struct ShellView: View {
                 Text(AppStrings.translate(appLocale, "shell.mfaSetupDeadline", ["when": deadline]))
                     .font(.golos(13))
                 Button(AppStrings.translate(appLocale, "shell.mfaSetupAction")) {
-                    pendingSettingsSection = .profile
+                    pendingSettingsSection = .account
                     activeSheet = .settings
                 }
                 .buttonStyle(.secondary)
