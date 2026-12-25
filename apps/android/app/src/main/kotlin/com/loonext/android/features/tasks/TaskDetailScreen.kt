@@ -578,8 +578,8 @@ private fun TaskDetailMenu(
     val haptics = rememberHaptics()
     val clipboard = LocalClipboardManager.current
     var open by remember { mutableStateOf(false) }
-    val hasDue = task.due_at != null || task.due_on != null
-    val canConfirm = !noAccess && (task.confirmed_at != null || (!task.done && hasDue))
+    val hasDate = task.scheduled_at != null || task.due_at != null || task.due_on != null
+    val canConfirm = !noAccess && (task.confirmed_at != null || (!task.done && hasDate))
     val actions = taskActions(
         TaskActionsInput(
             done = task.done,
@@ -676,6 +676,12 @@ private fun TaskDetailFields(
     val now = ZonedDateTime.now()
     val due = taskDue(task, now.zone)
     val bookedAt = parseInstant(task.scheduled_at)
+    val isVisitOver = bookedAt != null && !task.done && bookedAt.atZone(now.zone).toLocalDate() < now.toLocalDate()
+    val bookAgain: @Composable () -> Unit = {
+        SecondaryButton(onClick = { onPlan(PlannerStart(bookTask = task.id)) }, compact = true) {
+            Text(t("contactsTasks.bookAgain"))
+        }
+    }
     val fromSource = task.message_id != null || task.source_call != null || task.source != null
     val marks: (@Composable () -> Unit)? = if (task.calendar_hold || task.confirmed_at != null) {
         {
@@ -723,7 +729,7 @@ private fun TaskDetailFields(
             null
         } else {
             {
-                FieldRow(Icons.Outlined.EditCalendar, action = marks.takeIf { bookedAt != null }) {
+                FieldRow(Icons.Outlined.EditCalendar, action = if (isVisitOver) bookAgain else marks.takeIf { bookedAt != null }) {
                     FieldButton(
                         text = if (bookedAt == null) {
                             t("contactsTasks.bookTime")

@@ -113,7 +113,8 @@ struct Planner: View {
                 BookingSheet(
                     week: week,
                     start: start,
-                    onBook: { choice in await book(choice, editing: start.booking) },
+                    loadWeek: loadWeek,
+                    onBook: { choice, days in await book(choice, in: days, editing: start.booking) },
                     onRemove: remove,
                     onOpenTask: openTask
                 )
@@ -370,15 +371,17 @@ struct Planner: View {
 
     // MARK: - Loading and saving
 
+    private func loadWeek(_ day: String) async throws -> PlannerWeek {
+        try await graph.api.get(
+            "/v1/planner", query: PlannerWeek.query(day: day, task: initialTask), companyId: companyId
+        )
+    }
+
     private func load() async {
         let asked = monday
         failure = nil
         do {
-            let fresh: PlannerWeek = try await graph.api.get(
-                "/v1/planner",
-                query: PlannerWeek.query(day: asked, task: initialTask),
-                companyId: companyId
-            )
+            let fresh = try await loadWeek(asked)
             guard !Task.isCancelled, !saving.contains(asked) else { return }
             week = fresh
             offerInitialTask()
@@ -394,9 +397,10 @@ struct Planner: View {
         if let initialTask, canBook { form = BookingStart(taskId: initialTask) }
     }
 
-    private func book(_ choice: BookingChoice, editing: PlannerBooking?) async -> String? {
+    /// `days` has every day looked at in the sheet.
+    private func book(_ choice: BookingChoice, in days: PlannerWeek, editing: PlannerBooking?) async -> String? {
         var choice = choice
-        if week?.task(choice.taskId) == nil {
+        if days.task(choice.taskId) == nil {
             do {
                 choice.taskId = try await TaskMutations(api: graph.api).create(
                     companyId: companyId,
@@ -408,7 +412,7 @@ struct Planner: View {
         }
         guard let week else { return nil }
         form = nil
-        save(week.change(for: choice, editing: editing), in: week.days[0], message: bookedMessage(choice, in: week))
+        save(days.change(for: choice, editing: editing.map(days.visit) ?? []), in: week.days[0], message: bookedMessage(choice, in: week))
         return nil
     }
 
@@ -445,7 +449,7 @@ struct Planner: View {
                 show(saved.week)
                 correction = saved.correction
                 if let message {
-                    let warning = saved.week.warning(in: change)?.text(locale: appLocale).map { "\($0)." }
+                    let warning = saved.warning?.text(locale: appLocale).map { "\($0)." }
                     let news = [message, warning, saved.text?.news(locale: appLocale)]
                     let undoable = Toast.undoable(
                         id: nextNotice(),

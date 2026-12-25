@@ -2,10 +2,12 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { Bell, CalendarClock, Loader2, MoreHorizontal } from "lucide-react";
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { TaskAttachments } from "@/components/attachments/task-attachments";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LoadError } from "@/components/ui/load-error";
 import { RecordHeader } from "@/components/ui/record-header";
@@ -58,7 +60,7 @@ import { draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planni
 import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
-import { formatWhen, taskGroup, taskWhen } from "./task-when";
+import { formatWhen, hasVisitAhead, taskGroup, taskWhen } from "./task-when";
 import { useSetTaskReminders, useTaskDone, useTaskFollow } from "./use-task-mutations";
 
 const TITLE_MAX_LENGTH = 500;
@@ -251,6 +253,8 @@ function TaskDetailLoaded({
 
   const due = taskDue(task);
   const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, new Date()) : null;
+  /** It was visited, and is still not done. */
+  const isVisitOver = booked !== null && !task.done && !hasVisitAhead(task, new Date());
   const marks = (
     <span className="flex items-center gap-1.5">
       <TaskCalendarHold task={task} />
@@ -366,7 +370,14 @@ function TaskDetailLoaded({
           <TaskFields
             key={undone}
             booking={!noAccess && (booked !== null || !task.done) && (
-              <FieldRow icon={CalendarClock} action={booked && marks}>
+              <FieldRow
+                icon={CalendarClock}
+                action={isVisitOver ? (
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/tasks/planner?book=${task.id}`}>{t("tasks.bookAgain")}</Link>
+                  </Button>
+                ) : booked && marks}
+              >
                 <FieldLink empty={!booked} href={booked ? `/tasks/planner?day=${booked.day}` : `/tasks/planner?book=${task.id}`}>
                   {booked ? t("tasks.bookedWhen", { when: formatWhen(booked, new Date(), t) }) : t("tasks.bookTime")}
                 </FieldLink>
