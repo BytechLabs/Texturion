@@ -124,6 +124,12 @@ struct Quote: Codable, Sendable, Identifiable {
     var created_at: String?
     /// #722: What this member may do to the quote now (send). Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil
+    /// D221: when the customer was last texted a reminder.
+    var reminded_at: String? = nil
+    /// Who it is for.
+    var contact: QuoteContact? = nil
+    /// The task an accepted quote became.
+    var task: QuoteTask? = nil
 
     func shownStatus(now: Date = Date()) -> String {
         Quotes.effectiveStatus(status: status, expiresAt: expires_at, now: now)
@@ -139,6 +145,17 @@ struct Quote: Codable, Sendable, Identifiable {
     func amountLabel(locale: String?) -> String {
         formatMoneyIn(amount_cents, billingCurrency, audience: billingCurrency, locale: locale)
     }
+}
+
+struct QuoteContact: Codable, Sendable {
+    var name: String? = nil
+    var phone_e164: String? = nil
+}
+
+/// `booked` once the work has a day, or is done.
+struct QuoteTask: Codable, Sendable {
+    let id: String
+    @Default<DefaultFalse> var booked: Bool
 }
 
 struct QuotePage: Codable, Sendable {
@@ -189,21 +206,26 @@ struct QuotesApi: Sendable {
         conversationId: String,
         amountCents: Int,
         description: String,
-        expiresAt: String
+        expiresAt: String,
+        /// The quote this one stands in for, withdrawn once this one is sent.
+        replaces: String? = nil
     ) async throws -> Quote {
-        try await api.post(
-            "/v1/quotes",
-            body: JSONValue.object([
-                "conversation_id": .string(conversationId),
-                // Cents, as an integer, named so. A float amount in dollars is
-                // how a money feature ships a rounding bug that only shows up
-                // on some amounts.
-                "amount_cents": .number(Double(amountCents)),
-                "description": .string(description),
-                "expires_at": .string(expiresAt),
-            ]),
-            companyId: companyId
-        )
+        var body: [String: JSONValue] = [
+            "conversation_id": .string(conversationId),
+            // Cents, as an integer, named so. A float amount in dollars is
+            // how a money feature ships a rounding bug that only shows up
+            // on some amounts.
+            "amount_cents": .number(Double(amountCents)),
+            "description": .string(description),
+            "expires_at": .string(expiresAt),
+        ]
+        if let replaces { body["replaces_quote_id"] = .string(replaces) }
+        return try await api.post("/v1/quotes", body: JSONValue.object(body), companyId: companyId)
+    }
+
+    /// D221: text the customer again about a quote they have not answered.
+    func remind(companyId: String, quoteId: String) async throws {
+        let _: Quote = try await api.post("/v1/quotes/\(quoteId)/remind", companyId: companyId)
     }
 
     /// POST /v1/quotes/:id/send — mint the tokens and text the customer.

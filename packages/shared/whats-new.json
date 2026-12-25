@@ -28,11 +28,11 @@
       "href": "/tasks/planner",
       "en": {
         "title": "A simpler Planner",
-        "body": "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, press the new day and the whole crew moves."
+        "body": "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, move one visit or the whole day."
       },
       "fr": {
         "title": "Un planificateur plus simple",
-        "body": "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, touchez le nouveau jour et toute l’équipe suit."
+        "body": "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, déplacez une visite ou toute la journée."
       }
     },
     {
@@ -67,11 +67,11 @@
       "href": "/settings/numbers",
       "en": {
         "title": "Set up a business from your phone",
-        "body": "The Android and iPhone apps now set up a business from start to finish: its name, a local number or the one you already have, the plan, and registration with US carriers."
+        "body": "Set up a business in the Android and iPhone apps: its name, a number, the plan and US registration. If the carriers ever need something from you, your phone says so and opens the page to fix it."
       },
       "fr": {
         "title": "Configurez une entreprise sur votre téléphone",
-        "body": "Les apps Android et iPhone configurent maintenant une entreprise du début à la fin : son nom, un numéro local ou celui que vous avez déjà, le forfait et l’inscription auprès des opérateurs américains."
+        "body": "Configurez une entreprise dans les apps Android et iPhone : nom, numéro, forfait et inscription américaine. Si les opérateurs ont besoin de vous, votre téléphone vous le dit et ouvre la bonne page."
       }
     },
     {
@@ -80,11 +80,11 @@
       "href": "/inbox",
       "en": {
         "title": "Do more from your phone",
-        "body": "Pick several contacts or conversations, then tag or delete them together. Add files to a note you saved, unblock a number in Settings, and fix a paused text right where you write it."
+        "body": "Remind a customer about a quote, change it, and book the work once they say yes. Tag or delete several contacts together, add files to a saved note, and fix a paused text where you write it."
       },
       "fr": {
         "title": "Faites-en plus sur votre téléphone",
-        "body": "Choisissez plusieurs clients ou conversations, puis étiquetez-les ou supprimez-les ensemble. Ajoutez des fichiers à une note, débloquez un numéro et réglez un texto bloqué sur place."
+        "body": "Relancez un client pour un devis, modifiez-le et planifiez le travail dès qu’il accepte. Étiquetez ou supprimez plusieurs clients ensemble, et ajoutez des fichiers à une note."
       }
     },
     {

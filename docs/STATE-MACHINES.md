@@ -229,7 +229,8 @@ Each entry lists the transitions the definition allows, the guards that exist to
 
 ### quote
 
-- **States:** `draft`, `sent`, `viewed`, `accepted`, `declined`, `expired`. The vocabulary and `canTransitionQuote` are in `packages/shared/src/quotes.ts`; the definition is asserted equal edge by edge.
+- **States:** `draft`, `sent`, `viewed`, `accepted`, `declined`, `withdrawn`, `expired`. The vocabulary and `canTransitionQuote` are in `packages/shared/src/quotes.ts`; the definition is asserted equal edge by edge.
+- **Following up (D221):** `remind` texts an open quote again and `revise` starts another one with `quotes.replaces_quote_id`. Neither moves this quote; the trigger `withdraw_replaced_quote` withdraws the old one when the new one is sent.
 - **Writers:** `apps/api/src/routes/quotes.ts` (send, after the text goes), `apps/api/src/routes/quotes-public.ts:161` (viewed), `274` (accepted, guarded in the WHERE clause by `.in("status", ["sent","viewed"])`).
 - **Fixed (phase 2):** a send claims the draft with a lease (`quotes.sending_at`, `supabase/migrations/20261111250000_quotes_claim_a_send_with_a_lease.sql`) and writes `sent` only after the text has gone, so nothing returns to draft. A failed send releases the lease; a lease older than two minutes can be taken over.
 - **Gaps:** nothing writes `declined` or `expired` (expiry is folded in on read by `effectiveQuoteStatus`). Clients render `effective_status`, not `status`.

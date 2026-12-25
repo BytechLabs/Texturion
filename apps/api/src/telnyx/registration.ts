@@ -21,6 +21,7 @@ import { owesUsRegistration } from "../billing/registration-draft";
 import { getDb } from "../db";
 import { sendEmail } from "../email/resend";
 import { captureException, opsNotice } from "../observability/capture";
+import { pushNumberNotice } from "../notifications/number-notice";
 import { pushRegistrationApproved } from "../notifications/registration-approved";
 import type { Env } from "../env";
 
@@ -615,6 +616,7 @@ async function applyTransition(
         env,
       ),
     );
+    await pushNumberNotice(env, db, { companyId: company.id, kind: "registrationSuspended" });
     await sendSuspensionNotice(env, company, row);
   }
   if (row.kind === "campaign" && reinstated) {
@@ -641,6 +643,10 @@ async function applyTransition(
         ? registrationReinstatedWhilePausedCopy(company.name, env)
         : registrationReinstatedCopy(company.name, env),
     );
+    await pushNumberNotice(env, db, {
+      companyId: company.id,
+      kind: reinstatedPaused ? "registrationReinstatedPaused" : "registrationReinstated",
+    });
   }
   if (mapped.next === "rejected") {
     // R4: rejection email with the fix-and-resubmit link.
@@ -654,6 +660,7 @@ async function applyTransition(
         env,
       ),
     );
+    await pushNumberNotice(env, db, { companyId: company.id, kind: "registrationRejected" });
   }
   return updated;
 }
@@ -1687,6 +1694,7 @@ export async function handle10dlcEvent(
         row.company_id,
         portAssignmentBlockedCopy(phoneNumber, env),
       );
+      await pushNumberNotice(env, db, { companyId: row.company_id, kind: "transferCampaign", number: phoneNumber });
     }
   }
 
@@ -1883,6 +1891,7 @@ export async function nudgeSoleProprietorOtp(
       company.id,
       otpNudgeCopy(company.name, env),
     );
+    await pushNumberNotice(env, db, { companyId: company.id, kind: "registrationCode" });
     nudged += 1;
   }
   return nudged;

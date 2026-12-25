@@ -78,6 +78,11 @@ fun ThreadPayments(
      */
     onSent: () -> Unit,
     modifier: Modifier = Modifier,
+    /** An accepted quote being asked for. See [AskForPayment]. */
+    prefill: PaymentPrefill? = null,
+    onPrefillUsed: () -> Unit = {},
+    /** Whether the workspace can take money, so a quote offers to only then. */
+    onCanCharge: (Boolean) -> Unit = {},
 ) {
     val repo = remember(graph) { PaymentsRepository(graph.api) }
     val coroutines = rememberCoroutineScope()
@@ -131,6 +136,8 @@ fun ThreadPayments(
         enabled = canAct,
     ) { repo.account(companyId) }
     val account = (accountState as? LoadState.Ready)?.value
+    val canCharge = canAct && account?.canCharge == true
+    LaunchedEffect(canCharge) { onCanCharge(canCharge) }
 
     val requestsState = rememberCacheFirst(
         cache = graph.storeCache,
@@ -189,6 +196,8 @@ fun ThreadPayments(
                 account = account,
                 businessName = businessName,
                 messageLocale = messageLocale,
+                prefill = prefill,
+                onPrefillUsed = onPrefillUsed,
                 onAsk = { ask ->
                     try {
                         repo.createRequest(

@@ -169,6 +169,7 @@ struct ShellView: View {
                             VStack(spacing: 0) {
                                 twoFactorDeadlineBanner
                                 registrationSetupBanner
+                                numberNeedsYouBanner
                             }
                         }
                         .navigationBarBackButtonHidden(true)
@@ -345,7 +346,7 @@ struct ShellView: View {
                 }
                 let myRead = event.event.hasPrefix("read.") &&
                     event.payload["user_id"]?.stringValue == hydratedMe.user_id
-                if myRead || ["message.", "conversation.", "task.", "call."].contains(where: {
+                if myRead || ["message.", "conversation.", "task.", "call.", "registration.", "port."].contains(where: {
                     event.event.hasPrefix($0)
                 }) {
                     countsKey &+= 1
@@ -520,6 +521,21 @@ struct ShellView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .background(BrandColor.canvas)
+        }
+    }
+
+    @ViewBuilder
+    private var numberNeedsYouBanner: some View {
+        if let need = hydratedMe.company?.needs_you,
+           hydratedMe.company?.registration.completion_step == nil {
+            NumberNeedsYouBanner(need: need) {
+                if need.kind.hasPrefix("registration_") {
+                    path.append(.registration)
+                } else {
+                    pendingSettingsSection = .numbers
+                    activeSheet = .settings
+                }
+            }
         }
     }
 

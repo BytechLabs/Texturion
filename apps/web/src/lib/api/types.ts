@@ -190,7 +190,12 @@ export type ConversationEventType =
   | "payment_paid"
   | "payment_cancelled"
   | "payment_refunded"
-  | "payment_disputed";
+  | "payment_disputed"
+  | "quote_sent"
+  | "quote_accepted"
+  | "quote_declined"
+  | "quote_withdrawn"
+  | "quote_acceptance_reverted";
 
 /** SPEC §7 list envelope — cursor-based only, opaque cursor. */
 export interface Page<T> {
@@ -619,6 +624,21 @@ export interface CompanyView {
     campaign: RegistrationSummary | null;
     completion_step?: "texting" | "business" | null;
   };
+  /** What their texting waits on, for somebody who can do it. Absent from an older API. */
+  needs_you?: NeedsYou | null;
+}
+
+export interface NeedsYou {
+  kind:
+    | "registration_rejected"
+    | "registration_suspended"
+    | "registration_code"
+    | "transfer_rejected"
+    | "transfer_documents"
+    | "transfer_campaign"
+    | "texting_failed";
+  /** The number it is about, or null when it is about all of them. */
+  number: string | null;
 }
 
 /** A weekday open/close window in 24h "HH:MM" company-local time. */

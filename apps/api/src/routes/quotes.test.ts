@@ -80,9 +80,50 @@ describe("GET /v1/quotes", () => {
       });
       const body = await res.json<{ data: { allowed_actions: string[] }[] }>();
       expect(body.data[0].allowed_actions, role).toEqual(draftActions);
-      expect(body.data[1].allowed_actions, `${role}, sent`).toEqual(role === "member" ? ["withdraw", "decline"] : []);
+      expect(body.data[1].allowed_actions, `${role}, sent`).toEqual(role === "member" ? ["remind", "revise", "withdraw", "decline"] : []);
       vi.unstubAllGlobals();
     }
+  });
+
+  it("offers a reminder only once the customer has had time to answer", async () => {
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [
+      row({ id: "just-sent", sent_at: hoursAgo(1) }),
+      row({ id: "waiting", sent_at: hoursAgo(30) }),
+      row({ id: "just-reminded", sent_at: hoursAgo(90), reminded_at: hoursAgo(2) }),
+      row({ id: "lapsed", sent_at: hoursAgo(90), expires_at: inDays(-1) }),
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
+    const { data } = await res.json<{ data: { id: string; allowed_actions: string[] }[] }>();
+    expect(data.filter((quote) => quote.allowed_actions.includes("remind")).map((quote) => quote.id)).toEqual(["waiting"]);
+    expect(data.find((quote) => quote.id === "lapsed")?.allowed_actions).toEqual(["revise"]);
+  });
+
+  it("leaves out a quote another one replaced, and says which work still needs a day", async () => {
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [
+      row({ id: "draft-again", status: "draft", replaces_quote_id: "still-open" }),
+      row({ id: "still-open" }),
+      row({ id: "newer", status: "accepted", sent_at: inDays(-1), replaces_quote_id: "older", message_id: "m-1" }),
+      row({ id: "older", status: "withdrawn", sent_at: inDays(-2) }),
+      row({ id: "booked", status: "accepted", sent_at: inDays(-3), message_id: "m-2" }),
+    ]);
+    sb.on("GET", "/rest/v1/tasks", () => [
+      { id: "t-1", message_id: "m-1", due_on: null, done_at: null, task_schedule_blocks: [] },
+      { id: "t-2", message_id: "m-2", due_on: null, done_at: null, task_schedule_blocks: [{ id: "b-1" }] },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
+    const { data } = await res.json<{ data: { id: string; task: unknown }[] }>();
+    expect(data.map((quote) => [quote.id, quote.task])).toEqual([
+      ["draft-again", null],
+      ["still-open", null],
+      ["newer", { id: "t-1", booked: false }],
+      ["booked", { id: "t-2", booked: true }],
+    ]);
+    expect(sb.find("GET", "/rest/v1/tasks")[0].url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
   });
 
   it("carries the effective status beside the stored one", async () => {
@@ -337,6 +378,25 @@ describe("POST /v1/quotes", () => {
     const [written] = sb.find("POST", "/rest/v1/quotes");
     expect((written.body as { status: string }).status).toBe("draft");
     expect((written.body as { company_id: string }).company_id).toBe(COMPANY_ID);
+  });
+
+  it("writes another version of a quote on the same conversation, unless that one was accepted", async () => {
+    for (const [status, expected] of [["sent", 201], ["accepted", 409], [null, 404]] as const) {
+      const sb = stubWithRole("member");
+      stubCreate(sb);
+      sb.on("GET", "/rest/v1/quotes", () => (status ? [{ status }] : []));
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", {
+        companyId: COMPANY_ID, method: "POST", body: { ...body(), replaces_quote_id: QUOTE_ID },
+      });
+      expect(res.status, String(status)).toBe(expected);
+      const [lookup] = sb.find("GET", "/rest/v1/quotes");
+      expect(lookup.url.searchParams.get("conversation_id")).toBe(`eq.${CONVERSATION_ID}`);
+      const written = sb.find("POST", "/rest/v1/quotes");
+      expect(written.map((call) => (call.body as { replaces_quote_id: string }).replaces_quote_id))
+        .toEqual(expected === 201 ? [QUOTE_ID] : []);
+      vi.unstubAllGlobals();
+    }
   });
 
   it("refuses a conversation belonging to another workspace", async () => {

@@ -19,10 +19,6 @@ struct BookingSheet: View {
     @State private var adding: Bool
     private let hadCrew: Bool
     @State private var more: [PlannerWeek] = []
-    /// The first of the days shown.
-    @State private var shownFrom: String
-    @State private var daysFailure: String?
-    @State private var attempt = 0
     /// Nil until someone sets a time, so the usual times follow the day and the person.
     @State private var typedTimes: BookingTimes?
     /// Nil until someone turns it on or off.
@@ -55,7 +51,6 @@ struct BookingSheet: View {
         _people = State(initialValue: likely)
         hadCrew = start.booking.map { week.visit(of: $0).count > 1 } ?? false
         _adding = State(initialValue: start.booking == nil)
-        _shownFrom = State(initialValue: week.days[0])
         _dates = State(initialValue: [date])
         _typedTimes = State(initialValue: start.booking.map { BookingTimes(start: $0.start, end: $0.end) })
     }
@@ -107,7 +102,6 @@ struct BookingSheet: View {
                 }
             }
         }
-        .task(id: "\(shownFrom):\(attempt)") { await loadDays() }
         .presentationDetents([.large])
         .interactiveDismissDisabled(saving)
     }
@@ -216,101 +210,20 @@ struct BookingSheet: View {
     // MARK: - Days
 
     private var daysSection: some View {
-        let days = (0 ..< loadedDays).map { PlannerClock.shift(shownFrom, by: $0) }
-        return VStack(alignment: .leading, spacing: 8) {
-            daysBar
-            HStack(spacing: 4) {
-                ForEach(days.prefix(plannerWeekDays), id: \.self) { date in
-                    Text(TimestampFormat.shortWeekday(PlannerClock.day(date), locale: appLocale, timeZone: .gmt))
-                        .font(.golos(11))
-                        .foregroundStyle(BrandColor.muted600)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .accessibilityHidden(true)
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: plannerWeekDays),
-                spacing: 4
-            ) {
-                ForEach(days, id: \.self) { date in dayToggle(date) }
-            }
-            if let daysFailure {
-                LoadError(message: daysFailure, variant: .inline) { attempt += 1 }
-            }
+        VStack(alignment: .leading, spacing: 8) {
+            BookingDays(
+                opened: opened,
+                more: $more,
+                loadWeek: loadWeek,
+                people: people,
+                dates: dates,
+                isOpen: { $0 >= week.today || dates.contains($0) || $0 == start.date }
+            ) { date in dates = adding ? toggled(dates, date) : [date] }
             if !adding {
                 linkButton(text(week.people.count > 1
                         ? "contactsTasks.planAddDayOrPerson" : "contactsTasks.planAddDay")) { adding = true }
             }
         }
-    }
-
-    private var daysBar: some View {
-        HStack(spacing: 0) {
-            FieldLabel(TimestampFormat.dayRange(
-                PlannerClock.day(shownFrom),
-                PlannerClock.day(PlannerClock.shift(shownFrom, by: loadedDays - 1)),
-                locale: appLocale,
-                timeZone: .gmt
-            ))
-            Spacer(minLength: 8)
-            daysButton("chevron.left", "contactsTasks.planEarlier", by: -loadedDays)
-                .disabled(shownFrom <= PlannerClock.monday(of: opened.today))
-            daysButton("chevron.right", "contactsTasks.planLater", by: loadedDays)
-        }
-    }
-
-    private func daysButton(_ icon: String, _ key: String, by days: Int) -> some View {
-        Button { shownFrom = PlannerClock.shift(shownFrom, by: days) } label: {
-            Image(systemName: icon)
-                .font(.scaled(IconSize.standard, weight: .semibold))
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(text(key))
-    }
-
-    private func loadDays() async {
-        daysFailure = nil
-        guard !week.days.contains(shownFrom) else { return }
-        do {
-            let fresh = try await loadWeek(shownFrom)
-            guard !Task.isCancelled else { return }
-            more.append(fresh)
-        } catch {
-            guard !Task.isCancelled else { return }
-            daysFailure = error.userMessage
-        }
-    }
-
-    private func dayToggle(_ date: String) -> some View {
-        let chosen = dates.contains(date)
-        let past = date < week.today && !chosen && date != start.date
-        let counted = people.isEmpty ? week.people.map(\.id) : people
-        let everyoneOff = counted.allSatisfy { week.person($0)?.days[date]?.off ?? false }
-        let ink = everyoneOff ? BrandColor.muted600 : BrandColor.ink
-        return Button { dates = adding ? toggled(dates, date) : [date] } label: {
-            Text(PlannerClock.dayNumber(date))
-                .font(.golos(15, weight: .medium))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .foregroundStyle(chosen ? BrandColor.paper : ink)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(
-                    chosen ? BrandColor.ink : BrandColor.paper,
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                )
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(past)
-        .opacity(past ? 0.35 : 1)
-        .accessibilityLabel(
-            TimestampFormat.weekdayAndDay(PlannerClock.day(date), locale: appLocale, timeZone: .gmt)
-        )
-        .accessibilityAddTraits(chosen ? [.isSelected] : [])
     }
 
     // MARK: - Times

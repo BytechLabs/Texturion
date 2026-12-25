@@ -148,7 +148,8 @@ export function isQuoteOutstanding(
  *     somebody, and pretending otherwise loses the record of what was offered;
  *   * owners and admins can reopen an acceptance while the offer is live;
  *   * `expired` leads nowhere either. Re-offering is a NEW quote at today's
- *     price, which is the honest thing for a trade whose material costs move.
+ *     price, which is the honest thing for a trade whose material costs move
+ *     (`replaces_quote_id` joins the two).
  */
 const ALLOWED_NEXT: Record<QuoteStatus, readonly QuoteStatus[]> = {
   draft: ["sent"],
@@ -178,6 +179,21 @@ export function isQuoteDecidedForWinRate(
   now: Date = new Date(),
 ): boolean {
   return isQuoteDecided(effectiveQuoteStatus(quote, now));
+}
+
+/** A customer hears about one quote at most this often (D221). */
+export const QUOTE_REMINDER_GAP_MS = 20 * 60 * 60 * 1000;
+
+/** Whether enough time has passed since the customer was last texted about it. */
+export function canRemindAboutQuote(
+  quote: QuoteState & { sent_at?: string | null; reminded_at?: string | null },
+  now: Date = new Date(),
+): boolean {
+  if (!isQuoteOutstanding(quote, now)) return false;
+  const last = Math.max(
+    ...[quote.sent_at, quote.reminded_at].map((at) => (at ? Date.parse(at) : 0)),
+  );
+  return now.getTime() - last >= QUOTE_REMINDER_GAP_MS;
 }
 
 /**
@@ -219,7 +235,16 @@ const QUOTE_SMS: Record<Locale, (business: string, amount: string, description: 
     `Consultez le devis et acceptez-le ici :\n${url}`,
 };
 
-export function quoteSms(args: {
+const QUOTE_REMINDER_SMS: typeof QUOTE_SMS = {
+  en: (business, amount, description, url) =>
+    `${business}: your quote of ${amount} for ${description} is still open.\n` +
+    `See it and answer here:\n${url}`,
+  "fr-CA": (business, amount, description, url) =>
+    `${business} : votre devis de ${amount} pour ${description} est toujours valide.\n` +
+    `Consultez-le et répondez ici :\n${url}`,
+};
+
+interface QuoteSmsArgs {
   businessName: string;
   amountCents: number;
   currency: BillingCurrency;
@@ -227,13 +252,18 @@ export function quoteSms(args: {
   url: string;
   /** The CUSTOMER's language. See paymentRequestSms — required, not defaulted. */
   locale: Locale;
-}): string {
+}
+
+function composeQuoteSms(words: typeof QUOTE_SMS, args: QuoteSmsArgs): string {
   const amount = formatMoney(args.amountCents, args.currency, args.currency, args.locale);
-  const description = args.description.trim();
-  return QUOTE_SMS[args.locale](
-    args.businessName.trim(),
-    amount,
-    description,
-    args.url,
-  );
+  return words[args.locale](args.businessName.trim(), amount, args.description.trim(), args.url);
+}
+
+export function quoteSms(args: QuoteSmsArgs): string {
+  return composeQuoteSms(QUOTE_SMS, args);
+}
+
+/** A nudge about a quote they have not answered. */
+export function quoteReminderSms(args: QuoteSmsArgs): string {
+  return composeQuoteSms(QUOTE_REMINDER_SMS, args);
 }

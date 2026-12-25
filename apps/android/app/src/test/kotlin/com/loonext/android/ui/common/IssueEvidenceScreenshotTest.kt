@@ -25,6 +25,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.loonext.android.features.thread.ThreadQuotes
+import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.SettingChoice
 import com.loonext.android.core.model.SettingChoices
@@ -336,6 +338,49 @@ class IssueEvidenceScreenshotTest {
         }
     }
 
+    // --- quotes in a conversation (D221) ---------------------------------------------
+
+    @Test fun `thread-quotes light`() = quotes("thread-quotes", dark = false)
+    @Test fun `thread-quotes dark`() = quotes("thread-quotes", dark = true)
+
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun `thread-quotes-small-phone light`() =
+        quotes("thread-quotes-small-phone", dark = false, widthDp = 320, fontScale = 1.5f, locale = MessageLocale.FR_CA)
+
+    @Test fun `quote-form light`() = quotes("quote-form", dark = false, writing = true)
+
+    private fun quotes(
+        name: String,
+        dark: Boolean,
+        widthDp: Int = 390,
+        fontScale: Float = 1f,
+        locale: String = MessageLocale.EN,
+        writing: Boolean = false,
+    ) {
+        extraJson["/v1/quotes"] = if (writing) """{"data":[]}""" else QUOTES_JSON
+        shoot(name, dark, widthDp = widthDp, settle = true) {
+            CompositionLocalProvider(
+                LocalAppLocale provides locale,
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+            ) {
+                ThreadQuotes(
+                    graph = graph,
+                    companyId = "co_1",
+                    conversationId = "c1",
+                    quoteChangedTick = 0,
+                    canAct = true,
+                    draftOpen = writing,
+                    onCloseDraft = {},
+                    onNotice = {},
+                    onSent = {},
+                    currency = BillingCurrency.USD,
+                    onBook = {},
+                    onAskForPayment = {},
+                )
+            }
+        }
+    }
+
     // --- 4. settings ------------------------------------------------------------------
 
     @Test @Config(qualifiers = "w390dp-h1700dp-xhdpi")
@@ -405,8 +450,8 @@ class IssueEvidenceScreenshotTest {
             onAnswerSpamReview = { _, _ -> },
             recentCalls = LoadState.Ready(callFixtures()),
             outstandingQuotes = emptyList(),
-            chasedQuotes = null,
-            onChaseQuote = { _, _ -> },
+            remindingQuote = null,
+            onRemindQuote = {},
             responseTime = ResponseTimeReport(
                 leads = 4,
                 answered = 3,
@@ -1414,6 +1459,15 @@ class IssueEvidenceScreenshotTest {
         const val TASK_CREATED_JSON = """{"data":[
           {"id":"h1","kind":"created","category":"change","occurred_at":"2026-12-20T15:00:00Z","actor":{"type":"member","user_id":"usr_1","display_name":"Jordan Lee"},"payload":{}}
         ],"next_cursor":null}"""
+
+        const val QUOTES_JSON = """{"data":[
+            {"id":"q1","amount_cents":48000,"currency":"usd","description":"Replace the water heater","status":"sent",
+             "expires_at":"2099-01-01T00:00:00Z","allowed_actions":["remind","revise","withdraw","decline"]},
+            {"id":"q2","amount_cents":125000,"currency":"usd","description":"Repipe the upstairs bath","status":"accepted",
+             "expires_at":"2099-01-01T00:00:00Z","allowed_actions":["undo_acceptance"],"task":{"id":"t1","booked":false}},
+            {"id":"q3","amount_cents":32500,"currency":"usd","description":"New outdoor tap","status":"viewed",
+             "expires_at":"2020-01-01T00:00:00Z","allowed_actions":["revise"]}
+        ]}"""
 
         const val MEMBERS_JSON = """{"data":[{"id":"mem_1","user_id":"usr_1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Jordan Lee"}],"next_cursor":null}"""
 
