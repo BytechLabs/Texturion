@@ -28,19 +28,21 @@ function monthFrom(day: string, months: number): string {
 export function DueField({
   value,
   onCommit,
+  defaultOpen = false,
   children,
 }: {
   value: TaskDue | null;
   onCommit: (due: TaskDue | null) => void;
+  defaultOpen?: boolean;
   /** What opens it. */
   children: ReactElement;
 }) {
   const t = useT();
   const timeId = useId();
   const today = dayKey(new Date());
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [draft, setDraft] = useState(value);
-  const [month, setMonth] = useState(today);
+  const [month, setMonth] = useState(monthFrom(today, 0));
 
   const close = (due: TaskDue | null) => {
     setOpen(false);

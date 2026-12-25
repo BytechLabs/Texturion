@@ -107,6 +107,8 @@ internal fun AttachmentViewer(
     fileName: String = attachmentFileName(contentType),
     preview: String? = null,
     mintOriginal: suspend () -> String,
+    /** What can be said about this file, pressed under it. */
+    choices: (@Composable () -> Unit)? = null,
     /** Null for a file that can't be deleted. */
     onDelete: (() -> Unit)? = null,
     onClose: () -> Unit,
@@ -176,6 +178,7 @@ internal fun AttachmentViewer(
                         }
                     }
                 }
+                choices?.let { Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) { it() } }
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
