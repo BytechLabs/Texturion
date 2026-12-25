@@ -84,10 +84,11 @@ export function AskForPayment({
     setOpen(true);
     onPrefillUsed?.();
   }, [prefill, onPrefillUsed]);
-  // The space above the composer is short on a phone, so the form comes into view.
+  // The space above the composer is short on a phone, so the form opens at its
+  // first question and scrolls to its buttons.
   const focusAmount = useCallback((input: HTMLInputElement | null) => {
     input?.focus({ preventScroll: true });
-    input?.closest("[data-payment-form]")?.scrollIntoView({ block: "end" });
+    input?.closest("[data-payment-form]")?.scrollIntoView({ block: "start" });
   }, []);
   // One key for one ask: a retry keeps it, and changing what is typed is another ask.
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
@@ -264,6 +265,11 @@ export function AskForPayment({
         </div>
       )}
 
+      {canCharge && (
+        <p className="mt-2 text-[12px] text-app-muted-2">
+          {t("payments.footnote")}
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {canCharge && (
           <Button type="button" size="sm" disabled={!ready || busy} onClick={() => void submit()}>
@@ -292,11 +298,6 @@ export function AskForPayment({
           {t("common.cancel")}
         </Button>
       </div>
-      {canCharge && (
-        <p className="mt-2 text-[12px] text-app-muted-2">
-          {t("payments.footnote")}
-        </p>
-      )}
     </div>
   );
 }
