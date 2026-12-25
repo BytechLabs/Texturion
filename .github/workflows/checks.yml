@@ -927,6 +927,16 @@ jobs:
           printf '%s\n' "$PR_TITLE" > /tmp/pr-title.txt
           node scripts/check-commit-message.mjs /tmp/pr-title.txt
 
+      # D238: a change to a screen says how its design review went. The script
+      # reads the description when it runs, so editing it and rerunning this job
+      # is enough. It takes an argument, which keeps it out of the local
+      # `pnpm check:guards`: there is no pull request to ask about there.
+      - name: Check the design review
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/check-design-review.mjs --pull-request ${{ github.event.pull_request.number }}
+
   tooling-tests:
     name: Tooling tests (rig, CI test selection, workerd guard)
     # Skipped for a release-please pull request, like every job here (#493, #581).

@@ -11363,3 +11363,14 @@ A connected calendar showed a task's due date and nothing of the days somebody w
 - **Visits only go out.** Moving one can text the customer (D210), and a slipped finger in a calendar app is not a reason to. An event dragged to another time goes back to the booked one within minutes.
 - **An event its person deletes stays deleted** until the visit itself changes, and an event they add guests to is left alone.
 - **Finishing a task clears the visits still to come.** The ones already done stay, so last week still reads as it happened.
+
+## D238 - a screen is judged whole and full before it merges (extends D207)
+
+Each new feature was drawn well by itself and pictured with one or two items. Put together, with a normal week in them, screens had the same buttons on every row, the same thing in two places and a line for every step of its history. Checks on parts could not see that, because every part passed.
+
+- **The nine rules in docs/DESIGN.md, G1.1, are what "not cluttered" means**, on all three apps.
+- **Whoever built a screen doesn't judge it.** A reviewer who has only the pictures and one sentence about the change answers ten questions, and a "no" is fixed before the merge.
+- **Pictures are whole screens with full data**, from the first press to the result, on the website, Android and iPhone.
+- **The answers go in the pull request under "Design review".** A check fails when screen files changed and they are missing or one is "no". It can see that a review was written down, not that it was a good one.
+- **The review is ours and in the repository (`.claude/skills/design-review`).** Its last question is about deslop-ui, a public skill with rules for sparse, literal screens. Ours win where the two differ.
+- **deslop-ui is fetched, never committed.** It has no licence and this repository is public. `scripts/fetch-deslop-ui.mjs` gets the one version that was read, when a session starts or by hand.

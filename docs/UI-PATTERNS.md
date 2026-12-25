@@ -43,6 +43,7 @@ the public job-photo page keep their own type scale and are out of scope).
 
 ## Rules that hold everywhere
 
+- The whole screen is kept uncluttered by the nine rules in docs/DESIGN.md, G1.1.
 - A label over a group is a section label, not a heading of its own size.
 - A page has one filled button, its main action, at the trailing end of the
   header. Empty-state actions are outline.
