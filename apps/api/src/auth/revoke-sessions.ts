@@ -1,5 +1,5 @@
-import type { getDb } from "../db";
-import type { getEnv } from "../env";
+import { getDb } from "../db";
+import type { Env, getEnv } from "../env";
 import { reportHandledFailure } from "../observability/capture";
 import { TelnyxApiError, telnyxRequest } from "../telnyx/client";
 
@@ -127,5 +127,66 @@ export async function revokeSessions(
     sessions: (result?.sessions ?? 0),
     devices: (result?.devices ?? 0),
     voice,
+  };
+}
+
+/**
+ * Finish the sign-ins Supabase Auth ended by itself, as a password change does to
+ * every other device. They are already refused; this takes their alerts and the phone
+ * line they could still be ringing on.
+ */
+export async function closeEndedSessions(env: Env): Promise<void> {
+  const { data, error } = await getDb(env).rpc("api_close_ended_sessions");
+  if (error) throw new Error(`closing ended sessions failed: ${error.message}`);
+  const result = data as { voice_credentials?: string[] } | null;
+  await releaseTelnyxCredentials(
+    env,
+    result?.voice_credentials ?? [],
+    "a sign-in that ended at Supabase Auth",
+  );
+}
+
+/**
+ * An admin signing a member out of the workspace they share.
+ *
+ * Their sign-ins end outright when this is the only workspace they use. Otherwise
+ * only this workspace stops accepting them, because the others are not this admin's.
+ * Null when they are no longer an active member.
+ */
+export async function signMemberOut(
+  db: ReturnType<typeof getDb>,
+  env: ReturnType<typeof getEnv>,
+  input: { companyId: string; memberId: string; userId: string; actor: string },
+): Promise<RevokeSessionsResult | null> {
+  const { data, error } = await db.rpc("api_sign_member_out", {
+    p_company_id: input.companyId,
+    p_member_id: input.memberId,
+  });
+  if (error) throw new Error(`member sign-out failed: ${error.message}`);
+  const result = data as {
+    outcome: "not_found" | "only_workspace" | "signed_out";
+    sessions?: number;
+    devices?: number;
+    voice_credentials?: string[];
+  };
+
+  if (result.outcome === "not_found") return null;
+  if (result.outcome === "only_workspace") {
+    return revokeSessions(db, env, {
+      userId: input.userId,
+      sessionIds: null,
+      except: null,
+      actor: input.actor,
+      reason: "admin",
+    });
+  }
+  return {
+    sessions: result.sessions ?? 0,
+    devices: result.devices ?? 0,
+    voice: await releaseTelnyxCredentials(
+      env,
+      result.voice_credentials ?? [],
+      "a workspace signing a member out",
+    ),
   };
 }

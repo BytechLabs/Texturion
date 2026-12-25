@@ -149,8 +149,12 @@ function callSentence(item: ActivityItem, t: Translate): string {
   const talked = typeof item.payload.talk_seconds === "number" ? item.payload.talk_seconds : 0;
   if (talked > 0) parts.push(t("activity.callTalked", { duration: formatCallDuration(talked, t) }));
   const why = callEndReason((str(item.payload.ended_reason) as CallEndReason | null) ?? null, t);
-  if (why) parts.push(why);
-  return parts.join(" · ");
+  return withWhy(parts.join(", "), why);
+}
+
+/** The reason is a sentence of its own, so it follows a full stop. */
+function withWhy(text: string, why: string | null): string {
+  return why ? `${text}. ${why}` : text;
 }
 
 /** #725: why the call went to voicemail, from the machine or from the arrival route. */
@@ -166,7 +170,6 @@ function callStepSentence(
   t: Translate,
   person: (id: unknown) => string,
 ): ActivityLine["text"] | null {
-  const withWhy = (text: string, why: string | null) => (why ? `${text} · ${why}` : text);
   switch (item.kind) {
     case "call_arrived": {
       return withWhy(
@@ -198,8 +201,7 @@ function callStepSentence(
       const parts = [t("activity.stepEnded")];
       if (seconds > 0) parts.push(t("activity.stepLasted", { duration: formatCallDuration(seconds, t) }));
       const why = isCallEndReason(item.payload.reason) ? callEndReason(item.payload.reason, t) : null;
-      if (why) parts.push(why);
-      return parts.join(" · ");
+      return withWhy(parts.join(", "), why);
     }
     default: {
       return null;
@@ -289,7 +291,7 @@ export function activityLine(
       if (item.payload.automated !== true) return line(t("activity.textOut"), "text");
       const which = messageAutomationName(item.payload.automation, t);
       const sent = t("activity.textOutAutomated");
-      return line(which ? `${sent} · ${which}` : sent, "text");
+      return line(withWhy(sent, which), "text");
     }
     case "scheduled_queued": {
       return line(t("activity.scheduledQueued"), "clock");

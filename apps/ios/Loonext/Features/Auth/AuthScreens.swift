@@ -2,7 +2,9 @@ import AuthenticationServices
 import Observation
 import SwiftUI
 
-private let emailCodeLength = 6
+private let emailCodeLength = 8
+/// Codes emailed before they had eight digits.
+private let minEmailCodeLength = 6
 let minPasswordLength = 8
 
 /// One password-path attempt, kept whole so the SAME call can be retried
@@ -747,7 +749,7 @@ private struct CodeForm: View {
                 )
             )
             AuthField(
-                AppStrings.translate(appLocale, "shell.mfaSixDigitLabel"),
+                AppStrings.translate(appLocale, "shell.authEmailedCodeLabel"),
                 text: $code,
                 kind: .code,
                 focus: $focus
@@ -760,7 +762,7 @@ private struct CodeForm: View {
                     appLocale,
                     model.busy ? "shell.mfaChecking" : "shell.mfaContinue"
                 ),
-                enabled: !model.busy && code.count == emailCodeLength,
+                enabled: !model.busy && code.count >= minEmailCodeLength,
                 action: submit
             )
             Text(

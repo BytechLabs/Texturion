@@ -223,7 +223,7 @@ export function ThreadHeader({
       <div className="group/phone min-w-0 flex-1">
         {/* #505: BESIDE the name, never under it. A second line would make the
             header a reading surface, and reading is the contact panel's job —
-            the panel spends a whole line on "Customer since March 2026 · 7
+            the panel spends a whole line on "Customer since March 2026, 7
             conversations" because somebody who opened it is reading; this
             spends a glance. Subordinate by weight too: 12px regular against
             the name's 15px bold, on the neutral secondary fill rather than a

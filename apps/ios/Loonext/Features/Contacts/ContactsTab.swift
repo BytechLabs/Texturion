@@ -1084,7 +1084,7 @@ private struct ContactRow: View {
     private var sub: TimedText {
         timedText(locale: appLocale) { time in
             [contact.business_name, formatPhone(contact.phone_e164), contact.last_activity_at.map { time($0) }]
-                .compactMap { $0 }.joined(separator: " · ")
+                .compactMap { $0 }.joined(separator: ", ")
         }
     }
 

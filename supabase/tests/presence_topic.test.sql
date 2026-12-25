@@ -19,11 +19,14 @@
 --   PT-1  a live session still joins all three topics (the #581 lockout risk)
 --   PT-2  a revoked session joins none of them (#581 itself)
 --   PT-3  an ABSENT session_id claim is admitted — D66's rule, not a shortcut
---   PT-4  an unplaceable claim lands where an absent one does, without RAISING
+--   PT-4  an unreadable claim lands where an absent one does, without RAISING, and
+--         a session Supabase Auth no longer has is refused
 --   PT-5  membership still decides, so the gate is an EXTRA test and not the test
 --   PT-6  revocation is looked up by session_id alone, and fails closed
 --   PT-7  the ACL survived the replace (a drop/recreate regains PUBLIC EXECUTE)
 --   PT-8  the policies actually consult it — on READ and on WRITE
+--   PT-13 the workspace's two-factor rule applies once its grace has passed
+--   PT-14 signing a member out of the workspace ends their older sign-ins here
 --
 -- One transaction, rolled back. Fixtures use a '2e' id prefix.
 
@@ -62,6 +65,14 @@ insert into public.phone_numbers
 values
   ('2e000000-0000-4000-8000-0000000000f1'::uuid,
    '2e000000-0000-4000-8000-0000000000c1'::uuid, '+14155550601', 'active', 'US', 'pt-1');
+
+insert into auth.sessions (id, user_id, created_at, updated_at) values
+  ('2e000000-0000-4000-8000-0000000000d1', '2e000000-0000-4000-8000-00000000000c', now(), now()),
+  ('2e000000-0000-4000-8000-0000000000d2', '2e000000-0000-4000-8000-00000000000c', now(), now()),
+  ('2e000000-0000-4000-8000-0000000000d3', '2e000000-0000-4000-8000-00000000000e', now(), now()),
+  ('2e000000-0000-4000-8000-0000000000d4', '2e000000-0000-4000-8000-00000000000f', now(), now()),
+  ('2e000000-0000-4000-8000-0000000000d5', '2e000000-0000-4000-8000-00000000000a', now(), now()),
+  ('2e000000-0000-4000-8000-0000000000d9', '2e000000-0000-4000-8000-00000000000a', now(), now());
 
 insert into public.user_sessions
   (session_id, user_id, client, revoked_at, revoked_by, revoke_reason)
@@ -221,11 +232,10 @@ begin
 end $$;
 
 -- ===========================================================================
--- PT-4. AN UNPLACEABLE CLAIM LANDS WHERE AN ABSENT ONE DOES — WITHOUT RAISING.
+-- PT-4. AN UNREADABLE CLAIM LANDS WHERE AN ABSENT ONE DOES — WITHOUT RAISING.
 --
--- Two shapes, one answer. A well-formed session id with no `user_sessions` row is
--- a session nobody has recorded yet (`api_authorize_request` inserts the row on
--- first sight) or one the daily reaper already pruned; neither is a revocation.
+-- A well-formed session id that Supabase Auth no longer has is different: that
+-- session has ended (a password change does this), so it is refused, as /v1 does.
 --
 -- A MALFORMED claim is the one that must not raise. A cast of arbitrary text to
 -- uuid throws, and this function runs inside an RLS predicate — a database error
@@ -238,7 +248,6 @@ do $$
 declare v_topic text; v_ok boolean; v_claim text;
 begin
   foreach v_claim in array array[
-    '2e000000-0000-4000-8000-0000000000ff',   -- well-formed, no row
     'not-a-session-id',                        -- would raise on a bare cast
     '',                                        -- present and empty
     '2e000000-0000-4000-8000-0000000000d']    -- one character short of d1
@@ -254,8 +263,19 @@ begin
     end loop;
   end loop;
 
-  raise notice 'PT-4 PASSED: an unknown or malformed session_id claim is '
-    'admitted and never raises';
+  perform pg_temp.present('2e000000-0000-4000-8000-00000000000c',
+                          '2e000000-0000-4000-8000-0000000000ff');
+  foreach v_topic in array pg_temp.all_topics()
+  loop
+    v_ok := public.is_company_topic_member(v_topic);
+    if v_ok is not false then
+      raise exception 'PT-4 FAILED: a session that has ended was admitted to % '
+        '(returned %)', v_topic, v_ok;
+    end if;
+  end loop;
+
+  raise notice 'PT-4 PASSED: a malformed session_id claim is admitted and never '
+    'raises, and an ended session is refused';
 end $$;
 
 -- ===========================================================================
@@ -524,9 +544,8 @@ end $$;
 do $$
 declare
   v_owner  text := '2e000000-0000-4000-8000-00000000000a';
-  -- A session id NOBODY has heard of, which PT-4 proves is admitted by the
-  -- revocation clause. That makes assurance the only variable below: the
-  -- owner's seeded device (d5) is revoked, so borrowing it would refuse
+  -- A live session of the owner's, so assurance is the only variable below:
+  -- their other seeded device (d5) is revoked, and borrowing it would refuse
   -- for the wrong reason and PT-9 would pass while proving nothing.
   v_sess   text := '2e000000-0000-4000-8000-0000000000d9';
   v_joined boolean;
@@ -588,6 +607,55 @@ begin
 
   raise notice 'PT-9..12 PASSED: assurance is demanded of the people who '
     'enrolled and of nobody else, and an unsigned assurance reads as none';
+end $$;
+
+do $$
+declare
+  v_member text := '2e000000-0000-4000-8000-00000000000c';
+  v_live   text := '2e000000-0000-4000-8000-0000000000d2';
+  v_co     uuid := '2e000000-0000-4000-8000-0000000000c1';
+  v_topic  text;
+begin
+  -- PT-13. No factor, and a rule that is still in its grace period: admitted.
+  update public.companies
+     set mfa_required_at = now() - interval '20 days', mfa_grace_until = now() + interval '1 day'
+   where id = v_co;
+  perform pg_temp.present_aal(v_member, v_live, 'aal1');
+  if public.is_company_topic_member(pg_temp.company_topic()) is not true then
+    raise exception 'PT-13 FAILED: a member was refused before the grace period ended';
+  end if;
+
+  update public.companies set mfa_grace_until = now() - interval '1 day' where id = v_co;
+  foreach v_topic in array pg_temp.all_topics() loop
+    if public.is_company_topic_member(v_topic) is not false then
+      raise exception 'PT-13 FAILED: % admitted a member who has not met the workspace rule', v_topic;
+    end if;
+  end loop;
+  perform pg_temp.present_aal(v_member, v_live, 'aal2');
+  if public.is_company_topic_member(pg_temp.company_topic()) is not true then
+    raise exception 'PT-13 FAILED: a member who has met the workspace rule was refused';
+  end if;
+  update public.companies set mfa_required_at = null, mfa_grace_until = null where id = v_co;
+  raise notice 'PT-13 PASSED: the workspace two-factor rule applies to live updates';
+
+  -- PT-14.
+  update public.company_members set signed_out_before = now() + interval '1 second'
+   where company_id = v_co and user_id = v_member::uuid;
+  foreach v_topic in array pg_temp.all_topics() loop
+    if public.is_company_topic_member(v_topic) is not false then
+      raise exception 'PT-14 FAILED: % admitted a sign-in the workspace ended', v_topic;
+    end if;
+  end loop;
+  perform pg_temp.present_aal(v_member, null, 'aal2');
+  if public.is_company_topic_member(pg_temp.company_topic()) is not false then
+    raise exception 'PT-14 FAILED: a sign-in with no start time was admitted';
+  end if;
+  update auth.sessions set created_at = now() + interval '2 seconds' where id = v_live::uuid;
+  perform pg_temp.present_aal(v_member, v_live, 'aal1');
+  if public.is_company_topic_member(pg_temp.company_topic()) is not true then
+    raise exception 'PT-14 FAILED: signing in again did not restore live updates';
+  end if;
+  raise notice 'PT-14 PASSED: a member signed out of the workspace must sign in again';
 end $$;
 
 rollback;

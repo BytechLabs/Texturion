@@ -126,7 +126,7 @@ private struct NewConversationLoaded: View {
 
     /// " · Opted out", assembled rather than written: the separator is
     /// punctuation and the words are the catalogue's.
-    private var optedOutSuffix: String { " · " + t("thread.optedOut") }
+    private var optedOutSuffix: String { ", " + t("thread.optedOut") }
 
     private var rawDigits: String { Nanp.nationalDigits(recipientInput) }
     private var rawE164: String? { Nanp.toE164(recipientInput) }
@@ -489,13 +489,13 @@ private struct NewConversationLoaded: View {
                 if let phones = selectedContact.phones, !phones.isEmpty {
                     let main = SelectOption<String?>(
                         nil,
-                        title: t("contactsTasks.phoneMain") + " · " + formatPhone(selectedContact.phone_e164),
+                        title: t("contactsTasks.phoneMain") + ", " + formatPhone(selectedContact.phone_e164),
                         copyValue: selectedContact.phone_e164
                     )
                     let other = phones.map { phone in
                         let label = [phone.label, formatPhone(phone.phone_e164),
                                      phone.opted_out == true ? t("contactsTasks.phoneOptedOut") : nil]
-                            .compactMap { $0 }.joined(separator: " · ")
+                            .compactMap { $0 }.joined(separator: ", ")
                         return SelectOption<String?>(phone.phone_e164, title: label, copyValue: phone.phone_e164)
                     }
                     SelectField(options: [main] + other, selected: alternateNumber, label: t("contactsTasks.numberField")) {

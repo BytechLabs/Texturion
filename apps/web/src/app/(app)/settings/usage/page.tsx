@@ -552,7 +552,7 @@ function DeliveryCard({ usage }: { usage: Usage }) {
           </span>
           {delivery.failed > 0 ? (
             <>
-              {" · "}
+              {", "}
               {t("appShell.usageDeliveryFailed", {
                 count: delivery.failed.toLocaleString(t.locale),
               })}
@@ -560,7 +560,7 @@ function DeliveryCard({ usage }: { usage: Usage }) {
           ) : null}
           {delivery.pending > 0 ? (
             <>
-              {" · "}
+              {", "}
               {t("appShell.usageDeliveryPending", {
                 count: delivery.pending.toLocaleString(t.locale),
               })}

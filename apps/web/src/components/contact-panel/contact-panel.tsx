@@ -404,7 +404,7 @@ function Preferences({
         (row) => row.id === conversation.lead_source_id,
       )?.name
     : undefined;
-  const summary = [language, source].filter(Boolean).join(" · ");
+  const summary = [language, source].filter(Boolean).join(", ");
 
   return (
     <section aria-label={t("contacts.preferencesGroup")} className="space-y-1.5">

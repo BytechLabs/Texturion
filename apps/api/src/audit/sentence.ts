@@ -331,6 +331,13 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who, name }) => `${who} signed ${name} out on every device`,
     fr: ({ who, name }) => `${who} a déconnecté ${name} sur tous les appareils`,
   },
+  "call.unregistered_placed": {
+    kind: "team",
+    en: ({ who, after }) =>
+      `${who} placed a call to ${phone(after.to) ?? "a phone"} from outside Loonext, and it was ended`,
+    fr: ({ who, after }) =>
+      `${who} a passé un appel au ${phone(after.to) ?? "téléphone"} hors de Loonext, et nous y avons mis fin`,
+  },
   "ownership.backup_named": {
     kind: "team",
     en: ({ who, name, after }) =>

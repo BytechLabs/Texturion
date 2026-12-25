@@ -207,6 +207,27 @@ export default function InviteAcceptPage() {
   }
 
   if (sessionState === "anonymous") {
+    const invitePath = encodeURIComponent(`/invite/${token}`);
+    const login = `/login?next=${invitePath}`;
+    const emailCode = `/reset-password?next=${invitePath}`;
+    if (new URLSearchParams(window.location.search).get("link") === "expired") {
+      return (
+        <div className="space-y-4">
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {t("onboarding.invitedTitle")}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {t("onboarding.inviteLinkExpiredBody")}
+          </p>
+          <Button asChild className="w-full">
+            <Link href={emailCode}>{t("onboarding.inviteEmailCode")}</Link>
+          </Button>
+          <Button asChild variant="outline" className="w-full">
+            <Link href={login}>{t("onboarding.loginToAccept")}</Link>
+          </Button>
+        </div>
+      );
+    }
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold tracking-tight">
@@ -216,14 +237,14 @@ export default function InviteAcceptPage() {
           {t("onboarding.invitedBody")}
         </p>
         <Button asChild className="w-full">
-          <Link href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`}>
+          <Link href={login}>
             {t("onboarding.loginToAccept")}
           </Link>
         </Button>
         <p className="text-sm text-muted-foreground">
           {t("onboarding.noPasswordYet")}{" "}
           <Link
-            href="/reset-password"
+            href={emailCode}
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
             {t("onboarding.setOneHere")}

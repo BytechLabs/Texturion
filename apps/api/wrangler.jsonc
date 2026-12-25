@@ -42,6 +42,8 @@
   "observability": {
     "enabled": false,
     "head_sampling_rate": 1,
+    // Request URLs are stored without their query strings.
+    "redact_query_string": true,
     "logs": {
       "enabled": true,
       "head_sampling_rate": 1,
@@ -330,6 +332,66 @@
         "type": "ratelimit",
         "namespace_id": "1014",
         "simple": { "limit": 20, "period": 60 }
+      },
+      {
+        // New tasks, keyed on company + user. One a second for a whole minute
+        // is far above a person typing, and every task feeds the reminder and
+        // calendar jobs all workspaces share.
+        "name": "TASK_CREATE_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1501",
+        "simple": { "limit": 60, "period": 60 }
+      },
+      {
+        // Calendar notices from Google and Microsoft, keyed on IP. High,
+        // because each provider sends every workspace's notices from a few
+        // addresses. A refused notice loses nothing: the five-minute calendar
+        // job reads every connected calendar anyway.
+        "name": "CALENDAR_WEBHOOK_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1502",
+        "simple": { "limit": 600, "period": 60 }
+      },
+      {
+        // The signed-out calendar feed, per connection. High, because Google
+        // and Microsoft fetch many people's feeds from a few networks.
+        "name": "CALENDAR_FEED_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1201",
+        "simple": { "limit": 300, "period": 60 }
+      },
+      {
+        // Unsubscribe links, per connection. A mail provider sends many
+        // people's one-click requests from the same network.
+        "name": "UNSUBSCRIBE_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1202",
+        "simple": { "limit": 60, "period": 60 }
+      },
+      {
+        // Text enablement, keyed on workspace + action (order, documents,
+        // send, check). VERIFY_RATE_LIMITER bounds one target number; this
+        // bounds a workspace across all of them.
+        "name": "TEXT_ENABLEMENT_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1401",
+        "simple": { "limit": 5, "period": 60 }
+      },
+      {
+        // POST /v1/calls/browser, keyed on workspace. Every accepted request
+        // dials, and each number carries one call at a time, so 15 a minute is
+        // past what a crew can start by hand.
+        "name": "CALL_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1402",
+        "simple": { "limit": 15, "period": 60 }
+      },
+      {
+        // POST /v1/voicemail-greetings, keyed on workspace: up to 2 MB each.
+        "name": "GREETING_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1403",
+        "simple": { "limit": 5, "period": 60 }
       }
     ]
   },

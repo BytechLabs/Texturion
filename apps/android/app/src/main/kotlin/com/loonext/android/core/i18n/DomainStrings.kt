@@ -503,7 +503,7 @@ object DomainStrings : AppStrings.Section {
         "domain.monthOctober" to "October",
         "domain.monthNovember" to "November",
         "domain.monthDecember" to "December",
-        "domain.contactSince" to "Customer since {since} · {conversations}",
+        "domain.contactSince" to "Customer since {since}, {conversations}",
         "domain.contactConversationOne" to "1 conversation",
         "domain.contactConversationMany" to "{count} conversations",
         "domain.scheduledPresetMonday" to "Monday, 8:00am",
@@ -620,7 +620,7 @@ object DomainStrings : AppStrings.Section {
         // is one people stop reading before the day it matters.
         "domain.twoClocksThere" to "their time",
         "domain.twoClocksHere" to "yours",
-        "domain.twoClocksLine" to "{there} their time · {here} yours",
+        "domain.twoClocksLine" to "{there} their time, {here} yours",
         // A middot is announced as "middle dot" or skipped entirely, so the
         // spoken form spells the two facts out.
         "domain.twoClocksSpoken" to "{there} their time, which is {here} yours",
@@ -1112,7 +1112,7 @@ object DomainStrings : AppStrings.Section {
         "domain.monthOctober" to "octobre",
         "domain.monthNovember" to "novembre",
         "domain.monthDecember" to "décembre",
-        "domain.contactSince" to "Client depuis {since} · {conversations}",
+        "domain.contactSince" to "Client depuis {since}, {conversations}",
         "domain.contactConversationOne" to "1 conversation",
         "domain.contactConversationMany" to "{count} conversations",
         "domain.scheduledPresetMonday" to "Lundi, 8 h",
@@ -1213,7 +1213,7 @@ object DomainStrings : AppStrings.Section {
         // ── One instant, two wall clocks (#539) ──────────────────────────────
         "domain.twoClocksThere" to "à leur heure",
         "domain.twoClocksHere" to "à la vôtre",
-        "domain.twoClocksLine" to "{there} à leur heure · {here} à la vôtre",
+        "domain.twoClocksLine" to "{there} à leur heure, {here} à la vôtre",
         "domain.twoClocksSpoken" to
             "{there} à leur heure, ce qui fait {here} à la vôtre",
         "domain.twoClocksChoiceTheirs" to "Son heure locale",

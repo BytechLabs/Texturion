@@ -141,12 +141,12 @@ fun callWhyLine(call: Call, locale: String? = null): String? =
 fun callOutcomeLabel(call: Call, locale: String? = null): String {
     val outbound = call.direction == "outbound"
     val duration = if (call.forward_seconds > 0) {
-        " · ${formatCallDuration(call.forward_seconds, locale)}"
+        ", ${formatCallDuration(call.forward_seconds, locale)}"
     } else {
         ""
     }
     val actor = call.answered_by_name?.takeIf { it.isNotBlank() }
-    val why = callWhyLine(call, locale)?.let { " · $it" }.orEmpty()
+    val why = callWhyLine(call, locale)?.let { ". $it" }.orEmpty()
     fun say(key: String): String = AppStrings.translate(locale, key)
 
     return when (call.outcome) {

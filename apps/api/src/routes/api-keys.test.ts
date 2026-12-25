@@ -148,6 +148,37 @@ describe("POST /v1/api-keys", () => {
     expect(written.scopes).toEqual(["contacts:read"]);
   });
 
+  it("tells the owner, whoever made the key, and never emails the token", async () => {
+    const sb = stubWithRole("admin");
+    sb.on("POST", "/rest/v1/api_keys", () => [keyRow()]);
+    sb.on("GET", "/rest/v1/companies", () => [
+      { name: "Founder Plumbing", owner_user_id: auth.subject },
+    ]);
+    sb.on("GET", /^\/auth\/v1\/admin\/users\//, () => ({
+      id: auth.subject,
+      email: "owner@crew.test",
+    }));
+    const sent: { to: string[]; subject: string; text: string }[] = [];
+    stubFetch(jwksRoute(auth), sb.route, async (url, request) => {
+      if (url.href !== "https://api.resend.com/emails") return undefined;
+      sent.push(await request.json<{ to: string[]; subject: string; text: string }>());
+      return Response.json({ id: "email_1" });
+    });
+
+    const res = await apiRequest(app, env, await token(), "/v1/api-keys", {
+      companyId: COMPANY_ID,
+      method: "POST",
+      body: { name: "Scheduling tool", scopes: ["contacts:read"] },
+    });
+    const body = await res.json<{ token_once: string }>();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      to: ["owner@crew.test"],
+      subject: "New API key for Founder Plumbing",
+    });
+    expect(JSON.stringify(sent[0])).not.toContain(body.token_once);
+  });
+
   it("mints a different token every time", async () => {
     const sb = stubWithRole("owner");
     sb.on("POST", "/rest/v1/api_keys", () => [keyRow()]);

@@ -1164,6 +1164,9 @@ after-hours reply, merge fields, auto-send guard, and review link (Steps 0a/0b/1
   hosted-messaging order lifecycle (`pending → action-required → in-progress → completed`, plus local
   `failed`/`cancelled`); the `phone_numbers` row is `source='hosted'`, `status='provisioning'` until the
   carrier completes — the product copy is honest about the multi-day carrier review (LOA + recent bill).
+  Until then the row's `number_e164` is empty and `requested_number_e164` holds what was asked for, as an
+  open port does, so two workspaces may ask for one number and the one the carrier confirms gets it. An
+  order whose number nobody confirmed with a code ends after 7 days, or 30 once both papers are in.
   Slot accounting is identical to provision/port (`claim_text_enablement_slot`: company lock,
   count-vs-plan, §4.2 sole-prop cap, Idempotency-Key replay). Releasing a hosted number cleans up the
   Telnyx hosted side and closes the order row.
@@ -3371,6 +3374,18 @@ means a token minted before GoTrue emitted the claim. That is why an absent
 claim is admitted rather than rejected: failing those closed would sign out
 every existing customer to defend against something nobody can do.
 
+**A session Supabase Auth no longer has is over too.** Changing or resetting a
+password ends a person's other sessions inside Supabase Auth, which never writes to
+our table. The same round trip now looks the session up there, by its key, and a
+session that is gone gets the same `401`. A job that runs every five minutes closes
+its device row, its alerts registration and its phone line (D130). No client has to
+do anything for this to happen.
+
+**Alerts ask the same question when they are sent.** A phone or browser gets a
+workspace's alerts only while its own sign-in could open that workspace, second step
+included. A device that registered before finishing the second step gets them as soon
+as it finishes.
+
 **Push dies with the device, not with the person.** `device_push_tokens` and
 `push_subscriptions` gained a `session_id`. Before this, the only available
 granularity was "delete every registration this person has" — so "sign my old
@@ -3388,9 +3403,11 @@ part that matters.
 **An owner sees the workspace, and sees less of it.** Self-service alone would
 leave the only person who can act — the owner, who knows the tech quit —
 depending on the person who left. So `GET /v1/members/sessions` exists, and it
-returns which app, roughly where, and when last active: enough to recognise a
+returns which app, which region, and when last active: enough to recognise a
 phone that has not been near the business in three weeks, and not enough to
-read the crew's browsing setup. An admin cannot sign the **owner** out; that is
+read the crew's browsing setup. It reaches no further than the workspace: signing
+out somebody who also works elsewhere closes this workspace to their current
+sign-ins and leaves the other one alone. They are told by email. An admin cannot sign the **owner** out; that is
 not a security control, it is a hostage situation.
 
 ---
@@ -4451,12 +4468,12 @@ delete an unsubscribed row without any risk of resurrecting them. Bounces and
 complaints still stop commercial mail for free, because every send goes through the
 same transport that already filters the global list.
 
-The two lists meet at exactly one point: **a complaint blocks a new capture.**
-Somebody who reported us as spam has not asked to hear from us again because a
-checkbox got ticked. A hard bounce does not block — that is usually a typo, and the
-person retyping their address is the fix. Same principle as an SMS opt-out only the
-customer can lift, applied where the customer's act is unambiguous and withheld
-where it is not.
+The two lists meet at exactly one point: **an address on the global list blocks a
+new capture**, whether it got there by a complaint or a hard bounce. Whoever fills
+in the form has not shown that the address is theirs, so the form lifts neither,
+and it does not lift an unsubscribe. Same principle as an SMS opt-out only the
+customer can lift. The answer is the one every other address gets, and somebody who
+wants the emails back writes to us. (Changed 2026-12-25.)
 
 ### Three smaller decisions worth keeping
 
@@ -7632,12 +7649,14 @@ does not need. Nothing about the widget ships before all five are in place:
 
 1. **Honeypot** — a field humans never see. A bot that fills it gets the ordinary
    success response and nothing happens, so it never learns it was dropped.
-2. **Per-IP rate limit** on the `CF-Connecting-IP` the edge stamps, absent-binding
-   → skipped exactly as the existing limiter uses do.
-3. **Turnstile**, verified server-side against siteverify. Already configured.
+2. **Per-connection rate limit** (one IPv4 address, or one IPv6 /64) on the
+   `CF-Connecting-IP` the edge stamps, absent-binding → skipped exactly as the
+   existing limiter uses do.
+3. **Turnstile**, verified server-side against siteverify, for the page and form
+   the token was made on. The button has its own keys once they are set.
 4. **A guarded-claim daily cap** — advisory-lock re-count plus insert in one RPC,
    the `api_claim_contact_message` idiom, because a read-check-insert in the
-   Worker races and a raced cap is not a cap.
+   Worker races and a raced cap is not a cap. One connection gets a share of it.
 5. **Phone verification before anything is created.** New, and the reason this
    decision exists.
 
@@ -7792,6 +7811,15 @@ nothing of most of the people it exists to protect. So there is a second path �
 the order is fixed and not negotiable: somebody who HOLDS a factor is asked for it
 and is never offered the email. A fallback available to everybody makes the weaker
 mechanism the effective one for everybody, including whoever stole the session.
+
+An authenticator added during the current sign-in does not count as holding one yet,
+because it says nothing about who signed in. Somebody whose only authenticator is
+that new gets the emailed code. Somebody who also has an older one uses that, or the
+new one and the emailed code. The account holder is emailed whenever one is added.
+
+Deleting an account belongs to no workspace, so there is no emailed code to ask for.
+It asks for a sign-in within the last ten minutes, or an authenticator from before
+this sign-in proved within the last five.
 
 **Codes are scoped to one action, and the database enforces it.** A code minted to
 hand the business over must not close it instead; those are opposite decisions, and
@@ -11128,7 +11156,7 @@ Closing the business's account existed only on the website, so an owner who runs
 
 Signing up and resetting a password both ended in a link, and a link opens the website. Somebody who started on a phone was left on the website's front page with the app still waiting. A reset link did that even on the website when it was opened in another browser. Nobody with two-factor turned on could reset their password at all, and signing up with an email that already had an account promised an email that was never sent.
 
-- **The email carries a six-digit code**, large, first in the sign-up email's subject, and the screen that asked for it takes it. The sixth digit sends it. The link stays below it, small, for whoever would rather press it, and it works in any browser.
+- **The email carries an eight-digit code that works for 10 minutes**, large, first in the sign-up email's subject, and the screen that asked for it takes it. The last digit sends it. The link stays below it, small, for whoever would rather press it, and it works in any browser.
 - **The person never has to know which step they were on.** Signing in with an email that was never confirmed sends a new code and asks for it. The email typed on one screen is already there on the next.
 - **A reset code signs them in, then asks for the new password once.** "Not now" is fine, because they are in. The password they already had counts as an answer. Two-factor is asked for first when it is on.
 - **An email that has an account is told so at sign-up.** Supabase only hides this in an answer our screens ignored, and waiting for an email that isn't coming is worse for the person than what hiding it protects.
@@ -11306,3 +11334,10 @@ Help opened the person's mail app with a block of workspace details already in i
 - **We reply by email, and write again when something broken is fixed.** The app never says how soon: a time we miss is worse than none.
 - **One workspace can send 20 messages in 24 hours**, on top of three a minute for each person. Each send is a line in the activity log, without what was written, and those lines are the count. Past it, the app gives the email address.
 - **Common questions are folded**, so all five fit on one screen.
+
+## D230 - each workspace has a daily budget for calling out (amends D42)
+
+The carrier allows us a fixed amount of outbound calling a day, and every workspace shares it.
+
+- **Each workspace has a daily budget for outbound calls, at most half the carrier's shared daily limit** (`DAILY_CALL_BUDGET_CENTS`). It is far above what a busy crew dials in a day.
+- **It is checked before dialing and never ends a call.** If the count itself fails, the call goes through. People can still call in.

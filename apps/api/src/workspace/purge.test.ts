@@ -65,9 +65,11 @@ function world(options: WorldOptions = {}): {
         purge_receipt_email: "owner@acme.test",
         calendar_cleanup_unconfirmed_at: null,
         calendar_cleanup_unconfirmed_count: 0,
+        purge_failures: 0,
       },
     ],
   );
+  sb.on("PATCH", "/rest/v1/companies", () => []);
   const steps = options.steps ?? [{ step: null, deleted: 0, done: true }];
   let index = 0;
   sb.on("POST", "/rest/v1/rpc/purge_workspace_step", () => {
@@ -255,6 +257,7 @@ describe(purgeClosedWorkspaces, () => {
       { id: COMPANY_ID, stripe_customer_id: null, purge_receipt_email: null },
       { id: other, stripe_customer_id: null, purge_receipt_email: null },
     ]);
+    sb.on("PATCH", "/rest/v1/companies", () => []);
     sb.on("GET", "/rest/v1/message_attachments", () => []);
     sb.on("GET", "/rest/v1/attachments", () => []);
     sb.on("GET", "/rest/v1/voicemail_greetings", () => []);
@@ -442,8 +445,53 @@ describe(purgeClosedWorkspaces, () => {
     await purgeClosedWorkspaces(env, new Date("2026-08-25T00:00:00Z"));
 
     const query = sb.find("GET", "/rest/v1/companies")[0].url.searchParams;
-    expect(query.getAll("purge_after")).toContain("lte.2026-08-25T00:00:00.000Z");
+    expect(query.get("purge_due_at")).toBe("lte.2026-08-25T00:00:00.000Z");
+    expect(query.get("order")).toBe("purge_due_at.asc");
     expect(query.get("purged_at")).toBe("is.null");
+  });
+
+  describe("a workspace that does not finish", () => {
+    const now = new Date("2026-08-25T00:00:00Z");
+    const company = (purge_failures: number) => ({
+      id: COMPANY_ID,
+      name: "Acme Plumbing",
+      stripe_customer_id: null,
+      purge_receipt_email: null,
+      calendar_cleanup_unconfirmed_at: null,
+      calendar_cleanup_unconfirmed_count: 0,
+      purge_failures,
+    });
+    const retries = (sb: SupabaseStub) =>
+      sb.find("PATCH", "/rest/v1/companies").map((call) => call.body);
+
+    it.each([
+      [0, 1, "2026-08-25T23:00:00.000Z"],
+      [1, 2, "2026-08-26T23:00:00.000Z"],
+      [9, 10, "2026-08-31T23:00:00.000Z"],
+    ])("waits longer after each failure (%i before)", async (before, after, at) => {
+      const { sb, routes } = world({
+        companies: [company(before)],
+        attachments: [{ storage_path: `${COMPANY_ID}/a` }],
+        storageFails: true,
+      });
+      stubFetch(...routes);
+      await purgeClosedWorkspaces(env, now);
+      expect(retries(sb)).toEqual([
+        // Given up its place before any work, in case the run is cut off.
+        { purge_retry_at: now.toISOString(), purge_failures: before },
+        { purge_retry_at: at, purge_failures: after },
+      ]);
+    });
+
+    it("goes behind the others when it only ran out of time, with a clean count", async () => {
+      const { sb, routes } = world({
+        companies: [company(3)],
+        steps: [{ step: "messages", deleted: 500, done: false }],
+      });
+      stubFetch(...routes);
+      await purgeClosedWorkspaces(env, now);
+      expect(retries(sb).at(-1)).toEqual({ purge_retry_at: now.toISOString(), purge_failures: 0 });
+    });
   });
 });
 

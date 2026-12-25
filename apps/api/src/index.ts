@@ -7,6 +7,8 @@ import { securityHeaders } from "./http/security-headers";
 import { sweepDeletedAttachments } from "./attachments/sweep";
 import { companyContext } from "./auth/company";
 import { jwtAuth } from "./auth/jwt";
+import { sendSecondFactorNotices } from "./auth/account-notices";
+import { closeEndedSessions } from "./auth/revoke-sessions";
 import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
 import { runGraceJob } from "./billing/grace";
 import { sweepUncreditedConversions } from "./billing/prepay";
@@ -14,6 +16,7 @@ import { runSubscriptionReconcileJob } from "./billing/reconcile";
 import { deliverStateTransitions } from "./analytics/state-transition-outbox";
 import { captureException, errorLogText } from './observability/capture';
 import type { ExceptionContext, WaitUntil } from './observability/capture';
+import { loggedPath } from "./observability/scrub";
 import { isCronSchedule } from './crons/schedules';
 import type { CronSchedule } from './crons/schedules';
 import { runReferralMonthsJob } from "./referrals/referrals";
@@ -29,7 +32,7 @@ import { getDb } from "./db";
 import { databasePressure, databaseTrouble } from "./db-pressure";
 import { rigDatabaseRefusal } from "./environments/database";
 import { servesRigRoutes } from "./environments/policy";
-import { callerIp } from "./public-links/guard";
+import { callerNetwork } from "./public-links/guard";
 import { geocodeContactsJob, geocodeTasksJob } from "./geocode/jobs";
 import { runLeadChaseJob } from "./notifications/lead-chase";
 import { runScheduledSendJob } from "./messaging/scheduled-send";
@@ -44,6 +47,7 @@ import {
   runMarketingContactRetentionJob,
 } from "./marketing/contact-retention";
 import { runCarrierCeilingJob } from "./billing/carrier-ceiling";
+import { runDailyCallSpendJob } from "./calls/daily-budget";
 import { retryInterruptedSends } from "./messaging/retry-interrupted";
 import { runAupSignalsJob } from "./messaging/aup-watch";
 import { runRetentionEnforceJob } from "./workspace/retention-enforce";
@@ -307,7 +311,7 @@ app.get("/health", (c) => {
 
 app.get("/health/db", async (c) => {
   const env = getEnv(c.env);
-  const permit = await env.PUBLIC_LINK_RATE_LIMITER?.limit({ key: `health-db:${callerIp(c)}` });
+  const permit = await env.PUBLIC_LINK_RATE_LIMITER?.limit({ key: `health-db:${callerNetwork(c)}` });
   if (permit?.success === false) return c.body(null, 429);
 
   let colo: string | undefined;
@@ -525,7 +529,7 @@ const handleAppError: ErrorHandler<AppEnv> = (error, c) => {
   // them. The ray stays in the log.
   if (databaseTrouble()) {
     console.warn(
-      `[503] database trouble: ${c.req.method} ${new URL(c.req.url).pathname} ray=${c.req.header("cf-ray") ?? "-"}`,
+      `[503] database trouble: ${c.req.method} ${loggedPath(c.req.url)} ray=${c.req.header("cf-ray") ?? "-"}`,
     );
     return overloadedResponse(c, allowedOriginsOf(c));
   }
@@ -538,7 +542,7 @@ const handleAppError: ErrorHandler<AppEnv> = (error, c) => {
   //   3. a `request_id` (the ray) returned to the client, so a founder can jump
   //      straight from a failed request to the exact log line and exception.
   const {method} = c.req;
-  const path = new URL(c.req.url).pathname;
+  const path = loggedPath(c.req.url);
   const rayId = c.req.header("cf-ray") ?? undefined;
   reportUnexpected(
     c.env,
@@ -696,6 +700,8 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:calendar-sync", runCalendarSyncJob),
     job("job:customer-erasure", processCustomerErasures),
     job("job:webhook-disable-emails", runWebhookDisableEmails),
+    job("job:second-factor-notices", sendSecondFactorNotices),
+    job("job:close-ended-sessions", closeEndedSessions),
     job("job:deliver-state-transitions", deliverStateTransitions),
     // #243: a slow receiver chosen by a customer must not delay recovery jobs.
     job("job:deliver-outbound-webhooks", deliverOutboundWebhooks),
@@ -798,7 +804,10 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
   // tomorrow") expires the moment the ceiling is hit, and a nightly sweep
   // would always arrive after that. The usage_alerts ledger, keyed on the UTC
   // day, keeps it to one warning per crew per day.
-  "25 * * * *": [job("job:carrier-ceiling", runCarrierCeilingJob)],
+  "25 * * * *": [
+    job("job:carrier-ceiling", runCarrierCeilingJob),
+    job("job:daily-call-spend", runDailyCallSpendJob),
+  ],
   "30 15 * * *": [
     job("job:prune-webhook-events", pruneWebhookEvents),
     // #581: the widget's proof-of-number rows. Beside the others because it is
@@ -870,7 +879,7 @@ export const handler = {
         error,
         {
           source: "api",
-          route: `${request.method} ${new URL(request.url).pathname}`,
+          route: `${request.method} ${loggedPath(request.url)}`,
           extra: { escaped_onerror: true, ...(rayId ? { cf_ray: rayId } : {}) },
         },
         (promise) => ctx.waitUntil(promise),
@@ -880,7 +889,7 @@ export const handler = {
       // carrying `?q=<a customer's street address>` would be retained; SPEC §10
       // is about where a customer's data ends up, on every destination.
       console.error(
-        `[fetch-guard] uncaught ${request.method} ${new URL(request.url).pathname} ` +
+        `[fetch-guard] uncaught ${request.method} ${loggedPath(request.url)} ` +
           `ray=${rayId ?? "-"}:`,
         errorLogText(error),
       );

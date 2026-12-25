@@ -283,7 +283,7 @@ export async function handleInboundMessage(
     // whose ceilings apply, plus any ops override.
     .select(`id,company_id,status,companies(${INBOUND_COMPANY_COLUMNS})`)
     .eq("number_e164", toE164)
-    .neq("status", "released")
+    .in("status", ["active", "suspended"])
     .limit(1);
   if (numberError) {
     throw new Error(`phone_numbers lookup failed: ${numberError.message}`);

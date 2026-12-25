@@ -198,6 +198,23 @@ const NULLABLE_SCOPE = new Set([
  * still fails CI, because the number changes.
  */
 const ALLOWED: Record<string, { count: number; why: string }> = {
+  // ---- One number is in service for one workspace, so these ask everybody.
+  "routes/porting.ts::phone_numbers": {
+    count: 1,
+    why: "refuseNumberInService: is this number live anywhere? Only yes or no leaves the function.",
+  },
+  "routes/text-enablement.ts::phone_numbers": {
+    count: 1,
+    why: "resubmit asks whether the number is live anywhere. Only yes or no is used.",
+  },
+  "calls/unauthorized-leg.ts::member_telephony_credentials": {
+    count: 1,
+    why: "resolves the workspace FROM the carrier's SIP username on a webhook. Two matches count as none.",
+  },
+  "telnyx/port-credentials.ts::port_requests": {
+    count: 1,
+    why: "daily sweep that encrypts what open transfers hold, across every workspace",
+  },
   /**
    * #224: the webhook's direction of travel, and the one lookup in this feature
    * that CANNOT carry a company scope — because resolving the company is what
@@ -353,26 +370,12 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     why: "the same sweep, for live 10DLC campaigns still costing us money",
   },
 
-  "tasks/overdue-notice.ts::tasks": {
-    count: 1,
-    why:
-      "the overdue-task notifier, batched across all tenants like the due-soon " +
-      "one. It selects company_id so it can fan the alerts back out per workspace",
-  },
-
   "tasks/assignees.ts::task_assignees": {
     count: 1,
     why:
       "the crew of the tasks the due and overdue notifiers just read, batched " +
       "across all tenants. Keyed by task id, and the task rows carry their own " +
       "company_id to fan the notices back out",
-  },
-
-  "tasks/due-notice.ts::tasks": {
-    count: 1,
-    why:
-      "the due-task notifier, batched across all tenants. It selects " +
-      "company_id precisely so it can fan the notices back out per workspace",
   },
 
 

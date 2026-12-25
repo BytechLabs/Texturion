@@ -225,7 +225,10 @@ export function useActionConfirmation(): ActionConfirmation {
       // Already open means the code we just sent came back refused. The dialog
       // stays up and says so once — the next thing to do is ask for another. Read
       // off the ref, because this runs from a closure that may be a render behind.
-      const alreadyOpen = heldRef.current !== null;
+      // A DIFFERENT demand is not a refused code: an authenticator set up during this
+      // sign-in is followed by the emailed code, which has not been sent yet.
+      const alreadyOpen = heldRef.current !== null
+        && (heldRef.current.kind === kind || kind !== "email");
       setRejected(alreadyOpen);
       heldRef.current = { kind, action, retry };
       setHeld(heldRef.current);

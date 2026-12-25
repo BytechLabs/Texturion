@@ -250,6 +250,9 @@ const SUITES = [
   "visit_texts",
   "deleted_files",
   "contact_and_author_access",
+  "calendar_shares_and_follows_people",
+  "text_enablement_claims",
+  "sign_in_checks",
 ];
 
 const args = process.argv.slice(2);

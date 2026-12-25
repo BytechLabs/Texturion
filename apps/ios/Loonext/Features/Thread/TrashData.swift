@@ -155,7 +155,7 @@ enum TrashText {
             }
             let base = AppStrings.translate(locale, baseKey)
             if details?.has_voicemail == true, outcome != CallOutcome.voicemail {
-                return base + " · " + AppStrings.translate(locale, "trash.callWithVoicemail")
+                return base + ". " + AppStrings.translate(locale, "trash.callWithVoicemail")
             }
             return base
         default:
@@ -187,12 +187,12 @@ enum TrashText {
         } else {
             deleted = AppStrings.translate(locale, "trash.deletedByUnknown", ["when": when])
         }
-        return deleted + " · " + daysLeftLabel(purgeAfter: row.purge_after, locale: locale, now: now)
+        return deleted + ". " + daysLeftLabel(purgeAfter: row.purge_after, locale: locale, now: now)
     }
 
     /// "Conversation · Dana Whitcomb": what a row is, for the confirmation and for VoiceOver.
     static func subject(_ row: TrashRow, locale: String?) -> String {
-        kindLabel(row, locale: locale) + " · " + whoLabel(row, locale: locale)
+        kindLabel(row, locale: locale) + ", " + whoLabel(row, locale: locale)
     }
 
     static func deleteForeverBody(_ row: TrashRow, locale: String?) -> String {

@@ -94,6 +94,8 @@ export interface ContactRequestBody {
   company?: string;
   /** Honeypot value, always sent (empty for humans). */
   website: string;
+  /** Sent when the build has a captcha key. */
+  turnstileToken?: string;
 }
 
 /**
@@ -104,6 +106,7 @@ export interface ContactRequestBody {
  */
 export function buildContactRequestBody(
   values: ContactFormValues,
+  turnstileToken?: string,
 ): ContactRequestBody {
   const body: ContactRequestBody = {
     name: values.name.trim(),
@@ -115,6 +118,7 @@ export function buildContactRequestBody(
   if (company.length > 0) {
     body.company = company;
   }
+  if (turnstileToken !== undefined) body.turnstileToken = turnstileToken;
   return body;
 }
 
@@ -159,6 +163,7 @@ export interface ContactSubmitConfig {
   copy?: ContactCopy;
   /** Base API origin, e.g. publicEnv.NEXT_PUBLIC_API_URL. */
   apiBaseUrl: string;
+  turnstileToken?: string;
   /** Injectable fetch for tests; defaults to the global. */
   fetchImpl?: typeof fetch;
   signal?: AbortSignal;
@@ -184,7 +189,7 @@ export async function submitContact(
     response = await fetchImpl(contactEndpoint(config.apiBaseUrl), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(buildContactRequestBody(values)),
+      body: JSON.stringify(buildContactRequestBody(values, config.turnstileToken)),
       signal: config.signal,
     });
   } catch {

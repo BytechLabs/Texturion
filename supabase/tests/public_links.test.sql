@@ -302,7 +302,8 @@ begin
        'api_mint_public_link', 'api_resolve_public_link', 'api_revoke_public_link',
        'api_revoke_public_links_for_subject', 'api_public_link_misses',
        'api_prune_public_link_access', 'api_issue_quote_decision_link',
-       'api_record_quote_decision', 'api_undo_quote_acceptance'
+       'api_record_quote_decision', 'api_undo_quote_acceptance',
+       'claim_public_link_egress'
      )
      and (
        has_function_privilege('anon', p.oid, 'execute')
@@ -335,6 +336,64 @@ begin
   update public.tasks set deleted_at = now() where id = v_task;
   if not exists (select 1 from public.public_links where id = v_link and revoked_at is not null) then
     raise exception 'Deleting a task did not revoke its photo link';
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- A photo link has its own download budget. Files the workspace was already
+-- charged for do not count again, and a refusal charges nobody.
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  v_company uuid := 'ea000000-0000-4000-8000-0000000000c1';
+  v_first   uuid;
+  v_second  uuid;
+  v_claims  int;
+
+  a constant jsonb := '[{"key":"attachments/a.jpg","bucket":"attachments","bytes":600}]';
+  b constant jsonb := '[{"key":"attachments/b.jpg","bucket":"attachments","bytes":600}]';
+begin
+  v_first := public.api_mint_public_link(
+    pg_temp.h('budget-1'), v_company, 'photo_set', 'task_photos',
+    'ea000000-0000-4000-8000-0000000000f6'::uuid, now() + interval '1 day');
+  v_second := public.api_mint_public_link(
+    pg_temp.h('budget-2'), v_company, 'photo_set', 'task_photos',
+    'ea000000-0000-4000-8000-0000000000f6'::uuid, now() + interval '1 day');
+
+  for i in 1..2 loop
+    if (public.claim_public_link_egress(
+          v_first, v_company, now() - interval '30 days', now() - interval '1 hour',
+          a, 100000, 1000) ->> 'allowed')::boolean is not true then
+      raise exception 'view % inside the link budget was refused', i;
+    end if;
+  end loop;
+  if (select egress_bytes from public.public_links where id = v_first) is distinct from 600 then
+    raise exception 'the same file was charged to the link twice';
+  end if;
+
+  select count(*) into v_claims from public.egress_events where company_id = v_company;
+  if (public.claim_public_link_egress(
+        v_first, v_company, now() - interval '30 days', now() - interval '1 hour',
+        b, 100000, 1000) ->> 'allowed')::boolean is not false then
+    raise exception 'a link went past its own budget';
+  end if;
+  if (select count(*) from public.egress_events where company_id = v_company)
+     is distinct from v_claims then
+    raise exception 'a refused link still charged the workspace';
+  end if;
+
+  if (public.claim_public_link_egress(
+        v_second, v_company, now() - interval '30 days', now() - interval '1 hour',
+        b, 100000, 1000) ->> 'allowed')::boolean is not true then
+    raise exception 'one spent link stopped another';
+  end if;
+  if (public.claim_public_link_egress(
+        v_second, v_company, now() - interval '30 days', now() - interval '1 hour',
+        '[{"key":"attachments/c.jpg","bucket":"attachments","bytes":100}]', 1200, 1000)
+        ->> 'allowed')::boolean is not false
+     or (select egress_bytes from public.public_links where id = v_second) is distinct from 600 then
+    raise exception 'the workspace allowance must still apply, and charge the link nothing';
   end if;
 end $$;
 

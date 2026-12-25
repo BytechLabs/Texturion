@@ -1,9 +1,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { supabaseStub } from "../test/routes-harness";
 import { stripComments } from "../test/source-tree";
+import { completeEnv, stubFetch } from "../test/support";
+import { closeEndedSessions } from "./revoke-sessions";
 
 /**
  * #581/C7 — ending somebody's access has to end ALL of it, on every path.
@@ -137,5 +140,30 @@ describe("every path that ends access goes through the one that finishes the job
       const body = stripComments(readFileSync(file, "utf8"));
       expect(body, `${file} (${why}) must reach the shared module`).toContain(needs);
     }
+  });
+});
+
+describe("sign-ins that Supabase Auth ended by itself", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("deletes the phone lines they could still ring on", async () => {
+    const env = completeEnv();
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_close_ended_sessions", () => ({
+      sessions: 1,
+      voice_credentials: ["cred-1", "cred-2"],
+    }));
+    const deleted: string[] = [];
+    stubFetch((url, request) => {
+      if (!url.pathname.startsWith("/v2/telephony_credentials/")) return undefined;
+      deleted.push(`${request.method} ${url.pathname}`);
+      return Response.json({ data: {} });
+    }, sb.route);
+
+    await closeEndedSessions(env);
+    expect(deleted).toEqual([
+      "DELETE /v2/telephony_credentials/cred-1",
+      "DELETE /v2/telephony_credentials/cred-2",
+    ]);
   });
 });

@@ -53,10 +53,6 @@ const MAJOR = {
   "actions/upload-artifact": "v4",
   "gradle/actions": "v4",
   "android-actions/setup-android": "v3",
-  // A BRANCH, not a tag — see the comment in ship.yml. Resolving it is what
-  // told us that, and it is why this looks up refs generically rather than
-  // assuming everything upstream is tagged sensibly.
-  "supabase/setup-cli": "v1",
 };
 
 const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;

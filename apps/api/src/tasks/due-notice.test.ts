@@ -16,6 +16,7 @@ import {
   TASK_DUE_BATCH,
   TASK_DUE_LEAD_MINUTES,
   TASK_DUE_MAX_LATE_MINUTES,
+  TASK_NOTICES_PER_COMPANY,
 } from "./due-notice";
 import { TASK_DUE_COPY } from "./due-notice-copy";
 
@@ -69,7 +70,7 @@ function world(
   } = {},
 ): SupabaseStub {
   const sb = supabaseStub(env);
-  sb.on("GET", "/rest/v1/tasks", () => options.tasks ?? [dueTask()]);
+  sb.on("POST", "/rest/v1/rpc/api_due_task_notices", () => options.tasks ?? [dueTask()]);
   // The claim returns the row it changed; an empty array means another run
   // already owns this task.
   sb.on("PATCH", "/rest/v1/tasks", () =>
@@ -172,29 +173,22 @@ describe(dueNoticeLink, () => {
 });
 
 describe(notifyDueTasksJob, () => {
-  it("asks only for work that is due, live, and someone's to do", async () => {
+  it("asks only for the window worth a push, with a share for each workspace", async () => {
     const sb = world();
     stubFetch(sb.route);
 
     await notifyDueTasksJob(env, NOW);
 
-    const params = sb.find("GET", "/rest/v1/tasks")[0].url.searchParams;
     // The window reaches AHEAD of now: a reminder that arrives on the deadline
-    // has already missed it.
-    expect(params.get("due_at")).toBe(
-      `lte.${new Date(NOW.getTime() + TASK_DUE_LEAD_MINUTES * 60_000).toISOString()}`,
-    );
-    // Reminded already, deleted, or unassigned: none of those is owed a push.
-    expect(params.get("due_notified_at")).toBe("is.null");
-    expect(params.get("deleted_at")).toBe("is.null");
-    expect(params.get("assigned_user_id")).toBe("not.is.null");
-    // Completion is the task's effective done state (the promoted message's, or
-    // the task's own for a call-anchored job), so a finished job is excluded by
-    // the computed column. It must NOT be an inner embed of messages: that
-    // would drop every call-anchored job and never remind anyone of it.
-    expect(params.get("task_done_at")).toBe("is.null");
-    expect(params.get("select")).not.toContain("messages");
-    expect(params.get("limit")).toBe(String(TASK_DUE_BATCH));
+    // has already missed it. It stops a day back: older news is stale.
+    expect(sb.find("POST", "/rest/v1/rpc/api_due_task_notices")[0].body).toEqual({
+      p_kind: "due",
+      p_due_from: new Date(NOW.getTime() - TASK_DUE_MAX_LATE_MINUTES * 60_000).toISOString(),
+      p_due_to: new Date(NOW.getTime() + TASK_DUE_LEAD_MINUTES * 60_000).toISOString(),
+      p_per_company: TASK_NOTICES_PER_COMPANY,
+      p_limit: TASK_DUE_BATCH,
+    });
+    expect(TASK_NOTICES_PER_COMPANY).toBeLessThan(TASK_DUE_BATCH);
   });
 
   it("stamps the task before sending, so a crash cannot remind twice", async () => {
@@ -310,26 +304,8 @@ describe(notifyDueTasksJob, () => {
     expect(params.get("deactivated_at")).toBe("is.null");
   });
 
-  it("claims long-overdue work without waking anyone for it", async () => {
-    // A deadline from last month is not worth a push, and the first run after
-    // any gap (a new column with no history stamped, a restored backup, a bulk
-    // import of dated work) would otherwise fire one alert per historical
-    // task. Stamping it anyway is what empties the queue for good.
-    const longAgo = new Date(
-      NOW.getTime() - (TASK_DUE_MAX_LATE_MINUTES + 60) * 60_000,
-    ).toISOString();
-    const sb = world({ tasks: [dueTask({ due_at: longAgo })] });
-    stubFetch(sb.route);
-
-    await notifyDueTasksJob(env, NOW);
-
-    expect(sb.find("PATCH", "/rest/v1/tasks")).toHaveLength(1);
-    expect(sb.find("GET", "/rest/v1/push_subscriptions")).toHaveLength(0);
-  });
-
   it("still reminds about work that came due during an outage", async () => {
-    // The scan has no lower bound on purpose: a few hours late is exactly when
-    // the reminder is still worth having.
+    // A few hours late is exactly when the reminder is still worth having.
     const hoursLate = new Date(NOW.getTime() - 4 * 60 * 60_000).toISOString();
     const sb = world({ tasks: [dueTask({ due_at: hoursLate })] });
     stubFetch(sb.route);

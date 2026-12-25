@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { supabaseStub } from "../test/routes-harness";
+import { completeEnv, stubFetch } from "../test/support";
+import { sendSecondFactorNotices } from "./account-notices";
+
+const CLAIM = "/rest/v1/rpc/claim_second_factor_notices";
+const RELEASE = "/rest/v1/rpc/release_second_factor_notice";
+const FACTOR_ID = "11111111-1111-4111-8111-111111111111";
+
+afterEach(() => vi.unstubAllGlobals());
+
+function setup(providerStatus: number, locale: string | null) {
+  const env = completeEnv();
+  const sb = supabaseStub(env);
+  sb.on("POST", CLAIM, () => [
+    {
+      factor_id: FACTOR_ID,
+      user_id: "22222222-2222-4222-8222-222222222222",
+      email: "tech@example.test",
+      locale,
+    },
+  ]);
+  sb.on("POST", RELEASE, () => null);
+  const email: Request[] = [];
+  stubFetch((url, request) => {
+    if (url.href !== "https://api.resend.com/emails") return undefined;
+    email.push(request.clone());
+    return Response.json({ id: "notice" }, { status: providerStatus });
+  }, sb.route);
+  return { env, sb, email };
+}
+
+describe("telling somebody an authenticator was added to their account", () => {
+  it.each([
+    [null, "An authenticator app was added to your account"],
+    ["fr-CA", "Une application d’authentification a été ajoutée à votre compte"],
+  ])("writes to the account holder in their language: %s", async (locale, subject) => {
+    const { env, sb, email } = setup(200, locale);
+    await sendSecondFactorNotices(env);
+
+    expect(email).toHaveLength(1);
+    expect(email[0].headers.get("Idempotency-Key")).toBe(`second-factor-added:${FACTOR_ID}`);
+    await expect(email[0].json()).resolves.toMatchObject({ to: ["tech@example.test"], subject });
+    expect(sb.find("POST", RELEASE)).toHaveLength(0);
+  });
+
+  it("tries again later when the email could not be sent", async () => {
+    const { env, sb } = setup(422, null);
+    await expect(sendSecondFactorNotices(env)).rejects.toThrow("Second factor notice errors: 1.");
+    expect(sb.find("POST", RELEASE)[0].body).toEqual({ p_factor_id: FACTOR_ID });
+  });
+});

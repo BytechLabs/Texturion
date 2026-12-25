@@ -1840,15 +1840,15 @@ private struct ThreadHeader: View {
     private var subtitle: String {
         var parts = statusLabel(detail.status, locale: appLocale)
         let trailing = assigneeName ?? phoneLabel
-        parts += " · \(trailing)"
+        parts += ", \(trailing)"
         if controller.threadOptedOut == true {
-            parts += " · " + AppStrings.translate(appLocale, "thread.optedOut")
+            parts += ", " + AppStrings.translate(appLocale, "thread.optedOut")
         }
         if controller.blockedSender != nil {
-            parts += " · " + AppStrings.translate(appLocale, "thread.blockedBadge")
+            parts += ", " + AppStrings.translate(appLocale, "thread.blockedBadge")
         }
         if detail.muted == true {
-            parts += " · " + AppStrings.translate(appLocale, "thread.mutedBadge")
+            parts += ", " + AppStrings.translate(appLocale, "thread.mutedBadge")
         }
         return parts
     }

@@ -409,7 +409,7 @@ private struct MessageMetaLine: View {
            let delivery = deliveryLabel(message, locale: appLocale) {
             parts.append(delivery)
         }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ", ")
     }
 
     private func failureButton(_ key: String, action: @escaping @MainActor () -> Void) -> some View {
@@ -431,7 +431,7 @@ private struct MessageMetaLine: View {
             && failureReasonOf(message.error_reason, message.error_code) == .optOut
         let timeAndStatus = timeAndDelivery
         let name = message.direction == MessageDirection.outbound
-            ? authorName.map { "\($0) · " } ?? ""
+            ? authorName.map { "\($0), " } ?? ""
             : ""
         let action = failed && !message.automated
             ? sendFailureAction(message.error_reason, message.error_code)
@@ -496,8 +496,8 @@ private struct MessageMetaLine: View {
             }
             if message.done_at != nil {
                 Text(
-                    AppStrings.translate(appLocale, "thread.done")
-                        + (doneByName.map { " · \($0)" } ?? "")
+                    doneByName.map { AppStrings.translate(appLocale, "thread.doneBy", ["name": $0]) }
+                        ?? AppStrings.translate(appLocale, "thread.done")
                 )
                 .font(.golos(10.5))
                 .foregroundStyle(BrandColor.muted300)
@@ -630,7 +630,7 @@ struct EventLine: View {
     // `.underline` is a Text modifier and must be applied while this is still
     // a Text — after `.foregroundStyle` it no longer is.
     private var sentence: some View {
-        Text("\(text) · \(bubbleTime(timeIso))")
+        Text("\(text), \(bubbleTime(timeIso))")
             .underline(onTap != nil, pattern: .dot)
             .font(.golos(11))
             .foregroundStyle(BrandColor.muted400)

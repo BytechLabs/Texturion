@@ -300,6 +300,7 @@
             phone: formText(data, "phone"),
             website: formText(data, "website"),
             turnstileToken: token,
+            lang,
           }))
         : post("/widget/verify", {
             verificationId,

@@ -102,6 +102,7 @@ declare
     'push_subscriptions', 'device_push_tokens', 'member_telephony_credentials',
     'notification_prefs', 'notification_reads', 'notification_read_items',
     'mfa_recovery_codes', 'mfa_recovery_attempts', 'audit_log',
+    'second_factor_notices',
     -- #293: a member's own deferral of a thread, and their own note about it.
     'conversation_snoozes',
     -- #694: which member muted or followed which thread.
@@ -139,6 +140,8 @@ declare
     'quotes',
     -- §4 prospect data
     'contact_messages', 'marketing_contacts',
+    -- The network behind each day's comparison requests, kept for that day.
+    'marketing_claim_days',
     -- #232/D124: a website visitor's mobile number and IP, plus a code HASH,
     -- kept 30 days for abuse forensics. Prospect data rather than contact
     -- data: at the moment the row is written the person is a stranger on
@@ -147,7 +150,7 @@ declare
     'widget_verifications',
     'calendar_feed_tokens',
     -- #245: a provider account identifier and encrypted bearer/PKCE material.
-    'calendar_connections', 'oauth_states',
+    'calendar_connections', 'oauth_states', 'calendar_grant_revocations',
     -- §5 operational data with an identifier attached
     'prepayments', 'referrals',
     'email_events', 'email_suppressions', 'email_ledger', 'public_link_access',

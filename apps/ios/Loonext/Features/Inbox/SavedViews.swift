@@ -271,7 +271,5 @@ func suggestViewName(
     if selection.spamOnly { parts.append("Spam") }
     if selection.snoozedOnly { parts.append("Snoozed") }
     if selection.awaitingOnly { parts.append("Unanswered") }
-    // A middot, not a dash: Law 6 bans em and en dashes in rendered copy and a
-    // hyphen reads as part of a word.
-    return parts.joined(separator: " · ")
+    return parts.joined(separator: ", ")
 }

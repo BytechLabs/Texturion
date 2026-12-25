@@ -936,7 +936,7 @@ export const settingsMoreEn = {
   tagNeverUsed: "never used",
   tagUsesOne: "{count} conversation",
   tagUsesMany: "{count} conversations",
-  tagLastUsed: " · last {when}",
+  tagLastUsed: ", last {when}",
   tagDescribeAria: "Describe {name}",
   tagEditDescriptionAria: "Edit the description for {name}",
   tagMerge: "Merge",
@@ -1031,8 +1031,8 @@ export const settingsMoreEn = {
   tfaDescription:
     "A code from your phone, on top of your password. It is what stops a " +
     "stolen password becoming somebody texting your customers as you.",
-  tfaAuthenticatorFactorName: "Authenticator app · {date}",
-  tfaPasskeyFactorName: "Passkey · {date}",
+  tfaAuthenticatorFactorName: "Authenticator app, {date}",
+  tfaPasskeyFactorName: "Passkey, {date}",
   tfaStartFailed: "Couldn't start setup. Try again.",
   tfaUnexpectedStep: "Unexpected passkey step. Start again.",
   tfaPasskeyFailed:
@@ -1128,6 +1128,7 @@ export const settingsMoreEn = {
     "Any number using it goes back to the written words, read aloud. Callers " +
     "hear the change on the next call.",
   greetingKeepIt: "Keep it",
+  greetingPickToDelete: "Choose one to delete",
 
   /* When the plan's own state could not be read (#277) */
   planStateUnknown:
@@ -2067,7 +2068,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tagNeverUsed: "jamais utilisée",
   tagUsesOne: "{count} conversation",
   tagUsesMany: "{count} conversations",
-  tagLastUsed: " · dernière fois {when}",
+  tagLastUsed: ", dernière fois {when}",
   tagDescribeAria: "Décrire {name}",
   tagEditDescriptionAria: "Modifier la description de {name}",
   tagMerge: "Fusionner",
@@ -2175,8 +2176,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Un code venant de votre téléphone, en plus de votre mot de passe. C'est " +
     "ce qui empêche un mot de passe volé de devenir quelqu'un qui texte vos " +
     "clients en votre nom.",
-  tfaAuthenticatorFactorName: "Application d'authentification · {date}",
-  tfaPasskeyFactorName: "Clé d'accès · {date}",
+  tfaAuthenticatorFactorName: "Application d'authentification, {date}",
+  tfaPasskeyFactorName: "Clé d'accès, {date}",
   tfaStartFailed: "Impossible de lancer la configuration. Réessayez.",
   tfaUnexpectedStep: "Étape de clé d'accès inattendue. Recommencez.",
   tfaPasskeyFailed:
@@ -2278,6 +2279,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Tout numéro qui l'utilise revient aux mots écrits, lus à voix haute. Les " +
     "appelants entendent le changement au prochain appel.",
   greetingKeepIt: "Le garder",
+  greetingPickToDelete: "Choisissez celui à supprimer",
 
   planStateUnknown:
     "Nous n'avons pas pu vérifier votre forfait pour l'instant. Rien n'a changé.",
