@@ -40,6 +40,7 @@ const live = {
   restricted: ["rk", "live", "readablestemforthistest"].join("_"),
   telnyx: `KEY${"ABCDEF".repeat(5)}_readablestem`,
   supabase: ["sb", "secret", "readable-stem-for-this-test"].join("_"),
+  loonext: ["lnx", "readable-stem-as-long-as-a-key-we-really-make"].join("_"),
   pooler: [
     "postgresql://postgres.projectrefstem:",
     "stem-password-for-a-test",
@@ -56,14 +57,16 @@ describe("what it reads as a live secret", () => {
     ["stripe-live-restricted-key", live.restricted],
     ["telnyx-v2-key", live.telnyx],
     ["supabase-secret-key", live.supabase],
+    ["loonext-api-key", live.loonext],
     ["pooler-url-with-password", live.pooler],
   ])("reads %s", (shape, value) => {
     expect(shapesOf(`STRIPE_OR_WHATEVER=${value}\n`)).toEqual([shape]);
     expect(shapesOf(`const value = "${value}";`)).toEqual([shape]);
   });
 
-  it("names five shapes, and every one is exercised above", () => {
+  it("names six shapes, and every one is exercised above", () => {
     expect(guard.SHAPES.map((shape) => shape.name).toSorted()).toEqual([
+      "loonext-api-key",
       "pooler-url-with-password",
       "stripe-live-restricted-key",
       "stripe-live-secret-key",
@@ -86,8 +89,9 @@ describe("what it reads as a live secret", () => {
 });
 
 describe("what it reads through escapes", () => {
-  const everyKey = [live.stripe, live.restricted, live.telnyx, live.supabase, live.pooler].join("\n");
-  const allFive = [
+  const everyKey = [live.stripe, live.restricted, live.telnyx, live.supabase, live.loonext, live.pooler].join("\n");
+  const allShapes = [
+    "loonext-api-key",
     "pooler-url-with-password",
     "stripe-live-restricted-key",
     "stripe-live-secret-key",
@@ -96,16 +100,16 @@ describe("what it reads through escapes", () => {
   ];
 
   it("reads every shape in a JSON string, a transcript's line", () => {
-    expect(shapesOf(JSON.stringify(`${everyKey}\n`)).toSorted()).toEqual(allFive);
+    expect(shapesOf(JSON.stringify(`${everyKey}\n`)).toSorted()).toEqual(allShapes);
   });
 
   it("reads them escaped twice, as in a JSON dump of a JSON log", () => {
-    expect(shapesOf(JSON.stringify(JSON.stringify(`${everyKey}\n`))).toSorted()).toEqual(allFive);
+    expect(shapesOf(JSON.stringify(JSON.stringify(`${everyKey}\n`))).toSorted()).toEqual(allShapes);
   });
 
   it("reads them URL-encoded, as in a request log or a HAR file", () => {
     expect(shapesOf(`Authorization: Bearer%20${live.stripe}`)).toEqual(["stripe-live-secret-key"]);
-    expect(shapesOf(`next=${encodeURIComponent(everyKey)}`).toSorted()).toEqual(allFive);
+    expect(shapesOf(`next=${encodeURIComponent(everyKey)}`).toSorted()).toEqual(allShapes);
   });
 
   it(String.raw`reads them escaped as \u sequences`, () => {
