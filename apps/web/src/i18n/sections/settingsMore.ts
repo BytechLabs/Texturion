@@ -683,7 +683,7 @@ export const settingsMoreEn = {
   navTemplates: "Templates & tags",
   navTemplatesDesc: "Saved replies, and the tags your work is filed under",
   navAi: "Lou",
-  navAiDesc: "Pre-fill task address and due date from messages",
+  navAiDesc: "What Lou drafts and fills in for you",
   navUsage: "Usage",
   navUsageDesc: "Fair use and the spending cap you control",
   navBilling: "Billing",
@@ -1799,9 +1799,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   navTemplatesDesc:
     "Réponses enregistrées, et les étiquettes qui classent votre travail",
   navAi: "Lou",
-  navAiDesc:
-    "Pré-remplir l'adresse et la date d'échéance d'une tâche à partir des " +
-    "messages",
+  navAiDesc: "Ce que Lou rédige et remplit pour vous",
   navUsage: "Utilisation",
   navUsageDesc: "Utilisation raisonnable et le plafond de dépenses que vous contrôlez",
   navBilling: "Facturation",
