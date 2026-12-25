@@ -164,6 +164,25 @@
         "simple": { "limit": 6, "period": 60 }
       },
       {
+        // New tasks, keyed on company + user. One a second for a whole minute
+        // is far above a person typing, and every task feeds the reminder and
+        // calendar jobs all workspaces share.
+        "name": "TASK_CREATE_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1501",
+        "simple": { "limit": 60, "period": 60 }
+      },
+      {
+        // Calendar notices from Google and Microsoft, keyed on IP. High,
+        // because each provider sends every workspace's notices from a few
+        // addresses. A refused notice loses nothing: the five-minute calendar
+        // job reads every connected calendar anyway.
+        "name": "CALENDAR_WEBHOOK_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1502",
+        "simple": { "limit": 600, "period": 60 }
+      },
+      {
         // #261: the signed-URL mint routes had no rate limit at all, and the
         // egress ledger charged per REQUEST — so any member could spend the
         // whole workspace's period download allowance by looping one
@@ -189,6 +208,22 @@
         "type": "ratelimit",
         "namespace_id": "1008",
         "simple": { "limit": 30, "period": 60 }
+      },
+      {
+        // The signed-out calendar feed, per connection. High, because Google
+        // and Microsoft fetch many people's feeds from a few networks.
+        "name": "CALENDAR_FEED_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1201",
+        "simple": { "limit": 300, "period": 60 }
+      },
+      {
+        // Unsubscribe links, per connection. A mail provider sends many
+        // people's one-click requests from the same network.
+        "name": "UNSUBSCRIBE_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1202",
+        "simple": { "limit": 60, "period": 60 }
       },
       {
         // #513: the number picker's own limiter.
@@ -306,41 +341,6 @@
         "type": "ratelimit",
         "namespace_id": "1014",
         "simple": { "limit": 20, "period": 60 }
-      },
-      {
-        // New tasks, keyed on company + user. One a second for a whole minute
-        // is far above a person typing, and every task feeds the reminder and
-        // calendar jobs all workspaces share.
-        "name": "TASK_CREATE_RATE_LIMITER",
-        "type": "ratelimit",
-        "namespace_id": "1501",
-        "simple": { "limit": 60, "period": 60 }
-      },
-      {
-        // Calendar notices from Google and Microsoft, keyed on IP. High,
-        // because each provider sends every workspace's notices from a few
-        // addresses. A refused notice loses nothing: the five-minute calendar
-        // job reads every connected calendar anyway.
-        "name": "CALENDAR_WEBHOOK_RATE_LIMITER",
-        "type": "ratelimit",
-        "namespace_id": "1502",
-        "simple": { "limit": 600, "period": 60 }
-      },
-      {
-        // The signed-out calendar feed, per connection. High, because Google
-        // and Microsoft fetch many people's feeds from a few networks.
-        "name": "CALENDAR_FEED_RATE_LIMITER",
-        "type": "ratelimit",
-        "namespace_id": "1201",
-        "simple": { "limit": 300, "period": 60 }
-      },
-      {
-        // Unsubscribe links, per connection. A mail provider sends many
-        // people's one-click requests from the same network.
-        "name": "UNSUBSCRIBE_RATE_LIMITER",
-        "type": "ratelimit",
-        "namespace_id": "1202",
-        "simple": { "limit": 60, "period": 60 }
       },
       {
         // Text enablement, keyed on workspace + action (order, documents,
