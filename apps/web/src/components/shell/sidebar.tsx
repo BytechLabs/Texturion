@@ -13,7 +13,6 @@ import {
   PanelLeft,
   PhoneIncoming,
   Search,
-  Sparkles,
   Trash2,
   Users,
   Zap,
@@ -22,6 +21,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { LouIcon } from "@/components/ui/lou-icon";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,7 +78,7 @@ interface NavRow {
 }
 
 const FOR_YOU: NavRow = { labelKey: "shell.navForYou", href: "/for-you", icon: Zap, needs: "conversations.read" };
-const LOU: NavRow = { labelKey: "shell.navLou", href: "/lou", icon: Sparkles, needs: "conversations.read" };
+const LOU: NavRow = { labelKey: "shell.navLou", href: "/lou", icon: LouIcon, needs: "conversations.read" };
 const INBOX: NavRow = { labelKey: "shell.navInbox", href: "/inbox", icon: InboxIcon, needs: "conversations.read" };
 const SCHEDULED: NavRow = { labelKey: "shell.navScheduled", href: "/inbox/scheduled", icon: CalendarClock, needs: "conversations.read" };
 const CALLS: NavRow = { labelKey: "shell.navCalls", href: "/calls", icon: PhoneIncoming, needs: "conversations.read" };

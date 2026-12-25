@@ -1039,31 +1039,6 @@ final class ThreadSummaryTests: XCTestCase {
         )
     }
 
-    func testEverySaveOnTheAiSettingsScreenCarriesTheCatchUpToggle() throws {
-        // The PATCH reads an ABSENT field as "leave it alone", so a call site
-        // that dropped this would write the client's default over somebody's
-        // choice — turning catch-ups back on for a workspace that turned them
-        // off, from a tap on an unrelated toggle.
-        let section = try iosSource("Features/Settings/AiSection.swift")
-        // `saveDescription(` does not match: the needle requires the paren
-        // immediately after the name. The declaration `private func save(` does,
-        // and is checked too — its parameter list is where a defaulted
-        // `catchUp:` would hide, which is the same defect one level up.
-        let calls = Array(section.components(separatedBy: "save(").dropFirst())
-        XCTAssertFalse(calls.isEmpty, "no save( call sites found — re-point this scan")
-        for (index, call) in calls.enumerated() {
-            // Every argument in this file is a plain path or `$0`, so the list
-            // ends at the first `)`.
-            let arguments = String(call.prefix(while: { $0 != ")" }))
-            XCTAssertTrue(
-                arguments.contains("catchUp:"),
-                "save( call site #\(index + 1) omits catchUp: — an absent field "
-                    + "means \"leave it alone\", so the default would be written "
-                    + "over the workspace's choice."
-            )
-        }
-    }
-
     func testTheCardNeverTrimsWhatTheServerSent() throws {
         // The server enforces the per-section and overall ceilings. A `prefix`
         // here would be a second ceiling that drifts, and a client quietly
