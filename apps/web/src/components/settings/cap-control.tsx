@@ -180,7 +180,7 @@ export function CapControl({
             </Button>
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               disabled={update.isPending}
               onClick={() => {
                 setProposed(currentValue);

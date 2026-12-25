@@ -55,6 +55,7 @@ struct WhileYouWait: View {
                 // countdown we cannot honour is worse than none. Never 0: a bar
                 // at zero for four days is the spinner this replaces.
                 ProgressView(value: Double(progress.percent) / 100.0)
+                    .tint(BrandColor.accentMark)
                     .padding(.top, 8)
                 if let expected = progress.expected {
                     Text(expected)

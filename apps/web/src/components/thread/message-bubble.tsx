@@ -159,7 +159,7 @@ export function DeliveryState({
       </span>
       {state !== null && (
         <>
-          <span aria-hidden> · </span>
+          <span aria-hidden>, </span>
           <span aria-hidden>{state}</span>
         </>
       )}
@@ -441,7 +441,7 @@ function MessageBubbleView({
                 <Lock className="size-3 shrink-0" strokeWidth={1.75} aria-hidden />
                 <span className="truncate">
                   {t("thread.internalNote")}
-                  {senderName ? ` · ${senderName}` : ""}
+                  {senderName ? `, ${senderName}` : ""}
                   {message.edited_at ? `, ${t("tasks.commentEdited")}` : ""}
                 </span>
               </span>
@@ -499,12 +499,11 @@ function MessageBubbleView({
             ))}
             {done && <DoneBadge message={message} />}
             {/* #101 shared-inbox attribution: outbound meta leads with the
-                teammate who sent it ("Dana · 7:18 AM · Delivered"). Notes carry
+                teammate who sent it ("Dana, 7:18 AM, Delivered"). Notes carry
                 their author in the card label instead. */}
             {outbound && senderName && (isLastOfCluster || failed) && (
               <span aria-hidden className="text-[12px] text-muted-foreground">
-                {senderName}
-                {" ·"}
+                {senderName},
               </span>
             )}
             {(isLastOfCluster || failed) &&

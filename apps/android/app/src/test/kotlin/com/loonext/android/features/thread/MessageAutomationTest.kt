@@ -54,11 +54,11 @@ class MessageAutomationTest {
 
     @Test
     fun `the label reads Sent automatically with the automation, or without it`() {
-        assertEquals("Sent automatically · Away reply", sentAutomaticallyLabel("away_reply"))
+        assertEquals("Sent automatically: Away reply", sentAutomaticallyLabel("away_reply"))
         assertEquals("Sent automatically", sentAutomaticallyLabel(null))
         assertEquals("Sent automatically", sentAutomaticallyLabel("something_new"))
         assertEquals(
-            "Envoyé automatiquement · Rappel de tâche",
+            "Envoyé automatiquement : Rappel de tâche",
             sentAutomaticallyLabel("reminder", fr),
         )
     }
@@ -68,7 +68,7 @@ class MessageAutomationTest {
         val names = mapOf("owner" to "Sam Ortiz")
         assertEquals("Sam Ortiz", messageSenderLabel(text(), names))
         assertEquals(
-            "Sent automatically · Away reply",
+            "Sent automatically: Away reply",
             messageSenderLabel(text(automated = true, automation = "away_reply"), names),
         )
         assertEquals(

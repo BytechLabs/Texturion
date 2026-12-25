@@ -42,6 +42,8 @@ class OutboxClearTest {
     @Test
     fun `clearing takes the messages and the photos with them`() = runTest {
         val outbox = store()
+        // Every test in the run shares the one store, so another may have left a text in it.
+        outbox.clear()
         val media = outbox.saveMedia(
             "k1",
             listOf(OutboxMediaBytes("image/jpeg", byteArrayOf(9, 8, 7))),

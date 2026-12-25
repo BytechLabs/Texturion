@@ -182,13 +182,13 @@ export function WebsiteWidgetCard({ appOrigin }: { appOrigin: string }) {
                   >
                     {t("settings.widgetRotateConfirm")}
                   </Button>
-                  <Button variant="ghost" onClick={() => setConfirming(false)}>
+                  <Button variant="outline" onClick={() => setConfirming(false)}>
                     {t("common.cancel")}
                   </Button>
                 </div>
               </div>
             ) : (
-              <Button variant="ghost" onClick={() => setConfirming(true)}>
+              <Button variant="outline" onClick={() => setConfirming(true)}>
                 {t("settings.widgetRotate")}
               </Button>
             )}

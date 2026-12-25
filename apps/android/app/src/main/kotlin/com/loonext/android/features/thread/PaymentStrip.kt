@@ -183,7 +183,7 @@ private fun PaymentRow(row: PaymentRequest, onCancel: (() -> Unit)?, cancelling:
                 // part that can be truncated without losing the answer.
                 buildString {
                     append(stateLabel)
-                    append(" · ")
+                    append(", ")
                     append(amount)
                     if (row.description.isNotBlank()) {
                         append(" — ")

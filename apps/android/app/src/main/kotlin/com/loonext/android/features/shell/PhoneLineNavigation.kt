@@ -49,7 +49,7 @@ internal fun PhoneLineMenu(
         lines.forEach { line ->
             val number = formatPhone(line.number_e164)
             val label = line.label?.trim()?.takeIf { it.isNotEmpty() }
-            val title = label?.let { "$it · $number" } ?: number
+            val title = label?.let { "$it, $number" } ?: number
             add(SelectOption(line.id, title, copyValue = line.number_e164.takeIf { allowCopy }))
         }
     }

@@ -109,7 +109,7 @@ export function detailLabel(row: TrashRow, t: Translate): string {
             ? t("trash.callOutcomeVoicemail")
             : t("trash.callOutcomeAnswered"));
       return has_voicemail && outcome !== "voicemail"
-        ? `${base} · ${t("trash.callWithVoicemail")}`
+        ? `${base}. ${t("trash.callWithVoicemail")}`
         : base;
     }
     case "voicemail": {

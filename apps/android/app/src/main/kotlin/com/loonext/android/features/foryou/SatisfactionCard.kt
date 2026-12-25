@@ -45,6 +45,7 @@ import com.loonext.android.ui.common.MeasureHeader
 import com.loonext.android.core.model.SatisfactionReport
 import com.loonext.android.ui.common.ProportionRing
 import com.loonext.android.ui.common.asToggleButton
+import com.loonext.android.ui.theme.accentMark
 
 /**
  * #313 — the satisfaction panel, Paper & Olive, under response time.
@@ -204,7 +205,7 @@ private fun SatisfactionBody(
                     "score" to SatisfactionFormat.format(report.average),
                     "count" to report.answered.toString(),
                 ),
-                color = MaterialTheme.colorScheme.secondary,
+                color = accentMark(),
                 // #540: 26, not 18. At the smaller size a 4.6-out-of-5 arc
                 // and a closed circle are indistinguishable, so the mark
                 // carried nothing — it read as an icon that happened to be
