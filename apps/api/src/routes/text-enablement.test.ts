@@ -48,6 +48,9 @@ const ORDER_DEFAULTS = {
   attempts: 0,
   verification_requests: 0,
   resubmit_count: 0,
+  ownership_verified_at: null,
+  created_at: new Date().toISOString(),
+  expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
   completed_at: null,
   cancelled_at: null,
 };

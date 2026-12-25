@@ -163,7 +163,8 @@ voicemailGreetingsRoutes.post(
       if (!success) {
         throw new ApiError(
           "rate_limited",
-          "Too many recordings at once. Wait a minute and try again.",
+          "Too many tries. Wait a minute and try again.",
+          { key: "apiRefusals.tooManyTries" },
         );
       }
     }

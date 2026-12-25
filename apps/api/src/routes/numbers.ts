@@ -1527,7 +1527,8 @@ numbersRoutes.post("/:id/remediate", requireCapability("numbers.manage"), async 
       return errorResponse(
         c,
         "rate_limited",
-        "Too many tries at once. Wait a minute and try again.",
+        "Too many tries. Wait a minute and try again.",
+        { key: "apiRefusals.tooManyTries" },
       );
     }
   }

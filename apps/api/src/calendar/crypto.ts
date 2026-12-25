@@ -62,30 +62,8 @@ function base64urlDecode(value: string): Uint8Array {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
-function additionalData(context: CalendarCredentialContext): Uint8Array {
-  return encoder.encode(
-    `calendar-credential\0v2\0${context.purpose}\0${context.companyId}\0${context.userId}\0${context.provider}`,
-  );
-}
-
-/**
- * Encrypt any short secret with this key ring. `associatedData` names what the
- * value is and whose, so it only opens in the place it was sealed for.
- */
-export async function sealWithKeyring(
-  plaintext: string,
-  associatedData: string,
-  keyring: CalendarEncryptionKeyring,
-): Promise<SealedCalendarCredential> {
-  return seal(plaintext, encoder.encode(associatedData), keyring);
-}
-
-export async function openWithKeyring(
-  sealed: SealedCalendarCredential,
-  associatedData: string,
-  keyring: CalendarEncryptionKeyring,
-): Promise<string> {
-  return open(sealed, encoder.encode(associatedData), keyring);
+function calendarOwner(context: CalendarCredentialContext): string {
+  return `calendar-credential\0v2\0${context.purpose}\0${context.companyId}\0${context.userId}\0${context.provider}`;
 }
 
 async function importVersion(
@@ -101,25 +79,17 @@ async function importVersion(
   return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
-/** Encrypt a provider refresh token or a short-lived PKCE verifier. */
-export async function sealCalendarCredential(
+/** Encrypts a credential so that it opens only with the same `boundTo`, which names its row. */
+export async function sealCredential(
   plaintext: string,
-  context: CalendarCredentialContext,
-  keyring: CalendarEncryptionKeyring,
-): Promise<SealedCalendarCredential> {
-  return seal(plaintext, additionalData(context), keyring);
-}
-
-async function seal(
-  plaintext: string,
-  associated: Uint8Array,
+  boundTo: string,
   keyring: CalendarEncryptionKeyring,
 ): Promise<SealedCalendarCredential> {
   if (plaintext.length === 0) throw new Error("calendar credential cannot be empty");
   const key = await importVersion(keyring, keyring.activeVersion);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: associated },
+    { name: "AES-GCM", iv, additionalData: encoder.encode(boundTo) },
     key,
     encoder.encode(plaintext),
   );
@@ -131,17 +101,9 @@ async function seal(
 }
 
 /** Decrypt using the version written beside the row (rotation-safe). */
-export async function openCalendarCredential(
+export async function openCredential(
   sealed: SealedCalendarCredential,
-  context: CalendarCredentialContext,
-  keyring: CalendarEncryptionKeyring,
-): Promise<string> {
-  return open(sealed, additionalData(context), keyring);
-}
-
-async function open(
-  sealed: SealedCalendarCredential,
-  associated: Uint8Array,
+  boundTo: string,
   keyring: CalendarEncryptionKeyring,
 ): Promise<string> {
   const iv = base64urlDecode(sealed.iv);
@@ -149,11 +111,28 @@ async function open(
   const ciphertext = base64urlDecode(sealed.ciphertext);
   const key = await importVersion(keyring, sealed.keyVersion);
   const plaintext = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv, additionalData: associated },
+    { name: "AES-GCM", iv, additionalData: encoder.encode(boundTo) },
     key,
     ciphertext,
   );
   return decoder.decode(plaintext);
+}
+
+/** Encrypt a provider refresh token or a short-lived PKCE verifier. */
+export function sealCalendarCredential(
+  plaintext: string,
+  context: CalendarCredentialContext,
+  keyring: CalendarEncryptionKeyring,
+): Promise<SealedCalendarCredential> {
+  return sealCredential(plaintext, calendarOwner(context), keyring);
+}
+
+export function openCalendarCredential(
+  sealed: SealedCalendarCredential,
+  context: CalendarCredentialContext,
+  keyring: CalendarEncryptionKeyring,
+): Promise<string> {
+  return openCredential(sealed, calendarOwner(context), keyring);
 }
 
 export interface CalendarOauthProof {

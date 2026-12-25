@@ -574,13 +574,14 @@ async function adoptOrphanNumber(
 
   const { data, error } = await db
     .from("phone_numbers")
-    .select("number_e164,telnyx_phone_number_id")
+    .select("number_e164,requested_number_e164,telnyx_phone_number_id")
     .eq("company_id", company.id)
     .neq("status", "released");
   if (error) throw new Error(`phone_numbers lookup failed: ${error.message}`);
   const knownE164 = new Set(
     (data ?? [])
-      .map((item) => (item as { number_e164: string | null }).number_e164)
+      // A hosted number still waiting on its carrier is not an orphan either.
+      .flatMap((item) => [item.number_e164, item.requested_number_e164])
       .filter(Boolean),
   );
   const knownIds = new Set(
@@ -1424,7 +1425,7 @@ export async function reconcileNumbers(
   // Orphan scan: every Telnyx-owned number must be known to phone_numbers.
   const { data: knownRows, error: knownError } = await db
     .from("phone_numbers")
-    .select("company_id,status,source,number_e164,telnyx_phone_number_id")
+    .select("company_id,status,source,number_e164,requested_number_e164,telnyx_phone_number_id")
     .neq("status", "released");
   if (knownError) {
     throw new Error(`phone_numbers lookup failed: ${knownError.message}`);
@@ -1434,6 +1435,7 @@ export async function reconcileNumbers(
     status: string;
     source: string;
     number_e164: string | null;
+    requested_number_e164: string | null;
     telnyx_phone_number_id: string | null;
   };
   const known = (knownRows ?? []) as unknown as KnownRow[];
@@ -1486,6 +1488,10 @@ export async function reconcileNumbers(
       .filter(Boolean),
   );
 
+  const requestedE164 = new Set(
+    known.map((r) => r.requested_number_e164).filter(Boolean),
+  );
+
   const mismatched: TelnyxPartitionedNumber[] = [];
   let page = 1;
   let totalPages = 1;
@@ -1524,6 +1530,8 @@ export async function reconcileNumbers(
       if (owned.phone_number && knownE164.has(owned.phone_number)) continue;
       // An in-flight port owns this number even before P6a adopts the row.
       if (owned.phone_number && portingE164.has(owned.phone_number)) continue;
+      // So does a hosted order until the carrier completes it.
+      if (owned.phone_number && requestedE164.has(owned.phone_number)) continue;
 
       // §4.3 cost-protection safety net: reclaim (DELETE) a well-attributed
       // double-buy orphan — one tagged to a SETTLED company (already holds a live

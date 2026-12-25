@@ -5,6 +5,9 @@ import SwiftUI
 private let capturePollNanos: UInt64 = 5_000_000_000
 private let capturePollCount = 36
 
+/// The server keeps this many for a workspace and refuses the next.
+private let maxGreetings = 25
+
 /// What a new recording is put to work for. The raw value is what the API reads.
 enum GreetingUse: String {
     case voicemail
@@ -96,6 +99,9 @@ struct GreetingRecorderControls: View {
                 }
             } else if let current = take {
                 takeControls(current)
+            } else if recordings.count >= maxGreetings {
+                Text(t("apiRefusals.greetingLimit", ["count": String(recordings.count)]))
+                    .font(.golos(15))
             } else {
                 startControls
             }

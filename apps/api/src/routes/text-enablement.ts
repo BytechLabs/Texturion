@@ -378,7 +378,8 @@ async function orderRateLimit(
   return errorResponse(
     c,
     "rate_limited",
-    "Too many requests at once. Wait a minute and try again.",
+    "Too many tries. Wait a minute and try again.",
+    { key: "apiRefusals.tooManyTries" },
   );
 }
 

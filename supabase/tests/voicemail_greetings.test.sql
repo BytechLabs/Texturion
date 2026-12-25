@@ -193,34 +193,6 @@ begin
   raise notice 'VG-4 PASSED: 120000ms fits, 120001ms does not';
 end $$;
 
--- ---------------------------------------------------------------------------
--- VG-5: closing a workspace takes its greetings with it.
---
--- The recordings are the workspace's own voice; nothing outside it may keep a
--- row pointing into a company that is gone.
--- ---------------------------------------------------------------------------
-do $$
-declare
-  v_left integer;
-begin
-  -- The number first: phone_numbers.company_id does NOT cascade, so a raw
-  -- company delete is blocked by it. Real closure goes through the purge RPC;
-  -- this suite only needs the company row gone to see what happens to the
-  -- greetings.
-  delete from public.phone_numbers
-  where company_id = '6f000000-0000-4000-8000-0000000000c1'::uuid;
-  delete from public.companies
-  where id = '6f000000-0000-4000-8000-0000000000c1'::uuid;
-
-  select count(*) into v_left from public.voicemail_greetings
-  where company_id = '6f000000-0000-4000-8000-0000000000c1'::uuid;
-
-  if v_left is distinct from 0 then
-    raise exception 'VG-5 FAILED: % greetings outlived their workspace', v_left;
-  end if;
-  raise notice 'VG-5 PASSED: greetings die with the workspace';
-end $$;
-
 -- A workspace keeps 25 recordings; the next one is refused with a code the API
 -- knows.
 do $$
@@ -248,6 +220,34 @@ begin
     raise exception 'VG-LIMIT FAILED: a 26th greeting was kept';
   end if;
   raise notice 'VG-LIMIT PASSED: a workspace keeps 25 greetings';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- VG-5: closing a workspace takes its greetings with it.
+--
+-- The recordings are the workspace's own voice; nothing outside it may keep a
+-- row pointing into a company that is gone.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_left integer;
+begin
+  -- The number first: phone_numbers.company_id does NOT cascade, so a raw
+  -- company delete is blocked by it. Real closure goes through the purge RPC;
+  -- this suite only needs the company row gone to see what happens to the
+  -- greetings.
+  delete from public.phone_numbers
+  where company_id = '6f000000-0000-4000-8000-0000000000c1'::uuid;
+  delete from public.companies
+  where id = '6f000000-0000-4000-8000-0000000000c1'::uuid;
+
+  select count(*) into v_left from public.voicemail_greetings
+  where company_id = '6f000000-0000-4000-8000-0000000000c1'::uuid;
+
+  if v_left is distinct from 0 then
+    raise exception 'VG-5 FAILED: % greetings outlived their workspace', v_left;
+  end if;
+  raise notice 'VG-5 PASSED: greetings die with the workspace';
 end $$;
 
 rollback;

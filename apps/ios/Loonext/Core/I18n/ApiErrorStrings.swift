@@ -300,6 +300,7 @@ enum ApiErrorStrings {
                 "Texting is paused while we deal with an issue. Nothing you sent was lost.",
             "apiRefusals.paymentsNotSetUp":
                 "This workspace has not set up payments yet.",
+            "apiRefusals.tooManyTries": "Too many tries. Wait a minute and try again.",
             "apiRefusals.callingSignInPaused":
                 "Calling is off for you for now, because calls were placed from outside Loonext. Try again tomorrow, or contact support.",
             "apiRefusals.dailyCallLimit":
@@ -688,6 +689,8 @@ enum ApiErrorStrings {
                 "L’envoi de textos est suspendu pendant que nous réglons un problème. Vos textos ont été conservés.",
             "apiRefusals.paymentsNotSetUp":
                 "Les paiements ne sont pas encore configurés dans cet espace de travail.",
+            "apiRefusals.tooManyTries":
+                "Trop de tentatives. Attendez une minute et réessayez.",
             "apiRefusals.callingSignInPaused":
                 "Vos appels sont désactivés pour le moment, car des appels ont été passés en dehors de Loonext. Réessayez demain ou communiquez avec le soutien.",
             "apiRefusals.dailyCallLimit":

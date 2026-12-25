@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { calendarKeyring } from "../calendar/config";
-import { openWithKeyring, sealWithKeyring } from "../calendar/crypto";
+import { credentialKeyring } from "../calendar/config";
+import { openCredential, sealCredential } from "../calendar/crypto";
 import type { Env } from "../env";
 import { captureException } from "../observability/capture";
 
@@ -22,7 +22,7 @@ interface PortIdentity {
   portRequestId: string;
 }
 
-function associatedData(field: PortCredentialField, port: PortIdentity): string {
+function boundTo(field: PortCredentialField, port: PortIdentity): string {
   return `port-credential\0v1\0${field}\0${port.companyId}\0${port.portRequestId}`;
 }
 
@@ -36,9 +36,9 @@ export async function sealPortCredential(
   value: string,
   port: PortIdentity,
 ): Promise<string> {
-  const keyring = calendarKeyring(env);
+  const keyring = credentialKeyring(env);
   if (!keyring) return value;
-  const sealed = await sealWithKeyring(value, associatedData(field, port), keyring);
+  const sealed = await sealCredential(value, boundTo(field, port), keyring);
   return `${SEALED_PREFIX}${encodeURIComponent(sealed.keyVersion)}:${sealed.iv}:${sealed.ciphertext}`;
 }
 
@@ -49,7 +49,7 @@ export async function openPortCredential(
   port: PortIdentity,
 ): Promise<string> {
   if (!isSealed(stored)) return stored;
-  const keyring = calendarKeyring(env);
+  const keyring = credentialKeyring(env);
   if (!keyring) {
     throw new Error("a port credential is encrypted but no key ring is configured");
   }
@@ -57,9 +57,9 @@ export async function openPortCredential(
   if (!keyVersion || !iv || !ciphertext) {
     throw new Error("a stored port credential is malformed");
   }
-  return openWithKeyring(
+  return openCredential(
     { keyVersion: decodeURIComponent(keyVersion), iv, ciphertext },
-    associatedData(field, port),
+    boundTo(field, port),
     keyring,
   );
 }
@@ -90,7 +90,7 @@ export async function sealStoredPortCredentials(
     }),
   );
   if (unsealed.length === 0) return 0;
-  if (!calendarKeyring(env)) {
+  if (!credentialKeyring(env)) {
     void captureException(
       env,
       "port credentials are stored unencrypted: set CALENDAR_TOKEN_ENCRYPTION_KEYS and CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY",
@@ -105,12 +105,20 @@ export async function sealStoredPortCredentials(
       portRequestId: row.id,
     });
     // Matched on the old value, so an edit saved meanwhile is not overwritten.
-    const { data: updated, error: updateError } = await db
-      .from("port_requests")
-      .update({ [field]: sealed })
-      .eq("id", row.id)
-      .eq(field, value)
-      .select("id");
+    const { data: updated, error: updateError } =
+      field === "account_number"
+        ? await db
+            .from("port_requests")
+            .update({ account_number: sealed })
+            .eq("id", row.id)
+            .eq("account_number", value)
+            .select("id")
+        : await db
+            .from("port_requests")
+            .update({ pin_passcode: sealed })
+            .eq("id", row.id)
+            .eq("pin_passcode", value)
+            .select("id");
     if (updateError) {
       throw new Error(`port_requests update failed: ${updateError.message}`);
     }

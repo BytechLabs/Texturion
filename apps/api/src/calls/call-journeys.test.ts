@@ -206,6 +206,7 @@ const tables = {
   phone_numbers: [] as Row[],
   opt_outs: [] as Row[],
   member_telephony_credentials: [] as Row[],
+  audit_log: [] as Row[],
   profiles: [] as Row[],
   notification_prefs: [] as Row[],
   push_subscriptions: [] as Row[],

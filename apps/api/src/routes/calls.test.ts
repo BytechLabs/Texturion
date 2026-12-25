@@ -597,8 +597,8 @@ describe("POST /v1/calls/browser (D43)", () => {
   });
 
   it("refuses the call that would pass today's budget, before the line is held", async () => {
-    // Starter: 600 cents a day. 48 two-minute calls cost 595.2, one more dial 10.
-    const sb = browserWorld({ today: [48, 48 * 120] });
+    // Starter: 800 cents a day. 64 two-minute calls cost 793.6, one more dial 10.
+    const sb = browserWorld({ today: [64, 64 * 120] });
     const dial = telnyxDialStub();
     stubFetch(jwksRoute(auth), sb.route, dial.route);
 

@@ -14,7 +14,6 @@ export interface UnauthorizedLeg {
   from?: string;
   from_sip_uri?: string;
   to?: string;
-  sip_headers?: { name?: string; value?: string }[] | null;
 }
 
 async function hangUp(env: Env, callControlId: string): Promise<void> {
@@ -28,22 +27,24 @@ async function hangUp(env: Env, callControlId: string): Promise<void> {
       return;
     } catch (error) {
       if (isEndedCall(error)) return;
-      const definite = error instanceof TelnyxApiError && error.status < 500;
-      if (definite || attempt >= HANGUP_ATTEMPTS) throw error;
+      if (error instanceof TelnyxApiError && error.status < 500) {
+        // Asking again would get the same answer.
+        void reportHandledFailure(env, "outbound-leg-reject-hangup", error, {
+          ids: { callControlId },
+        });
+        return;
+      }
+      if (attempt >= HANGUP_ATTEMPTS) throw error;
     }
   }
 }
 
 /**
- * The SIP usernames the carrier says the leg came from. custom_headers and
- * client_state are left out: the caller writes those.
+ * The SIP usernames the carrier says the leg came from. sip_headers,
+ * custom_headers and client_state are left out: the caller writes those.
  */
 function callerUsernames(leg: UnauthorizedLeg): string[] {
-  const sources = [
-    leg.from,
-    leg.from_sip_uri,
-    ...(leg.sip_headers ?? []).map((header) => header.value),
-  ];
+  const sources = [leg.from, leg.from_sip_uri];
   const names = sources.flatMap((source) => {
     const name = /^(?:.*?sips?:)?([A-Za-z0-9_.-]+)(?:@|$)/.exec(source ?? "")?.[1];
     return name && !/^\d+$/.test(name) ? [name] : [];
@@ -73,7 +74,7 @@ async function findMember(
 /**
  * End a call the server never placed. When it came from a member's softphone
  * sign-in, record it against them, tell the team and take the sign-in away.
- * Throws when the hangup did not go through, so the event is delivered again.
+ * Throws when the carrier could not be reached, so the event is delivered again.
  */
 export async function endUnauthorizedLeg(
   env: Env,

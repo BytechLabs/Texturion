@@ -107,6 +107,16 @@ describe(GreetingRecorder, () => {
     expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Voicemail greeting 2");
   });
 
+  it("offers no new recording once the workspace has all it can keep", () => {
+    rows.current = Array.from({ length: 25 }, (_, index) => ({
+      id: `g${index}`,
+      name: `Greeting ${index}`,
+    }));
+    render(<GreetingRecorder useFor="voicemail" />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText(/You have 25 greetings/)).toBeTruthy();
+  });
+
   it("records an after-hours greeting for after hours only", async () => {
     render(<GreetingRecorder useFor="after_hours" />);
     await recordTake("Record an after-hours greeting");

@@ -96,6 +96,9 @@ internal suspend fun awaitRecording(
     return false
 }
 
+/** The server keeps this many for a workspace and refuses the next. */
+private const val MAX_GREETINGS = 25
+
 /**
  * #309: record a greeting on this phone or over a call. Saving one puts it to work for [use]
  * straight away, and only a take that can be played back can be saved.
@@ -295,6 +298,11 @@ internal fun GreetingRecorderControls(
                     }
                 }
             }
+
+            recordings.size >= MAX_GREETINGS -> Text(
+                t("apiRefusals.greetingLimit", "count" to recordings.size.toString()),
+                style = MaterialTheme.typography.bodyMedium,
+            )
 
             else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SecondaryButton(onClick = ::record) {

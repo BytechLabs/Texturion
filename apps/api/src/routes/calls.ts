@@ -1034,7 +1034,8 @@ callsRoutes.post("/calls/browser", requireCapability("conversations.send"), asyn
       return errorResponse(
         c,
         "rate_limited",
-        "Too many calls started at once. Wait a minute and try again.",
+        "Too many tries. Wait a minute and try again.",
+        { key: "apiRefusals.tooManyTries" },
       );
     }
   }

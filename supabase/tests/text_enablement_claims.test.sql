@@ -59,6 +59,12 @@ begin
   if a->>'outcome' <> 'number_taken' then
     raise exception 'TE-1 FAILED: a live number was offered again: %', a;
   end if;
+  -- The activity log names the row by the number asked for until it is live.
+  if public.audit_target_name('7a000000-0000-4000-8000-0000000000c1', 'phone_number',
+       (select phone_number_id::text from public.text_enablement_orders
+         where provisioning_key = 'te-7a-1'), '{}') is distinct from '+14165557001' then
+    raise exception 'TE-1 FAILED: a waiting number has no name';
+  end if;
   raise notice 'TE-1 PASSED: a number belongs to the workspace it is live for';
 end $$;
 
@@ -222,6 +228,25 @@ begin
     ('7a000000-0000-4000-8000-0000000000c1', 'ported_out', 'te-7a-out', 'CA', '+14165557301'),
     ('7a000000-0000-4000-8000-0000000000c2', 'active', 'te-7a-back', 'CA', '+14165557301');
   raise notice 'TE-6 PASSED: an old row does not hold a number that left';
+end $$;
+
+-- TE-9: a waiting row the server saw first with its number still goes live.
+do $$
+declare v_id uuid;
+begin
+  insert into public.phone_numbers
+    (company_id, status, source, provisioning_key, country, number_e164)
+  values
+    ('7a000000-0000-4000-8000-0000000000c2', 'provisioning', 'hosted', 'te-7a-old', 'CA',
+     '+14165557401')
+  returning id into v_id;
+  -- What the migration does to rows that were waiting when it ran.
+  update public.phone_numbers
+     set requested_number_e164 = number_e164, number_e164 = null where id = v_id;
+  update public.phone_numbers set status = 'active' where id = v_id;
+  perform 1 from public.phone_numbers where id = v_id and number_e164 = '+14165557401';
+  if not found then raise exception 'TE-9 FAILED: the number was lost'; end if;
+  raise notice 'TE-9 PASSED: a row waiting at migration time goes live';
 end $$;
 
 -- TE-7: the service role alone runs these.

@@ -1160,6 +1160,9 @@ after-hours reply, merge fields, auto-send guard, and review link (Steps 0a/0b/1
   hosted-messaging order lifecycle (`pending → action-required → in-progress → completed`, plus local
   `failed`/`cancelled`); the `phone_numbers` row is `source='hosted'`, `status='provisioning'` until the
   carrier completes — the product copy is honest about the multi-day carrier review (LOA + recent bill).
+  Until then the row's `number_e164` is empty and `requested_number_e164` holds what was asked for, as an
+  open port does, so two workspaces may ask for one number and the one the carrier confirms gets it. An
+  order whose number nobody confirmed with a code ends after 7 days, or 30 once both papers are in.
   Slot accounting is identical to provision/port (`claim_text_enablement_slot`: company lock,
   count-vs-plan, §4.2 sole-prop cap, Idempotency-Key replay). Releasing a hosted number cleans up the
   Telnyx hosted side and closes the order row.

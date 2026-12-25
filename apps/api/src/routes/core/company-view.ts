@@ -494,9 +494,13 @@ export async function loadCompanyView(
     ? await db.rpc("workspace_mfa_progress", { p_company_id: companyId, p_user_id: caller.userId })
     : null;
   // A hosted number still waiting on its carrier shows the number asked for.
-  const allNumbers = unwrap<
-    { number_e164: string | null; requested_number_e164?: string | null }[]
-  >(numbersRes, "phone_numbers lookup").map(
+  const allNumbers = (
+    unwrap<unknown[]>(numbersRes, "phone_numbers lookup") as {
+      id: string;
+      number_e164: string | null;
+      requested_number_e164?: string | null;
+    }[]
+  ).map(
     ({ requested_number_e164: requested, ...number }) => ({
       ...number,
       number_e164: number.number_e164 ?? requested ?? null,
@@ -508,7 +512,7 @@ export async function loadCompanyView(
   const numbers =
     hidden === null
       ? allNumbers
-      : allNumbers.filter((n) => !hidden.includes((n as unknown as { id: string }).id));
+      : allNumbers.filter((n) => !hidden.includes(n.id));
   const registrations = unwrap<unknown>(
     registrationsRes,
     "messaging_registrations lookup",

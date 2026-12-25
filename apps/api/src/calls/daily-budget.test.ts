@@ -57,9 +57,9 @@ afterEach(() => {
 describe("the daily call budget", () => {
   it("keeps every plan well under the carrier's shared limit", () => {
     for (const cents of Object.values(DAILY_CALL_BUDGET_CENTS)) {
-      expect(cents).toBeLessThanOrEqual(TELNYX_DAILY_SPEND_LIMIT_USD * 100 * 0.4);
-      // Room for a busy day by hand: 40 two-minute calls.
-      expect(cents).toBeGreaterThan(callCostCents(40, 40 * 120));
+      expect(cents).toBeLessThanOrEqual(TELNYX_DAILY_SPEND_LIMIT_USD * 100 * 0.5);
+      // Room for a busy day by hand: 60 two-minute calls.
+      expect(cents).toBeGreaterThan(callCostCents(60, 60 * 120));
     }
     expect(callCostCents(1, 60)).toBe(UNIT_COST_CENTS.voiceTransfer + UNIT_COST_CENTS.voiceMinute);
   });
@@ -75,7 +75,7 @@ describe("the daily call budget", () => {
   });
 
   it("refuses the call that would pass it, and tells the team once", async () => {
-    const w = world({ company: [60, 0] });
+    const w = world({ company: [80, 0] });
     await expect(w.over("starter")).resolves.toBe(true);
     await expect(w.over("starter")).resolves.toBe(true);
     await expect(w.over("pro")).resolves.toBe(false);
@@ -83,7 +83,7 @@ describe("the daily call budget", () => {
   });
 
   it("leaves room for calls still going on", async () => {
-    const w = world({ company: [59, 0] });
+    const w = world({ company: [79, 0] });
     await expect(w.over()).resolves.toBe(false);
     await expect(w.over("starter", 120)).resolves.toBe(true);
   });

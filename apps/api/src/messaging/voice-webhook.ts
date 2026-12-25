@@ -36,6 +36,7 @@ import { enqueueWebhookEvent } from "../webhooks/outbound";
 import type { Env } from "../env";
 import { notifyMissedCall, notifyVoicemail } from "../notifications/missed-call";
 import { captureException, errorLogText, reportHandledFailure } from "../observability/capture";
+import { isEndedCall, telnyxRequest } from "../telnyx/client";
 import { endUnauthorizedLeg } from "../calls/unauthorized-leg";
 import type { UnauthorizedLeg } from "../calls/unauthorized-leg";
 import {
@@ -712,6 +713,24 @@ async function outboundAnsweredAtMs(
   if (!iso) return null;
   const ms = Date.parse(iso);
   return Number.isFinite(ms) ? ms : null;
+}
+
+async function telnyxRejectLeg(
+  env: Env,
+  callControlId: string,
+): Promise<void> {
+  try {
+    await telnyxRequest(env, {
+      method: "POST",
+      path: `/v2/calls/${callControlId}/actions/hangup`,
+      body: {},
+    });
+  } catch (error) {
+    if (isEndedCall(error)) return;
+    void reportHandledFailure(env, "outbound-leg-reject-hangup", error, {
+      ids: { callControlId },
+    });
+  }
 }
 
 /** A caller number is E.164 or nothing. Telnyx delivers a non-E164 marker

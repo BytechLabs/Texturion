@@ -946,10 +946,11 @@ describe("a number already in service, and what is stored", () => {
       end_user: { admin: { account_number: "ACC-12345", pin_passcode: "4321" } },
     });
 
+    const first = String(row.pin_passcode);
     await harness.request(`/v1/port-requests/${id}`, jsonInit("PUT", { pin_passcode: "9999" }));
     const edited = String(harness.rest.rows("port_requests")[0].pin_passcode);
     expect(edited).toMatch(/^enc:v1:a:/);
-    expect(edited).not.toBe(row.pin_passcode);
+    expect(edited).not.toBe(first);
   });
 });
 

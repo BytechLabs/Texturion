@@ -59,6 +59,7 @@ describe("kill:calls", () => {
       // answer 402, so the 503 below can only come from the switch.
       (url) =>
         url.pathname === "/rest/v1/companies" ||
+        url.pathname === "/rest/v1/audit_log" ||
         url.pathname === "/rest/v1/member_telephony_credentials"
           ? Response.json([])
           : undefined,

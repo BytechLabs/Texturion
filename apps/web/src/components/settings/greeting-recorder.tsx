@@ -41,6 +41,9 @@ const WORDS: Record<GreetingUse, { record: MessageKey; name: MessageKey; saved: 
   },
 };
 
+/** The server keeps this many for a workspace and refuses the next. */
+const MAX_GREETINGS = 25;
+
 /** Long enough to ring for 45 seconds, record two minutes and store the result. */
 const CALL_WAIT_MS = 180_000;
 
@@ -197,7 +200,13 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
       </Button>
     </div>
   );
-  if (recording) {
+  if ((recordings?.length ?? 0) >= MAX_GREETINGS && !take && !recording) {
+    controls = (
+      <p className="text-sm text-app-muted">
+        {t("apiRefusals.greetingLimit", { count: recordings?.length ?? MAX_GREETINGS })}
+      </p>
+    );
+  } else if (recording) {
     controls = (
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="destructive" onClick={() => recorder.current?.stop()}>
