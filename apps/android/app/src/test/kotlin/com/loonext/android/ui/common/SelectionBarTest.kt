@@ -138,6 +138,9 @@ class SelectionBarTest {
             )
         }
 
+        // Both come after the list and stand above it.
+        waitFor("Getting started")
+        waitFor("Pinned")
         assertNothingMoves(PEOPLE[0], PEOPLE[2], "1 selected") { hold(PEOPLE[1]) }
         compose.onNodeWithContentDescription(NEW_TEXT).assertDoesNotExist()
         compose.onNodeWithContentDescription("Clear selection").performClick()
