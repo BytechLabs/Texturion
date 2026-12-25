@@ -1,24 +1,19 @@
 package com.loonext.android.features.settings
 
 import android.content.Intent
-import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,45 +21,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.features.compose.NoteAmber
+import com.loonext.android.ui.common.ConfirmDialog
+import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.SkeletonBlock
+import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
 
 /**
- * Two-factor authentication (#314) — the Android half of the web's card on
- * Settings → Profile & account.
- *
- * ONE DELIBERATE DIFFERENCE FROM WEB, and it is the whole mobile design: there
- * is no QR code. A QR shown ON the phone that would have to scan it is
- * useless. Instead the app hands the `otpauth://` URI straight to whatever
- * authenticator is installed — one tap, no typing — and falls back to the
- * secret with a copy button when nothing handles it.
- *
- * Everything else matches web, including the part that matters most: the
- * recovery-codes step cannot be dismissed until the codes have been copied.
- * Somebody who enrols and backs out without them has armed a lock and thrown
- * away the spare key, and this product's lock is their business phone line.
- */
-
-/**
- * #473 — the two kinds of second factor, and the rule for naming them.
- *
- * Hand-ported from packages/shared/src/mfa-factors.ts, which web renders
- * directly. The fallback branch is the one a hand-copy drops and the one that
- * matters most: an unnamed factor type must read as "two-factor is on", never
- * as nothing, because telling somebody who IS protected that they are not
- * invites them to enrol a second time or to believe the account is open.
+ * The two kinds of second factor. The rule for naming them is ported from
+ * packages/shared/src/mfa-factors.ts. A kind this version does not know still reads as on:
+ * somebody told it is off would set it up again.
  */
 internal const val FACTOR_PASSKEY = "webauthn"
 internal const val FACTOR_AUTHENTICATOR = "totp"
@@ -94,8 +75,15 @@ private sealed interface EnrolStep {
     data class Codes(val codes: List<String>) : EnrolStep
 }
 
+/**
+ * Two-factor authentication: what is on, or the ways to turn it on. There is no QR code, because
+ * the phone that shows it can't scan it: a button opens the authenticator app instead.
+ */
 @Composable
-fun TwoFactorCard(scope: SettingsScope) {
+internal fun TwoFactorRow(
+    scope: SettingsScope,
+    canUsePasskeys: suspend () -> Boolean = { isPasskeyDomainAssociated(scope.graph.api.http) },
+) {
     var refreshKey by remember { mutableIntStateOf(0) }
     val state = rememberCacheFirst(
         cache = scope.graph.storeCache,
@@ -104,27 +92,35 @@ fun TwoFactorCard(scope: SettingsScope) {
     ) { scope.repo.mfa() }
 
     when (val current = state) {
-        is LoadState.Loading -> SettingsSectionSkeleton(cards = 1)
-        is LoadState.Failed -> LoadError(
-            current.message,
-            onRetry = { refreshKey++ },
-            modifier = Modifier.padding(vertical = 32.dp),
-        )
+        is LoadState.Loading -> SettingRow(t("settingsMore.twoFactorTitle")) {
+            SkeletonBlock(width = 180.dp, height = 12.dp, modifier = Modifier.padding(vertical = 8.dp))
+        }
 
-        is LoadState.Ready -> TwoFactorBody(scope, current.value) { refreshKey++ }
+        is LoadState.Failed -> SettingRow(t("settingsMore.twoFactorTitle")) {
+            LoadError(
+                current.message,
+                onRetry = { refreshKey++ },
+                variant = LoadErrorVariant.Inline,
+            )
+        }
+
+        is LoadState.Ready -> TwoFactorBody(scope, current.value, canUsePasskeys) { refreshKey++ }
     }
 }
 
 @Composable
-private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> Unit) {
+private fun TwoFactorBody(
+    scope: SettingsScope,
+    mfa: MfaState,
+    canUsePasskeys: suspend () -> Boolean,
+    onChanged: () -> Unit,
+) {
     var step by remember { mutableStateOf<EnrolStep>(EnrolStep.Idle) }
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var confirmingOff by remember { mutableStateOf(false) }
-    // #473: null until the probe answers. Passkeys are offered only once this
-    // domain has actually authorised this app — see PasskeyEnrolment.kt for why
-    // the switch is read from the web app rather than from a build flag.
+    // Offered only once this domain has authorised the app: see PasskeyEnrolment.kt.
     var passkeysAvailable by remember { mutableStateOf(false) }
     val coroutines = rememberCoroutineScope()
     val haptics = rememberHaptics()
@@ -134,21 +130,13 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
     val factorTypes = mfa.factors.map { it.type }
     val missing = missingFactorTypes(factorTypes)
 
-    LaunchedEffect(Unit) {
-        passkeysAvailable = isPasskeyDomainAssociated(scope.graph.api.http)
-    }
+    LaunchedEffect(Unit) { passkeysAvailable = canUsePasskeys() }
 
     fun fail(cause: Exception) {
         actionError = cause.userMessage(locale)
         busy = false
     }
 
-    /**
-     * Start enrolling an authenticator app.
-     *
-     * Lifted out of the button it used to live inside, because #473 gave it a
-     * SECOND call site: somebody who holds a passkey and wants the app too.
-     */
     fun beginAuthenticator() {
         busy = true
         actionError = null
@@ -156,17 +144,11 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
             try {
                 val token = scope.graph.api.freshSession()?.accessToken
                     ?: error(AppStrings.translate(locale, "settingsMore.signedOut"))
-                // The name this factor carries inside the reader's authenticator
-                // app, which is the one place it is ever read. Web translates its
-                // own, so this does too; Loonext and Android are a product and a
-                // platform and stay as they are in both.
                 val enrolled = scope.graph.supabaseAuth.enrollTotp(
                     token,
                     AppStrings.translate(locale, "settingsMore.tfaFactorName"),
                 )
-                val totp = enrolled["totp"]?.let {
-                    it as? kotlinx.serialization.json.JsonObject
-                }
+                val totp = enrolled["totp"] as? JsonObject
                 step = EnrolStep.Verify(
                     factorId = enrolled["id"]!!.toString().trim('"'),
                     secret = totp?.get("secret")?.toString()?.trim('"').orEmpty(),
@@ -180,14 +162,6 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
         }
     }
 
-    /**
-     * Enrol a passkey: create the factor, run the platform's sheet, hand the
-     * answer back, then issue recovery codes.
-     *
-     * The codes come LAST and only on success, exactly as the authenticator
-     * path does. A passkey armed with no spare key is a lock on a business
-     * phone line whose only key is inside a phone.
-     */
     fun beginPasskey() {
         busy = true
         actionError = null
@@ -205,14 +179,11 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
                 )
                 when (val created = createPasskey(context, challenge.creationOptionsJson)) {
                     is PasskeyResult.Dismissed -> {
-                        // Somebody changed their mind. Not an error to shout about.
+                        // They changed their mind, which is not an error.
                         scope.graph.supabaseAuth.unenrollFactor(token, factorId)
                     }
 
                     is PasskeyResult.Failed -> {
-                        // The platform's own words beat ours: "the operation
-                        // either timed out or was not allowed" is what somebody
-                        // needs to read when their fingerprint was not accepted.
                         actionError = created.message
                             ?: AppStrings.translate(locale, "settingsMore.tfaPasskeyFailed")
                         scope.graph.supabaseAuth.unenrollFactor(token, factorId)
@@ -242,137 +213,59 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
         }
     }
 
-    SettingsCard(
-        anchor = "two-factor",
-        title = t("settingsMore.twoFactorTitle"),
-        description = t("settingsMore.twoFactorDesc"),
+    fun newRecoveryCodes() {
+        busy = true
+        actionError = null
+        coroutines.launch {
+            try {
+                step = EnrolStep.Codes(scope.repo.issueRecoveryCodes().codes)
+            } catch (cause: Exception) {
+                fail(cause)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    SettingRow(
+        label = t("settingsMore.twoFactorTitle"),
+        hint = t(if (mfa.enrolled) mfaSummaryKey(factorTypes) else "account.twoFactorHint"),
     ) {
         if (mfa.enrolled) {
-            // #473: NAMES WHAT IS ON, because two kinds can be. "Two-factor is
-            // on" would leave somebody who added a passkey unable to tell whether
-            // last year's authenticator app is still there — and that answer
-            // decides what happens when they lose one of the two.
-            Text(
-                t(mfaSummaryKey(factorTypes)),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(4.dp))
-            if (mfa.recovery_codes_remaining > 0) {
-                // Two whole sentences rather than a stem plus "code"/"codes":
-                // the singular and the plural differ by more than the noun in
-                // French, where the number word agrees too.
-                ReadOnlyLine(
-                    if (mfa.recovery_codes_remaining == 1) {
-                        t("settingsMore.oneRecoveryCodeLeft")
-                    } else {
-                        t(
-                            "settingsMore.recoveryCodesLeft",
-                            "count" to "${mfa.recovery_codes_remaining}",
-                        )
-                    },
-                )
-            } else {
-                // Nought left is a lockout waiting for a lost phone, so it
-                // reads as something to fix rather than a statistic.
-                StatusPill(t("settingsMore.noRecoveryCodesLeft"), PillTone.Warn)
-            }
-            Spacer(Modifier.height(10.dp))
-            Row {
-                SecondaryButton(
-                    onClick = {
-                        busy = true
-                        actionError = null
-                        coroutines.launch {
-                            try {
-                                val issued = scope.repo.issueRecoveryCodes()
-                                step = EnrolStep.Codes(issued.codes)
-                            } catch (cause: Exception) {
-                                fail(cause)
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
-                    enabled = !busy,
-                ) {
-                    Text(t("settingsMore.newRecoveryCodes"))
-                }
-                Spacer(Modifier.width(8.dp))
-                SecondaryButton(onClick = { confirmingOff = true }, enabled = !busy) {
-                    Text(
-                        t("settingsMore.turnOff"),
-                    )
+            RecoveryCodesLeft(mfa.recovery_codes_remaining)
+        } else if (passkeysAvailable) {
+            ReadOnlyLine(t("account.passkeyHint"), Modifier.padding(top = 2.dp))
+        }
+        ButtonFlow(Modifier.padding(top = 4.dp)) {
+            if (passkeysAvailable && (!mfa.enrolled || FACTOR_PASSKEY in missing)) {
+                SecondaryButton(onClick = ::beginPasskey, enabled = !busy, compact = true) {
+                    Text(t(if (mfa.enrolled) "settingsMore.tfaAddPasskey" else "settingsMore.tfaUsePasskey"))
                 }
             }
-            /*
-             * #473 — THE SECOND FACTOR, which had no way in.
-             *
-             * The enrolment controls live in the other branch of this
-             * `if (mfa.enrolled)`, so the first factor hid the way to the
-             * second: somebody with an authenticator app could never add a
-             * passkey. Only the MISSING kind is offered, as one quiet action
-             * beside the other management controls rather than a second pitch
-             * competing with them.
-             *
-             * Applying: Chunking, and Zen of Clarity — the option that does not
-             * apply is absent rather than disabled.
-             */
-            if (missing.contains(FACTOR_PASSKEY) && passkeysAvailable) {
-                Spacer(Modifier.height(8.dp))
-                SecondaryButton(onClick = ::beginPasskey, enabled = !busy) {
-                    Text(t("settingsMore.tfaAddPasskey"))
-                }
-            }
-            if (missing.contains(FACTOR_AUTHENTICATOR)) {
-                Spacer(Modifier.height(8.dp))
-                SecondaryButton(onClick = ::beginAuthenticator, enabled = !busy) {
+            if (!mfa.enrolled || FACTOR_AUTHENTICATOR in missing) {
+                SecondaryButton(onClick = ::beginAuthenticator, enabled = !busy, compact = true) {
                     Text(t("settingsMore.tfaAddAuthenticator"))
                 }
             }
-        } else if (passkeysAvailable) {
-            /*
-             * #473 — the passkey leads where this domain allows it.
-             *
-             * #314 shipped codes from an authenticator app and said in its own
-             * words that passkeys suit these users better. It is right: a
-             * tradesperson holds ONE phone, and the authenticator sits on the
-             * same screen as the app asking for the six digits. A passkey is a
-             * fingerprint instead.
-             *
-             * The app is still offered underneath, in full, because a passkey
-             * lives on THIS handset and somebody who works from two should be
-             * able to choose. Applying: Outcomes Over Features — the pitch is
-             * what it is like to use, not what it is called.
-             */
-            ReadOnlyLine(t("settingsMore.tfaPasskeyPitch"))
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = ::beginPasskey,
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(t("settingsMore.tfaUsePasskey"))
-            }
-            Spacer(Modifier.height(8.dp))
-            SecondaryButton(
-                onClick = ::beginAuthenticator,
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(t("settingsMore.tfaAddAuthenticator"))
-            }
-        } else {
-            ReadOnlyLine(t("settingsMore.twoFactorHow"))
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = ::beginAuthenticator,
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(t("settingsMore.setUpTwoFactor"))
+            if (mfa.enrolled) {
+                SecondaryButton(onClick = ::newRecoveryCodes, enabled = !busy, compact = true) {
+                    Text(t("settingsMore.newRecoveryCodes"))
+                }
+                SecondaryButton(
+                    onClick = {
+                        actionError = null
+                        confirmingOff = true
+                    },
+                    enabled = !busy,
+                    color = MaterialTheme.colorScheme.error,
+                    compact = true,
+                ) { Text(t("settingsMore.turnOff")) }
             }
         }
-        InlineError(actionError.takeIf { step is EnrolStep.Idle })
+        InlineError(
+            actionError.takeIf { step is EnrolStep.Idle && !confirmingOff },
+            Modifier.announcesChanges(),
+        )
     }
 
     when (val current = step) {
@@ -400,9 +293,7 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
                         val challenge = scope.graph.supabaseAuth.challengeFactor(
                             token, current.factorId,
                         )
-                        // The verify response is a FRESH session at aal2 —
-                        // storing it is what makes the workspace gate stop
-                        // refusing this device.
+                        // A workspace that requires two-factor lets this phone in only with this new session.
                         val next = scope.graph.supabaseAuth.verifyFactor(
                             token, current.factorId, challenge, code.filter { it.isDigit() },
                         )
@@ -423,7 +314,6 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
                 Spacer(Modifier.height(10.dp))
                 SecondaryButton(
                     onClick = {
-                        // The mobile answer to "scan this QR with this phone".
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, current.uri.toUri()))
                         }.onFailure {
@@ -481,7 +371,10 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
             destructive = true,
             pending = busy,
             error = actionError,
-            onDismiss = { confirmingOff = false },
+            onDismiss = {
+                confirmingOff = false
+                actionError = null
+            },
             onConfirm = {
                 busy = true
                 actionError = null
@@ -508,8 +401,21 @@ private fun TwoFactorBody(scope: SettingsScope, mfa: MfaState, onChanged: () -> 
             },
         )
     }
+}
 
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+/** With none left, a lost phone locks its owner out, so that is said in amber. */
+@Composable
+private fun RecoveryCodesLeft(count: Int) {
+    Text(
+        when (count) {
+            0 -> t("settingsMore.noRecoveryCodesLeft")
+            1 -> t("settingsMore.oneRecoveryCodeLeft")
+            else -> t("settingsMore.recoveryCodesLeft", "count" to "$count")
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = if (count == 0) NoteAmber.ink() else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp),
+    )
 }
 
 /** These codes are shown once, so this closes only after they are copied. */
@@ -522,10 +428,7 @@ internal fun RecoveryCodesDialog(codes: List<String>, onSaved: () -> Unit) {
         title = t("settingsMore.saveRecoveryCodes"),
         body = t("settingsMore.saveRecoveryCodesBody"),
         confirmLabel = t("settingsMore.savedThem"),
-        // The friction is the feature: this is the step people skip and
-        // then need six months later.
         confirmEnabled = copied,
-        // No way out but forward: see SettingsUi.ConfirmDialog.
         dismissLabel = null,
         onDismiss = {},
         onConfirm = onSaved,

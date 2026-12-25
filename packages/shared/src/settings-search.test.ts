@@ -29,7 +29,6 @@ describe("#719 settings search", () => {
         "business-hours",
         "numbers-list", // per-number hours
         "closed-dates",
-        "calendar",
         "quiet-hours-row",
       ]),
     );
