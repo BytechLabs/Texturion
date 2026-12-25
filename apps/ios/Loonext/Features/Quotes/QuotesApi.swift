@@ -48,6 +48,13 @@ enum QuoteStatus {
 ///
 /// Hand-ported from `packages/shared/src/quotes.ts`.
 enum Quotes {
+    /// The expiry a crew member does not have to think about.
+    static let expiryDays = 14
+
+    static func defaultExpiry(from now: Date = Date()) -> String {
+        ISO8601DateFormatter().string(from: now.addingTimeInterval(TimeInterval(expiryDays * 24 * 60 * 60)))
+    }
+
     /// A decision is final. Expiry cannot un-accept a quote somebody accepted,
     /// nor re-open one they declined — the deadline was for ANSWERING, and it
     /// has been answered.
@@ -221,6 +228,26 @@ struct QuotesApi: Sendable {
         ]
         if let replaces { body["replaces_quote_id"] = .string(replaces) }
         return try await api.post("/v1/quotes", body: JSONValue.object(body), companyId: companyId)
+    }
+
+    /// D231: from the customer's own page. The server picks the conversation, or starts one.
+    func create(
+        companyId: String,
+        contactId: String,
+        amountCents: Int,
+        description: String,
+        expiresAt: String
+    ) async throws -> Quote {
+        try await api.post(
+            "/v1/quotes",
+            body: JSONValue.object([
+                "contact_id": .string(contactId),
+                "amount_cents": .number(Double(amountCents)),
+                "description": .string(description),
+                "expires_at": .string(expiresAt),
+            ]),
+            companyId: companyId
+        )
     }
 
     /// D221: text the customer again about a quote they have not answered.

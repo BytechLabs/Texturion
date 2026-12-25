@@ -385,6 +385,58 @@ composeRoutes.post("/conversations", requireCapability("conversations.send"), as
 });
 
 /**
+ * The conversation a quote written from a customer's own page goes into (D231):
+ * the newest one this member may text in, or a new one on the number a first
+ * text would go out from. A new one is refused for the reasons its first text
+ * would be, so nobody writes a price that can't be sent.
+ */
+export async function conversationForContact(c: Context<AppEnv>, contactId: string): Promise<string> {
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  const actor = { companyId: c.get("companyId"), userId: c.get("userId"), role: c.get("role") };
+  const { companyId, userId } = actor;
+  const [contact] = unwrap<{ phone_e164: string; consent_source: string | null }[]>(
+    await db.from("contacts").select("phone_e164,consent_source")
+      .eq("company_id", companyId).eq("id", contactId)
+      .is("merged_into", null).is("deleted_at", null).limit(1),
+    "quote contact",
+  );
+  if (!contact) throw new ApiError("not_found", "No such contact.");
+
+  const threads = unwrap<{ id: string; closed_at: string | null; phone_number_id: string }[]>(
+    await db.from("conversations").select("id,closed_at,phone_number_id,phone_numbers!inner(status)")
+      .eq("company_id", companyId).eq("contact_id", contactId).eq("is_spam", false)
+      .is("deleted_at", null).is("purged_at", null).eq("phone_numbers.status", "active")
+      .order("last_message_at", { ascending: false, nullsFirst: false }).order("id").limit(50),
+    "quote contact conversations",
+  );
+  if (threads.length > 0) {
+    const access = await resolveNumberAccess(db, actor);
+    const mine = threads.filter((thread) => access.levelFor(thread.phone_number_id) === "text");
+    const thread = mine.find((row) => row.closed_at === null) ?? mine[0];
+    if (thread) return thread.id;
+  }
+
+  await runPreSendGates(env, companyId, contact.phone_e164);
+  const phoneNumberId = await defaultComposeNumber(db, actor);
+  const { conversation, created } = await createOrReuseConversation(db, {
+    companyId, contactId, phoneNumberId, destination: contact.phone_e164,
+  });
+  const conversationId = conversation.id as string;
+  if (created) {
+    await insertConversationEvents(db, [{
+      company_id: companyId,
+      conversation_id: conversationId,
+      actor_user_id: userId,
+      type: "consent_attested",
+      payload: { consent_source: "attested" },
+    }]);
+    if (contact.consent_source === null) await attestContactConsent(db, { companyId, contactId, userId });
+  }
+  return conversationId;
+}
+
+/**
  * Everything a first text needs before it is written: the number, who it is
  * going to, whether it may go, the conversation it starts, and its words.
  * `sendAt` is null for a text that goes now.

@@ -41,6 +41,7 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
     "merge preview: picks the survivor and shows both records",
   "components/contacts/import-wizard.tsx": "multi-step import wizard",
   "components/contacts/new-contact-dialog.tsx": "form: a new contact",
+  "components/contacts/quote-customer.tsx": "form: a price for this customer",
   "components/contacts/phone-picker-dialog.tsx": "picker: one of a contact's numbers",
   "components/contacts/vcard-import-dialog.tsx": "multi-step vCard import",
   "components/tasks/time-off-form.tsx": "picker: the days somebody is away",

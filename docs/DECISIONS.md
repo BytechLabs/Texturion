@@ -11458,3 +11458,12 @@ A task that repeats made its next occurrence with a due date and no visit. Someb
 - The late-hour question is about the hour the text arrives, not the hour it is written.
 - **Photos and files go with a scheduled text**, up to the three a text can carry, with or without words. They are stored when it is scheduled. If they can't be reached at the time, the text waits and tries again. It never goes without them.
 - A cancelled text keeps its files while Undo can bring it back, and in the Trash as long as its conversation does. After that they are deleted.
+
+## D231 - a quote starts from the customer
+
+A price could only be written inside a conversation. Somebody back from a visit with the customer's page open had to go and find the thread, and a customer who had only ever called, or was added by hand, had to be texted about something else first.
+
+- **"New quote" is on the customer's page**, beside "New task". It asks for the amount and the work, like the one in a conversation, and says how long the price holds.
+- **The server picks the conversation**: the newest open one this person may text in, then the newest closed one. A customer with none gets one, on the number a first text would go out from. Starting it says they agreed to be texted, as writing them a first text does.
+- Sending lands in that conversation, where the answer shows up. A price that was saved but could not be texted lands there too, with the reason, and its Send button is waiting.
+- A customer who said stop is not offered a quote, and the server refuses to start a conversation for one.

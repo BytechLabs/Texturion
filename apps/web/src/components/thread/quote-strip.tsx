@@ -17,6 +17,7 @@ import {
   formatMoney,
   isQuoteDecided,
   parseMoneyInputToCents,
+  QUOTE_EXPIRY_DAYS,
   QUOTE_STATUS_KEYS,
 } from "@loonext/shared";
 
@@ -76,9 +77,6 @@ const DECISION_COPY = {
 
 /** Rows worth keeping above the composer: live, or decided in the last week. */
 const RECENT_DECISION_MS = 7 * 24 * 60 * 60 * 1000;
-
-/** The expiry a crew member does not have to think about. */
-const DEFAULT_EXPIRY_DAYS = 14;
 
 function isWorthShowing(quote: Quote, now: number): boolean {
   if (quote.allowed_actions?.includes("undo_acceptance") && Date.parse(quote.expires_at) > now) return true;
@@ -316,7 +314,7 @@ export function QuoteStrip({
       setError(t("quotes.needDescription"));
       return;
     }
-    const expiresAt = new Date(now + DEFAULT_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    const expiresAt = new Date(now + QUOTE_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString();
     const finish = (quoteId: string) => {
       closeForm();
       if (sendNow) textCustomer(send, quoteId);
@@ -482,7 +480,7 @@ export function QuoteStrip({
           {/* The default, said out loud rather than hidden in a field nobody
               filled in. A price with no expiry binds the business forever. */}
           <p className="text-[12px] text-muted-foreground">
-            {t("quotes.expiresInDays", { days: String(DEFAULT_EXPIRY_DAYS) })}
+            {t("quotes.expiresInDays", { days: String(QUOTE_EXPIRY_DAYS) })}
             {revising?.open && ` ${t("quotes.replaces")}`}
           </p>
 

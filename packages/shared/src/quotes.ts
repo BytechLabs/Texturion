@@ -38,6 +38,9 @@ import type { BillingCurrency } from './billing-currency';
 import type { Locale } from "./locale";
 
 
+/** How long a price holds unless somebody says otherwise. */
+export const QUOTE_EXPIRY_DAYS = 14;
+
 /**
  * Every status a quote row may hold.
  *

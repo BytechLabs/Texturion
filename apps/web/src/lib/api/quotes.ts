@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { QUOTE_EXPIRY_DAYS } from "@loonext/shared";
 import type { QuoteStatus } from "@loonext/shared";
 
 import { useCompanyId } from "@/lib/company/provider";
@@ -114,6 +115,41 @@ export function useCreateQuote(conversationId: string) {
       void queryClient.invalidateQueries({
         queryKey: keys.quotes.outstanding(companyId),
       });
+    },
+  });
+}
+
+/**
+ * D231: a quote from the customer's own page. The server picks the conversation,
+ * or starts one. A price that was saved but could not be texted comes back with
+ * the reason, since it waits in that conversation with its Send button.
+ */
+export function useQuoteCustomer(contactId: string) {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { amountCents: number; description: string; sendNow: boolean }) => {
+      const quote = await apiFetch<Quote>("/v1/quotes", {
+        method: "POST",
+        companyId,
+        body: {
+          contact_id: contactId,
+          amount_cents: args.amountCents,
+          description: args.description,
+          expires_at: new Date(Date.now() + QUOTE_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+        },
+      });
+      if (!args.sendNow) return { quote, sendError: null };
+      try {
+        await apiFetch<Quote>(`/v1/quotes/${quote.id}/send`, { method: "POST", companyId });
+        return { quote, sendError: null };
+      } catch (error) {
+        return { quote, sendError: error };
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.quotes.all(companyId) });
+      void queryClient.invalidateQueries({ queryKey: keys.conversations.lists(companyId) });
     },
   });
 }

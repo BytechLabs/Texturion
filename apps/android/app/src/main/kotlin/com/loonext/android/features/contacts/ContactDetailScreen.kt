@@ -82,12 +82,16 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.isCarrierEnforcedOptOut
 import com.loonext.android.core.model.BlockedSender
+import com.loonext.android.features.quotes.QuoteCustomerSheet
+import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.TimezoneSelect
+import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.ContactActionId
 import com.loonext.android.ui.common.ContactActionsInput
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.contactActions
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.MoreHoriz
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Contact
@@ -200,9 +204,13 @@ internal fun ContactDetailScreen(
      * and no label at all is a worse answer than a slightly old one.
      */
     var liveCompanyLocale by remember(companyId) { mutableStateOf(companyLocale) }
+    // What a new quote is written in.
+    var currency by remember(companyId) { mutableStateOf(BillingCurrency.USD) }
     LaunchedEffect(companyId) {
-        runCatching { graph.meRepo.me(companyId) }
-            .onSuccess { me -> me.company?.locale?.let { liveCompanyLocale = it } }
+        runCatching { graph.meRepo.me(companyId) }.onSuccess { me ->
+            me.company?.locale?.let { liveCompanyLocale = it }
+            billingCurrencyOrNull(me.company?.billing_currency)?.let { currency = it }
+        }
     }
 
     var members by remember(companyId) { mutableStateOf<List<Member>>(emptyList()) }
@@ -323,6 +331,7 @@ internal fun ContactDetailScreen(
                 canBlock = canBlock,
                 role = role,
                 companyLocale = liveCompanyLocale,
+                currency = currency,
                 contact = current.value,
                 members = members,
                 conversation = conversation,
@@ -357,6 +366,7 @@ private fun ContactDetailBody(
     canUnmerge: Boolean,
     canDelete: Boolean,
     companyLocale: String,
+    currency: BillingCurrency,
     contact: Contact,
     members: List<Member>,
     conversation: ConversationListItem?,
@@ -545,6 +555,7 @@ private fun ContactDetailBody(
         // Identity header (#733): the shared record header. Avatar, name, number and
         // relationship on the left, the overflow menu beside them, the pills under.
         var newTaskOpen by remember { mutableStateOf(false) }
+        var quoteOpen by remember { mutableStateOf(false) }
         RecordHeader(
             modifier = Modifier.padding(top = 6.dp),
             leading = {
@@ -667,8 +678,34 @@ private fun ContactDetailBody(
                         newTaskOpen = true
                     },
                 )
+                if (onOpenConversation != null && !contact.opted_out && MemberRole.has(role, Capability.CONVERSATIONS_SEND)) {
+                    ActionPill(
+                        label = t("quotes.newQuote"),
+                        icon = Icons.Outlined.Description,
+                        container = MaterialTheme.colorScheme.surface,
+                        content = MaterialTheme.colorScheme.onSurface,
+                        onClick = {
+                            haptics.tap()
+                            quoteOpen = true
+                        },
+                    )
+                }
             },
         )
+        if (quoteOpen && onOpenConversation != null) {
+            QuoteCustomerSheet(
+                graph = graph,
+                companyId = companyId,
+                contactId = contact.id,
+                customerName = displayName,
+                currency = currency,
+                onSaved = {
+                    quoteOpen = false
+                    onOpenConversation(it)
+                },
+                onDismiss = { quoteOpen = false },
+            )
+        }
         if (newTaskOpen) {
             NewTaskSheet(
                 graph = graph,

@@ -17,6 +17,7 @@ import {
 import { ApiError, errorResponse } from "../http/errors";
 import { mintPublicLink } from "../public-links/tokens";
 import { dispatchOutbound, gateOutboundSend, runPreSendGates } from "../messaging/send";
+import { conversationForContact } from "./compose";
 import { insertConversationEvents } from "./core/events";
 import { parseJsonBody, pathUuid, unwrap } from "./core/http";
 
@@ -115,7 +116,9 @@ function withEffectiveStatus(
 }
 
 const createSchema = z.object({
-  conversation_id: z.uuid(),
+  conversation_id: z.uuid().optional(),
+  /** Instead of a conversation: this customer's, started if they have none (D231). */
+  contact_id: z.uuid().optional(),
   /*
    * NOT ACCEPTED from the client. A conversation threads by
    * contact-relationship (D7), so it already knows whose number this is —
@@ -144,7 +147,7 @@ const createSchema = z.object({
   replaces_quote_id: z.uuid().optional(),
 });
 
-const editDraftSchema = createSchema.omit({ conversation_id: true, replaces_quote_id: true }).partial().strict();
+const editDraftSchema = createSchema.omit({ conversation_id: true, contact_id: true, replaces_quote_id: true }).partial().strict();
 const declineSchema = z.object({ reason: z.string().trim().min(1).max(500) });
 
 /**
@@ -508,7 +511,10 @@ quotesRoutes.get("/quotes/:id", requireCapability("conversations.read"), async (
  * somebody typed it.
  */
 quotesRoutes.post("/quotes", requireCapability("conversations.send"), async (c) => {
-  const body = await parseJsonBody(c, createSchema);
+  const body = await parseJsonBody(c, createSchema.refine(
+    (value) => (value.conversation_id === undefined) !== (value.contact_id === undefined),
+    { error: "Provide exactly one of conversation_id or contact_id." },
+  ));
   const companyId = c.get("companyId");
   const db = getDb(getEnv(c.env));
 
@@ -518,6 +524,8 @@ quotesRoutes.post("/quotes", requireCapability("conversations.send"), async (c) 
   if (Date.parse(body.expires_at) <= Date.now()) {
     return errorResponse(c, "validation_failed", "expires_at is already in the past");
   }
+
+  const conversationId = body.conversation_id ?? await conversationForContact(c, body.contact_id ?? "");
 
   /*
    * The conversation and the contact are verified to belong to THIS workspace
@@ -532,7 +540,7 @@ quotesRoutes.post("/quotes", requireCapability("conversations.send"), async (c) 
       .from("conversations")
       .select("id,contact_id")
       .eq("company_id", companyId)
-      .eq("id", body.conversation_id)
+      .eq("id", conversationId)
       .limit(1),
     "quote conversation check",
   );
@@ -566,7 +574,7 @@ quotesRoutes.post("/quotes", requireCapability("conversations.send"), async (c) 
   if (body.replaces_quote_id) {
     const [replaced] = unwrap<{ status: string }[]>(
       await db.from("quotes").select("status")
-        .eq("company_id", companyId).eq("conversation_id", body.conversation_id)
+        .eq("company_id", companyId).eq("conversation_id", conversationId)
         .eq("id", body.replaces_quote_id).limit(1),
       "replaced quote lookup",
     );
@@ -591,7 +599,7 @@ quotesRoutes.post("/quotes", requireCapability("conversations.send"), async (c) 
       .from("quotes")
       .insert({
         company_id: companyId,
-        conversation_id: body.conversation_id,
+        conversation_id: conversationId,
         contact_id: conversation.contact_id,
         amount_cents: body.amount_cents,
         currency: body.currency ?? billingCurrencyOf(company?.billing_currency),

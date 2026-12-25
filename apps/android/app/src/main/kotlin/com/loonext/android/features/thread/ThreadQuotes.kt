@@ -97,9 +97,6 @@ import kotlinx.coroutines.launch
 /** Rows worth keeping above the composer: live, or decided in the last week. */
 private const val RECENT_DECISION_MS = 7L * 24 * 60 * 60 * 1000
 
-/** The expiry a crew member does not have to think about. */
-private const val DEFAULT_EXPIRY_DAYS = 14L
-
 internal enum class QuoteDecision(val path: String, val label: String, val detail: String) {
     Withdraw("withdraw", "quotes.withdraw", "quotes.withdrawDetail"),
     Decline("decline", "quotes.markDeclined", "quotes.declineCrewDetail"),
@@ -224,9 +221,7 @@ fun ThreadQuotes(
         }
         val quoteId = editId
         val work = description.trim()
-        val expiry = java.time.Instant
-            .ofEpochMilli(now + DEFAULT_EXPIRY_DAYS * 24 * 60 * 60 * 1000)
-            .toString()
+        val expiry = Quotes.defaultExpiry(now)
         busy = true
         coroutines.launch {
             try {
@@ -377,7 +372,7 @@ fun ThreadQuotes(
             // filled in. A price with no expiry binds the business forever.
             Text(
                 listOfNotNull(
-                    t("quotes.expiresInDays", "days" to DEFAULT_EXPIRY_DAYS.toString()),
+                    t("quotes.expiresInDays", "days" to Quotes.EXPIRY_DAYS.toString()),
                     if (revising?.open == true) t("quotes.replaces") else null,
                 ).joinToString(" "),
                 style = MaterialTheme.typography.bodySmall,

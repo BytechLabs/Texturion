@@ -90,6 +90,7 @@ export const quotesEn = {
   /* #287 — accepted, then paid, without retyping the figure. */
   askForPayment: "Ask for payment",
   newQuote: "New quote",
+  quoteFor: "Quote for {name}",
   sendFor: "Send for {amount}",
   sending: "Sending…",
   saveDraft: "Save draft",
@@ -160,6 +161,7 @@ export const quotesFr: Translated<typeof quotesEn> = {
   replacedDetail: "Ouvrez le lien dans le dernier texto de l'entreprise.",
   askForPayment: "Demander le paiement",
   newQuote: "Faire un devis",
+  quoteFor: "Devis pour {name}",
   sendFor: "Envoyer pour {amount}",
   sending: "Envoi…",
   saveDraft: "Enregistrer le brouillon",

@@ -845,6 +845,7 @@ export type {
 export {
   QUOTE_STATUSES,
   canRemindAboutQuote,
+  QUOTE_EXPIRY_DAYS,
   QUOTE_REMINDER_GAP_MS,
   quoteReminderSms,
   quoteSms,

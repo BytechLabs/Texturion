@@ -61,6 +61,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.askForPayment" to "Ask for payment",
         "quotes.newQuote" to
             "New quote",
+        "quotes.quoteFor" to "Quote for {name}",
         "quotes.sendFor" to
             "Send for {amount}",
         "quotes.sending" to
@@ -884,6 +885,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.askForPayment" to "Demander le paiement",
         "quotes.newQuote" to
             "Faire un devis",
+        "quotes.quoteFor" to "Devis pour {name}",
         "quotes.sendFor" to
             "Envoyer pour {amount}",
         "quotes.sending" to

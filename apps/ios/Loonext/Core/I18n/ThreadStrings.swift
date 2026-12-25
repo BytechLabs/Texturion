@@ -78,6 +78,7 @@ enum ThreadStrings {
             "quotes.askForPayment": "Ask for payment",
             "quotes.newQuote":
                 "New quote",
+            "quotes.quoteFor": "Quote for {name}",
             "quotes.sendFor":
                 "Send for {amount}",
             "quotes.sending":
@@ -903,6 +904,7 @@ enum ThreadStrings {
             "quotes.askForPayment": "Demander le paiement",
             "quotes.newQuote":
                 "Faire un devis",
+            "quotes.quoteFor": "Devis pour {name}",
             "quotes.sendFor":
                 "Envoyer pour {amount}",
             "quotes.sending":

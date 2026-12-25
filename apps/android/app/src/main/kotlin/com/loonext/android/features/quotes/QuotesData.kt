@@ -1,9 +1,11 @@
 package com.loonext.android.features.quotes
 
+import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
-import com.loonext.android.core.net.ApiClient
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import kotlinx.serialization.Serializable
 
 /**
@@ -51,6 +53,12 @@ val QUOTE_STATUS_KEYS: Map<String, String> = mapOf(
 )
 
 object Quotes {
+    /** The expiry a crew member does not have to think about. */
+    const val EXPIRY_DAYS = 14L
+
+    fun defaultExpiry(nowMillis: Long): String =
+        Instant.ofEpochMilli(nowMillis).plus(EXPIRY_DAYS, ChronoUnit.DAYS).toString()
+
     /**
      * A decision is final. Expiry cannot un-accept a quote somebody accepted,
      * nor re-open one they declined — the deadline was for ANSWERING, and it
@@ -143,7 +151,9 @@ data class QuotePage(val data: List<Quote> = emptyList(), val total: Int? = null
 /** The create body, typed rather than a map: kotlinx cannot serialise Any. */
 @Serializable
 private data class CreateQuoteBody(
-    val conversation_id: String,
+    val conversation_id: String? = null,
+    /** Instead of a conversation: this customer's, started if they have none (D231). */
+    val contact_id: String? = null,
     val amount_cents: Int,
     val description: String,
     val expires_at: String,
@@ -210,6 +220,24 @@ class QuotesRepository(private val api: ApiClient) {
             description = description,
             expires_at = expiresAt,
             replaces_quote_id = replaces,
+        ),
+        companyId = companyId,
+    )
+
+    /** D231: from the customer's own page. The server picks the conversation, or starts one. */
+    suspend fun createForContact(
+        companyId: String,
+        contactId: String,
+        amountCents: Int,
+        description: String,
+        expiresAt: String,
+    ): Quote = api.post(
+        "/v1/quotes",
+        body = CreateQuoteBody(
+            contact_id = contactId,
+            amount_cents = amountCents,
+            description = description,
+            expires_at = expiresAt,
         ),
         companyId = companyId,
     )

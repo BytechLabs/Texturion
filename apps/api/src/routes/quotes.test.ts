@@ -380,6 +380,88 @@ describe("POST /v1/quotes", () => {
     expect((written.body as { company_id: string }).company_id).toBe(COMPANY_ID);
   });
 
+  describe("from a customer's own page", () => {
+    const LINE = "99999999-7777-4888-8999-aaaaaaaaaaaa";
+    const HIDDEN = "99999999-7777-4888-8999-bbbbbbbbbbbb";
+    const customerQuote = () => {
+      const { conversation_id: _, ...rest } = body();
+      return { ...rest, contact_id: CONTACT_ID };
+    };
+    /** The first read lists the customer's conversations; the next checks the one chosen. */
+    function stubCustomer(
+      threads: { id: string; closed_at: string | null; phone_number_id: string }[],
+      { optedOut = false, levels = [] }: { optedOut?: boolean; levels?: { phone_number_id: string; level: string }[] } = {},
+    ) {
+      const sb = stubWithRole("member");
+      sb.on("POST", "/rest/v1/rpc/member_number_levels", () => levels);
+      sb.on("POST", "/rest/v1/quotes", () => [row({ status: "draft" })]);
+      sb.on("GET", "/rest/v1/contacts", () => [{ phone_e164: "+14165550188", consent_source: null }]);
+      sb.on("GET", "/rest/v1/conversations", (call) =>
+        call.url.searchParams.has("contact_id") ? threads : [{ id: CONVERSATION_ID, contact_id: CONTACT_ID }]);
+      sb.on("GET", "/rest/v1/phone_numbers", () => [{ id: LINE }]);
+      sb.on("GET", "/rest/v1/opt_outs", () => (optedOut ? [{ id: "stopped" }] : []));
+      sb.on("GET", "/rest/v1/companies", () => [
+        { billing_currency: "cad", subscription_status: "active", us_texting_enabled: true, country: "CA" },
+      ]);
+      sb.on("POST", "/rest/v1/conversations", () => [{ id: CONVERSATION_ID }]);
+      sb.on("POST", "/rest/v1/conversation_events", () => []);
+      sb.on("PATCH", "/rest/v1/contacts", () => []);
+      return sb;
+    }
+    async function write(sb: SupabaseStub, sent: Record<string, unknown>) {
+      stubFetch(jwksRoute(auth), sb.route);
+      return apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID, method: "POST", body: sent });
+    }
+    const quotedIn = (sb: SupabaseStub) =>
+      sb.find("POST", "/rest/v1/quotes").map((call) => (call.body as { conversation_id: string }).conversation_id);
+
+    it("uses the open conversation before a newer closed one", async () => {
+      const sb = stubCustomer([
+        { id: "closed", closed_at: inDays(-1), phone_number_id: LINE },
+        { id: "open", closed_at: null, phone_number_id: LINE },
+      ]);
+      const res = await write(sb, customerQuote());
+      expect(res.status, await res.clone().text()).toBe(201);
+      expect(quotedIn(sb)).toEqual(["open"]);
+      expect(sb.find("POST", "/rest/v1/conversations")).toHaveLength(0);
+    });
+
+    it("starts a conversation with a customer who has none, and records that they agreed", async () => {
+      const sb = stubCustomer([]);
+      const res = await write(sb, customerQuote());
+      expect(res.status, await res.clone().text()).toBe(201);
+      const [started] = sb.find("POST", "/rest/v1/conversations");
+      expect(started.body).toMatchObject({ company_id: COMPANY_ID, contact_id: CONTACT_ID, phone_number_id: LINE });
+      expect(sb.find("POST", "/rest/v1/conversation_events")).toHaveLength(1);
+      expect(sb.find("PATCH", "/rest/v1/contacts")).toHaveLength(1);
+    });
+
+    it("starts nothing for a customer who said stop", async () => {
+      const sb = stubCustomer([], { optedOut: true });
+      const res = await write(sb, customerQuote());
+      expect(res.status).toBe(403);
+      expect(sb.find("POST", "/rest/v1/conversations")).toHaveLength(0);
+      expect(sb.find("POST", "/rest/v1/quotes")).toHaveLength(0);
+    });
+
+    it("passes over a line this member can't text from", async () => {
+      const sb = stubCustomer([{ id: "theirs", closed_at: null, phone_number_id: HIDDEN }], {
+        levels: [{ phone_number_id: HIDDEN, level: "none" }],
+      });
+      const res = await write(sb, customerQuote());
+      expect(res.status, await res.clone().text()).toBe(201);
+      expect(sb.find("POST", "/rest/v1/conversations")).toHaveLength(1);
+    });
+
+    it("takes one of the two, never both or neither", async () => {
+      const { contact_id: _, ...neither } = customerQuote();
+      for (const sent of [{ ...body(), contact_id: CONTACT_ID }, neither]) {
+        expect((await write(stubCustomer([]), sent)).status).toBe(422);
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
   it("writes another version of a quote on the same conversation, unless that one was accepted", async () => {
     for (const [status, expected] of [["sent", 201], ["accepted", 409], [null, 404]] as const) {
       const sb = stubWithRole("member");

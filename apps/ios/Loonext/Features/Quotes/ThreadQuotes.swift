@@ -36,9 +36,6 @@ import SwiftUI
 /// Rows worth keeping above the composer: live, or decided in the last week.
 private let quoteRecentDecisionSeconds: TimeInterval = 7 * 24 * 60 * 60
 
-/// The expiry a crew member does not have to think about.
-private let quoteDefaultExpiryDays = 14
-
 private func canUndoAcceptance(_ quote: Quote, now: Date) -> Bool {
     guard quote.allowed_actions?.contains("undo_acceptance") == true,
           let expiry = Quotes.isoDate(quote.expires_at) else { return false }
@@ -101,11 +98,7 @@ final class ThreadQuotesModel {
         notice = nil
         busy = true
         defer { busy = false }
-        let expires = ISO8601DateFormatter().string(
-            from: Date().addingTimeInterval(
-                TimeInterval(quoteDefaultExpiryDays * 24 * 60 * 60)
-            )
-        )
+        let expires = Quotes.defaultExpiry()
         do {
             let saved: Quote
             if let quoteId {
@@ -383,7 +376,7 @@ struct ThreadQuotesPane: View {
             // filled in. A price with no expiry binds the business forever.
             Text(
                 [
-                    t("quotes.expiresInDays", ["days": String(quoteDefaultExpiryDays)]),
+                    t("quotes.expiresInDays", ["days": String(Quotes.expiryDays)]),
                     revising?.open == true ? t("quotes.replaces") : nil,
                 ].compactMap { $0 }.joined(separator: " ")
             )
