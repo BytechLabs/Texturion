@@ -773,7 +773,7 @@ private fun IdentitySummary(name: String, workspace: String, role: String?, modi
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOfNotNull(role?.let { roleLabelIn(locale, it) }, workspace).joinToString(" · "),
+                listOfNotNull(role?.let { roleLabelIn(locale, it) }, workspace).joinToString(", "),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
                 color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.55f),
                 maxLines = 2,

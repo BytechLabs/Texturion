@@ -54,7 +54,7 @@ class LouOverviewTest {
             ),
         )
         compose.onNodeWithText("12 this month").assertExists()
-        compose.onNodeWithText("9 sent as written · 3 not used").assertExists()
+        compose.onNodeWithText("9 sent as written, 3 not used").assertExists()
     }
 
     @Test

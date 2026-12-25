@@ -540,7 +540,7 @@ struct SettingsHome: View {
 
     private func roleLine(_ company: CompanyView) -> String {
         if let role, !role.isEmpty {
-            return "\(roleLabel(role, appLocale)) · \(company.name)"
+            return "\(roleLabel(role, appLocale)), \(company.name)"
         }
         return company.name
     }

@@ -69,7 +69,7 @@ describe("segmentMeter with media", () => {
     const meter = segmentMeter("ok", true, sayEn);
     expect(meter.visible).toBe(true);
     expect(meter.segments).toBe(3);
-    expect(meter.label).toBe("MMS · sent in 3 parts");
+    expect(meter.label).toBe("MMS, sent in 3 parts");
     expect(meter.warn).toBe(false);
   });
 

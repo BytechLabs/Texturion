@@ -68,21 +68,21 @@ export function sameClock(there: string, here: string): boolean {
  * zone, for instance. Passing the same string twice is the same as passing null,
  * which is what makes this safe to call unconditionally from a render path.
  *
- * The separator is a middot rather than a bracket or a slash: it reads as one
+ * The separator is a comma, as in any other sentence: it reads as one
  * line of two facts, which is what it is, and it survives a narrow column
  * without looking like a truncation.
  */
 export function bothClocks(there: string, here?: string | null): string {
   const t = there.trim();
   if (!here || sameClock(t, here)) return t;
-  return `${t} ${CLOCK_THERE} · ${here.trim()} ${CLOCK_HERE}`;
+  return `${t} ${CLOCK_THERE}, ${here.trim()} ${CLOCK_HERE}`;
 }
 
 /**
  * The same two facts for a screen reader, spelled out.
  *
- * A middot is announced as "middle dot" or skipped entirely depending on the
- * reader, and "8:00 AM their time middle dot 11:00 AM yours" is not a sentence.
+ * A comma is only a pause, and "8:00 AM their time, 11:00 AM yours" does not say
+ * that the two are the same moment.
  * Used as the accessible name wherever {@link bothClocks} is the visible text.
  */
 export function bothClocksSpoken(there: string, here?: string | null): string {

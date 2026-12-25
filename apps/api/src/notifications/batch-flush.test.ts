@@ -86,7 +86,7 @@ describe(runBatchFlush, () => {
 
     expect(service.sends).toHaveLength(1);
     const data = service.sends[0].message.data as Record<string, string>;
-    expect(data.body).toBe("2 new messages · 1 missed call");
+    expect(data.body).toBe("2 new messages, 1 missed call");
     expect(data.kind).toBe("digest");
   });
 

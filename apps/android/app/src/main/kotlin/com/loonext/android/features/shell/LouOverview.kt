@@ -120,7 +120,7 @@ private fun SkillCard(feature: AiFeatureUsage, canTurnOn: Boolean, onOpenSetting
             }
             if (feature.enabled && feature.outcomesRecorded > 0) {
                 Text(
-                    feature.outcomes.joinToString(" · ") { "${it.count} ${it.label}" },
+                    feature.outcomes.joinToString(", ") { "${it.count} ${it.label}" },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -218,7 +218,7 @@ object ShellStrings : AppStrings.Section {
         // Support's first question is "what are you running", and the person
         // reading this cannot reach the settings screen that would say.
         "shell.updateVersion" to "You are on {version}",
-        "shell.updateMinimum" to " · {version} or newer is required",
+        "shell.updateMinimum" to ", {version} or newer is required",
 
         /*
          * ── Handing the phone over (#330) ─────────────────────────────────────
@@ -502,7 +502,7 @@ object ShellStrings : AppStrings.Section {
             "Mettez à jour pour continuer.",
         "shell.updateBlockAction" to "Mettre à jour Loonext",
         "shell.updateVersion" to "Vous utilisez {version}",
-        "shell.updateMinimum" to " · {version} ou plus récente est requise",
+        "shell.updateMinimum" to ", {version} ou plus récente est requise",
 
         // ── Handing the phone over (#330) ─────────────────────────────────────
         "shell.handOverAction" to "Confier ce téléphone à quelqu'un d'autre",

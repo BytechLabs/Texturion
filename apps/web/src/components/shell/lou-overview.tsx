@@ -101,7 +101,7 @@ function SkillCard({ feature }: { feature: AiFeatureUsage }) {
         <p className="text-[13px] tabular-nums text-app-muted">
           {feature.outcomes
             .map(({ count, label }) => `${count.toLocaleString(t.locale)} ${label}`)
-            .join(" · ")}
+            .join(", ")}
         </p>
       )}
       {nearLimit && (

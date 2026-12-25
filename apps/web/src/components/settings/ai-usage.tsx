@@ -89,7 +89,7 @@ export function AiUsage({ features }: { features: AiFeatureUsage[] }) {
               <p className="mt-1 text-[12px] text-muted-foreground">
                 {feature.outcomes.map((outcome, index) => (
                   <span key={outcome.label}>
-                    {index > 0 && <span aria-hidden> · </span>}
+                    {index > 0 && <span aria-hidden>, </span>}
                     <span className="tabular-nums">
                       {outcome.count.toLocaleString(t.locale)}
                     </span>{" "}

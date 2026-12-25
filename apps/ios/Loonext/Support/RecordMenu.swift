@@ -56,7 +56,7 @@ struct RecordMenuContent: View {
             ?? choice.labelKey.map { AppStrings.translate(appLocale, $0) }
             ?? choice.id
         guard let trailing = choice.trailing else { return words }
-        return "\(words) · \(trailing)"
+        return "\(words), \(trailing)"
     }
 
     @ViewBuilder

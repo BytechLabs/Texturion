@@ -114,7 +114,7 @@ private struct LouSkillCard: View {
                         .foregroundStyle(BrandColor.muted600)
                 }
                 if feature.enabled && feature.outcomesRecorded > 0 {
-                    Text(feature.outcomes.map { "\($0.count) \($0.label)" }.joined(separator: " · "))
+                    Text(feature.outcomes.map { "\($0.count) \($0.label)" }.joined(separator: ", "))
                         .font(.golos(12))
                         .foregroundStyle(BrandColor.muted600)
                 }

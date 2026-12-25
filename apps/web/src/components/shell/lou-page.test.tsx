@@ -65,7 +65,7 @@ describe("Lou overview", () => {
       }),
     );
     expect(reply.textContent).toContain(t("shell.louThisMonth", { count: "12" }));
-    expect(reply.textContent).toContain("9 sent as written · 3 not used");
+    expect(reply.textContent).toContain("9 sent as written, 3 not used");
   });
 
   it("puts a skill that is off last, with a link to its switch", () => {

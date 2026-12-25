@@ -696,7 +696,7 @@ struct AiUsageDetail: View {
         if feature.outcomesRecorded > 0 {
             return feature.outcomes
                 .map { "\($0.count) \($0.label)" }
-                .joined(separator: " · ")
+                .joined(separator: ", ")
         }
         if feature.used > 0 {
             return t("settingsMore.aiNoOutcomes")

@@ -165,7 +165,7 @@ struct PaymentsSectionView: View {
                 .font(.golos(12.5, weight: .semibold))
                 .foregroundStyle(BrandColor.overdueAmber)
             ForEach(labels, id: \.self) { label in
-                Text("· " + label)
+                Text(label)
                     .font(.golos(12.5))
                     .foregroundStyle(BrandColor.overdueAmber)
                     .fixedSize(horizontal: false, vertical: true)
