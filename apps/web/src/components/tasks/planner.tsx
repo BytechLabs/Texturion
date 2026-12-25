@@ -23,8 +23,8 @@ import { replaceSearch } from "@/lib/url/search-state";
 import { BookingForm } from "./booking-form";
 import type { BookingStart } from "./booking-form";
 import { dayKey, mondayOf, shiftDay, todayInZone, WEEK_DAYS } from "./day-keys";
-import { changeFor, usePlannerWeek, useSaveBookings, useSaveHours, usualTimes } from "./planner-data";
-import type { BookingChoice, PlannerBooking, PlannerPerson } from "./planner-data";
+import { changeFor, usePlannerWeek, useSaveBookings, useSaveHours, usualTimes, visitOf } from "./planner-data";
+import type { BookingChoice, PlannerBooking, PlannerPerson, PlannerWeek } from "./planner-data";
 import { DayList, ToBook, WeekGrid } from "./planner-views";
 import { NO_CONVERSATION } from "./task-format";
 import { useTaskDrawer } from "./use-task-drawer";
@@ -64,10 +64,9 @@ export function Planner() {
     });
   }
 
-  async function book(choice: BookingChoice) {
-    if (!week) return;
+  async function book(choice: BookingChoice, days: PlannerWeek) {
     let { taskId } = choice;
-    if (!week.tasks.some((task) => task.id === taskId)) {
+    if (!days.tasks.some((task) => task.id === taskId)) {
       try {
         taskId = (await createTask.mutateAsync({ title: taskId })).id;
       } catch (error) {
@@ -75,7 +74,7 @@ export function Planner() {
         return;
       }
     }
-    save(changeFor(week, { ...choice, taskId }, form?.booking), bookedMessage(choice.assigneeIds, choice.dates));
+    save(changeFor(days, { ...choice, taskId }, form?.booking && visitOf(days, form.booking)), bookedMessage(choice.assigneeIds, choice.dates));
     setForm(null);
   }
 
@@ -92,7 +91,7 @@ export function Planner() {
     if (!week || !booking || (booking.assignee_id === personId && booking.date === day)) return;
     const assigneeIds = personId ? [personId] : [];
     const choice = { taskId: booking.task_id, assigneeIds, dates: [day], start: booking.start, end: booking.end };
-    save(changeFor(week, choice, booking), bookedMessage(assigneeIds, [day]));
+    save(changeFor(week, choice, [booking]), bookedMessage(assigneeIds, [day]));
   }
 
   function remove(bookings: PlannerBooking[]) {
@@ -150,7 +149,7 @@ export function Planner() {
       )}
       <Dialog open={form !== null && week !== undefined} onOpenChange={(open) => { if (!open) setForm(null); }}>
         {form && week && <BookingForm key={form.booking?.id ?? form.taskId ?? "new"} week={week} start={form} saving={saving || createTask.isPending}
-          onBook={(choice) => void book(choice)} onRemove={remove}
+          onBook={(choice, days) => void book(choice, days)} onRemove={remove}
           onOpenTask={(taskId) => { setForm(null); openTask(taskId); }} />}
       </Dialog>
       <Dialog open={hoursFor !== null} onOpenChange={(open) => { if (!open) setHoursFor(null); }}>

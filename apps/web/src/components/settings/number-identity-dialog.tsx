@@ -160,7 +160,7 @@ export function NumberIdentityDialog({
                   </span>
                 ) : (
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
                     className="h-auto px-1.5 py-0.5 text-[12px]"
                     disabled={save.isPending}
@@ -197,7 +197,7 @@ export function NumberIdentityDialog({
                     </span>
                   ) : (
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
                       className="h-auto px-1.5 py-0.5 text-[12px]"
                       disabled={save.isPending}
@@ -254,7 +254,7 @@ export function NumberIdentityDialog({
                   </span>
                 ) : (
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
                     className="h-auto px-1.5 py-0.5 text-[12px]"
                     disabled={save.isPending}
@@ -309,7 +309,7 @@ export function NumberIdentityDialog({
                   </span>
                 ) : (
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
                     className="h-auto px-1.5 py-0.5 text-[12px]"
                     disabled={save.isPending}
@@ -354,7 +354,7 @@ export function NumberIdentityDialog({
                   </span>
                 ) : (
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
                     className="h-auto px-1.5 py-0.5 text-[12px]"
                     disabled={save.isPending}
@@ -403,7 +403,7 @@ export function NumberIdentityDialog({
                       </span>
                     ) : (
                       <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
                         className="h-auto px-1.5 py-0.5 text-[12px]"
                         disabled={save.isPending}
@@ -443,7 +443,7 @@ export function NumberIdentityDialog({
         ))}
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </Button>
           <Button
