@@ -33,7 +33,6 @@ final class ListSkeletonPatternGuardTests: XCTestCase {
             PatternException(file: "Features/Settings/RegistrationView.swift", rule: "CenteredLoading", reason: "The registration form loading what is already saved; a form, not a list."),
             PatternException(file: "Features/Settings/SettingsHome.swift", rule: "CenteredLoading", reason: "The settings home loading the workspace before any section can draw."),
             PatternException(file: "Features/Settings/TagsCard.swift", rule: "CenteredLoading", reason: "A small settings card with a fixed height that loads a handful of chips."),
-            PatternException(file: "Features/Settings/TwoFactorCard.swift", rule: "CenteredLoading", reason: "A settings card loading one factor's status, not a list."),
             PatternException(file: "Features/Settings/UsageSection.swift", rule: "CenteredLoading", reason: "A usage report of figures and bars, not a list of rows."),
         ],
         usePattern: #"\bListSkeleton\("#,

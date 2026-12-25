@@ -25,7 +25,6 @@ const ALL: SettingsSectionId[] = [
   "billing",
   "history",
   "notifications",
-  "profile",
   "account",
   "devices",
   "help",
@@ -34,13 +33,12 @@ const ALL: SettingsSectionId[] = [
 
 /** What is a member's own, and therefore theirs to open. */
 const PERSONAL: SettingsSectionId[] = [
-  "profile",
   "account",
   "notifications",
   "devices",
   "help",
   // #321: everybody paying for the product is entitled to know it got
-  // better, so this is personal like the five above it.
+  // better, so this is personal like the four above it.
   "whatsNew",
 ];
 
@@ -129,12 +127,12 @@ describe(visibleSettingsSections, () => {
   it("filters in the caller's order and keeps the objects intact", () => {
     const rows = [
       { id: "billing" as SettingsSectionId, label: "Billing" },
-      { id: "profile" as SettingsSectionId, label: "Profile" },
+      { id: "account" as SettingsSectionId, label: "Account" },
       { id: "team" as SettingsSectionId, label: "Team" },
       { id: "help" as SettingsSectionId, label: "Help" },
     ];
     expect(visibleSettingsSections(rows, (r) => r.id, "member")).toEqual([
-      { id: "profile", label: "Profile" },
+      { id: "account", label: "Account" },
       // #286: the crew list is a member's to read.
       { id: "team", label: "Team" },
       { id: "help", label: "Help" },
@@ -144,7 +142,7 @@ describe(visibleSettingsSections, () => {
 
   it("never returns an empty list for a member", () => {
     // A settings screen with nothing in it reads as broken. A member always
-    // has their own profile, notifications and devices.
+    // has their own account, notifications and devices.
     const visible = visibleSettingsSections(ALL, (s) => s, "member");
     expect(visible.length).toBeGreaterThanOrEqual(4);
   });
@@ -178,13 +176,13 @@ describe(visibleSettingsSections, () => {
     // owns is shown, because this build cannot say what an unknown role may
     // see — and the server refuses those routes regardless.
     const unknown = "superuser" as MemberRole;
-    expect(canSeeSettingsSection("profile", unknown)).toBe(true);
+    expect(canSeeSettingsSection("account", unknown)).toBe(true);
     expect(canSeeSettingsSection("notifications", unknown)).toBe(true);
     expect(canSeeSettingsSection("billing", unknown)).toBe(false);
     expect(canSeeSettingsSection("workspace", unknown)).toBe(false);
     // #286: `team` now rides the BASELINE capability, which every recognised
     // role holds — including a role this build does not recognise, for the
-    // same reason profile and notifications do. Reaching a settings screen at
+    // same reason account and notifications do. Reaching a settings screen at
     // all means the server authorized a session in this workspace.
     expect(canSeeSettingsSection("team", unknown)).toBe(true);
   });
