@@ -95,100 +95,46 @@ final class BulkSelectionTests: XCTestCase {
     }
 
     func testTheResultMessageCountsWhatTheServerApplied() {
+        XCTAssertEqual(closed(applied: 2, matched: 2), "Closed 2 conversations")
+        XCTAssertEqual(closed(applied: 1, matched: 1), "Closed 1 conversation")
+    }
+
+    func testTheResultAgreesWithOneOrManyInFrench() {
+        XCTAssertEqual(closed(applied: 1, matched: 1, locale: "fr-CA"), "1 conversation fermée")
+        XCTAssertEqual(closed(applied: 2, matched: 2, locale: "fr-CA"), "2 conversations fermées")
+    }
+
+    func testTheResultMessageNamesTheRemainderWhenTheCapWasHit() {
         XCTAssertEqual(
-            bulkResultMessage(verb: "Closed", applied: 2, failed: 0, matched: 2, capped: false),
-            "Closed 2 conversations"
-        )
-        XCTAssertEqual(
-            bulkResultMessage(verb: "Closed", applied: 1, failed: 0, matched: 1, capped: false),
-            "Closed 1 conversation"
+            closed(applied: 500, matched: 640, capped: true),
+            "Closed 500 conversations. 140 more matched than one go can handle, so run it again"
         )
     }
 
-    func testTheResultMessageLocalizesFrenchGrammarAndPluralVerbs() {
+    func testTheResultMessageNamesRowsItCouldNotReach() {
         XCTAssertEqual(
-            bulkResultMessage(
-                verb: "Terminée",
-                verbMany: "Terminées",
-                applied: 1,
-                failed: 0,
-                matched: 1,
-                capped: false,
-                nounOne: "tâche",
-                nounMany: "tâches",
-                locale: "fr-CA"
-            ),
-            "Terminée 1 tâche"
+            closed(applied: 3, failed: 1, matched: 4),
+            "Closed 3 conversations. 1 couldn't be reached and was left alone"
         )
         XCTAssertEqual(
-            bulkResultMessage(
-                verb: "Terminée",
-                verbMany: "Terminées",
-                applied: 2,
-                failed: 0,
-                matched: 2,
-                capped: false,
-                nounOne: "tâche",
-                nounMany: "tâches",
-                locale: "fr-CA"
-            ),
-            "Terminées 2 tâches"
-        )
-    }
-
-    func testInboxFrenchVerbsAgreeWithOneOrManyConversations() {
-        let one = AppStrings.translate("fr-CA", "inbox.bulkVerbClosedOne")
-        let many = AppStrings.translate("fr-CA", "inbox.bulkVerbClosedMany")
-
-        XCTAssertEqual(
-            bulkResultMessage(
-                verb: one,
-                verbMany: many,
-                applied: 1,
-                failed: 0,
-                matched: 1,
-                capped: false,
-                locale: "fr-CA"
-            ),
-            "Fermée 1 conversation"
-        )
-        XCTAssertEqual(
-            bulkResultMessage(
-                verb: one,
-                verbMany: many,
-                applied: 2,
-                failed: 0,
-                matched: 2,
-                capped: false,
-                locale: "fr-CA"
-            ),
-            "Fermées 2 conversations"
+            closed(applied: 1, failed: 2, matched: 3),
+            "Closed 1 conversation. 2 couldn't be reached and were left alone"
         )
     }
 
     func testZeroAppliedReadsHonestlyRatherThanAsAWin() {
-        let message =
-            bulkResultMessage(verb: "Closed", applied: 0, failed: 1, matched: 1, capped: false)
-        XCTAssertTrue(message.contains("Closed 0 conversations"))
-        XCTAssertTrue(message.contains("couldn't be reached"))
+        XCTAssertEqual(
+            closed(applied: 0, failed: 1, matched: 1),
+            "Closed 0 conversations. 1 couldn't be reached and was left alone"
+        )
     }
 
-    func testTheCopyMatchesTheOtherClientsVerbatim() {
-        // Three implementations of one rule. If the wording drifts, the same action
-        // reads differently depending on which device the crew member picked up.
-        XCTAssertEqual(
-            bulkResultMessage(verb: "Closed", applied: 500, failed: 0, matched: 640, capped: true),
-            "Closed 500 conversations. 140 more matched than one go can handle, so run it again"
-        )
-        XCTAssertEqual(
-            bulkResultMessage(
-                verb: "Marked read", applied: 3, failed: 1, matched: 4, capped: false
-            ),
-            "Marked read 3 conversations. 1 couldn't be reached and was left alone"
-        )
-        XCTAssertTrue(
-            bulkResultMessage(verb: "Closed", applied: 1, failed: 2, matched: 3, capped: false)
-                .contains("were left alone")
+    private func closed(
+        applied: Int, failed: Int = 0, matched: Int, capped: Bool = false, locale: String? = nil
+    ) -> String {
+        bulkResultMessage(
+            one: "inbox.bulkClosedOne", many: "inbox.bulkClosedMany",
+            applied: applied, failed: failed, matched: matched, capped: capped, locale: locale
         )
     }
 

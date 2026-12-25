@@ -16,7 +16,7 @@ import { prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { Checkbox } from "@/components/ui/checkbox";
-import { bulkResultMessage, EMPTY_SELECTION, isEmpty, isRowSelected, selectAllMatching, selectionIds, selectLoaded, toggleRow, undoBulkCalls } from '@/lib/inbox/bulk-selection';
+import { bulkConversationsDone, bulkResultMessage, EMPTY_SELECTION, isEmpty, isRowSelected, selectAllMatching, selectionIds, selectLoaded, toggleRow, undoBulkCalls } from '@/lib/inbox/bulk-selection';
 import type { BulkConversationsBody, BulkSelection } from '@/lib/inbox/bulk-selection';
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { toast } from "sonner";
@@ -26,6 +26,8 @@ import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import { LoadError } from "@/components/ui/load-error";
 
 import { BulkBar } from "./bulk-bar";
+import type { RowPlace } from "./use-flip-rows";
+import { useFlipRows } from "./use-flip-rows";
 import { useInboxShortcuts } from "./use-inbox-shortcuts";
 import { ConversationRow } from "./conversation-row";
 import {
@@ -39,64 +41,21 @@ const COMPACT_ROW_ESTIMATE = 56;
 const PREVIEW_ROW_ESTIMATE = 80;
 
 /**
- * FLIP the rows that moved (G4: realtime re-sort animated, subtle). Runs
- * against the virtualizer's absolute offsets: any row whose offset changed
- * since the last layout animates from its old position over 200ms ease-out.
- *
- * `prefers-reduced-motion` must be checked in JS here: this is a scripted
- * WAAPI animation, which the globals.css media query does NOT zero (that rule
- * only affects CSS transitions/animations). When the viewer asked to reduce
- * motion — or WAAPI is unavailable — the offsets are still recorded so the
- * next real move animates correctly, but no animation plays now.
- */
-function useFlipRows(
-  rowElements: React.RefObject<Map<string, HTMLElement>>,
-  offsets: Map<string, number>,
-) {
-  const previous = useRef<Map<string, number>>(new Map());
-  useLayoutEffect(() => {
-    const prev = previous.current;
-    const animate = !prefersReducedMotion();
-    if (animate) {
-      for (const [id, offset] of offsets) {
-        const before = prev.get(id);
-        const el = rowElements.current.get(id);
-        if (
-          before !== undefined &&
-          before !== offset &&
-          el &&
-          typeof el.animate === "function"
-        ) {
-          el.animate(
-            [
-              { transform: `translateY(${before - offset}px)` },
-              { transform: "translateY(0px)" },
-            ],
-            { duration: 200, easing: "ease-out" },
-          );
-        }
-      }
-    }
-    previous.current = offsets;
-  }, [offsets, rowElements]);
-}
-
-/**
  * #11 exit animation: a leaving row (one an external status/spam/assign change
  * dropped from this filter) is captured as a "ghost" at its last on-screen
  * offset and rendered for 150ms playing the leave keyframe, while the real rows
  * FLIP up to close the gap. Ghosts live OUTSIDE the virtualizer's row set, so
  * the live render is never touched — worst case a ghost is skipped (today's
- * instant snap). Mirrors useFlipRows: rows + offsets are params, so their
+ * instant snap). Mirrors useFlipRows: rows + places are params, so their
  * per-render identity is expected (not a stale-closure hazard).
  */
 type RowGhost = { id: string; row: ConversationListItem; top: number };
 function useRowExit(
   rows: ConversationListItem[],
-  offsets: Map<string, number>,
+  places: ReadonlyMap<string, RowPlace>,
 ): RowGhost[] {
   const lastRows = useRef<Map<string, ConversationListItem>>(new Map());
-  const lastOffsets = useRef<Map<string, number>>(new Map());
+  const lastPlaces = useRef<ReadonlyMap<string, RowPlace>>(new Map());
   const [ghosts, setGhosts] = useState<RowGhost[]>([]);
 
   useLayoutEffect(() => {
@@ -104,8 +63,8 @@ function useRowExit(
     if (!prefersReducedMotion()) {
       const leaving: RowGhost[] = [];
       for (const [id, row] of lastRows.current) {
-        // Only rows that were actually on screen (had an offset) can ghost.
-        const top = lastOffsets.current.get(id);
+        // Only rows that were actually on screen can ghost.
+        const top = lastPlaces.current.get(id)?.start;
         if (!current.has(id) && top !== undefined) leaving.push({ id, row, top });
       }
       if (leaving.length > 0) {
@@ -122,8 +81,8 @@ function useRowExit(
       }
     }
     lastRows.current = current;
-    lastOffsets.current = offsets;
-  }, [rows, offsets]);
+    lastPlaces.current = places;
+  }, [rows, places]);
 
   return ghosts;
 }
@@ -181,11 +140,11 @@ export function ConversationList({
    * so 300 threads that were a mix of new/open/waiting each land where they were
    * (docs/UNDO-AUDIT.md §4).
    */
-  const runBulkRequest = (request: BulkConversationsBody, verb: string) => {
+  const runBulkRequest = (request: BulkConversationsBody) => {
     bulk.mutate(request, {
       onSuccess: (result) => {
         setSelection(EMPTY_SELECTION);
-        const message = bulkResultMessage(verb, result);
+        const message = bulkResultMessage(bulkConversationsDone(request), result, t);
         const undoCalls = undoBulkCalls(result, request);
         if (undoCalls.length === 0) {
           toast.success(message);
@@ -202,16 +161,13 @@ export function ConversationList({
       onError: () => toast.error(t("inbox.bulkActionFailed")),
     });
   };
-  const runBulk = (body: Omit<BulkConversationsBody, "ids" | "filter">, verb: string) => {
+  const runBulk = (body: Omit<BulkConversationsBody, "ids" | "filter">) => {
     const ids = selectionIds(selection);
-    runBulkRequest({ ...body, ...(ids ? { ids } : { filter: filters }) }, verb);
+    runBulkRequest({ ...body, ...(ids ? { ids } : { filter: filters }) });
   };
   /** #694: a keyboard shortcut acting on one named row. */
-  const runBulkOn = (
-    ids: string[],
-    body: Omit<BulkConversationsBody, "ids" | "filter">,
-    verb: string,
-  ) => runBulkRequest({ ...body, ids }, verb);
+  const runBulkOn = (ids: string[], body: Omit<BulkConversationsBody, "ids" | "filter">) =>
+    runBulkRequest({ ...body, ids });
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const rowElements = useRef<Map<string, HTMLElement>>(new Map());
@@ -227,14 +183,13 @@ export function ConversationList({
 
   const virtualItems = virtualizer.getVirtualItems();
 
-  // FLIP: current offsets per conversation id.
-  const offsets = new Map<string, number>();
+  const places = new Map<string, RowPlace>();
   for (const item of virtualItems) {
     const row = rows[item.index];
-    if (row) offsets.set(row.id, item.start);
+    if (row) places.set(row.id, item);
   }
-  useFlipRows(rowElements, offsets);
-  const ghosts = useRowExit(rows, offsets);
+  useFlipRows(rowElements, places);
+  const ghosts = useRowExit(rows, places);
   const focus = useInboxFocus();
   useEffect(() => {
     const request = focus?.current;
@@ -266,8 +221,9 @@ export function ConversationList({
     }
   }, [lastIndex, rows.length, query]);
 
-  // Skeleton on FIRST load only (G4) — realtime updates never skeleton.
-  if (query.isPending) return <InboxListSkeleton />;
+  // Skeleton on FIRST load only (G4) — realtime updates never skeleton. The pinned
+  // rows go on top, so showing the others first would move them.
+  if (query.isPending || pinnedQuery.isLoading) return <InboxListSkeleton />;
 
   // #299: DATA OUTRANKS THE ERROR CARD. React Query keeps the last successful
   // pages when a refetch fails, and this branch threw them away — so a network
@@ -316,21 +272,12 @@ export function ConversationList({
           onSelectLoaded={() => setSelection(selectLoaded(loadedIds))}
           onSelectAllMatching={() => setSelection(selectAllMatching())}
           onClear={() => setSelection(EMPTY_SELECTION)}
-          onMarkRead={() => runBulk({ action: "mark_read" }, "Marked read")}
-          onClose={() =>
-            runBulk({ action: "set_status", target_status: "closed" }, "Closed")
-          }
-          onSpam={() =>
-            runBulk({ action: "set_spam", target_spam: true }, "Marked as spam")
-          }
-          onAssign={(userId) =>
-            runBulk({ action: "assign", target_user_id: userId }, "Assigned")
-          }
+          onMarkRead={() => runBulk({ action: "mark_read" })}
+          onClose={() => runBulk({ action: "set_status", target_status: "closed" })}
+          onSpam={() => runBulk({ action: "set_spam", target_spam: true })}
+          onAssign={(userId) => runBulk({ action: "assign", target_user_id: userId })}
           onTag={(tagId, action) =>
-            runBulk(
-              { action: action === "add" ? "add_tag" : "remove_tag", target_tag_id: tagId },
-              action === "add" ? "Tagged" : "Untagged",
-            )
+            runBulk({ action: action === "add" ? "add_tag" : "remove_tag", target_tag_id: tagId })
           }
           selectedTagIds={
             selection.mode === "ids"
