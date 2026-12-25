@@ -280,19 +280,18 @@ class IssueEvidenceScreenshotTest {
             PaperCard(Modifier.fillMaxWidth()) {
                 callFixtures().forEachIndexed { index, call ->
                     if (index > 0) RowDivider()
-                    callRow(repo, call)
+                    callRow(repo, call, blocked = index == 1)
                 }
             }
         }
     }
 
     @Composable
-    private fun callRow(repo: CallsRepository, call: Call) = CallRow(
+    private fun callRow(repo: CallsRepository, call: Call, blocked: Boolean = false) = CallRow(
         call = call,
         repo = repo,
         companyId = "co_1",
         onOpen = {},
-        onRowAction = {},
         actions = callActions(
             CallActionsInput(
                 hasConversation = call.conversation_id != null,
@@ -303,6 +302,7 @@ class IssueEvidenceScreenshotTest {
             ),
         ),
         onAction = {},
+        blocked = blocked,
     )
 
     // --- 3. call-menu -----------------------------------------------------------------

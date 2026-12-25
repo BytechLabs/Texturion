@@ -1286,7 +1286,7 @@ private fun MoneyRow(
                     )
                     if (note != null) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            sign?.let { Icon(it, contentDescription = null, tint = quiet, modifier = Modifier.size(12.dp)) }
+                            sign?.let { Icon(it, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Small)) }
                             Text(note, style = small, color = quiet)
                         }
                     } else {

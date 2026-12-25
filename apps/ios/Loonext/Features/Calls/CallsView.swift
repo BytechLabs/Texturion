@@ -354,7 +354,7 @@ struct CallsView: View {
         case CallActionId.callBack:
             callBack(call)
         case CallActionId.text:
-            messageCall(call)
+            record(call).message(openConversation: openConversation)
         case CallActionId.contact:
             if let id = call.contact_id { AppRouter.shared.openContactId = id }
         case CallActionId.addContact:
@@ -518,8 +518,8 @@ struct CallsView: View {
                                 makeTask: makeTaskButton(for: call),
                                 actions: recordActions(for: call),
                                 onAction: { actionId in performAction(actionId, for: call) },
-                                onRowAction: rowActionHandler(for: call),
                                 onOpen: rowOpenHandler(for: call),
+                                isBlocked: blocked.contains { $0.phone_e164 == call.caller_e164 },
                                 offerVoicemailIntake: offerVoicemailIntake
                             )
                             if call.id != calls.last?.id {
@@ -548,29 +548,9 @@ struct CallsView: View {
         }
     }
 
-    /// #734: the row's one inline action. Extracted with an explicit
-    /// type — a closure built inline inside the ForEach made swiftc's type
-    /// checker give up ("failed to produce diagnostic", CI run 5).
-    private func rowActionHandler(for call: Call) -> @MainActor (CallRowAction) -> Void {
-        return { action in performRowAction(action, for: call) }
-    }
-
     /// #734: a tap on the row is the menu's Details, never the conversation.
     private func rowOpenHandler(for call: Call) -> @MainActor () -> Void {
         return { performAction(CallActionId.details, for: call) }
-    }
-
-    private func performRowAction(_ action: CallRowAction, for call: Call) {
-        switch action {
-        case .message:
-            messageCall(call)
-        case .callBack:
-            callBack(call)
-        }
-    }
-
-    private func messageCall(_ call: Call) {
-        record(call).message(openConversation: openConversation)
     }
 
     private func reload() async {
@@ -925,9 +905,9 @@ private struct CallRow: View {
     /// means no menu at all.
     var actions: [RecordAction] = []
     var onAction: (@MainActor (String) -> Void)?
-    var onRowAction: (@MainActor (CallRowAction) -> Void)?
     /// #734: a tap on the row opens the call's details.
     var onOpen: (@MainActor () -> Void)?
+    var isBlocked = false
     var offerVoicemailIntake = false
 
     /// #228: AFTER the required `let`s, so the memberwise init every call site
@@ -937,22 +917,9 @@ private struct CallRow: View {
 
     private var name: String { callerDisplayName(call, locale: appLocale) }
 
-    private var primaryAction: CallRowAction? { callPrimaryAction(call) }
+    private var offersCallBack: Bool { callWantsCallBack(call) && !isBlocked }
 
-    private func primarySymbol(_ action: CallRowAction) -> String {
-        switch action {
-        case .message: "message"
-        case .callBack: "phone"
-        }
-    }
-
-    private func primaryLabel(_ action: CallRowAction) -> String {
-        AppStrings.translate(appLocale, callRowActionLabelKey(action), ["name": name])
-    }
-
-    private var directionIcon: String {
-        call.direction == "outbound" ? "phone.arrow.up.right" : "phone.arrow.down.left"
-    }
+    private var directionIcon: String { callDirectionSymbol(call) }
 
     private var metaColor: Color {
         isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.muted500
@@ -991,6 +958,7 @@ private struct CallRow: View {
                     name: name,
                     directionIcon: directionIcon,
                     metaColor: metaColor,
+                    isBlocked: isBlocked,
                     onOpen: onOpen
                 )
                 if !largeText { Spacer(minLength: 8) }
@@ -1002,26 +970,26 @@ private struct CallRow: View {
                         .monospacedDigit()
                         .lineLimit(largeText ? nil : 1)
                         .fixedSize(horizontal: !largeText, vertical: largeText)
-                    if let primary = primaryAction {
+                    if offersCallBack {
                         Button {
                             Haptics.tap()
-                            onRowAction?(primary)
+                            onAction?(CallActionId.callBack)
                         } label: {
-                            Image(systemName: primarySymbol(primary))
+                            Image(systemName: "phone")
                                 .font(.scaled(IconSize.standard, weight: .medium))
                                 .foregroundStyle(BrandColor.ink)
                                 .frame(width: 48, height: 48)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(primaryLabel(primary))
+                        .accessibilityLabel(AppStrings.translate(appLocale, "shell.callActionCallBackFor", ["name": name]))
                     }
                 }
             }
             .padding(.leading, 15)
-            .padding(.trailing, 4)
-            .padding(.top, 5)
-            .padding(.bottom, 2)
+            .padding(.trailing, offersCallBack ? 4 : 15)
+            .padding(.top, offersCallBack ? 5 : 10)
+            .padding(.bottom, offersCallBack ? 2 : 10)
             if let makeTask {
                 // Hidden: it only owns the Make a task sheet the menu opens.
                 makeTask
@@ -1089,6 +1057,7 @@ private struct CallRowSummary: View {
     let name: String
     let directionIcon: String
     let metaColor: Color
+    let isBlocked: Bool
     let onOpen: (@MainActor () -> Void)?
 
     @Environment(\.dynamicTypeSize) private var textSize
@@ -1113,7 +1082,9 @@ private struct CallRowSummary: View {
                         // whether the rest of the line is worth reading. Its text
                         // is a fixed literal ("Spam likely"), so giving it
                         // priority costs nothing.
-                        if let label = screeningLabel(call.screening_result, callerName: call.caller_name) {
+                        if isBlocked {
+                            BlockedBadge().layoutPriority(1)
+                        } else if let label = screeningLabel(call.screening_result, callerName: call.caller_name) {
                             DsChip(
                                 text: label,
                                 container: BrandColor.inset,

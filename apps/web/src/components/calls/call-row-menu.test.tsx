@@ -69,16 +69,12 @@ function listed(): string[] {
   );
 }
 
-describe("#712 the call row's menus", () => {
-  it("right-click on the row opens the same list the ⋯ button opens", () => {
-    const view = render(<CallRow call={call} />);
-    fireEvent.keyDown(
-      screen.getByRole("button", { name: "Actions for the call from Maria Alvarez" }),
-      { key: "Enter" },
-    );
-    const fromButton = listed();
-    // #734: every action that leaves the row is here, so the row draws one.
-    expect(fromButton).toEqual([
+describe("#712 the call row's menu", () => {
+  it("right-click on the row lists everything the row doesn't draw", () => {
+    const { container } = render(<CallRow call={call} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    fireEvent.contextMenu(container.firstElementChild!);
+    expect(listed()).toEqual([
       "call-back",
       "text",
       "contact",
@@ -87,12 +83,6 @@ describe("#712 the call row's menus", () => {
       "block",
       "delete-call",
     ]);
-    view.unmount();
-    cleanup();
-
-    const { container } = render(<CallRow call={call} />);
-    fireEvent.contextMenu(container.firstElementChild!);
-    expect(listed()).toEqual(fromButton);
   });
 
   it("an unsaved number offers Add contact in place of Contact", () => {

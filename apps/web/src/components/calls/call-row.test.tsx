@@ -62,8 +62,9 @@ function metaLine(html: string): string {
 
 // #691: the delete menu is its own surface (call-actions.test.tsx); these tests
 // are about the row, so a member who cannot delete keeps the row as it was.
+const blocked = vi.hoisted((): { current: object | undefined } => ({ current: undefined }));
 vi.mock("@/components/blocked/block-number", () => ({
-  useBlockedNumber: () => ({ blocked: undefined, canManage: true, unblock: vi.fn(), unblocking: false }),
+  useBlockedNumber: () => ({ blocked: blocked.current, canManage: true, unblock: vi.fn(), unblocking: false }),
   BlockNumberDialog: () => null,
 }));
 vi.mock("@/lib/api/trash", () => ({
@@ -130,44 +131,41 @@ function tagWith(markup: string, attr: string): string {
 
 const html = (c: Call) => renderToStaticMarkup(<CallRow call={c} />);
 
-describe("#734 a quiet row with one primary action", () => {
+describe("#734 a quiet row", () => {
   it.each([
-    ["answered", { outcome: "answered" }, "Message Maria Alvarez"],
-    ["outbound", { direction: "outbound", outcome: "answered" }, "Message Maria Alvarez"],
-    ["an outbound no-answer", { direction: "outbound", outcome: "missed" }, "Message Maria Alvarez"],
-    ["missed", { outcome: "missed" }, "Call back Maria Alvarez"],
-    ["voicemail", { outcome: "voicemail" }, "Call back Maria Alvarez"],
-  ])("a %s call gets exactly its one primary action", (_l, patch, name) => {
+    ["missed", { outcome: "missed" }, true],
+    ["voicemail", { outcome: "voicemail" }, true],
+    ["answered", { outcome: "answered" }, false],
+    ["outbound", { direction: "outbound", outcome: "answered" }, false],
+    ["outbound no-answer", { direction: "outbound", outcome: "missed" }, false],
+  ])("a %s call draws Call back only when it wants one", (_l, patch, offered) => {
     const out = html({ ...base, ...patch } as Call);
-    expect(out).toContain(`aria-label="${name}"`);
-    // The other primary is not drawn, and no labelled secondary buttons are.
-    const other = name.startsWith("Message") ? "Call back " : "Message ";
-    expect(out).not.toContain(`aria-label="${other}`);
-    for (const word of [">Task<", ">Details<", ">Contact<", ">Add contact<"]) {
-      expect(out).not.toContain(word);
-    }
+    expect(out.includes('aria-label="Call back Maria Alvarez"')).toBe(offered);
+    expect(out.match(/<button/g)?.length ?? 0).toBe(offered ? 1 : 0);
   });
 
-  it("the primary action is a full-size touch target", () => {
-    expect(tagWith(html(base), 'aria-label="Message Maria Alvarez"')).toContain("tap-target");
+  it("says a blocked caller is blocked", () => {
+    expect(html(base)).not.toContain("Blocked");
+    blocked.current = {};
+    const out = html({ ...base, outcome: "missed" });
+    blocked.current = undefined;
+    expect(out).toContain("Blocked");
+    expect(out).not.toContain('aria-label="Call back');
   });
 
-  it("Message opens the call's conversation; with none it texts the number", () => {
-    expect(html(base)).toContain('href="/inbox/conv-1"');
-    const bare = html({ ...base, conversation_id: null, contact_id: null });
-    expect(bare).toContain('href="/inbox/new?to=%2B14165550133"');
+  it("Call back is a full-size touch target", () => {
+    expect(tagWith(html({ ...base, outcome: "missed" }), 'aria-label="Call back Maria Alvarez"')).toContain("tap-target");
   });
 
   it("tapping the row opens the call's details, not the conversation", () => {
     const out = html(base);
     // The one stretched link is the details page.
     expect(tagWith(out, 'href="/calls/sess-1"')).toContain("after:inset-0");
-    expect(tagWith(out, 'href="/inbox/conv-1"')).not.toContain("after:inset-0");
+    expect(out).not.toContain('href="/inbox/conv-1"');
   });
 
-  it("a caller we cannot reach gets no primary action", () => {
-    const out = html({ ...base, conversation_id: null, contact_id: null, caller_e164: null });
-    expect(out).not.toContain('aria-label="Message');
+  it("a caller we cannot reach gets no Call back", () => {
+    const out = html({ ...base, outcome: "missed", conversation_id: null, contact_id: null, caller_e164: null });
     expect(out).not.toContain('aria-label="Call back');
   });
 });

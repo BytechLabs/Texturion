@@ -27,9 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PhoneCallback
-import androidx.compose.material.icons.outlined.PhoneForwarded
-import androidx.compose.material.icons.outlined.PhoneMissed
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -51,7 +48,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,6 +61,7 @@ import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.CallOutcome
 import com.loonext.android.core.model.allows
 import com.loonext.android.features.tasks.CallTaskButton
+import com.loonext.android.features.calls.directionIcon
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.RowDivider
@@ -345,7 +342,7 @@ private fun ContactCallRow(
                 horizontalArrangement = Arrangement.spacedBy(11.dp),
             ) {
                 Icon(
-                    contactCallDirectionIcon(call),
+                    directionIcon(call),
                     contentDescription = null,
                     tint = if (miss) coral else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(IconSize.Default),
@@ -403,13 +400,6 @@ private fun ContactCallRow(
             )
         }
     }
-}
-
-/** Source: features/calls/CallsScreen.kt private directionIcon. */
-private fun contactCallDirectionIcon(call: Call): ImageVector = when {
-    call.direction == "outbound" -> Icons.Outlined.PhoneForwarded
-    call.outcome == CallOutcome.MISSED -> Icons.Outlined.PhoneMissed
-    else -> Icons.Outlined.PhoneCallback
 }
 
 /**

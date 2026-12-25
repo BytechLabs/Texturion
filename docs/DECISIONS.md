@@ -11560,3 +11560,15 @@ Payments (D228) and quotes (D221) each grew a row of buttons, on For you and abo
 - **In the conversation each payment and each quote has one line**, with the latest thing that happened. Marking something paid and undoing it leaves no line behind. This changes D221 and D228, which gave every change its own.
 - Asking for a payment and writing a quote are both in the plus menu.
 - The words say the state: "owed", "not opened yet", "opened, no answer", "accepted and booked". Each has its own icon, so colour is never the only difference.
+
+## D240 - a blocked number says so wherever it shows
+
+Blocking a number changed only the menu, so nobody could see who was blocked, and somebody would call them back.
+
+- **"Blocked" is on the call's page, in the calls list and on the contact**, with one sign everywhere. In a list it goes under the name, where "Spam likely" goes, and takes its place.
+- **A call's page says each thing once**: who, what happened, when and the number, then the voicemail if there is one. The card that repeated them is gone, and so is the one saying there was no voicemail.
+- "Call back" leads and "Message" is quieter. The name opens the contact.
+- The page's activity shows once more has happened than the call itself, such as a task made from it.
+- **A row in the calls list is who, when and what happened.** Only a missed call or a voicemail draws a button, Call back, and a blocked one doesn't. Pressing the row opens the page, which has the rest; pressing and holding still opens the menu.
+- Voicemails and calls nobody answered each have their own icon in the lists.
+- **A short activity list has no filters, date box or day headings**, on every record. They come back once it runs past twelve lines.

@@ -145,16 +145,6 @@ func callOutcomeLabel(_ call: Call, locale: String? = nil) -> String {
     }
 }
 
-/// #734: the ONE action a call row draws inline. A missed inbound call or a
-/// voicemail wants a call back; an answered or outbound one wants a message.
-/// Everything else is in the row's long-press menu. Mirrors the web's
-/// callPrimaryAction: when the preferred action cannot be done the other one
-/// stands in, and a caller we cannot reach at all gets none.
-enum CallRowAction: Hashable, Sendable {
-    case message
-    case callBack
-}
-
 /// Message goes to the thread, or starts a text to the number.
 func callCanMessage(_ call: Call) -> Bool {
     call.conversation_id != nil || (call.caller_e164.map { !$0.isBlank } ?? false)
@@ -167,25 +157,12 @@ func callCanCallBack(_ call: Call) -> Bool {
     return canReach && call.allowed_actions.allows("call_back")
 }
 
-func callPrimaryAction(_ call: Call) -> CallRowAction? {
-    let canMessage = callCanMessage(call)
-    let canCallBack = callCanCallBack(call)
-    let wantsCallBack = call.direction != "outbound"
+/// #734: whether a row draws Call back. A missed call or a voicemail wants one;
+/// any other call opens its page. Mirrors the web's callWantsCallBack.
+func callWantsCallBack(_ call: Call) -> Bool {
+    call.direction != "outbound"
         && (call.outcome == CallOutcome.missed || call.outcome == CallOutcome.voicemail)
-    if wantsCallBack {
-        if canCallBack { return .callBack }
-        return canMessage ? CallRowAction.message : nil
-    }
-    if canMessage { return .message }
-    return canCallBack ? .callBack : nil
-}
-
-/// The catalogue key naming an action for VoiceOver; it takes the caller's {name}.
-func callRowActionLabelKey(_ action: CallRowAction) -> String {
-    switch action {
-    case .message: "shell.callActionMessageFor"
-    case .callBack: "shell.callActionCallBackFor"
-    }
+        && callCanCallBack(call)
 }
 
 /// #725: the reasons the calls list can be narrowed to: every routing and every
@@ -217,44 +194,35 @@ func callEffectCount(_ effects: CallEffects?, _ reason: String) -> Int {
     effects?.counts[reason] ?? 0
 }
 
-/// What the call page says happened, in the owner's words (web `outcomeLine`).
-func callOutcomeLineKey(_ call: Call) -> String {
-    guard let outcome = call.outcome else { return "shell.outcomeInProgress" }
-    if call.direction == "outbound" {
-        return outcome == CallOutcome.answered
-            ? "shell.outcomeAnswered"
-            : "shell.outcomeNoAnswer"
-    }
-    switch outcome {
-    case CallOutcome.answered: return "shell.outcomeAnswered"
-    case CallOutcome.voicemail: return "shell.outcomeLeftVoicemail"
-    default: return "shell.outcomeMissed"
-    }
-}
-
 /// The honest transcript state (web `transcriptState`): the words when there
 /// are some, else which of the four not-transcribed sentences is true. `muted`
-/// means the page is talking, not the caller.
+/// means the page is talking, not the caller. Nil when the call left no voicemail:
+/// the page draws no card to say so.
 struct CallTranscriptState: Equatable {
     let key: String?
     let text: String?
     let muted: Bool
 }
 
-func callTranscriptState(_ call: Call) -> CallTranscriptState {
+func callTranscriptState(_ call: Call) -> CallTranscriptState? {
     if let words = call.voicemail_transcript, !words.isBlank {
         return CallTranscriptState(key: nil, text: words, muted: false)
     }
     if call.has_voicemail != true {
-        let key = call.outcome == CallOutcome.voicemail
-            ? "shell.transcriptRecordingLost"
-            : "shell.transcriptNoVoicemail"
-        return CallTranscriptState(key: key, text: nil, muted: true)
+        guard call.outcome == CallOutcome.voicemail else { return nil }
+        return CallTranscriptState(key: "shell.transcriptRecordingLost", text: nil, muted: true)
     }
     let key = call.voicemail_transcript_attempted_at != nil
         ? "shell.transcriptNoWords"
         : "shell.transcriptNotYet"
     return CallTranscriptState(key: key, text: nil, muted: true)
+}
+
+/// Which way the call went, and a voicemail's own sign.
+func callDirectionSymbol(_ call: Call) -> String {
+    if call.outcome == CallOutcome.missed { return "phone.down" }
+    if call.direction == "outbound" { return "phone.arrow.up.right" }
+    return call.outcome == CallOutcome.voicemail ? "recordingtape" : "phone.arrow.down.left"
 }
 
 /// An INBOUND miss is the row's one urgent element (amber); nothing else is.

@@ -16,6 +16,8 @@ const query = vi.hoisted(() => ({
   current: {} as Record<string, unknown>,
 }));
 
+const blocked = vi.hoisted(() => ({ current: false }));
+
 vi.mock("@/lib/api/calls", () => ({ useCall: () => query.current }));
 vi.mock("@/lib/api/tasks", () => ({ useSourceTasks: () => ({ data: { data: [] } }) }));
 vi.mock("next/navigation", () => ({
@@ -24,6 +26,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/calls/call-actions", () => ({
   CallActionsMenu: ({ actions }: { actions: { id: string }[] }) => <p>menu:{actions.map((action) => action.id).join(",")}</p>,
   useCallActions: () => ({
+    blocked: blocked.current,
     actions: ["call-back", "text", "contact", "block"].map((id) => ({ id, label: `do-${id}`, group: "primary", allowed: true })),
     dialogs: null,
   }),
@@ -82,6 +85,7 @@ function shown(state: Record<string, unknown>): string {
 
 beforeEach(() => {
   query.current = {};
+  blocked.current = false;
 });
 
 describe(CallDetail, () => {
@@ -94,21 +98,32 @@ describe(CallDetail, () => {
     expect(html).toContain("timeline:call:call-1");
     expect(html).not.toContain(t("shell.loadingCall"));
     expect(html).not.toContain(t("shell.transcriptNotYet"));
-    expect(html).not.toContain(t("shell.endedLabel"));
   });
 
-  it("CD-2: shows the real transcript sentence and the end once the detail lands", () => {
+  it("CD-2: shows the real transcript sentence once the detail lands", () => {
     const html = shown({ data: detail() });
     expect(html).toContain(t("shell.transcriptNotYet"));
-    expect(html).toContain(t("shell.endedLabel"));
     expect(html).toContain(`${t("recordMenu.copyNumber")}: (613) 555-1000`);
     expect(html).toContain("select-all");
   });
 
   it("puts reaching the caller on the page and the rest in the menu", () => {
     const html = shown({ data: detail() });
-    for (const id of ["call-back", "text", "contact"]) expect(html).toContain(`do-${id}</button>`);
+    for (const id of ["call-back", "text"]) expect(html).toContain(`do-${id}</button>`);
     expect(html).toContain("menu:block</p>");
+    expect(html).toContain('href="/contacts/ct-1"');
+  });
+
+  it("says a caller is blocked beside their name", () => {
+    expect(shown({ data: detail() })).not.toContain(t("blockedNumbers.blockedBadge"));
+    blocked.current = true;
+    expect(shown({ data: detail() })).toContain(t("blockedNumbers.blockedBadge"));
+  });
+
+  it("has no voicemail card when there is no voicemail", () => {
+    const html = shown({ data: detail({ outcome: "missed", has_voicemail: false, voicemail_seconds: null }) });
+    expect(html).not.toContain(t("shell.voicemail"));
+    expect(html).toContain("Missed");
   });
 
   it("CD-3: keeps the page when a background refresh fails", () => {

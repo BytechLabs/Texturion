@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { isCarrierEnforcedOptOut } from "@/lib/api/types";
 
 import { useBlockedNumber } from "@/components/blocked/block-number";
+import { BlockedBadge } from "@/components/blocked/blocked-badge";
 import { CallButton } from "@/components/calls/call-button";
 import { NewTaskButton } from "@/components/tasks/new-task";
 import { ContactLanguage } from "@/components/contact-panel/contact-language";
@@ -376,11 +377,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
                   {t("appShell.contactOptedOutBadge")}
                 </Badge>
               )}
-              {blockedNumber.blocked && (
-                <Badge variant="outline">
-                  {t("blockedNumbers.blockedBadge")}
-                </Badge>
-              )}
+              {blockedNumber.blocked && <BlockedBadge />}
             </div>
           }
           meta={

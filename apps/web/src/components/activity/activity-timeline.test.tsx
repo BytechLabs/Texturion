@@ -172,9 +172,29 @@ describe("ActivityTimeline (#714)", () => {
     fetchNextPage: vi.fn(),
   };
 
-  it("shows the filter row, the date jump, the actor and a source link", () => {
+  it("offers no filters, date jump or day headings on a short list", () => {
+    hook.mockReturnValue({ ...base, data: { pages: [{ data: [item({ kind: "created" })], next_cursor: null }] } });
+    const html = renderToStaticMarkup(<ActivityTimeline recordType="contact" recordId="c1" />);
+    expect(html).toContain("Created");
+    expect(html).not.toContain('type="date"');
+    expect(html).not.toContain("data-timeline-day");
+  });
+
+  it("stays off a call's page until there is more than the call itself", () => {
+    const page = (kinds: string[]) => ({
+      ...base,
+      data: { pages: [{ data: kinds.map((kind) => item({ id: kind, kind })), next_cursor: null }] },
+    });
+    hook.mockReturnValue(page(["call"]));
+    expect(renderToStaticMarkup(<ActivityTimeline recordType="call" recordId="k1" />)).toBe("");
+    hook.mockReturnValue(page(["call", "task_created"]));
+    expect(renderToStaticMarkup(<ActivityTimeline recordType="call" recordId="k1" />)).toContain("Activity");
+  });
+
+  it("shows the filter row, the date jump, the actor and a source link on a long list", () => {
     hook.mockReturnValue({
       ...base,
+      hasNextPage: true,
       data: {
         pages: [
           {
@@ -248,7 +268,7 @@ describe("ActivityTimeline (#714)", () => {
 
   it("says so when there is nothing yet", () => {
     hook.mockReturnValue({ ...base, data: { pages: [{ data: [], next_cursor: null }] } });
-    const html = renderToStaticMarkup(<ActivityTimeline recordType="call" recordId="k1" />);
+    const html = renderToStaticMarkup(<ActivityTimeline recordType="contact" recordId="k1" />);
     expect(html).toContain("Nothing here yet");
   });
 });

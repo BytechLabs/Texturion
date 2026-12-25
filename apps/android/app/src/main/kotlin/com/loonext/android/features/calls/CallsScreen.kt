@@ -17,6 +17,7 @@ import android.media.MediaPlayer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import com.loonext.android.ui.common.BlockedBadge
 import com.loonext.android.ui.common.CallActionId
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
@@ -45,11 +46,11 @@ import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Dialpad
-import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PhoneCallback
 import androidx.compose.material.icons.outlined.PhoneForwarded
 import androidx.compose.material.icons.outlined.PhoneMissed
+import androidx.compose.material.icons.outlined.Voicemail
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -589,20 +590,12 @@ fun CallsScreen(
                                                     repo = repo,
                                                     companyId = companyId,
                                                     onOpenAiSettings = onOpenAiSettings.takeIf { offerVoicemailIntake },
-                                                    // #734: one primary action inline; a tap on the row
+                                                    blocked = callRecord.isBlocked(call),
+                                                    // #734: a tap on the row
                                                     // opens the call's details, never the conversation.
                                                     onOpen = { onOpenCall(call.call_session_id) },
-                                                    onRowAction = { rowAction ->
-                                                        callRecord.perform(
-                                                            when (rowAction) {
-                                                                CallRowAction.MESSAGE -> CallActionId.TEXT
-                                                                CallRowAction.CALL_BACK -> CallActionId.CALL_BACK
-                                                            },
-                                                            call,
-                                                        )
-                                                    },
-                                                    // #712: the call's one action list. The row's more button
-                                                    // and its long-press both draw it.
+                                                    // #712: the call's one action list. The row's
+                                                    // long-press draws it.
                                                     actions = callRecord.of(call),
                                                     onAction = { actionId -> callRecord.perform(actionId, call) },
                                                 )
@@ -1000,27 +993,26 @@ internal fun CallRow(
     companyId: String,
     /** #734: a tap on the row opens the call's details. */
     onOpen: () -> Unit,
-    /** #734: the one inline action, chosen by the call, and what it does. */
-    onRowAction: (CallRowAction) -> Unit,
     /** #712: this call's action list, and what to do with the id that was chosen. */
     actions: List<RecordAction>,
     onAction: (String) -> Unit,
     onOpenAiSettings: (() -> Unit)? = null,
+    blocked: Boolean = false,
 ) {
-    val primary = callPrimaryAction(call)
+    val offersCallBack = callWantsCallBack(call) && !blocked
     val onMessage = if (callCanMessage(call)) {
-        { onRowAction(CallRowAction.MESSAGE) }
+        { onAction(CallActionId.TEXT) }
     } else {
         null
     }
     val onDialBack = if (callCanCallBack(call)) {
-        { onRowAction(CallRowAction.CALL_BACK) }
+        { onAction(CallActionId.CALL_BACK) }
     } else {
         null
     }
     val name = callerDisplayName(call, LocalAppLocale.current)
     val haptics = rememberHaptics()
-    val coral = if (isDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
+    val coral = missedInk()
     var menuOpen by remember { mutableStateOf(false) }
     val hasMenu = actions.visible().isNotEmpty()
     Box {
@@ -1032,7 +1024,7 @@ internal fun CallRow(
                     Modifier.combinedClickable(
                         // #734: a tap opens the call's details.
                         onClick = onOpen,
-                        // #712: long-press is the same menu as the more button. The
+                        // #712: long-press opens the menu. The
                         // time's own long-press yields to it, so the menu leads with it.
                         onLongClick = if (hasMenu) {
                             {
@@ -1082,12 +1074,12 @@ internal fun CallRow(
             },
         ) {
             Row(
-                Modifier.padding(start = 15.dp, end = 4.dp, top = 2.dp, bottom = 10.dp),
+                Modifier.padding(start = 15.dp, end = if (offersCallBack) 4.dp else 15.dp, top = if (offersCallBack) 2.dp else 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(11.dp),
             ) {
-                // Level with the name line, which the 44dp menu button makes tall.
-                InitialsAvatar(knownCaller(call), size = 38.dp, modifier = Modifier.padding(top = 5.dp))
+                // Level with the name line, which the Call back button makes tall.
+                InitialsAvatar(knownCaller(call), size = 38.dp, modifier = Modifier.padding(top = if (offersCallBack) 5.dp else 0.dp))
                 Column(Modifier.weight(1f)) {
                     // Name left; the date and the menu trail on the same line, as on
                     // the web, so the outcome line below runs the full width.
@@ -1120,7 +1112,7 @@ internal fun CallRow(
                             maxLines = 1,
                             softWrap = false,
                         )
-                        if (primary != null) {
+                        if (offersCallBack && onDialBack != null) {
                             // #734: the one inline action, a full 48dp target with
                             // its name (and whose it is) spoken.
                             Box(
@@ -1129,39 +1121,14 @@ internal fun CallRow(
                                     .clip(CircleShape)
                                     .clickable {
                                         haptics.tap()
-                                        onRowAction(primary)
+                                        onDialBack()
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    callRowActionIcon(primary),
-                                    contentDescription = t(
-                                        callRowActionLabelKey(primary),
-                                        "name" to name,
-                                    ),
+                                    Icons.Outlined.Call,
+                                    contentDescription = t("shell.callActionCallBackFor", "name" to name),
                                     tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(IconSize.Default),
-                                )
-                            }
-                        }
-                        if (hasMenu) {
-                            Box(
-                                Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        haptics.tap()
-                                        menuOpen = true
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Outlined.MoreHoriz,
-                                    contentDescription = t(
-                                        "contactsTasks.callMoreActions",
-                                        "name" to name,
-                                    ),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(IconSize.Default),
                                 )
                             }
@@ -1192,7 +1159,8 @@ internal fun CallRow(
                         // first: it says whether the rest of the line is worth
                         // reading. Fixed content ("Spam likely"), so it is safe to
                         // let it take its intrinsic width.
-                        screeningLabel(call.screening_result, call.caller_name)?.let { label ->
+                        if (blocked) BlockedBadge()
+                        screeningLabel(call.screening_result, call.caller_name)?.takeUnless { blocked }?.let { label ->
                             Surface(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1284,11 +1252,6 @@ internal fun CallRow(
         exactTime = rememberExactTime(call.started_at),
     )
     }
-}
-
-private fun callRowActionIcon(action: CallRowAction): ImageVector = when (action) {
-    CallRowAction.MESSAGE -> Icons.AutoMirrored.Outlined.Message
-    CallRowAction.CALL_BACK -> Icons.Outlined.Call
 }
 
 /** #725: the removable chip for the reason the log is narrowed to. */
@@ -1387,9 +1350,14 @@ internal fun VoicemailIntakeSummary(intake: VoicemailIntake?) {
     }
 }
 
-private fun directionIcon(call: Call): ImageVector = when {
-    call.direction == "outbound" -> Icons.Outlined.PhoneForwarded
+/** The colour of a call somebody still has to answer. */
+@Composable
+internal fun missedInk(): Color = if (isDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
+
+internal fun directionIcon(call: Call): ImageVector = when {
     call.outcome == CallOutcome.MISSED -> Icons.Outlined.PhoneMissed
+    call.direction == "outbound" -> Icons.Outlined.PhoneForwarded
+    call.outcome == CallOutcome.VOICEMAIL -> Icons.Outlined.Voicemail
     else -> Icons.Outlined.PhoneCallback
 }
 

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// #734: a call's own page, where a call row's Details action lands. Reads top
-/// to bottom, like the web's call page: who called, what happened, the words,
-/// then the facts, including why no phone rang (#721) and how it ended (#725).
+/// to bottom, like the web's call page: who called and what happened, including
+/// why no phone rang (#721) or how it ended (#725), then the words.
 ///
 /// Applying: Prioritize Intent. The words come first, because someone here is
 /// usually here to read them.
@@ -102,24 +102,16 @@ struct CallDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header(call)
-                wordsCard(call)
+                if let transcript = callTranscriptState(call) { wordsCard(call, transcript) }
                 if !linked.isEmpty {
                     SectionHeader(label: t("thread.tasksFromSource"))
                     PaperCard {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(linked, id: \.id) { task in
-                                Button(task.title + ", " + t(task.done ? "contactsTasks.tabDone" : "contactsTasks.tabOpen")) {
-                                    AppRouter.shared.openTaskId = task.id
-                                }
-                                .buttonStyle(.secondary)
-                                .controlSize(.small)
-                                .frame(minHeight: 44)
-                            }
+                        ForEach(linked, id: \.id) { task in
+                            linkedTaskRow(task)
+                            if task.id != linked.last?.id { RowDivider() }
                         }
-                        .padding(.horizontal, 16)
                     }
                 }
-                factsCard(call)
                 activitySection(call)
             }
             .padding(.horizontal, 18)
@@ -128,30 +120,104 @@ struct CallDetailView: View {
     }
 
     private func header(_ call: Call) -> some View {
-        let when = TimestampFormat.exact(call.started_at, locale: appLocale)
         let offered = CallRecord(call: call, role: role).actions(blocked: blocked, canOpenDetails: false).visible
         let buttons = offered.filter { Self.onPage.contains($0.id) }
         return RecordHeader(showsActions: !buttons.isEmpty) {
             EmptyView()
         } content: {
-            ScreenTitle(text: callerDisplayName(call, locale: appLocale))
-            Text(t(callOutcomeLineKey(call)) + ", " + when)
-                .font(.golos(13))
-                .foregroundStyle(BrandColor.muted500)
+            callerTitle(call)
+            meta(call)
         } trailing: {
-            menu(offered.filter { !Self.onPage.contains($0.id) }, call)
+            menu(offered.filter { !Self.onPage.contains($0.id) && $0.id != CallActionId.contact }, call)
         } actions: {
             ForEach(buttons) { action in
-                onwardButton(t(action.labelKey)) { perform(action.id, call) }
+                Button(t(action.labelKey)) {
+                    Haptics.tap()
+                    perform(action.id, call)
+                }
+                .buttonStyle(action.id == CallActionId.callBack ? .filled : .secondary)
             }
         }
     }
 
-    /// Reaching the caller is what this page leads to, so these are buttons and
-    /// the rest is the menu.
-    private static let onPage = [
-        CallActionId.callBack, CallActionId.text, CallActionId.contact, CallActionId.addContact,
-    ]
+    /// Calling back is what this page leads to, then a text. The name opens the
+    /// contact, and the rest is the menu.
+    private static let onPage = [CallActionId.callBack, CallActionId.text]
+
+    /// Who it was. A saved customer's name opens their page.
+    private func callerTitle(_ call: Call) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let id = call.contact_id {
+                Button { onOpenContact(id) } label: {
+                    HStack(spacing: 6) {
+                        ScreenTitle(text: callerDisplayName(call, locale: appLocale))
+                            .multilineTextAlignment(.leading)
+                        Image(systemName: "chevron.right")
+                            .font(.scaled(IconSize.small, weight: .semibold))
+                            .foregroundStyle(BrandColor.muted500)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(callerDisplayName(call, locale: appLocale))
+            } else {
+                ScreenTitle(text: callerDisplayName(call, locale: appLocale))
+                    .phoneNumberCopyOnHold(isUnnamed(call) ? call.caller_e164 : nil)
+            }
+            if blocked.contains(where: { $0.phone_e164 == call.caller_e164 }) { BlockedBadge() }
+        }
+    }
+
+    /// The number itself is the title, because nobody saved a name for it.
+    private func isUnnamed(_ call: Call) -> Bool {
+        call.caller_e164.map { formatPhone($0) } == callerDisplayName(call, locale: appLocale)
+    }
+
+    private func meta(_ call: Call) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(callOutcomeLabel(call, locale: appLocale))
+                .fontWeight(isActionableMiss(call) ? .semibold : .regular)
+                .foregroundStyle(isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.muted500)
+            Text(TimestampFormat.exact(call.started_at, locale: appLocale))
+            if let number = call.caller_e164, !number.isBlank, !isUnnamed(call) {
+                CopyablePhoneNumber(number: number)
+            }
+            // A spoofed number is the one thing nobody can judge from the digits.
+            if let attestation = call.stir_attestation, !attestation.isBlank, attestation != "A" {
+                Text(
+                    t("shell.callerVerified") + ": "
+                        + AppStrings.translate(appLocale, "shell.callerVerifiedPartly", ["attestation": attestation])
+                )
+            }
+        }
+        .font(.golos(14))
+        .foregroundStyle(BrandColor.muted500)
+    }
+
+    private func linkedTaskRow(_ task: LinkedSourceTask) -> some View {
+        Button { AppRouter.shared.openTaskId = task.id } label: {
+            HStack(spacing: 8) {
+                Text(task.title)
+                    .font(.golos(14))
+                    .foregroundStyle(BrandColor.ink)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                if task.done {
+                    Text(t("contactsTasks.tabDone"))
+                        .font(.golos(12))
+                        .foregroundStyle(BrandColor.muted500)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.scaled(IconSize.small, weight: .semibold))
+                    .foregroundStyle(BrandColor.muted500)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 
     private var role: String? {
         me.memberships.first { $0.company_id == companyId }?.role
@@ -279,24 +345,8 @@ struct CallDetailView: View {
         }
     }
 
-    private func onwardButton(_ label: String, action: @escaping @MainActor () -> Void) -> some View {
-        Button {
-            Haptics.tap()
-            action()
-        } label: {
-            Text(label)
-                .font(.golos(12.5, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
-                .background(BrandColor.paper, in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func wordsCard(_ call: Call) -> some View {
-        let transcript = callTranscriptState(call)
-        return PaperCard {
+    private func wordsCard(_ call: Call, _ transcript: CallTranscriptState) -> some View {
+        PaperCard {
             VStack(alignment: .leading, spacing: 10) {
                 Text(t("shell.voicemail"))
                     .font(.golos(13, weight: .bold))
@@ -334,75 +384,17 @@ struct CallDetailView: View {
         }
     }
 
-    /// One labelled fact: the label small and quiet, the value beside it.
-    private struct Fact: Identifiable {
-        let label: String
-        let value: String
-        var copyValue: String? = nil
-        var id: String { label }
-    }
-
-    private func facts(_ call: Call) -> [Fact] {
-        let outbound = call.direction == "outbound"
-        var rows: [Fact] = [
-            Fact(
-                label: t("shell.directionLabel"),
-                value: t(outbound ? "shell.directionOutgoing" : "shell.directionIncoming")
-            ),
-        ]
-        if let number = call.caller_e164, !number.isBlank {
-            rows.append(
-                Fact(label: t("shell.numberLabel"), value: formatPhone(number), copyValue: number)
-            )
-        }
-        if let name = call.answered_by_name, !name.isBlank {
-            rows.append(Fact(label: t(outbound ? "shell.placedBy" : "shell.answeredBy"), value: name))
-        }
-        rows.append(
-            Fact(
-                label: t("shell.startedLabel"),
-                value: TimestampFormat.exact(call.started_at, locale: appLocale)
-            )
-        )
-        if let endedAt = call.ended_at {
-            rows.append(
-                Fact(
-                    label: t("shell.endedLabel"),
-                    value: TimestampFormat.exact(endedAt, locale: appLocale)
-                )
-            )
-        }
-        if let attestation = call.stir_attestation, !attestation.isBlank {
-            let verified = attestation == "A"
-                ? t("shell.callerVerifiedYes")
-                : AppStrings.translate(
-                    appLocale, "shell.callerVerifiedPartly", ["attestation": attestation]
-                )
-            rows.append(Fact(label: t("shell.callerVerified"), value: verified))
-        }
-        if let why = callRoutingReason(call.routing, appLocale) {
-            rows.append(Fact(label: t("shell.whyNoPhoneRang"), value: why))
-        }
-        if let ended = callEndReason(call.ended_reason, appLocale) {
-            rows.append(Fact(label: t("shell.howItEnded"), value: ended))
-        }
-        return rows
-    }
-
     /// #714: the same activity timeline a customer, a job and a thread show,
     /// which for a call is its steps from ringing to hang-up (#725).
     private func activitySection(_ call: Call) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(label: t("activity.heading"))
-            ActivityTimelineView(
-                graph: graph,
-                companyId: companyId,
-                recordType: .call,
-                recordId: call.id,
-                onOpenConversation: activityOpenConversation,
-                onOpenContact: activityOpenContact
-            )
-        }
+        ActivityTimelineView(
+            graph: graph,
+            companyId: companyId,
+            recordType: .call,
+            recordId: call.id,
+            onOpenConversation: activityOpenConversation,
+            onOpenContact: activityOpenContact
+        )
     }
 
     /// The timeline calls back on the main actor; this screen's links are plain closures.
@@ -414,28 +406,5 @@ struct CallDetailView: View {
     private var activityOpenContact: @MainActor (String) -> Void {
         let go = onOpenContact
         return { contactId in go(contactId) }
-    }
-
-    private func factsCard(_ call: Call) -> some View {
-        let rows = facts(call)
-        return PaperCard {
-            ForEach(rows) { row in
-                HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Text(row.label)
-                        .font(.golos(12))
-                        .foregroundStyle(BrandColor.muted500)
-                    Spacer(minLength: 8)
-                    CopyablePhoneNumber(number: row.copyValue, label: row.value)
-                        .font(.golos(14))
-                        .foregroundStyle(BrandColor.ink)
-                        .multilineTextAlignment(.trailing)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                if row.id != rows.last?.id {
-                    RowDivider()
-                }
-            }
-        }
     }
 }

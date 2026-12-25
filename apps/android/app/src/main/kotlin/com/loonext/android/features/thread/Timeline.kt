@@ -483,7 +483,7 @@ fun eventLine(
         // #607/#224 — money. See `paymentLine`: these five had no arm, so they
         // fell through to the generic reading below and the transcript said
         // "Payment paid" where web said nothing at all.
-        in PAYMENT_EVENT_TYPES -> paymentLine(event, actor, locale)
+        in PAYMENT_EVENT_TYPES -> paymentEventLine(event, actor, locale)
         in QUOTE_EVENT_TYPES -> quoteLine(event, actor, locale)
         else -> event.type.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
@@ -530,7 +530,7 @@ fun eventLine(
  * an arm on all three clients, because a line that is right on one screen and
  * absent on another is the defect, not the fix.
  */
-private fun paymentLine(
+private fun paymentEventLine(
     event: ConversationEvent,
     actor: String,
     locale: String?,

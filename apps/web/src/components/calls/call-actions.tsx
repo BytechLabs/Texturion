@@ -43,15 +43,6 @@ import { cn } from "@/lib/utils";
  * a number. A call from a withheld number offers neither, and a member without
  * `records.delete` is left with only what they can do, or no menu at all.
  */
-/**
- * #734: the ONE action a call row draws inline. A missed inbound call or a
- * voicemail wants a call back; an answered or outbound one wants a message.
- * Every other action lives in the row's menu. When the preferred action cannot
- * be done (no thread or contact to ring), the other one stands in, and a
- * caller we cannot reach at all gets none.
- */
-export type CallPrimaryAction = "call-back" | "message";
-
 /** Where Message goes: the thread, a new text to the contact, or to the number. */
 export function callMessageHref(call: {
   conversation_id: string | null;
@@ -76,24 +67,22 @@ export function callBackTarget(call: {
   return null;
 }
 
-export function callPrimaryAction(call: {
+/** #734: whether the row draws Call back. A missed call or a voicemail wants one; any other call opens its page. */
+export function callWantsCallBack(call: {
   direction: string;
   outcome: string | null;
   conversation_id: string | null;
   contact_id: string | null;
   caller_e164: string | null;
   allowed_actions?: readonly string[];
-}): CallPrimaryAction | null {
-  const canCallBack =
+}): boolean {
+  return (
+    call.direction !== "outbound" &&
+    (call.outcome === "missed" || call.outcome === "voicemail") &&
     callBackTarget(call) !== null &&
     // #722: the server's list, when the row carries one.
-    (call.allowed_actions?.includes("call_back") ?? true);
-  const canMessage = callMessageHref(call) !== null;
-  const wantsCallBack =
-    call.direction !== "outbound" &&
-    (call.outcome === "missed" || call.outcome === "voicemail");
-  if (wantsCallBack) return canCallBack ? "call-back" : (canMessage ? "message" : null);
-  return canMessage ? "message" : (canCallBack ? "call-back" : null);
+    (call.allowed_actions?.includes("call_back") ?? true)
+  );
 }
 
 export interface CallActionsInput {
@@ -319,7 +308,7 @@ export function useCallActions(call: Call, { isOwnPage = false, onDeleted }: {
       )}
     </>
   );
-  return { actions, dialogs };
+  return { actions, dialogs, blocked: blockedNumber.blocked !== undefined };
 }
 
 /** The ⋯ button for a call's action list; absent when nothing is allowed. */

@@ -39,6 +39,7 @@ import com.loonext.android.core.model.TaskAttachmentItem
 import com.loonext.android.core.model.TaskFeedFile
 import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.features.activity.LONG_LIST_ROWS
 import com.loonext.android.features.activity.ActivityCategory
 import com.loonext.android.features.activity.ActivityEmpty
 import com.loonext.android.features.activity.ActivityFailed
@@ -62,8 +63,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** A shorter list is read faster than it is filtered. */
-private const val LONG_LIST_ROWS = 12
 private const val COMMENT_MAX_LENGTH = 4_000
 private const val EDIT = "edit"
 private const val DELETE = "delete"

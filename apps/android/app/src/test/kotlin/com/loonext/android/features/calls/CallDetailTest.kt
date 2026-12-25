@@ -133,7 +133,10 @@ class CallDetailTest {
     fun `a number nobody saved can be texted from its call`() {
         show()
         assertTrue(shows("Call back"))
+        assertFalse(shows("Voicemail"))
+        openMenu()
         assertTrue(shows("Add contact"))
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         press("Message")
         assertEquals(listOf("text +14155550177"), opened)
     }
@@ -142,7 +145,7 @@ class CallDetailTest {
     fun `a saved caller opens their conversation and their contact`() {
         show(""""conversation_id":"c1","contact_id":"p1","contact_name":"Dana Whitcomb"""", waitFor = "Dana Whitcomb")
         press("Message")
-        press("Contact")
+        press("Dana Whitcomb")
         assertEquals(listOf("conversation c1", "contact p1"), opened)
         assertFalse(shows("Add contact"))
     }
@@ -174,10 +177,12 @@ class CallDetailTest {
     fun `a blocked caller is let through again at once`() {
         answerBlockList("+14155550177")
         show()
+        waitForText("Blocked")
         openMenu()
         waitForText("Unblock number")
         press("Unblock number")
         waitForText("Number unblocked")
+        assertFalse(shows("Blocked"))
         assertEquals("DELETE /v1/blocked-senders/b1", server.sent.single())
     }
 
@@ -219,20 +224,41 @@ class CallDetailTest {
     fun `picture light`() = picture("light")
 
     @Test
-    fun `picture dark`() = picture("dark", dark = true)
+    fun `picture of a blocked caller`() {
+        answerBlockList("+14155550177")
+        picture("blocked", waitFor = "Blocked")
+    }
+
+    @Test
+    fun `picture of a customer's voicemail`() = picture(
+        "voicemail",
+        """"conversation_id":"c1","contact_id":"p1","contact_name":"Dana Whitcomb","outcome":"voicemail"""",
+        """"has_voicemail":true,"voicemail_seconds":18,"voicemail_transcript":"Hi, it's Dana. The hallway paint is peeling again. Could you come by on Thursday?"""",
+        waitFor = "Dana Whitcomb",
+    )
+
+    @Test
+    fun `picture dark`() {
+        answerBlockList("+14155550177")
+        picture("dark", dark = true, waitFor = "Blocked")
+    }
 
     @Test
     @Config(qualifiers = "w320dp-h844dp-xhdpi")
-    fun `picture small in French with large text`() = picture("fr-320", locale = "fr-CA", fontScale = 1.6f, waitFor = "Rappeler")
+    fun `picture small in French with large text`() {
+        answerBlockList("+14155550177")
+        picture("fr-320", locale = "fr-CA", fontScale = 1.6f, waitFor = "Bloqué")
+    }
 
     private fun picture(
         name: String,
+        vararg fields: String,
         dark: Boolean = false,
         locale: String = "en",
         fontScale: Float = 1f,
         waitFor: String = "Call back",
     ) {
-        show(dark = dark, locale = locale, fontScale = fontScale, waitFor = waitFor)
+        show(*fields, dark = dark, locale = locale, fontScale = fontScale, waitFor = waitFor)
         val folder = File("build/screenshots/evidence").apply { mkdirs() }
         File(folder, "call-page-$name.png").outputStream().use {
             compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)

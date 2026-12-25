@@ -1,16 +1,22 @@
 package com.loonext.android.features.calls
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +45,7 @@ import com.loonext.android.features.tasks.CallTaskButton
 import com.loonext.android.features.tasks.LinkedSourceTask
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.tasks.TaskNotice
+import com.loonext.android.ui.common.BlockedBadge
 import com.loonext.android.ui.common.CallActionId
 import com.loonext.android.ui.common.CenteredLoading
 import com.loonext.android.ui.common.CopyablePhoneNumber
@@ -53,6 +61,8 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.VoicemailTranscript
+import com.loonext.android.ui.common.copyPhoneNumberOnHold
+import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.visible
@@ -63,8 +73,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * #734: a call's own page, where a call row's Details action lands. Reads top
- * to bottom, like the web's call page: who called, what happened, the words,
- * then the facts, including why no phone rang (#721) and how it ended (#725).
+ * to bottom, like the web's call page: who called and what happened, including
+ * why no phone rang (#721) or how it ended (#725), then the words.
  *
  * *Applying: Prioritize Intent. The words come first, because someone here is
  * usually here to read them.*
@@ -159,8 +169,8 @@ fun CallDetailScreen(
     }
 }
 
-/** Reaching the caller is what this page leads to, so these are buttons and the rest is the menu. */
-private val ON_PAGE = listOf(CallActionId.CALL_BACK, CallActionId.TEXT, CallActionId.CONTACT, CallActionId.ADD_CONTACT)
+/** Calling back is what this page leads to, then a text. The name opens the contact, and the rest is the menu. */
+private val ON_PAGE = listOf(CallActionId.CALL_BACK, CallActionId.TEXT)
 
 @Composable
 private fun CallDetailBody(
@@ -178,8 +188,6 @@ private fun CallDetailBody(
     val who = callerDisplayName(call, locale)
     val offered = actions.of(call).visible()
     val transcript = callTranscriptState(call)
-    val routingReason = callRoutingReason(call.routing, locale)
-    val endReason = callEndReason(call.ended_reason, locale)
     var linked by remember(call.id) { mutableStateOf(emptyList<LinkedSourceTask>()) }
     LaunchedEffect(call.id, companyId) {
         call.conversation_id?.let { conversation ->
@@ -193,38 +201,55 @@ private fun CallDetailBody(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (linked.isNotEmpty()) item(key = "linked-tasks") {
-            SectionHeader(t("thread.tasksFromSource"))
-            PaperCard(Modifier.fillMaxWidth()) {
-                Column {
-                    linked.forEach { task ->
-                        SecondaryButton(onClick = { onOpenTask(task.id) }, compact = true) {
-                            Text(task.title + ", " + t(if (task.done) "contactsTasks.tabDone" else "contactsTasks.tabOpen"))
-                        }
-                    }
-                }
-            }
-        }
         item {
             RecordHeader(
-                title = { ScreenTitle(who) },
+                title = {
+                    CallerTitle(
+                        who = who,
+                        number = call.caller_e164?.takeIf { formatPhone(it) == who },
+                        blocked = actions.isBlocked(call),
+                        onOpenContact = call.contact_id?.let { id -> { onOpenContact(id) } },
+                    )
+                },
                 meta = {
-                    FlowRow {
-                        Text(
-                            t(callOutcomeLineKey(call)) + ", ",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+                    val missed = isActionableMiss(call)
+                    Text(
+                        callOutcomeLabel(call, locale),
+                        fontSize = 14.sp,
+                        fontWeight = if (missed) FontWeight.SemiBold else null,
+                        color = if (missed) missedInk() else quiet,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Timestamp(
                             call.started_at,
                             style = TimestampFormat.Style.LONG,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 14.sp,
+                            color = quiet,
+                        )
+                        call.caller_e164?.takeIf { it.isNotBlank() && formatPhone(it) != who }?.let { number ->
+                            CopyablePhoneNumber(
+                                number,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                color = quiet,
+                            )
+                        }
+                    }
+                    // A spoofed number is the one thing nobody can judge from the digits.
+                    call.stir_attestation?.takeIf { it.isNotBlank() && it != "A" }?.let { attestation ->
+                        Text(
+                            t("shell.callerVerified") + ": " +
+                                t("shell.callerVerifiedPartly", "attestation" to attestation),
+                            fontSize = 14.sp,
+                            color = quiet,
                         )
                     }
                 },
                 trailing = {
-                    val inMenu = offered.filterNot { it.id in ON_PAGE }
+                    val inMenu = offered.filterNot { it.id in ON_PAGE || it.id == CallActionId.CONTACT }
                     if (inMenu.isNotEmpty()) {
                         var menuOpen by remember(call.id) { mutableStateOf(false) }
                         Box {
@@ -244,16 +269,18 @@ private fun CallDetailBody(
                 },
                 actions = {
                     offered.filter { it.id in ON_PAGE }.forEach { action ->
-                        SecondaryButton(
-                            onClick = { actions.perform(action.id, call) },
-                            compact = true,
-                        ) { Text(t(action.labelKey)) }
+                        val press = { actions.perform(action.id, call) }
+                        if (action.id == CallActionId.CALL_BACK) {
+                            Button(onClick = press) { Text(t(action.labelKey)) }
+                        } else {
+                            SecondaryButton(onClick = press) { Text(t(action.labelKey)) }
+                        }
                     }
                 },
             )
         }
         // The words first: see the note on the screen.
-        item {
+        if (transcript != null) item {
             PaperCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -292,76 +319,13 @@ private fun CallDetailBody(
                 }
             }
         }
-        item {
-            PaperCard(Modifier.fillMaxWidth()) {
-                val rows = buildList<Pair<String, @Composable () -> Unit>> {
-                    add(
-                        t("shell.directionLabel") to {
-                            DetailValue(
-                                t(
-                                    if (call.direction == "outbound") {
-                                        "shell.directionOutgoing"
-                                    } else {
-                                        "shell.directionIncoming"
-                                    },
-                                ),
-                            )
-                        },
-                    )
-                    call.caller_e164?.takeIf { it.isNotBlank() }?.let { number ->
-                        add(t("shell.numberLabel") to { CopyablePhoneValue(number) })
-                    }
-                    call.answered_by_name?.takeIf { it.isNotBlank() }?.let { name ->
-                        add(
-                            t(if (call.direction == "outbound") "shell.placedBy" else "shell.answeredBy") to
-                                { DetailValue(name) },
-                        )
-                    }
-                    add(
-                        t("shell.startedLabel") to {
-                            Timestamp(call.started_at, style = TimestampFormat.Style.CLOCK, fontSize = 14.sp)
-                        },
-                    )
-                    call.ended_at?.let { endedAt ->
-                        add(
-                            t("shell.endedLabel") to {
-                                Timestamp(endedAt, style = TimestampFormat.Style.CLOCK, fontSize = 14.sp)
-                            },
-                        )
-                    }
-                    call.stir_attestation?.takeIf { it.isNotBlank() }?.let { attestation ->
-                        add(
-                            t("shell.callerVerified") to {
-                                DetailValue(
-                                    if (attestation == "A") {
-                                        t("shell.callerVerifiedYes")
-                                    } else {
-                                        t("shell.callerVerifiedPartly", "attestation" to attestation)
-                                    },
-                                )
-                            },
-                        )
-                    }
-                    routingReason?.let { add(t("shell.whyNoPhoneRang") to { DetailValue(it) }) }
-                    endReason?.let { add(t("shell.howItEnded") to { DetailValue(it) }) }
-                }
-                rows.forEachIndexed { index, (label, value) ->
-                    if (index > 0) RowDivider()
-                    // A value too wide for the line goes under its label.
-                    FlowRow(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            label,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(end = 16.dp),
-                        )
-                        value()
+        if (linked.isNotEmpty()) item(key = "linked-tasks") {
+            Column {
+                SectionHeader(t("thread.tasksFromSource"))
+                PaperCard(Modifier.fillMaxWidth()) {
+                    linked.forEachIndexed { index, task ->
+                        if (index > 0) RowDivider()
+                        LinkedTaskRow(task) { onOpenTask(task.id) }
                     }
                 }
             }
@@ -369,31 +333,62 @@ private fun CallDetailBody(
         // #714: the same activity timeline a customer, a job and a thread show,
         // which for a call is its steps from ringing to hang-up (#725).
         item {
-            Column {
-                SectionHeader(t("activity.heading"))
-                ActivityTimeline(
-                    graph = graph,
-                    companyId = companyId,
-                    recordType = ActivityRecordType.CALL,
-                    recordId = call.id,
-                    onOpenConversation = { id, _ -> onOpenConversation(id) },
-                    onOpenContact = onOpenContact,
-                )
-            }
+            ActivityTimeline(
+                graph = graph,
+                companyId = companyId,
+                recordType = ActivityRecordType.CALL,
+                recordId = call.id,
+                onOpenConversation = { id, _ -> onOpenConversation(id) },
+                onOpenContact = onOpenContact,
+            )
         }
     }
 }
 
+/** Who it was. A saved customer's name opens their page. */
 @Composable
-private fun DetailValue(text: String) {
-    Text(text, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+private fun CallerTitle(who: String, number: String?, blocked: Boolean, onOpenContact: (() -> Unit)?) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(
+            if (onOpenContact == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onOpenContact),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ScreenTitle(who, Modifier.weight(1f, fill = false).copyPhoneNumberOnHold(number, onOpenContact))
+            if (onOpenContact != null) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (blocked) BlockedBadge()
+    }
 }
 
 @Composable
-private fun CopyablePhoneValue(number: String) {
-    CopyablePhoneNumber(
-        number,
-        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-        color = MaterialTheme.colorScheme.onSurface,
-    )
+private fun LinkedTaskRow(task: LinkedSourceTask, onOpen: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(task.title, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        if (task.done) {
+            Text(
+                t("contactsTasks.tabDone"),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

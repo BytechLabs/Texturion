@@ -1,5 +1,6 @@
 package com.loonext.android.features.contacts
 
+import com.loonext.android.ui.common.BlockedBadge
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
@@ -622,6 +623,7 @@ private fun ContactDetailBody(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
+                if (blockedSender != null) BlockedBadge(Modifier.padding(top = 4.dp))
                 if (contact.opted_out) {
                     DsChip(
                         t("contactsTasks.optedOut"),

@@ -566,6 +566,7 @@ struct ContactDetailView: View {
                         .foregroundStyle(BrandColor.destructive)
                 }
             }
+            if blockedSender != nil { BlockedBadge() }
             // #410: how long they have been a customer, and how often. Quiet
             // metadata under the number rather than a section of its own.
             if let line = contactRelationshipLine(
@@ -1855,9 +1856,7 @@ private struct ContactCallRow: View {
     /// D64: "Make a task", offered on an answered call that has a conversation.
     var makeTask: AnyView?
 
-    private var directionIcon: String {
-        call.direction == "outbound" ? "phone.arrow.up.right" : "phone.arrow.down.left"
-    }
+    private var directionIcon: String { callDirectionSymbol(call) }
 
     private var metaColor: Color {
         isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.muted500

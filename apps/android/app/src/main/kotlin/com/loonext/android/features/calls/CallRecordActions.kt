@@ -71,6 +71,8 @@ internal class CallRecordActions(
 
     private fun blockOf(call: Call): BlockedSender? = blocked.firstOrNull { it.phone_e164 == call.caller_e164 }
 
+    fun isBlocked(call: Call): Boolean = blockOf(call) != null
+
     fun of(call: Call): List<RecordAction> = callActions(
         CallActionsInput(
             hasConversation = call.conversation_id != null,
@@ -79,7 +81,7 @@ internal class CallRecordActions(
             hasVoicemail = (call.voicemail_seconds ?: 0) > 0,
             canDelete = canDeleteRecords(role),
             canBlock = MemberRole.has(role, Capability.CONVERSATIONS_NOTE),
-            blocked = blockOf(call) != null,
+            blocked = isBlocked(call),
             canMakeTask = call.outcome == CallOutcome.ANSWERED && call.conversation_id != null,
             canOpenDetails = routes.openCall != null,
             allowedActions = call.allowed_actions,
