@@ -1,183 +1,115 @@
 package com.loonext.android.features.tasks
 
-import com.loonext.android.ui.common.IconSize
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.model.JobPhotoLink
-import com.loonext.android.features.settings.copyToClipboard
+import com.loonext.android.core.model.TaskDetail
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.absoluteTime
 import com.loonext.android.ui.common.rememberHaptics
-import com.loonext.android.ui.common.userMessage
-import kotlinx.coroutines.launch
 
 /**
- * #294 — hand the customer a page with the photos on it.
+ * #294, D222: gives the customer a page with the photos of their work.
  *
- * ## Evaluation
- *
- * The issue names a constraint nobody had written down: the best job documentation
- * is structurally internal-only. A full-resolution photo of a serial plate has to
- * travel as a note, because a text is capped at 1 MB per image and three per
- * message. So "here is everything we did" over MMS means picking three and hoping
- * the compression left something readable. A link does not have that problem.
- *
- * ## What binds it
- *
- * *Prioritize Intent* — draws nothing until the job HAS photos. An offer to share an
- * empty set is an offer to look unready.
- *
- * *Ethical Friction, in proportion* — one press, no dialog. This does put a record of
- * the inside of somebody's home on the public internet, so it is audited and it
- * expires; but the tech pressing it is standing in front of the customer saying "I'll
- * send you the pictures", and a confirmation there is friction on the good path. The
- * undo is what matters, and it is one press too.
- *
- * *Zen of Clarity* — the link and one Copy. No share sheet: the crew is about to
- * paste it into the thread they already have open with this customer, which is the
- * whole point of the product.
- *
- * *Loss Aversion, honestly* — the expiry is on screen rather than buried, because a
- * customer opening a dead link months later reflects on the business, not on us.
+ * One press texts it to them. A task without a conversation has nobody to text, so it
+ * gets the link alone, through the phone's own share sheet. While a link is live, every
+ * visit to the task says so and can turn it off.
  */
 @Composable
-fun ShareJobPhotos(
-    taskId: String,
-    photoCount: Int,
-    mutations: TaskMutations,
-    companyId: String,
-    onError: (String) -> Unit,
-) {
-    // Nothing to share, nothing to offer.
-    if (photoCount == 0) return
+internal fun ShareJobPhotos(task: TaskDetail, editor: TaskEditor, modifier: Modifier = Modifier) {
+    // The customer's page shows what the crew took, so their own photos alone are nothing to send.
+    if (task.attachments.none { it.kind == "image" && it.source == "note" }) return
 
-    var link by remember(taskId) { mutableStateOf<JobPhotoLink?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val coroutines = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val context = LocalContext.current
-    // The clipboard label is shown by Android's own paste confirmation, so it
-    // is copy — and it is read here, in composition, because the tap that uses
-    // it is not.
-    val clipboardLabel = t("contactsTasks.jobPhotosClipboardLabel")
-    // #228: same reason — the failures the taps below report are read here.
-    val locale = LocalAppLocale.current
-
-    val current = link
-    if (current == null) {
-        SecondaryButton(
-            onClick = {
-                haptics.tap()
-                busy = true
-                coroutines.launch {
-                    runCatching { mutations.shareJobPhotos(companyId, taskId) }
-                        .onSuccess { link = it }
-                        .onFailure { onError(it.userMessage(locale)) }
-                    busy = false
-                }
-            },
-            enabled = !busy,
-            modifier = Modifier.padding(top = 8.dp),
+    val idle = editor.photosWait == null
+    val name = task.contact?.name?.takeIf(String::isNotBlank)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                Icons.Outlined.Link,
-                contentDescription = null,
-                modifier = Modifier.size(IconSize.Default),
-            )
-            Text(
-                if (busy) {
-                    t("contactsTasks.jobPhotosMakingLink")
-                } else {
-                    t("contactsTasks.jobPhotosShare")
-                },
-                modifier = Modifier.padding(start = 6.dp),
-            )
-        }
-        return
-    }
-
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp),
-    ) {
-        Column(Modifier.padding(12.dp)) {
-            Text(
-                t(
-                    "contactsTasks.jobPhotosExpiry",
-                    "when" to absoluteTime(current.expires_at),
-                ),
-                fontSize = 12.5.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                Modifier.fillMaxWidth().padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    current.url,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                SecondaryButton(onClick = {
-                    haptics.tap()
-                    copyToClipboard(context, clipboardLabel, current.url)
-                }) {
+            if (task.conversation_id != null) {
+                SecondaryButton(
+                    onClick = {
+                        haptics.tap()
+                        editor.sendPhotos()
+                    },
+                    enabled = idle,
+                ) {
                     Icon(
-                        Icons.Outlined.ContentCopy,
+                        Icons.AutoMirrored.Outlined.Send,
                         contentDescription = null,
                         modifier = Modifier.size(IconSize.Default),
                     )
-                    Text(t("contactsTasks.copy"), modifier = Modifier.padding(start = 6.dp))
+                    Text(
+                        when {
+                            editor.photosWait == PhotosWait.Sending -> t("contactsTasks.jobPhotosSending")
+                            name != null -> t("contactsTasks.jobPhotosSendTo", "name" to name)
+                            else -> t("contactsTasks.jobPhotosSendToCustomer")
+                        },
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
                 }
             }
             SecondaryButton(
                 onClick = {
-                    busy = true
-                    coroutines.launch {
-                        runCatching { mutations.revokeJobPhotos(companyId, taskId) }
-                            .onSuccess { link = null }
-                            .onFailure { onError(it.userMessage(locale)) }
-                        busy = false
-                    }
+                    haptics.tap()
+                    editor.linkPhotos { shareLink(context, it) }
                 },
-                enabled = !busy,
-                compact = true,
+                enabled = idle,
             ) {
-                Text(t("contactsTasks.jobPhotosTurnOff"), fontSize = 12.sp)
+                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(IconSize.Default))
+                Text(t("contactsTasks.jobPhotosShare"), modifier = Modifier.padding(start = 6.dp))
+            }
+        }
+        task.photo_share?.let { live ->
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    t(
+                        "contactsTasks.jobPhotosExpiry",
+                        "when" to TimestampFormat.calendarDate(live.expires_at, LocalAppLocale.current),
+                    ),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SecondaryButton(onClick = editor::stopSharingPhotos, enabled = idle, compact = true) {
+                    Text(t("contactsTasks.jobPhotosTurnOff"))
+                }
             }
         }
     }
 }
 
+private fun shareLink(context: Context, url: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
+    try {
+        context.startActivity(Intent.createChooser(send, null))
+    } catch (_: ActivityNotFoundException) {
+        // A stripped tablet can have no app that takes text.
+    }
+}

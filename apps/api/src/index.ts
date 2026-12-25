@@ -51,6 +51,7 @@ import { runRetentionNoticeJob } from "./workspace/retention-notice";
 import { notifyDueTasksJob } from "./tasks/due-notice";
 import { runTaskRepeatsJob } from "./tasks/repeat-job";
 import { notifyOverdueTasksJob } from "./tasks/overdue-notice";
+import { notifyVisitsJob } from "./tasks/visit-notice";
 import {
   ApiError,
   errorResponse,
@@ -708,6 +709,8 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:notify-due-tasks", notifyDueTasksJob),
     // #689 D: the same assignee, once, a grace period after the due time.
     job("job:notify-overdue-tasks", notifyOverdueTasksJob),
+    // Everybody booked on a visit: when it starts soon, and when it ended unfinished.
+    job("job:notify-visits", notifyVisitsJob),
     // #693: keep the next occurrences of schedule repeats created ahead of time,
     // so they show on the calendar and the board before they are due. Every
     // quarter hour is plenty: the unit is a day.

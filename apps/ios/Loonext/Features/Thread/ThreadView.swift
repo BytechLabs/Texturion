@@ -167,6 +167,14 @@ private struct ThreadBody: View {
     @State private var hasJobToday = false
     @State private var newTask: NewTaskContext?
     @State private var quoteDraftOpen = false
+    // D221: an accepted quote leads to its booking and to being paid.
+    @State private var bookingTask: BookingTask?
+    @State private var paymentPrefill: PaymentPrefill?
+    @State private var canCharge = false
+
+    private struct BookingTask: Identifiable {
+        let id: String
+    }
     @State private var detailSheet: ThreadDetailSheet?
     @State private var confirmOptOut = false
     @State private var confirmRevoke = false
@@ -626,7 +634,9 @@ private struct ThreadBody: View {
                         // message it has not seen. The same catch-up the socket
                         // re-JOIN runs, rather than a second refetch path that could
                         // disagree with it.
-                        onSent: { controller.refreshAfterReconnect() }
+                        onSent: { controller.refreshAfterReconnect() },
+                        prefill: $paymentPrefill,
+                        onCanCharge: { canCharge = $0 }
                     )
                     // #287: beside the payment strip because they are the same kind
                     // of thing — state that changes without anybody here doing
@@ -636,13 +646,23 @@ private struct ThreadBody: View {
                         api: graph.api,
                         companyId: detail.company_id,
                         conversationId: detail.id,
-                        quoteChangedTick: controller.quoteChangedTick,
+                        // A booked task ends the offer to book it.
+                        quoteChangedTick: controller.quoteChangedTick + controller.taskChangedTick,
                         role: viewerRole,
                         viewerLevel: detail.viewer_level,
                         draftOpen: Binding(
                             get: { quoteDraftOpen && composer.mode == .text },
                             set: { quoteDraftOpen = $0 }
                         ),
+                        currency: BillingCurrency(rawValue: controller.company?.billing_currency ?? "") ?? .usd,
+                        onBook: { bookingTask = BookingTask(id: $0) },
+                        onAskForPayment: canCharge
+                            ? {
+                                paymentPrefill = PaymentPrefill(
+                                    amountCents: $0.amount_cents, description: $0.description
+                                )
+                            }
+                            : nil,
                         onSent: { controller.refreshAfterReconnect() }
                     )
                 }
@@ -804,6 +824,11 @@ private struct ThreadBody: View {
                         onAttach: { controller.attachTag($0) },
                         onDetach: { controller.detachTag($0) }
                     )
+                }
+            }
+            .fullScreenCover(item: $bookingTask) { booking in
+                Planner(graph: graph, companyId: companyId, me: me, initialTask: booking.id) { taskId in
+                    AppRouter.shared.openTaskId = taskId
                 }
             }
             .fullScreenCover(isPresented: $galleryOpen) {

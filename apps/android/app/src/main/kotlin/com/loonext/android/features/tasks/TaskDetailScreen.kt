@@ -444,18 +444,15 @@ private fun TaskDetailContent(
                     }
                     TaskFiles(
                         task = task,
+                        editor = editor,
                         mutations = mutations,
                         companyId = companyId,
                         nameOf = nameOf,
-                        onDeleted = if (MemberRole.has(role, Capability.CONVERSATIONS_NOTE)) {
-                            {
-                                onChanged()
-                                editor.refresh()
-                            }
-                        } else {
-                            null
+                        canWrite = MemberRole.has(role, Capability.CONVERSATIONS_NOTE),
+                        onDeleted = {
+                            onChanged()
+                            editor.refresh()
                         },
-                        onError = editor::report,
                     )
                     TaskLinksSection(
                         links = links,

@@ -108,6 +108,8 @@ internal fun Planner(
     var loadError by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var booking by remember { mutableStateOf(bookTask?.let { BookingStart(taskId = it) }) }
+    /** The day being moved. */
+    var moving by remember { mutableStateOf<String?>(null) }
     var hoursFor by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var sheetError by remember { mutableStateOf<String?>(null) }
@@ -276,11 +278,19 @@ internal fun Planner(
                 }
             } else {
                 item(key = "day") {
-                    Text(
-                        TimestampFormat.fullDay(date, locale).replaceFirstChar(Char::titlecase),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 10.dp).asHeading(),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 10.dp).heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            TimestampFormat.fullDay(date, locale).replaceFirstChar(Char::titlecase),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f).asHeading(),
+                        )
+                        if (canBook && week.movableOn(date.toString()).isNotEmpty()) {
+                            SecondaryButton(onClick = { moving = date.toString() }, compact = true) { Text(t("contactsTasks.planMoveDay")) }
+                        }
+                    }
                 }
                 val nobodyYet = week.bookingsOn(null, date.toString())
                 if (nobodyYet.isNotEmpty()) {
@@ -342,6 +352,22 @@ internal fun Planner(
                 onOpenTask(it)
             },
         )
+    }
+    moving?.let { day ->
+        if (week != null) {
+            MoveDaySheet(
+                opened = week,
+                date = day,
+                busy = busy,
+                loadWeek = planner::week,
+                loadMove = planner::dayMove,
+                onDismiss = { moving = null },
+                onMove = { change, message ->
+                    moving = null
+                    scope.launch { save(change, message) }
+                },
+            )
+        }
     }
     correction?.let { BookingCorrectionSheet(it, graph.api, companyId, onClose = { correction = null }) }
     week?.people?.firstOrNull { it.id == hoursFor }?.let { person ->
@@ -484,15 +510,7 @@ private fun BookingCard(booking: PlannerBooking, task: PlannerTask, onOpen: () -
             fontWeight = FontWeight.Medium,
             textDecoration = TextDecoration.LineThrough.takeIf { task.done },
         )
-        booking.warning?.let {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = warningInk(), modifier = Modifier.size(IconSize.Small))
-                Text(warningText(it, locale), style = MaterialTheme.typography.bodySmall)
-            }
-        }
+        booking.warning?.let { WarningRow(it) }
     }
 }
 
@@ -537,6 +555,14 @@ private fun Muted(text: String) = Text(
     style = MaterialTheme.typography.bodyMedium,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
+
+@Composable
+internal fun WarningRow(warning: PlannerWarning) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = warningInk(), modifier = Modifier.size(IconSize.Small))
+        Text(warningText(warning, LocalAppLocale.current), style = MaterialTheme.typography.bodySmall)
+    }
+}
 
 internal fun warningText(warning: PlannerWarning, locale: String): String = when (warning.reason) {
     "overlap" -> AppStrings.translate(locale, "contactsTasks.planWarnOverlap", mapOf("title" to warning.title.orEmpty()))
