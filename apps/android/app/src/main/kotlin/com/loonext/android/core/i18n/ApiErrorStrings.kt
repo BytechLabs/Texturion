@@ -293,6 +293,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.optOutNotActive" to "This number is not opted out.",
         "apiRefusals.supportTooFast" to
             "That's a lot of messages at once. Wait a minute and try again.",
+        "apiRefusals.supportTooMany" to
+            "Your team has sent a lot of messages today. Email support@loonext.com instead.",
         "apiRefusals.outboundDestination" to
             "Use a US or Canadian number, or a supported toll-free number.",
         "apiRefusals.outboundLocalTextDestination" to
@@ -670,6 +672,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.optOutNotActive" to "Ce numéro ne figure pas dans la liste de désabonnement.",
         "apiRefusals.supportTooFast" to
             "C’est beaucoup de messages à la fois. Attendez une minute, puis réessayez.",
+        "apiRefusals.supportTooMany" to
+            "Votre équipe a envoyé beaucoup de messages aujourd’hui. Écrivez plutôt à support@loonext.com.",
         "apiRefusals.outboundDestination" to
             "Utilisez un numéro américain ou canadien, ou un numéro sans frais pris en charge.",
         "apiRefusals.outboundLocalTextDestination" to

@@ -2072,7 +2072,6 @@ private func missingFeatureCancellationOffer(locale: String? = nil) -> Cancellat
             locale,
             "settings.offerMissingBody",
             [
-                "when": AppStrings.translate(locale, "settings.helpResponseTime"),
                 "promise": AppStrings.translate(locale, "settings.helpFixPromise"),
             ]
         ),

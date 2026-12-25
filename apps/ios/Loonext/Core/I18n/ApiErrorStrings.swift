@@ -294,6 +294,8 @@ enum ApiErrorStrings {
             "apiRefusals.optOutNotActive": "This number is not opted out.",
             "apiRefusals.supportTooFast":
                 "That's a lot of messages at once. Wait a minute and try again.",
+            "apiRefusals.supportTooMany":
+                "Your team has sent a lot of messages today. Email support@loonext.com instead.",
             "apiRefusals.outboundDestination":
                 "Use a US or Canadian number, or a supported toll-free number.",
             "apiRefusals.outboundLocalTextDestination":
@@ -672,6 +674,8 @@ enum ApiErrorStrings {
             "apiRefusals.optOutNotActive": "Ce numéro ne figure pas dans la liste de désabonnement.",
             "apiRefusals.supportTooFast":
                 "C’est beaucoup de messages à la fois. Attendez une minute, puis réessayez.",
+            "apiRefusals.supportTooMany":
+                "Votre équipe a envoyé beaucoup de messages aujourd’hui. Écrivez plutôt à support@loonext.com.",
             "apiRefusals.outboundDestination":
                 "Utilisez un numéro américain ou canadien, ou un numéro sans frais pris en charge.",
             "apiRefusals.outboundLocalTextDestination":

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { EN as WEB_EN, FR_CA as WEB_FR } from "../../../apps/web/src/i18n/catalog";
 
-import { SUPPORT_FIX_PROMISE_KEY, SUPPORT_RESPONSE_TIME_KEY, SUPPORT_TOPICS } from "./support";
+import { SUPPORT_FIX_PROMISE_KEY, SUPPORT_TOPICS } from "./support";
 
 function lookUp(table: unknown, key: string, lang: string): string {
   const [section, name] = key.split(".");
@@ -14,17 +14,13 @@ function lookUp(table: unknown, key: string, lang: string): string {
 const say = (key: string): string => lookUp(WEB_EN, key, "English");
 const sayFr = (key: string): string => lookUp(WEB_FR, key, "French");
 
-describe("#253 the response time is stated, not implied", () => {
-  it("is one sentence every surface renders", () => {
-    // A number typed into three clients separately is a number that drifts,
-    // and the drifted one is a promise somebody made without knowing it.
-    expect(say(SUPPORT_RESPONSE_TIME_KEY)).toContain("two business days");
-  });
-
-  it("promises what a bad week can still keep", () => {
-    // "A support channel a solo founder cannot service is worse than none."
-    // Never an hours-scale commitment, which one flight breaks.
-    expect(say(SUPPORT_RESPONSE_TIME_KEY)).not.toMatch(/hour|minute|immediately|instantly/i);
+describe("D215 the page never says how soon we reply", () => {
+  it("names no time in either language", () => {
+    for (const lookup of [say, sayFr]) {
+      for (const key of ["settings.helpReplyPromise", SUPPORT_FIX_PROMISE_KEY, "settings.offerMissingBody"]) {
+        expect(lookup(key)).not.toMatch(/day|hour|minute|soon|jour|heure|bientôt|\{when\}|\{time\}/i);
+      }
+    }
   });
 });
 

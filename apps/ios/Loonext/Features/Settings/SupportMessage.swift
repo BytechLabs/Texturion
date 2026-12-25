@@ -23,7 +23,7 @@ struct SupportMessageForm: View {
 
     private var smallPrint: AttributedString {
         let sentences = [
-            t("settings.helpReplyPromise", ["time": t("settings.helpResponseTime")]),
+            t("settings.helpReplyPromise"),
             t("settings.helpFixPromise"),
             t("settings.helpAttached"),
             t("settings.helpEmailPhoto"),

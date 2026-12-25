@@ -1124,11 +1124,10 @@ private let settingsMoreIosHelpEn: [String: String] = [
     "settings.helpSend": "Send message",
     "settings.helpSending": "Sending…",
     "settings.helpSent": "Message sent. We'll reply to {email}.",
-    "settings.helpReplyPromise": "We reply by email {time}.",
+    "settings.helpReplyPromise": "We reply by email.",
     "settings.helpFixPromise": "If something's broken, we write again when it's fixed.",
     "settings.helpAttached": "Your app version and any recent errors are sent with your message.",
     "settings.helpEmailPhoto": "To send a photo, write to",
-    "settings.helpResponseTime": "within two business days, usually sooner",
 ]
 
 private let settingsMoreIosHelpFr: [String: String] = [
@@ -1178,7 +1177,7 @@ private let settingsMoreIosHelpFr: [String: String] = [
     "settings.helpSend": "Envoyer le message",
     "settings.helpSending": "Envoi…",
     "settings.helpSent": "Message envoyé. Nous répondrons à {email}.",
-    "settings.helpReplyPromise": "Nous répondons par courriel {time}.",
+    "settings.helpReplyPromise": "Nous répondons par courriel.",
     "settings.helpFixPromise":
         "Si quelque chose ne fonctionne pas, nous vous réécrivons quand c'est "
         + "corrigé.",
@@ -1186,7 +1185,6 @@ private let settingsMoreIosHelpFr: [String: String] = [
         "La version de votre application et les erreurs récentes sont envoyées avec "
         + "votre message.",
     "settings.helpEmailPhoto": "Pour envoyer une photo, écrivez à",
-    "settings.helpResponseTime": "dans les deux jours ouvrables, généralement plus tôt",
 ]
 
 private let settingsMoreIosHomeEn: [String: String] = [

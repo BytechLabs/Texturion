@@ -526,7 +526,6 @@ export {
   SUPPORT_EMAIL,
   SUPPORT_FIX_PROMISE_KEY,
   SUPPORT_MESSAGE_MAX,
-  SUPPORT_RESPONSE_TIME_KEY,
   SUPPORT_TOPICS,
 } from "./support";
 export type { SayKey, SupportTopic } from "./support";

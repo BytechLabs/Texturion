@@ -98,7 +98,7 @@ export const settingsEn = {
    */
   offerComeBackOnStarter: "Come back on Starter",
   offerGetHelp: "Get help",
-  offerMissingBody: "If the thing you needed is not here, the fastest way to change that is to tell us what it was. We answer {when}. {promise}",
+  offerMissingBody: "If the thing you needed is not here, the fastest way to change that is to tell us what it was. {promise}",
   offerMissingHeading: "Tell us what was missing",
   offerPausedSeasonalBody: "Your number and your whole message history are held for as long as you stay paused — nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
   offerPausedSeasonalHeading: "Your plan is already paused, and that hold has no deadline",
@@ -119,7 +119,6 @@ export const settingsEn = {
 
 
   /* Help. The phones use the same keys. */
-  helpResponseTime: "within two business days, usually sooner",
   helpFixPromise: "If something's broken, we write again when it's fixed.",
   helpMessageTitle: "Send us a message",
   helpMessageHint: "A problem, a question or an idea. If it's about one text or call, add the customer's number.",
@@ -127,7 +126,7 @@ export const settingsEn = {
   helpSend: "Send message",
   helpSending: "Sending…",
   helpSent: "Message sent. We'll reply to {email}.",
-  helpReplyPromise: "We reply by email {time}.",
+  helpReplyPromise: "We reply by email.",
   helpAttached: "Your app version and any recent errors are sent with your message.",
   helpEmailPhoto: "To send a photo, write to",
   helpFaqUsSendQ: "Why won't my text to a US number send?",
@@ -742,7 +741,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   offerComeBackOnStarter: "Revenir sur Starter",
   offerGetHelp: "Obtenir de l'aide",
-  offerMissingBody: "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. Nous répondons {when}. {promise}",
+  offerMissingBody: "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. {promise}",
   offerMissingHeading: "Dites-nous ce qui manquait",
   offerPausedSeasonalBody: "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause — rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
   offerPausedSeasonalHeading: "Votre forfait est déjà en pause, et cette conservation n'a aucune échéance",
@@ -762,7 +761,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   planSwitchToStarter: "Passer à Starter",
 
 
-  helpResponseTime: "dans les deux jours ouvrables, généralement plus tôt",
   helpFixPromise: "Si quelque chose ne fonctionne pas, nous vous réécrivons quand c'est corrigé.",
   helpMessageTitle: "Envoyez-nous un message",
   helpMessageHint: "Un problème, une question ou une idée. S'il s'agit d'un seul texto ou appel, ajoutez le numéro du client.",
@@ -770,7 +768,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   helpSend: "Envoyer le message",
   helpSending: "Envoi…",
   helpSent: "Message envoyé. Nous répondrons à {email}.",
-  helpReplyPromise: "Nous répondons par courriel {time}.",
+  helpReplyPromise: "Nous répondons par courriel.",
   helpAttached: "La version de votre application et les erreurs récentes sont envoyées avec votre message.",
   helpEmailPhoto: "Pour envoyer une photo, écrivez à",
   helpFaqUsSendQ: "Pourquoi mon texto vers un numéro américain ne part-il pas ?",

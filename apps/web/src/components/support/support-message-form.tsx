@@ -4,7 +4,6 @@ import {
   SUPPORT_EMAIL,
   SUPPORT_FIX_PROMISE_KEY,
   SUPPORT_MESSAGE_MAX,
-  SUPPORT_RESPONSE_TIME_KEY,
 } from "@loonext/shared";
 import { useState } from "react";
 import type { SubmitEvent } from "react";
@@ -63,7 +62,7 @@ export function SupportMessageForm({
         {t(send.isPending ? "settings.helpSending" : "settings.helpSend")}
       </Button>
       <p className="text-sm text-muted-foreground">
-        {t("settings.helpReplyPromise", { time: say(SUPPORT_RESPONSE_TIME_KEY) })}{" "}
+        {t("settings.helpReplyPromise")}{" "}
         {say(SUPPORT_FIX_PROMISE_KEY)} {t("settings.helpAttached")}{" "}
         {t("settings.helpEmailPhoto")}{" "}
         <a href={`mailto:${SUPPORT_EMAIL}`} className="underline underline-offset-2">

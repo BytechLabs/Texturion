@@ -8,12 +8,6 @@ export const SUPPORT_EMAIL = "support@loonext.com";
 /** The longest message Help takes. */
 export const SUPPORT_MESSAGE_MAX = 4000;
 
-/**
- * How fast we answer. Two business days is what a one-person company can still keep in a bad
- * week, and an answer that never comes is worse than a slow one.
- */
-export const SUPPORT_RESPONSE_TIME_KEY = "settings.helpResponseTime";
-
 /** Kept by a step in docs/RELEASING.md: whoever reported a problem hears when it is fixed. */
 export const SUPPORT_FIX_PROMISE_KEY = "settings.helpFixPromise";
 

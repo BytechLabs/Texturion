@@ -1216,7 +1216,6 @@ final class SettingsLogicTests: XCTestCase {
         guard let body = proOffer(reason: "missing_feature")?.body else {
             return XCTFail("no offer")
         }
-        XCTAssertTrue(body.contains(AppStrings.translate(nil, "settings.helpResponseTime")))
         XCTAssertTrue(body.contains(AppStrings.translate(nil, "settings.helpFixPromise")))
     }
 

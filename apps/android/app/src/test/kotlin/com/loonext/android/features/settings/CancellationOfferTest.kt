@@ -986,7 +986,6 @@ class CancellationOfferTest {
     @Test
     fun `the missing-feature answer quotes the support promises verbatim`() {
         val offer = cancellationOffer("missing_feature", "starter")!!
-        assertTrue(offer.body.contains(AppStrings.translate(null, "settings.helpResponseTime")))
         assertTrue(offer.body.contains(AppStrings.translate(null, "settings.helpFixPromise")))
         assertEquals(CancellationOfferAction.OpenHelp, offer.action)
         assertEquals("Get help", offer.actionLabel)

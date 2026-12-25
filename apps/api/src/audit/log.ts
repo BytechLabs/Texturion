@@ -238,6 +238,8 @@ export type AuditAction =
    * leg writes no `calls` row and the voice cap can therefore never see it.
    */
   | "voicemail_greeting.capture_call"
+  /** Somebody wrote to us from the app. The rows are also the daily ceiling on that email. */
+  | "support.message_sent"
   /**
    * #301: the workspace's marketing vocabulary. Recorded because it is the
    * AXIS of a report about where the money comes from — renaming or archiving

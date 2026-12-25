@@ -97,7 +97,7 @@ fun SupportMessageForm(
 @Composable
 private fun SmallPrint() {
     val sentences = listOf(
-        t("settings.helpReplyPromise", "time" to t("settings.helpResponseTime")),
+        t("settings.helpReplyPromise"),
         t("settings.helpFixPromise"),
         t("settings.helpAttached"),
         t("settings.helpEmailPhoto"),

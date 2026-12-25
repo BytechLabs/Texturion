@@ -6,6 +6,7 @@ import { SUPPORT_EMAIL, SUPPORT_MESSAGE_MAX } from "@loonext/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 
+import { recordAuditFromRequest } from "../audit/log";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { emailLayout, toHtml } from "../email/html";
@@ -16,6 +17,12 @@ import { parseJsonBody } from "./core/http";
 
 /** The newest failures are what made somebody write in. */
 const ERROR_LINES = 6;
+
+/**
+ * What one workspace can send in a day. The burst limiter only slows a script down; each message
+ * is an email we pay for and somebody has to read. Per workspace, so nobody can use up another's.
+ */
+export const SUPPORT_DAILY_CAP = 20;
 
 const supportSchema = z
   .object({
@@ -51,6 +58,21 @@ supportRoutes.post("/support", async (c) => {
   const body = await parseJsonBody(c, supportSchema);
 
   const db = getDb(env);
+  const { count, error: countError } = await db
+    .from("audit_log")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", companyId)
+    .eq("action", "support.message_sent")
+    .gte("occurred_at", new Date(Date.now() - 24 * 60 * 60_000).toISOString());
+  if (countError) throw new Error(`support message count failed: ${countError.message}`);
+  if ((count ?? 0) >= SUPPORT_DAILY_CAP) {
+    return errorResponse(
+      c,
+      "rate_limited",
+      `Your team has sent a lot of messages today. Email ${SUPPORT_EMAIL} instead.`,
+      { key: "apiRefusals.supportTooMany" },
+    );
+  }
   const [user, profile, company] = await Promise.all([
     db.auth.admin.getUserById(userId),
     db.from("profiles").select("display_name").eq("user_id", userId).maybeSingle(),
@@ -75,6 +97,13 @@ supportRoutes.post("/support", async (c) => {
     ...(errors.length > 0 ? ["Recent errors on this device (newest first):", ...errors] : []),
   ].join("\n");
 
+  // Before the email, so messages that fail to go out count too. Never what was written.
+  await recordAuditFromRequest(db, c, {
+    companyId,
+    action: "support.message_sent",
+    targetType: "company",
+    targetId: companyId,
+  });
   await sendEmail(env, {
     to: SUPPORT_EMAIL,
     replyTo: email,

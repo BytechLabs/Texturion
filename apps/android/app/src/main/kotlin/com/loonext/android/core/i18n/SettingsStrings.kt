@@ -1180,7 +1180,7 @@ private val BILLING_EN = mapOf(
         "past that, sends pause right away.",
     "settings.offerComeBackOnStarter" to "Come back on Starter",
     "settings.offerGetHelp" to "Get help",
-    "settings.offerMissingBody" to "If the thing you needed is not here, the fastest way to change that is to tell us what it was. We answer {when}. {promise}",
+    "settings.offerMissingBody" to "If the thing you needed is not here, the fastest way to change that is to tell us what it was. {promise}",
     "settings.offerMissingHeading" to "Tell us what was missing",
     "settings.offerPausedSeasonalBody" to "Your number and your whole message history are held for as long as you stay paused — nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
     "settings.offerPausedSeasonalHeading" to "Your plan is already paused, and that hold has no deadline",
@@ -1519,7 +1519,7 @@ private val BILLING_FR = mapOf(
         "avez déjà dépassé ce nombre, les envois s'arrêtent tout de suite.",
     "settings.offerComeBackOnStarter" to "Revenir sur Starter",
     "settings.offerGetHelp" to "Obtenir de l'aide",
-    "settings.offerMissingBody" to "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. Nous répondons {when}. {promise}",
+    "settings.offerMissingBody" to "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. {promise}",
     "settings.offerMissingHeading" to "Dites-nous ce qui manquait",
     "settings.offerPausedSeasonalBody" to "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause — rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
     "settings.offerPausedSeasonalHeading" to "Votre forfait est déjà en pause, et cette conservation n'a aucune échéance",
@@ -1612,7 +1612,6 @@ private val SUPPORT_EN = mapOf(
     // -- the body, which is printed on the screen as well --------------------
 
     // -- what to expect ------------------------------------------------------
-    "settings.helpResponseTime" to "within two business days, usually sooner",
     "settings.helpFaqTitle" to "Common questions",
     "settings.helpMessageTitle" to "Send us a message",
     "settings.helpMessageHint" to
@@ -1624,7 +1623,7 @@ private val SUPPORT_EN = mapOf(
     "settings.helpSend" to "Send message",
     "settings.helpSending" to "Sending…",
     "settings.helpSent" to "Message sent. We'll reply to {email}.",
-    "settings.helpReplyPromise" to "We reply by email {time}.",
+    "settings.helpReplyPromise" to "We reply by email.",
     "settings.helpFixPromise" to "If something's broken, we write again when it's fixed.",
     "settings.helpAttached" to
         "Your app version and any recent errors are sent with your message.",
@@ -1664,14 +1663,6 @@ private val SUPPORT_EN = mapOf(
 )
 
 private val SUPPORT_FR = mapOf(
-
-    // The subject line is resolved from the ENGLISH table whatever this says —
-    // see the header. These exist so the same sentence can be read in French
-    // inside the body, from one key rather than two.
-
-
-    "settings.helpResponseTime" to "dans les deux jours ouvrables, généralement plus tôt",
-    // Copied character for character from web's `appShell.helpReplyPromise`.
     "settings.helpFaqTitle" to "Questions fréquentes",
     "settings.helpMessageTitle" to "Envoyez-nous un message",
     "settings.helpMessageHint" to
@@ -1683,7 +1674,7 @@ private val SUPPORT_FR = mapOf(
     "settings.helpSend" to "Envoyer le message",
     "settings.helpSending" to "Envoi…",
     "settings.helpSent" to "Message envoyé. Nous répondrons à {email}.",
-    "settings.helpReplyPromise" to "Nous répondons par courriel {time}.",
+    "settings.helpReplyPromise" to "Nous répondons par courriel.",
     "settings.helpFixPromise" to
         "Si quelque chose ne fonctionne pas, nous vous réécrivons quand c'est " +
         "corrigé.",

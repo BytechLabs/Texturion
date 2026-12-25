@@ -1408,7 +1408,7 @@ private let settingsCoreEn: [String: String] = [
     "settings.offerGetHelp": "Get help",
     "settings.offerMissingBody":
         "If the thing you needed is not here, the fastest way to change "
-            + "that is to tell us what it was. We answer {when}. {promise}",
+            + "that is to tell us what it was. {promise}",
     "settings.offerMissingHeading": "Tell us what was missing",
     "settings.offerPausedSeasonalBody":
         "Your number and your whole message history are held for as long as you stay paused — nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
@@ -1878,8 +1878,7 @@ private let settingsCoreFr: [String: String] = [
     "settings.offerGetHelp": "Obtenir de l'aide",
     "settings.offerMissingBody":
         "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour "
-            + "que cela change est de nous dire ce que c'était. Nous répondons "
-            + "{when}. {promise}",
+            + "que cela change est de nous dire ce que c'était. {promise}",
     "settings.offerMissingHeading": "Dites-nous ce qui manquait",
     "settings.offerPausedSeasonalBody":
         "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause — rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",

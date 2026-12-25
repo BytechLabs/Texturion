@@ -60,9 +60,10 @@ describe(HelpPage, () => {
     expect(field().value).toBe("Texts stopped arriving.");
   });
 
-  it("says when we reply, and that we write again when it is fixed", () => {
+  it("says we reply by email and write again when it is fixed, never how soon", () => {
     show(<HelpPage />);
-    expect(screen.queryByText(/within two business days/)).not.toBeNull();
+    expect(screen.queryByText(/We reply by email\./)).not.toBeNull();
+    expect(screen.queryByText(/We reply by email within/)).toBeNull();
     expect(screen.queryByText(/write again when it's fixed/)).not.toBeNull();
   });
 });
