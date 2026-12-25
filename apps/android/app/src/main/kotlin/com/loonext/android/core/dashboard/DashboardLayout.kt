@@ -22,6 +22,7 @@ object DashboardLayouts {
         "unassigned",
         "waiting",
         "tasks",
+        "money_owed",
         "outstanding_quotes",
         "recent_calls",
         "response_time",
@@ -47,6 +48,7 @@ object DashboardLayouts {
             queueOrder.mapIndexed { index, queue ->
                 LayoutEntry(queue.id, if (index == 0) "two_thirds" else "third")
             } +
+            LayoutEntry("money_owed", "two_thirds") +
             LayoutEntry("outstanding_quotes", "two_thirds") +
             LayoutEntry("recent_calls", "third") +
             MEASURES.map { LayoutEntry(it, "third") },
@@ -138,6 +140,7 @@ object DashboardLayouts {
         "unassigned" to "inbox.forYouSectionUnassigned",
         "waiting" to "inbox.forYouSectionWaiting",
         "tasks" to "inbox.forYouSectionTasks",
+        "money_owed" to "payments.owedTitle",
         "outstanding_quotes" to "quotes.outstandingTitle",
         "recent_calls" to "domain.panelRecentCalls",
         "response_time" to "domain.panelResponseTime",
@@ -151,6 +154,7 @@ object DashboardLayouts {
         "unassigned" to "inbox.forYouPanelNoteUnassigned",
         "waiting" to "inbox.forYouPanelNoteWaiting",
         "tasks" to "inbox.forYouPanelNoteTasks",
+        "money_owed" to "inbox.forYouPanelNoteOwed",
         "outstanding_quotes" to "inbox.forYouPanelNoteQuotes",
         "recent_calls" to "domain.panelRecentCallsNote",
         "response_time" to "domain.panelResponseTimeNote",

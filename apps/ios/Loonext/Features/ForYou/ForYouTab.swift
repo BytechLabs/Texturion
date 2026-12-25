@@ -47,6 +47,9 @@ struct ForYouTab: View {
     /// LoadState — the section is absent until it has rows either way, so a
     /// failure and an answered-everything workspace look the same, which is the
     /// right answer for a queue that is normally empty.
+    /// D228: who still owes money, and what can be done about it.
+    @State private var moneyOwed: MoneyOwed?
+    @State private var paymentChanger: PaymentChanger?
     @State private var outstandingQuotes: [Quote] = []
     @State private var outstandingQuoteTotal: Int?
     /// D221: the quote whose reminder is on its way out.
@@ -202,6 +205,8 @@ struct ForYouTab: View {
                         }
                     },
                     recentCalls: recentCalls,
+                    moneyOwed: moneyOwed,
+                    paymentChanger: paymentChanger,
                     // #287: already server-filtered to unanswered.
                     outstandingQuotes: outstandingQuotes,
                     outstandingQuoteTotal: outstandingQuoteTotal,
@@ -233,6 +238,7 @@ struct ForYouTab: View {
                         await reloadRecentCalls()
                         await reloadPipeline()
                         await reloadOutstandingQuotes()
+                        await reloadMoneyOwed()
                     },
                     company: me.company,
                     onOpenContacts: { AppRouter.shared.openContacts = true },
@@ -289,7 +295,7 @@ struct ForYouTab: View {
         }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadRecentCalls() }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadPipeline() }
-        .task(id: "\(companyId)#\(refreshKey)") { await reloadOutstandingQuotes() }
+        .task(id: "\(companyId)#\(refreshKey)") { await reloadMoney() }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadReferralMoment() }
         .task(id: "\(companyId)#\(refreshKey)#\(responseDays)") {
             await reloadResponseTime()
@@ -308,6 +314,7 @@ struct ForYouTab: View {
                 if event.event.hasPrefix("message.") ||
                     event.event.hasPrefix("conversation.") ||
                     event.event.hasPrefix("task.") ||
+                    event.event == "payment.updated" ||
                     event.event.hasPrefix("call.") || ownRead {
                     refreshKey += 1
                 }
@@ -498,6 +505,23 @@ struct ForYouTab: View {
         }
     }
 
+    private func reloadMoney() async {
+        if paymentChanger?.companyId != companyId {
+            paymentChanger = PaymentChanger(payments: PaymentsApi(api: graph.api), companyId: companyId) {
+                await reloadMoneyOwed()
+            }
+        }
+        await reloadMoneyOwed()
+        await reloadOutstandingQuotes()
+    }
+
+    /// Quiet on failure, like the quotes below it.
+    private func reloadMoneyOwed() async {
+        if let fresh = try? await PaymentsApi(api: graph.api).owed(companyId: companyId) {
+            moneyOwed = fresh
+        }
+    }
+
     private func reloadOutstandingQuotes() async {
         if let page = try? await QuotesApi(api: graph.api)
             .outstanding(companyId: companyId) {
@@ -537,6 +561,8 @@ struct ForYouList: View {
     let spamReview: [SpamReviewItem]
     let onAnswerSpamReview: @MainActor (String, Bool) -> Void
     let recentCalls: LoadState<[Call]>
+    var moneyOwed: MoneyOwed? = nil
+    var paymentChanger: PaymentChanger? = nil
     /// #287: already server-filtered to unanswered — see QuotesApi.outstanding.
     let outstandingQuotes: [Quote]
     var outstandingQuoteTotal: Int? = nil
@@ -825,6 +851,7 @@ struct ForYouList: View {
         case "unassigned": return hasTriage
         case "waiting": return !forYou.waiting_on_you.isEmpty
         case "tasks": return !forYou.my_tasks.isEmpty
+        case "money_owed": return moneyOwed?.data.isEmpty == false
         case "outstanding_quotes": return !waitingQuotes.isEmpty
         case "recent_calls": return hasRecentCalls
         default: return true
@@ -881,6 +908,7 @@ struct ForYouList: View {
         case "unassigned": triageSection
         case "waiting": waitingSection
         case "tasks": tasksSection
+        case "money_owed": moneyOwedSection
         case "outstanding_quotes": outstandingQuotesSection
         case "recent_calls": recentCallsBody
         case "response_time":
@@ -1235,6 +1263,17 @@ struct ForYouList: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var moneyOwedSection: some View {
+        if let moneyOwed, !moneyOwed.data.isEmpty {
+            MoneyOwedSection(
+                owed: moneyOwed,
+                changer: paymentChanger,
+                onOpenConversation: onOpenConversation
+            )
         }
     }
 

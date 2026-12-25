@@ -18,15 +18,15 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.teamJoinAndLeaveTitle" to "Joining and leaving your team is easier",
         "whatsNew.teamJoinAndLeaveBody" to "Invite someone with a link you text them, no email needed. They join from the website or a phone. When you remove someone, their conversations, tasks and visits move to you or whoever you pick.",
         "whatsNew.exportRecordsTitle" to "Take your records with you",
-        "whatsNew.exportRecordsBody" to "Export your task list, every text and call with one customer, or all your data and photos in one zip. Look in the menu on Tasks or on a contact, or in Settings, Workspace.",
+        "whatsNew.exportRecordsBody" to "Export your task list, one customer's texts and calls, or all your data and photos in one zip, from the menu on Tasks or a contact, or Settings, Workspace. The owner can close the workspace there, on any app.",
         "whatsNew.prepaidYearOnPhonesTitle" to "Pay for a year from your phone",
         "whatsNew.prepaidYearOnPhonesBody" to "Pay once and your plan is covered for 12 months, for less than paying monthly. It's in Billing settings on the website and in both apps, once you've sent your first text.",
         "whatsNew.emailCodesTitle" to "Safer sign-in for you and your team",
         "whatsNew.emailCodesBody" to "Forgot your password? We email you a six-digit code instead of a link, on the website and in both apps. Owners can now require two-factor for everyone from their phone too.",
         "whatsNew.auditLogEverywhereTitle" to "See who changed what, on any app",
         "whatsNew.auditLogEverywhereBody" to "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down.",
-        "whatsNew.closeWorkspaceOnPhonesTitle" to "Close your workspace, and reopen it",
-        "whatsNew.closeWorkspaceOnPhonesBody" to "Owners can close it at the bottom of Settings, Workspace, now in both apps too. Your numbers and data are kept for 30 days. Sign in before then to reopen it.",
+        "whatsNew.moneyOwedTitle" to "See who owes you money",
+        "whatsNew.moneyOwedBody" to "For you lists what customers still owe, with the total. Remind them with one press, or mark it paid: cash, cheque or transfer. You can write down a payment in the conversation, even without card payments.",
     )
 
     override val frCA = mapOf(
@@ -45,14 +45,14 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.teamJoinAndLeaveTitle" to "Rejoindre et quitter l’équipe, plus simplement",
         "whatsNew.teamJoinAndLeaveBody" to "Invitez quelqu’un avec un lien envoyé par texto, sans courriel. Il s’inscrit sur le site Web ou son téléphone. Si vous retirez quelqu’un, son travail passe à vous ou à la personne choisie.",
         "whatsNew.exportRecordsTitle" to "Emportez vos dossiers",
-        "whatsNew.exportRecordsBody" to "Exportez votre liste de tâches, les textos et appels d’un client, ou toutes vos données et photos dans un zip. C’est dans le menu des Tâches ou d’un client, ou dans Paramètres, Espace de travail.",
+        "whatsNew.exportRecordsBody" to "Exportez vos tâches, les textos et appels d’un client, ou toutes vos données, dans le menu des Tâches ou d’un client, ou dans Paramètres, Espace de travail. Le propriétaire peut aussi y fermer l’espace.",
         "whatsNew.prepaidYearOnPhonesTitle" to "Payez pour un an depuis votre téléphone",
         "whatsNew.prepaidYearOnPhonesBody" to "Payez une seule fois et votre forfait est couvert pour 12 mois, pour moins cher qu'au mois. C'est dans les paramètres de facturation, sur le site et dans les deux applications, dès votre premier texto envoyé.",
         "whatsNew.emailCodesTitle" to "Une connexion plus sûre pour votre équipe",
         "whatsNew.emailCodesBody" to "Mot de passe oublié? Nous vous envoyons un code à six chiffres au lieu d’un lien, sur le site et dans les apps. Le propriétaire peut aussi exiger la double authentification depuis son téléphone.",
         "whatsNew.auditLogEverywhereTitle" to "Voyez qui a changé quoi, sur toutes les applis",
         "whatsNew.auditLogEverywhereBody" to "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois.",
-        "whatsNew.closeWorkspaceOnPhonesTitle" to "Fermez votre espace de travail, et rouvrez-le",
-        "whatsNew.closeWorkspaceOnPhonesBody" to "Le propriétaire peut le fermer au bas de Paramètres, Espace de travail, maintenant aussi dans les applications. Vos numéros et vos données sont conservés 30 jours. Connectez-vous d'ici là pour le rouvrir.",
+        "whatsNew.moneyOwedTitle" to "Voyez qui vous doit de l’argent",
+        "whatsNew.moneyOwedBody" to "Pour vous affiche ce que vos clients doivent encore, avec le total. Relancez-les d’une pression, ou indiquez que c’est payé : comptant, chèque ou virement. Un paiement se note aussi dans la conversation.",
     )
 }

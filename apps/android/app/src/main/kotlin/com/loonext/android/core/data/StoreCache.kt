@@ -131,6 +131,9 @@ object CacheKeys {
     fun paymentRequests(companyId: String, conversationId: String) =
         "paymentRequests/$companyId/$conversationId"
 
+    /** D228: what customers still owe, across the workspace. */
+    fun moneyOwed(companyId: String) = "payments/owed/$companyId"
+
     /** #287 — money asked for and not yet answered, across the workspace. */
     fun outstandingQuotes(companyId: String) = "quotes/outstanding-page/$companyId"
 

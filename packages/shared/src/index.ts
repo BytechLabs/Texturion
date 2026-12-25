@@ -972,6 +972,11 @@ export {
   PAYMENT_MIN_CENTS,
   parseMoneyInputToCents,
   paymentAmountProblem,
+  canRemindAboutPayment,
+  isMoneyOwed,
+  PAID_BY,
+  PAID_BY_HAND,
+  PAYMENT_REMINDER_GAP_MS,
   paymentRequestCancellable,
   paymentRequestLabel,
   paymentRequestState,
@@ -983,6 +988,8 @@ export {
   type PayoutRequirementCopy,
   type PayoutRequirementKey,
   type PaymentAmountProblem,
+  type PaidBy,
+  type PaidByHand,
   type PaymentRequestFacts,
   type PaymentRequestState,
   type PaymentRequestStatus,
@@ -996,6 +1003,7 @@ export {
  */
 export {
   paymentAmountProblemCopy,
+  paymentReminderSms,
   paymentRequestSms,
   type PaymentAmountKey,
   type SayPaymentAmount,

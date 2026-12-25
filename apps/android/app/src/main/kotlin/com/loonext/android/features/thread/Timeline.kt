@@ -6,6 +6,8 @@ import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.payments.PAID_BY_HAND
+import com.loonext.android.features.payments.paidByKey
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
@@ -13,6 +15,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import com.loonext.android.features.calls.formatCallDuration
@@ -278,6 +281,9 @@ fun dayLabel(day: LocalDate, today: LocalDate, locale: String? = null): String =
 private fun ConversationEvent.payloadString(key: String): String? =
     (payload[key] as? JsonPrimitive)?.contentOrNull
 
+private fun ConversationEvent.payloadBoolean(key: String): Boolean =
+    (payload[key] as? JsonPrimitive)?.booleanOrNull == true
+
 /**
  * A JSON NUMBER off the payload — `amount_cents` and its refund twin.
  *
@@ -516,7 +522,12 @@ private fun paymentLine(
     val head = when (event.type) {
         // The crew, who have a user row, so these two carry their name.
         "payment_requested" ->
-            if (amount != null) {
+            // D228: written down by the crew, so it was never asked for.
+            if (amount != null && event.payloadBoolean("reopened")) {
+                say("thread.sysPaymentReopened", "by" to actor, "amount" to amount)
+            } else if (amount != null && event.payloadBoolean("written_down")) {
+                say("thread.sysPaymentOwed", "by" to actor, "amount" to amount)
+            } else if (amount != null) {
                 say("thread.sysPaymentRequested", "by" to actor, "amount" to amount)
             } else {
                 say("thread.sysPaymentRequestedGeneric", "by" to actor)
@@ -533,9 +544,17 @@ private fun paymentLine(
         // three of these — the Connect webhook writes them, and stamping a crew
         // member would put a name against somebody else's action — so they name
         // nobody, the way `appointment_confirmed` and `job_rated` already do.
-        "payment_paid" ->
-            if (amount != null) say("thread.sysPaymentPaid", "amount" to amount)
-            else say("thread.sysPaymentPaidGeneric")
+        "payment_paid" -> {
+            // Paid by hand names whoever wrote it down, because the customer didn't press anything.
+            val how = event.payloadString("paid_by")?.takeIf { it in PAID_BY_HAND }?.let(::paidByKey)
+            if (amount != null && how != null) {
+                say("thread.sysPaymentByHand", "by" to actor, "amount" to amount, "how" to say(how).lowercase())
+            } else if (amount != null) {
+                say("thread.sysPaymentPaid", "amount" to amount)
+            } else {
+                say("thread.sysPaymentPaidGeneric")
+            }
+        }
 
         "payment_refunded" -> {
             // What actually went back, when the webhook recorded it: a PARTIAL

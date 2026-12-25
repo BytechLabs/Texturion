@@ -149,6 +149,8 @@ fun ThreadQuotes(
     onBook: (taskId: String) -> Unit,
     /** Null while the workspace can't take money. */
     onAskForPayment: ((Quote) -> Unit)?,
+    /** Whether a card can pay it, or it can only be written down. */
+    canCharge: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val repo = remember(graph) { QuotesRepository(graph.api) }
@@ -332,6 +334,7 @@ fun ThreadQuotes(
                 },
                 onBook = onBook,
                 onAskForPayment = onAskForPayment?.let { ask -> { ask(quote) } },
+                canCharge = canCharge,
                 onDecision = { action ->
                     reason = ""
                     decisionError = null
@@ -418,6 +421,7 @@ internal fun QuoteRow(
     onRevise: () -> Unit,
     onBook: (taskId: String) -> Unit,
     onAskForPayment: (() -> Unit)?,
+    canCharge: Boolean = true,
     onDecision: (QuoteDecision) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -475,7 +479,7 @@ internal fun QuoteRow(
                 RowAction(t("quotes.bookWork")) { onBook(task.id) }
             }
             if (status == QuoteStatus.ACCEPTED && canAct && onAskForPayment != null) {
-                RowAction(t("quotes.askForPayment"), onClick = onAskForPayment)
+                RowAction(t(if (canCharge) "quotes.askForPayment" else "payments.recordAction"), onClick = onAskForPayment)
             }
             if (status == QuoteStatus.DRAFT && canAct && quote.allowed_actions.allows("send")) {
                 // The amount rides on the button: this is the act the customer

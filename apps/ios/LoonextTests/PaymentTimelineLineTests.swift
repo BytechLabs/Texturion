@@ -188,7 +188,7 @@ final class PaymentTimelineLineTests: XCTestCase {
 
     func testTheAmountIsWrittenInThePayloadsOwnCurrency() {
         let paid = line("payment_paid", fullPayload())
-        XCTAssertEqual(paid, "They paid \(cad(25_000)) — Deposit")
+        XCTAssertEqual(paid, "They paid \(cad(25_000)), Deposit")
 
         // The mutation: `audience: .usd` instead of the payload's currency. A
         // Canadian business reading its own thread would then be told "CA$250",
@@ -207,7 +207,7 @@ final class PaymentTimelineLineTests: XCTestCase {
     func testAnAmountWithCentsKeepsThem() {
         XCTAssertEqual(
             line("payment_paid", fullPayload(amountCents: 25_050)),
-            "They paid \(cad(25_050)) — Deposit"
+            "They paid \(cad(25_050)), Deposit"
         )
     }
 
@@ -232,7 +232,7 @@ final class PaymentTimelineLineTests: XCTestCase {
         payload["amount_refunded_cents"] = .number(10_000)
 
         let rendered = line("payment_refunded", payload)
-        XCTAssertEqual(rendered, "\(cad(10_000)) went back to them — Deposit")
+        XCTAssertEqual(rendered, "\(cad(10_000)) went back to them, Deposit")
         // The mutation this kills is reading `amount_cents` here, which would
         // tell the crew the customer got the whole deposit back when they got
         // part of it.
@@ -251,7 +251,7 @@ final class PaymentTimelineLineTests: XCTestCase {
         payload["amount_refunded_cents"] = .number(0)
         XCTAssertEqual(
             line("payment_refunded", payload),
-            "\(cad(25_000)) went back to them — Deposit"
+            "\(cad(25_000)) went back to them, Deposit"
         )
     }
 
@@ -281,7 +281,7 @@ final class PaymentTimelineLineTests: XCTestCase {
     func testTheAskAndTheCallOffCarryTheirActor() {
         XCTAssertEqual(
             line("payment_requested", fullPayload()),
-            "Dana asked for \(cad(25_000)) — Deposit"
+            "Dana asked for \(cad(25_000)), Deposit"
         )
         // The cancel payload carries no description — the route writes the id,
         // the amount and the currency and nothing else — so this is also the
@@ -305,7 +305,27 @@ final class PaymentTimelineLineTests: XCTestCase {
     func testAnActorNoLongerOnTheRosterStillReadsAsASentence() {
         XCTAssertEqual(
             line("payment_requested", fullPayload(), actorUserId: "u-departed"),
-            "Someone asked for \(cad(25_000)) — Deposit"
+            "Someone asked for \(cad(25_000)), Deposit"
+        )
+    }
+
+    /// D228: money by hand, written down by somebody here.
+    func testMoneyWrittenDownByHandNamesWhoDidIt() {
+        let said = { (type: String, extra: [String: JSONValue]) -> String in
+            self.line(type, self.fullPayload(description: nil).merging(extra) { $1 })
+        }
+        XCTAssertEqual(
+            said("payment_paid", ["paid_by": .string("cash")]),
+            "Dana recorded a \(cad(25_000)) payment, cash"
+        )
+        XCTAssertEqual(said("payment_paid", ["paid_by": .string("card")]), "They paid \(cad(25_000))")
+        XCTAssertEqual(
+            said("payment_requested", ["written_down": .bool(true)]),
+            "Dana noted that \(cad(25_000)) is owed"
+        )
+        XCTAssertEqual(
+            said("payment_requested", ["reopened": .bool(true)]),
+            "Dana marked \(cad(25_000)) as not paid"
         )
     }
 

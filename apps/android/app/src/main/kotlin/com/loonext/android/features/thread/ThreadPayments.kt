@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -14,15 +13,15 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
-import com.loonext.android.core.i18n.t
 import com.loonext.android.core.net.ApiDecodeException
+import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentsRepository
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.userMessage
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 /**
  * #224 — both halves of text-to-pay as the thread sees them, and the one place
@@ -63,6 +62,8 @@ fun ThreadPayments(
     businessName: String?,
     /** The customer's effective language, resolved from contact then workspace. */
     messageLocale: String,
+    /** Where the workspace is, for its currency when it takes no cards. */
+    country: String?,
     /**
      * May this reader act on the thread? #315's view-only observer reads the
      * strip and is offered nothing — the same split web draws on the spam
@@ -72,6 +73,8 @@ fun ThreadPayments(
     canAct: Boolean,
     /** Snackbar. Carries the API's own words on a refusal, never a paraphrase. */
     onNotice: (String) -> Unit,
+    /** A change that can be taken back: what happened, and the way back. */
+    onUndoable: (String, () -> Unit) -> Unit,
     /**
      * A request went out as an ordinary text, so the transcript has a message
      * the timeline does not know about yet.
@@ -81,18 +84,16 @@ fun ThreadPayments(
     /** An accepted quote being asked for. See [AskForPayment]. */
     prefill: PaymentPrefill? = null,
     onPrefillUsed: () -> Unit = {},
-    /** Whether the workspace can take money, so a quote offers to only then. */
-    onCanCharge: (Boolean) -> Unit = {},
+    /** Whether the workspace can take cards, or null before that is known. */
+    onCanCharge: (Boolean?) -> Unit = {},
 ) {
     val repo = remember(graph) { PaymentsRepository(graph.api) }
     val coroutines = rememberCoroutineScope()
     // #228: read in composition and held. Every use below is inside a coroutine
     // lambda, where a `@Composable` lookup cannot go.
     val locale = LocalAppLocale.current
-    val calledOff = t("thread.paymentCalledOff")
     var accountRefresh by remember(companyId) { mutableIntStateOf(0) }
     var requestsRefresh by remember(conversationId) { mutableIntStateOf(0) }
-    var cancellingId by remember(conversationId) { mutableStateOf<String?>(null) }
 
     ResyncOnResume(conversationId) {
         accountRefresh++
@@ -137,47 +138,31 @@ fun ThreadPayments(
     ) { repo.account(companyId) }
     val account = (accountState as? LoadState.Ready)?.value
     val canCharge = canAct && account?.canCharge == true
-    LaunchedEffect(canCharge) { onCanCharge(canCharge) }
+    LaunchedEffect(canCharge, account == null) { onCanCharge(if (account == null) null else canCharge) }
 
     val requestsState = rememberCacheFirst(
         cache = graph.storeCache,
         key = CacheKeys.paymentRequests(companyId, conversationId),
         refreshKey = requestsRefresh,
-        // A workspace with no connected account cannot have a payment request:
-        // the route that creates one refuses without it. So this is not an
-        // optimisation guess, it is an invariant — and honouring it means the
-        // overwhelming majority of workspaces, which will never use this
-        // feature, do not pay a request per thread they open.
-        enabled = account?.connected == true,
     ) { repo.requests(companyId, conversationId) }
 
     val rows = paymentRowsToShow(
         (requestsState as? LoadState.Ready)?.value?.payment_requests ?: emptyList(),
     )
 
-    val cancel: (String) -> Unit = { id ->
-        cancellingId = id
-        coroutines.launch {
-            try {
-                repo.cancelRequest(companyId, id)
-                onNotice(calledOff)
-            } catch (cause: ApiDecodeException) {
-                // The cancel LANDED — only our model of the row it answered
-                // with disagreed. Reporting a failure here would leave a
-                // cancelled request on screen looking live, and invite a
-                // second tap on a link that is already dead.
-                onNotice(calledOff)
-            } catch (cause: Exception) {
-                // Still live. The API's own words, because a refusal here is
-                // usually a RULE — already paid, refund it from Stripe instead
-                // — and "couldn't cancel" would read as the button being
-                // broken rather than the rule working.
-                onNotice(cause.userMessage(locale))
-            } finally {
-                cancellingId = null
+    val changer = remember(repo, companyId, conversationId, locale) {
+        PaymentChanger(
+            repo = repo,
+            companyId = companyId,
+            scope = coroutines,
+            locale = locale,
+            onNotice = onNotice,
+            onUndoable = onUndoable,
+            onChanged = {
                 requestsRefresh++
-            }
-        }
+                onSent()
+            },
+        )
     }
 
     // A failed read draws NOTHING rather than an error. This sits above a
@@ -186,9 +171,7 @@ fun ThreadPayments(
     Column(modifier) {
         PaymentStrip(
             rows = rows,
-            cancellingId = cancellingId,
-            // An observer reads the money and is offered no way to move it.
-            onCancel = cancel.takeIf { canAct },
+            changer = changer.takeIf { canAct },
         )
 
         if (canAct) {
@@ -196,6 +179,31 @@ fun ThreadPayments(
                 account = account,
                 businessName = businessName,
                 messageLocale = messageLocale,
+                country = country,
+                onRecord = { ask, paidBy ->
+                    try {
+                        try {
+                            repo.record(companyId, conversationId, ask.idempotencyKey, ask.amountCents, ask.description, paidBy)
+                        } catch (_: ApiDecodeException) {
+                            // It was written down. Only our reading of the answer failed.
+                        }
+                        onNotice(
+                            AppStrings.translate(
+                                locale,
+                                "payments.recorded",
+                                mapOf("amount" to formatMoney(ask.amountCents, ask.currency, locale = locale)),
+                            ),
+                        )
+                        requestsRefresh++
+                        onSent()
+                        true
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (cause: Exception) {
+                        onNotice(cause.userMessage(locale))
+                        false
+                    }
+                },
                 prefill = prefill,
                 onPrefillUsed = onPrefillUsed,
                 onAsk = { ask ->

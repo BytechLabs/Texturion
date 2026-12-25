@@ -108,6 +108,10 @@ vi.mock("@/lib/api/conversations", () => ({
 // reads through react-query like every other list here. Empty for this suite —
 // what it asserts is the follow-up section, and a second live query would only
 // add a QueryClient this file has never needed.
+vi.mock("@/lib/api/payments", () => ({
+  useMoneyOwed: () => ({ data: { data: [], total: 0, totals: [] } }),
+  useChangePayment: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/lib/api/quotes", () => ({
   useOutstandingQuotes: () => ({ data: { data: [] } }),
   useRemindAboutQuote: () => ({ mutate: vi.fn(), isPending: false, isError: false }),

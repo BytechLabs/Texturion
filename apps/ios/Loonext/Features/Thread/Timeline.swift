@@ -595,6 +595,18 @@ func paymentEventLine(
 
     let head: String
     switch event.type {
+    // D228: written down by the crew, so it was never asked for.
+    case "payment_requested" where money(cents) != nil && event.payload["reopened"]?.boolValue == true:
+        head = say("thread.sysPaymentReopened", ["by": actor, "amount": money(cents) ?? ""])
+
+    case "payment_requested" where money(cents) != nil && event.payload["written_down"]?.boolValue == true:
+        head = say("thread.sysPaymentOwed", ["by": actor, "amount": money(cents) ?? ""])
+
+    // Paid by hand names whoever wrote it down, because the customer didn't press anything.
+    case "payment_paid" where money(cents) != nil && paidByHand.contains(event.payload["paid_by"]?.stringValue ?? ""):
+        let how = say(paidByKey(event.payload["paid_by"]?.stringValue) ?? "payments.byOther").lowercased()
+        head = say("thread.sysPaymentByHand", ["by": actor, "amount": money(cents) ?? "", "how": how])
+
     case "payment_requested":
         head = money(cents)
             .map { say("thread.sysPaymentRequested", ["by": actor, "amount": $0]) }

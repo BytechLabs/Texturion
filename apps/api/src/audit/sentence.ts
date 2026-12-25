@@ -977,6 +977,21 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who, name }) => `${who} cancelled the payment request to ${name}`,
     fr: ({ who, name }) => `${who} a annulé la demande de paiement à ${name}`,
   },
+  "payments.paid_by_hand": {
+    kind: "billing",
+    en: (subject) => `${subject.who} recorded ${money(subject)} from ${subject.name}`,
+    fr: (subject) => `${subject.who} a noté ${money(subject)} de ${subject.name}`,
+  },
+  "payments.marked_unpaid": {
+    kind: "billing",
+    en: (subject) => `${subject.who} marked ${money(subject)} from ${subject.name} as not paid`,
+    fr: (subject) => `${subject.who} a indiqué que ${money(subject)} de ${subject.name} n'est pas payé`,
+  },
+  "payments.amount_owed": {
+    kind: "billing",
+    en: (subject) => `${subject.who} noted that ${subject.name} owes ${money(subject)}`,
+    fr: (subject) => `${subject.who} a noté que ${subject.name} doit ${money(subject)}`,
+  },
   "payments.request_status_changed": {
     kind: "billing",
     en: byStatus(

@@ -63,6 +63,14 @@ import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.features.settings.formatMoney
+import com.loonext.android.features.payments.MarkPaidButton
+import com.loonext.android.features.payments.MoneyOwed
+import com.loonext.android.features.payments.PaymentChanger
+import com.loonext.android.features.payments.PaymentRequest
+import com.loonext.android.features.payments.PaymentsRepository
+import com.loonext.android.features.settings.BillingCurrency
+import com.loonext.android.features.settings.billingCurrencyOrNull
+import com.loonext.android.features.thread.PAYMENT_UPDATED
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.ui.common.rememberCacheFirst
@@ -274,6 +282,13 @@ fun ForYouTab(
         refreshKey = refreshKey,
     ) { QuotesRepository(graph.api).outstanding(companyId) }
 
+    // D228: who still owes money, with what to do about it.
+    val moneyOwed = rememberCacheFirst(
+        cache = graph.storeCache,
+        key = CacheKeys.moneyOwed(companyId),
+        refreshKey = refreshKey,
+    ) { PaymentsRepository(graph.api).owed(companyId) }
+
     /** D221: the quote whose reminder is on its way out. */
     var remindingQuote by remember(companyId) { mutableStateOf<String?>(null) }
 
@@ -366,6 +381,7 @@ fun ForYouTab(
             if (event.event.startsWith("message.") ||
                 event.event.startsWith("conversation.") ||
                 event.event.startsWith("task.") ||
+                event.event == PAYMENT_UPDATED ||
                 event.event.startsWith("call.") || ownRead
             ) {
                 refreshKey++
@@ -442,6 +458,23 @@ fun ForYouTab(
                     layoutFailed = true
                 }
         }
+    }
+
+    val payments = remember(graph, companyId, locale) {
+        PaymentChanger(
+            repo = PaymentsRepository(graph.api),
+            companyId = companyId,
+            scope = coroutines,
+            locale = locale,
+            onNotice = { said -> coroutines.launch { snackbar.showSnackbar(said) } },
+            onUndoable = { said, undo ->
+                coroutines.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showUndo(said, AppStrings.translate(locale, "thread.undo")) { undo() }
+                }
+            },
+            onChanged = { refreshKey++ },
+        )
     }
 
     fun setDone(task: ForYouTask, done: Boolean) {
@@ -537,6 +570,8 @@ fun ForYouTab(
                     }
                 },
                 recentCalls = recentCalls,
+                moneyOwed = (moneyOwed as? LoadState.Ready)?.value,
+                payments = payments,
                 // #287: money asked for and not yet answered.
                 outstandingQuotes = (outstandingQuotes as? LoadState.Ready)?.value?.data.orEmpty(),
                 outstandingQuoteTotal = (outstandingQuotes as? LoadState.Ready)?.value?.total,
@@ -615,6 +650,9 @@ internal fun ForYouList(
     spamReview: List<SpamReviewItem>,
     onAnswerSpamReview: (conversationId: String, notSpam: Boolean) -> Unit,
     recentCalls: LoadState<List<Call>>,
+    /** D228: null while it loads, and the panel says nothing. */
+    moneyOwed: MoneyOwed? = null,
+    payments: PaymentChanger? = null,
     /** #287: already server-filtered to unanswered — see QuotesRepository. */
     outstandingQuotes: List<Quote>,
     outstandingQuoteTotal: Int? = null,
@@ -1068,6 +1106,10 @@ internal fun ForYouList(
                     }
                 }
 
+                "money_owed" -> panelItem(entry, moneyOwed?.data?.isNotEmpty() == true) {
+                    moneyOwed?.let { MoneyOwedPanel(it, payments, onOpenConversation) }
+                }
+
                 "outstanding_quotes" -> panelItem(entry, waitingQuotes.isNotEmpty()) {
                     QueueSection(
                         t("quotes.outstandingTitle"),
@@ -1244,6 +1286,98 @@ internal fun OutstandingQuoteRow(
             }
         } else if (quote.reminded_at != null) {
             Text(t("quotes.reminded"), style = small, color = quiet, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+/** Who still owes money, oldest first: they paid, or they need a reminder (D228). */
+@Composable
+internal fun MoneyOwedPanel(
+    owed: MoneyOwed,
+    changer: PaymentChanger?,
+    onOpenConversation: (String) -> Unit,
+) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    val rows = if (all) owed.data else owed.data.take(OUTSTANDING_QUOTES_LIMIT)
+    val locale = LocalAppLocale.current
+    QueueSection(t("payments.owedTitle"), count = owed.total) {
+        Text(
+            t(
+                "payments.owedTotal",
+                "amount" to owed.totals.joinToString(" + ") {
+                    formatMoney(it.amount_cents.toInt(), billingCurrencyOrNull(it.currency) ?: BillingCurrency.USD, locale = locale)
+                },
+            ),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        )
+        rows.forEach { row ->
+            RowDivider()
+            MoneyOwedRow(row, changer, onOpen = { onOpenConversation(row.conversation_id) })
+        }
+        if (owed.data.size > rows.size) {
+            RowDivider()
+            SecondaryButton(
+                onClick = { all = true },
+                compact = true,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            ) { Text(t("quotes.showAll", "count" to owed.data.size.toString())) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: () -> Unit) {
+    val small = MaterialTheme.typography.bodySmall
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current)
+    val sending = changer?.remindingId == row.id
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                row.contact?.let { contact ->
+                    Text(
+                        contact.name?.ifBlank { null } ?: formatPhone(contact.phone_e164),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(row.description, style = small, color = quiet, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(amount, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                row.created_at?.let { Timestamp(it, textStyle = small, color = quiet) }
+            }
+        }
+        if (changer != null) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (row.can("remind") || sending) {
+                    SecondaryButton(onClick = { changer.remind(row) }, enabled = changer.busyId == null, compact = true) {
+                        Text(t(if (sending) "quotes.sending" else "quotes.remind"))
+                    }
+                } else if (row.reminded_at != null) {
+                    Text(t("quotes.reminded"), style = small, color = quiet)
+                }
+                if (row.can("mark_paid")) {
+                    MarkPaidButton(
+                        onPick = { changer.markPaid(row, it) },
+                        enabled = changer.busyId != row.id,
+                        spoken = t("payments.markPaidAria", "amount" to amount, "description" to row.description),
+                        compact = true,
+                    )
+                }
+            }
         }
     }
 }

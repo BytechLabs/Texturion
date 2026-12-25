@@ -174,7 +174,7 @@ private struct ThreadBody: View {
     // D221: an accepted quote leads to its booking and to being paid.
     @State private var bookingTask: BookingTask?
     @State private var paymentPrefill: PaymentPrefill?
-    @State private var canCharge = false
+    @State private var canCharge: Bool?
 
     private struct BookingTask: Identifiable {
         let id: String
@@ -638,6 +638,7 @@ private struct ThreadBody: View {
                             company: controller.company?.locale
                         ),
                         businessName: controller.company?.name,
+                        country: controller.company?.country,
                         // #607: the strip's live wire. The controller is the thread's
                         // only realtime listener, so a `payment.updated` naming this
                         // conversation arrives there and is handed down as a tick —
@@ -669,13 +670,14 @@ private struct ThreadBody: View {
                         ),
                         currency: BillingCurrency(rawValue: controller.company?.billing_currency ?? "") ?? .usd,
                         onBook: { bookingTask = BookingTask(id: $0) },
-                        onAskForPayment: canCharge
+                        onAskForPayment: canCharge != nil
                             ? {
                                 paymentPrefill = PaymentPrefill(
                                     amountCents: $0.amount_cents, description: $0.description
                                 )
                             }
                             : nil,
+                        canCharge: canCharge == true,
                         onSent: { controller.refreshAfterReconnect() }
                     )
                 }

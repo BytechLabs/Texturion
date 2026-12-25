@@ -77,10 +77,11 @@ describe("#287 accepted → pay now", () => {
     expect(render()).toContain("Ask for payment");
   });
 
-  it("does not offer it while the workspace can't take money", () => {
+  it("offers to write it down while the workspace can't take cards", () => {
     rows = [quote({})];
     canCharge = false;
     expect(render()).not.toContain("Ask for payment");
+    expect(render()).toContain("Record a payment");
     canCharge = true;
   });
 

@@ -67,6 +67,7 @@ import {
   PANEL_NOTE_KEYS,
   PANEL_SIZE_KEYS,
 } from "@/components/for-you/panel-catalogue";
+import { MoneyOwedSection } from "@/components/for-you/money-owed-section";
 import { OutstandingQuotesSection } from "@/components/for-you/outstanding-quotes-section";
 import { Section } from "@/components/for-you/section";
 import { LeadSourcesCard } from "@/components/for-you/lead-sources-card";
@@ -1112,6 +1113,7 @@ function ForYouSections({
       </Section>
     ),
     // #287: money a customer was asked for and has not answered.
+    money_owed: <MoneyOwedSection />,
     outstanding_quotes: <OutstandingQuotesSection />,
     recent_calls: <RecentCallsSection />,
     // #239: the claim we sell, measured.

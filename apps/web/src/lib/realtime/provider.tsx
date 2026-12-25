@@ -867,6 +867,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         queryKey: keys.payments.requests(companyId, event.conversation_id),
         refetchType: "active",
       });
+      void queryClient.invalidateQueries({ queryKey: keys.payments.owed(companyId), refetchType: "active" });
       // AND THE TIMELINE, because the same insert is also an audit row and both
       // halves are on the screen at once (#607 A3). Leaving it out put "Paid"
       // above a composer whose transcript still had no line saying so until the
@@ -881,7 +882,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       // screens. All three clients now say the same five sentences, so the
       // refetch buys the line it always should have.
       //
-      // Two invalidations and no detail fetch: no message was written (the
+      // Three invalidations and no detail fetch: no message was written (the
       // request went out as a text when it was ASKED for, which
       // `message.created` already covered) and the conversation row is
       // untouched, so the third round trip would buy nothing.

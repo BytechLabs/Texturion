@@ -26,6 +26,7 @@ enum DashboardLayouts {
         "unassigned",
         "waiting",
         "tasks",
+        "money_owed",
         "outstanding_quotes",
         "recent_calls",
         "response_time",
@@ -57,6 +58,7 @@ enum DashboardLayouts {
                 )
             )
         }
+        panels.append(DashboardLayoutEntry(id: "money_owed", size: "two_thirds"))
         panels.append(DashboardLayoutEntry(id: "outstanding_quotes", size: "two_thirds"))
         panels.append(DashboardLayoutEntry(id: "recent_calls", size: "third"))
         panels += measures.map { DashboardLayoutEntry(id: $0, size: "third") }
@@ -166,6 +168,7 @@ enum DashboardLayouts {
         "unassigned": "inbox.forYouSectionUnassigned",
         "waiting": "inbox.forYouSectionWaiting",
         "tasks": "inbox.forYouSectionTasks",
+        "money_owed": "payments.owedTitle",
         "outstanding_quotes": "quotes.outstandingTitle",
         "recent_calls": "domain.panelRecentCalls",
         "response_time": "domain.panelResponseTime",
@@ -179,6 +182,7 @@ enum DashboardLayouts {
         "unassigned": "inbox.forYouPanelNoteUnassigned",
         "waiting": "inbox.forYouPanelNoteWaiting",
         "tasks": "inbox.forYouPanelNoteTasks",
+        "money_owed": "inbox.forYouPanelNoteOwed",
         "outstanding_quotes": "inbox.forYouPanelNoteQuotes",
         "recent_calls": "domain.panelRecentCallsNote",
         "response_time": "domain.panelResponseTimeNote",

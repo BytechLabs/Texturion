@@ -781,7 +781,7 @@ private fun ThreadLoaded(
     // D221: an accepted quote leads to its booking and to being paid.
     var bookingTask by remember(controller.conversationId) { mutableStateOf<String?>(null) }
     var paymentPrefill by remember(controller.conversationId) { mutableStateOf<PaymentPrefill?>(null) }
-    var canCharge by remember(controller.conversationId) { mutableStateOf(false) }
+    var canCharge by remember(controller.conversationId) { mutableStateOf<Boolean?>(null) }
     bookingTask?.let { taskId ->
         Dialog(
             onDismissRequest = { bookingTask = null },
@@ -1361,8 +1361,10 @@ private fun ThreadLoaded(
                         detail.contact.locale,
                         controller.company?.locale,
                     ),
+                    country = controller.company?.country,
                     canAct = !viewerReadOnly,
                     onNotice = onNotice,
+                    onUndoable = controller::offerUndo,
                     // The ask went out as an ordinary text, so the transcript has a
                     // message the timeline does not know about yet.
                     onSent = { controller.refreshAfterReconnect() },
@@ -1384,9 +1386,10 @@ private fun ThreadLoaded(
                     onCloseDraft = { quoteDraftOpen = false },
                     currency = billingCurrencyOrNull(controller.company?.billing_currency) ?: BillingCurrency.USD,
                     onBook = { bookingTask = it },
-                    onAskForPayment = if (canCharge) {
+                    onAskForPayment = if (canCharge != null) {
                         { paymentPrefill = PaymentPrefill(it.amount_cents, it.description) }
                     } else null,
+                    canCharge = canCharge == true,
                     onNotice = onNotice,
                     onSent = { controller.refreshAfterReconnect() },
                     modifier = Modifier.padding(bottom = 4.dp),

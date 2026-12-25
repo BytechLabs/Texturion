@@ -201,8 +201,10 @@ struct ThreadQuotesPane: View {
     let currency: BillingCurrency
     /// Opens the planner with this task's booking up.
     let onBook: @MainActor (String) -> Void
-    /// Nil while the workspace can't take money.
+    /// Nil before we know whether the workspace takes cards.
     let onAskForPayment: (@MainActor (Quote) -> Void)?
+    /// Whether a card can pay it, or it can only be written down.
+    var canCharge = true
     /// A sent quote goes out as an ordinary text the transcript does not know of.
     let onSent: () -> Void
 
@@ -314,6 +316,7 @@ struct ThreadQuotesPane: View {
             },
             onBook: onBook,
             onAskForPayment: onAskForPayment.map { ask in { ask(quote) } },
+            canCharge: canCharge,
             onWithdraw: { quoteToWithdraw = quote },
             onUndo: { quoteToUndo = quote },
             onDecline: {
@@ -464,6 +467,7 @@ private struct QuoteStripRow: View {
     let onRevise: @MainActor () -> Void
     let onBook: @MainActor (String) -> Void
     let onAskForPayment: (@MainActor () -> Void)?
+    let canCharge: Bool
     let onWithdraw: @MainActor () -> Void
     let onUndo: @MainActor () -> Void
     let onDecline: @MainActor () -> Void
@@ -549,7 +553,7 @@ private struct QuoteStripRow: View {
             step(t("quotes.bookWork")) { onBook(task.id) }
         }
         if canAct, status == QuoteStatus.accepted, let onAskForPayment {
-            step(t("quotes.askForPayment"), onAskForPayment)
+            step(t(canCharge ? "quotes.askForPayment" : "payments.recordAction"), onAskForPayment)
         }
         if status == QuoteStatus.draft, canAct, quote.allowed_actions.allows("send") {
             // The amount rides on the button: this is the act the customer

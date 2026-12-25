@@ -270,6 +270,9 @@ class ThreadController(
         notice = ThreadNotice(++noticeSeq, text, actionLabel, action, trashLabel)
     }
 
+    /** Says what happened, with the way back beside it. */
+    fun offerUndo(text: String, undo: () -> Unit) = notify(text, say("thread.undo"), action = undo)
+
     /** One of our own sentences, in the reader's language. See [locale]. */
     private fun say(key: String, vararg vars: Pair<String, String>): String =
         AppStrings.translate(locale, key, vars.toMap())

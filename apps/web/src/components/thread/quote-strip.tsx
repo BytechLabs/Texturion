@@ -95,6 +95,7 @@ function QuoteRow({
   quote,
   onSend,
   onAskForPayment,
+  canCharge,
   onRemind,
   onRevise,
   onDecision,
@@ -108,6 +109,8 @@ function QuoteRow({
   onSend: () => void;
   /** #287: accepted → pay now, carrying the agreed figure. Absent while the workspace can't take money. */
   onAskForPayment?: () => void;
+  /** Whether a card can pay it, or it can only be written down. */
+  canCharge: boolean;
   onRemind: () => void;
   onRevise: () => void;
   onDecision: (action: QuoteDecisionAction) => void;
@@ -167,7 +170,7 @@ function QuoteRow({
             does not make. */}
         {status === "accepted" && canSend && onAskForPayment && (
           <Button type="button" variant="outline" size="sm" onClick={onAskForPayment}>
-            {t("quotes.askForPayment")}
+            {t(canCharge ? "quotes.askForPayment" : "payments.recordAction")}
           </Button>
         )}
         {allows("send") && (
@@ -380,7 +383,8 @@ export function QuoteStrip({
             changeDraft.reset();
             setDeleteId(quote.id);
           }}
-          onAskForPayment={canCharge
+          canCharge={canCharge}
+          onAskForPayment={account.data
             ? () => onAskForPayment?.({ amountCents: quote.amount_cents, description: quote.description })
             : undefined}
         />

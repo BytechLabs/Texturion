@@ -267,6 +267,7 @@ export const keys = {
   },
 
   payments: {
+    owed: (companyId: string) => [companyId, "payments", "owed"] as const,
     requests: (companyId: string, conversationId: string) =>
       [companyId, "payments", "requests", conversationId] as const,
     account: (companyId: string) => ["payments", "account", companyId] as const,

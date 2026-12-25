@@ -128,7 +128,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
     fileName: "Payment requests",
     columns:
       "id,contact_id,conversation_id,message_id,created_by,amount_cents,currency,description," +
-      "status,amount_received_cents,amount_refunded_cents,created_at,paid_at,refunded_at,cancelled_at," +
+      "status,paid_by,amount_received_cents,amount_refunded_cents,created_at,paid_at,refunded_at,cancelled_at," +
       "disputed_at,expires_at",
   },
   {

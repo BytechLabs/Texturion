@@ -99,6 +99,7 @@ import { spamReviewRoutes } from "./routes/spam-review";
 import { meRoutes } from "./routes/me";
 import { mfaRoutes } from "./routes/mfa";
 import { messageRoutes } from "./routes/messages";
+import { moneyOwedRoutes } from "./routes/money-owed";
 import { notificationsRoutes } from "./routes/notifications";
 import { referralRoutes } from "./routes/referrals";
 import { savedViewsRoutes } from "./routes/saved-views";
@@ -394,6 +395,7 @@ app.route("/v1", jobPhotoShareRoutes); // #294 mint/revoke a job photo link
 // a customer for money is `conversations.send` like any other outbound text.
 app.route("/v1", paymentAccountRoutes);
 app.route("/v1", paymentRequestRoutes);
+app.route("/v1", moneyOwedRoutes);
 app.route("/v1", messageRoutes);
 app.route("/v1", attachmentsRoutes);
 // #309: recording lives here; SELECTING a greeting stays on the identity

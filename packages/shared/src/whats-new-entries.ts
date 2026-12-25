@@ -70,8 +70,8 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   },
   {
     date: "2026-12-24",
-    title: "whatsNew.closeWorkspaceOnPhonesTitle",
-    body: "whatsNew.closeWorkspaceOnPhonesBody",
-    href: "/settings/workspace",
+    title: "whatsNew.moneyOwedTitle",
+    body: "whatsNew.moneyOwedBody",
+    href: "/for-you",
   },
 ];

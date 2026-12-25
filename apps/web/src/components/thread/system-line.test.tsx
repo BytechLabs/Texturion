@@ -222,14 +222,23 @@ describe("eventSentence — #607 payment lines", () => {
     }
   });
 
+  it("names whoever wrote down money that didn't come by card", () => {
+    const said = (type: string, extra: Record<string, unknown>) =>
+      eventSentence(payment(type, { ...CHARGE, ...extra }, SAM), crew);
+    expect(said("payment_paid", { paid_by: "cash" })).toBe("Sam Ortiz recorded a $250 payment, cash");
+    expect(said("payment_paid", { paid_by: "card" })).toBe("They paid $250");
+    expect(said("payment_requested", { written_down: true })).toBe("Sam Ortiz noted that $250 is owed");
+    expect(said("payment_requested", { reopened: true })).toBe("Sam Ortiz marked $250 as not paid");
+  });
+
   it("appends what the money was for, when the crew typed one", () => {
     expect(
       eventSentence(
         payment("payment_paid", { ...CHARGE, description: "Deposit" }),
         noMember,
       ),
-    ).toBe("They paid $250 — Deposit");
-    // Blank is not a description. Trailing " — " with nothing after it is the
+    ).toBe("They paid $250, Deposit");
+    // Blank is not a description. A trailing comma with nothing after it is the
     // sentence-with-a-hole this rule exists to avoid.
     expect(
       eventSentence(

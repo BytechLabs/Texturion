@@ -185,6 +185,10 @@ export type AuditAction =
   | "payments.account_connected"
   | "payments.request_sent"
   | "payments.request_cancelled"
+  // D228: money taken by hand, and taking that back.
+  | "payments.paid_by_hand"
+  | "payments.marked_unpaid"
+  | "payments.amount_owed"
   // #404: actions taken by a PLATFORM operator rather than by anyone in the
   // workspace — the support fixes that used to be hand-written SQL leaving no
   // trace at all. They carry a null actor (the schema's system-actor slot) and

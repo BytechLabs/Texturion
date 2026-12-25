@@ -11422,3 +11422,16 @@ Opening a call showed what happened and stopped there. Ringing back meant going 
 - The list and the page share one list of actions on each client, so they can't differ.
 - **Call back rings at once on Android**, as on the iPhone. It used to open the dialer with the number typed in, one press short of a call.
 - Deleting the call closes its page and offers Undo.
+
+## D228 - see who owes money, and write down money that didn't come by card
+
+A payment request was only ever a card link. With cash in hand, somebody called it off or let it run out, and a business that hadn't set up Stripe couldn't record a payment at all. Nobody could see who still owed what without opening every conversation.
+
+- **"Money you're owed" is on For you**, after the queues: the total, and each amount with who owes it, oldest first. It isn't there when everybody has paid.
+- **An amount is owed until somebody settles it.** A link that ran out no longer hides the money it was for.
+- **Paid, then cash, cheque, transfer or another way.** Marking it paid switches the link off, so nobody pays twice. It can be taken back at once with Undo, or later with "Not paid".
+- A card payment can't be taken back here. Refunds stay in Stripe.
+- If a customer still pays by card on something marked paid by hand, the card payment is what the record says.
+- **"Send a reminder" texts the customer again**, at most once a day, with a link that works. A business without cards sends the same text without a link.
+- **The payment form has a second way out: "Already paid".** Nothing is texted. A business without Stripe gets the same form as "Record a payment", with "They still owe it" beside "Paid".
+- Whoever can text customers can do all of this. The conversation keeps a line saying who did it.

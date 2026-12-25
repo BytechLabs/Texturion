@@ -445,6 +445,17 @@ final class DashboardScreenshotTests: XCTestCase {
             }]
             """
         )
+        let moneyOwed: MoneyOwed = try decode(
+            """
+            {"data":[{
+              "id":"owed-drain","conversation_id":"conv-maria","contact_id":"contact-maria",
+              "contact":{"name":"Maria Alvarez","phone_e164":"+14155560111"},
+              "amount_cents":45000,"currency":"usd","description":"Water heater, second half",
+              "status":"requested","allowed_actions":["mark_paid","remind","cancel"],
+              "created_at":"\(wireDate(secondsAgo: 9 * 24 * 60 * 60))"
+            }],"total":1,"totals":[{"currency":"usd","amount_cents":45000}]}
+            """
+        )
         let outstandingQuotes: [Quote] = try decode(
             """
             [{
@@ -484,6 +495,7 @@ final class DashboardScreenshotTests: XCTestCase {
             ],
             onAnswerSpamReview: { _, _ in },
             recentCalls: .ready(calls),
+            moneyOwed: moneyOwed,
             outstandingQuotes: outstandingQuotes,
             remindingQuote: nil,
             onRemindQuote: { _ in },
