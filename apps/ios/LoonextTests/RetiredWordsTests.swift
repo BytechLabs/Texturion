@@ -44,7 +44,6 @@ final class RetiredWordsTests: XCTestCase {
     /// other meanings (a line of text, "Line of work", `{line}`), so the bare
     /// word is not banned: this matches the phrases a phone line turns up in.
     private let lineExceptions: [String: String] = [
-        "settings.aiCatchUpHelp": "every line of a catch-up is a line of text quoting a message",
         "shell.phoneLine": "#877 groups Messages and Calls by phone line",
         "shell.allPhoneLines": "#877 filters Lou activity locally",
     ]
@@ -124,7 +123,6 @@ final class RetiredWordsTests: XCTestCase {
     /// Key to why "job" is the right word there: the work itself, not the record.
     private let jobOtherMeanings: [String: String] = [
         "domain.rejectRegAddressFix": "a job-site address",
-        "settings.aiSuggestAddressHelp": "the place the work happens",
         "settingsMore.tagLockSupporting": "mid-job",
     ]
 

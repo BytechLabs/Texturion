@@ -88,10 +88,7 @@ const NOT_A_PRICE = [
     // the reader's money, and we neither charge it nor convert it.
     literal: "$2,400",
     reason: "sample copy: the customer's own quote, not a charge of ours",
-    files: [
-      "apps/ios/Loonext/Features/Settings/AiSection.swift",
-      "apps/ios/Loonext/Features/Thread/ThreadSummaryCard.swift",
-    ],
+    files: ["apps/ios/Loonext/Features/Thread/ThreadSummaryCard.swift"],
   },
 ];
 
