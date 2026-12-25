@@ -52,10 +52,6 @@ struct ContactSelectionBar: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BrandColor.cream)
         .confirmDialog(
             t("contactsTasks.deleteContactsTitle", ["count": String(picked.count)]),
             isPresented: $isConfirmingDelete,
