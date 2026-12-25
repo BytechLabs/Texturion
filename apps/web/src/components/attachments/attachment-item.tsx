@@ -5,7 +5,6 @@ import {
   Download,
   FileText,
   ImageOff,
-  Loader2,
   MoreHorizontal,
   ShieldAlert,
   Trash2,
@@ -30,7 +29,6 @@ import { Timestamp } from "@/components/ui/timestamp";
 import { cn } from "@/lib/utils";
 
 import { useThumbnailReveal } from "@/components/thread/attachment-image";
-import { formatBytes } from "@/components/thread/gallery-grouping";
 
 import { attachmentLabel, isImageAttachment } from './derived-attachments';
 import type { AttachmentLike } from './derived-attachments';
@@ -90,7 +88,7 @@ export function AttachmentItem({
  * (#106) returns not_found on purpose — hiding its existence — so the only way
  * to get a 403 from the URL mint is a reported file.
  */
-function heldReason(error: unknown): string | null {
+export function heldReason(error: unknown): string | null {
   return error instanceof ApiError && error.code === "forbidden"
     ? error.message
     : null;
@@ -144,7 +142,6 @@ function AttachmentActions({
 }) {
   const t = useT();
   const [confirming, setConfirming] = useState(false);
-  const report = useReportAttachment();
   const label = attachmentLabel(attachment);
 
   return (
@@ -156,11 +153,7 @@ function AttachmentActions({
             aria-label={t("misc.attachmentActionsAria", { name: label })}
             className="tap-target flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 ease-out hover:bg-secondary hover:text-foreground"
           >
-            {report.isPending ? (
-              <Loader2 className="size-4 animate-spin" strokeWidth={1.75} aria-hidden />
-            ) : (
-              <MoreHorizontal className="size-4" strokeWidth={1.75} aria-hidden />
-            )}
+            <MoreHorizontal className="size-4" strokeWidth={1.75} aria-hidden />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -177,50 +170,45 @@ function AttachmentActions({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent className="max-w-md">
-          <DialogTitle>{t("misc.reportFileTitle")}</DialogTitle>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {t("misc.reportFileBodyBefore")}{" "}
-            <span className="text-foreground">{label}</span>{" "}
-            {t("misc.reportFileBodyAfter")}
-          </p>
-          {report.isError && (
-            <p className="text-sm text-destructive">{report.error.message}</p>
-          )}
-          <div className="mt-2 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              className="rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors duration-150 ease-out hover:bg-secondary"
-            >
-              {t("common.cancel")}
-            </button>
-            <button
-              type="button"
-              disabled={report.isPending}
-              onClick={() =>
-                report.mutate(
-                  { attachmentId: attachment.id },
-                  { onSuccess: () => setConfirming(false) },
-                )
-              }
-              className="rounded-md bg-destructive px-3 py-2 text-sm font-medium text-white transition-colors duration-150 ease-out hover:opacity-90 disabled:opacity-50"
-            >
-              {report.isPending
-                ? t("misc.reportingFile")
-                : t("misc.reportFileAction")}
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ReportFileDialog file={confirming ? attachment : null} onClose={() => setConfirming(false)} />
     </>
   );
 }
 
-/** The "Image · 24 KB · Note" sub-line, dropping absent parts. */
-function subLine(parts: (string | null | undefined)[]): string {
-  return parts.filter((part): part is string => Boolean(part)).join(", ");
+/** Asks before a file is held for everybody. One dialog, opened from a row's menu or a photo's. */
+export function ReportFileDialog({ file, onClose }: { file: AttachmentLike | null; onClose: () => void }) {
+  const t = useT();
+  const report = useReportAttachment();
+  return (
+    <Dialog open={file !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-md">
+        <DialogTitle>{t("misc.reportFileTitle")}</DialogTitle>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {t("misc.reportFileBodyBefore")}{" "}
+          <span className="text-foreground">{file && attachmentLabel(file)}</span>{" "}
+          {t("misc.reportFileBodyAfter")}
+        </p>
+        {report.isError && <p className="text-sm text-destructive">{report.error.message}</p>}
+        <div className="mt-2 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors duration-150 ease-out hover:bg-secondary"
+          >
+            {t("common.cancel")}
+          </button>
+          <button
+            type="button"
+            disabled={report.isPending}
+            onClick={() => file && report.mutate({ attachmentId: file.id }, { onSuccess: onClose })}
+            className="rounded-md bg-destructive px-3 py-2 text-sm font-medium text-white transition-colors duration-150 ease-out hover:opacity-90 disabled:opacity-50"
+          >
+            {report.isPending ? t("misc.reportingFile") : t("misc.reportFileAction")}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function ImageAttachmentRow({
@@ -244,7 +232,6 @@ function ImageAttachmentRow({
     "original",
   );
   const label = attachmentLabel(attachment);
-  const size = formatBytes(attachment.size_bytes);
 
   const imageHeld = heldReason(url.error);
   if (imageHeld) return <HeldRow label={label} reason={imageHeld} />;
@@ -296,7 +283,7 @@ function ImageAttachmentRow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm text-foreground">{label}</span>
           <span className="block text-[11px] tabular-nums text-muted-foreground">
-            {subLine([t("misc.attachmentKindImage"), size, meta])},{" "}
+            {meta && `${meta}, `}
             <Timestamp at={attachment.created_at} style="short" />
           </span>
         </span>
@@ -337,10 +324,6 @@ function FileAttachmentRow({
   const t = useT();
   const url = useAttachmentUrl(attachment.id, true, "original");
   const label = attachmentLabel(attachment);
-  const size = formatBytes(attachment.size_bytes);
-  const typeLabel =
-    attachment.content_type?.split("/").pop()?.toUpperCase() ??
-    t("misc.attachmentKindFile");
 
   const fileHeld = heldReason(url.error);
   if (fileHeld) return <HeldRow label={label} reason={fileHeld} />;
@@ -372,7 +355,7 @@ function FileAttachmentRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-foreground">{label}</span>
         <span className="block text-[11px] tabular-nums text-muted-foreground">
-          {subLine([typeLabel, size, meta])},{" "}
+          {meta && `${meta}, `}
           <Timestamp at={attachment.created_at} style="short" />
         </span>
       </span>

@@ -138,6 +138,8 @@ class NewTaskSheetTest {
     @Test
     fun `an address typed one key at a time reads the way it was typed`() {
         show()
+        press("More")
+        press("Add an address")
         val address = compose.onNode(hasContentDescription("Address") and hasSetTextAction())
         "14 Birch".forEach { address.performTextInput("$it") }
         address.assertTextContains("14 Birch")
@@ -175,6 +177,7 @@ class NewTaskSheetTest {
     fun `a tag and a repeat are one press each`() {
         show()
         title().performTextInput("Service the boiler")
+        press("More")
         press("Tag")
         waitForText("Warranty")
         press("Warranty")
@@ -252,7 +255,7 @@ class NewTaskSheetTest {
     @Test
     fun `it reads as French`() {
         show(message, MessageLocale.FR_CA)
-        for (text in listOf("Nouvelle tâche", "Ajouter une échéance", "Ajouter des notes", "Créer la tâche")) {
+        for (text in listOf("Nouvelle tâche", "Ajouter une échéance", "Répéter", "Plus", "Créer la tâche")) {
             compose.onNodeWithText(text).assertExists()
         }
     }
