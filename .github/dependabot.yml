@@ -190,8 +190,6 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: android-actions/setup-android
         update-types: ["version-update:semver-major"]
-      - dependency-name: supabase/setup-cli
-        update-types: ["version-update:semver-major"]
       # #581: main.yml's release job runs this with `contents: write`,
       # `pull-requests: write` and `issues: write`. v5 is already out upstream and
       # changes how the action is configured, so crossing that major is a decision
