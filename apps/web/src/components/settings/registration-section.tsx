@@ -164,7 +164,7 @@ function OtpRow({ brand }: { brand: RegistrationRow }) {
         </Button>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           disabled={resend.isPending}
           onClick={() =>
             resend.mutate(undefined, {

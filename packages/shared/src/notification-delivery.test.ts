@@ -100,9 +100,9 @@ describe(digestLine, () => {
   it("labels a mixed digest in both languages", () => {
     const counts = new Map([["missed_calls", 1], ["messages_mine", 2], ["voicemails", 2]]);
     expect(digestLine(counts, 2, "en"))
-      .toBe("2 new messages across 2 conversations · 1 missed call · 2 voicemails");
+      .toBe("2 new messages across 2 conversations, 1 missed call, 2 voicemails");
     expect(digestLine(counts, 2, "fr-CA"))
-      .toBe("2 nouveaux messages dans 2 conversations · 1 appel manqué · 2 messages vocaux");
+      .toBe("2 nouveaux messages dans 2 conversations, 1 appel manqué, 2 messages vocaux");
     expect(digestLine(new Map([["operational", 1]]), 0, "en")).toBe("1 other update");
   });
 });

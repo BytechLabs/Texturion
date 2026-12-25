@@ -261,7 +261,7 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Pinned ------------------------------------------------------------
         "thread.pinned" to "Pinned",
-        "thread.pinnedCount" to "Pinned · {count}",
+        "thread.pinnedCount" to "Pinned ({count})",
         "thread.pinnedJump" to "Jump to pinned message",
         "thread.collapse" to "Collapse",
         "thread.expand" to "Expand",
@@ -276,7 +276,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.messageAuthorPrefix" to "{name}:",
         // #725: what stands where a teammate's name would on an automated text.
         "thread.sentAutomatically" to "Sent automatically",
-        "thread.sentAutomaticallyBy" to "Sent automatically · {automation}",
+        "thread.sentAutomaticallyBy" to "Sent automatically: {automation}",
         "thread.automationAwayReply" to "Away reply",
         "thread.automationHelpReply" to "Help reply",
         "thread.automationOffRamp" to "Moved-number reply",
@@ -292,9 +292,10 @@ object ThreadStrings : AppStrings.Section {
         // Spoken, never drawn: a screen reader hears a customer's text arrive and a send fail.
         "thread.announceIncoming" to "New message: {body}",
         "thread.announceFailed" to "Message not delivered. Retry is on the message.",
-        "thread.photoUnavailable" to "Photo unavailable · tap to retry",
+        "thread.photoUnavailable" to "Photo unavailable. Tap to retry.",
         "thread.copyText" to "Copy text",
         "thread.done" to "Done",
+        "thread.doneBy" to "Done by {name}",
         "thread.retrySend" to "Retry send",
 
         // --- Make a task (#214) ------------------------------------------------
@@ -318,8 +319,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.fieldNotes" to "Notes",
         "thread.notesPlaceholder" to
             "Gate code, dog's name, preferred arrival window…",
-        "thread.leadFromLine" to "{name} · the number they called",
-        "thread.leadSaidSo" to "{name} · somebody said so",
+        "thread.leadFromLine" to "{name}, the number they called",
+        "thread.leadSaidSo" to "{name}, somebody said so",
         "thread.leadAsk" to "Not asked yet. Ask them how they heard about you.",
         "thread.addLeadSource" to "Add a source",
         "thread.dontKnow" to "Don't know",
@@ -405,7 +406,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.attachLimitText" to "You can attach up to {max} files per text.",
         "thread.attachLimitNote" to "Notes can carry up to 10 files.",
         "thread.sendsAs" to "Sends as: ",
-        "thread.mmsSegments" to "MMS · sent in {count} parts",
+        "thread.mmsSegments" to "MMS, sent in {count} parts",
         "thread.sentInOnePart" to "Sent in 1 part",
         "thread.sentInParts" to "Sent in {count} parts",
         "thread.callThemInstead" to "Call them instead",
@@ -467,7 +468,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.noTemplates" to "No saved replies yet. Add them in Settings.",
         "thread.nothingMatches" to "Nothing matches.",
         "thread.templateHint" to
-            "Type / in the composer to open these inline · shared with the crew",
+            "Type / in the composer to open these inline. They are shared with the crew.",
         "thread.searchTemplates" to "Search templates…",
         "thread.insert" to "Insert",
 
@@ -516,7 +517,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.willText" to "Will text {number}",
         "thread.fromNumber" to "From: {number}",
         "thread.fromLabel" to "From",
-        "thread.charactersWithMeter" to "{meter} · {count} characters",
+        "thread.charactersWithMeter" to "{meter}, {count} characters",
         "thread.characters" to "{count} characters",
         "thread.consentAsked" to "This customer asked us to text them.",
         "thread.consentRecorded" to
@@ -667,7 +668,7 @@ object ThreadStrings : AppStrings.Section {
 
         // --- The audio row (#272) -----------------------------------------------
         "thread.audioMessage" to "Audio message",
-        "thread.audioUnavailable" to "Audio unavailable · tap to retry",
+        "thread.audioUnavailable" to "Audio unavailable. Tap to retry.",
 
         // --- Somebody already answered (#408) -----------------------------------
         "thread.duplicateReplyNamed" to "{name} replied {ago}.",
@@ -837,7 +838,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysMissedCall" to "Missed call",
         "thread.sysAnsweredBy" to "Call answered by {name}",
         "thread.sysAnswered" to "Call answered",
-        "thread.sysWithDuration" to "{line} · {duration}",
+        "thread.sysWithDuration" to "{line}, {duration}",
     )
 
     override val frCA = mapOf(
@@ -1082,7 +1083,7 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Pinned ------------------------------------------------------------
         "thread.pinned" to "Épinglé",
-        "thread.pinnedCount" to "Épinglés · {count}",
+        "thread.pinnedCount" to "Épinglés ({count})",
         "thread.pinnedJump" to "Aller au message épinglé",
         "thread.collapse" to "Réduire",
         "thread.expand" to "Développer",
@@ -1096,7 +1097,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.internalNote" to "Note interne",
         "thread.messageAuthorPrefix" to "{name} :",
         "thread.sentAutomatically" to "Envoyé automatiquement",
-        "thread.sentAutomaticallyBy" to "Envoyé automatiquement · {automation}",
+        "thread.sentAutomaticallyBy" to "Envoyé automatiquement : {automation}",
         "thread.automationAwayReply" to "Réponse d’absence",
         "thread.automationHelpReply" to "Réponse d’aide",
         "thread.automationOffRamp" to "Réponse de numéro changé",
@@ -1111,9 +1112,10 @@ object ThreadStrings : AppStrings.Section {
         "thread.goToMessage" to "aller au message",
         "thread.announceIncoming" to "Nouveau message : {body}",
         "thread.announceFailed" to "Message non livré. Le bouton Réessayer est sur le message.",
-        "thread.photoUnavailable" to "Photo indisponible · touchez pour réessayer",
+        "thread.photoUnavailable" to "Photo indisponible. Touchez pour réessayer.",
         "thread.copyText" to "Copier le texte",
         "thread.done" to "Fait",
+        "thread.doneBy" to "Fait par {name}",
         "thread.retrySend" to "Renvoyer",
 
         // --- Make a task (#214) ------------------------------------------------
@@ -1137,8 +1139,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.fieldNotes" to "Notes",
         "thread.notesPlaceholder" to
             "Code de barrière, nom du chien, heure d'arrivée préférée…",
-        "thread.leadFromLine" to "{name} · la ligne qu'il a appelée",
-        "thread.leadSaidSo" to "{name} · quelqu'un l'a indiqué",
+        "thread.leadFromLine" to "{name}, la ligne qu'il a appelée",
+        "thread.leadSaidSo" to "{name}, quelqu'un l'a indiqué",
         "thread.leadAsk" to "Pas encore demandé. Demandez-lui comment il vous a connu.",
         "thread.addLeadSource" to "Ajouter une source",
         "thread.dontKnow" to "Je ne sais pas",
@@ -1232,7 +1234,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.attachLimitNote" to
             "Une note peut porter jusqu'à 10 fichiers.",
         "thread.sendsAs" to "S'envoie ainsi : ",
-        "thread.mmsSegments" to "MMS · envoyé en {count} parties",
+        "thread.mmsSegments" to "MMS, envoyé en {count} parties",
         "thread.sentInOnePart" to "Envoyé en 1 partie",
         "thread.sentInParts" to "Envoyé en {count} parties",
         "thread.callThemInstead" to "Appelez-le plutôt",
@@ -1296,7 +1298,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.noTemplates" to "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
         "thread.nothingMatches" to "Aucun résultat.",
         "thread.templateHint" to
-            "Tapez / dans la zone de rédaction pour les ouvrir · partagées avec " +
+            "Tapez / dans la zone de rédaction pour les ouvrir. Ils sont partagés avec " +
             "l'équipe",
         "thread.searchTemplates" to "Rechercher des modèles…",
         "thread.insert" to "Insérer",
@@ -1347,7 +1349,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.willText" to "Textera {number}",
         "thread.fromNumber" to "De : {number}",
         "thread.fromLabel" to "De",
-        "thread.charactersWithMeter" to "{meter} · {count} caractères",
+        "thread.charactersWithMeter" to "{meter}, {count} caractères",
         "thread.characters" to "{count} caractères",
         "thread.consentAsked" to "Ce client nous a demandé de le texter.",
         "thread.consentRecorded" to
@@ -1520,7 +1522,7 @@ object ThreadStrings : AppStrings.Section {
 
         // --- The audio row -----------------------------------------------------------
         "thread.audioMessage" to "Message audio",
-        "thread.audioUnavailable" to "Audio indisponible · touchez pour réessayer",
+        "thread.audioUnavailable" to "Audio indisponible. Touchez pour réessayer.",
 
         // --- Somebody already answered ---------------------------------------------------
         "thread.duplicateReplyNamed" to "{name} a répondu {ago}.",
@@ -1687,6 +1689,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysMissedCall" to "Appel manqué",
         "thread.sysAnsweredBy" to "Appel répondu par {name}",
         "thread.sysAnswered" to "Appel répondu",
-        "thread.sysWithDuration" to "{line} · {duration}",
+        "thread.sysWithDuration" to "{line}, {duration}",
     )
 }

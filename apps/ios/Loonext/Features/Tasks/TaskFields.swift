@@ -229,6 +229,7 @@ struct TaskFields: View {
                     }
                 }
             }
+            .tint(BrandColor.accentMark)
         }
     }
 

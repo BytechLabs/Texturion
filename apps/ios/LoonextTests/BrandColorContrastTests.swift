@@ -126,6 +126,43 @@ final class BrandColorContrastTests: XCTestCase {
         }
     }
 
+    /// D100: lime is a fill, never a label or an icon. `olive` is what text, icons and
+    /// links take, so it is a grey in both themes.
+    func testTheTextAccentIsNeverLime() {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            UIColor(BrandColor.olive).resolvedColor(with: traits)
+                .getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+            XCTAssertEqual(red, green, accuracy: 0.01)
+            XCTAssertEqual(green, blue, accuracy: 0.01)
+        }
+    }
+
+    /// `accentMark` and `lime` are lime in dark mode, so no view may write or draw an
+    /// icon in them. The wordmark's second o is the one exception.
+    func testNothingIsWrittenInAFillColour() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent() // LoonextTests
+            .deletingLastPathComponent() // ios
+            .appendingPathComponent("Loonext")
+        let walker = try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+        let pattern = try NSRegularExpression(pattern: #"(foregroundStyle|foregroundColor)\([^)]*BrandColor\.(accentMark|lime)\b"#)
+        var scanned = 0
+        var found: [String] = []
+        for case let file as URL in walker where file.pathExtension == "swift" {
+            scanned += 1
+            for line in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n") {
+                let range = NSRange(line.startIndex..., in: line)
+                guard pattern.firstMatch(in: line, range: range) != nil else { continue }
+                if line.contains(#"Text("o")"#) { continue }
+                found.append("\(file.lastPathComponent): \(line.trimmingCharacters(in: .whitespaces))")
+            }
+        }
+        XCTAssertGreaterThan(scanned, 100, "the scan found no sources")
+        XCTAssertEqual(found, [])
+    }
+
     func testLabelsOnFilledControlsAreReadableInBothThemes() {
         // A fill and its label are one decision. These are the pairs where the
         // label is NOT the ordinary ink, and each is the shape that breaks

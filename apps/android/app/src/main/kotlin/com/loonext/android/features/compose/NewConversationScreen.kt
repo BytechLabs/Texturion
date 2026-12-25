@@ -436,7 +436,7 @@ private fun NewConversationLoaded(
                                 options = listOf(
                                     SelectOption(
                                         selectedContact.phone_e164,
-                                        t("contactsTasks.phoneMain") + " · " + formatPhone(selectedContact.phone_e164),
+                                        t("contactsTasks.phoneMain") + ", " + formatPhone(selectedContact.phone_e164),
                                         copyValue = selectedContact.phone_e164,
                                     ),
                                 ) + selectedContact.phones.map { phone ->
@@ -444,7 +444,7 @@ private fun NewConversationLoaded(
                                         phone.label,
                                         formatPhone(phone.phone_e164),
                                         t("contactsTasks.phoneOptedOut").takeIf { phone.opted_out },
-                                    ).joinToString(" · ")
+                                    ).joinToString(", ")
                                     SelectOption(phone.phone_e164, label, copyValue = phone.phone_e164)
                                 },
                                 selected = alternate?.phone_e164 ?: selectedContact.phone_e164,
@@ -858,7 +858,7 @@ private fun RecipientChip(
             CopyablePhoneNumber(
                 contact.phone_e164.takeIf { contact.name == null },
                 label = (contact.name ?: formatPhone(contact.phone_e164)) +
-                    if (contact.opted_out) " · " + t("thread.optedOut") else "",
+                    if (contact.opted_out) ", " + t("thread.optedOut") else "",
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -904,7 +904,7 @@ private fun ContactMatchRow(
             CopyablePhoneNumber(
                 contact.phone_e164,
                 label = formatPhone(contact.phone_e164) +
-                    if (contact.opted_out) " · " + t("thread.optedOut") else "",
+                    if (contact.opted_out) ", " + t("thread.optedOut") else "",
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
