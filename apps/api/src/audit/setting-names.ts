@@ -242,5 +242,5 @@ export const SETTING_NAMES: Record<string, SettingName> = {
     "fr-CA": "les détails tirés des messages vocaux",
   },
   call_wrapup: { en: "dictated call wrap-ups", "fr-CA": "la dictée d'un compte rendu après un appel" },
-  summarize_threads: { en: "conversation catch-ups", "fr-CA": "les rattrapages de conversation" },
+  summarize_threads: { en: "conversation catch-ups", "fr-CA": "les résumés de conversation" },
 };

@@ -33,7 +33,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { Locale } from "@loonext/shared";
+import type { Capability, Locale } from "@loonext/shared";
 
 import type { Env } from "../env";
 import { deliverPush } from "../notifications/deliver";
@@ -68,6 +68,8 @@ export async function pushConsequentialNotice(
      * rather than by the company.
      */
     collapseKey: string;
+    /** Who can act on it. Money, unless the notice says otherwise. */
+    capability?: Capability;
   },
 ): Promise<void> {
   try {
@@ -76,7 +78,7 @@ export async function pushConsequentialNotice(
       .select("user_id")
       .eq("company_id", args.companyId)
       .is("deactivated_at", null)
-      .in("role", noticeRoles("billing.manage"));
+      .in("role", noticeRoles(args.capability ?? "billing.manage"));
     if (error) throw new Error(`consequential push audience failed: ${error.message}`);
 
     const userIds = ((data ?? []) as { user_id: string }[]).map((row) => row.user_id);

@@ -83,7 +83,8 @@ private func phraseMatches(_ query: String, _ phrase: String) -> Bool {
 }
 
 /// The settings that match `query`, label matches first, then synonyms, each
-/// group in index order. Only sections `canSee` allows are searched.
+/// group in index order. Only sections `canSee` allows are searched, and never a
+/// setting that only the website has.
 func searchSettings(
     _ query: String,
     locale: String?,
@@ -94,7 +95,7 @@ func searchSettings(
     let french = locale?.hasPrefix("fr") == true
     var results: [SettingsSearchResult] = []
     for item in SettingsSearchIndex.entries {
-        if !canSee(item.section) { continue }
+        if !canSee(item.section) || item.only == "web" { continue }
         let words = french ? item.fr : item.en
         guard let label = words.first else { continue }
         let rank: Int

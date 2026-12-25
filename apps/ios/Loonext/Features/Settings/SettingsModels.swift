@@ -143,6 +143,8 @@ enum RegistrationStatus {
     static let pending = "pending"
     static let approved = "approved"
     static let rejected = "rejected"
+    /// The carriers stopped a registration they had approved.
+    static let suspended = "suspended"
 }
 
 /// Richer than Core's RegistrationSummary (the company-view embed): the

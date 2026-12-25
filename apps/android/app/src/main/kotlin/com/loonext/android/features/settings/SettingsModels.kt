@@ -160,6 +160,8 @@ object RegistrationStatus {
     const val PENDING = "pending"
     const val APPROVED = "approved"
     const val REJECTED = "rejected"
+    /** The carriers stopped a registration they had approved. */
+    const val SUSPENDED = "suspended"
 }
 
 @Serializable

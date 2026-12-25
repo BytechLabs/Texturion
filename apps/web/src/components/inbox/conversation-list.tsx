@@ -261,8 +261,7 @@ export function ConversationList({
       <p role="status" aria-live="polite" className="sr-only">
         {shortcuts.announcement}
       </p>
-      {/* #275: only while something is selected, and ABOVE the scroller so
-          ticking a row does not shove the list out from under the pointer. */}
+      {/* #275: only while something is selected. */}
       {!isEmpty(selection) && (
         <BulkBar
           selection={selection}

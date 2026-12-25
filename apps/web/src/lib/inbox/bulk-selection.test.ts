@@ -158,7 +158,7 @@ describe("the result message describes what the SERVER did", () => {
   it.each([
     [{ action: "mark_read" }, "2 conversations marquées comme lues"],
     [{ action: "set_status", target_status: "closed" }, "2 conversations fermées"],
-    [{ action: "set_spam", target_spam: true }, "2 conversations marquées comme indésirables"],
+    [{ action: "set_spam", target_spam: true }, "2 conversations marquées comme pourriel"],
     [{ action: "assign", target_user_id: "u-1" }, "2 conversations assignées"],
     [{ action: "assign", target_user_id: null }, "2 conversations désassignées"],
     [{ action: "add_tag", target_tag_id: "t-1" }, "2 conversations étiquetées"],
