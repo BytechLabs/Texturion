@@ -357,7 +357,7 @@ function TaskRow({ task }: { task: ForYouTask }) {
   return (
     <div
       className={cn(
-        "flex items-center gap-3 border-b border-app-line-soft px-4 py-3 transition-colors duration-150 ease-out last:border-b-0 hover:bg-app-hover",
+        "flex items-center gap-3 border-b border-app-line-soft px-4 transition-colors duration-150 ease-out last:border-b-0 hover:bg-app-hover",
         leaving && "app-motion-row-leave",
       )}
     >
@@ -375,7 +375,7 @@ function TaskRow({ task }: { task: ForYouTask }) {
       <button
         type="button"
         onClick={() => openTask(task.task_id)}
-        className="min-w-0 flex-1 text-left"
+        className="min-w-0 flex-1 py-3 text-left"
       >
         <span className="block truncate text-[13.5px] font-semibold text-app-ink">
           {task.title}
