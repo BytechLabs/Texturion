@@ -34,6 +34,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
+import { announceAppAccess } from "../auth/account-notices";
 import { requireCapability } from "../auth/company";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -170,6 +171,7 @@ apiKeysRoutes.post("/api-keys", requireCapability("settings.manage"), async (c) 
     // be: nothing here has it after this response.
     after: { name: body.name, scopes: body.scopes },
   });
+  announceAppAccess(c, { kind: "api_key", id: row.id, name: body.name });
 
   return c.json(
     {

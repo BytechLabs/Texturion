@@ -200,6 +200,10 @@ enum ApiErrorStrings {
                 "The number is from {numberCountry}. Your workspace is registered in {workspaceCountry}.",
             "apiRefusals.workspaceBeingErased":
                 "This workspace is being erased and can't be reopened.",
+            "apiRefusals.accountDeleteSignInAgain":
+                "To delete your account, sign out, sign in again, and delete it within 10 minutes.",
+            "apiRefusals.teamRoleJustChanged":
+                "This person's role just changed. Refresh and try again.",
             "apiRefusals.workspaceReopenOwnerOnly":
                 "Only the owner can reopen this workspace.",
             "apiRefusals.billingAccountRequired":
@@ -580,6 +584,10 @@ enum ApiErrorStrings {
                 "Ce numéro provient du pays {numberCountry}. Votre espace de travail est inscrit dans le pays {workspaceCountry}.",
             "apiRefusals.workspaceBeingErased":
                 "Cet espace de travail est en cours d’effacement et ne peut plus être rouvert.",
+            "apiRefusals.accountDeleteSignInAgain":
+                "Pour supprimer votre compte, déconnectez-vous, reconnectez-vous, puis supprimez-le dans les 10 minutes.",
+            "apiRefusals.teamRoleJustChanged":
+                "Le rôle de cette personne vient de changer. Actualisez et réessayez.",
             "apiRefusals.workspaceReopenOwnerOnly":
                 "Seul le propriétaire peut rouvrir cet espace de travail.",
             "apiRefusals.billingAccountRequired":

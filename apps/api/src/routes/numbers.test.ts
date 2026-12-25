@@ -169,6 +169,7 @@ function buildHarness(
     codeAccepted: true,
   };
   rest.rpc("user_has_verified_mfa", () => state.enrolled);
+  rest.rpc("second_factor_timing", () => "before");
   rest.rpc("api_use_ownership_code", () => state.codeAccepted);
 
   const app = new Hono<AppEnv>();

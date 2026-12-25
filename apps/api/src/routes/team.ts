@@ -271,9 +271,20 @@ teamRoutes.patch("/members/:id", requireCapability("team.manage"), async (c) => 
       .update({ role: body.role })
       .eq("company_id", companyId)
       .eq("id", id)
+      // Still the role read above: a handover finishing in between makes this
+      // member the owner, and the owner's role is not changed here.
+      .eq("role", target.role)
       .select(MEMBER_COLUMNS),
     "member role update",
   );
+  if (updated.length === 0) {
+    return errorResponse(
+      c,
+      "conflict",
+      "This person's role just changed. Refresh and try again.",
+      { key: "apiRefusals.teamRoleJustChanged" },
+    );
+  }
   /**
    * #581 — a role change that takes away the phone has to take the phone away.
    *

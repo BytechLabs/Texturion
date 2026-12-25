@@ -164,7 +164,7 @@ describe("DELETE /v1/account", () => {
     const sb = world({ enrolled: true });
     stubFetch(jwksRoute(auth), sb.route, mailbox(sb).route);
 
-    const res = await apiRequest(app, env, await auth.token(), "/v1/account", {
+    const res = await apiRequest(app, env, await auth.token({ signedInSecondsAgo: 60 }), "/v1/account", {
       method: "DELETE",
     });
     expect(res.status).toBe(403);
@@ -184,10 +184,45 @@ describe("DELETE /v1/account", () => {
     const res = await apiRequest(
       app,
       env,
-      await auth.token({ aal: "aal2" }),
+      await auth.token({ aal: "aal2", signedInSecondsAgo: 60 }),
       "/v1/account",
       { method: "DELETE" },
     );
+    expect(res.status).toBe(200);
+  });
+
+  it.each([
+    ["an old sign-in", { signedInSecondsAgo: 3600 }, "before"],
+    ["a token that does not say when it signed in", {}, "before"],
+    [
+      "an authenticator added during this sign-in",
+      { aal: "aal2", signedInSecondsAgo: 3600, factorProvedSecondsAgo: 5 },
+      "during",
+    ],
+  ] as const)("asks for a new sign-in after %s", async (_name, token, timing) => {
+    const sb = world({ enrolled: timing === "during" });
+    sb.on("POST", "/rest/v1/rpc/second_factor_timing", () => timing);
+    stubFetch(jwksRoute(auth), sb.route, mailbox(sb).route);
+
+    const res = await apiRequest(app, env, await auth.token(token), "/v1/account", {
+      method: "DELETE",
+    });
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toMatchObject({
+      error: { code: "forbidden", message_key: "apiRefusals.accountDeleteSignInAgain" },
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/offboard_member")).toHaveLength(0);
+  });
+
+  it("accepts a fresh code from an authenticator the person already had", async () => {
+    const sb = world({ enrolled: true });
+    stubFetch(jwksRoute(auth), sb.route, mailbox(sb).route);
+    const token = await auth.token({
+      aal: "aal2",
+      signedInSecondsAgo: 86_400,
+      factorProvedSecondsAgo: 5,
+    });
+    const res = await apiRequest(app, env, token, "/v1/account", { method: "DELETE" });
     expect(res.status).toBe(200);
   });
 
@@ -195,7 +230,7 @@ describe("DELETE /v1/account", () => {
     const sb = world();
     stubFetch(jwksRoute(auth), sb.route, mailbox(sb).route);
 
-    const res = await apiRequest(app, env, await auth.token(), "/v1/account", {
+    const res = await apiRequest(app, env, await auth.token({ signedInSecondsAgo: 60 }), "/v1/account", {
       method: "DELETE",
     });
     expect(res.status).toBe(200);
@@ -265,7 +300,7 @@ describe("DELETE /v1/account", () => {
       return Response.json({ data: {} });
     });
 
-    const res = await apiRequest(app, env, await auth.token(), "/v1/account", {
+    const res = await apiRequest(app, env, await auth.token({ signedInSecondsAgo: 60 }), "/v1/account", {
       method: "DELETE",
     });
 
@@ -292,7 +327,7 @@ describe("DELETE /v1/account", () => {
         : undefined,
     );
 
-    const res = await apiRequest(app, env, await auth.token(), "/v1/account", {
+    const res = await apiRequest(app, env, await auth.token({ signedInSecondsAgo: 60 }), "/v1/account", {
       method: "DELETE",
     });
 
@@ -314,7 +349,7 @@ describe("DELETE /v1/account", () => {
     });
     stubFetch(jwksRoute(auth), sb.route, mailbox(sb).route);
 
-    const res = await apiRequest(app, env, await auth.token(), "/v1/account", {
+    const res = await apiRequest(app, env, await auth.token({ signedInSecondsAgo: 60 }), "/v1/account", {
       method: "DELETE",
     });
     expect(res.status).toBe(409);
@@ -336,7 +371,7 @@ describe("DELETE /v1/account", () => {
     );
     stubFetch(jwksRoute(auth), sb.route, mailbox(sb).route);
 
-    const res = await apiRequest(app, env, await auth.token(), "/v1/account", {
+    const res = await apiRequest(app, env, await auth.token({ signedInSecondsAgo: 60 }), "/v1/account", {
       method: "DELETE",
     });
     expect(res.status).toBe(200);
@@ -347,7 +382,7 @@ describe("DELETE /v1/account", () => {
     const sb = world({ deleteResult: { outcome: "owner" } });
     stubFetch(jwksRoute(auth), sb.route, mailbox(sb).route);
 
-    const res = await apiRequest(app, env, await auth.token(), "/v1/account", {
+    const res = await apiRequest(app, env, await auth.token({ signedInSecondsAgo: 60 }), "/v1/account", {
       method: "DELETE",
     });
     expect(res.status).toBe(409);
@@ -362,7 +397,7 @@ describe("DELETE /v1/account", () => {
       const mail = mailbox(sb);
       stubFetch(jwksRoute(auth), sb.route, mail.route);
 
-      await apiRequest(app, env, await auth.token(), "/v1/account", {
+      await apiRequest(app, env, await auth.token({ signedInSecondsAgo: 60 }), "/v1/account", {
         method: "DELETE",
       });
 
@@ -384,7 +419,7 @@ describe("DELETE /v1/account", () => {
       const mail = mailbox(sb, { fails: true });
       stubFetch(jwksRoute(auth), sb.route, mail.route);
 
-      const res = await apiRequest(app, env, await auth.token(), "/v1/account", {
+      const res = await apiRequest(app, env, await auth.token({ signedInSecondsAgo: 60 }), "/v1/account", {
         method: "DELETE",
       });
       expect(res.status).toBe(200);
@@ -405,7 +440,7 @@ describe("DELETE /v1/account", () => {
       const mail = mailbox(sb);
       stubFetch(jwksRoute(auth), sb.route, mail.route);
 
-      const res = await apiRequest(app, env, await auth.token(), "/v1/account", {
+      const res = await apiRequest(app, env, await auth.token({ signedInSecondsAgo: 60 }), "/v1/account", {
         method: "DELETE",
       });
       await expect(res.json()).resolves.toMatchObject({ receipt_emailed: false });

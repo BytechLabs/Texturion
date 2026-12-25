@@ -45,6 +45,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
+import { announceAppAccess } from "../auth/account-notices";
 import { requireCapability } from "../auth/company";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -209,6 +210,7 @@ webhooksRoutes.post("/webhooks", requireCapability("settings.manage"), async (c)
     // going" is the question this exists to answer. The secret is not in it.
     after: { url: body.url, events: body.events },
   });
+  announceAppAccess(c, { kind: "webhook", id: row.id, url: body.url });
 
   return c.json(
     {
@@ -288,6 +290,9 @@ webhooksRoutes.patch("/webhooks/:id", requireCapability("settings.manage"), asyn
       active: updated[0]?.active,
     },
   });
+  if (body.url !== undefined && body.url !== before.url) {
+    announceAppAccess(c, { kind: "webhook", id, url: body.url });
+  }
 
   return c.json({ endpoint: updated[0] });
 });
