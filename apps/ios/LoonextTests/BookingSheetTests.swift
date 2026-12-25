@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class BookingSheetTests: XCTestCase {
-    func testTheCustomersReminderIsInTheBookingSheet() async throws {
+    func testTextingTheCustomerIsInTheBookingSheet() async throws {
         let days = (0 ..< 14).map { PlannerClock.shift("2026-12-21", by: $0) }
         let workingDays = Dictionary(uniqueKeysWithValues: days.map {
             ($0, PlannerDay(off: false, start: "08:00", end: "17:00", free: "08:00"))
@@ -20,7 +20,7 @@ final class BookingSheetTests: XCTestCase {
                 PlannerTask(
                     id: "t1", title: "Swap the water heater", due: nil, done: false, booked: false, minutes: nil,
                     assignee_ids: ["Sam"],
-                    reminder: PlannerReminder(customer: "Maria Alvarez", on: true, from: "2026-12-24T12:00")
+                    customer_text: CustomerText(customer: "Maria Alvarez", on: true, from: "2026-12-24T12:00")
                 ),
             ],
             bookings: [],

@@ -16,7 +16,7 @@ struct BookingSheet: View {
     /// Nil until someone sets a time, so the usual times follow the day and the person.
     @State private var typedTimes: BookingTimes?
     /// Nil until someone turns it on or off.
-    @State private var remind: Bool?
+    @State private var textsCustomer: Bool?
     @State private var search = ""
     @State private var saving = false
     @State private var failure: String?
@@ -50,7 +50,9 @@ struct BookingSheet: View {
     private var times: BookingTimes {
         typedTimes ?? week.usualTimes(task: task, assigneeId: people.first, dates: dates)
     }
-    private var reminder: PlannerReminder? { task?.reminder(for: dates, start: times.start) }
+    private var customer: CustomerText? {
+        task?.customerToText(on: dates, start: times.start, editing: start.booking)
+    }
     private var ready: Bool {
         taskId != nil && !dates.isEmpty && times.start != times.end
     }
@@ -64,7 +66,7 @@ struct BookingSheet: View {
                         if week.people.count > 1 { whoSection }
                         daysSection
                         timesSection
-                        if let reminder { reminderToggle(reminder) }
+                        if let customer { customerToggle(customer) }
                         InlineError(failure)
                         links
                     }
@@ -167,7 +169,7 @@ struct BookingSheet: View {
 
     private func choose(_ id: String) {
         taskId = id
-        remind = nil
+        textsCustomer = nil
         if start.assigneeId == nil { people = week.likelyPeople(BookingStart(taskId: id)) }
     }
 
@@ -279,13 +281,13 @@ struct BookingSheet: View {
         }
     }
 
-    // MARK: - Reminder
+    // MARK: - Texting the customer
 
-    private func reminderToggle(_ reminder: PlannerReminder) -> some View {
+    private func customerToggle(_ customer: CustomerText) -> some View {
         Toggle(
-            reminder.customer.map { text("contactsTasks.planRemind", ["name": $0]) }
-                ?? text("contactsTasks.planRemindCustomer"),
-            isOn: Binding(get: { remind ?? reminder.on }, set: { remind = $0 })
+            customer.customer.map { text("contactsTasks.planText", ["name": $0]) }
+                ?? text("contactsTasks.planTextCustomer"),
+            isOn: Binding(get: { textsCustomer ?? customer.on }, set: { textsCustomer = $0 })
         )
         .font(.golos(15))
         .foregroundStyle(BrandColor.ink)
@@ -320,7 +322,7 @@ struct BookingSheet: View {
         guard let taskId else { return }
         let choice = BookingChoice(
             taskId: taskId, assigneeIds: people, dates: dates.sorted(), times: times,
-            remind: reminder == nil ? nil : remind
+            text: customer.map { textsCustomer ?? $0.on }
         )
         saving = true
         Task {

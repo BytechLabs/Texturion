@@ -42,9 +42,10 @@ describe("the Planner week", () => {
 
   it("says when a visit has to start for its customer to get a text first", () => {
     const { tasks } = plannerWeek(plan([
-      task("faucet", { reminder: { customer: "Ana", on: true, minutes: 1440 } }), task("order parts"),
+      task("faucet", { customer_text: { customer: "Ana", on: true } }), task("order parts"),
     ]), MORNING);
-    expect(tasks.map(({ reminder }) => reminder)).toEqual([{ customer: "Ana", on: true, from: "2026-12-22T06:00" }, null]);
+    // At 6:00 AM a text waits until 8:00.
+    expect(tasks.map(({ customer_text }) => customer_text)).toEqual([{ customer: "Ana", on: true, from: "2026-12-21T09:00" }, null]);
   });
 
   it("offers the next free time after what's already booked", () => {

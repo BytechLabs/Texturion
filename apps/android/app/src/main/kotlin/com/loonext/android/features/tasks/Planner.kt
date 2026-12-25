@@ -187,8 +187,9 @@ internal fun Planner(
         // The sheet about the customer's text would cover Undo until its time ran out.
         snapshotFlow { correction }.first { it == null }
         snackbar.currentSnackbarData?.dismiss()
+        val news = listOfNotNull(message, warning?.let { "${warningText(it, locale)}." }, saved.text?.let { textNews(it, locale) })
         snackbar.showUndo(
-            if (warning == null) message else "$message ${warningText(warning, locale)}.",
+            news.joinToString(" "),
             AppStrings.translate(locale, "thread.undo"),
         ) { send(at, saved.undo) }
     }

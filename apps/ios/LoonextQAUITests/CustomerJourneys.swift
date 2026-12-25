@@ -175,7 +175,7 @@ final class CustomerJourneys: XCTestCase {
         shot("Planner booking \(suffix)")
         let earlier = try await bookingWrites()
         book.tap()
-        try waitFor(label(text("Booked Test Crew for", "Test Crew : planifié pour")))
+        try waitFor(label(text("Booked Test Crew for", "Planifié pour")))
         try waitFor(label(text("Every open task is booked.", "Toutes les tâches ouvertes sont planifiées.")))
         shot("Planner booked \(suffix)")
         try waitFor(button(text("Undo", "Annuler"))).tap()

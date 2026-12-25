@@ -1,0 +1,132 @@
+\set ON_ERROR_STOP on
+begin;
+
+create function pg_temp.save(p_company uuid, p_owner uuid, p_task uuid, p_booking uuid, p_at timestamptz,
+  p_text boolean default false, p_remove boolean default false, p_send_at timestamptz default now() + interval '10 minutes')
+returns jsonb language plpgsql as $$
+declare
+  v_saved jsonb := public.api_planner_save(p_company, p_owner, jsonb_build_array(jsonb_build_object(
+    'id', p_booking, 'task_id', p_task, 'updated_at', null, 'assignee_id', p_owner, 'starts_at', p_at,
+    'ends_at', p_at + interval '2 hours', 'remove', p_remove, 'locked', false, 'visit', false,
+    'confirm_address', false, 'reschedule', true)), '[]', '[]',
+    case when p_text then jsonb_build_array(jsonb_build_object('task_id', p_task, 'send_at', p_send_at,
+      'clock_timezone', 'America/Toronto', 'clock_source', 'company')) else '[]' end);
+begin
+  if v_saved ->> 'outcome' is distinct from 'ok' then raise exception 'Could not save the booking: %', v_saved; end if;
+  return v_saved;
+end;
+$$;
+
+create function pg_temp.waiting(p_task uuid) returns text language sql as $$
+  select string_agg(body, ' | ') from public.scheduled_messages
+   where task_id = p_task and origin = 'correction' and status = 'pending'
+$$;
+
+create function pg_temp.expect(p_what text, p_found text, p_wanted text) returns void language plpgsql as $$
+begin
+  if p_found is distinct from p_wanted then
+    raise exception '%: expected "%", found "%"', p_what, p_wanted, p_found;
+  end if;
+end;
+$$;
+
+do $$
+declare
+  owner_id uuid := gen_random_uuid();
+  company uuid := gen_random_uuid();
+  line uuid := gen_random_uuid();
+  ana uuid := gen_random_uuid();
+  marc uuid := gen_random_uuid();
+  ana_thread uuid := gen_random_uuid();
+  marc_thread uuid := gen_random_uuid();
+  hall uuid := gen_random_uuid();
+  stairs uuid := gen_random_uuid();
+  porch uuid := gen_random_uuid();
+  hall_visit uuid := gen_random_uuid();
+  stairs_visit uuid := gen_random_uuid();
+  porch_visit uuid := gen_random_uuid();
+  -- 9:00 AM in Toronto on a Monday, two to three weeks from now.
+  monday timestamptz := (date_trunc('week', now() at time zone 'America/Toronto') + interval '21 days 9 hours')
+    at time zone 'America/Toronto';
+  saved jsonb;
+  told text;
+begin
+  insert into auth.users(id, email) values (owner_id, 'visit-text-owner@example.test');
+  insert into public.companies(id, name, owner_user_id, country, requested_area_code, aup_accepted_at, timezone,
+    subscription_status, plan)
+  values (company, 'Harbour Painting', owner_id, 'CA', '416', now(), 'America/Toronto', 'active', 'starter');
+  insert into public.company_members(company_id, user_id, role) values (company, owner_id, 'owner');
+  insert into public.phone_numbers(id, company_id, provisioning_key, country, number_e164, status)
+  values (line, company, 'visit-text-line', 'CA', '+14165557191', 'active');
+  insert into public.contacts(id, company_id, phone_e164, name, locale) values
+    (ana, company, '+14165559191', 'Ana', null), (marc, company, '+15145559191', 'Marc', 'fr-CA');
+  insert into public.conversations(id, company_id, contact_id, phone_number_id, status, last_message_at) values
+    (ana_thread, company, ana, line, 'open', now()), (marc_thread, company, marc, line, 'open', now());
+  insert into public.tasks(id, company_id, conversation_id, created_by_user_id, title) values
+    (hall, company, ana_thread, owner_id, 'Paint the hall'),
+    (stairs, company, marc_thread, owner_id, 'Paint the stairs'),
+    (porch, company, ana_thread, owner_id, 'Paint the porch');
+
+  -- Nobody hears about a booking unless the form asked for it.
+  saved := pg_temp.save(company, owner_id, hall, hall_visit, monday);
+  perform pg_temp.expect('a booking without a text', pg_temp.waiting(hall), null);
+  perform pg_temp.expect('nothing to announce', saved ->> 'text', null);
+
+  saved := pg_temp.save(company, owner_id, hall, hall_visit, monday + interval '1 day', p_text => true);
+  told := 'You''re booked with Harbour Painting for ' || public.appointment_words(monday + interval '1 day', null,
+    'America/Toronto', false) || '. Reply here if you need a different time.';
+  perform pg_temp.expect('a booked visit', pg_temp.waiting(hall), told);
+  perform pg_temp.expect('who is told', saved -> 'text' ->> 'recipient', 'Ana');
+  perform pg_temp.expect('it is not a change', saved ->> 'correction', null);
+
+  -- Saving again without moving the visit doesn't bring back a text somebody stopped.
+  update public.scheduled_messages set status = 'canceled', canceled_at = now() where task_id = hall and status = 'pending';
+  perform pg_temp.save(company, owner_id, hall, gen_random_uuid(), monday + interval '2 days', p_text => true);
+  perform pg_temp.expect('a stopped text', pg_temp.waiting(hall), null);
+
+  saved := pg_temp.save(company, owner_id, stairs, stairs_visit, monday, p_text => true);
+  perform pg_temp.expect('a French customer', pg_temp.waiting(stairs),
+    'Votre rendez-vous avec Harbour Painting est le ' || public.appointment_words(monday, null, 'America/Toronto', true)
+    || '. Répondez à ce texto si ce moment ne vous convient pas.');
+
+  -- Moved before it was told, by dragging: one text, with the new time.
+  perform pg_temp.save(company, owner_id, stairs, stairs_visit, monday + interval '1 day');
+  perform pg_temp.expect('a visit moved before its text went',
+    (pg_temp.waiting(stairs) like '%' || public.appointment_words(monday + interval '1 day', null, 'America/Toronto', true) || '%')::text,
+    'true');
+
+  -- Taking it off the schedule stops the text, and Undo knows to ask for it again.
+  saved := pg_temp.save(company, owner_id, stairs, stairs_visit, monday, p_remove => true);
+  perform pg_temp.expect('a removed visit', pg_temp.waiting(stairs), null);
+  perform pg_temp.expect('the text Undo brings back', saved -> 'stopped_texts' ->> 0, stairs::text);
+
+  -- Once told, a customer hears about a change instead, and only once.
+  perform pg_temp.save(company, owner_id, stairs, stairs_visit, monday, p_text => true);
+  update public.scheduled_messages set status = 'sent' where task_id = stairs and status = 'pending';
+  saved := pg_temp.save(company, owner_id, stairs, stairs_visit, monday + interval '1 day', p_text => true);
+  perform pg_temp.expect('a visit moved after its text went', saved -> 'correction' ->> 'body',
+    'Votre rendez-vous est maintenant le '
+    || public.appointment_words(monday + interval '1 day', null, 'America/Toronto', true) || '.');
+  perform pg_temp.expect('a change is not a first text', saved ->> 'text', null);
+  saved := public.api_planner_save(company, owner_id, jsonb_build_array(jsonb_build_object(
+    'id', stairs_visit, 'task_id', stairs, 'updated_at', null, 'assignee_id', owner_id, 'starts_at', monday + interval '2 days',
+    'ends_at', monday + interval '50 hours', 'remove', false, 'locked', false, 'visit', false,
+    'confirm_address', false, 'reschedule', true)), '[]', jsonb_build_array(jsonb_build_object('task_id', stairs, 'on', false)));
+  perform pg_temp.expect('a change with the text turned off', pg_temp.waiting(stairs), null);
+  perform pg_temp.save(company, owner_id, stairs, stairs_visit, monday, p_text => true);
+  perform pg_temp.expect('a visit put back where they were told', pg_temp.waiting(stairs), null);
+
+  -- A text that would arrive after the visit started is no use.
+  perform pg_temp.save(company, owner_id, porch, porch_visit, monday, p_text => true, p_send_at => monday);
+  perform pg_temp.expect('a text too late', pg_temp.waiting(porch), null);
+
+  if (select t -> 'customer_text' ->> 'customer' from jsonb_array_elements(
+      public.api_dispatch_read(company, owner_id, monday::date, 14, null) -> 'tasks') t where t ->> 'id' = hall::text)
+    is distinct from 'Ana' then raise exception 'The booking form has no customer to text'; end if;
+  insert into public.opt_outs(company_id, phone_e164, source) values (company, '+14165559191', 'manual');
+  if (select t -> 'customer_text' from jsonb_array_elements(
+      public.api_dispatch_read(company, owner_id, monday::date, 14, null) -> 'tasks') t where t ->> 'id' = hall::text)
+    is distinct from 'null' then raise exception 'A customer who opted out can be texted'; end if;
+end $$;
+
+rollback;

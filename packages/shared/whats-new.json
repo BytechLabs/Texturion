@@ -41,11 +41,11 @@
       "href": "/tasks/planner",
       "en": {
         "title": "Customers hear about booked visits",
-        "body": "A visit you book in Planner sends your appointment reminders, from the website or your phone. If you move a visit they’ve been told about, they get a text with the change, which you can edit or stop."
+        "body": "When you book a visit, choose “Text Maria about this visit” and Loonext sends the day and time. Your reminders follow if you use them, and if the visit moves the customer gets a text you can edit or stop."
       },
       "fr": {
         "title": "Vos clients sont avisés des visites",
-        "body": "Une visite planifiée envoie vos rappels de rendez-vous, depuis le site ou votre téléphone. Si vous déplacez une visite déjà annoncée, le client reçoit un texto que vous pouvez modifier ou arrêter."
+        "body": "Une visite planifiée peut être annoncée au client par texto, avec la date et l’heure. Vos rappels suivent si vous en utilisez, et si elle change, il reçoit un texto que vous pouvez modifier ou arrêter."
       }
     },
     {

@@ -74,13 +74,13 @@ internal fun BookingSheet(
         mutableStateOf(listOf(editing?.date ?: start.date ?: week.nextWorkingDay(people.firstOrNull(), from)))
     }
     var typedTimes by remember { mutableStateOf(editing?.let { it.start to it.end }) }
-    var remind by remember { mutableStateOf<Boolean?>(null) }
+    var text by remember { mutableStateOf<Boolean?>(null) }
 
     val task = week.task(taskId)
     val (begins, ends) = typedTimes
         ?: week.usualTimes(task, people.firstOrNull(), dates)
     val everyBooking = week.bookings.filter { it.task_id == taskId }
-    val reminder = task?.reminderFor(dates, begins)
+    val customer = task?.customerToText(dates, begins, editing)
     val ready = taskId.isNotEmpty() && dates.isNotEmpty() && begins != ends
 
     PlannerSheet(if (start.taskId == null) t("contactsTasks.planBookTask") else task?.title.orEmpty(), onDismiss) {
@@ -90,7 +90,7 @@ internal fun BookingSheet(
                 selected = taskId,
                 onSelect = {
                     taskId = it
-                    remind = null
+                    text = null
                     if (start.assigneeId == null) people = week.likelyPeople(BookingStart(taskId = it))
                 },
                 placeholder = taskId.ifEmpty { t("contactsTasks.planTaskPlaceholder") },
@@ -128,19 +128,19 @@ internal fun BookingSheet(
             }
             BookingTime(t("contactsTasks.planTo"), ends, Modifier.weight(1f)) { typedTimes = begins to it }
         }
-        if (reminder != null) {
+        if (customer != null) {
             SwitchRow(
-                label = reminder.customer?.let { t("contactsTasks.planRemind", "name" to it) }
-                    ?: t("contactsTasks.planRemindCustomer"),
-                checked = remind ?: reminder.on,
-                onChange = { remind = it },
+                label = customer.customer?.let { t("contactsTasks.planText", "name" to it) }
+                    ?: t("contactsTasks.planTextCustomer"),
+                checked = text ?: customer.on,
+                onChange = { text = it },
             )
         }
         Column {
             InlineError(error)
             Button(
                 onClick = {
-                    onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, remind.takeIf { reminder != null }))
+                    onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }))
                 },
                 enabled = ready && !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

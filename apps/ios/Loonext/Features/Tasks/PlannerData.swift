@@ -60,8 +60,8 @@ struct PlannerPerson: Decodable, Identifiable, Sendable {
     }
 }
 
-/// Texting the customer before a visit. The visit has to start after `from` for one to go out.
-struct PlannerReminder: Decodable, Equatable, Sendable {
+/// Texting the customer about a visit. It has to start after `from` for them to hear about it in time.
+struct CustomerText: Decodable, Equatable, Sendable {
     let customer: String?
     let on: Bool
     let from: String
@@ -75,13 +75,14 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     var booked: Bool
     let minutes: Int?
     let assignee_ids: [String]
-    /// Nil when there is no customer to text, or the workspace sends no reminders.
-    var reminder: PlannerReminder? = nil
+    /// Nil when there is no customer to text.
+    var customer_text: CustomerText? = nil
 
-    /// The customer's reminder, while there is still time to send one before the first of `dates`.
-    func reminder(for dates: [String], start: String) -> PlannerReminder? {
-        guard let reminder, let first = dates.min(), "\(first)T\(start)" > reminder.from else { return nil }
-        return reminder
+    /// The customer the sheet can offer to text: only for a visit that is new or moves, with time left to tell them.
+    func customerToText(on dates: [String], start: String, editing: PlannerBooking? = nil) -> CustomerText? {
+        guard let customer_text, let first = dates.min(), "\(first)T\(start)" > customer_text.from else { return nil }
+        if let editing, editing.date == first, editing.start == start { return nil }
+        return customer_text
     }
 }
 
@@ -119,6 +120,8 @@ struct BookingChange: Codable, Equatable, Sendable {
     /// Only in what the server returns for Undo: who was on each task before.
     var assignees: [TaskCrew]? = nil
     var reminders: [ReminderChoice]? = nil
+    /// Tasks whose customer is told about the visit.
+    var texts: [String]? = nil
 }
 
 struct BookingsRequest: Encodable, Sendable {
@@ -129,6 +132,7 @@ struct BookingsRequest: Encodable, Sendable {
     let remove: [String]
     let assignees: [TaskCrew]?
     let reminders: [ReminderChoice]?
+    let texts: [String]?
 
     init(day: String, task: String?, change: BookingChange) {
         self.day = day
@@ -137,6 +141,28 @@ struct BookingsRequest: Encodable, Sendable {
         remove = change.remove
         assignees = change.assignees
         reminders = change.reminders
+        texts = change.texts
+    }
+}
+
+/// The customer who will be told they are booked, and when.
+struct VisitText: Decodable, Equatable, Sendable {
+    let recipient: String?
+    let send_at: String
+
+    func news(locale: String?, now: Date = Date(), timeZone: TimeZone = .current) -> String? {
+        guard let at = parseWireTimestamp(send_at) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let today = calendar.isDate(at, inSameDayAs: now)
+        return AppStrings.translate(
+            locale,
+            today ? "contactsTasks.planTextToday" : "contactsTasks.planTextTomorrow",
+            [
+                "name": recipient ?? AppStrings.translate(locale, "contactsTasks.planTheCustomer"),
+                "time": TimestampFormat.clock(at, locale: locale, timeZone: timeZone),
+            ]
+        )
     }
 }
 
@@ -145,6 +171,7 @@ struct SavedBookings: Decodable, Sendable {
     let undo: BookingChange
     /// The text a customer will get because their visit changed.
     let correction: BookingCorrectionNotice?
+    let text: VisitText?
 }
 
 struct BookingTimes: Equatable, Sendable {
@@ -160,8 +187,8 @@ struct BookingChoice: Sendable {
     let assigneeIds: [String]
     let dates: [String]
     let times: BookingTimes
-    /// Whether the customer gets a text before the visit. Nil leaves it as it is.
-    var remind: Bool? = nil
+    /// Whether the customer is told about the visit and reminded of it. Nil when that wasn't offered.
+    var text: Bool? = nil
 }
 
 /// What the booking sheet opens on.
@@ -318,7 +345,10 @@ extension PlannerWeek {
             }
         }
         if let spareId { change.remove = [spareId] }
-        if let remind = choice.remind { change.reminders = [ReminderChoice(task_id: choice.taskId, on: remind)] }
+        if let on = choice.text {
+            change.reminders = [ReminderChoice(task_id: choice.taskId, on: on)]
+            change.texts = on ? [choice.taskId] : []
+        }
         return change
     }
 

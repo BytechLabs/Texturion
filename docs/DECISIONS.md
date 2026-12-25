@@ -11227,3 +11227,14 @@ The first screen everybody opens said "Open task" under most of a crew's work. I
 - **The customer and the street address follow**, unless the task belongs to a number the reader can't see.
 - **Nothing planned says nothing.** "Open task" told nobody anything.
 - **My tasks can be ticked off there on every client, with Undo.** An unassigned task has no circle, because the thing to do with it is give it to somebody.
+
+## D210 - a customer is told when a visit is booked (amends D183)
+
+Booking a visit told the crew and nobody else. The customer heard about it in the reminder the day before, and in a workspace that never turned reminders on they heard nothing at all, so somebody on the crew typed the date into a text by hand or the customer called to ask. The booking form offered "Text Maria before the visit", and only where reminders were on.
+
+- **One choice covers everything the customer gets about a visit: "Text Maria about this visit".** On, they are told the day and time once it is booked and get the reminders the workspace sends. Off, they get neither. It starts as the task's reminders were: on for a task made from the customer's text or call, off for one made by hand.
+- **The text waits 10 minutes.** A mistake can be undone before anybody hears of it, and it can be edited or stopped in the conversation like any scheduled text. It never goes at night by the customer's clock.
+- **There is nothing to confirm.** The message that says "Booked" also says who gets a text and when, beside Undo.
+- **A customer is told once.** If the visit moves before the text has gone, the one text carries the new time. After that a move sends the text about a change (D170). Taking the visit off the schedule stops a text that is still waiting.
+- **Only the form sends it.** Dragging a visit in Planner, and apps from before this, book without telling anybody.
+- **No setting was added.** The words are ours, in the customer's language, and name the business.
