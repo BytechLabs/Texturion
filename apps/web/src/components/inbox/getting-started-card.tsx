@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 import { hasPaid } from "@/app/onboarding/steps";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
 import { useConversations } from "@/lib/api/conversations";
@@ -28,8 +29,9 @@ import { cn } from "@/lib/utils";
  * - first reply  → outbound segments metered on GET /v1/usage
  * - teammate     → more than one active member on GET /v1/members
  *
- * Renders null while loading/on error (ambient card, never blocks the
- * inbox), when dismissed (localStorage, per company), or once complete.
+ * Holds its room while loading, so the rows under it stay put. Renders null on
+ * error (ambient card, never blocks the inbox), when dismissed, or once
+ * complete. Both of those are remembered in this browser, per company.
  *
  * ---------------------------------------------------------------------------
  * #405: TWO CARDS, BECAUSE TWO AUDIENCES ARRIVE DIFFERENTLY.
@@ -100,8 +102,14 @@ function MemberStartedCard() {
   const companyId = useCompanyId();
   const [dismissed, setDismissed] = useLocalStorageFlag(MEMBER_DISMISS_KEY_PREFIX + companyId, null);
   const firsts = useMemberFirsts(dismissed === false);
+  const isComplete =
+    firsts.data !== undefined && firsts.data.replied && firsts.data.noted && firsts.data.marked_done;
+  useEffect(() => {
+    if (isComplete) writeStorageFlag(MEMBER_DISMISS_KEY_PREFIX + companyId);
+  }, [isComplete, companyId]);
 
-  if (dismissed !== false || !firsts.data) return null;
+  if (dismissed !== false || isComplete) return null;
+  if (!firsts.data) return firsts.isLoading ? <ChecklistSkeleton /> : null;
 
   const items: StepItem[] = [
     {
@@ -128,8 +136,6 @@ function MemberStartedCard() {
         : t("inbox.startedMemberDoneHint"),
     },
   ];
-
-  if (items.every((item) => item.done)) return null;
 
   function dismiss() {
     setDismissed(true);
@@ -216,13 +222,24 @@ function OwnerChecklist({
     if (replyDone && !replied) onReplied();
   }, [replyDone, replied, onReplied]);
 
+  const numberDone = company.data?.numbers.some((n) => n.status === "active") === true;
+  const inboundDone = conversations.data?.pages.some((page) => page.data.length > 0) === true;
+  const teammateDone =
+    (members.data?.data.filter((m) => m.deactivated_at === null).length ?? 0) > 1;
+  const isComplete = numberDone && inboundDone && replyDone && teammateDone;
+  useEffect(() => {
+    if (isComplete) onDismiss();
+  }, [isComplete, onDismiss]);
+
+  if (isComplete) return null;
   if (
     !company.data ||
     !conversations.data ||
     (!replied && !usage.data) ||
     !members.data
   ) {
-    return null;
+    const isLoading = [company, conversations, usage, members].some((query) => query.isLoading);
+    return isLoading ? <ChecklistSkeleton /> : null;
   }
 
   // G7 step 7 is the POST-payment first inbox visit. Pre-checkout (or after
@@ -231,17 +248,11 @@ function OwnerChecklist({
   // and the activation empty state carries the way back there.
   if (!hasPaid(company.data.subscription_status)) return null;
 
-  const numberDone = company.data.numbers.some((n) => n.status === "active");
   // Don't promise "under a minute" once a purchase has actually stalled — the
   // honest delayed line matches the app-wide status banner for the same state.
   const numberStalled =
     !numberDone &&
     company.data.numbers.some((n) => n.status === "provision_failed");
-  const inboundDone = conversations.data.pages.some(
-    (page) => page.data.length > 0,
-  );
-  const teammateDone =
-    members.data.data.filter((m) => m.deactivated_at === null).length > 1;
 
   const items: StepItem[] = [
     {
@@ -287,14 +298,28 @@ function OwnerChecklist({
     },
   ];
 
-  if (items.every((item) => item.done)) return null;
-
   return (
     <ChecklistCard
       title={t("inbox.startedOwnerTitle")}
       items={items}
       onDismiss={onDismiss}
     />
+  );
+}
+
+/** Takes the room of a `ChecklistCard` with one step and its hint. */
+function ChecklistSkeleton() {
+  return (
+    <div aria-hidden className="rounded-lg border border-border bg-card p-3">
+      <div className="flex h-8 items-center">
+        <Skeleton className="h-4 w-40" />
+      </div>
+      <Skeleton className="mt-2 h-1 w-full rounded-full" />
+      <div className="mt-3 h-[55px] space-y-2 pl-6.5">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-3 w-full" />
+      </div>
+    </div>
   );
 }
 

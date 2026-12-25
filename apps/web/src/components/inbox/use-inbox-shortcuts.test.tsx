@@ -81,7 +81,6 @@ describe("inbox shortcuts", () => {
     expect(runBulkOn).toHaveBeenCalledWith(
       ["c-2"],
       { action: "set_status", target_status: "closed" },
-      expect.any(String),
     );
   });
 

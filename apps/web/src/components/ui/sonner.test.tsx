@@ -106,3 +106,17 @@ it("resumes the other notices when the focused Undo disappears", async () => {
   await act(() => vi.advanceTimersByTimeAsync(UNDO_DURATION_MS));
   expect(onCommit).toHaveBeenCalledOnce();
 });
+
+it("stays above the tab bar at every width that shows it", async () => {
+  vi.useFakeTimers();
+  render(<Toaster />);
+  await act(async () => {
+    toast("Saved");
+    await vi.advanceTimersByTimeAsync(50);
+  });
+  const list = screen.getByText("Saved").closest("ol");
+
+  expect(list?.style.getPropertyValue("--offset-bottom")).toBe("var(--toast-bottom)");
+  expect(list?.style.getPropertyValue("--mobile-offset-bottom")).toBe("var(--toast-bottom)");
+  expect(list?.className).toContain("lg:[--toast-bottom:24px]");
+});
