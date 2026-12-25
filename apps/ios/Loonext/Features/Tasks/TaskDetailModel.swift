@@ -316,7 +316,7 @@ final class TaskDetailModel {
         let isDone = !task.done
         if isDone { Haptics.confirm() } else { Haptics.tap() }
         showAndSave({ $0.done = isDone }, { [self] in
-            try await mutations.setTaskDone(
+            try await graph.outbox.setTaskDone(
                 companyId: companyId, taskId: taskId, messageId: task.message_id, done: isDone
             )
         })

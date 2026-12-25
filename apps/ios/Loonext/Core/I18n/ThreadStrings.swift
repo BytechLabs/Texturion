@@ -149,6 +149,17 @@ enum ThreadStrings {
             "thread.outboxQueued": "Queued",
             "thread.outboxNotSent": "Not sent",
             "thread.outboxNoticeBody": "Open the conversation to review your message.",
+            // D224: notes and ticks made with no signal.
+            "thread.noteWaiting": "Waiting for a signal. If you close Loonext, open it again to save this.",
+            "thread.noteCannotKeep": "Couldn’t keep this note on your phone. Try again.",
+            "thread.deleteNoteTitle": "Delete this note?",
+            "thread.deleteNoteBody": "What isn’t saved yet is only on this phone.",
+            "thread.outboxNoteNotSaved": "Your note didn’t save",
+            "thread.outboxNoteNoticeBody": "Open it to see why.",
+            "thread.outboxTickNotSaved": "A task you changed didn’t save",
+            "thread.outboxTickNoticeBody": "Open it to see where it stands.",
+            "thread.oneAttachment": "1 attachment",
+            "thread.manyAttachments": "{count} attachments",
             "thread.sending": "Sending…",
             "thread.sent": "Sent",
             "thread.delivered": "Delivered",
@@ -660,9 +671,6 @@ enum ThreadStrings {
             "thread.outboxMediaLost":
                 "The photo for this message is no longer on this device. Send the "
                 + "text on its own, or delete it.",
-            "thread.noteFilesAllFailed": "The note saved, but its files didn't upload.",
-            "thread.noteFilesSomeFailed":
-                "The note saved, but {failed} of {total} files didn't upload.",
             // D64: an answered call can become a task.
             "thread.tasksFromSource": "Tasks from this source",
             "thread.callTaskSourceUnavailable": "Only an answered call or a saved voicemail can become a task.",
@@ -961,6 +969,17 @@ enum ThreadStrings {
             "thread.outboxQueued": "En attente",
             "thread.outboxNotSent": "Non envoyé",
             "thread.outboxNoticeBody": "Ouvrez la conversation pour vérifier votre message.",
+            "thread.noteWaiting":
+                "En attente de réseau. Si vous fermez Loonext, rouvrez-le pour enregistrer ceci.",
+            "thread.noteCannotKeep": "Impossible de garder cette note sur votre téléphone. Réessayez.",
+            "thread.deleteNoteTitle": "Supprimer cette note ?",
+            "thread.deleteNoteBody": "Ce qui n’est pas encore enregistré se trouve seulement sur ce téléphone.",
+            "thread.outboxNoteNotSaved": "Votre note n’est pas enregistrée",
+            "thread.outboxNoteNoticeBody": "Ouvrez-la pour voir pourquoi.",
+            "thread.outboxTickNotSaved": "Une tâche modifiée n’est pas enregistrée",
+            "thread.outboxTickNoticeBody": "Ouvrez-la pour voir où elle en est.",
+            "thread.oneAttachment": "1 pièce jointe",
+            "thread.manyAttachments": "{count} pièces jointes",
             "thread.sending": "Envoi…",
             "thread.sent": "Envoyé",
             "thread.delivered": "Livré",
@@ -1511,12 +1530,6 @@ enum ThreadStrings {
             "thread.outboxMediaLost":
                 "La photo de ce message n'est plus sur cet appareil. Envoyez le "
                 + "texte seul, ou supprimez-le.",
-            "thread.noteFilesAllFailed":
-                "La note est enregistrée, mais ses fichiers n'ont pas été "
-                + "téléversés.",
-            "thread.noteFilesSomeFailed":
-                "La note est enregistrée, mais {failed} fichiers sur {total} n'ont "
-                + "pas été téléversés.",
             "thread.tasksFromSource": "Tâches liées à cette source",
             "thread.callTaskSourceUnavailable": "Seuls un appel auquel on a répondu ou un message vocal enregistré peuvent devenir une tâche.",
             "thread.makeTaskFromCall": "Créer une tâche à partir de cet appel",

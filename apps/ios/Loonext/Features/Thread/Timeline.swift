@@ -88,6 +88,8 @@ struct PendingSend: Identifiable, Equatable, Sendable {
     /// automatically — an answer is not an outage — so the row waits for the
     /// person and says why.
     var blockedReason: String? = nil
+    /// D224: set for a private note, which the customer never sees.
+    var note: WaitingNote? = nil
 
     var id: String { localId }
 }

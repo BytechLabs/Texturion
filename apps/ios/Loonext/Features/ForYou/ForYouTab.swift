@@ -376,7 +376,7 @@ struct ForYouTab: View {
         }
         Task {
             do {
-                try await graph.tasksApi.setTaskDone(
+                try await graph.outbox.setTaskDone(
                     companyId: companyId, taskId: task.task_id, messageId: task.message_id, done: done
                 )
                 if done {

@@ -278,6 +278,7 @@ object ShellStrings : AppStrings.Section {
         "shell.meteredLoad" to "Load",
         "shell.wifiOnlyLabel" to "Full-size photos on Wi-Fi only",
         "shell.offline" to "You’re offline.",
+        "shell.offlineKept" to "You’re offline. What you did is saved and sends by itself.",
         "shell.serverUnreachable" to "Can’t reach Loonext right now. Trying again.",
         "shell.wifiOnlyDescription" to
             "Everything else still loads. On mobile data, tap a photo to see it full size.",
@@ -556,6 +557,7 @@ object ShellStrings : AppStrings.Section {
         "shell.meteredLoad" to "Charger",
         "shell.wifiOnlyLabel" to "Photos en pleine résolution sur Wi-Fi seulement",
         "shell.offline" to "Vous êtes hors ligne.",
+        "shell.offlineKept" to "Vous êtes hors ligne. Ce que vous avez fait est gardé et partira tout seul.",
         "shell.serverUnreachable" to "Impossible de joindre Loonext pour l’instant. Nouvel essai en cours.",
         "shell.wifiOnlyDescription" to
             "Tout le reste se charge. Sur les données mobiles, touchez une photo pour la " +

@@ -282,34 +282,25 @@ class TaskMutations(private val api: ApiClient) {
         )
 
     /**
-     * THE one completion path (D14/T2): flip done on the SOURCE MESSAGE.
-     * Idempotent server-side; derived task done updates ride message.status.
+     * D64: the done write for ANY task, branched on its source (D14/T2). A message task
+     * writes its source message; a task promoted from a call has no message and owns its
+     * done state, so it is written on the task itself. The API answers 422 if a message
+     * task is patched there. Screens call OutboxCoordinator.setTaskDone, which keeps the
+     * tick when there is no signal.
      */
-    suspend fun setDone(companyId: String, messageId: String, done: Boolean): Message =
-        api.patch(
-            "/v1/messages/$messageId",
-            buildJsonObject { put("done", done) },
-            companyId = companyId,
-        )
-
-    /**
-     * D64: the done write for ANY task, branched on its source. A message task
-     * writes its source message (above); a task promoted from a call has no
-     * message and owns its done state, so it is written on the task itself.
-     * The API answers 422 if a message task is patched here.
-     */
-    suspend fun setTaskDone(companyId: String, taskId: String, messageId: String?, done: Boolean) {
-        if (messageId != null) setDone(companyId, messageId, done)
-        else setCallTaskDone(companyId, taskId, done)
-    }
-
-    /** D64: the done write for a task with no message (see [setTaskDone]). */
-    suspend fun setCallTaskDone(companyId: String, taskId: String, done: Boolean) {
-        // The answer is the raw task row; nothing here reads it, so it is not decoded as one.
+    suspend fun setTaskDone(
+        companyId: String,
+        taskId: String?,
+        messageId: String?,
+        done: Boolean,
+        expectedUserId: String? = null,
+    ) {
+        // The answer is a raw row; nothing here reads it, so it is not decoded as one.
         api.patch<JsonObject, JsonObject>(
-            "/v1/tasks/$taskId",
+            if (messageId != null) "/v1/messages/$messageId" else "/v1/tasks/${requireNotNull(taskId)}",
             buildJsonObject { put("done", done) },
             companyId = companyId,
+            expectedUserId = expectedUserId,
         )
     }
 
@@ -344,21 +335,6 @@ class TaskMutations(private val api: ApiClient) {
         }
     }
 
-    /** Task discussion: an internal note linked to a live task (D-D). */
-    suspend fun postNote(
-        companyId: String,
-        conversationId: String,
-        body: String,
-        taskId: String,
-    ): Message = api.post(
-        "/v1/conversations/$conversationId/notes",
-        buildJsonObject {
-            put("body", body)
-            put("task_id", taskId)
-        },
-        companyId = companyId,
-    )
-
     /** One page of a task's history and comments, newest page first (#689). */
     suspend fun activity(
         companyId: String,
@@ -370,12 +346,20 @@ class TaskMutations(private val api: ApiClient) {
         companyId = companyId,
     )
 
-    suspend fun addComment(companyId: String, taskId: String, body: String): TaskFeedItem =
-        api.post(
-            "/v1/tasks/$taskId/comments",
-            buildJsonObject { put("body", body) },
-            companyId = companyId,
-        )
+    /** [commentId] is the comment's own id, so sending it twice saves it once (D224). */
+    suspend fun addComment(
+        companyId: String,
+        taskId: String,
+        body: String,
+        commentId: String,
+        expectedUserId: String?,
+    ): TaskFeedItem = api.post(
+        "/v1/tasks/$taskId/comments",
+        buildJsonObject { put("body", body) },
+        companyId = companyId,
+        idempotencyKey = commentId,
+        expectedUserId = expectedUserId,
+    )
 
     suspend fun editComment(
         companyId: String,

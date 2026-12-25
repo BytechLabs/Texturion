@@ -19,6 +19,7 @@
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { sha256Hex } from "../attachments/preview";
 import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from '../test/routes-harness';
 import type { SupabaseStub } from '../test/routes-harness';
 import { isZeroed, jpegWithGps } from "../test/exif-fixtures";
@@ -1780,6 +1781,37 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
       sb.find("POST", /^\/storage\/v1\/object\/attachments\//),
     ).toHaveLength(0);
     expect(sb.find("POST", "/rest/v1/attachments")).toHaveLength(0);
+  });
+
+  it("answers with the first copy when a phone uploads the same photo again, even on a full note (D224)", async () => {
+    const saved = {
+      id: ATTACHMENT_ID,
+      owner_type: "note",
+      owner_id: NOTE_ID,
+      conversation_id: CONV_ID,
+      file_name: "photo.png",
+      content_type: "image/png",
+      size_bytes: pngBytes().byteLength,
+      created_at: "2026-07-02T10:00:00+00:00",
+    };
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/messages", () => [{ conversation_id: CONV_ID, direction: "note" }]);
+    const contentHash = await sha256Hex(pngBytes());
+    sb.on("GET", "/rest/v1/attachments", () => [
+      ...Array.from({ length: 9 }, (_, i) => ({ id: `id-${i}`, content_sha256: null })),
+      { ...saved, preview_path: "somewhere/private.jpg", content_sha256: contentHash },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/attachments", {
+      method: "POST",
+      companyId: COMPANY_ID,
+      rawBody: uploadForm("note", NOTE_ID, { name: "photo.png", type: "image/png", bytes: pngBytes() }),
+    });
+
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toEqual({ ...saved, has_preview: true });
+    expect(sb.find("POST", "/rest/v1/rpc/claim_attachment_storage")).toHaveLength(0);
   });
 
   it("422s at the soft per-owner cap of 10", async () => {

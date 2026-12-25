@@ -408,7 +408,6 @@ fun ForYouTab(
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
     val snackbar = remember { SnackbarHostState() }
-    val taskMutations = remember { TaskMutations(graph.api) }
 
     // #540: the whole set goes up, matching the route — the body describes the
     // screen they want rather than a delta against a state two devices may
@@ -454,7 +453,7 @@ fun ForYouTab(
         coroutines.launch {
             // Saved even when they leave this screen straight away.
             val failure = withContext(NonCancellable) {
-                runCatching { taskMutations.setTaskDone(companyId, task.task_id, task.message_id, done) }.exceptionOrNull()
+                runCatching { graph.outbox.setTaskDone(companyId, task.task_id, task.message_id, done) }.exceptionOrNull()
             }
             if (failure != null) before?.let { graph.storeCache.put(queueKey, it) }
             refreshKey++

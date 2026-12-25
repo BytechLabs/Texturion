@@ -184,7 +184,6 @@ import com.loonext.android.features.compose.stageIncomingShare
 import com.loonext.android.features.compose.DraftSuggestionsCache
 import com.loonext.android.features.compose.Nanp
 import com.loonext.android.features.compose.MAX_NOTE_FILES
-import com.loonext.android.features.compose.NoteFileUploader
 import com.loonext.android.features.compose.ThreadComposer
 import com.loonext.android.features.compose.WrapUpTranscriber
 import com.loonext.android.features.compose.rememberAttachmentPicker
@@ -287,14 +286,10 @@ fun ThreadScreen(
             is ReferenceTarget.Conversation -> onOpenConversation?.invoke(target.id)
         }
     }
-    val uploader = remember(graph, readerLocale) {
-        NoteFileUploader(graph.api, BuildConfig.API_URL, readerLocale)
-    }
     val controller = remember(companyId, conversationId) {
         ThreadController(
             repo = repo,
             meRepo = graph.meRepo,
-            uploader = uploader,
             appContext = context.applicationContext,
             cache = graph.storeCache,
             companyId = companyId,
@@ -1055,6 +1050,7 @@ private fun ThreadLoaded(
                                     controller.retryQueued(item.pending.localId)
                                 },
                                 onDelete = { confirmDiscardQueued = item.pending },
+                                onDeleteNote = { controller.discardQueued(item.pending.localId) },
                             )
 
                             is TimelineItem.EventItem -> {

@@ -282,12 +282,6 @@ enum ContactsTasksStrings {
             "contactsTasks.commentActions": "Comment actions",
             "contactsTasks.removeNamed": "Remove {name}",
             "contactsTasks.noteFileTooBig": "Files must be 25 MB or less.",
-            "contactsTasks.noteUploadFailedOne":
-                "Your note is posted, but a file didn't upload. "
-                + "Send it again.",
-            "contactsTasks.noteUploadFailedMany":
-                "Your note is posted, but {count} files didn't upload. "
-                + "Send them again.",
 
             // The visit a strip of photos arrived on (#294)
             "contactsTasks.photosFromCustomer": "From the customer",
@@ -1116,12 +1110,6 @@ enum ContactsTasksStrings {
             "contactsTasks.commentActions": "Actions du commentaire",
             "contactsTasks.removeNamed": "Retirer {name}",
             "contactsTasks.noteFileTooBig": "Les fichiers doivent faire 25 Mo ou moins.",
-            "contactsTasks.noteUploadFailedOne":
-                "Votre note est publiée, mais un fichier n'a pas été téléversé. "
-                + "Envoyez-le de nouveau.",
-            "contactsTasks.noteUploadFailedMany":
-                "Votre note est publiée, mais {count} fichiers n'ont pas été téléversés. "
-                + "Envoyez-les de nouveau.",
 
             // La visite dont provient une bande de photos (#294)
             "contactsTasks.photosFromCustomer": "Du client",

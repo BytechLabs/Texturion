@@ -323,13 +323,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.commentSave" to "Save",
         "contactsTasks.commentActions" to "Comment actions",
         "contactsTasks.noteFileTooBig" to "Files must be 25 MB or less.",
-        "contactsTasks.noteUploading" to "Uploading file {file} of {total}…",
-        "contactsTasks.noteUploadFailedOne" to
-            "Your note is posted, but a file didn't upload. " +
-            "Send it again.",
-        "contactsTasks.noteUploadFailedMany" to
-            "Your note is posted, but {count} files didn't upload. " +
-            "Send them again.",
         "contactsTasks.removeNamed" to "Remove {name}",
 
         // The task's job address
@@ -1196,13 +1189,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.commentSave" to "Enregistrer",
         "contactsTasks.commentActions" to "Actions du commentaire",
         "contactsTasks.noteFileTooBig" to "Les fichiers doivent faire 25 Mo ou moins.",
-        "contactsTasks.noteUploading" to "Téléversement du fichier {file} sur {total}…",
-        "contactsTasks.noteUploadFailedOne" to
-            "Votre note est publiée, mais un fichier n'a pas été téléversé. " +
-            "Envoyez-le de nouveau.",
-        "contactsTasks.noteUploadFailedMany" to
-            "Votre note est publiée, mais {count} fichiers n'ont pas été téléversés. " +
-            "Envoyez-les de nouveau.",
         "contactsTasks.removeNamed" to "Retirer {name}",
 
         // L'adresse du travail

@@ -48,11 +48,6 @@ struct ThreadView: View {
                 let created = ThreadController(
                     repo: repo,
                     meApi: graph.meApi,
-                    uploader: NoteFileUploader(
-                        sessionStore: graph.sessionStore,
-                        meApi: graph.meApi,
-                        locale: appLocale
-                    ),
                     contacts: ContactMutations(
                         api: graph.api,
                         multipart: MultipartClient(api: graph.api, sessionStore: graph.sessionStore)
@@ -60,6 +55,15 @@ struct ThreadView: View {
                     companyId: companyId,
                     conversationId: conversationId,
                     meUserId: me.user_id,
+                    tickTask: { taskId, messageId, done in
+                        try await graph.outbox.setTaskDone(
+                            companyId: companyId,
+                            taskId: taskId,
+                            messageId: messageId,
+                            done: done,
+                            conversationId: conversationId
+                        )
+                    },
                     outbox: graph.outbox.store,
                     requestOutboxFlush: graph.outbox.requestFlush
                 )
@@ -1175,7 +1179,8 @@ private struct ThreadBody: View {
             PendingBubble(
                 pending: pending,
                 onSendNow: { controller.retryQueued(pending.localId) },
-                onDelete: { confirmDiscardQueued = pending }
+                onDelete: { confirmDiscardQueued = pending },
+                onDeleteNote: { controller.discardQueued(pending.localId) }
             )
         case .event(let event):
             // #465: an event that names a task or a message goes there. A done

@@ -98,7 +98,7 @@ import {
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
-import { ApiError, errorResponse } from "../http/errors";
+import { ApiError, errorResponse, usedKeyResponse } from "../http/errors";
 import { buildPage, encodeCursor } from '../http/pagination';
 import type { Cursor } from '../http/pagination';
 import { captureUnusableModelOutput, envelopeShape } from '../ai/output';
@@ -118,7 +118,9 @@ import {
   escapeLike,
   executionCtxOf,
   expectOk,
+  isUniqueViolation,
   keysetFilter,
+  optionalIdempotencyKey,
   parseCursor,
   parseJsonBody,
   parseLimit,
@@ -1278,12 +1280,41 @@ conversationsRoutes.get(
   },
 );
 
+type NoteRow = Record<string, unknown> & { id: string; created_at: string };
+
+const NOTE_COLUMNS =
+  "id,conversation_id,direction,body,status,segments,encoding,sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id,done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id,work_phase,created_at";
+
+/** The note this person already saved here under this key, if there is one. */
+async function savedNote(
+  db: ReturnType<typeof getDb>,
+  companyId: string,
+  conversationId: string,
+  userId: string,
+  idempotencyKey: string,
+): Promise<NoteRow | undefined> {
+  const rows = unwrap<unknown>(
+    await db
+      .from("messages")
+      .select(NOTE_COLUMNS)
+      .eq("company_id", companyId)
+      .eq("idempotency_key", idempotencyKey)
+      .eq("conversation_id", conversationId)
+      .eq("direction", "note")
+      .eq("sent_by_user_id", userId)
+      .limit(1),
+    "saved note lookup",
+  ) as NoteRow[];
+  return rows[0];
+}
+
 conversationsRoutes.post(
   "/conversations/:id/notes",
   requireCapability("conversations.note"),
   async (c) => {
     const id = pathUuid(c, "id");
     const body = await parseJsonBody(c, noteSchema);
+    const idempotencyKey = optionalIdempotencyKey(c);
     const companyId = c.get("companyId");
     const db = getDb(getEnv(c.env));
 
@@ -1352,28 +1383,30 @@ conversationsRoutes.post(
     // and paginates with the rest of the conversation for free, and the
     // messages broadcast trigger pushes it live (§8). A task_id (validated
     // above) links it to a task for the drawer's activity timeline (D-D).
-    const inserted = unwrap<(Record<string, unknown> & { created_at: string })[]>(
-      await db
-        .from("messages")
-        .insert({
-          company_id: companyId,
-          conversation_id: id,
-          direction: "note",
-          body: body.body,
-          status: null,
-          sent_by_user_id: c.get("userId"),
-          task_id: body.task_id ?? null,
-          work_phase: body.work_phase ?? null,
-        })
-        .select(
-          "id,conversation_id,direction,body,status,segments,encoding," +
-            "sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id," +
-            "done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id,work_phase," +
-            "created_at",
-        ),
-      "note insert",
-    );
-    const [note] = inserted;
+    const { data: inserted, error: insertError } = await db
+      .from("messages")
+      .insert({
+        company_id: companyId,
+        conversation_id: id,
+        direction: "note",
+        body: body.body,
+        status: null,
+        sent_by_user_id: c.get("userId"),
+        task_id: body.task_id ?? null,
+        work_phase: body.work_phase ?? null,
+        idempotency_key: idempotencyKey,
+      })
+      .select(NOTE_COLUMNS);
+    // D224: a phone that lost our answer sends the note again. The first one stands.
+    if (idempotencyKey !== null && isUniqueViolation(insertError)) {
+      const saved = await savedNote(db, companyId, id, c.get("userId"), idempotencyKey);
+      if (!saved) {
+        return usedKeyResponse(c);
+      }
+      return c.json({ ...saved, attachments: [], task: taskLink }, 200);
+    }
+    if (insertError) throw new Error(`note insert failed: ${insertError.message}`);
+    const [note] = inserted as unknown as NoteRow[];
     if (!note) throw new Error("note insert returned no row");
 
     // Mentions are a child table of the note, written after it because the
@@ -1386,7 +1419,7 @@ conversationsRoutes.post(
       expectOk(
         await db.from("message_mentions").insert(
           mentionIds.map((userId) => ({
-            message_id: note.id as string,
+            message_id: note.id,
             user_id: userId,
             company_id: companyId,
             conversation_id: id,
@@ -1410,7 +1443,7 @@ conversationsRoutes.post(
             actorUserId: c.get("userId"),
             payload: { user_id: mentioned },
             sourceType: "message",
-            sourceId: note.id as string,
+            sourceId: note.id,
             conversationId: id,
             phoneNumberId: (conversation.phone_number_id as string | null) ?? null,
           });
@@ -1422,7 +1455,7 @@ conversationsRoutes.post(
     if (mayHoldReference(body.body)) {
       await syncReferences(c, db, {
         sourceKind: "note",
-        sourceId: note.id as string,
+        sourceId: note.id,
         text: body.body,
       });
     }
@@ -1447,7 +1480,7 @@ conversationsRoutes.post(
       const notify = notifyNoteMention(env, {
         companyId,
         conversationId: id,
-        messageId: note.id as string,
+        messageId: note.id,
         authorUserId: c.get("userId"),
         mentionedUserIds: mentionIds,
         body: body.body,

@@ -1,0 +1,192 @@
+package com.loonext.android.features.thread
+
+import com.loonext.android.core.auth.Session
+import com.loonext.android.core.auth.SessionSource
+import com.loonext.android.core.auth.SupabaseAuth
+import com.loonext.android.core.data.SavedTick
+import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.ApiException
+import com.loonext.android.features.contacts.MultipartClient
+import com.loonext.android.features.tasks.TaskMutations
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** D224: ticks and notes made with no signal are kept, and go once there is one. */
+class OutboxWorkTest {
+    private class Request(val path: String, val body: String, val key: String?)
+
+    private class FakeSessions : SessionSource {
+        override val session = MutableStateFlow<Session?>(
+            Session("jwt", "refresh", System.currentTimeMillis() / 1000 + 3600, "u1", "a@example.test"),
+        )
+
+        override suspend fun current() = session.value
+        override suspend fun save(session: Session) = Unit
+        override suspend fun clear() = Unit
+    }
+
+    private val store = FakeOutbox()
+    private val notices = mutableListOf<QueuedSend>()
+    private val requests = CopyOnWriteArrayList<Request>()
+    private lateinit var server: MockWebServer
+    private lateinit var outbox: OutboxCoordinator
+    private var signal = true
+    private var answer: (Request) -> MockResponse = ::ok
+
+    private val uploads get() = requests.filter { it.path == "/v1/attachments" }
+
+    @Before
+    fun setUp() {
+        server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (!signal) return dropped()
+                val seen = Request(request.url.encodedPath, request.body?.utf8().orEmpty(), request.headers["Idempotency-Key"])
+                requests += seen
+                return answer(seen)
+            }
+        }
+        server.start()
+        val base = server.url("/").toString().trimEnd('/')
+        val http = OkHttpClient.Builder().retryOnConnectionFailure(false).build()
+        val api = ApiClient(http, base, FakeSessions(), SupabaseAuth(http, base, "pk"))
+        outbox = OutboxCoordinator(
+            store = store,
+            repository = MessagingRepository(api),
+            tasks = TaskMutations(api),
+            files = MultipartClient(api, base),
+            activeUserId = { "u1" },
+            locale = { "en" },
+            notice = { notices += it },
+        )
+    }
+
+    @After
+    fun tearDown() = server.close()
+
+    private fun dropped() = MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+
+    private fun ok(request: Request): MockResponse = MockResponse(
+        code = 200,
+        body = when {
+            request.path.endsWith("/notes") ->
+                """{"id":"n1","conversation_id":"cv1","direction":"note","body":"Done","created_at":"2026-12-25T10:00:00Z"}"""
+            request.path.endsWith("/comments") ->
+                """{"kind":"comment","id":"k1","body":"Done","created_at":"2026-12-25T10:00:00Z","attachments":[]}"""
+            request.path == "/v1/attachments" ->
+                """{"id":"a1","owner_type":"note","owner_id":"n1","created_at":"2026-12-25T10:00:00Z"}"""
+            else -> "{}"
+        },
+    )
+
+    private fun refuse(status: Int, code: String) =
+        MockResponse(code = status, body = """{"error":{"code":"$code","message":"No."}}""")
+
+    private fun note(conversationId: String = "cv1") = QueuedSend(
+        localId = "note-1",
+        companyId = "c1",
+        conversationId = conversationId,
+        body = "Done",
+        createdAt = "2026-12-25T10:00:00Z",
+        ownerUserId = "u1",
+        kind = QueuedKind.NOTE,
+        taskId = "t1",
+    )
+
+    private fun files(vararg names: String) = names.map { name -> OutboxMediaBytes("text/plain", name) { name.encodeToByteArray() } }
+
+    @Test
+    fun `a tick made with no signal is kept, shown, and sent when there is one`() = runTest {
+        signal = false
+        outbox.setTaskDone("c1", "t1", "m1", true)
+        assertEquals(listOf("t1" to true), outbox.savedTicks().map { it.taskId to it.done })
+
+        signal = true
+        outbox.flush()
+        assertEquals(listOf("/v1/messages/m1"), requests.map { it.path })
+        assertEquals(emptyList<SavedTick>(), outbox.savedTicks())
+    }
+
+    @Test
+    fun `only the last answer for a task is sent`() = runTest {
+        signal = false
+        outbox.setTaskDone("c1", "t1", null, true)
+        outbox.setTaskDone("c1", "t1", null, false)
+        signal = true
+        outbox.flush()
+        assertEquals(listOf("""{"done":false}"""), requests.map { it.body })
+    }
+
+    @Test
+    fun `a tick the server refuses says so to whoever is looking`() = runTest {
+        answer = { refuse(403, "forbidden") }
+        assertTrue(runCatching { outbox.setTaskDone("c1", "t1", null, true) }.exceptionOrNull() is ApiException)
+        assertTrue(store.rows.isEmpty())
+        assertTrue(notices.isEmpty())
+    }
+
+    @Test
+    fun `a tick refused later is told by a notification and is not kept`() = runTest {
+        signal = false
+        outbox.setTaskDone("c1", "t1", null, true)
+        signal = true
+        answer = { refuse(404, "not_found") }
+        outbox.flush()
+        assertEquals(listOf("t1"), notices.map { it.taskId })
+        assertTrue(store.rows.isEmpty())
+    }
+
+    @Test
+    fun `a note goes on once with its files, picking up where the signal dropped`() = runTest {
+        assertTrue(outbox.keep(note(), files("one.txt", "two.txt")))
+        answer = { request -> if (uploads.size == 2) dropped() else ok(request) }
+        outbox.flush()
+        val left = store.rows.single()
+        assertEquals("n1", left.savedNoteId)
+        assertEquals(listOf("two.txt"), left.media.map { it.name })
+
+        answer = ::ok
+        outbox.flush()
+        assertTrue(store.rows.isEmpty())
+        assertEquals("note-1", requests.single { it.path.endsWith("/notes") }.key)
+        assertTrue(uploads.last().body.contains("two.txt"))
+    }
+
+    @Test
+    fun `one file the server will not take does not hold back the others`() = runTest {
+        outbox.keep(note(), files("bad.txt", "good.txt"))
+        answer = { request -> if ("bad.txt" in request.body) refuse(422, "validation_failed") else ok(request) }
+        outbox.flush()
+        val left = store.rows.single()
+        assertEquals(listOf("bad.txt"), left.media.map { it.name })
+        assertTrue(left.blocked)
+        assertEquals(2, uploads.size)
+    }
+
+    @Test
+    fun `a note on a task with no conversation is a comment under its own id`() = runTest {
+        outbox.keep(note(conversationId = ""), files("one.txt"))
+        outbox.flush()
+        assertEquals("note-1", requests.single { it.path == "/v1/tasks/t1/comments" }.key)
+        assertTrue(uploads.single().body.contains("task_comment"))
+    }
+
+    @Test
+    fun `a week without a signal does not make a note stale`() = runTest {
+        outbox.keep(note().copy(createdAt = "2020-01-01T00:00:00Z"), emptyList())
+        outbox.flush()
+        assertTrue(store.rows.isEmpty())
+    }
+}

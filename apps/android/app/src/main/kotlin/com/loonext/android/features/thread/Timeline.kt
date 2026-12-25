@@ -98,6 +98,8 @@ data class PendingSend(
      * person and says why.
      */
     val blockedReason: String? = null,
+    /** D224: set for a private note, which the customer never sees. */
+    val note: WaitingNote? = null,
 )
 
 sealed interface TimelineItem {

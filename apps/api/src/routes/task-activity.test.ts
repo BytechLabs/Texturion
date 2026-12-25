@@ -343,6 +343,40 @@ describe("POST /v1/tasks/:id/comments", () => {
     expect(JSON.stringify(insert)).toContain("Bring the long ladder");
   });
 
+  it("answers with the first comment when a phone sends the same one again (D224)", async () => {
+    const sb = harness("member");
+    sb.on("POST", "/rest/v1/task_comments", () =>
+      Response.json({ code: "23505", message: "duplicate key" }, { status: 409 }),
+    );
+    sb.on("GET", "/rest/v1/task_comments", () => [
+      {
+        id: COMMENT_ID,
+        author_user_id: auth.subject,
+        body: "Bring the long ladder",
+        created_at: "2026-11-10T12:00:00.000Z",
+        edited_at: null,
+      },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+    const send = async (key: string) =>
+      apiRequest(app, env, await auth.token(), `/v1/tasks/${TASK_ID}/comments`, {
+        method: "POST",
+        companyId: COMPANY_ID,
+        headers: { "Idempotency-Key": key },
+        body: { body: "Bring the long ladder" },
+      });
+
+    const response = await send(COMMENT_ID);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ id: COMMENT_ID });
+    const [insert] = sb.find("POST", "/rest/v1/task_comments");
+    expect(insert.body).toMatchObject({ id: COMMENT_ID });
+    const [lookup] = sb.find("GET", "/rest/v1/task_comments");
+    expect(lookup.url.searchParams.get("author_user_id")).toBe(`eq.${auth.subject}`);
+
+    expect((await send("not a uuid")).status).toBe(422);
+  });
+
   it("writes down the references in a comment that has a hash, and only then (#690)", async () => {
     const sb = harness("member");
     sb.on("POST", "/rest/v1/task_comments", () => [

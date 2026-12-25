@@ -25,7 +25,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.loonext.android.features.thread.PendingBubble
+import com.loonext.android.features.thread.PendingSend
 import com.loonext.android.features.thread.ThreadQuotes
+import com.loonext.android.features.thread.WaitingNote
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.SettingChoice
@@ -348,6 +351,31 @@ class IssueEvidenceScreenshotTest {
         quotes("thread-quotes-small-phone", dark = false, widthDp = 320, fontScale = 1.5f, locale = MessageLocale.FR_CA)
 
     @Test fun `quote-form light`() = quotes("quote-form", dark = false, writing = true)
+
+    @Test
+    fun waitingNotesLight() = shoot("waiting-notes", dark = false, settle = true) { WaitingNotes() }
+
+    @Test
+    fun waitingNotesDark() = shoot("waiting-notes", dark = true, settle = true) { WaitingNotes() }
+
+    @Test
+    fun waitingNotesLargeFrench() = shoot("waiting-notes-fr", dark = false, widthDp = 320, settle = true) {
+        CompositionLocalProvider(
+            LocalAppLocale provides MessageLocale.FR_CA,
+            LocalDensity provides Density(LocalDensity.current.density, 1.6f),
+        ) { WaitingNotes() }
+    }
+
+    @Composable
+    private fun WaitingNotes() = Column(Modifier.fillMaxSize().padding(vertical = 12.dp)) {
+        listOf(
+            WaitingNote("n1", "Old tank is out, new one goes in tomorrow", 2, noSignal = true, refusal = null),
+            WaitingNote("n2", "Shut-off is behind the panel", 0, noSignal = false, refusal = null),
+            WaitingNote("n3", "", 1, noSignal = false, refusal = "That file is too big."),
+        ).forEach { note ->
+            PendingBubble(PendingSend(note.localId, note.body, note.fileCount, "2026-12-25T10:00:00Z", note.localId, note = note))
+        }
+    }
 
     private fun quotes(
         name: String,

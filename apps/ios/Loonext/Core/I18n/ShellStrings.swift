@@ -43,6 +43,7 @@ enum ShellStrings {
             "shell.meteredHint": "You're on mobile data. Tap to load the full-size photo.",
             "shell.wifiOnlyLabel": "Full-size photos on Wi-Fi only",
             "shell.offline": "You’re offline.",
+            "shell.offlineKept": "You’re offline. What you did is saved and sends by itself.",
             "shell.serverUnreachable": "Can’t reach Loonext right now. Trying again.",
             "shell.wifiOnlyDescription":
                 "Everything else still loads. On mobile data, tap a photo to see it full size.",
@@ -527,6 +528,7 @@ enum ShellStrings {
             "shell.meteredHint": "Vous êtes sur les données mobiles. Touchez pour charger la photo en pleine résolution.",
             "shell.wifiOnlyLabel": "Photos en pleine résolution sur Wi-Fi seulement",
             "shell.offline": "Vous êtes hors ligne.",
+            "shell.offlineKept": "Vous êtes hors ligne. Ce que vous avez fait est gardé et partira tout seul.",
             "shell.serverUnreachable": "Impossible de joindre Loonext pour l’instant. Nouvel essai en cours.",
             "shell.wifiOnlyDescription":
                 "Tout le reste se charge. Sur les données mobiles, touchez une photo pour la "

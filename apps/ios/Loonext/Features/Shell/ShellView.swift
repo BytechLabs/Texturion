@@ -185,10 +185,7 @@ struct ShellView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if ConnectionWatch.shared.offline || root.usingCachedWorkspace {
-                Text(AppStrings.translate(
-                    appLocale,
-                    ConnectionWatch.shared.offline ? "shell.offline" : "shell.serverUnreachable"
-                ))
+                Text(AppStrings.translate(appLocale, connectionNotice))
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -537,6 +534,11 @@ struct ShellView: View {
                 }
             }
         }
+    }
+
+    private var connectionNotice: String {
+        guard ConnectionWatch.shared.offline else { return "shell.serverUnreachable" }
+        return graph.outbox.isHoldingWork ? "shell.offlineKept" : "shell.offline"
     }
 
     @ViewBuilder

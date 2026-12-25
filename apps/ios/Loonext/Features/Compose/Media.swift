@@ -370,6 +370,12 @@ nonisolated func readStagedFile(_ file: StagedFile) -> Data? {
     try? Data(contentsOf: file.localURL)
 }
 
+extension StagedFile {
+    var forOutbox: OutboxMediaBytes {
+        OutboxMediaBytes(contentType: contentType, file: localURL, name: name)
+    }
+}
+
 /// Delete the scratch copy once the file was uploaded or the chip removed.
 nonisolated func discardStagedFile(_ file: StagedFile) {
     try? FileManager.default.removeItem(at: file.localURL)

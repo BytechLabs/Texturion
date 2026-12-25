@@ -11375,3 +11375,16 @@ Inviting somebody needed their email address, which a boss standing on a site ra
 - **The role can be changed while they haven't joined.**
 - Opening the link without an account says who is asking and for which business. Making an account from there leads back to the invitation, not to setting up a business.
 - Both phone apps show an invite from another business on For you, and joining opens that workspace.
+
+## D224 - ticks, notes and photos wait on the phone for a signal (extends D28 and D118)
+
+Only texts to customers waited for a signal. Ticking off a task, writing a private note and adding a photo failed in a basement or on a rural site, which is where that work happens. On an iPhone, photos picked for a note could be gone by the time they were sent.
+
+- **Both phone apps save these on the phone first**, in the same outbox that holds texts (D28), and send them when there is a signal. The apps keep a copy of each file, so clearing the photo from the phone loses nothing.
+- A tick shows everywhere at once and stays after the app is closed. Only the last answer for a task is sent.
+- A waiting note stands where it will be, and says it is waiting. It can be tried again or deleted. A note doesn't go stale after a day the way a text does, because what somebody wrote about a task stays true.
+- The words go first, then the files one at a time. Each picks up where the signal dropped, and one file the server refuses doesn't hold back the others.
+- The server saves each once, even when a phone sends it twice: a note and a comment carry the phone's own key, and the same file on the same note is the same file.
+- Texts, ticks and notes each have their own line, so a text to a customer never waits behind ten photos.
+- When the server says no later on, a notification leads to the task or the conversation.
+- The website is unchanged. It says it couldn't save and keeps what was typed (D118).

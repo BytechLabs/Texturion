@@ -74,6 +74,9 @@ struct TaskDetailView: View {
                 for await _ in await graph.realtime.reconnected() { model.refresh() }
             }
             .resyncOnForeground { model.refresh() }
+            .onChange(of: stillWaiting) { before, now in
+                if now < before { model.refresh() }
+            }
     }
 
     private func text(_ key: String) -> String {
@@ -148,6 +151,9 @@ struct TaskDetailView: View {
                 guard isAwaitingPosted else { return }
                 isAwaitingPosted = false
                 withAnimation { proxy.scrollTo(taskId, anchor: .bottom) }
+            }
+            .onChange(of: waitingNotes.count) { before, now in
+                if now > before { withAnimation { proxy.scrollTo(taskId, anchor: .bottom) } }
             }
         }
     }
@@ -271,6 +277,26 @@ struct TaskDetailView: View {
             TaskLinksSection(links: model.links, onRemove: { model.unlink($0) })
         }
         TaskActivitySection(model: model, me: me, onOpenConversation: onOpenConversation)
+        ForEach(waitingNotes) { row in
+            WaitingNoteText(
+                note: WaitingNote(row),
+                onRetry: { graph.outbox.retry(row.localId) },
+                onDelete: { graph.outbox.store.remove(row.localId) }
+            )
+            .padding(.leading, 34)
+        }
+    }
+
+    /// Notes on this task that this phone has kept and the server does not have yet.
+    private var waitingNotes: [QueuedSend] {
+        graph.outbox.store.all().filter {
+            $0.what == .note && $0.taskId == taskId && $0.ownerUserId == me.user_id
+        }
+    }
+
+    /// Goes down as a note, or a file of one, reaches the server.
+    private var stillWaiting: Int {
+        waitingNotes.reduce(0) { $0 + $1.media.count + ($1.savedNoteId == nil ? 1 : 0) }
     }
 
     private var canWriteNotes: Bool {
@@ -291,15 +317,12 @@ struct TaskDetailView: View {
 
     private func composer(_ task: TaskDetail) -> some View {
         TaskNoteComposer(
-            mutations: model.mutations,
-            multipart: MultipartClient(api: graph.api, sessionStore: graph.sessionStore),
+            outbox: graph.outbox,
+            meUserId: me.user_id,
             companyId: companyId,
             conversationId: task.message_id == nil ? nil : task.conversation_id,
             taskId: taskId,
-            onPosted: {
-                isAwaitingPosted = true
-                model.refresh()
-            },
+            onKept: { isAwaitingPosted = true },
             referenceSearch: referenceSearchClosure(graph: graph, companyId: companyId)
         )
     }

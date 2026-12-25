@@ -131,6 +131,15 @@ object ThreadStrings : AppStrings.Section {
         "thread.outboxQueued" to "Queued",
         "thread.outboxNotSent" to "Not sent",
         "thread.outboxNoticeBody" to "Open the conversation to review your message.",
+        // D224: notes and ticks made with no signal.
+        "thread.noteWaiting" to "Waiting for a signal. It saves by itself.",
+        "thread.noteCannotKeep" to "Couldn’t keep this note on your phone. Try again.",
+        "thread.deleteNoteTitle" to "Delete this note?",
+        "thread.deleteNoteBody" to "What isn’t saved yet is only on this phone.",
+        "thread.outboxNoteNotSaved" to "Your note didn’t save",
+        "thread.outboxNoteNoticeBody" to "Open it to see why.",
+        "thread.outboxTickNotSaved" to "A task you changed didn’t save",
+        "thread.outboxTickNoticeBody" to "Open it to see where it stands.",
         "thread.sending" to "Sending…",
         "thread.sent" to "Sent",
         "thread.delivered" to "Delivered",
@@ -687,9 +696,6 @@ object ThreadStrings : AppStrings.Section {
             "text on its own, or delete it.",
 
         // --- What the thread says back ------------------------------------------
-        "thread.noteFilesAllFailed" to "The note saved, but its files didn't upload.",
-        "thread.noteFilesSomeFailed" to
-            "The note saved, but {failed} of {total} files didn't upload.",
         // D64: an answered call can become a task.
         "thread.tasksFromSource" to "Tasks from this source",
         "thread.makeTaskFromCall" to "Make a task from this call",
@@ -944,6 +950,14 @@ object ThreadStrings : AppStrings.Section {
         "thread.outboxQueued" to "En attente",
         "thread.outboxNotSent" to "Non envoyé",
         "thread.outboxNoticeBody" to "Ouvrez la conversation pour vérifier votre message.",
+        "thread.noteWaiting" to "En attente de réseau. L’enregistrement se fera tout seul.",
+        "thread.noteCannotKeep" to "Impossible de garder cette note sur votre téléphone. Réessayez.",
+        "thread.deleteNoteTitle" to "Supprimer cette note ?",
+        "thread.deleteNoteBody" to "Ce qui n’est pas encore enregistré se trouve seulement sur ce téléphone.",
+        "thread.outboxNoteNotSaved" to "Votre note n’est pas enregistrée",
+        "thread.outboxNoteNoticeBody" to "Ouvrez-la pour voir pourquoi.",
+        "thread.outboxTickNotSaved" to "Une tâche modifiée n’est pas enregistrée",
+        "thread.outboxTickNoticeBody" to "Ouvrez-la pour voir où elle en est.",
         "thread.queuedOffline" to
             "En file d'attente — s'enverra dès votre retour en ligne",
         "thread.sending" to "Envoi…",
@@ -1536,11 +1550,6 @@ object ThreadStrings : AppStrings.Section {
             "seul, ou supprimez-le.",
 
         // --- What the thread says back -------------------------------------------------------
-        "thread.noteFilesAllFailed" to
-            "La note est enregistrée, mais ses fichiers n'ont pas été téléversés.",
-        "thread.noteFilesSomeFailed" to
-            "La note est enregistrée, mais {failed} fichiers sur {total} n'ont " +
-            "pas été téléversés.",
         "thread.tasksFromSource" to "Tâches liées à cette source",
         "thread.makeTaskFromCall" to "Créer une tâche à partir de cet appel",
         "thread.callTaskTitle" to "Faire un suivi avec {name}",
