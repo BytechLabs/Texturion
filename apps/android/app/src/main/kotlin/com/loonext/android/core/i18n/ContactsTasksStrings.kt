@@ -33,6 +33,17 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planLater" to "Later days",
         "contactsTasks.planAddDay" to "Add a day",
         "contactsTasks.planAddDayOrPerson" to "Add a day or person",
+        "contactsTasks.planMove" to "Move",
+        "contactsTasks.planMoveDay" to "Move day",
+        "contactsTasks.planMoveDayTitle" to "Move {day}",
+        "contactsTasks.planWhose" to "Whose visits",
+        "contactsTasks.planEverybody" to "Everybody",
+        "contactsTasks.planWhoGoes" to "Who goes",
+        "contactsTasks.planGiveTo" to "Give to {name}",
+        "contactsTasks.planMoveNone" to "Nothing left to move on this day.",
+        "contactsTasks.planTextCustomers" to "Text the customers about the change",
+        "contactsTasks.planMoved" to "Moved to {when}.",
+        "contactsTasks.planGiven" to "{name} has these visits now.",
         "contactsTasks.planFrom" to "From",
         "contactsTasks.planTo" to "To",
         "contactsTasks.planOpenTask" to "Open task",
@@ -50,7 +61,16 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planRemoved" to "Booking removed.",
         "contactsTasks.planOff" to "Day off",
         "contactsTasks.planNothing" to "Nothing booked",
-        "contactsTasks.planHours" to "Hours",
+        "contactsTasks.planTimeOff" to "Time off",
+        "contactsTasks.planTimeOffTitle" to "Time off for {name}",
+        "contactsTasks.planTimeOffHint" to "Pick a day, or the first and last day.",
+        "contactsTasks.planTimeOffSave" to "Take {days} off",
+        "contactsTasks.planTimeOffSaved" to "Time off saved.",
+        "contactsTasks.planTimeOffRemoved" to "Time off removed.",
+        "contactsTasks.planTimeOffRemove" to "Remove {days}",
+        "contactsTasks.planStillBookedOne" to "1 visit is still booked.",
+        "contactsTasks.planStillBookedMany" to "{count} visits are still booked.",
+        "contactsTasks.planWeeklyHours" to "Weekly hours",
         "contactsTasks.planHoursTitle" to "Hours for {name}",
         "contactsTasks.planCompanyHours" to "Use company hours",
         "contactsTasks.planPrevWeek" to "Previous week",
@@ -312,13 +332,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.commentSave" to "Save",
         "contactsTasks.commentActions" to "Comment actions",
         "contactsTasks.noteFileTooBig" to "Files must be 25 MB or less.",
-        "contactsTasks.noteUploading" to "Uploading file {file} of {total}…",
-        "contactsTasks.noteUploadFailedOne" to
-            "Your note is posted, but a file didn't upload. " +
-            "Send it again.",
-        "contactsTasks.noteUploadFailedMany" to
-            "Your note is posted, but {count} files didn't upload. " +
-            "Send them again.",
         "contactsTasks.removeNamed" to "Remove {name}",
 
         // The task's job address
@@ -327,13 +340,14 @@ object ContactsTasksStrings : AppStrings.Section {
         // Job photos (#294)
         "contactsTasks.photosFromCustomer" to "From the customer",
         "contactsTasks.photosFromCrew" to "Added by the crew",
-        "contactsTasks.jobPhotosShare" to "Share these photos",
-        "contactsTasks.jobPhotosMakingLink" to "Making a link…",
-        "contactsTasks.jobPhotosExpiry" to
-            "Anyone with this link can see the photos until {when}.",
-        "contactsTasks.jobPhotosTurnOff" to "Turn this link off",
-        "contactsTasks.jobPhotosClipboardLabel" to "Task photos",
-        "contactsTasks.copy" to "Copy",
+        "contactsTasks.jobPhotosSendTo" to "Text the photos to {name}",
+        "contactsTasks.jobPhotosSendToCustomer" to "Text the photos to the customer",
+        "contactsTasks.jobPhotosSending" to "Sending…",
+        "contactsTasks.jobPhotosSent" to "Photos sent.",
+        "contactsTasks.jobPhotosShare" to "Share link",
+        "contactsTasks.jobPhotosExpiry" to "The photo link works until {when}.",
+        "contactsTasks.jobPhotosTurnOff" to "Stop sharing",
+        "contactsTasks.jobPhotosOff" to "The photo link no longer opens.",
 
         // ── Contacts: the list, the record and the merge ─────────────────
         "contactsTasks.contactsTitle" to "Contacts",
@@ -888,6 +902,17 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planLater" to "Jours suivants",
         "contactsTasks.planAddDay" to "Ajouter un jour",
         "contactsTasks.planAddDayOrPerson" to "Autre jour ou personne",
+        "contactsTasks.planMove" to "Déplacer",
+        "contactsTasks.planMoveDay" to "Déplacer",
+        "contactsTasks.planMoveDayTitle" to "Déplacer le {day}",
+        "contactsTasks.planWhose" to "Visites de qui",
+        "contactsTasks.planEverybody" to "Tout le monde",
+        "contactsTasks.planWhoGoes" to "Qui y va",
+        "contactsTasks.planGiveTo" to "Donner à {name}",
+        "contactsTasks.planMoveNone" to "Il ne reste rien à déplacer ce jour-là.",
+        "contactsTasks.planTextCustomers" to "Aviser les clients du changement par texto",
+        "contactsTasks.planMoved" to "Déplacé : {when}.",
+        "contactsTasks.planGiven" to "{name} a maintenant ces visites.",
         "contactsTasks.planFrom" to "De",
         "contactsTasks.planTo" to "À",
         "contactsTasks.planOpenTask" to "Ouvrir la tâche",
@@ -905,7 +930,16 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planRemoved" to "Réservation retirée.",
         "contactsTasks.planOff" to "Jour de congé",
         "contactsTasks.planNothing" to "Rien de planifié",
-        "contactsTasks.planHours" to "Heures",
+        "contactsTasks.planTimeOff" to "Congés",
+        "contactsTasks.planTimeOffTitle" to "Congés de {name}",
+        "contactsTasks.planTimeOffHint" to "Choisissez un jour, ou le premier et le dernier.",
+        "contactsTasks.planTimeOffSave" to "Congé {days}",
+        "contactsTasks.planTimeOffSaved" to "Congé enregistré.",
+        "contactsTasks.planTimeOffRemoved" to "Congé retiré.",
+        "contactsTasks.planTimeOffRemove" to "Retirer {days}",
+        "contactsTasks.planStillBookedOne" to "1 visite est encore prévue.",
+        "contactsTasks.planStillBookedMany" to "{count} visites sont encore prévues.",
+        "contactsTasks.planWeeklyHours" to "Heures de la semaine",
         "contactsTasks.planHoursTitle" to "Heures de {name}",
         "contactsTasks.planCompanyHours" to "Utiliser les heures de l'entreprise",
         "contactsTasks.planPrevWeek" to "Semaine précédente",
@@ -1173,13 +1207,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.commentSave" to "Enregistrer",
         "contactsTasks.commentActions" to "Actions du commentaire",
         "contactsTasks.noteFileTooBig" to "Les fichiers doivent faire 25 Mo ou moins.",
-        "contactsTasks.noteUploading" to "Téléversement du fichier {file} sur {total}…",
-        "contactsTasks.noteUploadFailedOne" to
-            "Votre note est publiée, mais un fichier n'a pas été téléversé. " +
-            "Envoyez-le de nouveau.",
-        "contactsTasks.noteUploadFailedMany" to
-            "Votre note est publiée, mais {count} fichiers n'ont pas été téléversés. " +
-            "Envoyez-les de nouveau.",
         "contactsTasks.removeNamed" to "Retirer {name}",
 
         // L'adresse du travail
@@ -1188,13 +1215,14 @@ object ContactsTasksStrings : AppStrings.Section {
         // Photos du travail (#294)
         "contactsTasks.photosFromCustomer" to "Du client",
         "contactsTasks.photosFromCrew" to "Ajoutées par l'équipe",
-        "contactsTasks.jobPhotosShare" to "Partager ces photos",
-        "contactsTasks.jobPhotosMakingLink" to "Création du lien…",
-        "contactsTasks.jobPhotosExpiry" to
-            "Toute personne ayant ce lien peut voir les photos jusqu'au {when}.",
-        "contactsTasks.jobPhotosTurnOff" to "Désactiver ce lien",
-        "contactsTasks.jobPhotosClipboardLabel" to "Photos du travail",
-        "contactsTasks.copy" to "Copier",
+        "contactsTasks.jobPhotosSendTo" to "Envoyer les photos à {name}",
+        "contactsTasks.jobPhotosSendToCustomer" to "Envoyer les photos au client",
+        "contactsTasks.jobPhotosSending" to "Envoi…",
+        "contactsTasks.jobPhotosSent" to "Photos envoyées.",
+        "contactsTasks.jobPhotosShare" to "Partager le lien",
+        "contactsTasks.jobPhotosExpiry" to "Le lien vers les photos fonctionne jusqu'au {when}.",
+        "contactsTasks.jobPhotosTurnOff" to "Arrêter le partage",
+        "contactsTasks.jobPhotosOff" to "Le lien vers les photos ne s'ouvre plus.",
 
         // ── Clients : la liste, la fiche et la fusion ────────────────────
         "contactsTasks.contactsTitle" to "Clients",

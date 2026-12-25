@@ -160,6 +160,19 @@ export function threadUpsertMessages(
   return { pages, pageParams: base.pageParams };
 }
 
+/** {@link threadUpsertMessages} for a page just read: a message deleted elsewhere goes. */
+export function threadMergePage(thread: ThreadData, page: readonly Message[]): ThreadData {
+  const ids = new Set(page.map((message) => message.id));
+  const times = page.map((message) => message.created_at).toSorted();
+  // Between two rows of the page and not on it: somebody deleted it.
+  const isGone = (row: Message) =>
+    !ids.has(row.id) && row.created_at > times[0] && row.created_at < times[times.length - 1];
+  const pages = thread.pages.map((shown) =>
+    shown.data.some(isGone) ? { ...shown, data: shown.data.filter((row) => !isGone(row)) } : shown,
+  );
+  return threadUpsertMessages({ ...thread, pages }, page);
+}
+
 /**
  * Targeted patch of one message by id (the `message.status` broadcast and the
  * retry mutation). Returns the same reference when the message is not cached.

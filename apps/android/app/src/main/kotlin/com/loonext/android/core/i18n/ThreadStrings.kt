@@ -49,12 +49,16 @@ object ThreadStrings : AppStrings.Section {
             "Expired",
         "quotes.outstandingTitle" to
             "Waiting on an answer",
-        "quotes.chase" to
-            "Chase",
-        "quotes.chasing" to
-            "Chasing",
-        "quotes.chaseNote" to
-            "Chase the {amount} quote — {description}",
+        "quotes.showAll" to "Show all {count}",
+        "quotes.remind" to "Send a reminder",
+        "quotes.reminded" to "Reminded",
+        "quotes.change" to "Change",
+        "quotes.quoteAgain" to "Quote again",
+        "quotes.replaces" to "Sending this withdraws the quote they have now.",
+        "quotes.bookWork" to "Book the work",
+        "quotes.moreActions" to "More for this quote",
+        "quotes.sendQuote" to "Send quote",
+        "quotes.askForPayment" to "Ask for payment",
         "quotes.newQuote" to
             "New quote",
         "quotes.sendFor" to
@@ -70,11 +74,11 @@ object ThreadStrings : AppStrings.Section {
         "quotes.descriptionLabel" to
             "What the work is",
         "quotes.expiresInDays" to
-            "The price holds for {days} days. You can send it as soon as it is saved.",
+            "The price holds for {days} days.",
         "quotes.needAmount" to
             "Put a number in, and make it more than zero.",
         "quotes.needDescription" to
-            "Say what the work is. The customer sees this number.",
+            "Say what the work is. The customer sees this.",
         // --- The thread itself -------------------------------------------
         "thread.notFound" to "This conversation doesn't exist or was removed.",
         "thread.backToInbox" to "Back to inbox",
@@ -127,6 +131,15 @@ object ThreadStrings : AppStrings.Section {
         "thread.outboxQueued" to "Queued",
         "thread.outboxNotSent" to "Not sent",
         "thread.outboxNoticeBody" to "Open the conversation to review your message.",
+        // D224: notes and ticks made with no signal.
+        "thread.noteWaiting" to "Waiting for a signal. It saves by itself.",
+        "thread.noteCannotKeep" to "Couldn’t keep this note on your phone. Try again.",
+        "thread.deleteNoteTitle" to "Delete this note?",
+        "thread.deleteNoteBody" to "What isn’t saved yet is only on this phone.",
+        "thread.outboxNoteNotSaved" to "Your note didn’t save",
+        "thread.outboxNoteNoticeBody" to "Open it to see why.",
+        "thread.outboxTickNotSaved" to "A task you changed didn’t save",
+        "thread.outboxTickNoticeBody" to "Open it to see where it stands.",
         "thread.sending" to "Sending…",
         "thread.sent" to "Sent",
         "thread.delivered" to "Delivered",
@@ -684,9 +697,6 @@ object ThreadStrings : AppStrings.Section {
             "text on its own, or delete it.",
 
         // --- What the thread says back ------------------------------------------
-        "thread.noteFilesAllFailed" to "The note saved, but its files didn't upload.",
-        "thread.noteFilesSomeFailed" to
-            "The note saved, but {failed} of {total} files didn't upload.",
         // D64: an answered call can become a task.
         "thread.tasksFromSource" to "Tasks from this source",
         "thread.makeTaskFromCall" to "Make a task from this call",
@@ -779,6 +789,13 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentDisputed" to "Their bank pulled back {amount}",
         "thread.sysPaymentDisputedGeneric" to "Their bank pulled this payment back",
         "thread.sysPaymentWithDescription" to "{line} — {description}",
+        "thread.sysQuoteSent" to "{by} sent a quote",
+        "thread.sysQuoteAccepted" to "They accepted the quote",
+        "thread.sysQuoteDeclined" to "They said no to the quote",
+        "thread.sysQuoteDeclinedBy" to "{by} marked the quote declined",
+        "thread.sysQuoteWithdrawn" to "{by} withdrew the quote",
+        "thread.sysQuoteReopened" to "{by} reopened the quote",
+        "thread.sysQuoteDetail" to "{line}: {amount}, {description}",
 
         /*
          * #317 — THE SEVEN REFUSAL SENTENCES. LOAD-BEARING FOR THREE CLIENTS.
@@ -853,12 +870,16 @@ object ThreadStrings : AppStrings.Section {
             "Expiré",
         "quotes.outstandingTitle" to
             "En attente d'une réponse",
-        "quotes.chase" to
-            "Relancer",
-        "quotes.chasing" to
-            "Relance prévue",
-        "quotes.chaseNote" to
-            "Relancer le devis de {amount} — {description}",
+        "quotes.showAll" to "Tout afficher ({count})",
+        "quotes.remind" to "Envoyer un rappel",
+        "quotes.reminded" to "Rappel envoyé",
+        "quotes.change" to "Modifier",
+        "quotes.quoteAgain" to "Refaire le devis",
+        "quotes.replaces" to "L'envoi de ce devis retire celui que le client a déjà.",
+        "quotes.bookWork" to "Planifier le travail",
+        "quotes.moreActions" to "Autres actions pour ce devis",
+        "quotes.sendQuote" to "Envoyer le devis",
+        "quotes.askForPayment" to "Demander le paiement",
         "quotes.newQuote" to
             "Faire un devis",
         "quotes.sendFor" to
@@ -874,7 +895,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.descriptionLabel" to
             "En quoi consistent les travaux",
         "quotes.expiresInDays" to
-            "Le prix tient pendant {days} jours. Vous pouvez l'envoyer dès qu'il est enregistré.",
+            "Le prix tient pendant {days} jours.",
         "quotes.needAmount" to
             "Inscrivez un montant supérieur à zéro.",
         "quotes.needDescription" to
@@ -930,6 +951,14 @@ object ThreadStrings : AppStrings.Section {
         "thread.outboxQueued" to "En attente",
         "thread.outboxNotSent" to "Non envoyé",
         "thread.outboxNoticeBody" to "Ouvrez la conversation pour vérifier votre message.",
+        "thread.noteWaiting" to "En attente de réseau. L’enregistrement se fera tout seul.",
+        "thread.noteCannotKeep" to "Impossible de garder cette note sur votre téléphone. Réessayez.",
+        "thread.deleteNoteTitle" to "Supprimer cette note ?",
+        "thread.deleteNoteBody" to "Ce qui n’est pas encore enregistré se trouve seulement sur ce téléphone.",
+        "thread.outboxNoteNotSaved" to "Votre note n’est pas enregistrée",
+        "thread.outboxNoteNoticeBody" to "Ouvrez-la pour voir pourquoi.",
+        "thread.outboxTickNotSaved" to "Une tâche modifiée n’est pas enregistrée",
+        "thread.outboxTickNoticeBody" to "Ouvrez-la pour voir où elle en est.",
         "thread.queuedOffline" to
             "En file d'attente — s'enverra dès votre retour en ligne",
         "thread.sending" to "Envoi…",
@@ -1523,11 +1552,6 @@ object ThreadStrings : AppStrings.Section {
             "seul, ou supprimez-le.",
 
         // --- What the thread says back -------------------------------------------------------
-        "thread.noteFilesAllFailed" to
-            "La note est enregistrée, mais ses fichiers n'ont pas été téléversés.",
-        "thread.noteFilesSomeFailed" to
-            "La note est enregistrée, mais {failed} fichiers sur {total} n'ont " +
-            "pas été téléversés.",
         "thread.tasksFromSource" to "Tâches liées à cette source",
         "thread.makeTaskFromCall" to "Créer une tâche à partir de cet appel",
         "thread.callTaskTitle" to "Faire un suivi avec {name}",
@@ -1617,6 +1641,13 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentDisputed" to "Sa banque a repris {amount}",
         "thread.sysPaymentDisputedGeneric" to "Sa banque a repris ce paiement",
         "thread.sysPaymentWithDescription" to "{line} — {description}",
+        "thread.sysQuoteSent" to "{by} a envoyé un devis",
+        "thread.sysQuoteAccepted" to "Le client a accepté le devis",
+        "thread.sysQuoteDeclined" to "Le client a refusé le devis",
+        "thread.sysQuoteDeclinedBy" to "{by} a marqué le devis comme refusé",
+        "thread.sysQuoteWithdrawn" to "{by} a retiré le devis",
+        "thread.sysQuoteReopened" to "{by} a rouvert le devis",
+        "thread.sysQuoteDetail" to "{line} : {amount}, {description}",
 
         // #317 — copied from web's `sysMedia*`, character for character. The
         // parity guard compares the ENGLISH above; these are held to the same

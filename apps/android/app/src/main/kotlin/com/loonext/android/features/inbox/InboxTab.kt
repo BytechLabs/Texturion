@@ -158,6 +158,7 @@ import com.loonext.android.core.net.ApiClient
 import com.loonext.android.features.shell.PhoneLineMenu
 import com.loonext.android.features.shell.selectedPhoneLine
 import com.loonext.android.features.shell.LocalShellPageActive
+import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.ThreadScreen
 import com.loonext.android.features.thread.appendPage
@@ -1516,7 +1517,7 @@ private fun InboxList(
     val outboxRows by remember(graph) { graph.outbox.rows }.collectAsState(initial = emptyList())
     val outboxStatuses = remember(outboxRows, companyId, me.user_id) {
         outboxRows.filter { row ->
-            row.companyId == companyId && (row.ownerUserId == null || row.ownerUserId == me.user_id)
+            row.companyId == companyId && row.kind != QueuedKind.DONE && (row.ownerUserId == null || row.ownerUserId == me.user_id)
         }.groupBy { it.conversationId }.mapValues { (_, rows) -> rows.any { it.blocked } }
     }
     val lines = me.company?.numbers.orEmpty().mapNotNull { number ->

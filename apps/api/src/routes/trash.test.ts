@@ -3,7 +3,7 @@
  *
  * What is pinned here:
  *   - `records.delete` gates every route; a member and a read-only observer get 403
- *     and the database is never asked.
+ *     and nothing is moved. A member's own note is the one exception.
  *   - the number deny-list (#106) rides every RPC, so a hidden number's items 404.
  *   - "Delete forever" removes the storage objects BEFORE it erases rows, and a
  *     failed removal leaves the rows alone for the next run.
@@ -95,10 +95,12 @@ const ROUTES: [string, "GET" | "POST" | "DELETE", string, unknown?][] = [
 
 describe("#691 records.delete gates every route", () => {
   it.each(["member", "read_only", "bookkeeper"])(
-    "refuses a %s on all of them without asking the database",
+    "refuses a %s on all of them and moves nothing",
     async (role) => {
       for (const [label, method, path, body] of ROUTES) {
         const sb = world(role);
+        // Not a note of theirs.
+        sb.on("GET", "/rest/v1/messages", () => []);
         const res = await call(sb, method, path, body);
         expect(res.status, `${role}: ${label}`).toBe(403);
         const rpcs = sb.calls.filter(
@@ -118,6 +120,34 @@ describe("#691 records.delete gates every route", () => {
     });
     const res = await call(sb, "DELETE", `/messages/${MESSAGE_ID}`);
     expect(res.status).toBe(200);
+  });
+});
+
+describe("somebody's own note", () => {
+  it("is theirs to delete and to put back, but its task stays", async () => {
+    const asked: Rpc[] = [];
+    const sb = world("member", {
+      api_trash_message: (args) => {
+        asked.push(args);
+        return { outcome: "trashed", conversation_id: CONV_ID, direction: "note" };
+      },
+      api_restore_trash: () => ({ outcome: "restored" }),
+    });
+    const wanted: Record<string, string>[] = [];
+    sb.on("GET", "/rest/v1/messages", (req) => {
+      wanted.push(Object.fromEntries(req.url.searchParams));
+      return [{ id: MESSAGE_ID }];
+    });
+    const gone = await call(sb, "DELETE", `/messages/${MESSAGE_ID}?include_tasks=true`);
+    expect(gone.status).toBe(200);
+    expect(asked[0]).toMatchObject({ p_include_tasks: false });
+    const back = await call(sb, "POST", "/trash/restore", { kind: "message", id: MESSAGE_ID });
+    expect(back.status).toBe(200);
+
+    const theirs = { direction: "eq.note", sent_by_user_id: expect.stringMatching(/^eq\./) };
+    expect(wanted[0]).toMatchObject({ ...theirs, deleted_at: "is.null" });
+    // Somebody else's delete stays deleted.
+    expect(wanted[1]).toMatchObject({ ...theirs, deleted_by_user_id: wanted[1].sent_by_user_id });
   });
 });
 

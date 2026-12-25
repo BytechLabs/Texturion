@@ -70,6 +70,8 @@ struct CallsView: View {
     @State private var activeSheet: CallsSheet?
     /// #734: the call whose "Make a task" was picked from the row's menu.
     @State private var taskRequestId: String?
+    @State private var blocked: [BlockedSender] = []
+    @State private var blockAsked: Call?
     /// #691: the toast after a delete, carrying its Undo.
     @State private var notice: ThreadNotice?
     @State private var noticeSeq: Int64 = 0
@@ -99,6 +101,7 @@ struct CallsView: View {
     var body: some View {
         callsColumn
         .overlay(alignment: .bottom) { noticeToast }
+        .modifier(blocking)
         .task(id: companyId) {
             manager.start(companyId: companyId, callerIdName: me.display_name)
         }
@@ -335,31 +338,15 @@ struct CallsView: View {
 
     // MARK: - Deleting (#691)
 
-    /// Deleting is its own capability; a member without it never sees the item.
-    private var canDeleteRecords: Bool {
-        let role = me.memberships
-            .first(where: { $0.company_id == companyId })?.role
-        return RecordDeletion.canDelete(role: role)
-    }
-
     /// #712: the call's one action list. The row's long-press menu draws it, so
     /// a member without `records.delete` never sees either delete, and a call with
     /// no voicemail has no voicemail to delete on its own.
     private func recordActions(for call: Call) -> [RecordAction] {
-        callActions(
-            CallActionsInput(
-                hasConversation: call.conversation_id != nil,
-                hasContact: call.contact_id != nil,
-                callerE164: call.caller_e164,
-                hasVoicemail: call.outcome == CallOutcome.voicemail
-                    && (call.voicemail_seconds ?? 0) > 0,
-                canDelete: canDeleteRecords,
-                canMakeTask: call.outcome == CallOutcome.answered
-                    && call.conversation_id != nil,
-                canOpenDetails: true,
-                allowedActions: call.allowed_actions
-            )
-        )
+        record(call).actions(blocked: blocked, canOpenDetails: true)
+    }
+
+    private func record(_ call: Call) -> CallRecord {
+        CallRecord(call: call, role: me.memberships.first { $0.company_id == companyId }?.role)
     }
 
     private func performAction(_ actionId: String, for call: Call) {
@@ -376,6 +363,8 @@ struct CallsView: View {
             taskRequestId = call.id
         case CallActionId.details:
             AppRouter.shared.openCallSessionId = call.call_session_id
+        case CallActionId.block, CallActionId.unblock:
+            blockAsked = call
         case CallActionId.deleteVoicemail:
             Haptics.tap()
             deleteRecord(call, kind: .voicemail)
@@ -387,36 +376,15 @@ struct CallsView: View {
         }
     }
 
-    /// Mic first, then authorize: a denial never reserves the line.
+    private var blocking: CallBlocking {
+        CallBlocking(
+            graph: graph, companyId: companyId, blocked: $blocked, asked: $blockAsked,
+            notify: { showNotice($0) }
+        )
+    }
+
     private func callBack(_ call: Call) {
-        Haptics.confirm()
-        let place: @MainActor () -> Void = {
-            Task {
-                do {
-                    try await manager.placeCall(
-                        displayName: callerDisplayName(call, locale: appLocale),
-                        conversationId: call.conversation_id,
-                        contactId: call.contact_id,
-                        to: call.conversation_id == nil && call.contact_id == nil
-                            ? call.caller_e164
-                            : nil
-                    )
-                } catch {
-                    showNotice(error.userMessage)
-                }
-            }
-        }
-        if manager.hasMicPermission {
-            place()
-            return
-        }
-        Task {
-            if await manager.requestMicPermission() {
-                place()
-            } else {
-                showNotice(t("contactsTasks.micNeededToPlace"))
-            }
-        }
+        record(call).callBack(manager, locale: appLocale) { showNotice($0) }
     }
 
     private func deleteRecord(_ call: Call, kind: TrashKind, includeTasks: Bool = false) {
@@ -601,14 +569,8 @@ struct CallsView: View {
         }
     }
 
-    /// Message opens the conversation, or starts a new text to the number.
     private func messageCall(_ call: Call) {
-        Haptics.tap()
-        if let id = call.conversation_id {
-            openConversation(id)
-        } else if let number = call.caller_e164, !number.isBlank {
-            AppRouter.shared.composeTo = number
-        }
+        record(call).message(openConversation: openConversation)
     }
 
     private func reload() async {

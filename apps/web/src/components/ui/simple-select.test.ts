@@ -108,9 +108,9 @@ describe("#746 one SimpleSelect", () => {
     expect(users.length).toBeGreaterThanOrEqual(15);
   });
 
-  it("the Invites and Members role fields are the same control", () => {
+  it("the role fields of the form, an invite and a member are the same control", () => {
     const team = files.find((f) => f.path === "app/(app)/settings/team/page.tsx");
-    expect(team?.text.match(/<RoleSelect\b/g)?.length).toBe(2);
+    expect(team?.text.match(/<RoleSelect\b/g)?.length).toBe(3);
   });
 });
 

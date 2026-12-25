@@ -260,6 +260,7 @@ export const keys = {
   // the outstanding queue, so the two lists are keyed separately - sending a
   // draft has to invalidate both.
   quotes: {
+    all: (companyId: string) => [companyId, "quotes"] as const,
     forConversation: (companyId: string, conversationId: string) =>
       [companyId, "quotes", "conversation", conversationId] as const,
     outstanding: (companyId: string) => [companyId, "quotes", "outstanding"] as const,

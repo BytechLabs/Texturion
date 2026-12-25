@@ -11,7 +11,7 @@ final class MessageMergeTests: XCTestCase {
     /// order-sensitive and silently shifts the moment a field is added, and
     /// this target only compiles in CI. Decoding also exercises the real path
     /// the app uses.
-    private func message(_ id: String, _ status: String?, body: String = "hi") -> Message {
+    private func message(_ id: String, _ status: String?, body: String = "hi", hour: Int = 10) -> Message {
         let statusJson = status.map { "\"\($0)\"" } ?? "null"
         let json = """
         {
@@ -20,7 +20,7 @@ final class MessageMergeTests: XCTestCase {
           "direction": "outbound",
           "body": "\(body)",
           "status": \(statusJson),
-          "created_at": "2026-07-26T10:00:00Z"
+          "created_at": "2026-07-26T\(hour):00:00Z"
         }
         """
         // A fixture that stops decoding is a broken test, not a passing one.
@@ -62,5 +62,11 @@ final class MessageMergeTests: XCTestCase {
         )
         XCTAssertEqual(merged.first { $0.id == "m1" }?.status, "sent")
         XCTAssertEqual(merged.count, 2)
+    }
+
+    func testANoteDeletedBySomebodyElseGoesAndOlderPagesStay() {
+        let existing = [("m4", 13), ("m3", 12), ("m2", 11), ("m1", 10)].map { message($0.0, nil, hour: $0.1) }
+        let merged = mergeMessagesFirstPage(existing, [existing[0], existing[2]])
+        XCTAssertEqual(merged.map(\.id), ["m4", "m2", "m1"])
     }
 }

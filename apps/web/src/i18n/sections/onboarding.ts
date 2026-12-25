@@ -523,6 +523,11 @@ export const onboardingEn = {
   invitedBody:
     "Log in to join your team's shared inbox. Use the email address this " +
     "invite was sent to.",
+  invitedByTo: "{name} invited you to join {company}",
+  createAccountToJoin: "Create an account to join",
+  haveAccountLogIn: "I have an account",
+  signupToJoin: "You join your team right after.",
+  inviteLinkGone: "It was used, replaced or ran out. Ask whoever sent it for a new one.",
   loginToAccept: "Log in to accept",
   noPasswordYet: "No password yet?",
   setOneHere: "Set one here",
@@ -1088,6 +1093,11 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   invitedBody:
     "Connectez-vous pour joindre la boîte de réception partagée de votre " +
     "équipe. Utilisez l'adresse courriel à laquelle cette invitation a été envoyée.",
+  invitedByTo: "{name} vous invite à rejoindre {company}",
+  createAccountToJoin: "Créer un compte pour rejoindre",
+  haveAccountLogIn: "J'ai un compte",
+  signupToJoin: "Vous rejoignez votre équipe juste après.",
+  inviteLinkGone: "Il a été utilisé, remplacé ou a expiré. Demandez-en un nouveau à la personne qui vous l'a envoyé.",
   loginToAccept: "Se connecter pour accepter",
   noPasswordYet: "Pas encore de mot de passe ?",
   setOneHere: "Définissez-en un ici",

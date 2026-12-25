@@ -64,6 +64,8 @@ interface WithdrawnQuote {
   locale?: string;
   withdrawn: true;
   status: "withdrawn";
+  /** The business sent another quote in its place. */
+  replaced?: boolean;
 }
 
 /** "$450.00" — the amount as a person reads it, in the quote's own currency. */
@@ -108,14 +110,17 @@ export function QuotePage({
 
   if (notAvailable || !quote || "withdrawn" in quote || state === "withdrawn") {
     const withdrawn = state === "withdrawn" || (quote && "withdrawn" in quote);
+    const replaced = quote && "withdrawn" in quote && quote.replaced;
+    let words: "replaced" | "withdrawn" | "unavailable" = "unavailable";
+    if (withdrawn) words = replaced ? "replaced" : "withdrawn";
     return (
       <main lang={locale} className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
         <DocumentLanguage locale={locale} />
         <h1 className="text-xl font-semibold tracking-tight">
-          {t(withdrawn ? "quotes.withdrawnTitle" : "quotes.unavailableTitle")}
+          {t(`quotes.${words}Title`)}
         </h1>
         <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
-          {t(withdrawn ? "quotes.withdrawnDetail" : "quotes.unavailableDetail")}
+          {t(`quotes.${words}Detail`)}
         </p>
       </main>
     );

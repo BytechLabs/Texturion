@@ -1,5 +1,6 @@
 package com.loonext.android.features.settings
 
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.auth.SessionPreferencesRule
@@ -29,6 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -190,6 +193,46 @@ class TeamSectionTest {
         press("Cancel invite")
         compose.waitUntil(10_000) { compose.waitForIdle(); "Invite cancelled." in messages }
         assertEquals("DELETE /v1/invites/i1", server.sent.last())
+    }
+
+    @Test
+    fun `with no email the phone shares a link, and an admin still needs one`() {
+        val link = "https://app.example.test/invite/" + "A".repeat(43)
+        val made = invite("i3", "", 7).dropLast(1) + ""","kind":"link","email_sent":false,"link":"$link"}"""
+        server.answer("POST /v1/invites", made)
+        server.answer("GET /v1/invites", """{"data":[${invite("i3", "", 7).dropLast(1)},"kind":"link"}],"next_cursor":null}""")
+        show()
+        waitFor("New link".takeIf { isShown(it) } ?: "Invite link")
+        press("Share a link")
+        var sheet: Intent? = null
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            sheet = sheet ?: shadowOf(compose.activity).nextStartedActivity
+            sheet != null
+        }
+        val sent = sheet?.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertEquals("Join Plumbing on Loonext: $link", sent?.getStringExtra(Intent.EXTRA_TEXT))
+        assertTrue(server.sent.first(), !server.sent.first().contains("email"))
+
+        server.answer("POST /v1/invites/i3/resend", made)
+        openMenuOf("Invite link")
+        assertTrue(!isShown("Copy link"))
+        press("New link")
+        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.any { "i3/resend" in it } }
+    }
+
+    @Test
+    fun `the role can change before they join`() {
+        server.answer("GET /v1/invites", """{"data":[${invite("i1", "casey@example.com", 5)}],"next_cursor":null}""")
+        server.answer("PATCH /v1/invites/i1", invite("i1", "casey@example.com", 5))
+        show()
+        waitFor("casey@example.com")
+        // The members list, the form and the invite each have one; the invite's is last.
+        compose.onAllNodes(hasText("Member") and hasClickAction()).onLast().performClick()
+        compose.waitForIdle()
+        compose.onAllNodes(hasText("Bookkeeper", substring = true) and hasClickAction()).onLast().performClick()
+        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
+        assertEquals("""PATCH /v1/invites/i1 {"role":"bookkeeper"}""", server.sent.single())
     }
 
     @Test

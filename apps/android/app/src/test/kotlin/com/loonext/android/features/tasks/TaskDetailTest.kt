@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Modifier
@@ -16,12 +17,15 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.LocalDate
@@ -33,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** What a task's own screen shows, asks and saves. */
@@ -272,6 +277,50 @@ class TaskDetailTest {
         assertEquals("""POST /v1/tasks/t1/comments {"body":"Gate code 4411"}""", server.sent.single())
     }
 
+    private fun showNote(author: String) {
+        server.answer(
+            "GET /v1/tasks/t1/activity",
+            """{"data":[{"kind":"note","id":"m9","created_at":"2026-12-21T10:00:00Z","body":"Gate code 4411","author":{"user_id":"$author","display_name":"Jordan Lee"}}],"next_cursor":null}""",
+        )
+        show(waitFor = "Gate code 4411")
+    }
+
+    private fun openNoteMenu() {
+        waitUntil { compose.onAllNodesWithContentDescription("Comment actions").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Comment actions").performScrollTo().performClick()
+    }
+
+    @Test
+    fun `a note from the conversation can be changed by whoever wrote it`() {
+        showNote(previewMe().user_id)
+        openNoteMenu()
+        press("Edit")
+        compose.onNode(hasSetTextAction() and hasText("Gate code 4411")).performTextReplacement("Gate code 4412")
+        press("Save")
+        waitForSent()
+        assertEquals("""PATCH /v1/messages/m9 {"body":"Gate code 4412"}""", server.sent.single())
+    }
+
+    @Test
+    fun `a note from the conversation can be deleted and brought back`() {
+        server.answer("DELETE /v1/messages/m9", """{"kind":"message","id":"m9","linked_tasks":[]}""")
+        showNote(previewMe().user_id)
+        openNoteMenu()
+        compose.onAllNodes(hasText("Delete") and hasClickAction()).onLast().performClick()
+        waitForText("Note deleted")
+        press("Undo")
+        waitForSent(2)
+        assertEquals("DELETE /v1/messages/m9", server.sent[0])
+        assertTrue(server.sent[1], server.sent[1].startsWith("POST /v1/trash/restore"))
+    }
+
+    @Test
+    fun `a teammate's note from the conversation can't be changed`() {
+        showNote("usr_9")
+        openNoteMenu()
+        compose.onNodeWithText("Edit").assertDoesNotExist()
+    }
+
     // The menu
 
     @Test
@@ -359,5 +408,71 @@ class TaskDetailTest {
         assertEquals("3 notes", taskDeleteSummary(3, 0, "en"))
         assertEquals("a note and 2 files", taskDeleteSummary(1, 2, "en"))
         assertEquals("2 notes et un fichier", taskDeleteSummary(2, 1, "fr-CA"))
+    }
+
+    // The customer's photos
+
+    private val opensUntil = ZonedDateTime.now().plusDays(30).toInstant().toString()
+
+    private fun showPhotos(vararg fields: String) = show(
+        """"attachments":[
+            {"id":"f1","source":"note","kind":"image","note_id":"n1","created_at":"2026-12-20T15:00:00Z"},
+            {"id":"f2","source":"mms","kind":"image","created_at":"2026-12-19T15:00:00Z"}
+        ],"allowed_actions":["share_photos"]""",
+        *fields,
+        waitFor = "Before",
+    )
+
+    @Test
+    fun `the customer gets their photos in one press, and the link can be turned off`() {
+        server.answer("POST /v1/tasks/t1/photos/send", """{"expires_at":"$opensUntil"}""")
+        showPhotos(""""conversation_id":"c1","contact":{"id":"k1","name":"Maria"}""")
+        press("Text the photos to Maria")
+        waitForText("The photo link works until ${TimestampFormat.calendarDate(opensUntil)}.")
+        waitForText("Photos sent.")
+        press("Stop sharing")
+        waitUntil { !shows("The photo link works until ${TimestampFormat.calendarDate(opensUntil)}.") }
+        assertEquals(
+            listOf("POST /v1/tasks/t1/photos/send {}", "DELETE /v1/tasks/t1/photos/share"),
+            server.sent.toList(),
+        )
+    }
+
+    @Test
+    fun `a task without a conversation gives the link to the phone's share sheet`() {
+        server.answer("POST /v1/tasks/t1/photos/share", """{"url":"https://x.test/photos/abc","expires_at":"$opensUntil"}""")
+        showPhotos()
+        assertTrue(!shows("Text the photos to the customer"))
+        press("Share link")
+        waitForText("The photo link works until")
+        val sheet = shadowOf(compose.activity).nextStartedActivity
+        val shared = IntentCompat.getParcelableExtra(sheet, Intent.EXTRA_INTENT, Intent::class.java)
+        assertEquals("https://x.test/photos/abc", shared?.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test
+    fun `a photo text that fails is said, and nothing reads as shared`() {
+        showPhotos(""""conversation_id":"c1"""")
+        refuseWrites()
+        press("Text the photos to the customer")
+        waitForText("It could not be saved.")
+        assertTrue(!shows("Stop sharing"))
+    }
+
+    @Test
+    fun `only the crew's photos are before or after, and a second press takes it back`() {
+        showPhotos()
+        compose.onAllNodesWithText("Before").assertCountEquals(1)
+        press("Before")
+        waitForSent()
+        press("Before")
+        waitForSent(2)
+        assertEquals(
+            listOf(
+                """PATCH /v1/tasks/t1/photos/n1 {"work_phase":"before"}""",
+                """PATCH /v1/tasks/t1/photos/n1 {"work_phase":null}""",
+            ),
+            server.sent.toList(),
+        )
     }
 }

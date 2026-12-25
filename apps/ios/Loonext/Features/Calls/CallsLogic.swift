@@ -160,10 +160,11 @@ func callCanMessage(_ call: Call) -> Bool {
     call.conversation_id != nil || (call.caller_e164.map { !$0.isBlank } ?? false)
 }
 
-/// Call back goes through the dialer, so it needs a number.
+/// Call back rings the conversation, the contact, or the number.
 func callCanCallBack(_ call: Call) -> Bool {
     // #722: and the server's list, when the row carries one, must offer it.
-    (call.caller_e164.map { !$0.isBlank } ?? false) && call.allowed_actions.allows("call_back")
+    let canReach = call.conversation_id != nil || call.contact_id != nil || !(call.caller_e164?.isBlank ?? true)
+    return canReach && call.allowed_actions.allows("call_back")
 }
 
 func callPrimaryAction(_ call: Call) -> CallRowAction? {

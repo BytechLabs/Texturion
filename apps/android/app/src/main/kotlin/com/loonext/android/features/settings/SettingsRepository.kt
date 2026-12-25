@@ -624,23 +624,27 @@ class SettingsRepository(
      */
     suspend fun createInvite(
         companyId: String,
-        email: String,
+        /** Null makes a link to pass on instead of an email. */
+        email: String?,
         role: String,
         note: String? = null,
     ): Invite =
         api.post(
             "/v1/invites",
             buildJsonObject {
-                put("email", email)
+                email?.let { put("email", it) }
                 put("role", role)
                 note?.trim()?.takeIf { it.isNotEmpty() }?.let { put("note", it) }
             },
             companyId = companyId,
         )
 
-    suspend fun resendInvite(companyId: String, inviteId: String) {
-        api.post<Invite>("/v1/invites/$inviteId/resend", companyId = companyId)
-    }
+    suspend fun resendInvite(companyId: String, inviteId: String): Invite =
+        api.post("/v1/invites/$inviteId/resend", companyId = companyId)
+
+    /** The role somebody will join with. */
+    suspend fun changeInviteRole(companyId: String, inviteId: String, role: String): Invite =
+        api.patch("/v1/invites/$inviteId", mapOf("role" to role), companyId = companyId)
 
     /** The signed-in person's own open invites, from every company. */
     suspend fun myInvites(): Page<Invite> = api.get("/v1/invites/mine", companyId = null)

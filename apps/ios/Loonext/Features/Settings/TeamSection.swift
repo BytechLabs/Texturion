@@ -48,23 +48,37 @@ private func roleBlurb(_ role: String, _ locale: String? = nil) -> String {
     }
 }
 
+private let assignableRoles = [
+    MemberRole.member, MemberRole.admin, MemberRole.readOnly, MemberRole.bookkeeper,
+]
+
+/// A link is passed around, so it never makes an admin.
+private let linkRoles = assignableRoles.filter { $0 != MemberRole.admin }
+
+/// An invite link on its way to the phone's share sheet.
+private struct InviteToShare: Identifiable {
+    let text: String
+
+    var id: String { text }
+
+    init(company: String, link: String, locale: String?) {
+        text = AppStrings.translate(locale, "settingsMore.inviteShareText", ["company": company, "link": link])
+    }
+}
+
 /// #746: the one role control, in the members list and in the invite form. The closed
 /// field shows the role's name; its description is in the open list.
 private struct RoleField: View {
     let role: String
     let enabled: Bool
+    var roles = assignableRoles
     let onSelect: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
         SelectField(
-            options: [
-                MemberRole.member,
-                MemberRole.admin,
-                MemberRole.readOnly,
-                MemberRole.bookkeeper,
-            ].map {
+            options: roles.map {
                 SelectOption($0, title: roleLabel($0, appLocale), detail: roleBlurb($0, appLocale))
             },
             selected: role,
@@ -463,6 +477,7 @@ private struct InvitesCard: View {
     @State private var note = ""
     @State private var sending = false
     @State private var formError: String?
+    @State private var sharing: InviteToShare?
     @FocusState private var isNoteFocused: Bool
 
     @Environment(\.appLocale) private var appLocale
@@ -507,11 +522,16 @@ private struct InvitesCard: View {
                             .foregroundStyle(.secondary)
                         ForEach(Array(pending.enumerated()), id: \.element.id) { index, invite in
                             if index > 0 { Divider() }
-                            PendingInviteRow(scope: scope, invite: invite, onChanged: onChanged)
+                            PendingInviteRow(
+                                scope: scope, companyName: company.name, invite: invite, onChanged: onChanged
+                            )
                         }
                     }
                     .padding(.top, 8)
                 }
+            }
+            .sheet(item: $sharing, onDismiss: onChanged) { invite in
+                ShareSheet(item: invite.text) { _ in sharing = nil }
             }
         }
     }
@@ -534,12 +554,18 @@ private struct InvitesCard: View {
 
     @ViewBuilder
     private var form: some View {
-        TextField(t("settingsMore.email"), text: $email, prompt: Text(verbatim: ""))
-            .keyboardType(.emailAddress)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .disabled(sending)
-            .fieldBox(t("settingsMore.email"))
+        VStack(alignment: .leading, spacing: 4) {
+            TextField(t("settingsMore.email"), text: $email, prompt: Text(verbatim: ""))
+                .keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .disabled(sending)
+                .fieldBox(t("settingsMore.email"))
+            Text(t("settingsMore.emailOrLink"))
+                .font(.golos(12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
         VStack(alignment: .leading, spacing: 4) {
             Text(t("settingsMore.roleLabel"))
                 .font(.golos(12))
@@ -558,11 +584,16 @@ private struct InvitesCard: View {
                 .buttonStyle(.secondary)
                 .disabled(sending)
             }
-            Button(sending ? t("settingsMore.inviting") : t("settingsMore.invite")) { invite() }
+            Button(t(inviteLabelKey)) { invite() }
                 .buttonStyle(.filled)
-                .disabled(sending || email.isBlank)
+                .disabled(sending)
         }
         InlineError(formError)
+    }
+
+    private var inviteLabelKey: String {
+        if sending { return "settingsMore.inviting" }
+        return email.isBlank ? "settingsMore.shareInviteLink" : "settingsMore.invite"
     }
 
     private var noteField: some View {
@@ -602,7 +633,12 @@ private struct InvitesCard: View {
 
     private func invite() {
         let trimmed = email.trimmingCharacters(in: .whitespaces)
-        guard trimmed.contains("@"), trimmed.count >= 3 else {
+        if trimmed.isEmpty {
+            guard role != MemberRole.admin else {
+                formError = t("settingsMore.adminNeedsEmail")
+                return
+            }
+        } else if !trimmed.contains("@") || trimmed.count < 3 {
             formError = t("settingsMore.enterTeammateEmail")
             return
         }
@@ -616,22 +652,27 @@ private struct InvitesCard: View {
             do {
                 let invite = try await scope.repo.createInvite(
                     scope.companyId,
-                    email: trimmed,
+                    email: trimmed.isEmpty ? nil : trimmed,
                     role: role,
                     note: trimmedNote.isEmpty ? nil : trimmedNote
                 )
                 email = ""
                 note = ""
                 isAddingNote = false
-                let notEmailed = invite.email_sent == false
-                if notEmailed { copyToClipboard(inviteLink(invite.id)) }
-                scope.showMessage(
-                    t(
-                        notEmailed ? "settingsMore.inviteEmailFailed" : "settingsMore.inviteSentTo",
-                        ["email": trimmed]
+                if let link = invite.link {
+                    // The list is read again once the share sheet closes.
+                    sharing = InviteToShare(company: company.name, link: link, locale: appLocale)
+                } else {
+                    let notEmailed = invite.email_sent == false
+                    if notEmailed { copyToClipboard(inviteLink(invite.id)) }
+                    scope.showMessage(
+                        t(
+                            notEmailed ? "settingsMore.inviteEmailFailed" : "settingsMore.inviteSentTo",
+                            ["email": trimmed]
+                        )
                     )
-                )
-                onChanged()
+                    onChanged()
+                }
             } catch {
                 formError = error.userMessage
             }
@@ -642,13 +683,17 @@ private struct InvitesCard: View {
 
 private struct PendingInviteRow: View {
     let scope: SettingsScope
+    let companyName: String
     let invite: Invite
     let onChanged: @MainActor () -> Void
 
     @State private var busy = false
+    @State private var sharing: InviteToShare?
 
     @Environment(\.appLocale) private var appLocale
 
+    private var name: String { invite.isLink ? t("settingsMore.inviteLinkClipLabel") : invite.email }
+    private var resendKey: String { invite.isLink ? "settingsMore.newInviteLink" : "settingsMore.resendInvite" }
     private var canResend: Bool { invite.allowed_actions?.contains("resend") == true }
 
     private func t(_ key: String) -> String {
@@ -658,17 +703,20 @@ private struct PendingInviteRow: View {
     var body: some View {
         let expired = isExpired(invite)
         HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 WrappingRows(spacing: 8, lineSpacing: 2) {
-                    Text(invite.email)
+                    Text(name)
                         .font(.golos(15))
                     if expired {
                         StatusPill(label: t("settingsMore.inviteExpired"), tone: .neutral)
                     }
                 }
-                Text(roleLabel(invite.role, appLocale))
-                    .font(.golos(13))
-                    .foregroundStyle(.secondary)
+                RoleField(
+                    role: invite.role,
+                    enabled: !busy,
+                    roles: invite.isLink ? linkRoles : assignableRoles,
+                    onSelect: changeRole
+                )
                 // #521: a note cannot be changed once it is sent, so this is the only
                 // place the person who wrote it can read it again.
                 if let note = invite.note, !note.isBlank {
@@ -681,20 +729,23 @@ private struct PendingInviteRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if expired, canResend {
-                Button(t("settingsMore.resendInvite")) { resend() }
+                Button(t(resendKey)) { resend() }
                     .buttonStyle(.secondary)
                     .controlSize(.small)
                     .disabled(busy)
             }
             RowMenu(
-                name: invite.email,
+                name: name,
                 actions: [
                     RecordAction(
-                        id: "copy-link", labelKey: "settingsMore.copyLink", group: .primary, allowed: !expired
+                        id: "copy-link",
+                        labelKey: "settingsMore.copyLink",
+                        group: .primary,
+                        allowed: !expired && !invite.isLink
                     ),
                     RecordAction(
                         id: "resend",
-                        labelKey: "settingsMore.resendInvite",
+                        labelKey: resendKey,
                         group: .primary,
                         allowed: canResend && !expired
                     ),
@@ -721,26 +772,42 @@ private struct PendingInviteRow: View {
             .disabled(busy)
         }
         .padding(.vertical, 8)
+        .sheet(item: $sharing) { invite in
+            ShareSheet(item: invite.text) { _ in sharing = nil }
+        }
     }
 
     private func resend() {
-        change("settingsMore.inviteResent") {
-            try await scope.repo.resendInvite(scope.companyId, inviteId: invite.id)
+        change {
+            guard let link = try await scope.repo.resendInvite(scope.companyId, inviteId: invite.id).link else {
+                return "settingsMore.inviteResent"
+            }
+            sharing = InviteToShare(company: companyName, link: link, locale: appLocale)
+            return nil
+        }
+    }
+
+    private func changeRole(_ role: String) {
+        guard role != invite.role else { return }
+        change {
+            try await scope.repo.changeInviteRole(scope.companyId, inviteId: invite.id, role: role)
+            return nil
         }
     }
 
     private func cancel() {
-        change("settingsMore.inviteRevoked") {
+        change {
             try await scope.repo.revokeInvite(scope.companyId, inviteId: invite.id)
+            return "settingsMore.inviteRevoked"
         }
     }
 
-    private func change(_ doneKey: String, _ work: @MainActor @escaping () async throws -> Void) {
+    /// `work` answers with what to say, or nil when the screen already shows it.
+    private func change(_ work: @MainActor @escaping () async throws -> String?) {
         busy = true
         Task {
             do {
-                try await work()
-                scope.showMessage(t(doneKey))
+                if let doneKey = try await work() { scope.showMessage(t(doneKey)) }
                 onChanged()
             } catch {
                 scope.showMessage(error.userMessage)
