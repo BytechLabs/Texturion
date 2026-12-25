@@ -271,17 +271,17 @@ class ApiClient(
             execute(method, path, query, body, refreshed.requireUser(expectedUserId), companyId, idempotencyKey)
         if (second.status == 401) {
             // A freshly issued token was refused, so the server has ended this session.
-            endSession(refreshed)
-            _signedOut.tryEmit(Unit)
+            if (endSession(refreshed)) _signedOut.tryEmit(Unit)
         }
         return second.expectSuccess(json)
     }
 
-    /** Clears [refused], unless somebody has signed in again since it was used. */
-    private suspend fun endSession(refused: Session) = refreshMutex.withLock {
-        if (sessionStore.current()?.accessToken == refused.accessToken) {
-            withContext(NonCancellable) { sessionStore.clear() }
-        }
+    /** Clears [refused]. False when somebody has signed in again since it was used, and stays signed in. */
+    private suspend fun endSession(refused: Session): Boolean = refreshMutex.withLock {
+        val current = sessionStore.current() ?: return@withLock true
+        if (current.accessToken != refused.accessToken) return@withLock false
+        withContext(NonCancellable) { sessionStore.clear() }
+        true
     }
 
     private fun Session.requireUser(expectedUserId: String?): String {

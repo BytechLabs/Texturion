@@ -106,6 +106,18 @@ class PushPayloadTest {
     }
 
     @Test
+    fun `a call rings under whatever name the server gave it`() {
+        for (session in listOf("v3:leg-1_a", "sess.2")) {
+            val link = "/calls?call=${java.net.URLEncoder.encode(session, "UTF-8")}"
+            for (kind in listOf(PushKind.CALL, PushKind.CALL_END)) {
+                val content = parsePush(mapOf("kind" to kind, "url" to link))
+                assertEquals(session, content.callSessionId)
+                assertEquals("call:$session", content.tag)
+            }
+        }
+    }
+
+    @Test
     fun `transfer wake keeps the session tag and exposes the transfer id`() {
         val transferId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         val content = parsePush(mapOf(

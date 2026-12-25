@@ -80,8 +80,12 @@ private fun parseKeyed(payload: JsonObject): PresenceMap {
         // `leaves` able to find and remove it — dropping it here would leave a
         // phantom that no diff can ever clear. It also keeps a malformed
         // payload looking like a malformed payload rather than like an absence.
+        //
+        // Every client joins under its own user id, so an entry about anybody
+        // else is dropped.
         out[key] = metas
             ?.mapNotNull { runCatching { parseMeta(it.jsonObject) }.getOrNull() }
+            ?.filter { it.userId == key }
             ?: emptyList()
     }
     return out
@@ -114,6 +118,10 @@ fun applyPresenceDiff(current: PresenceMap, payload: JsonObject): PresenceMap {
 
 /** Every entry across every key, for the shared staleness/label rule. */
 fun presenceEntries(map: PresenceMap): List<PresenceEntry> = map.values.flatten()
+
+/** Only teammates, under the name the workspace knows them by. [names] is keyed by user id. */
+fun teammateEntries(entries: List<PresenceEntry>, names: Map<String, String>): List<PresenceEntry> =
+    entries.mapNotNull { entry -> names[entry.userId]?.let { entry.copy(displayName = it) } }
 
 /**
  * Who else is on this conversation — the Kotlin port of the shared

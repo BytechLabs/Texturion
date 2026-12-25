@@ -116,6 +116,23 @@ class PresenceLogicTest {
     }
 
     @Test
+    fun `an entry counts only for the person whose connection it came from`() {
+        val map = applyPresenceDiff(emptyMap(), obj(
+            """{"joins":{"sam":{"metas":[
+              {"user_id":"dale","conversation_id":"$CONV","display_name":"Dale","at":$NOW,"typing":true},
+              {"user_id":"sam","conversation_id":"$CONV","display_name":"Sam","at":$NOW,"typing":false}]}}}""",
+        ))
+        assertEquals(listOf("sam"), presenceEntries(map).map { it.userId })
+    }
+
+    @Test
+    fun `only teammates show, under the name the workspace knows`() {
+        val entries = listOf(entry(user = "sam", name = "Somebody else"), entry(user = "gone", name = "Gone"))
+        assertEquals(listOf(entry(user = "sam", name = "Sam")), teammateEntries(entries, mapOf("sam" to "Sam", "dale" to "Dale")))
+        assertTrue(teammateEntries(entries, emptyMap()).isEmpty())
+    }
+
+    @Test
     fun `a malformed meta never takes the whole frame down`() {
         // The socket layer cannot afford to throw on a payload it did not
         // expect: one bad frame would kill presence for the session.

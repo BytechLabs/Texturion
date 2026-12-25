@@ -92,6 +92,25 @@ class SessionEndCleanupTest {
         assertEquals("", drafts.load(thread))
     }
 
+    @Test
+    fun `what an interrupted sign-out left behind goes at the next start`() {
+        val drafts = ComposerDrafts(app)
+        runBlocking { drafts.save(thread, "On my way") }
+        PushPrefs.saveCompanyId(app, "c1")
+
+        runBlocking { graph.clearLeftoversWhenSignedOut().join() }
+        assertEquals("a signed-in phone keeps its drafts", "On my way", runBlocking { drafts.load(thread) })
+        assertEquals("c1", PushPrefs.companyId(app))
+
+        SessionEnded.reset()
+        runBlocking {
+            graph.sessionStore.clear()
+            graph.clearLeftoversWhenSignedOut().join()
+        }
+        assertEquals("", runBlocking { drafts.load(thread) })
+        assertNull(PushPrefs.companyId(app))
+    }
+
     private fun waitUntil(done: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 10_000
         while (!done()) {

@@ -9,6 +9,9 @@ import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,6 +19,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlin.coroutines.resume
 
 private const val TAG = "LoonextPush"
+private const val FORGET_TIMEOUT_MS = 10_000L
 
 /** POST /v1/device-push-tokens body (#151 backend contract). */
 @Serializable
@@ -66,6 +70,9 @@ class PushRegistrar(context: Context, private val api: ApiClient) {
         @Volatile
         private var loggedUnavailable = false
 
+        /** A new sign-in waits for [forget], so it never registers a token that is about to go. */
+        private val tokenChange = Mutex()
+
         /**
          * Guarded Firebase init: reuse the default app when present, else try
          * a resource-driven init. Null result = this build ships without
@@ -98,7 +105,7 @@ class PushRegistrar(context: Context, private val api: ApiClient) {
         // Remember the workspace first so a token refresh that races this
         // call still knows where to re-upsert.
         PushPrefs.saveCompanyId(appContext, companyId)
-        val token = fetchToken() ?: return
+        val token = tokenChange.withLock { fetchToken() } ?: return
         upload(companyId, token)
     }
 
@@ -158,7 +165,8 @@ class PushRegistrar(context: Context, private val api: ApiClient) {
     suspend fun forget() {
         val registered = PushPrefs.token(appContext) != null
         PushPrefs.clearRegistration(appContext)
-        if (registered && isFirebaseAvailable(appContext)) deleteFcmToken()
+        if (!registered || !isFirebaseAvailable(appContext)) return
+        tokenChange.withLock { withTimeoutOrNull(FORGET_TIMEOUT_MS) { deleteFcmToken() } }
     }
 
     private suspend fun upload(companyId: String, token: String) {
