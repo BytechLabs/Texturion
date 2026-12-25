@@ -36,7 +36,7 @@
     "p5": "^2.4.0",
     "papaparse": "^5.7.2",
     "posthog-js": "^1.467.0",
-    "posthog-node": "6.12.0",
+    "posthog-node": "6.13.0",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
