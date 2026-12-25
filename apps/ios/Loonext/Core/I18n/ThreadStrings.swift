@@ -66,12 +66,16 @@ enum ThreadStrings {
                 "Expired",
             "quotes.outstandingTitle":
                 "Waiting on an answer",
-            "quotes.chase":
-                "Chase",
-            "quotes.chasing":
-                "Chasing",
-            "quotes.chaseNote":
-                "Chase the {amount} quote — {description}",
+            "quotes.showAll": "Show all {count}",
+            "quotes.remind": "Send a reminder",
+            "quotes.reminded": "Reminded",
+            "quotes.change": "Change",
+            "quotes.quoteAgain": "Quote again",
+            "quotes.replaces": "Sending this withdraws the quote they have now.",
+            "quotes.bookWork": "Book the work",
+            "quotes.moreActions": "More for this quote",
+            "quotes.sendQuote": "Send quote",
+            "quotes.askForPayment": "Ask for payment",
             "quotes.newQuote":
                 "New quote",
             "quotes.sendFor":
@@ -87,11 +91,11 @@ enum ThreadStrings {
             "quotes.descriptionLabel":
                 "What the work is",
             "quotes.expiresInDays":
-                "The price holds for {days} days. You can send it as soon as it is saved.",
+                "The price holds for {days} days.",
             "quotes.needAmount":
                 "Put a number in, and make it more than zero.",
             "quotes.needDescription":
-                "Say what the work is. The customer sees this number.",
+                "Say what the work is. The customer sees this.",
             // --- The thread itself ---------------------------------------
             "thread.notFound": "This conversation doesn't exist or was removed.",
             "thread.backToInbox": "Back to inbox",
@@ -145,6 +149,17 @@ enum ThreadStrings {
             "thread.outboxQueued": "Queued",
             "thread.outboxNotSent": "Not sent",
             "thread.outboxNoticeBody": "Open the conversation to review your message.",
+            // D224: notes and ticks made with no signal.
+            "thread.noteWaiting": "Waiting for a signal. If you close Loonext, open it again to save this.",
+            "thread.noteCannotKeep": "Couldn’t keep this note on your phone. Try again.",
+            "thread.deleteNoteTitle": "Delete this note?",
+            "thread.deleteNoteBody": "What isn’t saved yet is only on this phone.",
+            "thread.outboxNoteNotSaved": "Your note didn’t save",
+            "thread.outboxNoteNoticeBody": "Open it to see why.",
+            "thread.outboxTickNotSaved": "A task you changed didn’t save",
+            "thread.outboxTickNoticeBody": "Open it to see where it stands.",
+            "thread.oneAttachment": "1 attachment",
+            "thread.manyAttachments": "{count} attachments",
             "thread.sending": "Sending…",
             "thread.sent": "Sent",
             "thread.delivered": "Delivered",
@@ -657,9 +672,6 @@ enum ThreadStrings {
             "thread.outboxMediaLost":
                 "The photo for this message is no longer on this device. Send the "
                 + "text on its own, or delete it.",
-            "thread.noteFilesAllFailed": "The note saved, but its files didn't upload.",
-            "thread.noteFilesSomeFailed":
-                "The note saved, but {failed} of {total} files didn't upload.",
             // D64: an answered call can become a task.
             "thread.tasksFromSource": "Tasks from this source",
             "thread.callTaskSourceUnavailable": "Only an answered call or a saved voicemail can become a task.",
@@ -720,11 +732,21 @@ enum ThreadStrings {
             "thread.sysPaymentCancelledGeneric": "{by} called off the request",
             "thread.sysPaymentPaid": "They paid {amount}",
             "thread.sysPaymentPaidGeneric": "They paid",
+            "thread.sysPaymentByHand": "{by} recorded a {amount} payment, {how}",
+            "thread.sysPaymentOwed": "{by} noted that {amount} is owed",
+            "thread.sysPaymentReopened": "{by} marked {amount} as not paid",
             "thread.sysPaymentRefunded": "{amount} went back to them",
             "thread.sysPaymentRefundedGeneric": "The money went back to them",
             "thread.sysPaymentDisputed": "Their bank pulled back {amount}",
             "thread.sysPaymentDisputedGeneric": "Their bank pulled this payment back",
-            "thread.sysPaymentWithDescription": "{line} — {description}",
+            "thread.sysPaymentWithDescription": "{line}, {description}",
+            "thread.sysQuoteSent": "{by} sent a quote",
+            "thread.sysQuoteAccepted": "They accepted the quote",
+            "thread.sysQuoteDeclined": "They said no to the quote",
+            "thread.sysQuoteDeclinedBy": "{by} marked the quote declined",
+            "thread.sysQuoteWithdrawn": "{by} withdrew the quote",
+            "thread.sysQuoteReopened": "{by} reopened the quote",
+            "thread.sysQuoteDetail": "{line}: {amount}, {description}",
             "thread.sysMediaDownloadFailed": "An attachment could not be downloaded. Ask the sender to resend it.",
             "thread.sysMediaTooLarge":
                 "A file this customer sent was too big to save — ask them to send a "
@@ -870,12 +892,16 @@ enum ThreadStrings {
                 "Expiré",
             "quotes.outstandingTitle":
                 "En attente d'une réponse",
-            "quotes.chase":
-                "Relancer",
-            "quotes.chasing":
-                "Relance prévue",
-            "quotes.chaseNote":
-                "Relancer le devis de {amount} — {description}",
+            "quotes.showAll": "Tout afficher ({count})",
+            "quotes.remind": "Envoyer un rappel",
+            "quotes.reminded": "Rappel envoyé",
+            "quotes.change": "Modifier",
+            "quotes.quoteAgain": "Refaire le devis",
+            "quotes.replaces": "L'envoi de ce devis retire celui que le client a déjà.",
+            "quotes.bookWork": "Planifier le travail",
+            "quotes.moreActions": "Autres actions pour ce devis",
+            "quotes.sendQuote": "Envoyer le devis",
+            "quotes.askForPayment": "Demander le paiement",
             "quotes.newQuote":
                 "Faire un devis",
             "quotes.sendFor":
@@ -891,7 +917,7 @@ enum ThreadStrings {
             "quotes.descriptionLabel":
                 "En quoi consistent les travaux",
             "quotes.expiresInDays":
-                "Le prix tient pendant {days} jours. Vous pouvez l'envoyer dès qu'il est enregistré.",
+                "Le prix tient pendant {days} jours.",
             "quotes.needAmount":
                 "Inscrivez un montant supérieur à zéro.",
             "quotes.needDescription":
@@ -947,6 +973,17 @@ enum ThreadStrings {
             "thread.outboxQueued": "En attente",
             "thread.outboxNotSent": "Non envoyé",
             "thread.outboxNoticeBody": "Ouvrez la conversation pour vérifier votre message.",
+            "thread.noteWaiting":
+                "En attente de réseau. Si vous fermez Loonext, rouvrez-le pour enregistrer ceci.",
+            "thread.noteCannotKeep": "Impossible de garder cette note sur votre téléphone. Réessayez.",
+            "thread.deleteNoteTitle": "Supprimer cette note ?",
+            "thread.deleteNoteBody": "Ce qui n’est pas encore enregistré se trouve seulement sur ce téléphone.",
+            "thread.outboxNoteNotSaved": "Votre note n’est pas enregistrée",
+            "thread.outboxNoteNoticeBody": "Ouvrez-la pour voir pourquoi.",
+            "thread.outboxTickNotSaved": "Une tâche modifiée n’est pas enregistrée",
+            "thread.outboxTickNoticeBody": "Ouvrez-la pour voir où elle en est.",
+            "thread.oneAttachment": "1 pièce jointe",
+            "thread.manyAttachments": "{count} pièces jointes",
             "thread.sending": "Envoi…",
             "thread.sent": "Envoyé",
             "thread.delivered": "Livré",
@@ -1498,12 +1535,6 @@ enum ThreadStrings {
             "thread.outboxMediaLost":
                 "La photo de ce message n'est plus sur cet appareil. Envoyez le "
                 + "texte seul, ou supprimez-le.",
-            "thread.noteFilesAllFailed":
-                "La note est enregistrée, mais ses fichiers n'ont pas été "
-                + "téléversés.",
-            "thread.noteFilesSomeFailed":
-                "La note est enregistrée, mais {failed} fichiers sur {total} n'ont "
-                + "pas été téléversés.",
             "thread.tasksFromSource": "Tâches liées à cette source",
             "thread.callTaskSourceUnavailable": "Seuls un appel auquel on a répondu ou un message vocal enregistré peuvent devenir une tâche.",
             "thread.makeTaskFromCall": "Créer une tâche à partir de cet appel",
@@ -1565,11 +1596,21 @@ enum ThreadStrings {
             "thread.sysPaymentCancelledGeneric": "{by} a annulé la demande",
             "thread.sysPaymentPaid": "Le client a payé {amount}",
             "thread.sysPaymentPaidGeneric": "Le client a payé",
+            "thread.sysPaymentByHand": "{by} a noté un paiement de {amount}, {how}",
+            "thread.sysPaymentOwed": "{by} a noté que {amount} reste à payer",
+            "thread.sysPaymentReopened": "{by} a indiqué que {amount} n'est pas payé",
             "thread.sysPaymentRefunded": "{amount} lui a été remboursé",
             "thread.sysPaymentRefundedGeneric": "L'argent lui a été remboursé",
             "thread.sysPaymentDisputed": "Sa banque a repris {amount}",
             "thread.sysPaymentDisputedGeneric": "Sa banque a repris ce paiement",
-            "thread.sysPaymentWithDescription": "{line} — {description}",
+            "thread.sysPaymentWithDescription": "{line}, {description}",
+            "thread.sysQuoteSent": "{by} a envoyé un devis",
+            "thread.sysQuoteAccepted": "Le client a accepté le devis",
+            "thread.sysQuoteDeclined": "Le client a refusé le devis",
+            "thread.sysQuoteDeclinedBy": "{by} a marqué le devis comme refusé",
+            "thread.sysQuoteWithdrawn": "{by} a retiré le devis",
+            "thread.sysQuoteReopened": "{by} a rouvert le devis",
+            "thread.sysQuoteDetail": "{line} : {amount}, {description}",
             "thread.sysMediaDownloadFailed": "Impossible de télécharger une pièce jointe. Demandez à la personne de la renvoyer.",
             "thread.sysMediaTooLarge":
                 "Un fichier envoyé par ce client était trop gros pour être conservé "

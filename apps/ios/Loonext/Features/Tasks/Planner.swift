@@ -16,7 +16,11 @@ struct Planner: View {
     /// The weeks with a save on its way, so a refresh can't undo what's shown.
     @State private var saving: [String] = []
     @State private var form: BookingStart?
+    @State private var moving: MovingDay?
+    @State private var offFor: PlannerPerson?
     @State private var hoursFor: PlannerPerson?
+    /// Opened once the time off sheet is closed, which would cover it.
+    @State private var waitingHours: PlannerPerson?
     @State private var offeredInitialTask = false
     @State private var correction: BookingCorrectionNotice?
     /// Shown once the sheet about the customer's text is closed, which would cover it.
@@ -69,10 +73,7 @@ struct Planner: View {
                     dayStrip
                 }
                 if let shown {
-                    Text(dayName(date).capitalizedFirst)
-                        .font(.golos(17, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
-                        .accessibilityAddTraits(.isHeader)
+                    dayHeading(shown)
                     nobodySection(shown)
                     ForEach(shown.people) { person in personSection(person, in: shown) }
                     toBookSection(shown)
@@ -120,10 +121,33 @@ struct Planner: View {
                 )
             }
         }
+        .sheet(item: $moving) { day in
+            if let week {
+                MoveDaySheet(week: week, date: day.id, loadWeek: loadWeek, loadMove: loadMove) { change, message in
+                    moving = nil
+                    save(change, in: week.days[0], message: message)
+                }
+            }
+        }
         .sheet(item: $correction, onDismiss: showWaitingNotice) { notice in
             BookingCorrectionSheet(
                 repository: MessagingRepository(api: graph.api), companyId: companyId, notice: notice
             )
+        }
+        .sheet(item: $offFor, onDismiss: showWaitingHours) { person in
+            if let week {
+                TimeOffSheet(
+                    opened: week,
+                    person: person,
+                    loadWeek: loadWeek,
+                    onSave: { from, to in await saveTimeOff(from, to, for: person) },
+                    onRemove: { off in await removeTimeOff(off, for: person) },
+                    onHours: canSetHours ? {
+                        waitingHours = person
+                        offFor = nil
+                    } : nil
+                )
+            }
         }
         .sheet(item: $hoursFor) { person in
             WorkingHoursSheet(person: person) { hours in await saveHours(hours, for: person) }
@@ -216,6 +240,22 @@ struct Planner: View {
         .accessibilityAddTraits(chosen ? [.isSelected] : [])
     }
 
+    private func dayHeading(_ week: PlannerWeek) -> some View {
+        HStack {
+            Text(dayName(date).capitalizedFirst)
+                .font(.golos(17, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            if canBook, !week.movable(on: date).isEmpty {
+                Button(text("contactsTasks.planMoveDay")) { moving = MovingDay(id: date) }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
     // MARK: - People
 
     /// The visits of the day that nobody is going to yet.
@@ -244,12 +284,12 @@ struct Planner: View {
                 Text(name)
                     .font(.golos(15, weight: .semibold))
                     .foregroundStyle(BrandColor.ink)
-                if canSetHours {
-                    Button(text("contactsTasks.planHours")) { hoursFor = person }
+                if canSetHours || person.id == me.user_id {
+                    Button(text("contactsTasks.planTimeOff")) { offFor = person }
                         .buttonStyle(.secondary)
                         .controlSize(.small)
                         .frame(minHeight: 44)
-                        .accessibilityLabel(text("contactsTasks.planHoursTitle", ["name": name]))
+                        .accessibilityLabel(text("contactsTasks.planTimeOffTitle", ["name": name]))
                 }
                 Spacer(minLength: 0)
                 if canBook {
@@ -294,15 +334,7 @@ struct Planner: View {
                     .strikethrough(task.done)
                     .multilineTextAlignment(.leading)
                 if let warning = booking.warning?.text(locale: appLocale) {
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.scaled(IconSize.small))
-                            .foregroundStyle(BrandColor.overdueAmber)
-                            .accessibilityHidden(true)
-                        Text(warning)
-                            .font(.golos(13))
-                            .multilineTextAlignment(.leading)
-                    }
+                    PlannerWarningRow(text: warning)
                 }
             }
             .foregroundStyle(BrandColor.ink)
@@ -375,6 +407,10 @@ struct Planner: View {
         try await graph.api.get(
             "/v1/planner", query: PlannerWeek.query(day: day, task: initialTask), companyId: companyId
         )
+    }
+
+    private func loadMove(_ ask: DayMoveAsk) async throws -> DayMove {
+        try await graph.api.get("/v1/planner/move", query: ask.query, companyId: companyId)
     }
 
     private func load() async {
@@ -471,6 +507,79 @@ struct Planner: View {
 
     private func finishSaving(_ day: String) {
         if let index = saving.firstIndex(of: day) { saving.remove(at: index) }
+    }
+
+    private func sendTimeOff(
+        _ from: String, _ to: String, for person: PlannerPerson, in day: String, undo: Bool
+    ) async throws -> SavedTimeOff {
+        let saved: SavedTimeOff = try await graph.api.post(
+            "/v1/planner/time-off",
+            body: TimeOffRequest(
+                day: day, task: initialTask, assignee_id: person.id, from: from, to: to, undo: undo
+            ),
+            companyId: companyId
+        )
+        show(saved.week)
+        return saved
+    }
+
+    private func deleteTimeOff(_ id: String, in day: String, undo: Bool) async throws {
+        var query = PlannerWeek.query(day: day, task: initialTask)
+        query["undo"] = undo ? "true" : "false"
+        let removed: RemovedTimeOff = try await graph.api.deleteReturning(
+            "/v1/planner/time-off/\(id)", query: query, companyId: companyId
+        )
+        show(removed.week)
+    }
+
+    private func presentUndoable(_ message: String, undo: @escaping @MainActor () async throws -> Void) {
+        present(Toast.undoable(id: nextNotice(), text: message, locale: appLocale) {
+            Task {
+                do {
+                    try await undo()
+                } catch {
+                    present(ThreadNotice(id: nextNotice(), text: error.userMessage))
+                }
+            }
+        })
+    }
+
+    private func saveTimeOff(_ from: String, _ to: String, for person: PlannerPerson) async -> String? {
+        guard let day = week?.days.first else { return nil }
+        do {
+            let saved = try await sendTimeOff(from, to, for: person, in: day, undo: false)
+            offFor = nil
+            var message = text("contactsTasks.planTimeOffSaved")
+            if saved.visits == 1 { message += " " + text("contactsTasks.planStillBookedOne") }
+            if saved.visits > 1 {
+                message += " " + text("contactsTasks.planStillBookedMany", ["count": String(saved.visits)])
+            }
+            presentUndoable(message) { try await deleteTimeOff(saved.id, in: day, undo: true) }
+            // The visits left behind say so, beside the button that moves them.
+            if let first = saved.first_visit { date = first }
+            return nil
+        } catch {
+            return error.userMessage
+        }
+    }
+
+    private func removeTimeOff(_ off: TimeOff, for person: PlannerPerson) async -> String? {
+        guard let day = week?.days.first else { return nil }
+        do {
+            try await deleteTimeOff(off.id, in: day, undo: false)
+            offFor = nil
+            presentUndoable(text("contactsTasks.planTimeOffRemoved")) {
+                _ = try await sendTimeOff(off.from, off.to, for: person, in: day, undo: true)
+            }
+            return nil
+        } catch {
+            return error.userMessage
+        }
+    }
+
+    private func showWaitingHours() {
+        hoursFor = waitingHours
+        waitingHours = nil
     }
 
     private func saveHours(_ hours: [DayForm]?, for person: PlannerPerson) async -> String? {

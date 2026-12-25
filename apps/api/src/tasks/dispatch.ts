@@ -65,6 +65,8 @@ export interface DispatchPlan {
     name: string | null;
     shifts?: Record<string, WorkerHours>;
     availability?: Record<string, WorkerHours>;
+    /** Days they are away, from today on. */
+    time_off?: { id: string; from: string; to: string }[];
   }[];
   days: DispatchDay[];
   tasks: DispatchTask[];

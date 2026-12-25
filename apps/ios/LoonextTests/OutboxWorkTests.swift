@@ -1,0 +1,233 @@
+import SwiftUI
+import XCTest
+
+@testable import Loonext
+
+/// A server the test can put out of reach, or have refuse one thing.
+private actor PatchyServer: HTTPClient {
+    struct Seen: Sendable {
+        let path: String
+        let body: String
+        let key: String?
+    }
+
+    enum Answer: Sendable {
+        case ok, dropped
+        case refused(Int, String)
+    }
+
+    private(set) var seen: [Seen] = []
+    private var answer: @Sendable (Seen, Int) -> Answer = { _, _ in .ok }
+
+    var uploads: [Seen] { seen.filter { $0.path == "/v1/attachments" } }
+
+    /// `answer` is given each request and how many came before it to the same place.
+    func set(_ answer: @escaping @Sendable (Seen, Int) -> Answer) {
+        self.answer = answer
+    }
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let url = try XCTUnwrap(request.url)
+        let now = Seen(
+            path: url.path,
+            body: String(decoding: request.httpBody ?? Data(), as: UTF8.self),
+            key: request.value(forHTTPHeaderField: "Idempotency-Key")
+        )
+        let earlier = seen.filter { $0.path == now.path }.count
+        switch answer(now, earlier) {
+        case .dropped:
+            throw URLError(.notConnectedToInternet)
+        case .refused(let status, let code):
+            seen.append(now)
+            return try reply(url, status, #"{"error":{"code":"\#(code)","message":"No."}}"#)
+        case .ok:
+            seen.append(now)
+            return try reply(url, 200, words(for: now.path))
+        }
+    }
+
+    private func reply(_ url: URL, _ status: Int, _ body: String) throws -> (Data, URLResponse) {
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)
+        return (Data(body.utf8), try XCTUnwrap(response))
+    }
+
+    private func words(for path: String) -> String {
+        if path.hasSuffix("/notes") {
+            return #"""
+            {"id":"n1","conversation_id":"cv1","direction":"note","body":"Done","created_at":"2026-12-25T10:00:00Z"}
+            """#
+        }
+        if path.hasSuffix("/comments") {
+            return #"""
+            {"kind":"comment","id":"k1","body":"Done","created_at":"2026-12-25T10:00:00Z","attachments":[]}
+            """#
+        }
+        if path == "/v1/attachments" {
+            return #"{"id":"a1","owner_type":"note","owner_id":"n1","created_at":"2026-12-25T10:00:00Z"}"#
+        }
+        return "{}"
+    }
+}
+
+/// D224: ticks and notes made with no signal are kept, and go once there is one.
+@MainActor
+final class OutboxWorkTests: XCTestCase {
+    private var folder = FileManager.default.temporaryDirectory
+    private var server = PatchyServer()
+    private var store = Outbox()
+    private var outbox: OutboxCoordinator!
+
+    override func setUp() async throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        server = PatchyServer()
+        store = Outbox(
+            defaults: try XCTUnwrap(UserDefaults(suiteName: folder.lastPathComponent)),
+            mediaRoot: folder.appendingPathComponent("Outbox", isDirectory: true)
+        )
+        let session = signedInStore()
+        let api = ApiClient(sessionStore: session, auth: SupabaseAuth(), transport: server)
+        outbox = OutboxCoordinator(
+            store: store,
+            repository: MessagingRepository(api: api),
+            tasks: TaskMutations(api: api),
+            files: MultipartClient(api: api, sessionStore: session),
+            sessionStore: session
+        )
+    }
+
+    override func tearDown() async throws {
+        UserDefaults.standard.removePersistentDomain(forName: folder.lastPathComponent)
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func note(conversationId: String = "cv1", createdAt: String = "2026-12-25T10:00:00Z") -> QueuedSend {
+        QueuedSend(
+            localId: "note-1",
+            companyId: "c1",
+            conversationId: conversationId,
+            body: "Done",
+            createdAt: createdAt,
+            ownerUserId: "u1",
+            kind: .note,
+            taskId: "t1"
+        )
+    }
+
+    private func files(_ names: String...) throws -> [OutboxMediaBytes] {
+        try names.map { name in
+            let file = folder.appendingPathComponent(name)
+            try Data(name.utf8).write(to: file)
+            return OutboxMediaBytes(contentType: "text/plain", file: file, name: name)
+        }
+    }
+
+    func testATickMadeWithNoSignalIsKeptAndSentWhenThereIsOne() async throws {
+        await server.set { _, _ in .dropped }
+        try await outbox.setTaskDone(companyId: "c1", taskId: "t1", messageId: "m1", done: true)
+        XCTAssertEqual(store.savedTicks(of: "u1").map(\.taskId), ["t1"])
+
+        await server.set { _, _ in .ok }
+        await outbox.flush(.done)
+        let paths = await server.seen.map(\.path)
+        XCTAssertEqual(paths, ["/v1/messages/m1"])
+        XCTAssertTrue(store.all().isEmpty)
+    }
+
+    func testOnlyTheLastAnswerForATaskIsSent() async throws {
+        await server.set { _, _ in .dropped }
+        try await outbox.setTaskDone(companyId: "c1", taskId: "t1", messageId: nil, done: true)
+        try await outbox.setTaskDone(companyId: "c1", taskId: "t1", messageId: nil, done: false)
+        await server.set { _, _ in .ok }
+        await outbox.flush(.done)
+        let bodies = await server.seen.map(\.body)
+        XCTAssertEqual(bodies, [#"{"done":false}"#])
+    }
+
+    func testATickTheServerRefusesSaysSoToWhoeverIsLooking() async {
+        await server.set { _, _ in .refused(403, "forbidden") }
+        do {
+            try await outbox.setTaskDone(companyId: "c1", taskId: "t1", messageId: nil, done: true)
+            XCTFail("the refusal has to reach the screen")
+        } catch {
+            XCTAssertEqual((error as? ApiError)?.code, "forbidden")
+        }
+        XCTAssertTrue(store.all().isEmpty)
+    }
+
+    func testANoteGoesOnceWithItsFilesPickingUpWhereTheSignalDropped() async throws {
+        XCTAssertTrue(store.enqueue(note(), media: try files("one.txt", "two.txt")))
+        await server.set { seen, earlier in seen.path == "/v1/attachments" && earlier == 1 ? .dropped : .ok }
+        await outbox.flush(.note)
+        let left = try XCTUnwrap(store.all().first)
+        XCTAssertEqual(left.savedNoteId, "n1")
+        XCTAssertEqual(left.media.map(\.name), ["two.txt"])
+
+        await server.set { _, _ in .ok }
+        await outbox.flush(.note)
+        XCTAssertTrue(store.all().isEmpty)
+        let seen = await server.seen
+        XCTAssertEqual(seen.filter { $0.path.hasSuffix("/notes") }.map(\.key), ["note-1"])
+        XCTAssertEqual(seen.last?.body.contains("two.txt"), true)
+    }
+
+    func testOneFileTheServerWillNotTakeDoesNotHoldBackTheOthers() async throws {
+        XCTAssertTrue(store.enqueue(note(), media: try files("bad.txt", "good.txt")))
+        await server.set { seen, _ in seen.body.contains("bad.txt") ? .refused(422, "validation_failed") : .ok }
+        await outbox.flush(.note)
+        let left = try XCTUnwrap(store.all().first)
+        XCTAssertEqual(left.media.map(\.name), ["bad.txt"])
+        XCTAssertTrue(left.blocked)
+        let uploads = await server.uploads.count
+        XCTAssertEqual(uploads, 2)
+    }
+
+    func testANoteOnATaskWithNoConversationIsACommentUnderItsOwnId() async throws {
+        XCTAssertTrue(store.enqueue(note(conversationId: ""), media: try files("one.txt")))
+        await outbox.flush(.note)
+        let seen = await server.seen
+        XCTAssertEqual(seen.first?.path, "/v1/tasks/t1/comments")
+        XCTAssertEqual(seen.first?.key, "note-1")
+        XCTAssertEqual(seen.last?.body.contains("task_comment"), true)
+    }
+
+    func testAWeekWithoutASignalDoesNotMakeANoteStale() async {
+        XCTAssertTrue(store.enqueue(note(createdAt: "2020-01-01T00:00:00Z"), media: []))
+        await outbox.flush(.note)
+        XCTAssertTrue(store.all().isEmpty)
+    }
+
+    func testAKeptFileOutlivesThePickedCopy() throws {
+        let picked = try files("site.jpg")
+        XCTAssertTrue(store.enqueue(note(), media: picked))
+        try FileManager.default.removeItem(at: XCTUnwrap(picked.first?.file))
+        let row = try XCTUnwrap(store.all().first)
+        XCTAssertEqual(store.readMedia(row.localId, try XCTUnwrap(row.media.first)), Data("site.jpg".utf8))
+    }
+
+    func testWaitingNotesInBothThemes() async throws {
+        var waiting = note()
+        waiting.media = [QueuedMedia(fileName: "0.bin", contentType: "image/jpeg", name: "after.jpg")]
+        waiting.lastError = "No signal"
+        var refused = note()
+        refused.lastError = "This task was deleted."
+        refused.blocked = true
+        let rows = [waiting, refused]
+        try await keepPictures("notes waiting for a signal", height: 420) { _ in
+            VStack(spacing: 8) {
+                ForEach(rows.indices, id: \.self) { index in
+                    PendingBubble(
+                        pending: PendingSend(
+                            localId: "note-1", body: "Done", mediaCount: rows[index].media.count,
+                            createdAt: "2026-12-25T10:00:00Z", idempotencyKey: "note-1",
+                            note: WaitingNote(rows[index])
+                        )
+                    )
+                }
+                Spacer()
+            }
+            .padding(.top, 16)
+            .background(BrandColor.canvas)
+        }
+    }
+}

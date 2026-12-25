@@ -22,6 +22,7 @@ import { apiFetch } from "./client";
 import { ApiError } from "./error";
 import { patchConversationLists } from "./conversations";
 import { keys } from "./keys";
+import { refreshAfterRecordChange } from "./trash";
 import type {
   ConversationDetail,
   ConversationListItem,
@@ -297,6 +298,17 @@ export function useSendMessage(conversationId: string) {
         );
       });
     },
+  });
+}
+
+/** PATCH /v1/messages/:id { body }: new words for a note, from whoever wrote it. */
+export function useEditNote() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: string }) =>
+      apiFetch<Message>(`/v1/messages/${id}`, { method: "PATCH", companyId, body: { body } }),
+    onSuccess: () => refreshAfterRecordChange(queryClient, companyId),
   });
 }
 

@@ -8,6 +8,7 @@ import { ActivityTimeline } from '@/components/activity/activity-timeline';
 import type { ActivityExtraItem } from '@/components/activity/activity-timeline';
 import { AttachmentItem } from "@/components/attachments/attachment-item";
 import { MemberAvatar } from "@/components/inbox/member-avatar";
+import { EditNoteDialog } from "@/components/thread/edit-note-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,8 +19,11 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
 import { useDeleteTaskComment, useEditTaskComment, useTaskActivity } from "@/lib/api/task-activity";
+import { useDeleteMessage } from "@/lib/api/trash";
 import type { TaskCommentFile, TaskFeedItem } from "@/lib/api/types";
+import { useDeletedToast } from "@/lib/hooks/use-records-delete";
 import { reducedMotionScrollBehavior } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 import { Timestamp } from "@/components/ui/timestamp";
 
 import { ReferenceText } from "./reference-text";
@@ -81,7 +85,10 @@ export function TaskFeed({
             {
               id: item.id,
               occurred_at: item.created_at,
-              node: <Note item={item} isJustPosted={item.id === postedId} taskFileCount={taskFileCount} />,
+              node: (
+                <Note item={item} isOwn={item.author?.user_id === userId} canModerate={canModerate}
+                  isJustPosted={item.id === postedId} taskFileCount={taskFileCount} />
+              ),
             },
           ];
         }
@@ -130,27 +137,41 @@ function Files({ files }: { files: TaskCommentFile[] }) {
 
 function Note({
   item,
+  isOwn,
+  canModerate,
   isJustPosted,
   taskFileCount,
 }: {
   item: NoteItem;
+  isOwn: boolean;
+  canModerate: boolean;
   isJustPosted: boolean;
   taskFileCount: number;
 }) {
   const t = useT();
   const ref = useScrollToPosted(isJustPosted, item.attachments.length, taskFileCount);
   const name = item.author?.display_name ?? t("tasks.aTeammate");
+  const [editing, setEditing] = useState(false);
+  const remove = useDeleteMessage();
+  const announceDeleted = useDeletedToast();
+  const deleteNote = () => remove.mutate({ id: item.id, includeTasks: false }, {
+    onSuccess: () => announceDeleted(t("trash.noteDeleted"), [{ kind: "message", id: item.id }]),
+    onError: () => toast.error(t("trash.messageDeleteFailed")),
+  });
   return (
     <div ref={ref} className="flex scroll-mb-5 gap-2.5">
       <MemberAvatar name={name} className="mt-0.5 size-6" />
       <div className="min-w-0 flex-1 rounded-app-card border border-app-amber-line bg-app-amber-bg px-3 py-2">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-baseline gap-2">
           <span className="text-[12px] font-semibold text-app-amber-ink">{name}</span>
-          <Timestamp
-            at={item.created_at}
-            style="long"
-            className="shrink-0 text-[11px] text-app-amber-ink/70"
-          />
+          <span className="ml-auto shrink-0 text-[11px] text-app-amber-ink/70">
+            <Timestamp at={item.created_at} style="long" />
+            {item.edited_at && `, ${t("tasks.commentEdited")}`}
+          </span>
+          {(isOwn || canModerate) && (
+            <EntryMenu label={t("thread.moreActions")} className="text-app-amber-ink"
+              onEdit={isOwn ? () => setEditing(true) : undefined} onDelete={deleteNote} />
+          )}
         </div>
         {item.body !== "" && (
           <p className="mt-0.5 text-[13px] text-app-amber-ink">
@@ -159,7 +180,34 @@ function Note({
         )}
         <Files files={item.attachments} />
       </div>
+      {editing && (
+        <EditNoteDialog note={{ id: item.id, body: item.body, hasFiles: item.attachments.length > 0 }}
+          onClose={() => setEditing(false)} />
+      )}
     </div>
+  );
+}
+
+/** What somebody can do to an entry they wrote, or that they look after. */
+function EntryMenu({ label, className, onEdit, onDelete }: {
+  label: string;
+  className?: string;
+  onEdit?: () => void;
+  onDelete?: () => void;
+}) {
+  const t = useT();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} className={cn("size-6", className)}>
+          <MoreHorizontal className="size-4" strokeWidth={1.75} />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {onEdit && <DropdownMenuItem onSelect={onEdit}>{t("tasks.commentEdit")}</DropdownMenuItem>}
+        {onDelete && <DropdownMenuItem onSelect={onDelete}>{t("tasks.commentDelete")}</DropdownMenuItem>}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -214,45 +262,17 @@ function Comment({
             {item.edited_at !== null && `, ${t("tasks.commentEdited")}`}
           </span>
           {(canEdit || canDelete) && !editing && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t("tasks.commentActionsAria")}
-                  className="ml-auto size-6 text-app-muted"
-                >
-                  <MoreHorizontal className="size-4" strokeWidth={1.75} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {canEdit && (
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      setDraft(item.body);
-                      setEditing(true);
-                    }}
-                  >
-                    {t("tasks.commentEdit")}
-                  </DropdownMenuItem>
-                )}
-                {canDelete && (
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      remove.mutate(
-                        { commentId: item.id },
-                        {
-                          onError: () => toast.error(t("tasks.commentDeleteFailed")),
-                        },
-                      )
-                    }
-                  >
-                    {t("tasks.commentDelete")}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <EntryMenu
+              label={t("tasks.commentActionsAria")}
+              className="ml-auto text-app-muted"
+              onEdit={canEdit ? () => {
+                setDraft(item.body);
+                setEditing(true);
+              } : undefined}
+              onDelete={canDelete ? () => remove.mutate({ commentId: item.id }, {
+                onError: () => toast.error(t("tasks.commentDeleteFailed")),
+              }) : undefined}
+            />
           )}
         </div>
         {editing ? (

@@ -37,7 +37,7 @@ const QUOTE_ID = "66666666-6666-4666-8666-666666666666";
 const MESSAGE_ID = "77777777-7777-4777-8777-777777777777";
 
 function buildHarness(
-  options: { optedOut?: boolean; numberStatus?: string; quote?: Record<string, unknown> } = {},
+  options: { optedOut?: boolean; carrierDown?: boolean; numberStatus?: string; quote?: Record<string, unknown> } = {},
 ) {
   const env = completeEnv();
   const rest = new FakeRest(env);
@@ -92,6 +92,8 @@ function buildHarness(
     decided_at: null,
     updated_at: new Date().toISOString(),
     message_id: null,
+    reminded_at: null,
+    replaces_quote_id: null,
     ...options.quote,
   });
 
@@ -138,6 +140,7 @@ function buildHarness(
   const telnyx: FetchRoute = async (url, request) => {
     if (url.origin !== "https://api.telnyx.com") return undefined;
     telnyxCalls.push(await request.json<{ text: string }>());
+    if (options.carrierDown) return Response.json({ errors: [{ code: "10015", title: "Bad request" }] }, { status: 400 });
     return Response.json({ data: { id: "telnyx-msg-0001", parts: 2 } });
   };
   stubFetch(telnyx, rest.route());
@@ -146,13 +149,17 @@ function buildHarness(
     env,
     rest,
     telnyxCalls,
-    send: () =>
-      app.request(
-        `/v1/quotes/${QUOTE_ID}/send`,
-        { method: "POST", headers: { "Content-Type": "application/json" } },
-        env,
-      ),
+    send: () => post("send"),
+    remind: () => post("remind"),
   };
+
+  function post(action: string) {
+    return app.request(
+      `/v1/quotes/${QUOTE_ID}/${action}`,
+      { method: "POST", headers: { "Content-Type": "application/json" } },
+      env,
+    );
+  }
 }
 
 afterEach(() => {
@@ -269,5 +276,63 @@ describe("#287 POST /quotes/:id/send", () => {
     const response = await harness.send();
     expect(response.status).toBeGreaterThanOrEqual(400);
     expect(harness.rest.rows("messages")).toHaveLength(0);
+  });
+});
+
+describe("D221 another version of a quote", () => {
+  it("does not go out once the customer has said yes to the earlier one", async () => {
+    const earlier = "88888888-8888-4888-8888-888888888888";
+    const harness = buildHarness({ quote: { replaces_quote_id: earlier } });
+    harness.rest.insert("quotes", { id: earlier, company_id: COMPANY_ID, status: "accepted" });
+
+    const response = await harness.send();
+
+    expect(response.status).toBe(409);
+    expect(harness.telnyxCalls).toHaveLength(0);
+    expect(harness.rest.rows("quotes")[0].status).toBe("draft");
+  });
+});
+
+describe("D221 POST /quotes/:id/remind", () => {
+  const DAY = 86_400_000;
+  const waiting = { status: "viewed", sent_at: new Date(Date.now() - 3 * DAY).toISOString() };
+
+  it("texts the customer the open quote with a link that works", async () => {
+    const harness = buildHarness({ quote: waiting });
+    const response = await harness.remind();
+
+    expect(response.status).toBe(200);
+    expect(harness.telnyxCalls).toHaveLength(1);
+    expect(harness.telnyxCalls[0].text).toContain("your quote of $450 for Replace the water heater is still open");
+    expect(harness.telnyxCalls[0].text).toMatch(/\/q\/[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/);
+    expect(String(harness.rest.rows("messages")[0].body)).toContain("/q/[private link]");
+    const [quote] = harness.rest.rows("quotes");
+    expect(quote.status).toBe("viewed");
+    expect(quote.reminded_at).not.toBeNull();
+    await expect(response.json()).resolves.not.toHaveProperty("message_id");
+  });
+
+  it("texts once when it is pressed twice", async () => {
+    const harness = buildHarness({ quote: waiting });
+    expect((await harness.remind()).status).toBe(200);
+    expect((await harness.remind()).status).toBe(409);
+    expect(harness.telnyxCalls).toHaveLength(1);
+  });
+
+  it.each([
+    ["accepted", { ...waiting, status: "accepted" }],
+    ["lapsed", { ...waiting, expires_at: new Date(Date.now() - DAY).toISOString() }],
+    ["sent this morning", { ...waiting, sent_at: new Date().toISOString() }],
+    ["still a draft", {}],
+  ])("sends nothing about a quote that is %s", async (_name, quote) => {
+    const harness = buildHarness({ quote });
+    expect((await harness.remind()).status).toBe(409);
+    expect(harness.telnyxCalls).toHaveLength(0);
+  });
+
+  it.each([{ optedOut: true }, { carrierDown: true }])("can be pressed again when no text went out: %o", async (options) => {
+    const harness = buildHarness({ ...options, quote: waiting });
+    expect((await harness.remind()).status).toBeGreaterThanOrEqual(400);
+    expect(harness.rest.rows("quotes")[0].reminded_at).toBeNull();
   });
 });

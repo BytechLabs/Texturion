@@ -23,12 +23,14 @@ final class TeamSectionTests: XCTestCase {
         """
     }
 
-    private func invite(_ id: String, _ email: String, _ role: String, expires: String, note: String? = nil) -> String {
+    private func invite(
+        _ id: String, _ email: String, _ role: String, expires: String, note: String? = nil, kind: String = "email"
+    ) -> String {
         let said = note.map { "\"\($0)\"" } ?? "null"
         return """
         {"id":"\(id)","company_id":"c1","invited_by":"u1","email":"\(email)","role":"\(role)",\
         "expires_at":"\(expires)","created_at":"\(ago(100))","note":\(said),\
-        "allowed_actions":["revoke","resend"]}
+        "allowed_actions":["revoke","resend"],"kind":"\(kind)"}
         """
     }
 
@@ -65,6 +67,7 @@ final class TeamSectionTests: XCTestCase {
                     "i1", "casey@example.com", "member", expires: ago(-120),
                     note: "You'll be on the Birch Lane job with Sam."
                 ),
+                invite("i3", "", "member", expires: ago(-160), kind: "link"),
                 invite("i2", "books@example.com", "bookkeeper", expires: ago(30)),
             ]),
             "GET /v1/company/ownership": #"{"owner_member_id":"m1","i_am_owner":true,"can_offer":true}"#,
@@ -99,6 +102,20 @@ final class TeamSectionTests: XCTestCase {
         "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}
         """
         return try JSONDecoder().decode(CompanyView.self, from: Data(json.utf8))
+    }
+
+    func testALinkInviteAsksForNoEmailAndANewOneBringsItsLink() async throws {
+        let link = "https://app.example.test/invite/" + String(repeating: "A", count: 43)
+        let made = String(invite("i3", "", "member", expires: ago(-160), kind: "link").dropLast())
+            + ",\"email_sent\":false,\"link\":\"\(link)\"}"
+        let server = AnsweringServer(["POST /v1/invites": made, "POST /v1/invites/i3/resend": made])
+        let repo = scope(server, role: MemberRole.owner).repo
+
+        let invite = try await repo.createInvite("c1", email: nil, role: MemberRole.member)
+        XCTAssertTrue(invite.isLink)
+        XCTAssertEqual(invite.link, link)
+        let resent = try await repo.resendInvite("c1", inviteId: "i3")
+        XCTAssertEqual(resent.link, link)
     }
 
     func testTheTeamPageInBothThemes() async throws {

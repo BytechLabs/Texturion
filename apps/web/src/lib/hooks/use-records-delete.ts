@@ -35,17 +35,17 @@ export function restoreNotice(t: Translate, count: number): string {
 export function useDeletedToast() {
   const t = useT();
   const router = useRouter();
+  const canOpenTrash = useCanDeleteRecords();
   const { mutateAsync: restore } = useRestoreFromTrash();
   return (message: string, targets: readonly TrashTarget[]) => {
     if (targets.length === 0) return;
     undoableToast({
       message,
       undoLabel: t("thread.undo"),
-      // #710: the Trash is otherwise only under Settings > History.
-      secondary: {
-        label: t("trash.viewTrash"),
-        onClick: () => router.push("/trash"),
-      },
+      // #710: the Trash is otherwise only under Settings > History, and not everybody has it.
+      ...(canOpenTrash && {
+        secondary: { label: t("trash.viewTrash"), onClick: () => router.push("/trash") },
+      }),
       onUndo: async () => {
         try {
           const { scheduledMissed } = await restore(targets);

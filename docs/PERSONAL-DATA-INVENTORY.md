@@ -99,6 +99,7 @@ The most sensitive category, because the person never chose us.
 | `task_tags` | which workspace tags ("warranty", "parts needed") a task carries. References only (#693) | Life of the task (FK cascade); purged with the workspace |
 | `task_subscribers`, `task_notify_windows` | which member follows which task, and when a push about a task last went to a member (#689 D). References only — no task text, no customer data | Life of the task (FK cascade); purged with the workspace; a member's rows go with their account |
 | `task_assignees` | which members are on a task (#689 C): the member, who added them and when. References only, no task text and no customer data. `tasks.assigned_user_id` is the first of them | Life of the task (FK cascade); purged with the workspace; a member's rows go with their account |
+| `member_time_off` | which days a teammate is away and who said so. No reason is asked for or kept | Foreign keys cascade when the membership is erased, including during workspace purge |
 | `task_schedule_blocks` | assignee, appointment times and a hash of the confirmed service address. The linked task holds the address and customer availability | Cleared when the task is purged. Foreign keys cascade when the task or membership is erased, including during workspace purge |
 | `record_references` | where a note, a task description or a task comment points at a task, a contact or a conversation (#690): the source, the target, who wrote it and when. Ids only; the words stay in the note, description or comment | Life of the source and of the target (FK cascade); purged with the workspace |
 | `task_links` | which task blocks or is the parent of which (#690): two task ids, who linked them and when. References only | Life of either task (FK cascade); purged with the workspace |
@@ -117,7 +118,7 @@ Web and Android request map tiles from the OpenStreetMap Foundation. The map use
 |---|---|---|
 | `profiles` | display name | Life of the account; self-serve deletion |
 | `company_members` | membership, role | Same |
-| `invites` | **email** of somebody not yet a user | Life of the workspace |
+| `invites` | **email** of somebody not yet a user, or none for a link until somebody joins with it | Life of the workspace |
 | `user_sessions` | **IP-derived city/region/country**, user agent, app version | Pruned 90 days after the session ends (#236) |
 | `push_subscriptions`, `device_push_tokens` | endpoint, **user agent**, token, **device language** (#228) | Removed with the session; dead rows pruned on send |
 | `calendar_feed_tokens` | a **hash** of the subscription credential — never the token — plus who it belongs to and when it was last polled (#245) | Lives until the member rotates or revokes it, which is the point: a calendar subscription that expired on a schedule would silently stop updating somebody's week. Rotation revokes the old row rather than editing it, so the audit of what was live when survives. Goes with the workspace in the teardown |

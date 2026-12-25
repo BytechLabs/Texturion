@@ -34,6 +34,9 @@ class StoreCache {
 object CacheKeys {
     fun forYou(companyId: String, lineId: String? = null) =
         if (lineId == null) "forYou/$companyId" else "forYou/$companyId/$lineId"
+    /** One person's invites to other workspaces, whichever one is open. */
+    const val MY_INVITES = "myInvites"
+
     fun scheduleDecisions(companyId: String) = "scheduleDecisions/$companyId"
     /** #342: spam marks that do not look like spam. */
     fun spamReview(companyId: String) = "spamReview/$companyId"
@@ -127,6 +130,9 @@ object CacheKeys {
      */
     fun paymentRequests(companyId: String, conversationId: String) =
         "paymentRequests/$companyId/$conversationId"
+
+    /** D228: what customers still owe, across the workspace. */
+    fun moneyOwed(companyId: String) = "payments/owed/$companyId"
 
     /** #287 — money asked for and not yet answered, across the workspace. */
     fun outstandingQuotes(companyId: String) = "quotes/outstanding-page/$companyId"

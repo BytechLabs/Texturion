@@ -20,13 +20,11 @@ import SwiftUI
  the composer, and history is what the timeline is for. *Applying: Zen of
  Clarity — the pane is absent entirely on almost every thread.*
 
- ## The ask is ABSENT, never disabled
+ ## Money by hand too (D228)
 
- Same rule as #520's on-my-way button: a control that is present and inert costs
- every reader the moment it takes to work out why it does nothing, on every
- thread, forever. A workspace that has not connected Stripe sees nothing here —
- the setup lives in Settings, where the owner is, and a tech cannot action it
- anyway. *Applying: Zen of Clarity, and Prioritize Intent.*
+ Most small jobs are paid in cash, by cheque or by transfer, so the same form
+ writes that down. A business that can't take cards gets only that half, and
+ nothing that texts the customer.
 
  Mirrors apps/web/src/components/thread/payment-strip.tsx and
  ask-for-payment.tsx, rendered from the same place their web twins are: above
@@ -47,6 +45,8 @@ struct ThreadPaymentsPane: View {
     /// is still loading — the composer stands in a neutral word rather than
     /// showing a text that starts with a colon.
     let businessName: String?
+    /// Where the workspace is, for its currency when it has no Stripe account.
+    let country: String?
     /// #607: `ThreadController.paymentChangedTick`, which moves when the
     /// database says a payment on this thread was paid, refunded or disputed.
     ///
@@ -66,10 +66,15 @@ struct ThreadPaymentsPane: View {
     /// of a frame that may not come. Web invalidates its message query for the
     /// same reason.
     let onSent: @MainActor () -> Void
+    /// D221: an accepted quote being asked for. Set, it opens the ask filled in.
+    var prefill: Binding<PaymentPrefill?> = .constant(nil)
+    /// Whether the workspace can take cards, or nil before that is known.
+    var onCanCharge: @MainActor (Bool?) -> Void = { _ in }
 
     @Environment(\.appLocale) private var appLocale
 
     @State private var model: ThreadPaymentsModel?
+    @State private var changer: PaymentChanger?
     @State private var asking = false
 
     /// A notes-only viewer sees none of this — the same `!noteOnly` gate the web
@@ -98,14 +103,11 @@ struct ThreadPaymentsPane: View {
                     ForEach(model.visibleRequests) { request in
                         PaymentStripRow(
                             request: request,
-                            canCancel: canAct && paymentRequestCancellable(request.facts),
-                            busy: model.cancelling == request.id
-                        ) {
-                            model.cancel(request)
-                        }
+                            changer: canAct ? changer : nil
+                        )
                     }
                     if showsAsk(model) {
-                        askButton
+                        askButton(model)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -124,6 +126,10 @@ struct ThreadPaymentsPane: View {
                 role: role
             )
             model = created
+            changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: companyId) {
+                await created.reloadRequests()
+                onSent()
+            }
             await created.load()
         }
         // #215: a frame missed while this thread was backgrounded self-heals on
@@ -160,7 +166,11 @@ struct ThreadPaymentsPane: View {
             guard tick > 0 else { return }
             Task { await model?.reloadRequests() }
         }
-        .sheet(isPresented: $asking) {
+        .onChange(of: cardState, initial: true) { _, known in onCanCharge(known) }
+        .onChange(of: prefill.wrappedValue) { _, agreed in
+            if agreed != nil { asking = true }
+        }
+        .sheet(isPresented: $asking, onDismiss: { prefill.wrappedValue = nil }) {
             if let model, let account = model.account {
                 // Hoisted into a local with an explicit type rather than written
                 // inline. A `@MainActor` function type is implicitly `@Sendable`
@@ -180,34 +190,76 @@ struct ThreadPaymentsPane: View {
                     if refusal == nil { onSent() }
                     return refusal
                 }
+                let record: @MainActor (Int, String, String, String?) async -> String? = {
+                    cents, description, id, paidBy in
+                    let refusal = await model.record(
+                        amountCents: cents,
+                        description: description,
+                        id: id,
+                        paidBy: paidBy
+                    )
+                    if refusal == nil { onSent() }
+                    return refusal
+                }
                 AskForPaymentSheet(
+                    canCharge: model.canCharge,
                     businessName: businessName,
-                    currency: account.payoutCurrency,
+                    currency: account.connected ? account.payoutCurrency : homeCurrency,
                     messageLocale: messageLocale,
+                    prefill: prefill.wrappedValue,
                     onSend: send,
+                    onRecord: record,
                     onDismiss: { asking = false }
                 )
             }
         }
     }
 
-    /// The ask, present only when a tap on it would actually work.
+    /// Drawn once we know which of its two halves this business gets.
     private func showsAsk(_ model: ThreadPaymentsModel) -> Bool {
-        canAct && model.canCharge
+        canAct && model.account != nil
     }
 
-    private var askButton: some View {
+    private var cardState: Bool? {
+        guard let model, showsAsk(model) else { return nil }
+        return model.canCharge
+    }
+
+    private var homeCurrency: BillingCurrency {
+        country?.uppercased() == "CA" ? .cad : .usd
+    }
+
+    private func askButton(_ model: ThreadPaymentsModel) -> some View {
         Button {
             asking = true
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "dollarsign.circle")
-                Text(AppStrings.translate(appLocale, "payments.askAction"))
+                Text(
+                    AppStrings.translate(
+                        appLocale,
+                        model.canCharge ? "payments.askAction" : "payments.recordAction"
+                    )
+                )
             }
         }
         .buttonStyle(.secondary)
         .controlSize(.small)
     }
+}
+
+/// What an accepted quote puts in the form: the price and the work the customer
+/// agreed to. Still editable, because a deposit is often part of a quote.
+struct PaymentPrefill: Equatable, Sendable {
+    let amountCents: Int
+    let description: String
+}
+
+/// Money as somebody would type it: "450", or "450.50".
+func typedAmount(_ cents: Int) -> String {
+    cents % 100 == 0
+        ? String(cents / 100)
+        : "\(cents / 100)." + (cents % 100 < 10 ? "0" : "") + String(cents % 100)
 }
 
 // MARK: - State
@@ -228,8 +280,6 @@ final class ThreadPaymentsModel {
 
     private(set) var account: PayoutAccount?
     private(set) var requests: [PaymentRequest] = []
-    /// The id being cancelled right now, so one row's spinner is that row's.
-    private(set) var cancelling: String?
 
     init(
         payments: PaymentsApi,
@@ -247,7 +297,8 @@ final class ThreadPaymentsModel {
     /// list route already returns.
     var visibleRequests: [PaymentRequest] {
         requests.filter { request in
-            paymentRequestWorthShowing(
+            // Money still owed stays, however long ago its link ran out.
+            request.can("mark_paid") || paymentRequestWorthShowing(
                 state: request.resolvedState,
                 createdAt: request.created_at,
                 paidAt: request.paid_at
@@ -334,26 +385,21 @@ final class ThreadPaymentsModel {
         }
     }
 
-    func cancel(_ request: PaymentRequest) {
-        guard cancelling == nil else { return }
-        cancelling = request.id
-        Task {
-            do {
-                let updated = try await payments.cancelRequest(
-                    companyId: companyId,
-                    requestId: request.id
-                )
-                if let index = requests.firstIndex(where: { $0.id == updated.id }) {
-                    requests[index] = updated
-                }
-            } catch {
-                // The row stays exactly as it was, which is the honest picture:
-                // the request is still live, because cancelling it failed.
-                // Re-read so a 409 ("already paid") corrects the row rather than
-                // leaving a Cancel on something that has been settled.
-                await reloadRequests()
-            }
-            cancelling = nil
+    /// Written down, not texted. Returns the server's refusal, or nil on success.
+    func record(amountCents: Int, description: String, id: String, paidBy: String?) async -> String? {
+        do {
+            try await payments.record(
+                companyId: companyId,
+                conversationId: conversationId,
+                id: id,
+                amountCents: amountCents,
+                description: description,
+                paidBy: paidBy
+            )
+            await reloadRequests()
+            return nil
+        } catch {
+            return error.userMessage
         }
     }
 }
@@ -365,9 +411,8 @@ final class ThreadPaymentsModel {
 @MainActor
 private struct PaymentStripRow: View {
     let request: PaymentRequest
-    let canCancel: Bool
-    let busy: Bool
-    let onCancel: @MainActor () -> Void
+    /// Nil for somebody who only watches: they see the money and can't move it.
+    let changer: PaymentChanger?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -375,6 +420,14 @@ private struct PaymentStripRow: View {
     /// row: act on it, note it, or ignore it.
     private var needsAttention: Bool {
         request.resolvedState == .disputed || request.resolvedState == .refunded
+    }
+
+    private var canCancel: Bool {
+        request.allowed_actions?.contains("cancel") ?? paymentRequestCancellable(request.facts)
+    }
+
+    private var hasActions: Bool {
+        request.can("mark_paid") || request.can("remind") || request.can("mark_unpaid")
     }
 
     private var isSettled: Bool { request.resolvedState == .paid }
@@ -401,7 +454,7 @@ private struct PaymentStripRow: View {
             paymentRequestLabel(request.resolvedState)
         )
         return "\(state), \(request.amountLabel(locale: appLocale))"
-            + " — \(request.description)"
+            + ", \(request.description)"
     }
 
     var body: some View {
@@ -416,6 +469,12 @@ private struct PaymentStripRow: View {
                     .font(.golos(12))
                     .foregroundStyle(BrandColor.ink)
                     .lineLimit(2)
+
+                if isSettled, let way = paidByKey(request.paid_by) {
+                    Text(AppStrings.translate(appLocale, way))
+                        .font(.golos(11))
+                        .foregroundStyle(BrandColor.muted500)
+                }
 
                 if request.resolvedState == .refunded,
                    let refunded = request.amount_refunded_cents {
@@ -446,23 +505,23 @@ private struct PaymentStripRow: View {
                         .foregroundStyle(NoteAmber.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if let changer, hasActions {
+                    PaymentRowActions(request: request, changer: changer)
+                        .padding(.top, 4)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if canCancel && request.allowed_actions.allows("cancel") {
-                Button(action: onCancel) {
+            if let changer, canCancel {
+                let busy = changer.busyId == request.id
+                Button {
+                    changer.settle(request, .cancel, locale: appLocale)
+                } label: {
                     Image(systemName: "xmark")
                         .font(.scaled(IconSize.small))
                         .foregroundStyle(BrandColor.muted500)
                 }
-                .buttonStyle(.plain)
-                .disabled(busy)
-                .opacity(busy ? 0.4 : 1)
-                // Spelled out for VoiceOver, because a bare "xmark" beside four
-                // similar rows names nothing. No ethical friction beyond this:
-                // calling off an ask is reversible in the only sense that counts
-                // — you can ask again — and the friction belongs on the ask,
-                // which is what the customer actually receives.
+                // An unlabelled X beside four similar rows names nothing.
                 .accessibilityLabel(
                     AppStrings.translate(
                         appLocale,
@@ -473,6 +532,9 @@ private struct PaymentStripRow: View {
                         ]
                     )
                 )
+                .buttonStyle(.plain)
+                .disabled(busy)
+                .opacity(busy ? 0.4 : 1)
             }
         }
         .padding(.horizontal, 10)
@@ -516,11 +578,16 @@ private struct PaymentStripRow: View {
  */
 @MainActor
 private struct AskForPaymentSheet: View {
+    /// Whether a card can pay it, or it can only be written down.
+    let canCharge: Bool
     let businessName: String?
     let currency: BillingCurrency
     let messageLocale: String
+    let prefill: PaymentPrefill?
     /// Returns the server's refusal, or nil on success.
     let onSend: @MainActor (Int, String, String) async -> String?
+    /// The same, for money written down: the last value is how they paid, or nil when they still owe it.
+    let onRecord: @MainActor (Int, String, String, String?) async -> String?
     let onDismiss: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -579,7 +646,7 @@ private struct AskForPaymentSheet: View {
 
     /// The message itself, not a description of it.
     private var preview: String? {
-        guard let chargeable = chargeable else { return nil }
+        guard canCharge, let chargeable = chargeable else { return nil }
         return paymentRequestSms(
             businessName: senderName,
             amountCents: chargeable,
@@ -592,7 +659,7 @@ private struct AskForPaymentSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(AppStrings.translate(appLocale, "payments.askAction"))
+            Text(t(canCharge ? "payments.askAction" : "payments.recordAction"))
                 .font(.golos(17, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
 
@@ -621,7 +688,7 @@ private struct AskForPaymentSheet: View {
                         .foregroundStyle(BrandColor.muted600)
                         .padding(.top, 14)
                     TextField(
-                        AppStrings.translate(appLocale, "payments.deposit"),
+                        t(canCharge ? "payments.deposit" : "payments.workDone"),
                         text: $description
                     )
                         .textFieldStyle(.roundedBorder)
@@ -643,23 +710,30 @@ private struct AskForPaymentSheet: View {
 
                     InlineError(failure)
 
-                    Text(AppStrings.translate(appLocale, "payments.goesOutAsText"))
-                    .font(.golos(11.5))
-                    .foregroundStyle(BrandColor.muted500)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 12)
+                    if canCharge {
+                        Text(t("payments.goesOutAsText"))
+                            .font(.golos(11.5))
+                            .foregroundStyle(BrandColor.muted500)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 12)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            HStack {
-                Button(AppStrings.translate(appLocale, "common.cancel")) { onDismiss() }
-                    .buttonStyle(.secondary)
-                    .disabled(sending)
-                Spacer()
-                Button(sendLabel) { send() }
-                    .buttonStyle(.filled)
-                    .disabled(chargeable == nil || sending)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    cancelButton
+                    Spacer(minLength: 0)
+                    otherWay
+                    mainButton
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    mainButton
+                    otherWay
+                    cancelButton
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.top, 16)
         }
@@ -672,8 +746,15 @@ private struct AskForPaymentSheet: View {
         // #228: the Smart Default, in the reader's language. Guarded on empty so
         // a re-appearance never overwrites what somebody has typed.
         .onAppear {
+            if let prefill, amountText.isEmpty {
+                amountText = typedAmount(prefill.amountCents)
+                description = prefill.description
+            }
             if description.isEmpty {
-                description = AppStrings.translate(messageLocale, "payments.deposit")
+                description = AppStrings.translate(
+                    messageLocale,
+                    canCharge ? "payments.deposit" : "payments.workDone"
+                )
             }
         }
         // A changed figure is a different ask. See `idempotencyKey`.
@@ -694,6 +775,38 @@ private struct AskForPaymentSheet: View {
         }
     }
 
+    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
+
+    private var cancelButton: some View {
+        Button(t("common.cancel")) { onDismiss() }
+            .buttonStyle(.secondary)
+            .disabled(sending)
+    }
+
+    @ViewBuilder
+    private var mainButton: some View {
+        if canCharge {
+            Button(sendLabel) { send() }
+                .buttonStyle(.filled)
+                .disabled(chargeable == nil || sending)
+        } else {
+            MarkPaidMenu(isMain: true) { writeDown($0) }
+                .disabled(chargeable == nil || sending)
+        }
+    }
+
+    @ViewBuilder
+    private var otherWay: some View {
+        if canCharge {
+            MarkPaidMenu(label: t("payments.alreadyPaid")) { writeDown($0) }
+                .disabled(chargeable == nil || sending)
+        } else {
+            Button(t("payments.stillOwed")) { writeDown(nil) }
+                .buttonStyle(.secondary)
+                .disabled(chargeable == nil || sending)
+        }
+    }
+
     /// The button says the amount, so the last thing read before the tap is the
     /// figure the customer will be charged.
     private var sendLabel: String {
@@ -709,11 +822,21 @@ private struct AskForPaymentSheet: View {
     }
 
     private func send() {
+        let key = idempotencyKey
+        finish { await onSend($0, $1, key) }
+    }
+
+    private func writeDown(_ paidBy: String?) {
+        let id = idempotencyKey.lowercased()
+        finish { await onRecord($0, $1, id, paidBy) }
+    }
+
+    private func finish(_ attempt: @escaping @MainActor (Int, String) async -> String?) {
         guard let chargeable = chargeable, !sending else { return }
         sending = true
         failure = nil
         Task {
-            let refusal = await onSend(chargeable, trimmedDescription, idempotencyKey)
+            let refusal = await attempt(chargeable, trimmedDescription)
             if refusal == nil {
                 onDismiss()
             } else {

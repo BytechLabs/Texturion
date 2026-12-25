@@ -22,12 +22,13 @@ import com.loonext.android.core.model.Task
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.realtime.RealtimeEvent
-import com.loonext.android.features.compose.NoteFileUploader
 import com.loonext.android.ui.common.LoadState
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import com.loonext.android.features.contacts.MultipartClient
+import com.loonext.android.features.tasks.TaskMutations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -676,7 +677,6 @@ class ThreadControllerTest {
         return ThreadController(
             repo = MessagingRepository(api),
             meRepo = MeRepository(api),
-            uploader = NoteFileUploader(api, "http://localhost"),
             appContext = ctx,
             cache = StoreCache(),
             companyId = "co1",
@@ -686,6 +686,8 @@ class ThreadControllerTest {
             outboxCoordinator = OutboxCoordinator(
                 store = Outbox(ctx),
                 repository = MessagingRepository(api),
+                tasks = TaskMutations(api),
+                files = MultipartClient(api, "http://localhost"),
                 activeUserId = { "u1" },
                 locale = { null },
             ),

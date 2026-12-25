@@ -40,10 +40,9 @@ import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.realtime.RealtimeEvent
-import com.loonext.android.features.compose.NoteFileUploader
 import com.loonext.android.features.compose.StagedFile
 import com.loonext.android.features.compose.StagedPhoto
-import com.loonext.android.features.compose.readStagedFile
+import com.loonext.android.features.compose.forOutbox
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
@@ -102,7 +101,6 @@ private data class ThreadSnapshot(
 class ThreadController(
     private val repo: MessagingRepository,
     private val meRepo: MeRepository,
-    private val uploader: NoteFileUploader,
     private val appContext: Context,
     private val cache: StoreCache,
     private val companyId: String,
@@ -271,6 +269,9 @@ class ThreadController(
     ) {
         notice = ThreadNotice(++noticeSeq, text, actionLabel, action, trashLabel)
     }
+
+    /** Says what happened, with the way back beside it. */
+    fun offerUndo(text: String, undo: () -> Unit) = notify(text, say("thread.undo"), action = undo)
 
     /** One of our own sentences, in the reader's language. See [locale]. */
     private fun say(key: String, vararg vars: Pair<String, String>): String =
@@ -904,13 +905,7 @@ class ThreadController(
             templateId = templateId,
             templateEdited = templateEdited,
         )
-        val saved = try {
-            outboxCoordinator.enqueue(row, photos.map { OutboxMediaBytes(it.contentType, it.bytes) })
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            false
-        }
+        val saved = outboxCoordinator.keep(row, photos.map { OutboxMediaBytes(it.contentType, it.bytes) })
         if (saved) {
             scope.launch { outboxCoordinator.flush() }
         } else {
@@ -928,17 +923,22 @@ class ThreadController(
     }
 
     fun updateQueuedRows(rows: List<QueuedSend>) {
-        val restored = rows.filter { row ->
-            row.companyId == companyId && row.conversationId == conversationId &&
+        val mine = rows.filter { row ->
+            row.companyId == companyId && row.conversationId == conversationId && row.kind != QueuedKind.DONE &&
                 (row.ownerUserId == null || row.ownerUserId == meUserId)
-        }.sortedBy { it.createdAt }.map { row ->
+        }
+        // A note already in the thread shows its own files arriving.
+        val (arriving, waiting) = mine.partition { it.savedNoteId != null && it.lastError == null }
+        notesGettingFiles = arriving.mapNotNull { it.savedNoteId }.toSet()
+        val restored = waiting.sortedBy { it.createdAt }.map { row ->
             PendingSend(
                 localId = row.localId,
                 body = row.body,
                 mediaCount = row.media.size,
                 createdAt = row.createdAt,
                 idempotencyKey = row.localId,
-                queued = row.blocked.not(),
+                queued = !row.blocked,
+                note = row.takeIf { it.kind == QueuedKind.NOTE }?.asWaitingNote(),
                 blockedReason = if (row.blocked) row.lastError else null,
             )
         }
@@ -954,7 +954,8 @@ class ThreadController(
         val row = delivery.row
         if (row.companyId != companyId || row.conversationId != conversationId) return
         pendingSends = pendingSends.filterNot { it.localId == row.localId }
-        messages = mergeMessagesFirstPage(messages, listOf(delivery.message))
+        delivery.message?.let { messages = mergeMessagesFirstPage(messages, listOf(it)) }
+        delivery.file?.let { file -> row.savedNoteId?.let { showFileOnNote(it, file) } }
         persistSnapshot()
         markRead()
     }
@@ -975,27 +976,8 @@ class ThreadController(
      */
     fun retryQueued(localId: String) {
         scope.launch {
-            val row = runCatching { outbox.all() }.getOrNull()
-                ?.firstOrNull { it.localId == localId } ?: return@launch
-            // Photos whose files are gone are dropped HERE rather than at
-            // flush, because the row said "send the text on its own" and this
-            // is the person taking it up. Leaving them on would make the next
-            // flush refuse for the same reason and the button do nothing.
-            val surviving = row.media.filter { outbox.readMedia(localId, it) != null }
-            runCatching {
-                outbox.put(
-                    row.copy(
-                        blocked = false,
-                        lastError = null,
-                        media = surviving,
-                        // They have been told it is old and chose to send it,
-                        // so the age-out must not stop it again.
-                        staleAcknowledged = true,
-                    ),
-                )
-            }
+            runCatching { outboxCoordinator.retry(localId) }
             restoreQueued()
-            outboxCoordinator.flush()
         }
     }
 
@@ -1029,7 +1011,7 @@ class ThreadController(
     suspend fun mentionableMembers(): List<MentionableMember> =
         runCatching { repo.mentionableMembers(companyId, conversationId) }.getOrDefault(emptyList())
 
-    /** D28 chain: the note row first, then each staged file against its id. */
+    /** The note and its files are kept on the phone first, so no signal loses neither (D224). */
     fun saveNote(
         body: String,
         files: List<StagedFile>,
@@ -1038,60 +1020,30 @@ class ThreadController(
         workPhase: String? = null,
         onRestore: () -> Unit,
     ) {
-        scope.launch {
-            val note = try {
-                repo.createNote(
-                    companyId,
-                    conversationId,
-                    body,
-                    mentionUserIds = mentionUserIds,
-                    workPhase = workPhase,
-                )
-            } catch (cause: Exception) {
-                onRestore()
-                notify(cause.userMessageForReader())
-                return@launch
-            }
-            messages = mergeMessagesFirstPage(messages, listOf(note))
-            persistSnapshot()
-            uploadToNote(note.id, files)
-        }
+        keepNote(newNote(body).copy(mentionUserIds = mentionUserIds, workPhase = workPhase), files, onRestore)
     }
 
     /** Adds files to a note that is already saved. */
-    fun addFiles(noteId: String, files: List<StagedFile>) {
-        scope.launch { uploadToNote(noteId, files) }
-    }
+    fun addFiles(noteId: String, files: List<StagedFile>) = keepNote(newNote("").copy(savedNoteId = noteId), files)
 
-    private suspend fun uploadToNote(noteId: String, files: List<StagedFile>) {
-        if (files.isEmpty()) return
-        notesGettingFiles = notesGettingFiles + noteId
-        var failedCount = 0
-        for (file in files) {
-            val bytes = readStagedFile(appContext, file)
-            if (bytes == null) {
-                failedCount++
-                continue
+    private fun newNote(body: String) = QueuedSend(
+        localId = UUID.randomUUID().toString(),
+        companyId = companyId,
+        conversationId = conversationId,
+        body = body,
+        createdAt = Instant.now().toString(),
+        ownerUserId = meUserId,
+        kind = QueuedKind.NOTE,
+    )
+
+    private fun keepNote(row: QueuedSend, files: List<StagedFile>, onRestore: () -> Unit = {}) {
+        scope.launch {
+            if (outboxCoordinator.keep(row, files.map { it.forOutbox(appContext) })) {
+                outboxCoordinator.flush()
+            } else {
+                onRestore()
+                notify(say("thread.noteCannotKeep"))
             }
-            try {
-                showFileOnNote(noteId, uploader.upload(companyId, noteId, file.name, file.contentType, bytes))
-            } catch (_: Exception) {
-                failedCount++
-            }
-        }
-        notesGettingFiles = notesGettingFiles - noteId
-        if (failedCount > 0) {
-            notify(
-                if (failedCount == files.size) {
-                    say("thread.noteFilesAllFailed")
-                } else {
-                    say(
-                        "thread.noteFilesSomeFailed",
-                        "failed" to failedCount.toString(),
-                        "total" to files.size.toString(),
-                    )
-                },
-            )
         }
     }
 
@@ -1122,6 +1074,14 @@ class ThreadController(
         persistSnapshot()
     }
 
+    /** New words for a note. Throws, so the sheet they were typed in can say so and keep them. */
+    suspend fun saveNote(note: Message, words: String) {
+        val saved = repo.editNote(companyId, note.id, words)
+        val shown = messages.firstOrNull { it.id == note.id } ?: note
+        replaceMessage(shown.copy(body = saved.body, edited_at = saved.edited_at))
+        runCatching { refreshEvents() }
+    }
+
     /** Optimistic done toggle with rollback. */
     fun toggleDone(message: Message) {
         val turningOn = message.done_at == null
@@ -1132,7 +1092,7 @@ class ThreadController(
         replaceMessage(optimistic)
         scope.launch {
             try {
-                replaceMessage(repo.setDone(companyId, message.id, turningOn))
+                outboxCoordinator.setTaskDone(companyId, null, message.id, turningOn, conversationId)
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {
                 replaceMessage(message)
@@ -1146,7 +1106,12 @@ class ThreadController(
      * refusal brings it back by re-reading, never by guessing at its position.
      * Undo is the Trash restore.
      */
-    fun deleteMessage(message: Message, includeTasks: Boolean = false) {
+    fun deleteMessage(
+        message: Message,
+        includeTasks: Boolean = false,
+        /** Not for somebody who has no Trash to look in. */
+        offerTrash: Boolean = true,
+    ) {
         messages = messages.filterNot { it.id == message.id }
         pinnedMessages = pinnedMessages.filterNot { it.id == message.id }
         persistSnapshot()
@@ -1163,7 +1128,7 @@ class ThreadController(
                         },
                     ),
                     actionLabel = say("thread.undo"),
-                    trashLabel = say("trash.viewTrash"),
+                    trashLabel = if (offerTrash) say("trash.viewTrash") else null,
                 ) { restoreMessage(message.id) }
             } catch (cause: Exception) {
                 runCatching { refetchLoadedWindow() }
@@ -1594,9 +1559,7 @@ class ThreadController(
         conversationTasks = LoadState.Ready(swap(ready.value, turningOn))
         scope.launch {
             try {
-                val messageId = task.message_id
-                if (messageId != null) repo.setDone(companyId, messageId, turningOn)
-                else repo.setCallTaskDone(companyId, task.id, turningOn)
+                outboxCoordinator.setTaskDone(companyId, task.id, task.message_id, turningOn, conversationId)
                 runCatching { refreshMessagesFirstPage() }
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {

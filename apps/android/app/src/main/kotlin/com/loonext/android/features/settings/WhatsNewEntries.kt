@@ -14,5 +14,5 @@ val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
     WhatsNewEntry("2026-12-24", "whatsNew.prepaidYearOnPhonesTitle", "whatsNew.prepaidYearOnPhonesBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.emailCodesTitle", "whatsNew.emailCodesBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.auditLogEverywhereTitle", "whatsNew.auditLogEverywhereBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.closeWorkspaceOnPhonesTitle", "whatsNew.closeWorkspaceOnPhonesBody"),
+    WhatsNewEntry("2026-12-24", "whatsNew.moneyOwedTitle", "whatsNew.moneyOwedBody"),
 )

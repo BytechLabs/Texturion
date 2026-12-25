@@ -6,7 +6,12 @@ import com.loonext.android.features.compose.ComposerBanner
 import com.loonext.android.features.compose.bannerFix
 import com.loonext.android.features.compose.nextCap
 import com.loonext.android.features.compose.offersCallInstead
+import com.loonext.android.features.settings.BillingCurrency
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.loonext.android.features.tasks.Planner
 import com.loonext.android.features.settings.SettingsRepository
+import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.SettingsSection
 import com.loonext.android.features.settings.describeCapChange
 import com.loonext.android.ui.common.AppSnackbarHost
@@ -179,7 +184,6 @@ import com.loonext.android.features.compose.stageIncomingShare
 import com.loonext.android.features.compose.DraftSuggestionsCache
 import com.loonext.android.features.compose.Nanp
 import com.loonext.android.features.compose.MAX_NOTE_FILES
-import com.loonext.android.features.compose.NoteFileUploader
 import com.loonext.android.features.compose.ThreadComposer
 import com.loonext.android.features.compose.WrapUpTranscriber
 import com.loonext.android.features.compose.rememberAttachmentPicker
@@ -210,6 +214,7 @@ import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.initialsOf
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.Haptics
+import com.loonext.android.ui.common.isOwnNote
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
@@ -283,14 +288,10 @@ fun ThreadScreen(
             is ReferenceTarget.Conversation -> onOpenConversation?.invoke(target.id)
         }
     }
-    val uploader = remember(graph, readerLocale) {
-        NoteFileUploader(graph.api, BuildConfig.API_URL, readerLocale)
-    }
     val controller = remember(companyId, conversationId) {
         ThreadController(
             repo = repo,
             meRepo = graph.meRepo,
-            uploader = uploader,
             appContext = context.applicationContext,
             cache = graph.storeCache,
             companyId = companyId,
@@ -749,6 +750,7 @@ private fun ThreadLoaded(
     var actionsFor by remember { mutableStateOf<Message?>(null) }
     // #691: a sent text is the one message whose delete needs a sentence first.
     var deletingMessage by remember { mutableStateOf<Message?>(null) }
+    var editingNote by remember { mutableStateOf<Message?>(null) }
     val canDelete = canDeleteRecords(
         me.memberships.firstOrNull { it.company_id == companyId }?.role,
     )
@@ -776,6 +778,30 @@ private fun ThreadLoaded(
         },
     )
     var quoteDraftOpen by remember(controller.conversationId) { mutableStateOf(false) }
+    // D221: an accepted quote leads to its booking and to being paid.
+    var bookingTask by remember(controller.conversationId) { mutableStateOf<String?>(null) }
+    var paymentPrefill by remember(controller.conversationId) { mutableStateOf<PaymentPrefill?>(null) }
+    var canCharge by remember(controller.conversationId) { mutableStateOf<Boolean?>(null) }
+    bookingTask?.let { taskId ->
+        Dialog(
+            onDismissRequest = { bookingTask = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Planner(
+                graph = graph,
+                companyId = companyId,
+                role = role,
+                meUserId = me.user_id,
+                timezone = controller.company?.timezone,
+                bookTask = taskId,
+                onClose = { bookingTask = null },
+                onOpenTask = {
+                    bookingTask = null
+                    onOpenTask?.invoke(it)
+                },
+            )
+        }
+    }
 
     // #520: is a visit or a task of this conversation today? "Today" is the DEVICE's
     // day, because the person tapping is standing somewhere and means their today,
@@ -1028,6 +1054,7 @@ private fun ThreadLoaded(
                                     controller.retryQueued(item.pending.localId)
                                 },
                                 onDelete = { confirmDiscardQueued = item.pending },
+                                onDeleteNote = { controller.discardQueued(item.pending.localId) },
                             )
 
                             is TimelineItem.EventItem -> {
@@ -1334,12 +1361,17 @@ private fun ThreadLoaded(
                         detail.contact.locale,
                         controller.company?.locale,
                     ),
+                    country = controller.company?.country,
                     canAct = !viewerReadOnly,
                     onNotice = onNotice,
+                    onUndoable = controller::offerUndo,
                     // The ask went out as an ordinary text, so the transcript has a
                     // message the timeline does not know about yet.
                     onSent = { controller.refreshAfterReconnect() },
                     modifier = Modifier.padding(bottom = 4.dp),
+                    prefill = paymentPrefill,
+                    onPrefillUsed = { paymentPrefill = null },
+                    onCanCharge = { canCharge = it },
                 )
                 // #287: beside the payment strip because they are the same kind of
                 // thing — state that changes without anybody here doing anything.
@@ -1347,10 +1379,17 @@ private fun ThreadLoaded(
                     graph = graph,
                     companyId = companyId,
                     conversationId = controller.conversationId,
-                    quoteChangedTick = controller.quoteChangedTick,
+                    // A booked task ends the offer to book it.
+                    quoteChangedTick = controller.quoteChangedTick + controller.taskChangedTick,
                     canAct = !viewerReadOnly,
                     draftOpen = quoteDraftOpen && composer.mode == ComposerMode.Text,
                     onCloseDraft = { quoteDraftOpen = false },
+                    currency = billingCurrencyOrNull(controller.company?.billing_currency) ?: BillingCurrency.USD,
+                    onBook = { bookingTask = it },
+                    onAskForPayment = if (canCharge != null) {
+                        { paymentPrefill = PaymentPrefill(it.amount_cents, it.description) }
+                    } else null,
+                    canCharge = canCharge == true,
                     onNotice = onNotice,
                     onSent = { controller.refreshAfterReconnect() },
                     modifier = Modifier.padding(bottom = 4.dp),
@@ -1574,6 +1613,8 @@ private fun ThreadLoaded(
     actionsFor?.let { message ->
         MessageActionsSheet(
             message = message,
+            viewer = RecordViewer(canWrite = canWrite, canDelete = canDelete),
+            meUserId = me.user_id,
             onToggleDone = { controller.toggleDone(message) },
             onTogglePin = { controller.togglePin(message) },
             onRetry = { controller.retrySend(message.id) },
@@ -1581,29 +1622,37 @@ private fun ThreadLoaded(
                 actionsFor = null
                 makeTaskFor = message
             },
-            onAddFiles = if (canWrite) {
-                {
-                    actionsFor = null
-                    if (message.attachments.size >= MAX_NOTE_FILES) {
-                        onNotice(noteIsFull)
-                    } else {
-                        addingFilesTo = message.id
-                        pickingFiles = true
-                    }
+            onEdit = {
+                actionsFor = null
+                editingNote = message
+            },
+            onAddFiles = {
+                actionsFor = null
+                if (message.attachments.size >= MAX_NOTE_FILES) {
+                    onNotice(noteIsFull)
+                } else {
+                    addingFilesTo = message.id
+                    pickingFiles = true
                 }
-            } else {
-                null
             },
             onCopied = { onNotice(copiedCopy) },
-            onDelete = if (canDelete) {
-                {
-                    actionsFor = null
+            onDelete = {
+                actionsFor = null
+                // Your own note goes at once, with Undo.
+                if (isOwnNote(message, me.user_id)) {
+                    controller.deleteMessage(message, offerTrash = canDelete)
+                } else {
                     deletingMessage = message
                 }
-            } else {
-                null
             },
             onDismiss = { actionsFor = null },
+        )
+    }
+    editingNote?.let { note ->
+        EditNoteSheet(
+            note = note,
+            save = { controller.saveNote(note, it) },
+            onDismiss = { editingNote = null },
         )
     }
     if (pickingFiles) AddFilesSheet(filePicker, onDismiss = { pickingFiles = false })

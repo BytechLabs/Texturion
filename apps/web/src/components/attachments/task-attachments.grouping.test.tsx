@@ -142,4 +142,20 @@ describe("what a person reads off a job's photos (#294)", () => {
     const html = renderToStaticMarkup(<TaskAttachments names={NAMES} items={[]} />);
     expect(html).toContain("Files live on the messages and notes");
   });
+
+  it("offers Before and After on the crew's photos, and on nothing else (D222)", () => {
+    const html = renderToStaticMarkup(
+      <TaskAttachments
+        names={NAMES}
+        onLabel={vi.fn()}
+        items={[
+          photo({ id: "a", note_id: "n1", work_phase: "after" }),
+          photo({ id: "b", source: "mms" }),
+          photo({ id: "c", note_id: "n2", kind: "file", content_type: "application/pdf" }),
+        ]}
+      />,
+    );
+    expect(html.match(/aria-pressed="false"/g)).toHaveLength(1);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+  });
 });

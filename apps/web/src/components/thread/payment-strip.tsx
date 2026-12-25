@@ -5,7 +5,11 @@ import { BadgeCheck, HandCoins, TriangleAlert, X } from "lucide-react";
 import { formatMoney, paymentRequestCancellable, paymentRequestLabel, roleHasCapability } from '@loonext/shared';
 import type { PaymentRequestState } from '@loonext/shared';
 
-import { useCancelPaymentRequest, usePaymentRequests } from '@/lib/api/payments';
+import { MarkPaidMenu } from "@/components/thread/mark-paid-menu";
+import { PAID_BY_KEYS } from "@/components/thread/payment-line";
+import { usePaymentActions } from "@/components/thread/use-payment-actions";
+import { Button } from "@/components/ui/button";
+import { usePaymentRequests } from '@/lib/api/payments';
 import type { PaymentRequest } from '@/lib/api/payments';
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
@@ -31,6 +35,9 @@ import { cn } from "@/lib/utils";
  * years of paid deposits would otherwise grow a permanent wall of history above
  * the composer, and history is what the timeline is for. *Applying: Zen of
  * Clarity — the strip is absent entirely on almost every thread.*
+ *
+ * Something still owed stays here however old it is, with Paid and a reminder
+ * beside it (D228): cash in hand is written down where it was agreed.
  *
  * Cancel is an X on the row, not a menu: it is reversible in the only sense
  * that counts (ask again), and it is only offered while the request is
@@ -62,7 +69,7 @@ export function PaymentStrip({ conversationId }: { conversationId: string }) {
   // get is the cancel, which acts as the business.
   const canAct = roleHasCapability(role, "conversations.send");
   const requests = usePaymentRequests(conversationId);
-  const cancel = useCancelPaymentRequest(conversationId);
+  const actions = usePaymentActions();
 
   const rows = (requests.data?.payment_requests ?? []).filter(isWorthShowing);
   // No skeleton and no empty state: reserving space on every thread for
@@ -77,8 +84,7 @@ export function PaymentStrip({ conversationId }: { conversationId: string }) {
           row={row}
           canAct={canAct}
           t={t}
-          onCancel={() => cancel.mutate(row.id)}
-          cancelling={cancel.isPending && cancel.variables === row.id}
+          actions={actions}
         />
       ))}
     </ul>
@@ -92,10 +98,10 @@ export function PaymentStrip({ conversationId }: { conversationId: string }) {
  * After it, the request is history and the timeline holds it.
  */
 export function isWorthShowing(
-  row: Pick<PaymentRequest, "state" | "created_at" | "paid_at">,
+  row: Pick<PaymentRequest, "state" | "created_at" | "paid_at" | "allowed_actions">,
   now: number = Date.now(),
 ): boolean {
-  if (row.state === "requested") return true;
+  if (row.state === "requested" || row.allowed_actions?.includes("mark_paid")) return true;
   const settled = row.paid_at ?? row.created_at;
   const age = now - new Date(settled).getTime();
   return age < 7 * 24 * 60 * 60 * 1000;
@@ -105,21 +111,21 @@ function PaymentRow({
   row,
   canAct,
   t,
-  onCancel,
-  cancelling,
+  actions,
 }: {
   row: PaymentRequest;
   canAct: boolean;
   t: Translate;
-  onCancel: () => void;
-  cancelling: boolean;
+  actions: ReturnType<typeof usePaymentActions>;
 }) {
+  const can = (action: string) => row.allowed_actions?.includes(action) ?? false;
+  const busy = actions.busyId === row.id;
   const tone = toneFor(row.state);
   const amount = formatMoney(row.amount_cents, row.currency, row.currency, t.locale);
   return (
     <li
       className={cn(
-        "flex items-start gap-2 rounded-app-ctrl border px-2.5 py-1.5 text-xs",
+        "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-app-ctrl border px-2.5 py-1.5 text-xs",
         // #607: the tone changes under the reader when a payment lands, so it
         // crossfades. Same duration and easing as the cancel button beside it —
         // one motion vocabulary per row. The global prefers-reduced-motion rule
@@ -134,14 +140,17 @@ function PaymentRow({
       )}
     >
       <RowIcon state={row.state} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-40">
         <p className="truncate">
           <span className="font-medium text-foreground">
             {t(paymentRequestLabel(row.state))}, {amount}
           </span>
-          {" — "}
+          {", "}
           {row.description}
         </p>
+        {row.state === "paid" && row.paid_by && (
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{t(PAID_BY_KEYS[row.paid_by])}</p>
+        )}
         {row.state === "refunded" && row.amount_refunded_cents !== null && (
           <p className="mt-0.5 text-[11px] text-muted-foreground">
             {t("payments.refundedBack", {
@@ -155,20 +164,35 @@ function PaymentRow({
           </p>
         )}
       </div>
-      {(row.allowed_actions?.includes("cancel") ?? (canAct && paymentRequestCancellable(row))) && (
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={cancelling}
-          aria-label={t("payments.cancelAria", {
-            amount,
-            description: row.description,
-          })}
-          className="tap-target -mr-1 flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 ease-out hover:bg-secondary hover:text-foreground disabled:opacity-45"
-        >
-          <X className="size-3.5" strokeWidth={1.75} />
-        </button>
-      )}
+      <div className="flex items-center gap-2">
+        {can("remind") && (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => actions.remind(row)}>
+            {t("quotes.remind")}
+          </Button>
+        )}
+        {can("mark_paid") && (
+          <MarkPaidMenu about={{ amount, description: row.description }} disabled={busy} onPick={(way) => actions.markPaid(row, way)} />
+        )}
+        {can("mark_unpaid") && (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => actions.markUnpaid(row)}>
+            {t("payments.notPaid")}
+          </Button>
+        )}
+        {(row.allowed_actions?.includes("cancel") ?? (canAct && paymentRequestCancellable(row))) && (
+          <button
+            type="button"
+            onClick={() => actions.cancel(row)}
+            disabled={busy}
+            aria-label={t("payments.cancelAria", {
+              amount,
+              description: row.description,
+            })}
+            className="tap-target -mr-1 flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 ease-out hover:bg-secondary hover:text-foreground disabled:opacity-45"
+          >
+            <X className="size-3.5" strokeWidth={1.75} />
+          </button>
+        )}
+      </div>
     </li>
   );
 }

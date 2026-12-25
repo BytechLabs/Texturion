@@ -5,7 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,9 +37,11 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.features.payments.MarkPaidButton
 import com.loonext.android.features.payments.PayoutAccount
 import com.loonext.android.features.payments.Payments
 import com.loonext.android.features.settings.BillingCurrency
+import com.loonext.android.features.settings.currencyForCountry
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
@@ -70,6 +74,13 @@ data class PaymentAsk(
     val currency: BillingCurrency,
 )
 
+/** What an accepted quote puts in the form: the price and the work the customer agreed to. */
+data class PaymentPrefill(val amountCents: Int, val description: String)
+
+/** Money as somebody would type it: "450", or "450.50". */
+internal fun typedAmount(cents: Int): String =
+    if (cents % 100 == 0) (cents / 100).toString() else "%d.%02d".format(java.util.Locale.ROOT, cents / 100, cents % 100)
+
 /**
  * #224 — "that'll be $250 for the deposit", asked in the thread.
  *
@@ -78,12 +89,9 @@ data class PaymentAsk(
  * This is the only control near the composer that asks somebody else for money,
  * and it is used by a tech standing in a driveway on a phone. So:
  *
- * - **Absent unless the workspace can actually take a payment.** Same rule as
- *   #520's on-my-way button: a control that is present and inert costs every
- *   reader the moment it takes to work out why it does nothing, on every thread,
- *   forever. A workspace that has not connected Stripe sees nothing here — the
- *   setup lives in Settings, where the owner is, and a tech cannot action it
- *   anyway. *Applying: Zen of Clarity, and Prioritize Intent.*
+ * - **Money by hand too (D228).** Most small jobs are paid in cash, by cheque or
+ *   by transfer, so the same two fields write that down. A business that can't
+ *   take cards gets only that half, and nothing that texts the customer.
  *
  * - **Never an empty form.** The description arrives pre-filled with "Deposit",
  *   which is the ask this feature exists for and the one most likely to be
@@ -103,11 +111,14 @@ data class PaymentAsk(
  *
  * Mirrors apps/web/src/components/thread/ask-for-payment.tsx.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AskForPayment(
     account: PayoutAccount?,
     businessName: String?,
     messageLocale: String,
+    /** Where the workspace is, for its currency when it has no Stripe account. */
+    country: String?,
     /**
      * Returns true when the ask actually went out. False keeps the form open
      * with everything still typed in it: a refusal here is almost always a RULE
@@ -115,30 +126,46 @@ fun AskForPayment(
      * clearing the form would make the crew type it all again to find out.
      */
     onAsk: suspend (PaymentAsk) -> Boolean,
+    /** Written down, not texted: how they paid, or null when they still owe it. Answers like [onAsk]. */
+    onRecord: suspend (PaymentAsk, paidBy: String?) -> Boolean,
     modifier: Modifier = Modifier,
+    /** Opens the form with these in it, still editable: a deposit is often part of a quote. */
+    prefill: PaymentPrefill? = null,
+    onPrefillUsed: () -> Unit = {},
 ) {
-    // Not a disabled button. A workspace that cannot charge sees no control at
-    // all, and the owner is told why on the settings screen that can fix it.
-    if (account == null || !account.canCharge) return
+    if (account == null) return
 
-    val currency = account.billingCurrency
+    val canCharge = account.canCharge
+    val currency = if (account.connected) account.billingCurrency else currencyForCountry(country)
     val haptics = rememberHaptics()
     val coroutines = rememberCoroutineScope()
 
     // Read once, up here: the reset below runs inside a coroutine, where a
     // @Composable lookup cannot go.
-    val defaultDescription = AppStrings.translate(messageLocale, "thread.askDefaultDescription")
+    val defaultDescription = AppStrings.translate(
+        messageLocale,
+        if (canCharge) "thread.askDefaultDescription" else "payments.workDone",
+    )
 
     var open by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
     // Smart Defaults: the ask this feature was built for, editable in one tap.
-    var description by remember(messageLocale) { mutableStateOf(defaultDescription) }
+    var description by remember(messageLocale, canCharge) { mutableStateOf(defaultDescription) }
     var sending by remember { mutableStateOf(false) }
     // Minted once per ASK, not per tap. A tap that timed out on a cell
     // connection and the tap the person makes again are the same request, and
     // the server dedupes them on this key; a fresh key per tap would send the
-    // customer two bills.
+    // customer two bills. What is typed is part of the ask, so changing it makes
+    // another one.
     var idempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
+
+    LaunchedEffect(prefill) {
+        val agreed = prefill ?: return@LaunchedEffect
+        amount = typedAmount(agreed.amountCents)
+        description = agreed.description.take(Payments.DESCRIPTION_MAX)
+        open = true
+        onPrefillUsed()
+    }
 
     if (!open) {
         SecondaryButton(
@@ -155,16 +182,15 @@ fun AskForPayment(
                 modifier = Modifier.size(IconSize.Default),
             )
             Spacer(Modifier.width(6.dp))
-            Text(t("payments.askAction"))
+            Text(t(if (canCharge) "payments.askAction" else "payments.recordAction"))
         }
         return
     }
 
     val cents = Payments.parseAmountToCents(amount, LocalAppLocale.current)
     val problem = cents?.let { Payments.amountProblem(it) }
-    // Spelled out rather than read from a `ready` flag: the null check is what
-    // smart-casts `cents` for the composer below, and a boolean does not.
-    val preview = if (cents != null && problem == null && description.isNotBlank()) {
+    val ready = cents != null && problem == null && description.isNotBlank()
+    val preview = if (canCharge && cents != null && ready) {
         Payments.requestSms(
             // A workspace whose name has not loaded yet still gets an honest
             // preview: the customer will see the real name, and a blank first
@@ -180,7 +206,30 @@ fun AskForPayment(
     } else {
         null
     }
-    val ready = preview != null
+
+    fun send(how: suspend (PaymentAsk) -> Boolean) {
+        haptics.tap()
+        sending = true
+        coroutines.launch {
+            val sent = how(
+                PaymentAsk(
+                    amountCents = cents ?: return@launch,
+                    description = description.trim(),
+                    idempotencyKey = idempotencyKey,
+                    currency = currency,
+                ),
+            )
+            sending = false
+            if (sent) {
+                open = false
+                amount = ""
+                description = defaultDescription
+                // A new key for the next ask: reusing it would let the server
+                // dedupe a genuinely different request as a retry of this one.
+                idempotencyKey = UUID.randomUUID().toString()
+            }
+        }
+    }
 
     Column(
         modifier
@@ -199,7 +248,10 @@ fun AskForPayment(
     ) {
         OutlinedTextField(
             value = amount,
-            onValueChange = { amount = it },
+            onValueChange = {
+                amount = it
+                idempotencyKey = UUID.randomUUID().toString()
+            },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             // Named rather than symbolised. The account settles in ONE currency
@@ -227,7 +279,10 @@ fun AskForPayment(
             // description rides in the SMS and onto a card statement, and a
             // 422 for a field somebody has already finished typing is a refusal
             // they cannot act on without deleting work.
-            onValueChange = { description = it.take(Payments.DESCRIPTION_MAX) },
+            onValueChange = {
+                description = it.take(Payments.DESCRIPTION_MAX)
+                idempotencyKey = UUID.randomUUID().toString()
+            },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text(t("payments.descriptionLabel")) },
@@ -257,60 +312,48 @@ fun AskForPayment(
         }
 
         Spacer(Modifier.height(12.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        FlowRow(
+            itemVerticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Button(
-                onClick = {
-                    val chargeable = cents ?: return@Button
-                    haptics.tap()
-                    sending = true
-                    coroutines.launch {
-                        val sent = onAsk(
-                            PaymentAsk(
-                                amountCents = chargeable,
-                                description = description.trim(),
-                                idempotencyKey = idempotencyKey,
-                                currency = currency,
-                            ),
-                        )
-                        sending = false
-                        if (sent) {
-                            open = false
-                            amount = ""
-                            description = defaultDescription
-                            // A new key for the next ask: reusing it would let
-                            // the server dedupe a genuinely different request as
-                            // a retry of this one.
-                            idempotencyKey = UUID.randomUUID().toString()
-                        }
-                    }
-                },
-                enabled = ready && !sending,
-            ) {
-                Text(
-                    when {
-                        sending -> t("thread.sending")
-                        // The button says the figure, so the last thing read
-                        // before the tap is the amount rather than the verb.
-                        cents != null && problem == null ->
-                            t("payments.askFor", "amount" to formatMoney(cents, currency, locale = LocalAppLocale.current))
+            if (canCharge) {
+                Button(onClick = { send(onAsk) }, enabled = ready && !sending) {
+                    Text(
+                        when {
+                            sending -> t("thread.sending")
+                            // The button says the figure, so the last thing read
+                            // before the tap is the amount rather than the verb.
+                            cents != null && problem == null ->
+                                t("payments.askFor", "amount" to formatMoney(cents, currency, locale = LocalAppLocale.current))
 
-                        else -> t("payments.askAction")
-                    },
-                    fontWeight = FontWeight.Medium,
-                )
+                            else -> t("payments.askAction")
+                        },
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+            MarkPaidButton(
+                onPick = { way -> send { onRecord(it, way) } },
+                enabled = ready && !sending,
+                label = t(if (canCharge) "payments.alreadyPaid" else "payments.markPaid"),
+                main = !canCharge,
+            )
+            if (!canCharge) {
+                SecondaryButton(onClick = { send { onRecord(it, null) } }, enabled = ready && !sending) {
+                    Text(t("payments.stillOwed"))
+                }
             }
             SecondaryButton(onClick = { open = false }, enabled = !sending) {
                 Text(t("common.cancel"))
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            t("thread.askFootnote"),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (canCharge) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                t("thread.askFootnote"),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

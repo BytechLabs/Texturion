@@ -14,7 +14,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { PaymentRequestState, PayoutReadiness } from "@loonext/shared";
+import type { BillingCurrency, PaidBy, PaidByHand, PaymentRequestState, PayoutReadiness } from "@loonext/shared";
 
 import { useCompanyId } from "@/lib/company/provider";
 
@@ -55,8 +55,8 @@ export interface PayoutAccount {
 export interface PaymentRequest {
   id: string;
   /**
-   * #722: what this member may do to it now (`cancel`), from the
-   * shared machine. Absent from an older server.
+   * #722: what this member may do to it now (`mark_paid`, `remind`, `cancel`,
+   * `mark_unpaid`), from the shared machine. Absent from an older server.
    */
   allowed_actions?: readonly string[];
   conversation_id: string;
@@ -68,13 +68,21 @@ export interface PaymentRequest {
   status: "requested" | "paid" | "cancelled" | "expired";
   state: PaymentRequestState;
   paid_at: string | null;
+  /** How the money came. Absent from an older server. */
+  paid_by?: PaidBy | null;
   refunded_at: string | null;
   amount_refunded_cents: number | null;
   disputed_at: string | null;
   cancelled_at: string | null;
+  reminded_at?: string | null;
   expires_at: string;
   created_at: string;
   created_by: string | null;
+}
+
+/** What nobody has paid yet, with who owes it. */
+export interface OwedPayment extends PaymentRequest {
+  contact: { name: string | null; phone_e164: string } | null;
 }
 
 /** GET /v1/payments/account: every read is a Stripe call, so it is trusted for ten minutes. */
@@ -154,6 +162,7 @@ export function useCreatePaymentRequest(conversationId: string) {
       void queryClient.invalidateQueries({
         queryKey: keys.payments.requests(companyId, conversationId),
       });
+      void queryClient.invalidateQueries({ queryKey: keys.payments.owed(companyId) });
       // The request went out as an ordinary text, so the thread has a new
       // message the timeline does not know about yet.
       //
@@ -171,19 +180,67 @@ export function useCreatePaymentRequest(conversationId: string) {
   });
 }
 
-export function useCancelPaymentRequest(conversationId: string) {
+/** Everything still owed to the business, oldest first. */
+export function useMoneyOwed() {
   const companyId = useCompanyId();
-  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: keys.payments.owed(companyId),
+    queryFn: () =>
+      apiFetch<{
+        data: OwedPayment[];
+        total: number;
+        totals: { currency: BillingCurrency; amount_cents: number }[];
+      }>("/v1/payment-requests", { companyId }),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Money taken by hand, or an amount they still owe (`paidBy` null). No text goes out. */
+export function useRecordPayment(conversationId: string) {
+  const companyId = useCompanyId();
+  const refresh = useRefreshPayments();
   return useMutation({
-    mutationFn: (id: string) =>
-      apiFetch<PaymentRequest>(`/v1/payment-requests/${id}/cancel`, {
+    mutationFn: (args: { id: string; amountCents: number; description: string; paidBy: PaidByHand | null }) =>
+      apiFetch<PaymentRequest>(`/v1/conversations/${conversationId}/payments`, {
         method: "POST",
         companyId,
+        body: { id: args.id, amount_cents: args.amountCents, description: args.description, paid_by: args.paidBy },
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: keys.payments.requests(companyId, conversationId),
-      });
-    },
+    onSuccess: () => refresh(conversationId),
   });
+}
+
+export type PaymentChange =
+  | { id: string; conversationId: string; action: "paid"; paidBy: PaidByHand }
+  | { id: string; conversationId: string; action: "unpaid" | "remind" | "cancel" };
+
+export function useChangePayment() {
+  const companyId = useCompanyId();
+  const refresh = useRefreshPayments();
+  return useMutation({
+    mutationFn: (change: PaymentChange) =>
+      apiFetch<PaymentRequest>(`/v1/payment-requests/${change.id}/${change.action}`, {
+        method: "POST",
+        companyId,
+        body: change.action === "paid" ? { paid_by: change.paidBy } : {},
+      }),
+    // A refusal means somebody or the customer got there first, so show what is true now.
+    onSettled: (_data, _error, change) => refresh(change.conversationId),
+  });
+}
+
+/** The strip, the thread's own line about it, and the list of who owes. */
+function useRefreshPayments() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return (conversationId: string) => {
+    for (const queryKey of [
+      keys.payments.requests(companyId, conversationId),
+      keys.payments.owed(companyId),
+      keys.conversations.events(companyId, conversationId),
+      keys.thread(companyId, conversationId),
+    ]) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
 }

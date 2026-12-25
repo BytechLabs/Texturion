@@ -341,6 +341,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouPanelNoteWaiting" to "Your conversations where the customer spoke last.",
         "inbox.forYouPanelNoteTasks" to "Open tasks assigned to you.",
         "inbox.forYouPanelNoteQuotes" to "Quotes sent and not yet answered.",
+        "inbox.forYouPanelNoteOwed" to "What customers haven't paid yet.",
 
         // --- Where the customers came from (#301) -------------------------------------
         "inbox.leadSourcesTitle" to "Where your customers come from",
@@ -765,6 +766,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouPanelNoteWaiting" to "Vos conversations où le client a parlé en dernier.",
         "inbox.forYouPanelNoteTasks" to "Les tâches ouvertes qui vous sont assignées.",
         "inbox.forYouPanelNoteQuotes" to "Les soumissions envoyées sans réponse.",
+        "inbox.forYouPanelNoteOwed" to "Ce que les clients n'ont pas encore payé.",
 
         // --- Where the customers came from -------------------------------------------------------
         "inbox.leadSourcesTitle" to "D'où viennent vos clients",
