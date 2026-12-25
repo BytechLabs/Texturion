@@ -928,6 +928,11 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
       return on === null ? "le forfait va prendre fin" : `le forfait prendra fin le ${on}`;
     },
   },
+  "billing.money_back_asked": {
+    kind: "billing",
+    en: ({ who }) => `${who} asked for the first payment back`,
+    fr: ({ who }) => `${who} a demandé le remboursement du premier paiement`,
+  },
   "billing.number_reinstated": {
     kind: "billing",
     en: ({ who, name }) => `${who} paid to bring back ${name}`,

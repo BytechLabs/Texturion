@@ -941,6 +941,16 @@ private let settingsBillingEn: [String: String] = [
         "Saved. We'll send this once to each customer who texts you.",
     "settings.offRampSaveFailed": "Couldn't save that. Try again.",
 
+    "settings.moneyBackTitle": "Money-back guarantee",
+    "settings.moneyBackOffer":
+        "Not for you? Until {date}, you can get your whole first payment back. No reason needed.",
+    "settings.moneyBackAction": "Get my money back",
+    "settings.moneyBackConfirmTitle": "Get your money back?",
+    "settings.moneyBackConfirmBody":
+        "Your plan ends, and we refund your whole first payment, usually within one business day. We keep your number for 30 days in case you come back.",
+    "settings.moneyBackAsked":
+        "You asked for your money back on {date}. The refund goes to the card you paid with, usually within one business day. Banks can take up to 10 days to show it.",
+
     "settings.cancelTitle": "Cancel",
     "settings.cancelWhyAsk": "Tell us why (optional)",
     "settings.cancelWhyAskOptional":
@@ -1110,6 +1120,16 @@ private let settingsBillingFr: [String: String] = [
     "settings.offRampSaved":
         "Enregistré. Nous l'enverrons une fois à chaque client qui vous écrit.",
     "settings.offRampSaveFailed": "Impossible d'enregistrer. Réessayez.",
+
+    "settings.moneyBackTitle": "Garantie de remboursement",
+    "settings.moneyBackOffer":
+        "Ça ne vous convient pas ? Jusqu'au {date}, vous pouvez récupérer tout votre premier paiement, sans donner de raison.",
+    "settings.moneyBackAction": "Me faire rembourser",
+    "settings.moneyBackConfirmTitle": "Vous faire rembourser ?",
+    "settings.moneyBackConfirmBody":
+        "Votre forfait prend fin et nous remboursons tout votre premier paiement, habituellement dans un jour ouvrable. Nous gardons votre numéro 30 jours, au cas où vous reviendriez.",
+    "settings.moneyBackAsked":
+        "Vous avez demandé votre remboursement le {date}. Il retourne sur la carte utilisée pour payer, habituellement dans un jour ouvrable. La banque peut prendre jusqu'à 10 jours pour l'afficher.",
 
     "settings.cancelTitle": "Annuler",
     "settings.cancelWhyAsk": "Dites-nous pourquoi (facultatif)",

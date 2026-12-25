@@ -192,6 +192,9 @@ struct BillingSectionView: View {
                     onRefreshCompany: onRefreshCompany
                 )
             }
+            if let moneyBack = company.money_back {
+                MoneyBackCard(scope: scope, moneyBack: moneyBack, onRefreshCompany: onRefreshCompany)
+            }
             // Below the way out: it arrives late, and above it would push that button away
             // from a thumb already on its way there.
             //

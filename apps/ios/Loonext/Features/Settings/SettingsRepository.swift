@@ -1167,6 +1167,11 @@ struct SettingsRepository: Sendable {
         _ = try await api.raw("POST", "/v1/billing/dismiss-winback", companyId: companyId)
     }
 
+    /// The first payment back, under the 30-day guarantee. Asking twice sends one request.
+    func askMoneyBack(_ companyId: String) async throws -> MoneyBackAnswer {
+        try await api.post("/v1/billing/money-back", companyId: companyId)
+    }
+
     /// #227's CSV of the whole customer list, for the cancel screen.
     ///
     /// Here as well as on the contacts repository, for the same reason

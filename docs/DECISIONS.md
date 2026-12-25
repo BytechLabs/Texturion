@@ -11517,3 +11517,14 @@ Who can use a number was only set on the number. To keep a new hire off the emer
 - One person's choice wins over the rule on the number, and choosing what the rule already says takes the choice away again.
 - The number's own page says who it is different for. Saving that page unchanged leaves them alone; choosing another rule there replaces every choice made on that number.
 - Owners and admins use every number, and a bookkeeper uses none, so neither has a choice. Somebody who can only look is offered "Can read" or "Hidden".
+
+## D236 - the money-back guarantee is a button
+
+The first 30 days can be refunded in full, and we say so when somebody picks a plan. To use it, they had to remember that, find the page and write an email. The Billing page said nothing about it, so somebody who cancelled there could leave without the money they were owed.
+
+- **"Get my money back" is on the Billing page**, under the card that cancels, for as long as the 30 days last. It is there after cancelling too.
+- One confirmation says what happens: the plan ends, the whole first payment comes back, and the number is kept for 30 days.
+- **A person on our side still ends the plan and issues the refund**, as they do for an email. The press sends us the request once, with the owner's address to answer to. If it can't be sent, nothing is recorded and the button stays.
+- Afterwards the card says when it was asked for and how long banks take.
+- Only the owner sees it, because it ends the plan.
+- The days count from the first paid subscription and don't start again.

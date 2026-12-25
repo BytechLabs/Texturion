@@ -150,6 +150,7 @@ export type AuditAction =
   // released and given to another business — so it belongs in the record that
   // cannot be rewritten.
   | "billing.cancellation_scheduled"
+  | "billing.money_back_asked"
   // #277: the seasonal pause, both directions. Recorded because a pause changes
   // what the workspace can DO — nobody can send while it is on — so "why did
   // texting stop in November" needs an answer that names who pressed it, and

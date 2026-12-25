@@ -242,6 +242,8 @@ enum ApiErrorStrings {
                 "Already a member of this company.",
             "apiRefusals.teamInviteNoLongerValid":
                 "This invite is no longer valid (accepted, revoked, or expired).",
+            "apiRefusals.moneyBackOwnerOnly": "Only the owner can ask for the money back.",
+            "apiRefusals.moneyBackOver": "Your first 30 days are over, so the first payment can't be refunded.",
             "apiRefusals.personHasEveryNumber": "Owners and admins can use every number.",
             "apiRefusals.numberGone": "This number is no longer in your workspace.",
             "apiRefusals.personLeft": "This person is no longer on the team.",
@@ -640,6 +642,8 @@ enum ApiErrorStrings {
                 "Cette personne est déjà membre de cet espace de travail.",
             "apiRefusals.teamInviteNoLongerValid":
                 "Cette invitation a été acceptée ou révoquée, ou elle a expiré.",
+            "apiRefusals.moneyBackOwnerOnly": "Seul le propriétaire peut demander le remboursement.",
+            "apiRefusals.moneyBackOver": "Vos 30 premiers jours sont passés, donc le premier paiement ne peut plus être remboursé.",
             "apiRefusals.personHasEveryNumber": "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",
             "apiRefusals.numberGone": "Ce numéro ne fait plus partie de votre espace de travail.",
             "apiRefusals.personLeft": "Cette personne ne fait plus partie de l’équipe.",

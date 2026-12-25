@@ -410,6 +410,11 @@ export interface RegistrationSummary {
 }
 
 /** GET /v1/company and the GET /v1/me `company` hydration. */
+export interface MoneyBack {
+  until: string;
+  asked_at: string | null;
+}
+
 export interface CompanyView {
   id: string;
   name: string;
@@ -471,6 +476,8 @@ export interface CompanyView {
    * null, on the company shape a tech or a member is served.
    */
   winback_dismissed_at?: string | null;
+  /** The 30-day guarantee: the last day for it, and when it was asked for. Only the owner is told. */
+  money_back?: MoneyBack | null;
   /** #481: what a departing owner's customers are told. Null = off. */
   offramp_message?: string | null;
   offramp_opted_in_at?: string | null;

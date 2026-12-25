@@ -1255,6 +1255,25 @@
    ]
   },
   {
+   "id": "billing:money-back",
+   "section": "billing",
+   "anchor": "money-back",
+   "page": null,
+   "en": [
+    "Money-back guarantee",
+    "refund",
+    "money back",
+    "30 days",
+    "get my money back"
+   ],
+   "fr": [
+    "Garantie de remboursement",
+    "remboursement",
+    "me faire rembourser",
+    "30 jours"
+   ]
+  },
+  {
    "id": "billing:pause-plan",
    "section": "billing",
    "anchor": "pause-plan",
@@ -2142,6 +2161,7 @@
    "visible": "all",
    "ids": [
     "workspace:time-zone",
+    "billing:money-back",
     "numbers:numbers-list",
     "hours:business-hours",
     "hours:closed-dates",
@@ -2527,6 +2547,14 @@
    "visible": "all",
    "ids": [
     "payments:payments-setup"
+   ]
+  },
+  {
+   "query": "refund",
+   "locale": "en",
+   "visible": "all",
+   "ids": [
+    "billing:money-back"
    ]
   }
  ]
