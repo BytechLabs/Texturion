@@ -238,13 +238,14 @@ final class CustomerJourneys: XCTestCase {
         launch(language, theme)
         let signOut = button(text("Sign out", "Se déconnecter"))
         if signOut.waitForExistence(timeout: 4) { signOut.tap() }
-        try reveal(button(text("New to Loonext? Create your account", "Nouveau sur Loonext ? Créez votre compte"))).tap()
+        try reveal(button(text("Create account", "Créer un compte"))).tap()
+        try waitFor(label(text("Create your account", "Créez votre compte")))
 
         let email = "owner-\(suffix.lowercased())@example.invalid"
         try enter("Test Owner", in: app.textFields.firstMatch)
         try enter(email, in: app.textFields.element(boundBy: 1))
         try fillSignupPassword()
-        let create = try reveal(button(text("Create account", "Créer le compte")))
+        let create = try reveal(button(text("Create account", "Créer un compte")))
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: create)
         let ready = await XCTWaiter.fulfillment(of: [enabled], timeout: 10)
         XCTAssertEqual(ready, .completed)

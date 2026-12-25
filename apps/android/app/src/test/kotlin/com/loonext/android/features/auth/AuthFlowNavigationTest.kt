@@ -2,7 +2,9 @@ package com.loonext.android.features.auth
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.ViewModelProvider
@@ -51,7 +54,6 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 
 private const val EMAIL = "first@example.com"
-private const val CREATE_ACCOUNT_LINK = "New to Loonext? Create your account"
 private const val SESSION =
     """{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"u1","email":"$EMAIL"}}"""
 
@@ -128,7 +130,7 @@ class AuthFlowNavigationTest {
         compose.onNodeWithContentDescription("Use a different email").performClick()
 
         field("Your name").assertTextEquals("First owner")
-        field("Work email").assertTextEquals(EMAIL)
+        field("Email").assertTextEquals(EMAIL)
         compose.onAllNodesWithText("Check your email").assertCountEquals(0)
 
         // Asked again within the minute, so the first code still works.
@@ -148,7 +150,7 @@ class AuthFlowNavigationTest {
     @Test
     fun `signing in before confirming sends a new code and asks for it`() {
         refuse("token", 400, "email_not_confirmed", "Email not confirmed")
-        type("Work email", EMAIL)
+        type("Email", EMAIL)
         type("Password", "synthetic-password")
         compose.onNodeWithText("Sign in").performClick()
 
@@ -158,9 +160,9 @@ class AuthFlowNavigationTest {
 
     @Test
     fun `a reset code signs in and leaves the new password to choose`() {
-        type("Work email", EMAIL)
+        type("Email", EMAIL)
         compose.onNodeWithText("Forgot password?").performClick()
-        field("Work email").assertTextEquals(EMAIL)
+        field("Email").assertTextEquals(EMAIL)
         compose.onNodeWithText("Send code").performClick()
         awaitText("If an account exists for $EMAIL, we sent it a six-digit code.")
 
@@ -186,6 +188,31 @@ class AuthFlowNavigationTest {
         awaitText("We sent a new code. Only the newest one works.")
     }
 
+    @Test
+    fun `the keyboard's Go key signs in once both fields are filled`() {
+        type("Email", EMAIL)
+        field("Password").performImeAction()
+        compose.waitForIdle()
+        assertTrue(sent.isEmpty())
+
+        answers["token"] = MockResponse(body = SESSION)
+        type("Password", "synthetic-password")
+        field("Password").performImeAction()
+        compose.waitUntil(10_000) { compose.waitForIdle(); signedIn() }
+    }
+
+    @Test
+    fun `a password manager knows each field`() {
+        assertEquals(ContentType.Password, autofillOf("Password"))
+
+        compose.onNodeWithText("Create account").performClick()
+        assertEquals(ContentType.PersonFullName, autofillOf("Your name"))
+        assertEquals(ContentType.NewPassword, autofillOf("Password"))
+    }
+
+    private fun autofillOf(label: String) =
+        field(label).fetchSemanticsNode().config[SemanticsProperties.ContentType]
+
     private fun signedIn() = runBlocking { withTimeoutOrNull(200) { sessions.current() } } != null
 
     private fun signUp() {
@@ -194,9 +221,9 @@ class AuthFlowNavigationTest {
     }
 
     private fun fillSignUp() {
-        compose.onNodeWithContentDescription(CREATE_ACCOUNT_LINK).performClick()
+        compose.onNodeWithText("Create account").performClick()
         type("Your name", "First owner")
-        type("Work email", EMAIL)
+        type("Email", EMAIL)
         type("Password", "synthetic-password")
         compose.onNodeWithText("Create account").performClick()
     }

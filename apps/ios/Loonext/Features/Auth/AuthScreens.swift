@@ -3,6 +3,7 @@ import Observation
 import SwiftUI
 
 private let emailCodeLength = 6
+let minPasswordLength = 8
 
 /// One password-path attempt, kept whole so the SAME call can be retried
 /// with a fresh single-use captcha token (#166).
@@ -342,10 +343,10 @@ struct AuthFlow: View {
                     name: $name,
                     email: $email,
                     password: $password,
-                    onLogin: { show(.login) }
+                    onBack: { show(.login) }
                 )
             case .forgot:
-                ForgotForm(model: model, email: $email, onLogin: { show(.login) })
+                ForgotForm(model: model, email: $email, onBack: { show(.login) })
             case .code(let type):
                 CodeForm(
                     model: model,
@@ -384,13 +385,11 @@ struct AuthColumn<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Wordmark()
-                    .padding(.bottom, 24)
                 content
             }
             .frame(maxWidth: 440, alignment: .leading)
             .padding(.horizontal, 24)
-            .padding(.top, 64)
+            .padding(.top, 16)
             .padding(.bottom, 32)
             .frame(maxWidth: .infinity)
         }
@@ -419,9 +418,27 @@ private struct Wordmark: View {
                 + Text("o").foregroundStyle(BrandColor.olive)
                 + Text("next").foregroundStyle(BrandColor.ink)
         )
-        .font(.golos(20, weight: .semibold))
-        .kerning(-0.4)
+        .font(.golos(32, weight: .semibold))
+        .kerning(-0.6)
         .accessibilityLabel(Self.name)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The arrow at the top of a screen that goes back to the one before it.
+struct BackArrow: View {
+    let label: String
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "chevron.backward")
+                .font(.scaled(IconSize.standard, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+                .frame(width: 44, height: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
     }
 }
 
@@ -437,6 +454,7 @@ struct AuthHeadline: View {
                 .kerning(-0.3)
                 .foregroundStyle(BrandColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             if let sub {
                 Text(sub)
                     .font(.golos(13))
@@ -454,14 +472,13 @@ struct AuthHeadline: View {
 @MainActor
 private struct SsoButtons: View {
     let model: AuthViewModel
-    let appleLabel: SignInWithAppleButton.Label
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
         VStack(spacing: 10) {
-            SignInWithAppleButton(appleLabel) { request in
+            SignInWithAppleButton(.continue) { request in
                 model.prepareAppleRequest(request)
             } onCompletion: { result in
                 model.completeApple(result)
@@ -474,12 +491,16 @@ private struct SsoButtons: View {
             Button {
                 model.signInWithGoogle()
             } label: {
-                Text(AppStrings.translate(appLocale, "shell.authContinueGoogle"))
-                    .font(.golos(13.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 13)
-                    .contentShape(Capsule())
+                HStack(spacing: 8) {
+                    Image(decorative: "GoogleLogo")
+                        .resizable()
+                        .frame(width: 18, height: 18)
+                    Text(AppStrings.translate(appLocale, "shell.authContinueGoogle"))
+                        .font(.golos(16, weight: .semibold))
+                        .foregroundStyle(BrandColor.ink)
+                }
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .background(BrandColor.paper, in: Capsule())
@@ -493,8 +514,8 @@ private struct SsoButtons: View {
             HStack(spacing: 10) {
                 Rectangle().fill(BrandColor.insetDeep).frame(height: 1)
                 Text(AppStrings.translate(appLocale, "shell.authOr"))
-                    .font(.golos(11, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted300)
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted600)
                 Rectangle().fill(BrandColor.insetDeep).frame(height: 1)
             }
             .padding(.vertical, 4)
@@ -510,48 +531,57 @@ private struct LoginForm: View {
     let onForgot: @MainActor () -> Void
     let onSignUp: @MainActor () -> Void
 
+    @FocusState private var focus: AuthFieldKind?
     @Environment(\.appLocale) private var appLocale
+
+    private var canSignIn: Bool {
+        !model.busy && !email.isBlank && !password.isBlank
+    }
 
     var body: some View {
         VStack(spacing: 12) {
-            AuthHeadline(
-                title: AppStrings.translate(appLocale, "shell.authLoginTitle"),
-                sub: AppStrings.translate(appLocale, "shell.authLoginSub")
-            )
-            SsoButtons(model: model, appleLabel: .signIn)
+            Wordmark()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 32)
+                .padding(.bottom, 12)
+            SsoButtons(model: model)
             AuthField(
                 AppStrings.translate(appLocale, "shell.authEmail"),
                 text: $email,
-                kind: .email
+                kind: .email,
+                focus: $focus,
+                next: .password
             )
             AuthField(
                 AppStrings.translate(appLocale, "shell.authPassword"),
                 text: $password,
-                kind: .password
+                kind: .password,
+                focus: $focus,
+                onGo: signIn
             )
-            Button(AppStrings.translate(appLocale, "shell.authInvitePassword"), action: onForgot)
-                .buttonStyle(.secondary)
-                .controlSize(.small)
             ErrorLine(error: model.error)
             PrimaryButton(
                 title: AppStrings.translate(
                     appLocale,
                     model.busy ? "shell.authSigningIn" : "shell.authSignIn"
                 ),
-                enabled: !model.busy && !email.isBlank && !password.isBlank
-            ) {
-                model.signIn(email: email, password: password)
+                enabled: canSignIn,
+                action: signIn
+            )
+            WrappingRows(spacing: 8) {
+                Button(AppStrings.translate(appLocale, "shell.authForgot"), action: onForgot)
+                Button(AppStrings.translate(appLocale, "shell.authCreateAccount"), action: onSignUp)
             }
-            Button(AppStrings.translate(appLocale, "shell.authForgot"), action: onForgot)
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .padding(.top, 6)
-            Button(AppStrings.translate(appLocale, "shell.authNewHere"), action: onSignUp)
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .padding(.top, 10)
+            .buttonStyle(.secondary)
+            .controlSize(.small)
+            .padding(.top, 6)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func signIn() {
+        guard canSignIn else { return }
+        model.signIn(email: email, password: password)
     }
 }
 
@@ -561,54 +591,89 @@ private struct SignUpForm: View {
     @Binding var name: String
     @Binding var email: String
     @Binding var password: String
-    let onLogin: @MainActor () -> Void
+    let onBack: @MainActor () -> Void
 
+    @FocusState private var focus: AuthFieldKind?
     @Environment(\.appLocale) private var appLocale
 
+    private var canSignUp: Bool {
+        !model.busy && !name.isBlank && !email.isBlank && password.count >= minPasswordLength
+    }
+
     var body: some View {
-        VStack(spacing: 12) {
-            AuthHeadline(
-                title: AppStrings.translate(appLocale, "shell.authSignUpTitle"),
-                sub: AppStrings.translate(appLocale, "shell.authSignUpSub")
-            )
-            SsoButtons(model: model, appleLabel: .signUp)
+        VStack(alignment: .leading, spacing: 12) {
+            BackArrow(label: AppStrings.translate(appLocale, "shell.authBackToSignIn"), action: onBack)
+            AuthHeadline(title: AppStrings.translate(appLocale, "shell.authSignUpTitle"))
+            SsoButtons(model: model)
             AuthField(
                 AppStrings.translate(appLocale, "shell.authName"),
                 text: $name,
-                kind: .name
+                kind: .name,
+                focus: $focus,
+                next: .email
             )
             AuthField(
                 AppStrings.translate(appLocale, "shell.authEmail"),
                 text: $email,
-                kind: .email
+                kind: .email,
+                focus: $focus,
+                next: .newPassword
             )
-            VStack(alignment: .leading, spacing: 5) {
-                AuthField(
-                    AppStrings.translate(appLocale, "shell.authPassword"),
-                    text: $password,
-                    kind: .newPassword
-                )
-                Text(AppStrings.translate(appLocale, "shell.authPasswordHint"))
-                    .font(.golos(10.5))
-                    .foregroundStyle(BrandColor.muted300)
-                    .padding(.horizontal, 4)
-            }
+            AuthField(
+                AppStrings.translate(appLocale, "shell.authPassword"),
+                text: $password,
+                kind: .newPassword,
+                focus: $focus,
+                onGo: signUp
+            )
             ErrorLine(error: model.error)
             PrimaryButton(
                 title: AppStrings.translate(
                     appLocale,
                     model.busy ? "shell.authCreating" : "shell.authCreateAccount"
                 ),
-                enabled: !model.busy && !name.isBlank && !email.isBlank && password.count >= 8
-            ) {
-                model.signUp(name: name, email: email, password: password)
-            }
-            Button(AppStrings.translate(appLocale, "shell.authHaveAccount"), action: onLogin)
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .padding(.top, 10)
+                enabled: canSignUp,
+                action: signUp
+            )
+            LegalLine()
         }
-        .frame(maxWidth: .infinity)
+    }
+
+    private func signUp() {
+        guard canSignUp else { return }
+        model.signUp(name: name, email: email, password: password)
+    }
+}
+
+/// What creating an account agrees to. Each document's name opens it.
+private struct LegalLine: View {
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        Text(sentence)
+            .font(.golos(12.5))
+            .foregroundStyle(BrandColor.muted600)
+            .tint(BrandColor.muted600)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+    }
+
+    private var sentence: AttributedString {
+        let terms = AppStrings.translate(appLocale, "shell.authLegalTerms")
+        let usePolicy = AppStrings.translate(appLocale, "shell.authLegalUsePolicy")
+        let pages = [
+            terms: AppStrings.translate(appLocale, "shell.authLegalTermsPage"),
+            usePolicy: AppStrings.translate(appLocale, "shell.authLegalUsePolicyPage"),
+        ]
+        var sentence = AttributedString(
+            AppStrings.translate(appLocale, "shell.authLegal", ["terms": terms, "policy": usePolicy])
+        )
+        for (name, page) in pages {
+            guard let range = sentence.range(of: name) else { continue }
+            sentence[range].link = URL(string: page)
+            sentence[range].underlineStyle = .single
+        }
+        return sentence
     }
 }
 
@@ -616,12 +681,18 @@ private struct SignUpForm: View {
 private struct ForgotForm: View {
     let model: AuthViewModel
     @Binding var email: String
-    let onLogin: @MainActor () -> Void
+    let onBack: @MainActor () -> Void
 
+    @FocusState private var focus: AuthFieldKind?
     @Environment(\.appLocale) private var appLocale
 
+    private var canSend: Bool {
+        !model.busy && !email.isBlank
+    }
+
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
+            BackArrow(label: AppStrings.translate(appLocale, "shell.authBackToSignIn"), action: onBack)
             AuthHeadline(
                 title: AppStrings.translate(appLocale, "shell.authResetTitle"),
                 sub: AppStrings.translate(appLocale, "shell.authResetSub")
@@ -629,7 +700,9 @@ private struct ForgotForm: View {
             AuthField(
                 AppStrings.translate(appLocale, "shell.authEmail"),
                 text: $email,
-                kind: .email
+                kind: .email,
+                focus: $focus,
+                onGo: sendCode
             )
             ErrorLine(error: model.error)
             PrimaryButton(
@@ -637,16 +710,15 @@ private struct ForgotForm: View {
                     appLocale,
                     model.busy ? "shell.authSending" : "shell.authSendCode"
                 ),
-                enabled: !model.busy && !email.isBlank
-            ) {
-                model.sendReset(email: email)
-            }
-            Button(AppStrings.translate(appLocale, "shell.authRemembered"), action: onLogin)
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .padding(.top, 10)
+                enabled: canSend,
+                action: sendCode
+            )
         }
-        .frame(maxWidth: .infinity)
+    }
+
+    private func sendCode() {
+        guard canSend else { return }
+        model.sendReset(email: email)
     }
 }
 
@@ -659,10 +731,13 @@ private struct CodeForm: View {
     let onBack: @MainActor () -> Void
 
     @State private var code = ""
+    @FocusState private var focus: AuthFieldKind?
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
         VStack(spacing: 12) {
+            BackArrow(label: AppStrings.translate(appLocale, "shell.authUseAnotherEmail"), action: onBack)
+                .frame(maxWidth: .infinity, alignment: .leading)
             AuthHeadline(
                 title: AppStrings.translate(appLocale, "shell.authCheckEmailTitle"),
                 sub: AppStrings.translate(
@@ -674,8 +749,11 @@ private struct CodeForm: View {
             AuthField(
                 AppStrings.translate(appLocale, "shell.mfaSixDigitLabel"),
                 text: $code,
-                kind: .code
+                kind: .code,
+                focus: $focus
             )
+            // iOS offers the code from Mail above the keyboard, so it has to be up.
+            .onAppear { focus = .code }
             ErrorLine(error: model.error)
             PrimaryButton(
                 title: AppStrings.translate(
@@ -695,28 +773,11 @@ private struct CodeForm: View {
             .foregroundStyle(BrandColor.muted600)
             .multilineTextAlignment(.center)
             .padding(.top, 6)
-            if model.resendInSeconds > 0 {
-                Text(
-                    AppStrings.translate(
-                        appLocale,
-                        "shell.authCodeResendIn",
-                        ["seconds": String(model.resendInSeconds)]
-                    )
-                )
-                .font(.golos(12.5, weight: .semibold))
+            Button(resendTitle) { model.resendCode(type, email: email) }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
                 .monospacedDigit()
-                .foregroundStyle(BrandColor.muted600)
-                .frame(minHeight: 44)
-            } else {
-                Button(AppStrings.translate(appLocale, "shell.authCodeResend")) {
-                    model.resendCode(type, email: email)
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-            }
-            Button(AppStrings.translate(appLocale, "shell.authUseAnotherEmail"), action: onBack)
-                .buttonStyle(.secondary)
-                .controlSize(.small)
+                .disabled(model.resendInSeconds > 0 || model.busy)
         }
         .frame(maxWidth: .infinity)
         .onChange(of: code) { _, typed in
@@ -733,6 +794,17 @@ private struct CodeForm: View {
         }
     }
 
+    private var resendTitle: String {
+        guard model.resendInSeconds > 0 else {
+            return AppStrings.translate(appLocale, "shell.authCodeResend")
+        }
+        return AppStrings.translate(
+            appLocale,
+            "shell.authCodeResendIn",
+            ["seconds": String(model.resendInSeconds)]
+        )
+    }
+
     private func submit() {
         model.verifyCode(type, email: email, code: code)
     }
@@ -746,23 +818,61 @@ enum AuthFieldKind {
     case password
     case newPassword
     case code
+
+    var isPassword: Bool {
+        self == .password || self == .newPassword
+    }
+
+    var contentType: UITextContentType {
+        switch self {
+        case .name: .name
+        // The name iOS saves the password under.
+        case .email: .username
+        case .password: .password
+        case .newPassword: .newPassword
+        case .code: .oneTimeCode
+        }
+    }
+
+    var keyboard: UIKeyboardType {
+        switch self {
+        case .email: .emailAddress
+        case .code: .numberPad
+        case .name, .password, .newPassword: .default
+        }
+    }
 }
 
 struct AuthField: View {
     let title: String
     @Binding var text: String
     let kind: AuthFieldKind
+    let focus: FocusState<AuthFieldKind?>.Binding
+    /// Where the keyboard's Return key goes. Without one it does `onGo`.
+    let next: AuthFieldKind?
+    let onGo: @MainActor () -> Void
 
-    @FocusState private var isFocused: Bool
+    @State private var isPasswordShown = false
+    @Environment(\.appLocale) private var appLocale
 
     /// The field fills its whole row, so a tap anywhere in the pill lands in it.
     /// Scaled, so a bigger font does not clip inside a fixed height.
     @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = 44
 
-    init(_ title: String, text: Binding<String>, kind: AuthFieldKind) {
+    init(
+        _ title: String,
+        text: Binding<String>,
+        kind: AuthFieldKind,
+        focus: FocusState<AuthFieldKind?>.Binding,
+        next: AuthFieldKind? = nil,
+        onGo: @escaping @MainActor () -> Void = {}
+    ) {
         self.title = title
         self._text = text
         self.kind = kind
+        self.focus = focus
+        self.next = next
+        self.onGo = onGo
     }
 
     var body: some View {
@@ -771,42 +881,70 @@ struct AuthField: View {
                 .padding(.horizontal, 4)
                 // The field below carries this name itself.
                 .accessibilityHidden(true)
-            Group {
-                switch kind {
-                case .name:
-                    TextField("", text: $text)
-                        .textContentType(.name)
-                case .email:
-                    TextField("", text: $text)
-                        .textContentType(.emailAddress)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                case .password:
-                    SecureField("", text: $text)
-                        .textContentType(.password)
-                case .newPassword:
-                    SecureField("", text: $text)
-                        .textContentType(.newPassword)
-                case .code:
-                    TextField("", text: $text)
-                        // iOS offers the code from Mail above the keyboard, so it has to be up.
-                        .textContentType(.oneTimeCode)
-                        .keyboardType(.numberPad)
-                        .focused($isFocused)
-                        .onAppear { isFocused = true }
+            HStack(spacing: 0) {
+                Group {
+                    if kind.isPassword, !isPasswordShown {
+                        SecureField("", text: $text)
+                    } else {
+                        TextField("", text: $text)
+                    }
                 }
+                .textContentType(kind.contentType)
+                .keyboardType(kind.keyboard)
+                .textInputAutocapitalization(kind == .name ? .words : .never)
+                .autocorrectionDisabled(kind != .name)
+                .focused(focus, equals: kind)
+                .submitLabel(next == nil ? .go : .next)
+                .onSubmit { onReturn() }
+                .font(.golos(16))
+                .foregroundStyle(BrandColor.ink)
+                .accessibilityLabel(title)
+                .frame(height: fieldHeight)
+                if kind.isPassword { passwordToggle }
             }
-            .font(.golos(14))
-            .foregroundStyle(BrandColor.ink)
-            .accessibilityLabel(title)
-            .frame(height: fieldHeight)
-            .padding(.horizontal, 15)
+            .padding(.leading, 15)
+            .padding(.trailing, kind.isPassword ? 4 : 15)
             .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(BrandColor.insetDeep, lineWidth: 1.5)
             )
+            if kind == .newPassword {
+                Text(AppStrings.translate(appLocale, "shell.authPasswordHint"))
+                    .font(.golos(12))
+                    .foregroundStyle(BrandColor.muted600)
+                    .padding(.horizontal, 4)
+            }
+        }
+    }
+
+    private var passwordToggle: some View {
+        Button {
+            let wasTyping = focus.wrappedValue == kind
+            isPasswordShown.toggle()
+            // Showing the password swaps the field, which closes the keyboard.
+            if wasTyping { Task { focus.wrappedValue = kind } }
+        } label: {
+            Image(systemName: isPasswordShown ? "eye.slash" : "eye")
+                .font(.scaled(IconSize.standard))
+                .foregroundStyle(BrandColor.muted600)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+            AppStrings.translate(
+                appLocale,
+                isPasswordShown ? "shell.authHidePassword" : "shell.authShowPassword"
+            )
+        )
+    }
+
+    private func onReturn() {
+        if let next {
+            focus.wrappedValue = next
+        } else {
+            onGo()
         }
     }
 }
@@ -817,10 +955,12 @@ struct ErrorLine: View {
     var body: some View {
         if let error {
             Text(error)
-                .font(.golos(12))
+                .font(.golos(13))
                 .foregroundStyle(BrandColor.destructive)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 2)
+                // Every attempt clears the last error first, so each one appears anew.
+                .onAppear { AccessibilityNotification.Announcement(error).post() }
         }
     }
 }

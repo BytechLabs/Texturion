@@ -1,9 +1,13 @@
 package com.loonext.android.a11y
 
+import android.text.Spanned
+import android.text.style.ClickableSpan
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -15,6 +19,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performScrollTo
 import com.loonext.android.core.model.ContactSummary
 import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.core.model.ConversationSnippet
@@ -38,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -94,12 +100,30 @@ class TalkBackSemanticsTest {
         compose.onNodeWithText("Sign in").assert(hasRole(Role.Button))
         compose.onNodeWithText("Continue with Google").assert(hasRole(Role.Button))
         compose.onNodeWithText("Forgot password?").assert(hasRole(Role.Button))
-        compose.onNode(isHeading).assert(hasText("Your number", substring = true))
+        compose.onNodeWithText("Create account").assert(hasRole(Role.Button))
+        compose.onNode(isHeading).assert(hasText("Loonext"))
+    }
+
+    @Test fun `the legal sentence hands TalkBack both of its links`() {
+        // Compose fills in a node only while a screen reader is on.
+        shadowOf(compose.activity.getSystemService(AccessibilityManager::class.java)).apply {
+            setEnabled(true)
+            setTouchExplorationEnabled(true)
+        }
+        show { AuthFrontDoorPreviewBody(AuthScreen.SignUp) }
+        val sentence = compose.onNodeWithText("Terms", substring = true).performScrollTo().fetchSemanticsNode()
+        val view = (sentence.root as ViewRootForTest).view
+        val spoken = view.accessibilityNodeProvider.createAccessibilityNodeInfo(sentence.id)!!.text as Spanned
+        val links = spoken.getSpans(0, spoken.length, ClickableSpan::class.java)
+        assertEquals(
+            listOf("Terms", "Acceptable Use Policy"),
+            links.map { spoken.substring(spoken.getSpanStart(it), spoken.getSpanEnd(it)) },
+        )
     }
 
     @Test fun `a sign-in field label is not a second stop`() {
         show { AuthFrontDoorPreviewBody(AuthScreen.Login) }
-        val label = compose.onNode(hasText("Work email")).fetchSemanticsNode().config
+        val label = compose.onNode(hasText("Email")).fetchSemanticsNode().config
         assertTrue(
             "the field carries its own name, so the label must be hidden from the reader",
             label.contains(SemanticsProperties.HideFromAccessibility),

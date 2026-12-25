@@ -10,9 +10,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,10 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -49,23 +53,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -82,6 +90,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.PreviewHarness
 import com.loonext.android.ui.common.ResponsivePreviews
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.FieldLabel
 import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.isCompactHeight
@@ -104,6 +113,8 @@ import androidx.compose.ui.semantics.liveRegion
 private const val RESEND_WAIT_MS = 60_000L
 
 private const val CODE_LENGTH = 6
+
+internal const val MIN_PASSWORD_LENGTH = 8
 
 /** Said by the code screen, which clears the box when it sees it. */
 private val CodeRefused = AuthError.Ours("auth.errCodeRefused")
@@ -587,8 +598,9 @@ internal fun AuthColumn(content: @Composable ColumnScope.() -> Unit) {
 private fun Wordmark() {
     Text(
         loonextWordmark(),
+        modifier = Modifier.semantics { heading() },
         style = MaterialTheme.typography.titleLarge.copy(
-            fontSize = 20.sp,
+            fontSize = 32.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.02).em,
         ),
@@ -656,10 +668,13 @@ internal fun AuthField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
+    autofill: ContentType,
     modifier: Modifier = Modifier,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardType: KeyboardType = KeyboardType.Text,
     isPassword: Boolean = false,
     helper: String? = null,
+    /** What the keyboard's Go key does. Without it the key moves to the next field. */
+    onGo: (() -> Unit)? = null,
 ) {
     var showPassword by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
@@ -677,7 +692,7 @@ internal fun AuthField(
             border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             Row(
-                Modifier.padding(horizontal = 15.dp),
+                Modifier.padding(start = 15.dp, end = if (isPassword) 3.dp else 15.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicTextField(
@@ -689,7 +704,11 @@ internal fun AuthField(
                         color = MaterialTheme.colorScheme.onSurface,
                     ),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-                    keyboardOptions = keyboardOptions,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = keyboardType,
+                        imeAction = if (onGo == null) ImeAction.Next else ImeAction.Go,
+                    ),
+                    keyboardActions = KeyboardActions(onGo = { onGo?.invoke() }),
                     visualTransformation = if (isPassword && !showPassword) {
                         PasswordVisualTransformation()
                     } else {
@@ -697,7 +716,10 @@ internal fun AuthField(
                     },
                     // The label above is a separate Text, so without this a screen
                     // reader lands on an unnamed edit box.
-                    modifier = Modifier.weight(1f).semantics { contentDescription = label },
+                    modifier = Modifier.weight(1f).semantics {
+                        contentDescription = label
+                        contentType = autofill
+                    },
                     // The padding lives inside the field, so a tap anywhere in the
                     // 46dp pill focuses it. Outside, only the 20dp line took the tap.
                     decorationBox = { field ->
@@ -786,37 +808,6 @@ internal fun InkPillButton(
     }
 }
 
-/** Bottom footer link: muted lead-in + bold ink action. */
-@Composable
-private fun FooterLink(prefix: String, action: String, onClick: () -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val strong = MaterialTheme.colorScheme.onBackground
-    val annotated = buildAnnotatedString {
-        withStyle(SpanStyle(color = muted)) { append("$prefix ") }
-        withStyle(SpanStyle(color = strong, fontWeight = FontWeight.Bold)) { append(action) }
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            // One control, so the lead-in and the action are one stop for a screen reader.
-            .clearAndSetSemantics { contentDescription = "$prefix $action" }
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = annotated,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
-            ),
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
 @Composable
 private fun LoginForm(
     busy: Boolean,
@@ -830,49 +821,43 @@ private fun LoginForm(
     onForgot: () -> Unit,
     onSignUp: () -> Unit,
 ) {
-    Wordmark()
+    val canSignIn = !busy && email.isNotBlank() && password.isNotBlank()
     Spacer(Modifier.height(18.dp))
-    Headline(
-        title = t("auth.loginTitle"),
-        body = t("auth.loginBody"),
-    )
-    Spacer(Modifier.height(26.dp))
+    Wordmark()
+    Spacer(Modifier.height(28.dp))
     SsoBlock(busy = busy, onGoogle = onGoogle)
     AuthField(
-        label = t("auth.workEmail"),
+        label = t("auth.email"),
         value = email,
         onValueChange = onEmail,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+        autofill = ContentType.Username + ContentType.EmailAddress,
+        keyboardType = KeyboardType.Email,
     )
     Spacer(Modifier.height(12.dp))
     AuthField(
         label = t("auth.password"),
         value = password,
         onValueChange = onPassword,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        autofill = ContentType.Password,
+        keyboardType = KeyboardType.Password,
         isPassword = true,
-    )
-    FooterLink(
-        t("auth.joinedFromInvite"),
-        t("auth.setYourPassword"),
-        onClick = onForgot,
+        onGo = { if (canSignIn) onSubmit() },
     )
     ErrorLine(error)
     Spacer(Modifier.height(14.dp))
     InkPillButton(
         text = if (busy) t("auth.signingIn") else t("auth.signIn"),
-        enabled = !busy && email.isNotBlank() && password.isNotBlank(),
+        enabled = canSignIn,
         onClick = onSubmit,
     )
-    // The link's 48dp target takes 8dp above and below the line from these spacers.
-    Spacer(Modifier.height(2.dp))
-    QuietAction(t("auth.forgotPassword"), onClick = onForgot)
     Spacer(Modifier.height(10.dp))
-    FooterLink(
-        t("auth.newToLoonext"),
-        t("auth.createYourAccount"),
-        onClick = onSignUp,
-    )
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        SecondaryButton(onClick = onForgot, compact = true) { Text(t("auth.forgotPassword")) }
+        SecondaryButton(onClick = onSignUp, compact = true) { Text(t("auth.createAccount")) }
+    }
 }
 
 @Composable
@@ -889,52 +874,68 @@ private fun SignUpForm(
     onGoogle: () -> Unit,
     onLogin: () -> Unit,
 ) {
+    val canSignUp = !busy && name.isNotBlank() && email.isNotBlank() && password.length >= MIN_PASSWORD_LENGTH
     BackCircle(contentDescription = t("auth.backToSignIn"), onClick = onLogin)
     Spacer(Modifier.height(26.dp))
-    Headline(
-        title = t("auth.signUpTitle"),
-        body = t("auth.signUpBody"),
-    )
+    Headline(title = t("auth.signUpTitle"), body = null)
     Spacer(Modifier.height(24.dp))
     SsoBlock(busy = busy, onGoogle = onGoogle)
     AuthField(
         label = t("auth.yourName"),
         value = name,
         onValueChange = onName,
+        autofill = ContentType.PersonFullName,
     )
     Spacer(Modifier.height(12.dp))
     AuthField(
-        label = t("auth.workEmail"),
+        label = t("auth.email"),
         value = email,
         onValueChange = onEmail,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+        autofill = ContentType.NewUsername + ContentType.EmailAddress,
+        keyboardType = KeyboardType.Email,
     )
     Spacer(Modifier.height(12.dp))
     AuthField(
         label = t("auth.password"),
         value = password,
         onValueChange = onPassword,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        autofill = ContentType.NewPassword,
+        keyboardType = KeyboardType.Password,
         isPassword = true,
         helper = t("auth.passwordHelper"),
+        onGo = { if (canSignUp) onSubmit() },
     )
     ErrorLine(error)
     Spacer(Modifier.height(14.dp))
     InkPillButton(
         text = if (busy) t("auth.creatingAccount") else t("auth.createAccount"),
-        enabled = !busy && name.isNotBlank() && email.isNotBlank() && password.length >= 8,
+        enabled = canSignUp,
         onClick = onSubmit,
     )
     Spacer(Modifier.height(12.dp))
+    LegalLine()
+}
+
+/** What creating an account agrees to. Each document's name opens it. */
+@Composable
+private fun LegalLine() {
+    val terms = t("auth.legalTerms")
+    val usePolicy = t("auth.legalUsePolicy")
+    val sentence = t("auth.legal", "terms" to terms, "policy" to usePolicy)
+    val underlined = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
     Text(
-        t("auth.legal"),
-        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 16.5.sp),
+        buildAnnotatedString {
+            append(sentence)
+            for ((name, page) in listOf(terms to t("auth.legalTermsPage"), usePolicy to t("auth.legalUsePolicyPage"))) {
+                val start = sentence.indexOf(name)
+                addLink(LinkAnnotation.Url(page, underlined), start, start + name.length)
+            }
+        },
+        style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),
     )
-    Spacer(Modifier.height(14.dp))
-    FooterLink(t("auth.alreadyHaveAccount"), t("auth.signIn"), onClick = onLogin)
 }
 
 @Composable
@@ -953,21 +954,22 @@ private fun ForgotForm(
         body = t("auth.resetBody"),
     )
     Spacer(Modifier.height(24.dp))
+    val canSend = !busy && email.isNotBlank()
     AuthField(
-        label = t("auth.workEmail"),
+        label = t("auth.email"),
         value = email,
         onValueChange = onEmail,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+        autofill = ContentType.Username + ContentType.EmailAddress,
+        keyboardType = KeyboardType.Email,
+        onGo = { if (canSend) onSubmit() },
     )
     ErrorLine(error)
     Spacer(Modifier.height(14.dp))
     InkPillButton(
         text = if (busy) t("auth.sending") else t("auth.sendCode"),
-        enabled = !busy && email.isNotBlank(),
+        enabled = canSend,
         onClick = onSubmit,
     )
-    Spacer(Modifier.height(18.dp))
-    FooterLink(t("auth.rememberedIt"), t("auth.backToSignIn"), onClick = onLogin)
 }
 
 /** The code we emailed, typed here so nobody has to open a link. */
@@ -984,6 +986,7 @@ private fun CodeForm(
     onBack: () -> Unit,
 ) {
     var code by rememberSaveable { mutableStateOf("") }
+    val canCheck = !busy && code.length == CODE_LENGTH
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     // A refused code leaves an empty box for the next one.
@@ -1012,13 +1015,15 @@ private fun CodeForm(
                 if (digits.length == CODE_LENGTH) onSubmit(digits)
             }
         },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        autofill = ContentType.SmsOtpCode,
+        keyboardType = KeyboardType.Number,
+        onGo = { if (canCheck) onSubmit(code) },
     )
     ErrorLine(error)
     Spacer(Modifier.height(14.dp))
     InkPillButton(
         text = if (busy) t("auth.checking") else t("auth.mfaContinue"),
-        enabled = !busy && code.length == CODE_LENGTH,
+        enabled = canCheck,
         onClick = { onSubmit(code) },
     )
     Spacer(Modifier.height(18.dp))
@@ -1029,34 +1034,20 @@ private fun CodeForm(
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
     )
-    QuietAction(
-        text = if (resendInSeconds > 0) {
-            t("auth.codeResendIn", "seconds" to resendInSeconds.toString())
-        } else {
-            t("auth.codeResend")
-        },
-        enabled = resendInSeconds == 0 && !busy,
+    SecondaryButton(
         onClick = onResend,
-    )
-}
-
-/** A centred text button for the less likely thing to do. */
-@Composable
-internal fun QuietAction(text: String, onClick: () -> Unit, enabled: Boolean = true) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelMedium.copy(
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-        ),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .touchTarget()
-            .fillMaxWidth()
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = 8.dp),
-    )
+        enabled = resendInSeconds == 0 && !busy,
+        compact = true,
+        modifier = Modifier.fillMaxWidth().wrapContentWidth(),
+    ) {
+        Text(
+            if (resendInSeconds > 0) {
+                t("auth.codeResendIn", "seconds" to resendInSeconds.toString())
+            } else {
+                t("auth.codeResend")
+            },
+        )
+    }
 }
 
 @Composable
@@ -1070,6 +1061,7 @@ internal fun ErrorLine(error: AuthError?) {
                 is AuthError.Server -> error.text
                 is AuthError.Ours -> t(error.key)
             },
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
