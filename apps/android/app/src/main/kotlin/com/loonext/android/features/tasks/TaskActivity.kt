@@ -222,6 +222,8 @@ internal fun TaskNote(
     onChanged: () -> Unit,
     onError: (String) -> Unit,
     references: ReferenceSource?,
+    /** The files the task shows above. Here they are only counted. */
+    taskFileIds: Set<String>,
 ) {
     val locale = LocalAppLocale.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -281,8 +283,12 @@ internal fun TaskNote(
                     SecondaryButton(compact = true, onClick = { draft = null }) { Text(t("common.cancel")) }
                 }
             }
-            if (item.attachments.isNotEmpty()) {
-                AttachmentRow(item.attachments.map(::commentFile), mutations, companyId, onDeleted = null, onError)
+            val (listed, others) = item.attachments.partition { it.id in taskFileIds }
+            if (listed.isNotEmpty()) {
+                Text(addedFilesText(listed), style = MaterialTheme.typography.bodyMedium, color = quiet)
+            }
+            if (others.isNotEmpty()) {
+                AttachmentRow(others.map(::commentFile), mutations, companyId, onError)
             }
         }
         if (actions.isNotEmpty() && draft == null) {
@@ -309,6 +315,17 @@ internal fun TaskNote(
                 )
             }
         }
+    }
+}
+
+/** "Added 2 photos". */
+@Composable
+private fun addedFilesText(files: List<TaskFeedFile>): String {
+    val photos = files.all { it.content_type.orEmpty().startsWith("image/") }
+    return when {
+        files.size > 1 -> t(if (photos) "contactsTasks.addedPhotos" else "contactsTasks.addedFiles", "count" to "${files.size}")
+        photos -> t("contactsTasks.addedPhoto")
+        else -> t("contactsTasks.addedFile")
     }
 }
 
