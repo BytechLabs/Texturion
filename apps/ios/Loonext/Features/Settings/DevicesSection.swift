@@ -485,13 +485,13 @@ private struct AppLockCard: View {
             )) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(AppStrings.translate(appLocale, "settings.devicesAppLockLabel"))
-                        .font(.body)
+                        .font(.golos(16))
                     Text(
                         canLock
                             ? AppStrings.translate(appLocale, "settings.devicesAppLockHelp")
                             : AppLock.cannotEnableNote(locale: appLocale)
                     )
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
                 }
             }
@@ -517,9 +517,9 @@ private struct DataUseCard: View {
             )) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(AppStrings.translate(appLocale, MeteredMedia.settingLabel))
-                        .font(.body)
+                        .font(.golos(16))
                     Text(AppStrings.translate(appLocale, MeteredMedia.settingDescription))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                 }
             }

@@ -64,6 +64,7 @@ struct LoonextApp: App {
             // element, role, state and action; this does not merge the tree.
             .environment(\.appLocale, appLocale)
             .environment(\.locale, UiLocale.platformLocale(appLocale))
+            .appFont()
             .tint(BrandColor.olive)
             .preferredColorScheme(preferredScheme)
             #if LOONEXT_QA

@@ -77,7 +77,7 @@ private struct TextEnableCard: View {
             statusPill
             Spacer().frame(height: 6)
             Text(statusCopy)
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
 
             if canManage && open {
@@ -213,7 +213,7 @@ private struct TextEnableDocumentsRow: View {
 
     var body: some View {
         Text(t("settingsMore.teDocsNote"))
-            .font(.footnote)
+            .font(.golos(13))
             .foregroundStyle(.secondary)
         HStack(spacing: 8) {
             DocumentPickButton(
@@ -238,7 +238,7 @@ private struct TextEnableDocumentsRow: View {
         .padding(.top, 6)
         if uploading {
             Text(t("settingsMore.uploading"))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
                 .padding(.top, 4)
         }
@@ -290,7 +290,7 @@ private struct VerificationRow: View {
 
     var body: some View {
         Text(t("settingsMore.ownershipCheckNote"))
-            .font(.footnote)
+            .font(.golos(13))
             .foregroundStyle(.secondary)
         HStack(spacing: 8) {
             Button(t("settingsMore.textMeTheCode")) { requestCode("sms") }
@@ -400,7 +400,7 @@ private struct StartTextEnableSheet: View {
                 .disabled(pending)
                 .padding(.top, 10)
             Text(t("settingsMore.landlineNumberLabel"))
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(.secondary)
                 .padding(.top, 2)
         }

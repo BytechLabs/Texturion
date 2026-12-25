@@ -74,6 +74,7 @@ extension XCTestCase {
         ] {
             let server = AnsweringServer(answers)
             let page = screen(server)
+                .appFont()
                 .tint(BrandColor.olive)
                 .environment(\.appLocale, "en")
                 .environment(\.colorScheme, scheme)

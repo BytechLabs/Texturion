@@ -84,10 +84,10 @@ struct ClosedDatesCard: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(closureLabel(entry, today: today, locale: appLocale))
-                    .font(.callout)
+                    .font(.golos(15))
                 if let note = entry.note, !note.isBlank {
                     Text(note)
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -194,7 +194,7 @@ private struct ClosureForm: View {
                 displayedComponents: .date
             )
             Text(t("settings.closedDatesNoteLabel"))
-                .font(.callout)
+                .font(.golos(15))
             TextField(t("settings.closedDatesNotePlaceholder"), text: $note)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityLabel(t("settings.closedDatesNoteLabel"))
@@ -202,7 +202,7 @@ private struct ClosureForm: View {
                     if value.count > noteMaxLength { note = String(value.prefix(noteMaxLength)) }
                 }
             Text(t("settings.closedDatesNoteHint"))
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(.secondary)
             HStack(spacing: 12) {
                 Button(

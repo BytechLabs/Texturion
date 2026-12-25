@@ -81,15 +81,15 @@ struct NotificationPrimerSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Image(systemName: "bell.badge")
-                .font(.title2)
+                .font(.scaled(IconSize.large))
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 44, height: 44)
                 .background(Color.accentColor.opacity(0.12), in: Circle())
             VStack(alignment: .leading, spacing: 8) {
                 Text(AppStrings.translate(appLocale, "shell.primerTitle"))
-                    .font(.title2.weight(.semibold))
+                    .font(.display(24))
                 Text(AppStrings.translate(appLocale, "shell.primerBody"))
-                    .font(.body)
+                    .font(.golos(16))
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

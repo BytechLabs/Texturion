@@ -188,7 +188,7 @@ struct ShellView: View {
                     appLocale,
                     ConnectionWatch.shared.offline ? "shell.offline" : "shell.serverUnreachable"
                 ))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(BrandColor.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
@@ -502,7 +502,7 @@ struct ShellView: View {
                 Text(AppStrings.translate(appLocale, step == "business"
                     ? "shell.regBusinessDetailsNeeded"
                     : "shell.regTextingDetailsNeeded"))
-                    .font(.footnote)
+                    .font(.golos(13))
                 if MemberRole.has(role, Capability.numbersManage) {
                     Button(AppStrings.translate(appLocale, "shell.regFinishRegistration")) {
                         path.append(.registration)
@@ -528,7 +528,7 @@ struct ShellView: View {
             )
             VStack(alignment: .leading, spacing: 4) {
                 Text(AppStrings.translate(appLocale, "shell.mfaSetupDeadline", ["when": deadline]))
-                    .font(.footnote)
+                    .font(.golos(13))
                 Button(AppStrings.translate(appLocale, "shell.mfaSetupAction")) {
                     pendingSettingsSection = .profile
                     activeSheet = .settings

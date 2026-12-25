@@ -277,7 +277,6 @@ struct DialerSheet: View {
                 if let code = serviceCode, let url = URL(string: "tel:\(code)") {
                     VStack(spacing: 4) {
                         Link(t("contactsTasks.callWithPhone"), destination: url)
-                            .font(.golos(14, weight: .semibold))
                             .buttonStyle(.filled)
                         if code == "911" || code == "112" {
                             Text(t("contactsTasks.emergencyCallsUnavailable"))

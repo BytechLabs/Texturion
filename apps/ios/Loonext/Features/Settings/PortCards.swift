@@ -89,7 +89,7 @@ struct PortFormFields: View {
 
     var body: some View {
         Text(AppStrings.translate(appLocale, "settingsMore.portFormIntro"))
-        .font(.footnote)
+        .font(.golos(13))
         .foregroundStyle(.secondary)
         // The jump hangs off this line because the body is a bare list of
         // siblings with no container to carry an effect, and this one always
@@ -121,7 +121,7 @@ struct PortFormFields: View {
             Text(
                 AppStrings.translate(appLocale, "settingsMore.portWirelessNote")
             )
-            .font(.footnote)
+            .font(.golos(13))
             .foregroundStyle(.secondary)
             .padding(.top, 4)
             field(
@@ -268,7 +268,7 @@ private struct PortCard: View {
                         locale: appLocale
                     )
                 )
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
@@ -291,7 +291,7 @@ private struct PortCard: View {
                             appLocale, "settingsMore.focDate", ["date": foc]
                         )
                     )
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                         .padding(.top, 6)
                 }
@@ -324,13 +324,13 @@ private struct PortCard: View {
                             ["number": formatPhone(bridge)]
                         )
                     )
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                         .padding(.top, 6)
                 }
                 if port.assignment_blocked {
                     Text(AppStrings.translate(appLocale, "settingsMore.registrationHeld"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .padding(.top, 6)
                 }
             }
@@ -509,7 +509,7 @@ private struct PortStepper: View {
                         .fill(index >= i ? BrandColor.olive : Color(.secondarySystemFill))
                         .frame(width: 10, height: 10)
                     Text(AppStrings.translate(appLocale, step))
-                        .font(.caption2)
+                        .font(.golos(11))
                         .foregroundStyle(index >= i ? Color.primary : Color.secondary)
                 }
                 if i < portStepKeys.count - 1 {
@@ -555,7 +555,7 @@ private struct PreCutoverChecklist: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(AppStrings.translate(appLocale, "settingsMore.beforeSwitch"))
-                .font(.footnote.weight(.semibold))
+                .font(.golos(13, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(preCutoverSteps, id: \.lead) { step in
                 item(
@@ -579,10 +579,10 @@ private struct PreCutoverChecklist: View {
     private func item(_ lead: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(lead)
-                .font(.caption.weight(.semibold))
+                .font(.golos(12, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
             Text(detail)
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -602,7 +602,7 @@ private struct PortDocumentsRow: View {
 
     var body: some View {
         Text(AppStrings.translate(appLocale, "settingsMore.portDocsNote"))
-        .font(.footnote)
+        .font(.golos(13))
         .foregroundStyle(.secondary)
         HStack(spacing: 8) {
             DocumentPickButton(
@@ -629,7 +629,7 @@ private struct PortDocumentsRow: View {
         .padding(.top, 6)
         if uploading {
             Text(AppStrings.translate(appLocale, "settingsMore.uploading"))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
                 .padding(.top, 4)
         }
@@ -698,7 +698,7 @@ private struct StartPortSheet: View {
                             .keyboardType(.phonePad)
                             .disabled(pending)
                         Text(AppStrings.translate(appLocale, "settingsMore.numberToTransfer"))
-                            .font(.caption)
+                            .font(.golos(12))
                             .foregroundStyle(.secondary)
                             .padding(.top, 2)
                         if let verdict = check, !verdict.portable {
@@ -710,7 +710,7 @@ private struct StartPortSheet: View {
                                         appLocale, "settingsMore.notPortable"
                                     )
                             )
-                                .font(.footnote)
+                                .font(.golos(13))
                                 .padding(.top, 8)
                         }
                     } else if let verdict = check {
@@ -727,10 +727,10 @@ private struct StartPortSheet: View {
                                     )
                                     : "")
                         )
-                        .font(.callout)
+                        .font(.golos(15))
                         if !verdict.messaging_capable {
                             Text(AppStrings.translate(appLocale, "settingsMore.mayNotText"))
-                            .font(.footnote)
+                            .font(.golos(13))
                             .foregroundStyle(.secondary)
                             .padding(.top, 4)
                         }
@@ -886,7 +886,7 @@ private struct FixPortSheet: View {
                     )
                     .padding(.bottom, 8)
                     Text(AppStrings.translate(appLocale, "settingsMore.reenterSecrets"))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                         .padding(.bottom, 6)
                     PortFormFields(

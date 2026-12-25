@@ -71,11 +71,11 @@ struct ChoiceCards<Value: Hashable>: View {
                     .padding(.top, 2)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(option.title)
-                        .font(.body)
+                        .font(.golos(16))
                         .foregroundStyle(Color.primary)
                     if let detail = option.detail {
                         Text(detail)
-                            .font(.footnote)
+                            .font(.golos(13))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -83,7 +83,7 @@ struct ChoiceCards<Value: Hashable>: View {
                 Spacer(minLength: 0)
                 if let trailing = option.trailing {
                     Text(trailing)
-                        .font(.body)
+                        .font(.golos(16))
                         .foregroundStyle(Color.primary)
                 }
             }

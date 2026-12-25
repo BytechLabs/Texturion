@@ -131,7 +131,7 @@ struct MfaGateView: View {
                 .controlSize(.small)
                 .padding(.top, 14)
                 Text(secret)
-                    .font(.golos(12).monospaced())
+                    .font(.caption.monospaced())
                     .foregroundStyle(BrandColor.muted600)
                     .textSelection(.enabled)
                     .padding(.top, 4)

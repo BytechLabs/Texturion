@@ -55,11 +55,11 @@ struct SearchablePickerSheet<Value: Hashable>: View {
                     ProgressView()
                 } else if let loadError {
                     Text(loadError)
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                 } else if matches.isEmpty {
                     Text(emptyMessage ?? AppStrings.translate(appLocale, "common.pickerNoMatch"))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(matches.indices, id: \.self) { index in
@@ -90,12 +90,12 @@ struct SearchablePickerSheet<Value: Hashable>: View {
         } label: {
             HStack {
                 Text(option.title)
-                    .font(.callout)
+                    .font(.golos(15))
                     .foregroundStyle(isSelected ? BrandColor.olive : Color.primary)
                 Spacer()
                 if let detail = option.detail {
                     Text(detail)
-                        .font(.caption)
+                        .font(.golos(12))
                         .foregroundStyle(.secondary)
                 }
                 if isSelected {
@@ -149,10 +149,10 @@ struct SearchablePicker<Value: Hashable>: View {
         } label: {
             HStack(spacing: 6) {
                 Text(shownTitle)
-                    .font(.subheadline)
+                    .font(.golos(14))
                     .lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2)
+                    .font(.scaled(IconSize.small))
                     .accessibilityHidden(true)
             }
             .foregroundStyle(BrandColor.olive)

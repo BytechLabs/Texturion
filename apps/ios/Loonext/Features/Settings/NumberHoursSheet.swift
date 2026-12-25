@@ -35,7 +35,7 @@ struct NumberHoursSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(AppStrings.translate(appLocale, "settingsMore.numberHoursIntro"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
 
                     switch loaded {
@@ -61,7 +61,7 @@ struct NumberHoursSheet: View {
                         )
                         if !hasBusinessHours(identity.business_hours.value ?? [:]) {
                             Text(AppStrings.translate(appLocale, "settings.hoursNotSet"))
-                                .font(.callout)
+                                .font(.golos(15))
                         }
                         ForEach($days, id: \.weekday) { $day in
                             WeekdayRow(day: $day, enabled: !pending)
@@ -115,11 +115,11 @@ struct NumberHoursSheet: View {
         restore: @escaping @MainActor () -> Void
     ) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.subheadline.weight(.medium))
+            Text(title).font(.golos(14, weight: .medium))
             Spacer()
             if inherited {
                 Text(AppStrings.translate(appLocale, "settingsMore.inheritSame"))
-                    .font(.caption)
+                    .font(.golos(12))
                     .foregroundStyle(.secondary)
             } else {
                 Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore() }

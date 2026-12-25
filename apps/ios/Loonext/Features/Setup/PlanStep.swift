@@ -128,10 +128,10 @@ struct PlanStep: View {
                     .foregroundStyle(BrandColor.muted600)
                 if let number = offer.movingNumber ?? offer.company.chosen_number_e164 {
                     CopyablePhoneNumber(number: number)
-                        .font(.body)
+                        .font(.golos(16))
                 } else {
                     Text(text("setup.numberInAreaCode", ["code": offer.company.requested_area_code]))
-                        .font(.body)
+                        .font(.golos(16))
                 }
             }
             Spacer()

@@ -196,7 +196,7 @@ struct NotificationsView: View {
     private var toastNotice: some View {
         if let toastKey = model.toastKey {
             Text(AppStrings.translate(appLocale, toastKey))
-                .font(.subheadline)
+                .font(.golos(14))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .glassEffect()

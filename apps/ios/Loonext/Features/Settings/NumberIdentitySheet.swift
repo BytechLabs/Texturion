@@ -47,7 +47,7 @@ struct NumberIdentitySheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(AppStrings.translate(appLocale, "settingsMore.numberIdentityIntro"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
 
                     switch loaded {
@@ -188,11 +188,11 @@ struct NumberIdentitySheet: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.subheadline.weight(.medium))
+                Text(title).font(.golos(14, weight: .medium))
                 Spacer()
                 if inherited {
                     Text(AppStrings.translate(appLocale, "settingsMore.inheritSame"))
-                        .font(.caption)
+                        .font(.golos(12))
                         .foregroundStyle(.secondary)
                 } else {
                     Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore() }
@@ -211,7 +211,7 @@ struct NumberIdentitySheet: View {
                     .textFieldStyle(.roundedBorder)
                     .disabled(pending)
             }
-            Text(hint).font(.caption).foregroundStyle(.secondary)
+            Text(hint).font(.golos(12)).foregroundStyle(.secondary)
         }
         .padding(.top, 14)
     }
@@ -232,11 +232,11 @@ struct NumberIdentitySheet: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.subheadline.weight(.medium))
+                Text(title).font(.golos(14, weight: .medium))
                 Spacer()
                 if inherited {
                     Text(AppStrings.translate(appLocale, "settingsMore.inheritSame"))
-                        .font(.caption)
+                        .font(.golos(12))
                         .foregroundStyle(.secondary)
                 } else {
                     Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore() }
@@ -248,7 +248,7 @@ struct NumberIdentitySheet: View {
                     .labelsHidden()
                     .disabled(pending)
             }
-            Text(hint).font(.caption).foregroundStyle(.secondary)
+            Text(hint).font(.golos(12)).foregroundStyle(.secondary)
         }
         .padding(.top, 14)
     }
@@ -262,11 +262,11 @@ struct NumberIdentitySheet: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(AppStrings.translate(appLocale, "settingsMore.voicemailVoice"))
-                    .font(.subheadline.weight(.medium))
+                    .font(.golos(14, weight: .medium))
                 Spacer()
                 if identity.voicemail_greeting_id.inherited {
                     Text(AppStrings.translate(appLocale, "settingsMore.inheritSame"))
-                        .font(.caption)
+                        .font(.golos(12))
                         .foregroundStyle(.secondary)
                 } else {
                     Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore("voicemail_greeting_id") }
@@ -283,7 +283,7 @@ struct NumberIdentitySheet: View {
                 onSelect: { selectGreeting($0 == inheritTag ? nil : $0) }
             )
             Text(AppStrings.translate(appLocale, "settingsMore.recordingFallbackHint"))
-            .font(.caption)
+            .font(.golos(12))
             .foregroundStyle(.secondary)
         }
         .padding(.top, 14)
@@ -316,11 +316,11 @@ struct NumberIdentitySheet: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(AppStrings.translate(appLocale, "settingsMore.afterHoursCalls"))
-                    .font(.subheadline.weight(.medium))
+                    .font(.golos(14, weight: .medium))
                 Spacer()
                 if identity.after_hours_calls.inherited {
                     Text(AppStrings.translate(appLocale, "settingsMore.inheritSame"))
-                        .font(.caption)
+                        .font(.golos(12))
                         .foregroundStyle(.secondary)
                 } else {
                     Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore("after_hours_calls") }
@@ -350,7 +350,7 @@ struct NumberIdentitySheet: View {
                 onSelect: { selectAfterHours($0 == inheritTag ? nil : $0) }
             )
             Text(AppStrings.translate(appLocale, "settingsMore.afterHoursHint"))
-            .font(.caption)
+            .font(.golos(12))
             .foregroundStyle(.secondary)
         }
         .padding(.top, 14)
@@ -360,11 +360,11 @@ struct NumberIdentitySheet: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(AppStrings.translate(appLocale, "settingsMore.ringHow"))
-                    .font(.subheadline.weight(.medium))
+                    .font(.golos(14, weight: .medium))
                 Spacer()
                 if identity.ring_strategy.inherited {
                     Text(AppStrings.translate(appLocale, "settingsMore.inheritSame"))
-                        .font(.caption)
+                        .font(.golos(12))
                         .foregroundStyle(.secondary)
                 } else {
                     Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore("ring_strategy") }
@@ -390,11 +390,11 @@ struct NumberIdentitySheet: View {
             )
             HStack(alignment: .firstTextBaseline) {
                 Text(AppStrings.translate(appLocale, "settingsMore.ringHowLong"))
-                    .font(.subheadline.weight(.medium))
+                    .font(.golos(14, weight: .medium))
                 Spacer()
                 if identity.ring_seconds.inherited {
                     Text(AppStrings.translate(appLocale, "settingsMore.inheritSame"))
-                        .font(.caption)
+                        .font(.golos(12))
                         .foregroundStyle(.secondary)
                 } else {
                     Button(AppStrings.translate(appLocale, "settingsMore.inheritUse")) { restore("ring_seconds") }

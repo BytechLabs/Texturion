@@ -64,6 +64,7 @@ struct A11yAuditHost: View {
         content
             .environment(\.appLocale, locale)
             .environment(\.locale, UiLocale.platformLocale(locale))
+            .appFont()
             .tint(BrandColor.olive)
             .background(BrandColor.canvas.ignoresSafeArea())
     }

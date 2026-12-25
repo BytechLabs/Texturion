@@ -1292,7 +1292,7 @@ struct ContactDetailView: View {
     private func erasureReceipt(_ receipt: CustomerErasure) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(t(receipt.state == "erased" ? "contactsTasks.customerErasureDone" : "contactsTasks.customerErasureInProgress"))
-                .font(.headline)
+                .font(.golos(16, weight: .semibold))
             if let date = receipt.date {
                 Text(TimestampFormat.exact(date, locale: appLocale))
             }

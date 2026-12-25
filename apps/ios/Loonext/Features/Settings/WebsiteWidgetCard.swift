@@ -114,7 +114,7 @@ struct WebsiteWidgetCard: View {
                 loaded(widgetSnippet(key: snippet, locale: company.locale))
             } else {
                 Text(loadFailed ? t("settings.widgetLoadFailed") : t("settings.widgetLoading"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
             }
         }
@@ -134,14 +134,14 @@ struct WebsiteWidgetCard: View {
 
     @ViewBuilder
     private func loaded(_ markup: String) -> some View {
-        Text(t("settings.widgetStepCopy")).font(.footnote)
-        Text(t("settings.widgetStepPaste")).font(.footnote)
-        Text(t("settings.widgetStepSave")).font(.footnote)
+        Text(t("settings.widgetStepCopy")).font(.golos(13))
+        Text(t("settings.widgetStepPaste")).font(.golos(13))
+        Text(t("settings.widgetStepSave")).font(.golos(13))
 
         // Selectable is not the point here — a phone's answer to "I could not
         // copy it" is to try Copy again, not to transcribe a script tag by hand.
         Text(markup)
-            .font(.footnote)
+            .font(.golos(13))
             .foregroundStyle(.secondary)
             .padding(.top, 6)
 
@@ -165,7 +165,7 @@ struct WebsiteWidgetCard: View {
             // What they stand to LOSE, stated plainly: the widget on every site
             // carrying the old snippet. *Applying: Loss Aversion.*
             Text(t("settings.widgetRotateWarning"))
-                .font(.footnote)
+                .font(.golos(13))
                 .padding(.top, 8)
             HStack(spacing: 8) {
                 Button(t("settings.widgetRotateConfirm")) {
@@ -190,10 +190,10 @@ struct WebsiteWidgetCard: View {
         if routable.count > 1 {
             Divider().padding(.top, 14)
             Text(t("settings.widgetLineLabel"))
-                .font(.callout)
+                .font(.golos(15))
                 .padding(.top, 12)
             Text(t("settings.widgetLineHelp"))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
             SelectField(
                 options: lineOptions,
@@ -207,7 +207,7 @@ struct WebsiteWidgetCard: View {
 
         if let error {
             Text(error)
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.red)
                 .padding(.top, 8)
         }

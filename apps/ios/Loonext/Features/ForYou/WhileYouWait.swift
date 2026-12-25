@@ -46,9 +46,9 @@ struct WhileYouWait: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(progress.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.golos(14, weight: .semibold))
                 Text(progress.next)
-                    .font(.subheadline)
+                    .font(.golos(14))
                     .foregroundStyle(.secondary)
 
                 // The bar marks steps BEHIND you, not time remaining — a
@@ -58,19 +58,19 @@ struct WhileYouWait: View {
                     .padding(.top, 8)
                 if let expected = progress.expected {
                     Text(expected)
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                 }
 
                 // What already works. FIRST, not as a footnote.
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "phone")
-                        .font(.footnote)
+                        .font(.scaled(IconSize.small))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(AppStrings.translate(appLocale, "inbox.whileWaitCallsWork"))
-                            .font(.subheadline)
+                            .font(.golos(14))
                         Text(AppStrings.translate(appLocale, "inbox.whileWaitCallsBody"))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                     }
                 }
@@ -107,10 +107,10 @@ struct WhileYouWait: View {
         Button(action: action) {
             HStack {
                 Text(label)
-                    .font(.subheadline)
+                    .font(.golos(14))
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.footnote)
+                    .font(.scaled(IconSize.small))
                     .foregroundStyle(.secondary)
             }
             .contentShape(Rectangle())

@@ -104,6 +104,7 @@ final class DashboardScreenshotTests: XCTestCase {
         let content = callControls ? AnyView(inCallControlsFixture()) : AnyView(try dashboardFixture())
         let root = AnyView(
             content
+                .appFont()
                 // AppStrings reads this environment; Locale also fixes any
                 // system formatting used by dates and numbers in the rows.
                 .environment(\.appLocale, "en")

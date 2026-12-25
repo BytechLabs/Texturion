@@ -495,7 +495,7 @@ private struct TemplateEditorSheet: View {
             .lineLimit(3 ... 8)
             .disabled(saving)
             Text(segmentLine)
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(.secondary)
         }
     }
@@ -554,7 +554,7 @@ private struct TemplateEditorSheet: View {
                 }
             }
             Text(t("settingsMore.templateVariablesHint"))
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(.secondary)
                 .padding(.top, 4)
         }

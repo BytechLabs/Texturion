@@ -62,7 +62,7 @@ struct RemoveMemberSheet: View {
         let question = t("settingsMore.takesOver", ["work": list.string(from: work) ?? ""])
         return VStack(alignment: .leading, spacing: 6) {
             Text(question)
-                .font(.subheadline.weight(.medium))
+                .font(.golos(14, weight: .medium))
             SelectField(
                 options: choices,
                 selected: takesOver,

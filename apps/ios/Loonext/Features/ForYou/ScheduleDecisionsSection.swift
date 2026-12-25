@@ -52,8 +52,8 @@ struct ScheduleDecisionsSection: View {
 
     private func row(_ decision: ScheduleDecision) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(decision.task.title).font(.headline)
-            Text(text(decision.reasonKey)).font(.subheadline)
+            Text(decision.task.title).font(.golos(16, weight: .semibold))
+            Text(text(decision.reasonKey)).font(.golos(14))
             if decision.state == "conflict" {
                 if let ours = decision.ours {
                     snapshot(text("calendarFeed.loonextSchedule"), ours)
@@ -65,7 +65,7 @@ struct ScheduleDecisionsSection: View {
             }
             actions(decision)
             if failedId == decision.id {
-                Text(text("calendarFeed.resolutionFailed")).font(.footnote).foregroundStyle(.red)
+                Text(text("calendarFeed.resolutionFailed")).font(.golos(13)).foregroundStyle(BrandColor.destructive)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -74,12 +74,12 @@ struct ScheduleDecisionsSection: View {
 
     private func snapshot(_ label: String, _ version: ScheduleDecision.Snapshot) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption.weight(.semibold))
-            Text(version.title).font(.footnote)
+            Text(label).font(.golos(12, weight: .semibold))
+            Text(version.title).font(.golos(13))
             if let zone = TimeZone(identifier: version.time_zone) {
                 let start = TimestampFormat.exact(version.start, locale: appLocale, timeZone: zone)
                 let end = TimestampFormat.exact(version.end, locale: appLocale, timeZone: zone)
-                Text("\(start) – \(end)").font(.footnote).foregroundStyle(.secondary)
+                Text("\(start) – \(end)").font(.golos(13)).foregroundStyle(BrandColor.muted600)
             }
         }
     }

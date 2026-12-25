@@ -199,7 +199,7 @@ private struct MembersCard: View {
             if !removed.isEmpty {
                 Spacer().frame(height: 14)
                 Text(t("settingsMore.removedHeading"))
-                    .font(.caption.weight(.medium))
+                    .font(.golos(12, weight: .medium))
                     .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(removed, id: \.id) { member in
@@ -251,7 +251,7 @@ private struct MemberRow: View {
                 HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(isSelf ? t("settingsMore.nameYou", ["name": name]) : name)
-                            .font(.body)
+                            .font(.golos(16))
                         let membership = timedText(locale: appLocale) { time in
                             member.deactivated_at.map {
                                 t("settingsMore.removedAgo", ["ago": time($0)])
@@ -263,7 +263,7 @@ private struct MemberRow: View {
                         }
                         Text(membership.visible)
                         .spokenAs(membership)
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
@@ -274,7 +274,7 @@ private struct MemberRow: View {
                             .fixedSize()
                     } else {
                         Text(roleLabel(member.role, appLocale))
-                            .font(.footnote)
+                            .font(.golos(13))
                             .foregroundStyle(.secondary)
                             .fixedSize()
                     }
@@ -527,7 +527,7 @@ private struct InvitesCard: View {
                     .monospacedDigit()
                 }
             }
-            .font(.caption)
+            .font(.golos(12))
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 4)
@@ -547,7 +547,7 @@ private struct InvitesCard: View {
             if !pending.isEmpty {
                 Spacer().frame(height: 14)
                 Text(t("settingsMore.pendingInvites"))
-                    .font(.caption.weight(.medium))
+                    .font(.golos(12, weight: .medium))
                     .foregroundStyle(.secondary)
                 ForEach(pending, id: \.id) { invite in
                     PendingInviteRow(scope: scope, invite: invite, onChanged: onChanged)
@@ -617,7 +617,7 @@ private struct PendingInviteRow: View {
         let expired = isExpired(invite)
         VStack(alignment: .leading, spacing: 2) {
             Text(invite.email)
-                .font(.callout)
+                .font(.golos(15))
             Text(
                 t(
                     "settingsMore.invitePending",
@@ -632,7 +632,7 @@ private struct PendingInviteRow: View {
                     ]
                 )
             )
-            .font(.footnote)
+            .font(.golos(13))
             .foregroundStyle(.secondary)
             // #521: what was said, shown back. There is no edit path by
             // design, because an invite that has gone out is a thing
@@ -648,7 +648,7 @@ private struct PendingInviteRow: View {
             // it is recognisably the same quotation in all three places.
             if let note = invite.note, !note.isBlank {
                 Text(note)
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(BrandColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 10)
@@ -756,7 +756,7 @@ private struct MemberAccessSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(t("settingsMore.memberNumbersDesc"))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(BrandColor.muted500)
                     PaperCard {
                         if failed {

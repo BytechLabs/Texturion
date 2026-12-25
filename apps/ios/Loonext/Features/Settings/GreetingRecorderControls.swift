@@ -92,7 +92,7 @@ struct GreetingRecorderControls: View {
                 HStack(spacing: 12) {
                     Button(t("settingsMore.stop")) { stop() }
                         .buttonStyle(.filled)
-                    Text(t("settingsMore.recordingNow")).font(.callout)
+                    Text(t("settingsMore.recordingNow")).font(.golos(15))
                 }
             } else if let current = take {
                 takeControls(current)
@@ -140,7 +140,7 @@ struct GreetingRecorderControls: View {
                     ["length": formatGreetingDuration(current.durationMs)]
                 )
             )
-            .font(.callout)
+            .font(.golos(15))
             Button(t("settingsMore.hearItBack")) {
                 if !recorder.play(current) { error = t("settingsMore.takeWontPlay") }
             }

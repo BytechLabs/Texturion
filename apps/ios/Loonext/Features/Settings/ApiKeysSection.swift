@@ -52,7 +52,7 @@ struct ApiKeysSectionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(words("apiKeys.intro"))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
 
             if let minted {
@@ -61,19 +61,19 @@ struct ApiKeysSectionView: View {
 
             if let failed {
                 SettingsCard(title: words("apiKeys.loadFailed")) {
-                    Text(failed).font(.footnote).foregroundStyle(.secondary)
+                    Text(failed).font(.golos(13)).foregroundStyle(.secondary)
                     Button(words("apiKeys.createAction")) { Task { await load() } }
                         .buttonStyle(.secondary)
                         .controlSize(.small)
                 }
             } else if !loaded {
                 Text(words("apiKeys.savingAction"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
             } else if apiKeys.isEmpty && !creating {
                 SettingsCard(title: words("apiKeys.empty")) {
                     Text(words("apiKeys.emptyBody"))
-                        .font(.footnote)
+                        .font(.golos(13))
                         .foregroundStyle(.secondary)
                     Button(words("apiKeys.createAction")) { creating = true }
                         .buttonStyle(.secondary)
@@ -108,7 +108,7 @@ struct ApiKeysSectionView: View {
                                     ["count": "\(cap)"]
                                 )
                             )
-                            .font(.caption)
+                            .font(.golos(12))
                             .foregroundStyle(.secondary)
                         }
                     }
@@ -116,7 +116,7 @@ struct ApiKeysSectionView: View {
             }
 
             Text(words("apiKeys.developerNote"))
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(.secondary)
         }
         .task { await load() }
@@ -178,7 +178,7 @@ private struct ApiTokenCard: View {
     var body: some View {
         SettingsCard(title: AppStrings.translate(appLocale, "apiKeys.tokenTitle")) {
             Text(AppStrings.translate(appLocale, "apiKeys.tokenBody"))
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
             Text(token)
                 .font(.caption.monospaced())
@@ -223,15 +223,15 @@ private struct CreateApiKeyCard: View {
     var body: some View {
         SettingsCard(title: words("apiKeys.createTitle"), anchor: "api-key-create") {
             VStack(alignment: .leading, spacing: 4) {
-                Text(words("apiKeys.nameLabel")).font(.caption.weight(.medium))
+                Text(words("apiKeys.nameLabel")).font(.golos(12, weight: .medium))
                 TextField(words("apiKeys.namePlaceholder"), text: $name)
                     .textFieldStyle(.roundedBorder)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(words("apiKeys.scopesLabel")).font(.caption.weight(.medium))
+                Text(words("apiKeys.scopesLabel")).font(.golos(12, weight: .medium))
                 Text(words("apiKeys.scopesHint"))
-                    .font(.caption2)
+                    .font(.golos(11))
                     .foregroundStyle(.secondary)
                 ForEach(apiKeyScopeOrder, id: \.self) { scopeName in
                     Toggle(
@@ -243,7 +243,7 @@ private struct CreateApiKeyCard: View {
                             }
                         )
                     )
-                    .font(.footnote)
+                    .font(.golos(13))
                 }
             }
 
@@ -309,13 +309,13 @@ private struct ApiKeyCard: View {
 
             Text(statusLine.visible)
                 .spokenAs(statusLine)
-                .font(.caption)
+                .font(.golos(12))
                 .foregroundStyle(.secondary)
 
             Divider()
             ForEach(apiKey.scopes, id: \.self) { scopeName in
                 Text(words(apiKeyScopeLabelKeyLocal(scopeName)))
-                    .font(.caption)
+                    .font(.golos(12))
                     .foregroundStyle(.secondary)
             }
 

@@ -201,10 +201,10 @@ private struct RegistrationRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.body)
+                .font(.golos(16))
             Text(line.visible)
                 .spokenAs(line)
-                .font(.footnote)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
         }
     }
@@ -223,7 +223,7 @@ private struct SolePropOtpRow: View {
 
     var body: some View {
         Text(AppStrings.translate(appLocale, "settingsMore.solePropPin"))
-        .font(.footnote)
+        .font(.golos(13))
         .foregroundStyle(.secondary)
         HStack(spacing: 8) {
             TextField(

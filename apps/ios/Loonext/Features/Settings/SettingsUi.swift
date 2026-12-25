@@ -310,7 +310,7 @@ struct AutoMessageField: View {
             }
             if !notes.isEmpty {
                 Text(notes)
-                    .font(.caption)
+                    .font(.golos(12))
                     .foregroundStyle(.secondary)
             }
         }

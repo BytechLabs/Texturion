@@ -27,7 +27,6 @@ struct LoadError: View {
 
     private var retry: some View {
         Button(AppStrings.translate(appLocale, "common.retry")) { onRetry() }
-            .font(variant == .inline ? .golos(13, weight: .medium) : .body)
             .buttonStyle(.secondary)
             .controlSize(variant == .inline ? .small : .regular)
     }
@@ -37,7 +36,7 @@ struct LoadError: View {
         case .fill:
             VStack(spacing: 16) {
                 Text(message)
-                    .font(.subheadline)
+                    .font(.golos(14))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)

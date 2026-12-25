@@ -384,12 +384,12 @@ struct UsageExportCard: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "doc")
-                    .font(.footnote)
+                    .font(.scaled(IconSize.small))
                 Text(t("settingsMore.exportUsageAction"))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.golos(14, weight: .semibold))
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.down")
-                    .font(.footnote)
+                    .font(.scaled(IconSize.small))
                     .foregroundStyle(.secondary)
             }
             .foregroundStyle(BrandColor.olive)

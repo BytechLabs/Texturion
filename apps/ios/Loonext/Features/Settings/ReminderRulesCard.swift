@@ -58,7 +58,7 @@ struct ReminderRulesCard: View {
                 }
             } else if !loaded {
                 Text(t("settingsMore.loading"))
-                    .font(.footnote)
+                    .font(.golos(13))
                     .foregroundStyle(.secondary)
             } else {
                 if draft.isEmpty {
@@ -76,7 +76,7 @@ struct ReminderRulesCard: View {
     @ViewBuilder
     private var emptyState: some View {
         Text(t(dirty ? "settingsMore.remindersRemovedUnsaved" : "settingsMore.remindersOffBody"))
-            .font(.footnote)
+            .font(.golos(13))
             .foregroundStyle(.secondary)
 
         if canEdit, !dirty, !suggested.isEmpty {

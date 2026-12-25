@@ -1185,7 +1185,7 @@ struct CreateContactSheet: View {
                         }
                     if !phone.isEmpty && normalized == nil {
                         Text(t("contactsTasks.nanpHint"))
-                            .font(.caption)
+                            .font(.golos(12))
                             .foregroundStyle(BrandColor.destructive)
                     }
                 } header: {
@@ -1224,7 +1224,7 @@ struct CreateContactSheet: View {
                 }
                 if let error {
                     Text(error)
-                        .font(.caption)
+                        .font(.golos(12))
                         .foregroundStyle(BrandColor.destructive)
                 }
             }
