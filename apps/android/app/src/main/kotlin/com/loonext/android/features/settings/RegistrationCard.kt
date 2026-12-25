@@ -136,6 +136,7 @@ internal fun RegistrationSteps(
             reason = rejected.rejection_reason,
             submissionCount = rejected.submission_count,
             onGoToField = { focusField = it },
+            helpScope = scope,
         )
     } else if (campaign?.status == RegistrationStatus.SUSPENDED) {
         ReadOnlyLine(t("settingsMore.regSuspendedDetail"), Modifier.padding(top = 8.dp))
