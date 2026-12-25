@@ -60,16 +60,9 @@ struct ApiKeysSectionView: View {
             }
 
             if let failed {
-                SettingsCard(title: words("apiKeys.loadFailed")) {
-                    Text(failed).font(.golos(13)).foregroundStyle(.secondary)
-                    Button(words("apiKeys.createAction")) { Task { await load() } }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                }
+                LoadError(message: failed, variant: .card) { Task { await load() } }
             } else if !loaded {
-                Text(words("apiKeys.savingAction"))
-                    .font(.golos(13))
-                    .foregroundStyle(.secondary)
+                ListSkeleton(rows: 2, lines: 2, inset: 0)
             } else if apiKeys.isEmpty && !creating {
                 SettingsCard(title: words("apiKeys.empty")) {
                     Text(words("apiKeys.emptyBody"))
@@ -129,10 +122,10 @@ struct ApiKeysSectionView: View {
             cap = list.cap
             live = list.live
             failed = nil
+            loaded = true
         } catch {
-            failed = error.userMessage
+            if loaded { scope.showMessage(error.userMessage) } else { failed = error.userMessage }
         }
-        loaded = true
     }
 }
 

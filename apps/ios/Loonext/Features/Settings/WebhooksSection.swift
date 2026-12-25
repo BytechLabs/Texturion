@@ -64,18 +64,9 @@ struct WebhooksSectionView: View {
             }
 
             if let failed {
-                SettingsCard(title: words("webhooks.loadFailed")) {
-                    Text(failed)
-                        .font(.golos(13))
-                        .foregroundStyle(.secondary)
-                    Button(words("webhooks.testAction")) { Task { await load() } }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                }
+                LoadError(message: failed, variant: .card) { Task { await load() } }
             } else if !loaded {
-                Text(words("webhooks.savingAction"))
-                    .font(.golos(13))
-                    .foregroundStyle(.secondary)
+                ListSkeleton(rows: 2, lines: 2, inset: 0)
             } else if endpoints.isEmpty && !adding {
                 SettingsCard(title: words("webhooks.empty")) {
                     Text(words("webhooks.emptyBody"))
@@ -139,10 +130,11 @@ struct WebhooksSectionView: View {
             endpoints = list.endpoints
             cap = list.cap
             failed = nil
+            loaded = true
         } catch {
-            failed = webhookErrorText(error, appLocale)
+            let problem = webhookErrorText(error, appLocale)
+            if loaded { scope.showMessage(problem) } else { failed = problem }
         }
-        loaded = true
     }
 }
 
