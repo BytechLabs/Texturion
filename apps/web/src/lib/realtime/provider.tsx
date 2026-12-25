@@ -795,7 +795,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       refreshSoon(keys.tasks.checklist(companyId, event.conversation_id));
       refreshSoon(keys.tasks.lists(companyId));
       refreshSoon(keys.tasks.plannerWeeks(companyId));
-      // D221: an accepted quote offers to book its task until the task has a day.
+      // D223: an accepted quote offers to book its task until the task has a day.
       refreshSoon(keys.quotes.forConversation(companyId, event.conversation_id));
       // #89: refresh the /for-you "Your tasks" section DIRECTLY (a teammate
       // assigning ME a task must move it into my For-you at once). We no longer

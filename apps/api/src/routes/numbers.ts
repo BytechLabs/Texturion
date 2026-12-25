@@ -1143,7 +1143,7 @@ interface AccessRule {
 }
 
 /**
- * The rules as one of the three shapes the number's screen draws. D235: `people` are those
+ * The rules as one of the three shapes the number's screen draws. D237: `people` are those
  * whose own level differs, when there are any.
  */
 function accessShape(rules: AccessRule[]) {
@@ -1252,7 +1252,7 @@ numbersRoutes.get("/access/explain/:userId", requireCapability("numbers.manage")
 
 const newcomerQuerySchema = z.object({ role: z.enum(ASSIGNABLE_ROLES) });
 
-/** D235: GET /v1/numbers/access/newcomer?role= — what somebody invited in that role starts with. */
+/** D237: GET /v1/numbers/access/newcomer?role= — what somebody invited in that role starts with. */
 numbersRoutes.get("/access/newcomer", requireCapability("team.manage"), async (c) => {
   const { role } = parseWith(newcomerQuerySchema, c.req.query());
   const levels = await getDb(getEnv(c.env)).rpc("number_access_for", {
@@ -1309,7 +1309,7 @@ async function withNumbers(c: Context<AppEnv>, levels: ExplainedLevel[] | null, 
 const personLevelSchema = z.strictObject({ level: z.enum(["text", "note", "none"]) });
 
 /**
- * D235: PUT /v1/numbers/:id/access/people/:userId — what one person can do on this number.
+ * D237: PUT /v1/numbers/:id/access/people/:userId — what one person can do on this number.
  * Everybody else keeps what they have.
  */
 numbersRoutes.put("/:id/access/people/:userId", requireCapability("numbers.manage"), async (c) => {

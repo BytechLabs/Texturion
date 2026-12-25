@@ -33,7 +33,7 @@ export const THREAD_MESSAGE_PARAM = "message";
 export const THREAD_CALL_PARAM = "call";
 export const THREAD_TASK_PARAM = "task";
 export const THREAD_FIND_PARAM = "find";
-/** What is open beside or over the conversation (D241): `work`, `history` or `details`. */
+/** What is open beside or over the conversation (D245): `work`, `history` or `details`. */
 export const THREAD_PANEL_PARAM = "panel";
 
 export function threadHref(

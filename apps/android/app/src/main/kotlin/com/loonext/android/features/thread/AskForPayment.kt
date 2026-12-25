@@ -91,7 +91,7 @@ internal fun typedAmount(cents: Int): String =
  * This is the only control near the composer that asks somebody else for money,
  * and it is used by a tech standing in a driveway on a phone. So:
  *
- * - **Money by hand too (D228).** Most small jobs are paid in cash, by cheque or
+ * - **Money by hand too (D230).** Most small jobs are paid in cash, by cheque or
  *   by transfer, so the same two fields write that down. A business that can't
  *   take cards gets only that half, and nothing that texts the customer.
  *

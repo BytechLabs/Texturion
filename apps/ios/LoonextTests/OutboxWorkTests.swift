@@ -69,7 +69,7 @@ private actor PatchyServer: HTTPClient {
     }
 }
 
-/// D224: ticks and notes made with no signal are kept, and go once there is one.
+/// D226: ticks and notes made with no signal are kept, and go once there is one.
 @MainActor
 final class OutboxWorkTests: XCTestCase {
     private var folder = FileManager.default.temporaryDirectory

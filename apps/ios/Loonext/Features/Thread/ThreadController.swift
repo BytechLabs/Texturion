@@ -28,7 +28,7 @@ final class ThreadController {
     let repo: MessagingRepository
 
     private let meApi: MeApi
-    /// Ticks a task or the message it came from, and keeps the tick when there is no signal (D224).
+    /// Ticks a task or the message it came from, and keeps the tick when there is no signal (D226).
     typealias TickTask = @MainActor (_ taskId: String?, _ messageId: String?, _ done: Bool) async throws -> Void
     private let tickTask: TickTask
     /// The contact-field writes reuse the contacts feature's tested mutation
@@ -1045,7 +1045,7 @@ final class ThreadController {
         )) ?? []
     }
 
-    /// The note and its files are kept on the phone first, so no signal loses neither (D224).
+    /// The note and its files are kept on the phone first, so no signal loses neither (D226).
     func saveNote(
         body: String,
         files: [StagedFile],

@@ -131,7 +131,7 @@ struct Quote: Codable, Sendable, Identifiable {
     var created_at: String?
     /// #722: What this member may do to the quote now (send). Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil
-    /// D221: when the customer was last texted a reminder.
+    /// D223: when the customer was last texted a reminder.
     var reminded_at: String? = nil
     /// Who it is for.
     var contact: QuoteContact? = nil
@@ -230,7 +230,7 @@ struct QuotesApi: Sendable {
         return try await api.post("/v1/quotes", body: JSONValue.object(body), companyId: companyId)
     }
 
-    /// D231: from the customer's own page. The server picks the conversation, or starts one.
+    /// D233: from the customer's own page. The server picks the conversation, or starts one.
     func create(
         companyId: String,
         contactId: String,
@@ -250,7 +250,7 @@ struct QuotesApi: Sendable {
         )
     }
 
-    /// D221: text the customer again about a quote they have not answered.
+    /// D223: text the customer again about a quote they have not answered.
     func remind(companyId: String, quoteId: String) async throws {
         let _: Quote = try await api.post("/v1/quotes/\(quoteId)/remind", companyId: companyId)
     }

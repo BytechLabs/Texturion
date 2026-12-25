@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 /**
- * #742, D241: the grip pill drags. Dragging from the pill or the border resizes
+ * #742, D245: the grip pill drags. Dragging from the pill or the border resizes
  * the panel live and saves on release; without a drag, a press goes to the next
  * of three widths and the arrow keys step.
  */

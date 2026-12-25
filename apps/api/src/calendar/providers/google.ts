@@ -108,6 +108,7 @@ function writeBody(input: WriteCalendarEventInput): Record<string, unknown> {
   return {
     summary: normalizeCalendarText(input.schedule.title),
     description: withTaskLink(input.description, input.taskUrl),
+    ...(input.location === undefined ? {} : { location: input.location }),
     start: {
       dateTime: input.schedule.start,
       timeZone: input.schedule.timeZone,
@@ -132,6 +133,7 @@ function patchBody(input: PatchCalendarEventInput): Record<string, unknown> {
     ...(changes.description
       ? { description: withTaskLink(input.description, input.taskUrl) }
       : {}),
+    ...(input.location === undefined ? {} : { location: input.location }),
     ...(changes.timing
       ? {
           start: {
@@ -702,6 +704,7 @@ export class GoogleCalendarProvider implements CalendarProvider {
         body: JSON.stringify({
           summary: SCRUBBED_EVENT_TITLE,
           description: "",
+          location: "",
         }),
       },
       { provider: "google", operation: "scrub event" },

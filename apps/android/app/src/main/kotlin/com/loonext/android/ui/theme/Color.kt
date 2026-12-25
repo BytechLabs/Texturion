@@ -69,7 +69,7 @@ object BrandColor {
     /** Warm cream highlight (pinned/starred wells). */
     val Cream = Color(0xFFEFE3CE)
 
-    // ---- The conversation (D241), the same on the website and the iPhone ---
+    // ---- The conversation (D245), the same on the website and the iPhone ---
     /** Behind the texts, a step darker than the paper around it. */
     val Talk = Color(0xFFE8E8E5)
 

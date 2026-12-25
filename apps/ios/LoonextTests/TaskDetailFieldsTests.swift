@@ -51,7 +51,7 @@ final class TaskDetailFieldsTests: XCTestCase {
 
     // MARK: Photos
 
-    /// D222: the customer's page shows what the crew took, and only an image is a photo.
+    /// D224: the customer's page shows what the crew took, and only an image is a photo.
     func testOnlyTheCrewsPhotosCanBeGivenToTheCustomer() throws {
         func holding(_ source: String, _ kind: String) throws -> Bool {
             try task(#""attachments":[{"id":"f1","source":"\#(source)","kind":"\#(kind)","created_at":"2026-12-20T15:00:00Z"}]"#).hasCrewPhotos

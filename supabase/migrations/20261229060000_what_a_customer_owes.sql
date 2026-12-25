@@ -1,4 +1,4 @@
--- What a customer owes, and money that didn't come through the link (D228).
+-- What a customer owes, and money that didn't come through the link (D230).
 --
 -- A payment request was only ever a card link: with cash in hand, somebody
 -- cancelled it or left it to run out. Now a request can be marked paid by hand,
@@ -12,7 +12,7 @@ alter table public.payment_requests
   add column reminded_at timestamptz;
 
 comment on column public.payment_requests.paid_by is
-  'D228: how the money came. Card is written by the payment webhook, the rest by whoever took the money.';
+  'D230: how the money came. Card is written by the payment webhook, the rest by whoever took the money.';
 
 -- The list of who owes: every request not settled, oldest first.
 create index payment_requests_owed_idx

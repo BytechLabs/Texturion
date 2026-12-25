@@ -878,7 +878,7 @@ describe("payment.updated", () => {
 
     // EXACTLY three invalidations, in order. `toEqual` on the whole slice rather
     // than a `toContainEqual`, so an extra refetch nobody asked for fails here.
-    // The list of who owes is the second (D228) and the timeline the third (#607 A3): the same insert is an audit row and
+    // The list of who owes is the second (D230) and the timeline the third (#607 A3): the same insert is an audit row and
     // every client now narrates it, so refreshing the strip alone would leave
     // "Paid" above a transcript with no line saying so.
     expect(invalidatedKeys().slice(before)).toEqual([

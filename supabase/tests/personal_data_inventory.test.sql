@@ -48,6 +48,8 @@ declare
     -- #245: exact task/calendar scheduling snapshots. Titles can name a
     -- person or address; descriptions participate by hash only.
     'task_calendar_links', 'calendar_outbox', 'calendar_reminder_replans', 'calendar_attention_notices',
+    -- D221: which booking became which calendar event.
+    'calendar_visit_events', 'calendar_visit_syncs',
     -- #689 E: what changed on a task (titles, notes, addresses) and what the
     -- crew said about it. Free text a member typed, so personal data.
     'task_events', 'task_comments',
@@ -102,6 +104,7 @@ declare
     'push_subscriptions', 'device_push_tokens', 'member_telephony_credentials',
     'notification_prefs', 'notification_reads', 'notification_read_items',
     'mfa_recovery_codes', 'mfa_recovery_attempts', 'audit_log',
+    'second_factor_notices',
     -- #293: a member's own deferral of a thread, and their own note about it.
     'conversation_snoozes',
     -- #694: which member muted or followed which thread.

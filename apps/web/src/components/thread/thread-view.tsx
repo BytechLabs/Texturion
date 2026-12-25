@@ -78,7 +78,7 @@ import { useWork } from "./use-work";
 import { WorkBar } from "./work-bar";
 import { More, WorkPanel } from "./work-panel";
 
-/** What is open beside the conversation, or over it on a phone (D241). */
+/** What is open beside the conversation, or over it on a phone (D245). */
 type PanelView = "work" | "history" | "details";
 
 function panelView(value: string | null): PanelView | null {
@@ -142,7 +142,7 @@ function readIsCurrent({
 }
 
 /**
- * One conversation (G5, D241): who it is with, the line that says what needs
+ * One conversation (G5, D245): who it is with, the line that says what needs
  * somebody now, what was said, and the box to answer in. The money, the tasks,
  * the notes and the rest are beside it on a computer; on a phone that line
  * opens them over it. While the detail loads, the inbox row already in cache

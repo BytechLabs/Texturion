@@ -25,7 +25,7 @@ import { useActiveCompany } from "@/lib/company/provider";
 import { useNavigate } from "@/lib/use-navigate";
 
 /**
- * D231: a price for this customer, from their own page. It goes out as a text in
+ * D233: a price for this customer, from their own page. It goes out as a text in
  * their conversation, which is where you land to watch for the answer.
  */
 export function QuoteCustomerButton({ contactId, customerName }: { contactId: string; customerName: string }) {

@@ -23,7 +23,7 @@ async function readInvite(token: string): Promise<LinkInvite | null> {
   return (await response.json()) as LinkInvite;
 }
 
-/** What somebody sees first when the boss texted them a link and they have no account yet (D223). */
+/** What somebody sees first when the boss texted them a link and they have no account yet (D225). */
 export function InviteLinkIntro({ token }: { token: string }) {
   const t = useT();
   const invite = useQuery({

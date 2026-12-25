@@ -37,7 +37,7 @@ const NOTES_SHOWN = 3;
 const ROW = "flex w-full items-center gap-3 px-4 text-left transition-colors hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 /**
- * Everything about a customer that isn't a text (D241): the money, the tasks
+ * Everything about a customer that isn't a text (D245): the money, the tasks
  * and the notes, then the ways to the rest. On a computer it sits beside the
  * conversation; on a phone the line under the name opens it. What that line
  * leads with carries the same colour here.

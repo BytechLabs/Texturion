@@ -110,7 +110,7 @@ export function paymentRequestCancellable(row: PaymentRequestFacts): boolean {
   return paymentRequestState(row) === "requested";
 }
 
-/** How the money came. Card is written by Stripe, the rest by whoever took it (D228). */
+/** How the money came. Card is written by Stripe, the rest by whoever took it (D230). */
 export const PAID_BY = ["card", "cash", "cheque", "transfer", "other"] as const;
 export type PaidBy = (typeof PAID_BY)[number];
 
@@ -124,7 +124,7 @@ export function isMoneyOwed(row: PaymentRequestFacts): boolean {
   return state === "requested" || state === "expired";
 }
 
-/** A customer hears about the same money at most this often (D228). */
+/** A customer hears about the same money at most this often (D230). */
 export const PAYMENT_REMINDER_GAP_MS = 20 * 60 * 60 * 1000;
 
 /** An amount written down was never texted, so its first text can go at once. */

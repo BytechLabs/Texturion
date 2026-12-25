@@ -8,7 +8,7 @@ import { useTask } from "@/lib/api/tasks";
 import type { TaskAttachmentItem } from "@/lib/api/types";
 import { ShareJobPhotos } from "./share-job-photos";
 
-/** D222: the customer gets their photos in one press, and the link can be turned off on any visit. */
+/** D224: the customer gets their photos in one press, and the link can be turned off on any visit. */
 
 const { apiFetch, toast } = vi.hoisted(() => ({
   apiFetch: vi.fn(),

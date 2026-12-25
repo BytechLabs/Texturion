@@ -18,6 +18,8 @@ struct SettingsIndexEntry: Equatable, Sendable {
     let page: String?
     let en: [String]
     let fr: [String]
+    /// "web" or "phone" when only one of them has the setting.
+    var only: String? = nil
 
     var id: String { "\(section):\(anchor)" }
 }
@@ -59,7 +61,7 @@ enum SettingsSearchIndex {
             fr: ["Membres", "équipe", "rôles", "administrateurs", "retirer un membre", "permissions", "personnel"]),
         SettingsIndexEntry(section: "team", anchor: "ownership", page: nil,
             en: ["Ownership", "owner", "backup owner", "transfer ownership", "hand over", "succession"],
-            fr: ["Propriété", "propriétaire", "propriétaire suppléant", "transférer la propriété", "céder", "succession"]),
+            fr: ["Propriété", "propriétaire", "propriétaire de relève", "transférer la propriété", "céder", "succession"]),
         SettingsIndexEntry(section: "team", anchor: "require-two-factor", page: nil,
             en: ["Require two-factor for everyone", "2fa", "mfa", "security", "two step", "authenticator"],
             fr: ["Exiger la double authentification", "2fa", "mfa", "sécurité", "deux étapes"]),
@@ -248,7 +250,8 @@ enum SettingsSearchIndex {
             fr: ["Thème", "mode sombre", "mode clair", "apparence", "couleurs", "mode nuit"]),
         SettingsIndexEntry(section: "account", anchor: "shortcuts", page: nil,
             en: ["Keyboard shortcuts", "hotkeys", "keys", "command palette", "shortcut"],
-            fr: ["Raccourcis clavier", "touches", "palette de commandes", "raccourci"]),
+            fr: ["Raccourcis clavier", "touches", "palette de commandes", "raccourci"],
+            only: "web"),
         SettingsIndexEntry(section: "account", anchor: "change-email", page: nil,
             en: ["Email", "change email", "email address", "login email"],
             fr: ["Courriel", "changer le courriel", "adresse courriel", "adresse e-mail"]),
@@ -276,6 +279,14 @@ enum SettingsSearchIndex {
         SettingsIndexEntry(section: "devices", anchor: "crew-devices", page: nil,
             en: ["Your team's devices", "crew devices", "member sessions", "lost phone", "revoke"],
             fr: ["Les appareils de votre équipe", "sessions des membres", "téléphone perdu", "révoquer"]),
+        SettingsIndexEntry(section: "devices", anchor: "app-lock", page: nil,
+            en: ["Lock the app", "app lock", "face id", "touch id", "fingerprint", "biometrics", "passcode", "pin", "unlock", "security"],
+            fr: ["Verrouiller l'application", "verrou", "verrouillage", "face id", "touch id", "empreinte", "biométrie", "code", "nip", "déverrouiller", "sécurité"],
+            only: "phone"),
+        SettingsIndexEntry(section: "devices", anchor: "mobile-data", page: nil,
+            en: ["Full-size photos on Wi-Fi only", "mobile data", "cellular", "data usage", "data saver", "wifi", "roaming", "photo quality"],
+            fr: ["Photos en pleine résolution sur Wi-Fi seulement", "données mobiles", "données cellulaires", "forfait de données", "wifi", "itinérance", "qualité des photos"],
+            only: "phone"),
         SettingsIndexEntry(section: "help", anchor: "help-message", page: nil,
             en: ["Send us a message", "contact", "support", "help", "contact us", "email us", "talk to a human", "customer service", "report a problem", "feedback", "suggestion", "idea", "feature request", "response time"],
             fr: ["Envoyez-nous un message", "contact", "soutien", "aide", "nous joindre", "écrivez-nous", "service à la clientèle", "signaler un problème", "commentaires", "suggestion", "idée", "demande de fonctionnalité", "temps de réponse"]),

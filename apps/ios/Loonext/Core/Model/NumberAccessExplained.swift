@@ -54,12 +54,12 @@ func numberAccessLevelLabel(_ level: String, locale: String? = nil, role: String
     }
 }
 
-/// D235: what one person's level can be. Somebody who can only look has nothing between seeing and not.
+/// D237: what one person's level can be. Somebody who can only look has nothing between seeing and not.
 func numberAccessChoices(_ role: String) -> [String] {
     MemberRole.has(role, Capability.conversationsNote) ? ["text", "note", "none"] : ["text", "none"]
 }
 
-/// D235: whether the numbers somebody uses are a choice in that role at all.
+/// D237: whether the numbers somebody uses are a choice in that role at all.
 func numberAccessIsChosen(_ role: String) -> Bool {
     role != MemberRole.owner && role != MemberRole.admin && MemberRole.has(role, Capability.conversationsRead)
 }

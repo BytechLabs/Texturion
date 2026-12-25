@@ -56,11 +56,11 @@ fun numberAccessLevelLabel(level: String, locale: String? = null, role: String =
     else -> AppStrings.translate(locale, "domain.numberAccessHidden")
 }
 
-/** D235: what one person's level can be. Somebody who can only look has nothing between seeing and not. */
+/** D237: what one person's level can be. Somebody who can only look has nothing between seeing and not. */
 fun numberAccessChoices(role: String): List<String> =
     if (MemberRole.has(role, Capability.CONVERSATIONS_NOTE)) listOf("text", "note", "none") else listOf("text", "none")
 
-/** D235: whether the numbers somebody uses are a choice in that role at all. */
+/** D237: whether the numbers somebody uses are a choice in that role at all. */
 fun numberAccessIsChosen(role: String): Boolean =
     role != MemberRole.OWNER && role != MemberRole.ADMIN && MemberRole.has(role, Capability.CONVERSATIONS_READ)
 

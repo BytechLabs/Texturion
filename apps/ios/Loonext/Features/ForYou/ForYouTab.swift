@@ -47,12 +47,12 @@ struct ForYouTab: View {
     /// LoadState — the section is absent until it has rows either way, so a
     /// failure and an answered-everything workspace look the same, which is the
     /// right answer for a queue that is normally empty.
-    /// D228: who still owes money, and what can be done about it.
+    /// D230: who still owes money, and what can be done about it.
     @State private var moneyOwed: MoneyOwed?
     @State private var paymentChanger: PaymentChanger?
     @State private var outstandingQuotes: [Quote] = []
     @State private var outstandingQuoteTotal: Int?
-    /// D221: the quote whose reminder is on its way out.
+    /// D223: the quote whose reminder is on its way out.
     @State private var remindingQuote: String?
     /// #342: spam marks that do not look like spam. Empty on nearly every day,
     /// and deliberately NOT a badge or a push — a signal you find, not one
@@ -566,7 +566,7 @@ struct ForYouList: View {
     /// #287: already server-filtered to unanswered — see QuotesApi.outstanding.
     let outstandingQuotes: [Quote]
     var outstandingQuoteTotal: Int? = nil
-    /// D221: the quote whose reminder is on its way out.
+    /// D223: the quote whose reminder is on its way out.
     let remindingQuote: String?
     let onRemindQuote: @MainActor (Quote) -> Void
     /// #239: nil while it loads — the card says so rather than showing a zero.
@@ -1376,7 +1376,7 @@ struct ForYouList: View {
     }
 }
 
-/// One unanswered quote. "Send a reminder" texts the customer (D221).
+/// One unanswered quote. "Send a reminder" texts the customer (D223).
 private struct OutstandingQuoteRow: View {
     let quote: Quote
     let sending: Bool

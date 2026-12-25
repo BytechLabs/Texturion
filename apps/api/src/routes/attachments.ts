@@ -634,7 +634,7 @@ attachmentsRoutes.post("/attachments", requireCapability("conversations.note"), 
   // one workspace's row serving bytes another uploaded — a bug near the
   // reference counting would then be a data leak rather than a broken image.
   const contentSha256 = await sha256Hex(bytes);
-  // D224: a phone that lost our answer uploads the photo again. It is already on
+  // D226: a phone that lost our answer uploads the photo again. It is already on
   // the note, so that is the answer, even when the note is now full.
   const saved = existing.find((row) => row.content_sha256 === contentSha256);
   if (saved) {

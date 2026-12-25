@@ -279,7 +279,7 @@ describe("#287 POST /quotes/:id/send", () => {
   });
 });
 
-describe("D221 another version of a quote", () => {
+describe("D223 another version of a quote", () => {
   it("does not go out once the customer has said yes to the earlier one", async () => {
     const earlier = "88888888-8888-4888-8888-888888888888";
     const harness = buildHarness({ quote: { replaces_quote_id: earlier } });
@@ -293,7 +293,7 @@ describe("D221 another version of a quote", () => {
   });
 });
 
-describe("D221 POST /quotes/:id/remind", () => {
+describe("D223 POST /quotes/:id/remind", () => {
   const DAY = 86_400_000;
   const waiting = { status: "viewed", sent_at: new Date(Date.now() - 3 * DAY).toISOString() };
 

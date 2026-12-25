@@ -11,7 +11,7 @@ final class ThreadMoneyState {
 
     var payments: ThreadPaymentsModel?
     var changer: PaymentChanger?
-    /// The payment form is open, filled in from an accepted quote when there is one (D221).
+    /// The payment form is open, filled in from an accepted quote when there is one (D223).
     var isAsking = false
     var prefill: PaymentPrefill?
 
@@ -30,7 +30,7 @@ final class ThreadMoneyState {
     }
 }
 
-/// The payments and the quotes of a conversation, most pressing first (D239, D241).
+/// The payments and the quotes of a conversation, most pressing first (D243, D245).
 /// The line under the name and the list behind it both read this.
 struct ThreadMoney {
     var payments: [PaymentRequest] = []

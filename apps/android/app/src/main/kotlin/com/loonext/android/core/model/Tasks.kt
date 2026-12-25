@@ -26,7 +26,7 @@ data class Task(
     val contact_id: String? = null,
     val title: String,
     val description: String = "",
-    /** D234: what there is to do on it, in order. */
+    /** D236: what there is to do on it, in order. */
     val checklist: List<ChecklistLine> = emptyList(),
     val assigned_user_id: String? = null,
     val due_at: String? = null,
@@ -278,7 +278,7 @@ data class JobPhotoLink(
     val expires_at: String,
 )
 
-/** D222: that a customer can open the task's photos, and until when. */
+/** D224: that a customer can open the task's photos, and until when. */
 @Serializable
 data class JobPhotoShare(
     val expires_at: String,
@@ -338,7 +338,7 @@ data class TaskDetail(
     val contact: TaskContact? = null,
     val title: String,
     val description: String = "",
-    /** D234: what there is to do on it, in order. */
+    /** D236: what there is to do on it, in order. */
     val checklist: List<ChecklistLine> = emptyList(),
     val assigned_user_id: String? = null,
     val due_at: String? = null,

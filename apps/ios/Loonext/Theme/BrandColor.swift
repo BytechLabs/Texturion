@@ -137,7 +137,7 @@ enum BrandColor {
     /// Warm cream well (pinned / internal notes).
     static let cream = adaptive(light: 0xEFE3CE, dark: 0x2E2E2E)
 
-    // MARK: A conversation (D241)
+    // MARK: A conversation (D245)
 
     /// Behind the texts, a step darker than the page so both sides stand off it.
     static let talk = adaptive(light: 0xE8E8E5, dark: 0x0E0E0E)

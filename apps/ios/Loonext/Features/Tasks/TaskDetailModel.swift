@@ -360,7 +360,7 @@ final class TaskDetailModel {
         })
     }
 
-    /// D234: shows at once and doesn't wait for the change before it, so a list can be ticked
+    /// D236: shows at once and doesn't wait for the change before it, so a list can be ticked
     /// off as fast as somebody presses. The phone keeps the order.
     func changeChecklist(_ change: ChecklistChange) {
         guard var task, !isDeleted else { return }
@@ -411,7 +411,7 @@ final class TaskDetailModel {
 
     // MARK: - The customer's photos
 
-    /// D222: says whether one visit's photos are before or after. Nil takes the label off.
+    /// D224: says whether one visit's photos are before or after. Nil takes the label off.
     func labelPhotos(noteId: String, phase: String?) {
         Haptics.tap()
         showAndSave({ task in

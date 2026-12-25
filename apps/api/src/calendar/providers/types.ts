@@ -91,6 +91,8 @@ export interface WriteCalendarEventInput {
   description: string;
   /** The task's page in Loonext; the event's description ends with a link to it. */
   taskUrl: string;
+  /** Where the visit is. Left out, the event's location is not touched. */
+  location?: string;
   connectedAccountEmail?: string;
 }
 

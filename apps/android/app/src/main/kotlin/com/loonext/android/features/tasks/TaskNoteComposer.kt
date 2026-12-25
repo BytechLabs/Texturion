@@ -98,7 +98,7 @@ internal fun TaskNoteComposer(
     LaunchedEffect(savedText) {
         if (bodyField.text != savedText) bodyField = TextFieldValue(savedText, selection = TextRange(savedText.length))
     }
-    /** Kept on the phone first, so no signal loses neither the words nor the photos (D224). */
+    /** Kept on the phone first, so no signal loses neither the words nor the photos (D226). */
     fun post() {
         val files = staged
         val note = QueuedSend(

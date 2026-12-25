@@ -57,7 +57,7 @@ import com.loonext.android.ui.common.spokenTimeOf
 private const val NOTES_SHOWN = 3
 
 /**
- * Everything about a customer that isn't a text (D241): the money, the tasks
+ * Everything about a customer that isn't a text (D245): the money, the tasks
  * and the notes, then the ways to the rest. The line under the name opens it.
  * What that line leads with carries the same colour here.
  *

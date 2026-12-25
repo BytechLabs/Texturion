@@ -3,7 +3,7 @@ import XCTest
 
 @testable import Loonext
 
-/// A quote from the customer's own page (D231).
+/// A quote from the customer's own page (D233).
 @MainActor
 final class QuoteCustomerTests: XCTestCase {
     func testItNamesTheCustomerAndNoConversation() async throws {

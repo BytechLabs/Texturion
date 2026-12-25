@@ -452,9 +452,11 @@ describe("POST /v1/company/reopen", () => {
       subscription?: Record<string, unknown>;
       reopen?: () => unknown;
       drafts?: Record<string, unknown>[];
+      enrolled?: boolean;
     } = {},
   ) {
     const base = world({
+      enrolled: options.enrolled,
       subscription: options.subscription,
       membership: {
         role: options.role ?? "owner",
@@ -510,6 +512,16 @@ describe("POST /v1/company/reopen", () => {
       data: [{ id: "si_1", quantity: 1, price: { id: env.STRIPE_STARTER_PRICE_ID } }],
     },
   };
+
+  it("waits for the second sign-in step", async () => {
+    const { sb, routes, stripe } = closedWorld({ subscription: running, enrolled: true });
+    const res = await reopen(routes);
+
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toMatchObject({ error: { code: "mfa_challenge_required" } });
+    expect(sb.find("POST", "/rest/v1/rpc/reopen_workspace")).toHaveLength(0);
+    expect(stripe).toHaveLength(0);
+  });
 
   it("puts the plan and the numbers back, and tells the owner by email", async () => {
     const { sb, routes, stripe, emails } = closedWorld({ subscription: running });

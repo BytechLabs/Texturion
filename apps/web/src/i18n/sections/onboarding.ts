@@ -1037,14 +1037,14 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
   // ── Two-factor at the door ────────────────────────────────────────────────
   mfaCodeTitle: "Entrez votre code",
-  mfaRecoveryTitle: "Utiliser un code de secours",
+  mfaRecoveryTitle: "Utiliser un code de récupération",
   mfaCodeBody:
     "Ouvrez votre application d'authentification et tapez les six chiffres affichés.",
   mfaRecoveryBody:
     "Un des dix codes que vous avez enregistrés à l'activation de la double " +
     "authentification. En utiliser un DÉSACTIVE la double authentification, " +
     "pour que vous puissiez entrer et la réactiver.",
-  mfaRecoveryAria: "Code de secours",
+  mfaRecoveryAria: "Code de récupération",
   mfaUseThisCode: "Utiliser ce code",
   mfaNoAuthenticator: "Je n'ai pas mon application d'authentification",
   mfaHaveAuthenticator: "J'ai finalement mon application d'authentification",

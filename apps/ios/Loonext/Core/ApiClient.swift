@@ -24,7 +24,7 @@ actor ApiClient {
     private let baseURL: URL
     private let transport: HTTPClient
     private let offlineReads: StoreCache?
-    /// D224: ticks still waiting for a signal, shown in everything that is read.
+    /// D226: ticks still waiting for a signal, shown in everything that is read.
     private let savedTicks: @Sendable () async -> [SavedTick]
     private var refreshTask: Task<Session?, Error>?
 

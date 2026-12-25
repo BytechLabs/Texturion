@@ -351,7 +351,7 @@ export function useShareJobPhotos(taskId: string) {
   });
 }
 
-/** D222: texts the customer their photos. */
+/** D224: texts the customer their photos. */
 export function useSendJobPhotos(taskId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
@@ -381,7 +381,7 @@ export function useRevokeJobPhotos(taskId: string) {
   });
 }
 
-/** D222: says whether one visit's photos are before or after. The label shows at once. */
+/** D224: says whether one visit's photos are before or after. The label shows at once. */
 export function useLabelJobPhotos(taskId: string) {
   const companyId = useCompanyId();
   const patch = usePatchTaskDetail(taskId);
@@ -414,7 +414,7 @@ export function changeChecklist(list: readonly ChecklistLine[], change: Checklis
   return list.map((line) => (line.id === change.id ? { ...line, ...change } : line));
 }
 
-/** D234: one change to the task's checklist. It shows at once, and changes made quickly go out in order. */
+/** D236: one change to the task's checklist. It shows at once, and changes made quickly go out in order. */
 export function useChangeChecklist(taskId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();

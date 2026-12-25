@@ -2,7 +2,7 @@ import SwiftUI
 
 private let checklistLineMax = 200
 
-/// D234: what there is to do on the task, ticked off here. On a repeating task the lines come
+/// D236: what there is to do on the task, ticked off here. On a repeating task the lines come
 /// back every time.
 struct TaskChecklist: View {
     let lines: [ChecklistLine]

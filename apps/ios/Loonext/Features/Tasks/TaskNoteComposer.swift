@@ -3,7 +3,7 @@ import SwiftUI
 private let commentBodyMax = 4000
 
 /// The note box, always in view under the task. A note and its files are kept on the phone
-/// first, so no signal loses neither (D224).
+/// first, so no signal loses neither (D226).
 @MainActor
 struct TaskNoteComposer: View {
     let outbox: OutboxCoordinator

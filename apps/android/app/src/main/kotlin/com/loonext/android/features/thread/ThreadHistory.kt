@@ -22,7 +22,7 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.relativeTime
 
 /**
- * What happened in a conversation that nobody said (D241): who took it, closed
+ * What happened in a conversation that nobody said (D245): who took it, closed
  * it, quoted it or got paid, newest first. It used to sit between the texts.
  *
  * Mirrors apps/web/src/components/thread/history.tsx.

@@ -25,7 +25,7 @@ function isToldElsewhere(event: ConversationEvent, shown: ReadonlySet<Conversati
 }
 
 /**
- * What happened in a conversation that nobody said (D241): who took it, closed
+ * What happened in a conversation that nobody said (D245): who took it, closed
  * it, quoted it or got paid, newest first. It used to sit between the texts.
  */
 export function History({ conversationId, onJump }: { conversationId: string; onJump: (messageId: string) => void }) {

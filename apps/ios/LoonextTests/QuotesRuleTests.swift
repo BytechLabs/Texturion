@@ -129,7 +129,7 @@ final class QuotesRuleTests: XCTestCase {
         }
     }
 
-    // MARK: - D221: following a quote through
+    // MARK: - D223: following a quote through
 
     private func quote(_ json: String) throws -> Quote {
         try JSONDecoder().decode(Quote.self, from: Data(json.utf8))

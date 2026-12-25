@@ -618,12 +618,12 @@ private let settingsMoreOwnershipFr: [String: String] = [
     "settingsMore.aTeammateCapital": "Un coéquipier",
     "settingsMore.acceptOwnership": "Accepter la propriété",
     "settingsMore.askTakeOver": "Demander à reprendre",
-    "settingsMore.backupCleared": "Propriétaire suppléant retiré.",
-    "settingsMore.backupOwner": "Propriétaire suppléant",
+    "settingsMore.backupCleared": "Propriétaire de relève retiré.",
+    "settingsMore.backupOwner": "Propriétaire de relève",
     "settingsMore.backupOwnerExplain":
         "Si vous perdez l'accès, seule cette personne peut demander à reprendre l'espace "
         + "de travail. Vous avez une semaine pour l'arrêter.",
-    "settingsMore.backupSet": "{name} est votre propriétaire suppléant.",
+    "settingsMore.backupSet": "{name} est votre propriétaire de relève.",
     "settingsMore.chooseTeammate": "Choisir un coéquipier",
     "settingsMore.claimAsked": "Demande envoyée. Le propriétaire a 7 jours pour l'arrêter.",
     "settingsMore.claimBody":
@@ -802,7 +802,7 @@ private let settingsMoreNotificationsFr: [String: String] = [
         + "toujours. Si l'adresse comporte une faute, corrigez-la d'abord dans "
         + "votre compte, puis demandez-nous de réessayer.",
     "settingsMore.emailComplainedBody":
-        "Cette adresse a signalé nos courriels comme indésirables, alors nous "
+        "Cette adresse a signalé nos courriels comme pourriel, alors nous "
         + "avons cessé définitivement d'y écrire. Les notifications poussées "
         + "fonctionnent toujours. Pour recevoir des courriels de nouveau, "
         + "changez l'adresse de votre compte.",

@@ -285,12 +285,12 @@ struct TaskMutations: Sendable {
         try await api.post("/v1/tasks/\(taskId)/photos/share", companyId: companyId)
     }
 
-    /// D222: texts the customer their photos.
+    /// D224: texts the customer their photos.
     func sendJobPhotos(companyId: String, taskId: String) async throws -> JobPhotoShare {
         try await api.post("/v1/tasks/\(taskId)/photos/send", companyId: companyId)
     }
 
-    /// D222: says whether one visit's photos are before or after. Nil takes the label off.
+    /// D224: says whether one visit's photos are before or after. Nil takes the label off.
     func labelJobPhotos(companyId: String, taskId: String, noteId: String, phase: String?) async throws {
         let _: JSONValue = try await api.patch(
             "/v1/tasks/\(taskId)/photos/\(noteId)",
@@ -384,7 +384,7 @@ struct TaskMutations: Sendable {
         )
     }
 
-    /// D234: sends one change to a task's checklist. Screens call `OutboxCoordinator.changeChecklist`.
+    /// D236: sends one change to a task's checklist. Screens call `OutboxCoordinator.changeChecklist`.
     func changeChecklist(
         companyId: String, taskId: String, change: ChecklistChange, expectedUserId: String?
     ) async throws {
@@ -472,7 +472,7 @@ struct TaskMutations: Sendable {
         )
     }
 
-    /// `commentId` is the comment's own id, so sending it twice saves it once (D224).
+    /// `commentId` is the comment's own id, so sending it twice saves it once (D226).
     func addComment(
         companyId: String, taskId: String, body: String, commentId: String, expectedUserId: String?
     ) async throws -> TaskFeedItem {

@@ -15,7 +15,7 @@ func paidByKey(_ way: String?) -> String? {
     }
 }
 
-/// What can be done about money a customer owes, the same in a thread and on For you (D228).
+/// What can be done about money a customer owes, the same in a thread and on For you (D230).
 @MainActor
 @Observable
 final class PaymentChanger {
@@ -123,7 +123,7 @@ struct MarkPaidMenu: View {
     }
 }
 
-/// Who, what for and how much. Pressing it says what can be done about it (D239).
+/// Who, what for and how much. Pressing it says what can be done about it (D243).
 struct MoneyRow: View {
     let contact: String?
     let detail: String
@@ -216,7 +216,7 @@ struct ShowAllButton: View {
     }
 }
 
-/// Who still owes money, oldest first: they paid, or they need a reminder (D228).
+/// Who still owes money, oldest first: they paid, or they need a reminder (D230).
 struct MoneyOwedSection: View {
     let owed: MoneyOwed
     let changer: PaymentChanger?

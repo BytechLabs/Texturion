@@ -225,7 +225,7 @@ struct MoneyTotal: Codable, Sendable {
     }
 }
 
-/// GET /v1/payment-requests: everything customers still owe, oldest first (D228).
+/// GET /v1/payment-requests: everything customers still owe, oldest first (D230).
 struct MoneyOwed: Codable, Sendable {
     let data: [PaymentRequest]
     let total: Int

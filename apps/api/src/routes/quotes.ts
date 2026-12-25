@@ -117,7 +117,7 @@ function withEffectiveStatus(
 
 const createSchema = z.object({
   conversation_id: z.uuid().optional(),
-  /** Instead of a conversation: this customer's, started if they have none (D231). */
+  /** Instead of a conversation: this customer's, started if they have none (D233). */
   contact_id: z.uuid().optional(),
   /*
    * NOT ACCEPTED from the client. A conversation threads by
@@ -143,7 +143,7 @@ const createSchema = z.object({
   description: z.string().trim().min(1).max(2000),
   /** ISO 8601. Required: a quote with no expiry binds the business forever. */
   expires_at: z.iso.datetime(),
-  /** The quote this one stands in for, withdrawn once this one is sent (D221). */
+  /** The quote this one stands in for, withdrawn once this one is sent (D223). */
   replaces_quote_id: z.uuid().optional(),
 });
 
@@ -840,7 +840,7 @@ quotesRoutes.post(
 );
 
 /**
- * Text the customer again about a quote they have not answered (D221).
+ * Text the customer again about a quote they have not answered (D223).
  *
  * `reminded_at` is claimed first, so two presses are one text, and put back
  * when nothing went out.

@@ -1,6 +1,6 @@
 import Foundation
 
-/// D224: a tick this phone has made and the server has not heard about. With `checklist`, a
+/// D226: a tick this phone has made and the server has not heard about. With `checklist`, a
 /// change to that instead.
 struct SavedTick: Equatable, Sendable {
     let taskId: String?

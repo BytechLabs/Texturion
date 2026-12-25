@@ -762,7 +762,7 @@ describe("GET /v1/conversations/:id (embedded first message page)", () => {
     });
   });
 
-  it("D241: says when the caller last had it open, and that they never did", async () => {
+  it("D245: says when the caller last had it open, and that they never did", async () => {
     const lastReadAt = "2026-07-01T09:00:00+00:00";
     for (const [rows, expected] of [[[{ last_read_at: lastReadAt }], lastReadAt], [[], null]] as const) {
       const sb = threadWorld([]);
@@ -1264,7 +1264,7 @@ describe("POST /v1/conversations/:id/notes", () => {
     expect(bump.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
   });
 
-  it("answers with the first note when a phone sends the same one again (D224)", async () => {
+  it("answers with the first note when a phone sends the same one again (D226)", async () => {
     const sb = memberStub();
     sb.on("GET", "/rest/v1/conversations", () => [conversationRow()]);
     sb.on("POST", "/rest/v1/messages", () =>

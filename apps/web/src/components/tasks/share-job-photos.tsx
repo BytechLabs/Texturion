@@ -12,7 +12,7 @@ import { useRevokeJobPhotos, useSendJobPhotos, useShareJobPhotos } from "@/lib/a
 import type { TaskDetail } from "@/lib/api/types";
 
 /**
- * #294, D222: gives the customer a page with the photos of their work.
+ * #294, D224: gives the customer a page with the photos of their work.
  *
  * One press texts it to them. A task without a conversation has nobody to text, so
  * its one press copies the link. Once they were texted, the button's place says so,

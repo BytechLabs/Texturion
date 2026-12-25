@@ -345,7 +345,7 @@ class IssueEvidenceScreenshotTest {
         }
     }
 
-    // --- quotes in a conversation (D221) ---------------------------------------------
+    // --- quotes in a conversation (D223) ---------------------------------------------
 
     @Test fun `thread-quotes light`() = quotes("thread-quotes", dark = false)
     @Test fun `thread-quotes dark`() = quotes("thread-quotes", dark = true)

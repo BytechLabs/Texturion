@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// D235: every number, and what one person can do on it.
+/// D237: every number, and what one person can do on it.
 struct NumberLevels: View {
     let numbers: [NumberAccessExplanation]
     let role: String
@@ -69,7 +69,7 @@ struct NumberLevels: View {
     }
 }
 
-/// D235: which numbers somebody on the team can use. A change is saved as it is made.
+/// D237: which numbers somebody on the team can use. A change is saved as it is made.
 struct MemberNumbersSheet: View {
     let scope: SettingsScope
     let member: Member

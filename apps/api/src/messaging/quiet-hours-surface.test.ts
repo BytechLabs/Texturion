@@ -103,7 +103,7 @@ const SEND_SITES: Record<string, { shape: string; why: string }> = {
   "routes/money-owed.ts": {
     shape: "reply-exempt",
     why:
-      "D228: a reminder about money still owed. The same shape as " +
+      "D230: a reminder about money still owed. The same shape as " +
       "routes/payments.ts: it can't start a conversation, and one person " +
       "presses it for one customer, at most once a day",
   },

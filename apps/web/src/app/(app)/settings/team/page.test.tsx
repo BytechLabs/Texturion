@@ -373,7 +373,7 @@ describe("the invite note (#521)", () => {
   });
 });
 
-describe("an invite with no email (D223)", () => {
+describe("an invite with no email (D225)", () => {
   const LINK = `https://app.example.test/invite/${"A".repeat(43)}`;
   const linkInvite = {
     ...pendingInvite(null), email: "", kind: "link", allowed_actions: ["revoke", "resend"],

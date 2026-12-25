@@ -476,12 +476,12 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
   "spam.suspected": {
     kind: "customers",
     en: ({ name }) => `a text from ${name} looked like spam`,
-    fr: ({ name }) => `un texto ${de(name)} ressemblait à du pourriel`,
+    fr: ({ name }) => `un texto ${de(name)} ressemblait à un pourriel`,
   },
   "spam.cleared": {
     kind: "customers",
     en: ({ who, name }) => `${who} marked ${name} as not spam`,
-    fr: ({ who, name }) => `${who} a indiqué que ${name} n'est pas du pourriel`,
+    fr: ({ who, name }) => `${who} a indiqué que ${name} n'est pas un pourriel`,
   },
   "spam.blocked_sender_arrived": {
     kind: "customers",

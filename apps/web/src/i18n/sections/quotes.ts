@@ -76,7 +76,7 @@ export const quotesEn = {
      and says nothing about what to do next. */
   outstandingTitle: "Quotes with no answer",
   showAll: "Show all {count}",
-  /* D221 — the customer gets a text, so the button says so. */
+  /* D223 — the customer gets a text, so the button says so. */
   remind: "Send a reminder",
   reminded: "Reminded",
   opened: "Opened",

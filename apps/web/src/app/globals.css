@@ -699,7 +699,7 @@
 
   /* Outbound message bubble: flat petrol (no gradient). */
   --app-bubble-out: var(--app-olive-accent);
-  /* A conversation (D241): their words in green, ours in ink and the crew's
+  /* A conversation (D245): their words in green, ours in ink and the crew's
      notes in yellow, on a ground darker than the bars around it, so who said
      what is told by the colour before a word is read. */
   --app-thread: #e8e8e5;

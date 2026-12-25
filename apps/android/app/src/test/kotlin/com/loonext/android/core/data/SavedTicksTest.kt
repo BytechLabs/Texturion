@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 
-/** D224: a tick made with no signal stays on every screen that reads the task. */
+/** D226: a tick made with no signal stays on every screen that reads the task. */
 class SavedTicksTest {
     private val done = SavedTick("t1", "m1", true, "2026-12-25T10:00:00Z")
 

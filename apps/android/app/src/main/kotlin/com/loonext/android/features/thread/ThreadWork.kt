@@ -36,7 +36,7 @@ import java.time.ZonedDateTime
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-/** What the line under a customer's name says, with the one button for it (D241). */
+/** What the line under a customer's name says, with the one button for it (D245). */
 internal class LeadLine(
     val id: String,
     /** It can wait, so it is said without a colour or a button. */

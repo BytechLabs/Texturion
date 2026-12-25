@@ -309,7 +309,7 @@ final class PaymentTimelineLineTests: XCTestCase {
         )
     }
 
-    /// D228: money by hand, written down by somebody here.
+    /// D230: money by hand, written down by somebody here.
     func testMoneyWrittenDownByHandNamesWhoDidIt() {
         let said = { (type: String, extra: [String: JSONValue]) -> String in
             self.line(type, self.fullPayload(description: nil).merging(extra) { $1 })

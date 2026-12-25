@@ -40,7 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 
 private const val TWO_LINES = """"checklist":[{"id":"l1","text":"Shut off the water","done":true},{"id":"l2","text":"Swap the valve","done":false}]"""
 
-/** D234: a task's checklist is written, ticked, reworded and undone where it stands. */
+/** D236: a task's checklist is written, ticked, reworded and undone where it stands. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h1000dp-xhdpi")

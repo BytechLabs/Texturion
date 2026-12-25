@@ -1089,7 +1089,7 @@ class ThreadController(
     suspend fun mentionableMembers(): List<MentionableMember> =
         runCatching { repo.mentionableMembers(companyId, conversationId) }.getOrDefault(emptyList())
 
-    /** The note and its files are kept on the phone first, so no signal loses neither (D224). */
+    /** The note and its files are kept on the phone first, so no signal loses neither (D226). */
     fun saveNote(
         body: String,
         files: List<StagedFile>,

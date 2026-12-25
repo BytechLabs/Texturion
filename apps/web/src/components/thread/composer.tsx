@@ -563,7 +563,7 @@ const NO_ACTIONS: readonly MoneyAction[] = [];
  * text is deliberate. The queued insert is the optimistic UI.
  *
  * "+" turns the box into a note for the crew (POST /:id/notes), and the whole
- * area turns yellow until it is closed or saved (D241). When a banner replaces
+ * area turns yellow until it is closed or saved (D245). When a banner replaces
  * the text composer (`noteOnly`), notes stay available.
  *
  * D28: files enter through messages and notes. Both take dropped files and
@@ -1461,7 +1461,7 @@ export function Composer({
     <div
       className={cn(
         "relative max-h-[55dvh] shrink-0 overflow-y-auto border-t px-3 pb-2 pt-2 md:px-4 md:pb-3",
-        // The whole area turns yellow, so a note is never mistaken for a text (D241).
+        // The whole area turns yellow, so a note is never mistaken for a text (D245).
         isNote ? "border-app-note-line bg-app-note text-app-note-ink" : "border-app-line bg-app-paper",
       )}
       {...drop.handlers}

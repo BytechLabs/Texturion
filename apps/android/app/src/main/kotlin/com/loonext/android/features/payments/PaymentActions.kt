@@ -55,7 +55,7 @@ fun paidWays(onPick: (String) -> Unit): List<LineAction> = PAID_BY_HAND.map { wa
     ) { onPick(way) }
 }
 
-/** What can be done about money a customer owes, the same in a thread and on For you (D228). */
+/** What can be done about money a customer owes, the same in a thread and on For you (D230). */
 class PaymentChanger(
     private val repo: PaymentsRepository,
     private val companyId: String,

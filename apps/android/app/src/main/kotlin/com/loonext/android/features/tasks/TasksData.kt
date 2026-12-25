@@ -109,11 +109,11 @@ class TaskMutations(private val api: ApiClient) {
     suspend fun shareJobPhotos(companyId: String, taskId: String): JobPhotoLink =
         api.post("/v1/tasks/$taskId/photos/share", companyId = companyId)
 
-    /** D222: texts the customer their photos. */
+    /** D224: texts the customer their photos. */
     suspend fun sendJobPhotos(companyId: String, taskId: String): JobPhotoShare =
         api.post("/v1/tasks/$taskId/photos/send", companyId = companyId)
 
-    /** D222: says whether one visit's photos are before or after. Null takes the label off. */
+    /** D224: says whether one visit's photos are before or after. Null takes the label off. */
     suspend fun labelJobPhotos(companyId: String, taskId: String, noteId: String, phase: String?) {
         val body = buildJsonObject { put("work_phase", phase) }
         api.raw("PATCH", "/v1/tasks/$taskId/photos/$noteId", body = body.toString(), companyId = companyId)
@@ -308,7 +308,7 @@ class TaskMutations(private val api: ApiClient) {
         )
     }
 
-    /** D234: sends one change to a task's checklist. Screens call OutboxCoordinator.changeChecklist. */
+    /** D236: sends one change to a task's checklist. Screens call OutboxCoordinator.changeChecklist. */
     suspend fun changeChecklist(companyId: String, taskId: String, change: ChecklistChange, expectedUserId: String? = null) {
         val path = "/v1/tasks/$taskId/checklist"
         val (method, target, body) = when {
@@ -375,7 +375,7 @@ class TaskMutations(private val api: ApiClient) {
         companyId = companyId,
     )
 
-    /** [commentId] is the comment's own id, so sending it twice saves it once (D224). */
+    /** [commentId] is the comment's own id, so sending it twice saves it once (D226). */
     suspend fun addComment(
         companyId: String,
         taskId: String,

@@ -137,6 +137,25 @@ describe("companyContext (SPEC §10: X-Company-Id validated against company_memb
     expect(exempt.status).toBe(401);
   });
 
+  it("401s only in the workspace an admin signed the member out of", async () => {
+    const OTHER_COMPANY = "9b2c4d6e-8f0a-4b3c-9d5e-7f9a1b3c5d7e";
+    const href = `${env.SUPABASE_URL}/rest/v1/rpc/api_authorize_request`;
+    stubFetch((url) =>
+      url.href.startsWith(href)
+        ? Response.json({
+            session_revoked: false,
+            session_new: false,
+            member: { id: MEMBER_ID, role: "member" },
+            mfa: null,
+            signed_out_of: [COMPANY_ID],
+          })
+        : undefined,
+    );
+    expect((await request({ "X-Company-Id": COMPANY_ID })).status).toBe(401);
+    expect((await request({ "X-Company-Id": OTHER_COMPANY })).status).toBe(200);
+    expect((await app.request("/v1/me", {}, env)).status).toBe(200);
+  });
+
   // #314. The lockout risk is the whole design constraint here, so what these
   // pin is mostly when the gate must NOT fire.
   it("does not demand a factor while the grace window is still open", async () => {

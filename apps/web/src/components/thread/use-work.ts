@@ -25,7 +25,7 @@ import type { ChecklistTask, ConversationDetail, Message } from "@/lib/api/types
 import { useActiveCompany } from "@/lib/company/provider";
 import { useNow } from "@/lib/use-now";
 
-/** What the line under a customer's name says, with the one button for it (D241). */
+/** What the line under a customer's name says, with the one button for it (D245). */
 export interface LeadLine {
   id: string;
   /** It can wait, so it is said without a colour or a button. */

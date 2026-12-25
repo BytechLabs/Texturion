@@ -39,7 +39,7 @@ export interface Quote {
   viewed_at: string | null;
   decided_at: string | null;
   created_at: string;
-  /** D221: when the customer was last texted a reminder. */
+  /** D223: when the customer was last texted a reminder. */
   reminded_at?: string | null;
   /** Who it is for. Only the list answers it. */
   contact?: { name: string | null; phone_e164: string } | null;
@@ -120,7 +120,7 @@ export function useCreateQuote(conversationId: string) {
 }
 
 /**
- * D231: a quote from the customer's own page. The server picks the conversation,
+ * D233: a quote from the customer's own page. The server picks the conversation,
  * or starts one. A price that was saved but could not be texted comes back with
  * the reason, since it waits in that conversation with its Send button.
  */
@@ -171,7 +171,7 @@ export function useSendQuote() {
   return useQuoteText("send");
 }
 
-/** D221: text the customer again about a quote they have not answered. */
+/** D223: text the customer again about a quote they have not answered. */
 export function useRemindAboutQuote() {
   return useQuoteText("remind");
 }

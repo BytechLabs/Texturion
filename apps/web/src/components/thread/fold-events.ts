@@ -20,7 +20,7 @@ function subjectOf({ type, payload }: ConversationEvent): string | null {
 }
 
 /**
- * One line per thing, with the latest that happened to it (D239, D241): each
+ * One line per thing, with the latest that happened to it (D243, D245): each
  * payment, quote, task, tag and finished text, who has the conversation, and
  * whether it is open. Something done and taken back leaves no line. While
  * somebody still owes it or hasn't answered it, the money says so, and this

@@ -4,7 +4,7 @@ import type { BillingCurrency, Locale } from "@loonext/shared";
 import type { Translate } from "@/i18n/translate";
 import type { ConversationEvent, ConversationEventType } from "@/lib/api/types";
 
-/** The quote events the timeline says, worded the same in Timeline.kt and Timeline.swift (D221). */
+/** The quote events the timeline says, worded the same in Timeline.kt and Timeline.swift (D223). */
 export const NARRATED_QUOTE_EVENT_TYPES = [
   "quote_sent",
   "quote_accepted",

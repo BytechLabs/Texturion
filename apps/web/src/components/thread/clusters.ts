@@ -6,7 +6,7 @@ import type { ConversationEvent, Message } from "@/lib/api/types";
 import { browserTimezone, getFormatter } from "@/lib/format/time";
 
 /**
- * Pure builder for the conversation (G5, D241): texts and the crew's notes group
+ * Pure builder for the conversation (G5, D245): texts and the crew's notes group
  * into clusters (same sender within 3 minutes), a heading says when each stretch
  * of talk began ("Today 8:27 AM"), and the calls sit where they happened.
  * Unit-tested directly.
@@ -17,7 +17,7 @@ const english = makeTranslate("en");
 /** After this long a new time heading starts, so no text needs a time of its own. */
 export const TIME_GAP_MS = 60 * 60_000;
 
-/** What sits among the texts: the calls, and a file of theirs that could not be kept. The rest is behind the line under the name (D241). */
+/** What sits among the texts: the calls, and a file of theirs that could not be kept. The rest is behind the line under the name (D245). */
 const AMONG_THE_TEXTS: ReadonlySet<string> = new Set(["call_completed", "media_refused"]);
 
 function sessionOf(event: ConversationEvent): string | null {

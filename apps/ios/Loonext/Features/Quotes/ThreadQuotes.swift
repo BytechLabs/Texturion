@@ -426,7 +426,7 @@ enum QuoteStep {
     case book(String), send, remind, askForPayment, revise, edit, withdraw, decline, undo, delete
 }
 
-/// One quote and what to do next with it, from the day it goes out to the day it is paid (D221).
+/// One quote and what to do next with it, from the day it goes out to the day it is paid (D223).
 @MainActor
 func quoteLine(
     _ quote: Quote,

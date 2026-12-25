@@ -29,9 +29,9 @@ name: Security
 # the dependency graph, which includes the committed Swift Package.resolved.
 # ---------------------------------------------------------------------------
 on:
-  # #493: the release-please pull request is skipped at JOB level, not here.
+  # #493: CodeQL skips the release-please pull request at JOB level, not here.
   # `branches-ignore` filters the BASE branch and those PRs target `main`, so a
-  # pattern here never matches — see the condition on each job below.
+  # pattern here never matches — see the condition on that job below.
   #
   # ---------------------------------------------------------------------------
   # #581: THAT CONDITION USED TO BE A BRANCH NAME, WHICH ON A FORK PULL REQUEST
@@ -44,8 +44,13 @@ on:
   # a run that scanned nothing.
   #
   # release-please pushes its branch into THIS repository, which nobody outside it
-  # can do, so that is what the condition now asks first. The same wording is on
-  # every job in checks.yml; the long version of the argument is there.
+  # can do, so that is what the condition asks first. It also asks that the
+  # workflow token opened the pull request and pushed what is being checked, so
+  # a commit somebody adds to that branch is checked like any other. The same
+  # wording is on every job in checks.yml; the long version is there.
+  #
+  # The secret scan and the dependency review have no such condition: they run
+  # on every pull request.
   # ---------------------------------------------------------------------------
   pull_request:
   push:
@@ -69,32 +74,13 @@ jobs:
   # ---------------------------------------------------------------------------
   secrets:
     name: Secret scan
-    # #493: skip the WORK for a release-please pull request.
-    #
-    # This does NOT stop the parked `action_required` run appearing — that is a
-    # run-level gate GitHub applies before any job condition is evaluated, so
-    # nothing in this file can prevent it. Two attempts proved that: a
-    # `branches-ignore` on the trigger (which filters the BASE branch and never
-    # matched) and then this condition, after which a release PR still parked
-    # two runs fifteen minutes later. The lever is a repository Actions setting,
-    # not a workflow file.
-    #
-    # Kept because it is still correct and still cheap: if those runs are ever
-    # approved or the approval requirement is lifted, they skip instead of
-    # re-running a gate that already passed on the push that produced the PR.
-    #
-    # #581: the branch NAME cannot be the whole test — on a fork pull request the
-    # contributor picks it, and a skipped job reports as a pass. The repository
-    # comparison is the half no submitter can satisfy; it is null on push and on
-    # the schedule, so this job still runs there exactly as it did when the name
-    # was the only test. Full reason on the `on:` block above.
-    if: >-
-      !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+    # On every pull request, the release one included: it is what gets merged, and
+    # the branch it comes from says nothing about who last pushed to it.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           # Full history: a secret removed in a later commit is still public,
           # and the whole point is to catch what a manual sweep would miss.
           fetch-depth: 0
@@ -103,14 +89,7 @@ jobs:
       # organization use behind a licence key, and a security check that can be
       # switched off by a missing secret is not a check.
       - name: Install gitleaks
-        run: |
-          set -euo pipefail
-          VERSION=8.28.0
-          curl -sSfL -o gitleaks.tar.gz \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
-          tar -xzf gitleaks.tar.gz gitleaks
-          sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
-          gitleaks version
+        run: bash .github/scripts/install-tool.sh gitleaks
 
       # `--verbose` is not noise here, it is the whole point. Without it
       # gitleaks prints "leaks found: 1" and nothing else — no file, no line,
@@ -214,29 +193,13 @@ jobs:
   # ---------------------------------------------------------------------------
   dependency-review:
     name: Dependency review
-    # #493: skip the WORK for a release-please pull request.
-    #
-    # This does NOT stop the parked `action_required` run appearing — that is a
-    # run-level gate GitHub applies before any job condition is evaluated, so
-    # nothing in this file can prevent it. Two attempts proved that: a
-    # `branches-ignore` on the trigger (which filters the BASE branch and never
-    # matched) and then this condition, after which a release PR still parked
-    # two runs fifteen minutes later. The lever is a repository Actions setting,
-    # not a workflow file.
-    #
-    # Kept because it is still correct and still cheap: if those runs are ever
-    # approved or the approval requirement is lifted, they skip instead of
-    # re-running a gate that already passed on the push that produced the PR.
-    #
-    # `github.head_ref` is empty for push and workflow_call, so this is true on
-    # every path except the one it exists to skip.
-    if: >-
-      !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--')) &&
-      github.event_name == 'pull_request'
+    # The release pull request included, like the secret scan.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v4.9.0 (was a BRANCH ref)
         with:
@@ -273,13 +236,17 @@ jobs:
     # was the only test. Full reason on the `on:` block above.
     if: >-
       !(github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--'))
+      startsWith(github.head_ref, 'release-please--') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.actor == 'github-actions[bot]')
     runs-on: ubuntu-latest
     permissions:
       contents: read
       security-events: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: javascript-typescript

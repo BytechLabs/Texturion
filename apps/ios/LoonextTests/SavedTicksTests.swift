@@ -2,7 +2,7 @@ import XCTest
 
 @testable import Loonext
 
-/// D224: a tick made with no signal stays on every screen that reads the task.
+/// D226: a tick made with no signal stays on every screen that reads the task.
 final class SavedTicksTests: XCTestCase {
     private let done = SavedTick(taskId: "t1", messageId: "m1", done: true, at: "2026-12-25T10:00:00Z")
 

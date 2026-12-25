@@ -13,7 +13,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.intOrNull
 
-/** D224: a tick this phone has made and the server has not heard about. With [checklist], a change to that instead. */
+/** D226: a tick this phone has made and the server has not heard about. With [checklist], a change to that instead. */
 data class SavedTick(
     val taskId: String?,
     val messageId: String?,

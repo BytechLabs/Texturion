@@ -43,7 +43,7 @@ private const val ME = "usr_1"
 private const val SAM = "usr_2"
 
 /**
- * One conversation on a phone (D241), from what the server answers to what
+ * One conversation on a phone (D245), from what the server answers to what
  * somebody reads and presses: the texts, the line under the name, and the list
  * behind it. Which thing the line leads with is ConversationLeadTest's.
  */

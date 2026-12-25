@@ -93,7 +93,7 @@ function isRetryable(message: Message): boolean {
 /**
  * What a text marked done carries: a check, which also takes the mark back.
  * Before that a computer shows an empty circle under the pointer, and a phone
- * nothing: there "Mark done" is in the menu a press opens (D241).
+ * nothing: there "Mark done" is in the menu a press opens (D245).
  *
  * Completing a message earns the house signature motion (the app-check-cascade
  * pop: scale 0.8 → 1.12 → 1), fired only on the user's done TRANSITION and

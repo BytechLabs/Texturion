@@ -488,7 +488,7 @@ struct ThreadComposerView: View {
         }
     }
 
-    /// The whole area turns yellow, so a note is never mistaken for a text (D241).
+    /// The whole area turns yellow, so a note is never mistaken for a text (D245).
     private var writingArea: some View {
         VStack(spacing: 0) {
             if isNote { noteHeading }

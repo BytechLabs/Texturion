@@ -19,7 +19,7 @@ import { useSendMessage } from "@/lib/api/messages";
 /**
  * #520: "On my way, about 20 minutes", sent while walking to the van. On the
  * day of the work it is the button on the line under the customer's name
- * (D241): one press, then how far off they are, and that press sends it.
+ * (D245): one press, then how far off they are, and that press sends it.
  *
  * It writes nothing on the task. The text says what somebody said, not where
  * the van is. It goes out through `useSendMessage` like every other text, so

@@ -288,14 +288,14 @@ fun ForYouTab(
         refreshKey = refreshKey,
     ) { QuotesRepository(graph.api).outstanding(companyId) }
 
-    // D228: who still owes money, with what to do about it.
+    // D230: who still owes money, with what to do about it.
     val moneyOwed = rememberCacheFirst(
         cache = graph.storeCache,
         key = CacheKeys.moneyOwed(companyId),
         refreshKey = refreshKey,
     ) { PaymentsRepository(graph.api).owed(companyId) }
 
-    /** D221: the quote whose reminder is on its way out. */
+    /** D223: the quote whose reminder is on its way out. */
     var remindingQuote by remember(companyId) { mutableStateOf<String?>(null) }
 
     // #354: quoted, won, still out. Its own cache-first read for the same
@@ -656,13 +656,13 @@ internal fun ForYouList(
     spamReview: List<SpamReviewItem>,
     onAnswerSpamReview: (conversationId: String, notSpam: Boolean) -> Unit,
     recentCalls: LoadState<List<Call>>,
-    /** D228: null while it loads, and the panel says nothing. */
+    /** D230: null while it loads, and the panel says nothing. */
     moneyOwed: MoneyOwed? = null,
     payments: PaymentChanger? = null,
     /** #287: already server-filtered to unanswered — see QuotesRepository. */
     outstandingQuotes: List<Quote>,
     outstandingQuoteTotal: Int? = null,
-    /** D221: the quote whose reminder is on its way out. */
+    /** D223: the quote whose reminder is on its way out. */
     remindingQuote: String?,
     onRemindQuote: (Quote) -> Unit,
     /** #239: null while it loads — the card says so rather than showing a zero. */
@@ -1235,7 +1235,7 @@ internal fun QueueSection(
 /** A morning's worth, until somebody asks for the rest. */
 private const val MONEY_ROWS_SHOWN = 3
 
-/** Who, what for and how much. Pressing it says what can be done about it (D239). */
+/** Who, what for and how much. Pressing it says what can be done about it (D243). */
 @Composable
 private fun MoneyRow(
     name: String?,
@@ -1309,7 +1309,7 @@ private fun ShowAllRow(count: Int, onClick: () -> Unit) {
     }
 }
 
-/** One unanswered quote. "Send a reminder" texts the customer (D221). */
+/** One unanswered quote. "Send a reminder" texts the customer (D223). */
 @Composable
 internal fun OutstandingQuoteRow(
     quote: Quote,
@@ -1346,7 +1346,7 @@ internal fun OutstandingQuoteRow(
     )
 }
 
-/** Who still owes money, oldest first: they paid, or they need a reminder (D228). */
+/** Who still owes money, oldest first: they paid, or they need a reminder (D230). */
 @Composable
 internal fun MoneyOwedPanel(
     owed: MoneyOwed,

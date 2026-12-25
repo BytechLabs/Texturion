@@ -373,7 +373,7 @@ struct SettingsRepository: Sendable {
         try await api.get("/v1/numbers/access/explain/\(userId)", companyId: companyId)
     }
 
-    /// D235: what somebody joining in `role` would reach, before anything is chosen for them.
+    /// D237: what somebody joining in `role` would reach, before anything is chosen for them.
     func newcomerNumbers(_ companyId: String, role: String) async throws -> [NumberAccessExplanation] {
         let answer: NewcomerNumbers = try await api.get(
             "/v1/numbers/access/newcomer", query: ["role": role], companyId: companyId

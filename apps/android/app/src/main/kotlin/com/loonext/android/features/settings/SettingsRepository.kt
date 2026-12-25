@@ -346,7 +346,7 @@ class SettingsRepository(
     suspend fun memberNumberAccess(companyId: String, userId: String): MemberNumberAccess =
         api.get("/v1/numbers/access/explain/$userId", companyId = companyId)
 
-    /** D235: what somebody joining in [role] would reach, before anything is chosen for them. */
+    /** D237: what somebody joining in [role] would reach, before anything is chosen for them. */
     suspend fun newcomerNumbers(companyId: String, role: String): List<NumberAccessExplanation> =
         api.get<NewcomerNumbers>("/v1/numbers/access/newcomer", query = mapOf("role" to role), companyId = companyId).numbers
 

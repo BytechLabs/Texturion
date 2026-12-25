@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One conversation (D241): who it is with, the one line that says what they need, what
+/// One conversation (D245): who it is with, the one line that says what they need, what
 /// was said (newest-first, flipped scroll so index 0 is the bottom), and the box to
 /// answer in. State-based detail screen — callers own the "which conversation is open"
 /// state, mirroring the Android ThreadScreen.
@@ -139,7 +139,7 @@ private enum ThreadDetailSheet: Identifiable {
     }
 }
 
-/// What can cover the texts (D241): what the line under the name stands for, and the
+/// What can cover the texts (D245): what the line under the name stands for, and the
 /// list of what happened.
 private enum ThreadPanel: Hashable {
     case work, history
@@ -181,7 +181,7 @@ private struct ThreadBody: View {
     @State private var workState = ThreadWorkState()
     @State private var hasFiles = false
     @State private var newTask: NewTaskContext?
-    // D221: an accepted quote leads to its booking and to being paid.
+    // D223: an accepted quote leads to its booking and to being paid.
     @State private var bookingTask: BookingTask?
 
     private struct BookingTask: Identifiable {

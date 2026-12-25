@@ -72,7 +72,7 @@ import com.loonext.android.ui.common.relativeTime
 import com.loonext.android.ui.common.spokenTimeOf
 
 /**
- * Who they are, opened by pressing the name (D241): what is written down about
+ * Who they are, opened by pressing the name (D245): what is written down about
  * them, how the crew files them, what they agreed to, and the settings nobody
  * changes twice folded into Preferences (#717). Their money and tasks are behind
  * the line under the name, and calling them is beside it.

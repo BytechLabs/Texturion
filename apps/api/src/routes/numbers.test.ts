@@ -169,6 +169,7 @@ function buildHarness(
     codeAccepted: true,
   };
   rest.rpc("user_has_verified_mfa", () => state.enrolled);
+  rest.rpc("second_factor_timing", () => "before");
   rest.rpc("api_use_ownership_code", () => state.codeAccepted);
 
   const app = new Hono<AppEnv>();
@@ -1912,7 +1913,7 @@ describe("GET /v1/numbers/access/explain/:userId (#348)", () => {
   });
 });
 
-describe("one person's numbers (D235)", () => {
+describe("one person's numbers (D237)", () => {
   const NUMBER_ID = "aaaaaaaa-0000-4000-8000-0000000000d7";
   const SAM = "bbbbbbbb-0000-4000-8000-0000000000d1";
   const MIA = "bbbbbbbb-0000-4000-8000-0000000000d2";

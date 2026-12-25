@@ -124,7 +124,7 @@ describe("the outbound gate cannot be bypassed (#331)", () => {
       "routes/compose.ts",
       // Thread send, and the retry of a failed one.
       "routes/messages.ts",
-      // D228: a reminder about money still owed, through the same gates.
+      // D230: a reminder about money still owed, through the same gates.
       "routes/money-owed.ts",
       // #224: the payment request. It reaches the carrier because it IS an
       // ordinary text — the link rides in the body — and it is named here for

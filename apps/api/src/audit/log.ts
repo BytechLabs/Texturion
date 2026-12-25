@@ -188,7 +188,7 @@ export type AuditAction =
   | "payments.account_connected"
   | "payments.request_sent"
   | "payments.request_cancelled"
-  // D228: money taken by hand, and taking that back.
+  // D230: money taken by hand, and taking that back.
   | "payments.paid_by_hand"
   | "payments.marked_unpaid"
   | "payments.amount_owed"

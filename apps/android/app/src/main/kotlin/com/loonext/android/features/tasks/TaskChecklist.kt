@@ -57,7 +57,7 @@ import java.util.UUID
 
 private const val LINE_MAX_LENGTH = 200
 
-/** D234: what there is to do on the task, ticked off here. On a repeating task the lines come back every time. */
+/** D236: what there is to do on the task, ticked off here. On a repeating task the lines come back every time. */
 @Composable
 internal fun TaskChecklist(
     lines: List<ChecklistLine>,

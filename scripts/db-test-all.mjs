@@ -40,6 +40,7 @@ const DIR = "supabase/tests";
  */
 const SUITES = [
   "schema",
+  "sign_in_checks",
   "api_functions",
   "messaging",
   "provisioning",
@@ -249,6 +250,7 @@ const SUITES = [
   "visits_with_nobody",
   "visit_texts",
   "visit_notices",
+  "calendar_visits",
   "quote_versions",
   "time_off",
   "note_edit",

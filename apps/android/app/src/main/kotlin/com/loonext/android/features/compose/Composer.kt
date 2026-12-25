@@ -983,7 +983,7 @@ fun ThreadComposer(
             )
         }
 
-        // The whole area turns yellow, so a note is never mistaken for a text (D241).
+        // The whole area turns yellow, so a note is never mistaken for a text (D245).
         val area by animateColorAsState(
             if (isNote) NoteYellow.fill() else MaterialTheme.colorScheme.surface,
             animationSpec = tween(durationMillis = 240),

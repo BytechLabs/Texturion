@@ -128,7 +128,7 @@ export const keys = {
     /** #13 part 2: the conversation's full pinned-message set for the banner. */
     pinnedMessages: (companyId: string, conversationId: string) =>
       [companyId, "conversations", "pinned-messages", conversationId] as const,
-    /** The crew's notes in one conversation, newest first (D241). */
+    /** The crew's notes in one conversation, newest first (D245). */
     notes: (companyId: string, conversationId: string) =>
       [companyId, "conversations", "notes", conversationId] as const,
     events: (companyId: string, conversationId: string) =>

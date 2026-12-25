@@ -171,7 +171,7 @@ struct NewTaskDraft {
         if let pickedDue { due = pickedDue }
 
         var people = pickedPeople
-        if people == nil, let assignee = read?.assignee { people = [assignee.userId] }
+        if people == nil, let named = read?.assignees, !named.isEmpty { people = named.map(\.userId) }
         if people == nil, !context.selfUserId.isEmpty { people = [context.selfUserId] }
 
         let readPriority = TaskPriority.from(read?.priority?.rawValue)

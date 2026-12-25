@@ -3,14 +3,14 @@ import SwiftUI
 /**
  #224 — what this thread is owed, what it was paid, and how to ask for more.
 
- ## Money by hand too (D228)
+ ## Money by hand too (D230)
 
  Most small jobs are paid in cash, by cheque or by transfer, so the same form
  writes that down. A business that can't take cards gets only that half, and
  nothing that texts the customer.
 
  It keeps `ThreadMoneyState.payments` read, and opens the form over whatever is on
- screen. The lines are drawn behind the line under the name (D241).
+ screen. The lines are drawn behind the line under the name (D245).
  */
 @MainActor
 struct ThreadPaymentsHost: ViewModifier {

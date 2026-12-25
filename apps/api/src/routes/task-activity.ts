@@ -465,7 +465,7 @@ taskActivityRoutes.post(
         body: body.body,
       })
       .select(COMMENT_COLUMNS);
-    // D224: a phone that lost our answer sends the note again. The first one stands.
+    // D226: a phone that lost our answer sends the note again. The first one stands.
     if (commentId !== null && isUniqueViolation(insertError)) {
       const [saved] = unwrap<CommentRow[]>(
         await db

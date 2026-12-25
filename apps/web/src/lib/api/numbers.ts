@@ -237,7 +237,7 @@ export function useMemberNumberAccess(userId: string, enabled = true) {
   });
 }
 
-/** D235: what somebody invited in this role would start with. */
+/** D237: what somebody invited in this role would start with. */
 export function useNewcomerNumbers(role: AssignableRole, enabled = true) {
   const companyId = useCompanyId();
   return useQuery({
@@ -251,7 +251,7 @@ export function useNewcomerNumbers(role: AssignableRole, enabled = true) {
   });
 }
 
-/** D235: one person's level on one number. Shown at once, and put back if it doesn't go through. */
+/** D237: one person's level on one number. Shown at once, and put back if it doesn't go through. */
 export function useSetMemberNumber(userId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();

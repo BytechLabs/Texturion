@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** D224: what a row in the outbox is. */
+/** D226: what a row in the outbox is. */
 @Serializable
 enum class QueuedKind { TEXT, NOTE, DONE, CHECKLIST }
 

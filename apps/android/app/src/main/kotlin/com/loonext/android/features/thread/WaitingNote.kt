@@ -18,7 +18,7 @@ import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.announcesChanges
 
-/** The newest words of a note this phone has kept, and what it is waiting for (D224). */
+/** The newest words of a note this phone has kept, and what it is waiting for (D226). */
 data class WaitingNote(
     val localId: String,
     /** Empty once the words are saved and only files are left. */

@@ -46,7 +46,7 @@ func taskLink(of message: Message) -> MessageTaskLink? {
     message.promoted_task ?? message.promoted_tasks?.first ?? message.task
 }
 
-/// One message (D241): theirs on the left in green, ours on the right in ink, and a
+/// One message (D245): theirs on the left in green, ours on the right in ink, and a
 /// note for the crew across the middle in yellow. It says its words and at most one
 /// line under them; everything else is in the menu that a hold opens. A done message
 /// is crossed out, with a check.
@@ -391,7 +391,7 @@ private struct SelectableMessageText: UIViewRepresentable {
     }
 }
 
-/// Who, when and whether it arrived: what a text leaves out, said in its menu (D241).
+/// Who, when and whether it arrived: what a text leaves out, said in its menu (D245).
 func messageDetails(_ message: Message, authorName: String, theirZone: TimeZone?, locale: String?) -> String {
     let at = parseWireTimestamp(message.created_at)
     var parts = [authorName, TimestampFormat.label(message.created_at, style: .clock, locale: locale)]

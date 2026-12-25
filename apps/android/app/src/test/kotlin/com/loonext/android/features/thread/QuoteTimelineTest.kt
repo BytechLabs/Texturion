@@ -9,7 +9,7 @@ import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** D221: what happened to a quote reads the same here as on the website and the iPhone. */
+/** D223: what happened to a quote reads the same here as on the website and the iPhone. */
 class QuoteTimelineTest {
     private val heater = buildJsonObject {
         put("quote_id", "q1")

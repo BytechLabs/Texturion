@@ -159,7 +159,7 @@ internal class TaskEditor(
     }
 
     /**
-     * D234: shows at once and doesn't wait for the change before it, so a list can be ticked
+     * D236: shows at once and doesn't wait for the change before it, so a list can be ticked
      * off as fast as somebody presses. The phone keeps the order.
      */
     fun changeChecklist(change: ChecklistChange) {
@@ -210,7 +210,7 @@ internal class TaskEditor(
         refresh()
     }
 
-    /** D222: says whether one visit's photos are before or after. Null takes the label off. */
+    /** D224: says whether one visit's photos are before or after. Null takes the label off. */
     fun labelPhotos(noteId: String, phase: String?) = change(
         shown = {
             it.copy(

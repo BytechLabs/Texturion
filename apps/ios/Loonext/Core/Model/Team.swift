@@ -40,7 +40,7 @@ struct Invite: Codable, Sendable {
     var kind: String? = nil
     /// The link itself, only in the answer that made it: nothing can read it back later.
     var link: String? = nil
-    /// D235: what they can do on the numbers somebody chose for them, by number id.
+    /// D237: what they can do on the numbers somebody chose for them, by number id.
     var numbers: [String: String]? = nil
 
     var isLink: Bool { kind == "link" }

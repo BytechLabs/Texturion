@@ -44,7 +44,7 @@ data class Invite(
     val link: String? = null,
     /** POST /v1/invites only: false = send failed, fall back to Copy link. */
     val email_sent: Boolean? = null,
-    /** D235: what they can do on the numbers somebody chose for them, by number id. */
+    /** D237: what they can do on the numbers somebody chose for them, by number id. */
     val numbers: Map<String, String> = emptyMap(),
     /** GET /v1/invites/mine only: inviting company's name for the banner. */
     val company_name: String? = null,

@@ -90,7 +90,7 @@ function consentLine(
  * tags, consent and other conversations, the rarely changed settings folded
  * into Preferences, and the way to their page. Calling and opting them out are
  * in the header above; their money, tasks and notes are the panel before this
- * one (D241).
+ * one (D245).
  */
 export function ContactPanel({
   conversation,

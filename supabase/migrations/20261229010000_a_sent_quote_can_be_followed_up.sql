@@ -1,4 +1,4 @@
--- D221: a sent quote can be followed up, and replaced by another one.
+-- D223: a sent quote can be followed up, and replaced by another one.
 alter table public.quotes
   add column reminded_at timestamptz,
   add column replaces_quote_id uuid references public.quotes (id) on delete set null;

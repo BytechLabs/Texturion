@@ -78,10 +78,10 @@ const INVITE_COLUMNS =
   // what they said, and by the accept path so it can reach the new member.
   "note,numbers";
 
-/** D235: what they can do on each number, by its id. A number left out follows its own rules. */
+/** D237: what they can do on each number, by its id. A number left out follows its own rules. */
 const inviteNumbersSchema = z.record(z.uuid(), z.enum(["text", "note", "none"]));
 
-/** An address to email, or none for a link the inviter passes on themselves (D223). */
+/** An address to email, or none for a link the inviter passes on themselves (D225). */
 const inviteSchema = z.object({
   email: z.email().nullable().optional(),
   role: z.enum(ASSIGNABLE_ROLES),
@@ -288,9 +288,20 @@ teamRoutes.patch("/members/:id", requireCapability("team.manage"), async (c) => 
       .update({ role: body.role })
       .eq("company_id", companyId)
       .eq("id", id)
+      // Still the role read above: a handover finishing in between makes this
+      // member the owner, and the owner's role is not changed here.
+      .eq("role", target.role)
       .select(MEMBER_COLUMNS),
     "member role update",
   );
+  if (updated.length === 0) {
+    return errorResponse(
+      c,
+      "conflict",
+      "This person's role just changed. Refresh and try again.",
+      { key: "apiRefusals.teamRoleJustChanged" },
+    );
+  }
   /**
    * #581 — a role change that takes away the phone has to take the phone away.
    *
@@ -1328,7 +1339,7 @@ teamRoutes.post("/invites/accept", async (c) => {
     );
   }
 
-  // D235: before they can open anything, so a number they were left out of is never seen.
+  // D237: before they can open anything, so a number they were left out of is never seen.
   if (Object.keys(invite.numbers ?? {}).length > 0) {
     expectOk(
       await db.rpc("api_apply_invite_numbers", { p_invite_id: invite.id, p_user_id: userId }),

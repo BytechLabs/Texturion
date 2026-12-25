@@ -79,7 +79,7 @@ import kotlinx.serialization.json.put
 private class HeaderSign(val icon: ImageVector, val label: String, val alert: Boolean = false)
 
 /**
- * Who this conversation is with (D241): the name, Call beside the menu, and
+ * Who this conversation is with (D245): the name, Call beside the menu, and
  * under the name only what is out of the ordinary, such as that it is closed,
  * put off until Thursday or somebody else's. Assigning it, closing it and the
  * rest are in the menu, drawn from the conversation's one action list (#712).

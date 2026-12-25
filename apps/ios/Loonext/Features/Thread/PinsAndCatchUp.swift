@@ -73,7 +73,7 @@ enum CatchUpAnswerStore {
 
 // MARK: - Pinned stack
 
-/// What somebody pinned, said in full words on one line (D241): an address, a gate
+/// What somebody pinned, said in full words on one line (D245): an address, a gate
 /// code. Pressing it goes to the message. With several, the newest shows and the rest
 /// open under it, which each conversation remembers.
 @MainActor

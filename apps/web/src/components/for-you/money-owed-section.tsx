@@ -16,7 +16,7 @@ import { contactDisplayName } from "@/lib/format/phone";
 
 /**
  * Who still owes money, oldest first, with what to do about it: they paid, or
- * they need a reminder (D228). Absent when everybody has paid.
+ * they need a reminder (D230). Absent when everybody has paid.
  */
 export function MoneyOwedSection() {
   const { locale, t } = useLocale();

@@ -46,7 +46,7 @@ private fun subjectOf(event: ConversationEvent): String? {
 }
 
 /**
- * One line per thing, with the latest that happened to it (D239, D241): each
+ * One line per thing, with the latest that happened to it (D243, D245): each
  * payment, quote, task, tag and finished text, who has the conversation, and
  * whether it is open. Something done and taken back leaves no line. While
  * somebody still owes it or hasn't answered it, the money says so, and this
@@ -87,7 +87,7 @@ internal fun eventsAmongTexts(events: List<ConversationEvent>): List<Conversatio
 /** What the conversation already shows, or what says nothing on its own. */
 private val TOLD_ELSEWHERE = setOf("call_completed", "missed_call", "note_attachment_added")
 
-/** What happened in a conversation that nobody said, newest first: behind "What happened" (D241). */
+/** What happened in a conversation that nobody said, newest first: behind "What happened" (D245). */
 internal fun whatHappened(events: List<ConversationEvent>): List<ConversationEvent> {
     val shown = eventsAmongTexts(events).mapTo(mutableSetOf()) { it.id }
     return foldEvents(events.filter { it.id !in shown && it.type !in TOLD_ELSEWHERE }).sortedByDescending { it.created_at }
@@ -146,7 +146,7 @@ data class PendingSend(
      * person and says why.
      */
     val blockedReason: String? = null,
-    /** D224: set for a private note, which the customer never sees. */
+    /** D226: set for a private note, which the customer never sees. */
     val note: WaitingNote? = null,
 )
 
@@ -214,7 +214,7 @@ private fun senderOf(message: Message): String = when {
 private class Said(val at: Instant, val id: String, val item: TimelineItem)
 
 /**
- * What the conversation draws (D241): texts and the crew's notes, the calls where
+ * What the conversation draws (D245): texts and the crew's notes, the calls where
  * they happened, and a heading for each new day and each long silence. Newest
  * first, because the list is drawn from the bottom up. A text still going out was
  * typed just now, so it is always the newest.
@@ -555,7 +555,7 @@ private fun paymentEventLine(
     val head = when (event.type) {
         // The crew, who have a user row, so these two carry their name.
         "payment_requested" ->
-            // D228: written down by the crew, so it was never asked for.
+            // D230: written down by the crew, so it was never asked for.
             if (amount != null && event.payloadBoolean("reopened")) {
                 say("thread.sysPaymentReopened", "by" to actor, "amount" to amount)
             } else if (amount != null && event.payloadBoolean("written_down")) {
@@ -630,7 +630,7 @@ private fun paymentEventLine(
     }
 }
 
-/** The quote types this timeline narrates (D221). The same set as quote-line.ts and Timeline.swift. */
+/** The quote types this timeline narrates (D223). The same set as quote-line.ts and Timeline.swift. */
 val QUOTE_EVENT_TYPES = setOf(
     "quote_sent",
     "quote_accepted",

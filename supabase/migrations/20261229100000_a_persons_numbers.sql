@@ -1,4 +1,4 @@
--- D235: which numbers one person can use is chosen on that person, and on their invite,
+-- D237: which numbers one person can use is chosen on that person, and on their invite,
 -- instead of on each number in turn.
 
 -- Leaving one person out of a number everybody has used to mean listing everybody else.

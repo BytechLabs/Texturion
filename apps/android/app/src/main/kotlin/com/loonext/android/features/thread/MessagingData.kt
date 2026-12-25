@@ -461,7 +461,7 @@ class MessagingRepository(private val api: ApiClient) {
         companyId = companyId,
     )
 
-    /** The crew's notes alone, newest first, however far back they are (D241). */
+    /** The crew's notes alone, newest first, however far back they are (D245). */
     suspend fun notes(companyId: String, conversationId: String): Page<Message> =
         api.get("/v1/conversations/$conversationId/messages", query = mapOf("only" to "notes"), companyId = companyId)
 

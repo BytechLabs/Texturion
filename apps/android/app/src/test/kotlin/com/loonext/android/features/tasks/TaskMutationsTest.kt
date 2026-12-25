@@ -321,7 +321,7 @@ class TaskMutationsTest {
         server.enqueue(MockResponse(code = 201, body = comment))
         assertEquals("k1", mutations.addComment("c1", "t1", "hi", "k1", "user-1").id)
         val posted = server.takeRequest()
-        // D224: the comment's own id, so a second try saves it once.
+        // D226: the comment's own id, so a second try saves it once.
         assertEquals("k1", posted.headers["Idempotency-Key"])
         assertEquals("POST", posted.method)
         assertEquals("/v1/tasks/t1/comments", posted.url.encodedPath)

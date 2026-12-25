@@ -30,7 +30,7 @@ const EN = makeTranslate(DEFAULT_LOCALE);
 /**
  * What a conversation event says, with the actor's name, in plain words (G10).
  * A call's sentence is drawn among the texts, the rest in "What happened"
- * (D241). `messageBody` resolves a message id to its live body for the §4.3
+ * (D245). `messageBody` resolves a message id to its live body for the §4.3
  * done and undone lines: it is joined at render time, never stored in the event
  * payload.
  */

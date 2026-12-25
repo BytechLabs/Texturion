@@ -128,7 +128,7 @@ describe("#722 enforced machines", () => {
   ] as const)("%s: the trigger allows exactly the defined moves", (_name, machine, fn) => {
     let migration = "20261111320000_payments_quotes_exports_and_webhooks_keep_their_lifecycles.sql";
     if (fn === "payment_requests_transition_guard") {
-      migration = "20261227220000_what_a_customer_owes.sql";
+      migration = "20261229060000_what_a_customer_owes.sql";
     } else if (fn === "quotes_transition_guard") {
       migration = "20261119195601_withdraw_quotes.sql";
     } else if (fn === "calls_transition_guard") {

@@ -884,7 +884,7 @@ object DomainStrings : AppStrings.Section {
             "La rédaction est désactivée pour cet espace de travail. Paramètres, IA " +
             "permet de la réactiver.",
         "domain.draftsSpam" to
-            "Cette conversation est marquée comme indésirable, alors Lou la saute. " +
+            "Cette conversation est marquée comme pourriel, alors Lou la saute. " +
             "Retirez la marque pour rédiger une réponse.",
         "domain.draftsNothingToReply" to
             "Rien à quoi répondre pour l'instant. Écrivez quelques mots et réessayez.",
@@ -909,26 +909,26 @@ object DomainStrings : AppStrings.Section {
             "Lou a lu cette conversation. Touchez une ligne pour voir le message " +
             "d'où elle vient.",
         "domain.catchUpDisabled" to
-            "Les rattrapages sont désactivés pour cet espace de travail. Paramètres, " +
+            "Les résumés sont désactivés pour cet espace de travail. Paramètres, " +
             "Lou permet de les réactiver.",
         "domain.catchUpSpam" to
-            "Cette conversation est marquée comme indésirable, alors Lou la saute. " +
-            "Retirez la marque pour obtenir un rattrapage.",
+            "Cette conversation est marquée comme pourriel, alors Lou la saute. " +
+            "Retirez la marque pour obtenir un résumé.",
         "domain.catchUpTooShort" to
-            "Cette conversation se lit plus vite qu'un rattrapage. Lou garde les " +
-            "rattrapages pour les longues.",
+            "Cette conversation se lit plus vite qu'un résumé. Lou garde les " +
+            "résumés pour les longues.",
         "domain.catchUpOverCap" to
-            "Les rattrapages de ce mois-ci sont épuisés. Ils reprennent le mois " +
+            "Les résumés de ce mois-ci sont épuisés. Ils reprennent le mois " +
             "prochain.",
         "domain.catchUpRateLimited" to
-            "Cela fait beaucoup de rattrapages d'un coup. Réessayez dans un moment.",
+            "Cela fait beaucoup de résumés d'un coup. Réessayez dans un moment.",
         "domain.catchUpNotAllowed" to
-            "Vous pouvez lire cette conversation, mais pas demander un rattrapage à " +
+            "Vous pouvez lire cette conversation, mais pas demander un résumé à " +
             "Lou. Un propriétaire ou un administrateur peut modifier votre accès.",
         "domain.catchUpUnusable" to
             "Rien n'est revenu que Lou puisse pointer dans la conversation, alors il " +
             "n'y a rien à afficher.",
-        "domain.catchUpNone" to "Aucun rattrapage cette fois-ci. Réessayez.",
+        "domain.catchUpNone" to "Aucun résumé cette fois-ci. Réessayez.",
 
         // ── Who is holding the phone tonight (#244) ──────────────────────────
         // "Quart" for a shift, as web's on-call card already says.

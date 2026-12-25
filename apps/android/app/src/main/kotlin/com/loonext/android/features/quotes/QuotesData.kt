@@ -119,7 +119,7 @@ data class Quote(
     val created_at: String? = null,
     /** #722: what this member may do to the quote now (send); null from an older API. */
     val allowed_actions: List<String>? = null,
-    /** D221: when the customer was last texted a reminder. */
+    /** D223: when the customer was last texted a reminder. */
     val reminded_at: String? = null,
     /** Who it is for. */
     val contact: QuoteContact? = null,
@@ -152,7 +152,7 @@ data class QuotePage(val data: List<Quote> = emptyList(), val total: Int? = null
 @Serializable
 private data class CreateQuoteBody(
     val conversation_id: String? = null,
-    /** Instead of a conversation: this customer's, started if they have none (D231). */
+    /** Instead of a conversation: this customer's, started if they have none (D233). */
     val contact_id: String? = null,
     val amount_cents: Int,
     val description: String,
@@ -224,7 +224,7 @@ class QuotesRepository(private val api: ApiClient) {
         companyId = companyId,
     )
 
-    /** D231: from the customer's own page. The server picks the conversation, or starts one. */
+    /** D233: from the customer's own page. The server picks the conversation, or starts one. */
     suspend fun createForContact(
         companyId: String,
         contactId: String,
@@ -242,7 +242,7 @@ class QuotesRepository(private val api: ApiClient) {
         companyId = companyId,
     )
 
-    /** D221: text the customer again about a quote they have not answered. */
+    /** D223: text the customer again about a quote they have not answered. */
     suspend fun remind(companyId: String, quoteId: String): Quote =
         api.post("/v1/quotes/$quoteId/remind", companyId = companyId)
 

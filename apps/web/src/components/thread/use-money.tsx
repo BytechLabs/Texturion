@@ -79,7 +79,7 @@ export interface Money {
 }
 
 /**
- * The money in this conversation (D239, D241): each payment and each quote in
+ * The money in this conversation (D243, D245): each payment and each quote in
  * one line, most pressing first, and the forms that make a new one. Held by the
  * conversation, because the box under the texts starts a quote, the line under
  * the customer's name leads with one, and the panel behind it lists them all.

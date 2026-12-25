@@ -133,7 +133,7 @@ struct NumberAccess: Codable, Sendable {
     let role: String?
     let level: String?
     @Default<DefaultEmptyList<String>> var user_ids: [String]
-    /// D235: whoever was given a level of their own on top of that.
+    /// D237: whoever was given a level of their own on top of that.
     @Default<DefaultEmptyList<NumberAccessPerson>> var people: [NumberAccessPerson]
 }
 

@@ -430,7 +430,7 @@ internal fun ThreadActionCards(content: @Composable ColumnScope.() -> Unit) {
     )
 }
 
-/** What can cover the texts (D241): what the line under the name stands for, and the list of what happened. */
+/** What can cover the texts (D245): what the line under the name stands for, and the list of what happened. */
 private enum class ThreadPanel { WORK, HISTORY }
 
 @Composable
@@ -738,7 +738,7 @@ private fun ThreadLoaded(
             }
         },
     )
-    // D221: an accepted quote leads to its booking and to being paid.
+    // D223: an accepted quote leads to its booking and to being paid.
     var bookingTask by remember(controller.conversationId) { mutableStateOf<String?>(null) }
     bookingTask?.let { taskId ->
         Dialog(

@@ -70,7 +70,7 @@ const ICONS: Record<QuoteStatus, LucideIcon> = {
 const DECISION_IDS = { withdraw: "withdraw", decline: "decline", undo_acceptance: "undo-acceptance" } as const;
 
 /**
- * What this customer has been quoted (D221), as lines for the money strip, and
+ * What this customer has been quoted (D223), as lines for the money strip, and
  * the form and questions those lines open.
  *
  * The state read is `effective_status`: nothing writes "expired", so the stored
@@ -244,7 +244,7 @@ export function useQuoteLines({
       });
     }
     for (const action of ["withdraw", "decline", "undo_acceptance"] as const) {
-      // Taking back a yes was never tied to being able to text (D221).
+      // Taking back a yes was never tied to being able to text (D223).
       if (action === "undo_acceptance" ? quote.allowed_actions?.includes(action) : allows(action)) {
         const decide = DECISION_IDS[action];
         step(decide, t(DECISION_COPY[decide].label), () => {

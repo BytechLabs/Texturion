@@ -164,7 +164,7 @@ data class PaymentContact(val name: String? = null, val phone_e164: String = "")
 @Serializable
 data class MoneyTotal(val currency: String = "usd", val amount_cents: Long = 0)
 
-/** Everything customers still owe, oldest first (D228). */
+/** Everything customers still owe, oldest first (D230). */
 @Serializable
 data class MoneyOwed(
     val data: List<PaymentRequest> = emptyList(),

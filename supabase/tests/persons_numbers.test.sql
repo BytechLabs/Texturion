@@ -1,4 +1,4 @@
--- D235: one person's numbers, set on that person and on their invite.
+-- D237: one person's numbers, set on that person and on their invite.
 \set ON_ERROR_STOP on
 begin;
 

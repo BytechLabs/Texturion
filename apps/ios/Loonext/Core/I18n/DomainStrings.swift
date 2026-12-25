@@ -759,7 +759,7 @@ enum DomainStrings {
                 "La rédaction est désactivée pour cet espace de travail. Paramètres, "
                 + "IA permet de la réactiver.",
             "domain.draftsSpam":
-                "Cette conversation est marquée comme indésirable, alors Lou la "
+                "Cette conversation est marquée comme pourriel, alors Lou la "
                 + "saute. Retirez la marque pour rédiger une réponse.",
             "domain.draftsNothingToReply":
                 "Rien à quoi répondre pour l'instant. Écrivez quelques mots et "

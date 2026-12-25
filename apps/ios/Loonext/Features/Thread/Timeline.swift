@@ -24,7 +24,7 @@ private func subject(of event: ConversationEvent) -> String? {
     return event.payload[key]?.stringValue.map { "\(key):\($0)" }
 }
 
-/// One line per thing, with the latest that happened to it (D239, D241): each
+/// One line per thing, with the latest that happened to it (D243, D245): each
 /// payment, quote, task, tag and finished text, who has the conversation, and
 /// whether it is open. Something done and taken back leaves no line. While somebody
 /// still owes it or hasn't answered it, the money says so, and this says nothing.
@@ -69,7 +69,7 @@ func eventsAmongTexts(_ events: [ConversationEvent]) -> [ConversationEvent] {
 /// What the conversation already shows, or what says nothing on its own.
 private let toldElsewhere: Set<String> = ["call_completed", "missed_call", "note_attachment_added"]
 
-/// What happened in a conversation that nobody said, newest first: behind "What happened" (D241).
+/// What happened in a conversation that nobody said, newest first: behind "What happened" (D245).
 func whatHappened(_ events: [ConversationEvent]) -> [ConversationEvent] {
     let shown = Set(eventsAmongTexts(events).map(\.id))
     return foldEvents(events.filter { !shown.contains($0.id) && !toldElsewhere.contains($0.type) })
@@ -123,7 +123,7 @@ struct PendingSend: Identifiable, Equatable, Sendable {
     /// automatically — an answer is not an outage — so the row waits for the
     /// person and says why.
     var blockedReason: String? = nil
-    /// D224: set for a private note, which the customer never sees.
+    /// D226: set for a private note, which the customer never sees.
     var note: WaitingNote? = nil
 
     var id: String { localId }
@@ -193,7 +193,7 @@ private struct Said {
     let item: TimelineItem
 }
 
-/// What the conversation draws (D241): texts and the crew's notes, the calls where
+/// What the conversation draws (D245): texts and the crew's notes, the calls where
 /// they happened, and a heading for each new day and each long silence. Newest
 /// first, because the list is drawn from the bottom up. A text still going out was
 /// typed just now, so it is always the newest.
@@ -615,7 +615,7 @@ func paymentEventLine(
 
     let head: String
     switch event.type {
-    // D228: written down by the crew, so it was never asked for.
+    // D230: written down by the crew, so it was never asked for.
     case "payment_requested" where money(cents) != nil && event.payload["reopened"]?.boolValue == true:
         head = say("thread.sysPaymentReopened", ["by": actor, "amount": money(cents) ?? ""])
 
@@ -677,7 +677,7 @@ func paymentEventLine(
         )
 }
 
-/// The five quote lines (D221). Word for word with web and Android.
+/// The five quote lines (D223). Word for word with web and Android.
 func quoteEventLine(_ event: ConversationEvent, actor: String, locale: String? = nil) -> String {
     let line: String
     switch event.type {

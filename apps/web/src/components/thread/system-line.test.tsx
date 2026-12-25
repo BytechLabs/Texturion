@@ -338,7 +338,7 @@ describe("eventSentence — #607 payment lines", () => {
   });
 });
 
-describe("eventSentence, quotes (D221)", () => {
+describe("eventSentence, quotes (D223)", () => {
   const crew = (userId: string | null) => (userId === "sam" ? "Sam Ortiz" : null);
   const HALL = { amount_cents: 45_000, currency: "cad", description: "Paint the hall" };
   const said = (type: string, actor: string | null, payload: Record<string, unknown> = HALL) => eventSentence({ ...event(type, payload), actor_user_id: actor }, crew);

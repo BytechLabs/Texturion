@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The newest words of a note this phone has kept, and what it is waiting for (D224).
+/// The newest words of a note this phone has kept, and what it is waiting for (D226).
 struct WaitingNote: Equatable, Sendable {
     let localId: String
     /// Empty once the words are saved and only files are left.

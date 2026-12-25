@@ -10,7 +10,7 @@ final class OutboxCoordinator {
     private let tasks: TaskMutations
     private let files: MultipartClient
     private let sessionStore: SessionStore
-    /// D224: one line for each kind, so a tick or a text to a customer never waits behind ten
+    /// D226: one line for each kind, so a tick or a text to a customer never waits behind ten
     /// photos on a weak signal.
     private var running: [QueuedKind: Task<Void, Never>] = [:]
     private var again: Set<QueuedKind> = []
@@ -129,7 +129,7 @@ final class OutboxCoordinator {
         for task in running.values { task.cancel() }
     }
 
-    // MARK: - Notes and ticks (D224)
+    // MARK: - Notes and ticks (D226)
 
     /// Asks again for a row that was turned down.
     func retry(_ localId: String) {
@@ -164,7 +164,7 @@ final class OutboxCoordinator {
         }
     }
 
-    /// D234: one change to a task's checklist, kept for later the way a tick is.
+    /// D236: one change to a task's checklist, kept for later the way a tick is.
     func changeChecklist(companyId: String, taskId: String, change: ChecklistChange) async throws {
         let owner = sessionStore.current()?.userId
         // Two changes in one second still go in order.

@@ -89,7 +89,7 @@ function byChronology(a: { created_at: string; id: string }, b: { created_at: st
   return a.id < b.id ? -1 : 1;
 }
 
-/** When a stretch of talk began (D241): "Today 8:27 AM", so no text needs a time of its own. */
+/** When a stretch of talk began (D245): "Today 8:27 AM", so no text needs a time of its own. */
 function TimeHeading({ label }: { label: string }) {
   return (
     <p role="separator" aria-label={label} className="py-2.5 text-center text-[13px] text-app-muted">
@@ -99,7 +99,7 @@ function TimeHeading({ label }: { label: string }) {
 }
 
 /**
- * The conversation (G5, D241): what was said, by the customer, by us, in calls
+ * The conversation (G5, D245): what was said, by the customer, by us, in calls
  * and in the crew's notes, and nothing else. Virtualized
  * (@tanstack/react-virtual, G11), with infinite scroll-back anchored on
  * prepend, stick-to-bottom for new messages, a "New message ↓" pill when one

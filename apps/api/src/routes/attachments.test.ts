@@ -1783,7 +1783,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
     expect(sb.find("POST", "/rest/v1/attachments")).toHaveLength(0);
   });
 
-  it("answers with the first copy when a phone uploads the same photo again, even on a full note (D224)", async () => {
+  it("answers with the first copy when a phone uploads the same photo again, even on a full note (D226)", async () => {
     const saved = {
       id: ATTACHMENT_ID,
       owner_type: "note",

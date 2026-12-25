@@ -223,7 +223,7 @@ const FILL = {
 } as const;
 
 /**
- * One message (G5, D241): theirs on the left in green, ours on the right in
+ * One message (G5, D245): theirs on the left in green, ours on the right in
  * ink, and a note for the crew across the middle in yellow. It says its words
  * and at most one line under them; everything else is in the menu that a press
  * opens. A done message is crossed out, with a check.

@@ -10,7 +10,7 @@ import type { ChecklistChange } from "@/lib/api/tasks";
 import type { ChecklistLine } from "@/lib/api/types";
 import { TaskChecklist } from "./task-checklist";
 
-/** D234: lines are added, ticked, reworded and removed in place, and show at once. */
+/** D236: lines are added, ticked, reworded and removed in place, and show at once. */
 
 const { apiFetch, toast, undoableToast } = vi.hoisted(() => ({
   apiFetch: vi.fn(),

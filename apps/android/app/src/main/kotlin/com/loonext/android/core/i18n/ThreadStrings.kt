@@ -132,7 +132,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.outboxQueued" to "Queued",
         "thread.outboxNotSent" to "Not sent",
         "thread.outboxNoticeBody" to "Open the conversation to review your message.",
-        // D224: notes and ticks made with no signal.
+        // D226: notes and ticks made with no signal.
         "thread.noteWaiting" to "Waiting for a signal. It saves by itself.",
         "thread.noteCannotKeep" to "Couldn’t keep this note on your phone. Try again.",
         "thread.deleteNoteTitle" to "Delete this note?",
@@ -1061,7 +1061,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.mutedBadge" to "En sourdine",
         "thread.mutedUntil" to "En sourdine jusqu'à {when}",
         "thread.mutedIndefinitely" to "En sourdine jusqu'à ce que vous les réactiviez",
-        "thread.mutedToast" to "En sourdine. Les @mentions et les affectations vous parviennent toujours.",
+        "thread.mutedToast" to "En sourdine. Les @mentions et les assignations vous parviennent toujours.",
         "thread.unmutedToast" to "Notifications réactivées pour cette conversation",
         "thread.follow" to "Suivre la conversation",
         "thread.followedToast" to "Vous suivez cette conversation. Vous serez averti de chaque nouveau message.",
@@ -1162,7 +1162,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.summaryHide" to "Masquer",
         "thread.summaryRetry" to "Réessayer le résumé",
         "thread.summaryOffer" to "Faites-moi un résumé",
-        "thread.catchUpHint" to "Rattraper cette conversation ?",
+        "thread.catchUpHint" to "Résumer cette conversation ?",
         "thread.catchUpRecap" to "Résumé",
         "thread.notNow" to "Pas maintenant",
         "thread.summaryTruncated" to
@@ -1586,7 +1586,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.makeTaskFromCall" to "Créer une tâche à partir de cet appel",
         "thread.callTaskTitle" to "Faire un suivi avec {name}",
         "thread.markedAsSpam" to "Marquée comme pourriel.",
-        "thread.markedAsNotSpam" to "Marquée comme non pourriel. Elle reste fermée.",
+        "thread.markedAsNotSpam" to "N'est plus marquée comme pourriel. Elle reste fermée.",
         // Web's `spamCleared`, character for character.
         "thread.spamCleared" to "Merci. Nous ne signalerons plus celui-ci.",
         "thread.snoozeWhenAt" to "à {time}",
@@ -1642,8 +1642,8 @@ object ThreadStrings : AppStrings.Section {
             "{by} a envoyé pendant les heures de silence de ce client",
         "thread.sysAppointmentConfirmed" to "Le client a confirmé le rendez-vous",
         "thread.sysJobRated" to "Le client a noté le travail {score} sur 5",
-        "thread.sysSpamMarked" to "{by} a marqué ceci comme pourriel",
-        "thread.sysSpamUnmarked" to "{by} a marqué ceci comme non pourriel",
+        "thread.sysSpamMarked" to "{by} a marqué cette conversation comme pourriel",
+        "thread.sysSpamUnmarked" to "{by} a retiré la marque de pourriel",
         "thread.sysTaskCreated" to "{by} a créé une tâche",
         "thread.sysTaskAssigned" to "{by} a assigné une tâche",
         "thread.sysTaskDueSet" to "{by} a fixé l'échéance d'une tâche",

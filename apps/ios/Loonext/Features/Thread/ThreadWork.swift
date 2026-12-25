@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// What the line under a customer's name says, with the one button for it (D241).
+/// What the line under a customer's name says, with the one button for it (D245).
 struct LeadLine: Identifiable {
     let id: String
     /// It can wait, so it is said without a colour or a button.

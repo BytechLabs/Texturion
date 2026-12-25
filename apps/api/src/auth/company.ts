@@ -48,6 +48,7 @@ const authorizeSchema = z.object({
     })
     .nullable()
     .catch(null),
+  signed_out_of: z.array(z.string()).catch([]),
 });
 /* oxlint-enable unicorn/prefer-top-level-await */
 
@@ -181,7 +182,11 @@ export function companyContext() {
     }
     const authorized = authorizeSchema.parse(data);
 
-    if (authorized.session_revoked) {
+    c.set("signedOutOf", authorized.signed_out_of);
+    if (
+      authorized.session_revoked ||
+      (companyId !== null && authorized.signed_out_of.includes(companyId))
+    ) {
       // Same 401 shape as a bad token: the client's own recovery is identical
       // (sign in again), and the response says nothing a caller could mine.
       return errorResponse(

@@ -25,7 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** D224: ticks and notes made with no signal are kept, and go once there is one. */
+/** D226: ticks and notes made with no signal are kept, and go once there is one. */
 class OutboxWorkTest {
     private class Request(val path: String, val body: String, val key: String?)
 

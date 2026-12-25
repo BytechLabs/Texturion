@@ -95,7 +95,7 @@ class MoneyPart<T>(
 private const val LINES_SHOWN = 3
 
 /**
- * The money in this conversation (D239, D241): each payment and each quote in one
+ * The money in this conversation (D243, D245): each payment and each quote in one
  * line, most pressing first. Pressing one opens what else can be done with it.
  *
  * Mirrors `MoneyLines` in apps/web/src/components/thread/use-money.tsx.

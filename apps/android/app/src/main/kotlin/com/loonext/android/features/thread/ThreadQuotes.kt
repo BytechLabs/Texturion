@@ -387,7 +387,7 @@ fun threadQuotes(
     }
 }
 
-/** One quote and what to do next with it, from the day it goes out to the day it is paid (D221). */
+/** One quote and what to do next with it, from the day it goes out to the day it is paid (D223). */
 @Composable
 internal fun quoteLine(
     quote: Quote,

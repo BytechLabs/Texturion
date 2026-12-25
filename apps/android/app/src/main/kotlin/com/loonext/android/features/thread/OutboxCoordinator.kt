@@ -39,7 +39,7 @@ class OutboxCoordinator(
     val rows get() = store.snapshots
 
     /**
-     * D224: one line for each kind, so a tick or a text to a customer never waits
+     * D226: one line for each kind, so a tick or a text to a customer never waits
      * behind ten photos on a weak signal.
      */
     private val flushers = mapOf(
@@ -124,7 +124,7 @@ class OutboxCoordinator(
         sendNow(row)
     }
 
-    /** D234: one change to a task's checklist, kept for later the way a tick is. */
+    /** D236: one change to a task's checklist, kept for later the way a tick is. */
     suspend fun changeChecklist(companyId: String, taskId: String, change: ChecklistChange) = sendNow(
         QueuedSend(
             localId = UUID.randomUUID().toString(),

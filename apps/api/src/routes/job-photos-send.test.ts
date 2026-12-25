@@ -8,7 +8,7 @@ import { completeEnv, requireString, stubFetch } from "../test/support";
 import type { FetchRoute } from "../test/support";
 import { jobPhotoShareRoutes } from "./job-photos";
 
-/** D222: the customer gets their photos as a text, and each visit says before or after. */
+/** D224: the customer gets their photos as a text, and each visit says before or after. */
 
 const COMPANY_ID = "11111111-1111-4111-8111-111111111111";
 const OWNER_ID = "22222222-2222-4222-8222-222222222222";

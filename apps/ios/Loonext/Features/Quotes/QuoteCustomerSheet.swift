@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// D231: a price for a customer, from their own page. It goes out as a text in
+/// D233: a price for a customer, from their own page. It goes out as a text in
 /// their conversation, which is where `onSaved` lands to watch for the answer.
 struct QuoteCustomerSheet: View {
     let quotes: QuotesApi

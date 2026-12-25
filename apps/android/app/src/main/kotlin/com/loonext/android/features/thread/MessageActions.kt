@@ -158,7 +158,7 @@ fun MessageActionsSheet(
     }
 }
 
-/** Who, when and whether it arrived: what a text leaves out, said in its menu (D241). */
+/** Who, when and whether it arrived: what a text leaves out, said in its menu (D245). */
 internal fun messageDetails(message: Message, authorName: String, theirZone: ZoneId?, locale: String): String {
     val at = parseServerTime(message.created_at)
     val theirs = theirZone?.takeIf { at != null && it.rules.getOffset(at) != ZoneId.systemDefault().rules.getOffset(at) }

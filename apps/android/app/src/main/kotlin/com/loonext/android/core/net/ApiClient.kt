@@ -42,7 +42,7 @@ class ApiClient(
     private val supabaseAuth: SupabaseAuth,
     private val offlineReads: OfflineReadCache? = null,
     private val isOffline: () -> Boolean = { false },
-    /** D224: ticks still waiting for a signal, shown in everything that is read. */
+    /** D226: ticks still waiting for a signal, shown in everything that is read. */
     private val savedTicks: suspend () -> List<SavedTick> = { emptyList() },
 ) {
     companion object {

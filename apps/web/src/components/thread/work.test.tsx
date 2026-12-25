@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 /**
- * The line under a customer's name and the panel behind it (D241), from what
+ * The line under a customer's name and the panel behind it (D245), from what
  * the server answers to what somebody reads and presses. Which thing leads is
  * `packages/shared/src/conversation-lead.test.ts`, run on all three clients.
  */

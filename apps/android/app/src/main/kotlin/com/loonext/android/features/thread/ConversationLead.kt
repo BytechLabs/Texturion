@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 import java.time.Duration
 
 /*
- * What the line under a customer's name says (D241): the one thing in this
+ * What the line under a customer's name says (D245): the one thing in this
  * conversation that needs somebody now or, when nothing does, what comes next.
  *
  * Ported from packages/shared/src/conversation-lead.ts. ConversationLeadTest runs

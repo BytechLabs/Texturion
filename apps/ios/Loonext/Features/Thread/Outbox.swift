@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// D224: what a row in the outbox is.
+/// D226: what a row in the outbox is.
 enum QueuedKind: String, Codable, CaseIterable, Sendable {
     case text, note, done, checklist
 }

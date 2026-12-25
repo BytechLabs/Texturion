@@ -134,7 +134,7 @@ internal fun taskOf(message: Message): MessageTaskLink? =
     message.promoted_task ?: message.promoted_tasks?.firstOrNull() ?: message.task
 
 /**
- * One message (D241): theirs on the left in green, ours on the right in ink, and
+ * One message (D245): theirs on the left in green, ours on the right in ink, and
  * a note for the crew across the middle in yellow. It says its words and at most
  * one line under them; everything else is in the menu that a press opens. A done
  * message is crossed out, with a check.

@@ -41,7 +41,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.IconSize
 
 /**
- * The line under a customer's name (D241). It says the one thing that needs
+ * The line under a customer's name (D245). It says the one thing that needs
  * somebody now, with the one button for it, in a colour that says which kind it
  * is, and slides in when that changes. With nothing pressing it says quietly
  * what comes next, and with nothing open it isn't there. Pressing it anywhere

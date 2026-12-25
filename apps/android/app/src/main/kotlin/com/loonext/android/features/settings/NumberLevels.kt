@@ -45,7 +45,7 @@ import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** D235: every number, and what one person can do on it. */
+/** D237: every number, and what one person can do on it. */
 @Composable
 internal fun NumberLevels(
     numbers: List<NumberAccessExplanation>,
@@ -93,7 +93,7 @@ internal fun NumberLevels(
     }
 }
 
-/** D235: which numbers somebody on the team can use. A change is saved as it is made. */
+/** D237: which numbers somebody on the team can use. A change is saved as it is made. */
 @Composable
 internal fun MemberNumbersDialog(scope: SettingsScope, member: Member, name: String, onDismiss: () -> Unit) {
     if (member.role == MemberRole.OWNER || member.role == MemberRole.ADMIN) {

@@ -10,7 +10,7 @@ import { useT } from "@/i18n/provider";
 /** A morning's worth, until somebody asks for the rest. */
 export const MONEY_ROWS_SHOWN = 3;
 
-/** Who, what for and how much. Pressing it says what can be done about it (D239). */
+/** Who, what for and how much. Pressing it says what can be done about it (D243). */
 export function MoneyRow({
   conversationId,
   name,

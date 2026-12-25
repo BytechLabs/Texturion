@@ -1,4 +1,4 @@
-/** Which kind of thing the line under the name leads with, told by its colour before a word is read (D241). */
+/** Which kind of thing the line under the name leads with, told by its colour before a word is read (D245). */
 export type LeadTone = "good" | "today" | "late" | "note" | "plain";
 
 /** What the line leads with, so the same thing in the panel carries the same colour. */

@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** D221: a quote says what to do next with it, from the day it goes out to the day it is paid. */
+/** D223: a quote says what to do next with it, from the day it goes out to the day it is paid. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class QuoteRowTest {

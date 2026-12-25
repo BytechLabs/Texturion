@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 import com.loonext.android.ui.theme.BrandColor
 import com.loonext.android.ui.theme.isDarkTheme
 
-/** Which kind of thing the line under the name leads with, told by its colour before a word is read (D241). */
+/** Which kind of thing the line under the name leads with, told by its colour before a word is read (D245). */
 internal enum class LeadTone { GOOD, TODAY, LATE, NOTE, PLAIN }
 
 internal class ToneColors(val fill: Color, val ink: Color)

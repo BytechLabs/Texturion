@@ -6,7 +6,7 @@ import { LocaleProvider } from "@/i18n/provider";
 import type { TaskAttachmentItem } from "@/lib/api/types";
 import { TaskAttachments } from "./task-attachments";
 
-/** D222: what a photo is, and what can be done with it, is asked once it is open. */
+/** D224: what a photo is, and what can be done with it, is asked once it is open. */
 
 vi.mock("@/lib/api/attachments", () => ({
   useDeleteAttachment: () => ({ isPending: false, mutate: vi.fn(), variables: undefined }),

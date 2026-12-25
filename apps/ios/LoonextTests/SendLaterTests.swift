@@ -213,7 +213,7 @@ final class SendLaterTests: XCTestCase {
         XCTAssertNotEqual(sendAtOf(row), "Scheduled")
     }
 
-    // MARK: - The first text to a new customer (D230)
+    // MARK: - The first text to a new customer (D232)
 
     func testAContactsOwnZoneOutranksTheirAreaCode() {
         let known = Nanp.sendLaterClock("+16045550142", contactTimezone: "America/Toronto")

@@ -148,7 +148,7 @@ data class NumberAccess(
     val role: String? = null,
     val level: String? = null,
     val user_ids: List<String> = emptyList(),
-    /** D235: whoever was given a level of their own on top of that. */
+    /** D237: whoever was given a level of their own on top of that. */
     val people: List<NumberAccessPerson> = emptyList(),
 )
 

@@ -848,7 +848,7 @@ conversationsRoutes.get(
         .order("created_at", { ascending: false })
         .limit(1),
       resolveNumberAccess(db, { companyId, userId, role: c.get("role") }),
-      // D241: when the caller last had this open, so a note written since then
+      // D245: when the caller last had this open, so a note written since then
       // is news to them and nothing older is.
       db
         .from("conversation_reads")
@@ -1397,7 +1397,7 @@ conversationsRoutes.post(
         idempotency_key: idempotencyKey,
       })
       .select(NOTE_COLUMNS);
-    // D224: a phone that lost our answer sends the note again. The first one stands.
+    // D226: a phone that lost our answer sends the note again. The first one stands.
     if (idempotencyKey !== null && isUniqueViolation(insertError)) {
       const saved = await savedNote(db, companyId, id, c.get("userId"), idempotencyKey);
       if (!saved) {

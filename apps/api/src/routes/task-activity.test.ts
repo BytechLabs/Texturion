@@ -343,7 +343,7 @@ describe("POST /v1/tasks/:id/comments", () => {
     expect(JSON.stringify(insert)).toContain("Bring the long ladder");
   });
 
-  it("answers with the first comment when a phone sends the same one again (D224)", async () => {
+  it("answers with the first comment when a phone sends the same one again (D226)", async () => {
     const sb = harness("member");
     sb.on("POST", "/rest/v1/task_comments", () =>
       Response.json({ code: "23505", message: "duplicate key" }, { status: 409 }),

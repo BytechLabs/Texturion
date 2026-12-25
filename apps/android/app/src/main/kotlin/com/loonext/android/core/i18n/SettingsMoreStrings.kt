@@ -1295,7 +1295,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.emailRetrying" to "Envoi en cours…",
         "settingsMore.emailRetryAction" to "Réessayer cette adresse",
         "settingsMore.emailComplainedBody" to
-            "Cette adresse a signalé nos courriels comme indésirables, alors nous " +
+            "Cette adresse a signalé nos courriels comme pourriel, alors nous " +
             "avons cessé définitivement d'y écrire. Les notifications poussées " +
             "fonctionnent toujours. Pour recevoir des courriels de nouveau, " +
             "changez l'adresse de votre compte.",
@@ -1484,12 +1484,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.aTeammate" to "un coéquipier",
         "settingsMore.aTeammateCapital" to "Un coéquipier",
         "settingsMore.nobody" to "Personne",
-        "settingsMore.backupOwner" to "Propriétaire suppléant",
+        "settingsMore.backupOwner" to "Propriétaire de relève",
         "settingsMore.backupOwnerExplain" to
             "Si vous perdez l'accès, seule cette personne peut demander à reprendre " +
             "l'espace de travail. Vous avez une semaine pour l'arrêter.",
-        "settingsMore.backupCleared" to "Propriétaire suppléant retiré.",
-        "settingsMore.backupSet" to "{name} est votre propriétaire suppléant.",
+        "settingsMore.backupCleared" to "Propriétaire de relève retiré.",
+        "settingsMore.backupSet" to "{name} est votre propriétaire de relève.",
         "settingsMore.handOverTitle" to "Céder cet espace de travail",
         "settingsMore.newOwner" to "Nouveau propriétaire",
         "settingsMore.chooseTeammate" to "Choisir un coéquipier",

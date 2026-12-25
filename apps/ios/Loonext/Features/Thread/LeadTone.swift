@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Which kind of thing the line under the name leads with, told by its colour before
-/// a word is read (D241). The same colours carry the same thing in the list behind it.
+/// a word is read (D245). The same colours carry the same thing in the list behind it.
 enum LeadTone {
     case good, today, late, note, plain
 

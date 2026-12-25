@@ -67,12 +67,12 @@ export function numberAccessLevelLabel(level: NumberAccessLevel, say: SayKey, ro
   }
 }
 
-/** D235: what one person's level can be. Somebody who can only look has nothing between seeing and not. */
+/** D237: what one person's level can be. Somebody who can only look has nothing between seeing and not. */
 export function numberAccessChoices(role: MemberRole): NumberAccessLevel[] {
   return roleHasCapability(role, "conversations.note") ? ["text", "note", "none"] : ["text", "none"];
 }
 
-/** D235: whether the numbers somebody uses are a choice in that role at all. */
+/** D237: whether the numbers somebody uses are a choice in that role at all. */
 export function numberAccessIsChosen(role: MemberRole): boolean {
   return role !== "owner" && role !== "admin" && roleHasCapability(role, "conversations.read");
 }

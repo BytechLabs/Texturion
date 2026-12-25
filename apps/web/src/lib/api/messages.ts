@@ -187,7 +187,7 @@ export function useMessages(conversationId: string) {
 }
 
 /**
- * The crew's notes in one conversation, newest first (D241). A note just
+ * The crew's notes in one conversation, newest first (D245). A note just
  * written, changed or marked done arrives in the thread, so the thread's copy
  * wins over the one read here.
  */

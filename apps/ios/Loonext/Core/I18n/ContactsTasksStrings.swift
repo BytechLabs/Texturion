@@ -1003,7 +1003,7 @@ enum ContactsTasksStrings {
             "contactsTasks.clearSearch": "Effacer la recherche",
             "contactsTasks.tabOpen": "Ouvertes",
             "contactsTasks.tabDone": "Terminées",
-            "contactsTasks.assignee": "Assignée à",
+            "contactsTasks.assignee": "Responsable",
             "contactsTasks.unassigned": "Non assignée",
             "contactsTasks.unassign": "Désassigner",
             "contactsTasks.you": "Vous",
@@ -1061,7 +1061,7 @@ enum ContactsTasksStrings {
 
             // Le formulaire de nouvelle tâche et les lignes d'une tâche
             "contactsTasks.newTaskTitleLabel": "Que faut-il faire ?",
-            "contactsTasks.newTaskTitlePlaceholder": "Réparer l'évier de Maria",
+            "contactsTasks.newTaskTitlePlaceholder": "Réparer l'évier de Maria demain à 9h",
             "contactsTasks.newTaskTitleRequired": "Donnez un titre à la tâche.",
             "contactsTasks.newTaskCreate": "Créer la tâche",
             "contactsTasks.newTaskCreating": "Création…",
@@ -1145,7 +1145,7 @@ enum ContactsTasksStrings {
             "contactsTasks.histReassigned": "{by} a réassigné cette tâche",
             "contactsTasks.histAssigneeAdded": "{by} a ajouté {name} à cette tâche",
             "contactsTasks.histAssigneeRemoved": "{by} a retiré {name} de cette tâche",
-            "contactsTasks.assignees": "Assignée à",
+            "contactsTasks.assignees": "Responsables",
             "contactsTasks.assigneesTitle": "Qui est sur cette tâche",
             "contactsTasks.assigneesBulkTitle": "Ajouter des personnes",
             "contactsTasks.assigneesBulkNote": "Ajoute ces personnes à chaque tâche sélectionnée. Personne n'est retiré.",

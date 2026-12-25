@@ -42,7 +42,7 @@ private const val LINK = "link"
 private const val STOP = "stop"
 
 /**
- * #294, D222: gives the customer a page with the photos of their work.
+ * #294, D224: gives the customer a page with the photos of their work.
  *
  * One press texts it to them. A task without a conversation has nobody to text, so it
  * gets the link alone, through the phone's own share sheet. Once they were texted,

@@ -7,6 +7,8 @@ import { securityHeaders } from "./http/security-headers";
 import { sweepDeletedAttachments } from "./attachments/sweep";
 import { companyContext } from "./auth/company";
 import { jwtAuth } from "./auth/jwt";
+import { sendSecondFactorNotices } from "./auth/account-notices";
+import { closeEndedSessions } from "./auth/revoke-sessions";
 import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
 import { runGraceJob } from "./billing/grace";
 import { sweepUncreditedConversions } from "./billing/prepay";
@@ -339,7 +341,7 @@ app.route("/", publicJobPhotoRoutes);
 // the photo page above: mounted at the ROOT so it never passes through the /v1
 // auth middleware, rather than living under it behind an exemption.
 app.route("/", publicPaymentRoutes);
-// The page somebody opens from an invite link, before they have an account (D223).
+// The page somebody opens from an invite link, before they have an account (D225).
 app.route("/", publicInviteRoutes);
 app.route("/", exportDownloadRoutes);
 app.route("/", customerDocumentPageRoutes);
@@ -388,7 +390,7 @@ app.route("/v1", tasksRoutes); // D17 tasks + GET /v1/conversations/:id/tasks
 app.route("/v1", dispatchRoutes);
 app.route("/v1", plannerRoutes);
 app.route("/v1", taskActivityRoutes); // #689 E task history + comments
-app.route("/v1", taskChecklistRoutes); // D234 the task's checklist
+app.route("/v1", taskChecklistRoutes); // D236 the task's checklist
 app.route("/v1", recordActivityRoutes); // #714 one activity timeline for every record
 app.route("/v1", taskReferenceRoutes); // #690 task links, linked tasks, reference chips
 app.route("/v1", jobPhotoShareRoutes); // #294 mint/revoke a job photo link
@@ -692,6 +694,8 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:calendar-sync", runCalendarSyncJob),
     job("job:customer-erasure", processCustomerErasures),
     job("job:webhook-disable-emails", runWebhookDisableEmails),
+    job("job:second-factor-notices", sendSecondFactorNotices),
+    job("job:close-ended-sessions", closeEndedSessions),
     job("job:deliver-state-transitions", deliverStateTransitions),
     // #243: a slow receiver chosen by a customer must not delay recovery jobs.
     job("job:deliver-outbound-webhooks", deliverOutboundWebhooks),

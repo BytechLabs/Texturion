@@ -27,7 +27,7 @@ import kotlinx.coroutines.CancellationException
  * that talks to the API about either.
  *
  * The lines and the ask share a fetch and a refresh, so reads, mutations and
- * refresh live here and what it returns is layout for [MoneyLines] (D239).
+ * refresh live here and what it returns is layout for [MoneyLines] (D243).
  *
  * ## Two reads, two lifetimes
  *

@@ -957,7 +957,7 @@ export interface ConversationDetail
     MemberThreadState {
   opted_out?: boolean;
   opt_out_source?: OptOutSource | null;
-  /** D241: when this member last had it open, before now. Null when they never did. */
+  /** D245: when this member last had it open, before now. Null when they never did. */
   last_read_at?: string | null;
   contact: ConversationDetailContact;
   tags: Tag[];
@@ -991,7 +991,7 @@ export type NumberAccess =
     | { access: "role"; role: "admin" | "member"; level: "text" | "note" }
     | { access: "users"; user_ids: string[]; level: "text" | "note" }
   ) & {
-    /** D235: read only. Whoever has a level of their own. */
+    /** D237: read only. Whoever has a level of their own. */
     people?: { user_id: string; level: NumberAccessLevel }[];
   };
 
@@ -1231,7 +1231,7 @@ export interface Task {
   contact_id?: string | null;
   title: string;
   description: string;
-  /** D234: what there is to do on it, in order. Absent on an older cached row. */
+  /** D236: what there is to do on it, in order. Absent on an older cached row. */
   checklist?: ChecklistLine[];
   /** The first assignee, kept for readers that want one person. */
   assigned_user_id: string | null;
@@ -1927,7 +1927,7 @@ export interface Invite {
    * what it says before the new member reads it once and it is gone.
    */
   note: string | null;
-  /** D235: the numbers whose level the inviter chose, by id. */
+  /** D237: the numbers whose level the inviter chose, by id. */
   numbers?: Record<string, NumberAccessLevel>;
   /** #722: what this member may do to the invite now (the shared machine). */
   allowed_actions?: readonly string[];

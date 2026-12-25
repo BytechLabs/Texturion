@@ -184,7 +184,7 @@ export function isQuoteDecidedForWinRate(
   return isQuoteDecided(effectiveQuoteStatus(quote, now));
 }
 
-/** A customer hears about one quote at most this often (D221). */
+/** A customer hears about one quote at most this often (D223). */
 export const QUOTE_REMINDER_GAP_MS = 20 * 60 * 60 * 1000;
 
 /** Whether enough time has passed since the customer was last texted about it. */

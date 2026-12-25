@@ -1162,7 +1162,7 @@ exception
 end $$;
 
 -- ---------------------------------------------------------------------------
--- PR-16: money taken by hand (D228). It can be taken back, a card payment
+-- PR-16: money taken by hand (D230). It can be taken back, a card payment
 -- can't, an amount written down never runs out, and a card payment that lands
 -- on top of a hand-made mark is the one that counts.
 -- ---------------------------------------------------------------------------

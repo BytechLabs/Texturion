@@ -143,7 +143,7 @@ function stubFetch(...routes: FetchRoute[]) {
       (url) => url.pathname.endsWith("/rest/v1/task_assignees"),
       () => [],
     ).route,
-    // D222: photos on a task's comments, and the customer's link to them.
+    // D224: photos on a task's comments, and the customer's link to them.
     stubRoute(restMatch(env, "GET", "task_comments"), () => []).route,
     stubRoute(restMatch(env, "GET", "public_links"), () => []).route,
   );

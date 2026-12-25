@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** The line under a customer's name picks the same thing on every client (D241). */
+/** The line under a customer's name picks the same thing on every client (D245). */
 class ConversationLeadTest {
     @Serializable
     private data class Case(val name: String, val facts: LeadFacts, val lead: Lead?)

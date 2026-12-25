@@ -385,7 +385,7 @@ composeRoutes.post("/conversations", requireCapability("conversations.send"), as
 });
 
 /**
- * The conversation a quote written from a customer's own page goes into (D231):
+ * The conversation a quote written from a customer's own page goes into (D233):
  * the newest one this member may text in, or a new one on the number a first
  * text would go out from. A new one is refused for the reasons its first text
  * would be, so nobody writes a price that can't be sent.

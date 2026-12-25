@@ -17,7 +17,7 @@ import { useMemberNumberAccess, useNewcomerNumbers, useSetMemberNumber } from "@
 import { useUpdateInvite } from "@/lib/api/team";
 import type { Invite } from "@/lib/api/types";
 
-/** D235: which numbers somebody on the team can use. A change is saved as it is made. */
+/** D237: which numbers somebody on the team can use. A change is saved as it is made. */
 export function MemberAccessDialog({
   userId,
   name,

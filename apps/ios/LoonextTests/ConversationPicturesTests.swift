@@ -3,7 +3,7 @@ import XCTest
 
 @testable import Loonext
 
-/// Pictures of one conversation (D241) with everything in it a busy customer has: what
+/// Pictures of one conversation (D245) with everything in it a busy customer has: what
 /// was said, the line under the name, and what is behind that line and the name.
 /// `ConversationScreenTest.kt` draws the same customer on Android.
 @MainActor

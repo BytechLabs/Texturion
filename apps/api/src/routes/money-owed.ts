@@ -1,5 +1,5 @@
 /**
- * What customers owe, and money that didn't come through the link (D228).
+ * What customers owe, and money that didn't come through the link (D230).
  *
  *   GET  /v1/payment-requests                 who still owes, oldest first
  *   POST /v1/conversations/:id/payments       write down money taken, or owed

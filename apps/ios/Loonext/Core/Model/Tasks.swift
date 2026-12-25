@@ -71,7 +71,7 @@ struct TaskItem: Codable, Sendable {
     var number: Int? = nil
     /// #722: What this member may do to the task now (complete, reopen, trash). Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil
-    /// D234: what there is to do on it, in order.
+    /// D236: what there is to do on it, in order.
     var checklist: [ChecklistLine]? = nil
 
     var checklistLines: [ChecklistLine] { checklist ?? [] }
@@ -221,7 +221,7 @@ struct JobPhotoLink: Codable, Sendable {
     let expires_at: String
 }
 
-/// D222: that a customer can open the task's photos, and until when.
+/// D224: that a customer can open the task's photos, and until when.
 struct JobPhotoShare: Codable, Sendable {
     let expires_at: String
     /// "sent" or "failed" for the text that carried it. Nil for a link nobody texted.
@@ -328,7 +328,7 @@ struct TaskDetail: Codable, Sendable {
     /// #689 D: whether the caller follows this task. Optional with a default so
     /// the memberwise init stays source-compatible; nil reads as not following.
     var subscribed: Bool? = nil
-    /// D234: what there is to do on it, in order.
+    /// D236: what there is to do on it, in order.
     var checklist: [ChecklistLine]? = nil
     var checklistLines: [ChecklistLine] { checklist ?? [] }
 

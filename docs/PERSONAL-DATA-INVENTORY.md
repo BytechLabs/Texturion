@@ -108,6 +108,8 @@ The most sensitive category, because the person never chose us.
 | `calendar_outbox` | the same task scheduling snapshot while a provider write is pending, plus lease/error metadata. No plaintext description (#245/D137) | Completed attempts remain as operational evidence until workspace teardown; live attempts are cancelled on disconnect/replacement |
 | `calendar_reminder_replans` | task and requesting-member references plus retry/lease/error metadata for route-driven reminder replanning; no reminder body or calendar snapshot (#245/D137) | Completed attempts remain as operational evidence until workspace teardown; live attempts are cancelled when the task is cancelled or during workspace teardown |
 | `calendar_attention_notices` | Workspace and calendar link IDs for pending schedule decision pushes (#806) | Deleted when claimed for delivery. Link and workspace deletion cascade to pending notices |
+| `calendar_visit_events` | the times of a booked visit, the provider's event id and a hash of what was written, for one connected calendar (D221). No title, address or description | Until the event leaves the calendar, or the calendar is disconnected; purged with the workspace |
+| `calendar_visit_syncs` | workspace and calendar connection ids for visits waiting to be compared, plus retry and lease details (D221) | Deleted once the calendar is up to date |
 | `number_port_outs`, `text_enablement_orders` | phone numbers | Life of the workspace |
 
 Web and Android request map tiles from the OpenStreetMap Foundation. The map uses saved coordinates. Automatic lookup of contact and task street addresses is paused.
@@ -127,6 +129,7 @@ Web and Android request map tiles from the OpenStreetMap Foundation. The map use
 | `member_telephony_credentials` | SIP username | Life of the membership |
 | `notification_prefs`, `notification_reads`, `notification_read_items` | per-user settings and read state | Life of the membership |
 | `mfa_recovery_codes` | hashed codes only | Life of the account |
+| `second_factor_notices` | the id of an authenticator, when it was first seen working and when its owner was emailed about it | Until the authenticator is removed |
 | `mfa_recovery_attempts` | attempt counts for the brute-force floor | Rolling window |
 | `audit_log` | actor, **actor IP**, action | **12 months** (#231), then pruned |
 | `on_call_shifts` | **which member was holding the phone, and when** (#244) — a record of one person's working hours, which is employment data rather than a preference | Life of the workspace; deleted with the member |
@@ -268,9 +271,9 @@ workspace's egress allowance before issuing a short-lived link.
 | Individual workflow preferences and delivery state | `conversation_snoozes`, `conversation_member_prefs`, `saved_views`, `task_subscribers`, `task_notify_windows`, `notification_prefs`, `notification_reads`, `notification_read_items`, `alert_escalations`, `pending_notifications` |
 | Workspace configuration and routing records | `appointment_reminder_rules`, `blocked_senders`, `invites`, `on_call_shifts`, `companies`, `phone_numbers`, `number_access`, `number_health`, `company_ai_settings`, `voicemail_greetings`, `lead_sources` |
 | Contact fields include the source and time of consent. Compliance evidence is retained separately. | `contact_consent_events` |
-| Task relationship and external calendar synchronization state | `task_tags`, `record_references`, `task_links`, `task_calendar_links`, `calendar_outbox`, `calendar_reminder_replans`, `calendar_attention_notices` |
+| Task relationship and external calendar synchronization state | `task_tags`, `record_references`, `task_links`, `task_calendar_links`, `calendar_outbox`, `calendar_reminder_replans`, `calendar_attention_notices`, `calendar_visit_events`, `calendar_visit_syncs` |
 | Carrier provisioning records can contain identity proofs. | `number_port_outs`, `text_enablement_orders`, `messaging_registrations`, `port_requests` |
-| Sessions, credentials, tokens, recovery and security controls | `user_sessions`, `push_subscriptions`, `device_push_tokens`, `calendar_feed_tokens`, `calendar_connections`, `oauth_states`, `member_telephony_credentials`, `mfa_recovery_codes`, `mfa_recovery_attempts`, `public_links`, `webhook_endpoints`, `webhook_subscriptions`, `api_keys` |
+| Sessions, credentials, tokens, recovery and security controls | `user_sessions`, `push_subscriptions`, `device_push_tokens`, `calendar_feed_tokens`, `calendar_connections`, `oauth_states`, `member_telephony_credentials`, `mfa_recovery_codes`, `mfa_recovery_attempts`, `second_factor_notices`, `public_links`, `webhook_endpoints`, `webhook_subscriptions`, `api_keys` |
 | Private feedback sent to Loonext | `cancellation_reasons` |
 | Prospect records, member email routing and delivery diagnostics | `contact_messages`, `widget_verifications`, `marketing_contacts`, `email_events`, `email_suppressions`, `email_ledger` |
 | Short-lived access, carrier and outgoing delivery logs | `public_link_access`, `webhook_events`, `webhook_deliveries`, `webhook_disable_emails`, `state_transition_outbox` |
