@@ -157,7 +157,7 @@ final class WrapUpDictationTests: XCTestCase {
         let files = [
             "Features/Thread/WrapUpDictation.swift",
             "Features/Compose/Composer.swift",
-            "Features/Settings/AiSection.swift",
+            "Core/I18n/ShellStrings.swift",
         ]
         let root = try sourceRoot()
         for relative in files {

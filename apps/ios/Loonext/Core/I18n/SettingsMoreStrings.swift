@@ -588,47 +588,29 @@ private let settingsMoreOwnershipEn: [String: String] = [
     "settingsMore.backupCleared": "Backup owner cleared.",
     "settingsMore.backupOwner": "Backup owner",
     "settingsMore.backupOwnerExplain":
-        "If you ever can't get in — you lose your email, or worse — this is "
-        + "the one person who can ask to take over. They wait a week, you can "
-        + "stop it with one click, and everyone gets told. Nothing changes "
-        + "today.",
+        "If you lose access, only this person can ask to take over. You get a week to "
+        + "stop it.",
     "settingsMore.backupSet": "{name} is your backup owner.",
     "settingsMore.chooseTeammate": "Choose a teammate",
     "settingsMore.claimAsked": "Asked. The owner has 7 days to stop it.",
     "settingsMore.claimBody":
-        "The owner will be emailed straight away and can stop this with one "
-        + "click for the next 7 days. Everyone on the team is told too. If "
-        + "nobody stops it, you can complete the takeover after 7 days. Only do "
-        + "this if the owner genuinely cannot act.",
+        "We email the owner now, and they have 7 days to stop it. If they don't, you can "
+        + "take over. Your whole team is told.",
     "settingsMore.claimExplain":
-        "If the owner can't act, you can ask to take over. They get a week to "
-        + "stop it, and everyone on the team is told straight away.",
+        "You are the backup owner. If the owner can't act, you can ask to take over.",
     "settingsMore.claimTitle": "Ask to take over this workspace?",
     "settingsMore.completeTakeover": "Complete the takeover",
-    "settingsMore.handItOver": "Hand it over",
     "settingsMore.handOverBody":
-        "Nothing changes until they accept. When they do, they control "
-        + "billing, the spending cap, and your numbers — and you stay on the team "
-        + "as an admin. You can cancel any time before they accept, and everyone "
-        + "will be told either way.",
-    "settingsMore.handOverNote": "They have to accept. You stay on the team as an admin.",
-    "settingsMore.handOverTitle": "Hand the workspace over",
-    "settingsMore.handToTitle": "Hand this workspace to {name}?",
+        "They have 7 days to accept. Then they control billing and your numbers, and you "
+        + "become an admin. You can cancel until they accept.",
+    "settingsMore.handOverTitle": "Hand over this workspace",
+    "settingsMore.newOwner": "New owner",
     "settingsMore.handoverStopped": "Stopped. Nothing changed hands.",
-    "settingsMore.inviteBackupFirst": "Invite someone first — a backup has to be on the team.",
     "settingsMore.nobody": "Nobody",
-    "settingsMore.nobodyNamed": "Nobody named",
     "settingsMore.nowOwn": "You now own this workspace.",
-    "settingsMore.offerIt": "Offer it",
+    "settingsMore.offerIt": "Send the offer",
     "settingsMore.offeredTo": "Offered to {name}. They have 7 days to accept.",
-    "settingsMore.owner": "Owner",
-    "settingsMore.ownershipDesc":
-        "The owner controls billing, the spending cap, and your numbers. Only "
-        + "they can hand that on.",
     "settingsMore.ownershipTitle": "Ownership",
-    "settingsMore.them": "them",
-    "settingsMore.you": "You",
-    "settingsMore.youAreBackup": "You are the backup owner",
 ]
 
 private let settingsMoreOwnershipFr: [String: String] = [
@@ -639,54 +621,32 @@ private let settingsMoreOwnershipFr: [String: String] = [
     "settingsMore.backupCleared": "Propriétaire suppléant retiré.",
     "settingsMore.backupOwner": "Propriétaire suppléant",
     "settingsMore.backupOwnerExplain":
-        "Si un jour vous ne pouvez plus entrer — vous perdez votre courriel, "
-        + "ou pire — voici la seule personne qui peut demander à reprendre "
-        + "l'espace de travail. Elle attend une semaine, vous pouvez l'arrêter "
-        + "d'un seul clic, et tout le monde en est informé. Rien ne change "
-        + "aujourd'hui.",
+        "Si vous perdez l'accès, seule cette personne peut demander à reprendre l'espace "
+        + "de travail. Vous avez une semaine pour l'arrêter.",
     "settingsMore.backupSet": "{name} est votre propriétaire suppléant.",
     "settingsMore.chooseTeammate": "Choisir un coéquipier",
     "settingsMore.claimAsked": "Demande envoyée. Le propriétaire a 7 jours pour l'arrêter.",
     "settingsMore.claimBody":
-        "Le propriétaire recevra un courriel sur-le-champ et pourra arrêter "
-        + "cette demande d'un seul clic pendant les 7 prochains jours. Toute "
-        + "l'équipe en est informée aussi. Si personne ne l'arrête, vous "
-        + "pourrez conclure la reprise après 7 jours. Ne faites cela que si le "
-        + "propriétaire est vraiment incapable d'agir.",
+        "Nous écrivons au propriétaire maintenant, et il a 7 jours pour l'arrêter. S'il "
+        + "ne le fait pas, vous pourrez reprendre l'espace de travail. Toute votre équipe "
+        + "est prévenue.",
     "settingsMore.claimExplain":
-        "Si le propriétaire ne peut pas agir, vous pouvez demander à "
-        + "reprendre l'espace de travail. Il a une semaine pour l'arrêter, et "
-        + "toute l'équipe en est informée sur-le-champ.",
+        "Vous êtes le propriétaire de relève. Si le propriétaire ne peut pas agir, vous "
+        + "pouvez demander à reprendre l'espace de travail.",
     "settingsMore.claimTitle": "Demander à reprendre cet espace de travail ?",
     "settingsMore.completeTakeover": "Conclure la reprise",
-    "settingsMore.handItOver": "Céder",
     "settingsMore.handOverBody":
-        "Rien ne change tant que la personne n'a pas accepté. Une fois acceptée, "
-        + "elle contrôle la facturation, le plafond de dépenses et vos numéros — "
-        + "et vous restez dans l'équipe comme admin. Vous pouvez annuler à tout "
-        + "moment avant son acceptation, et tout le monde sera informé dans les "
-        + "deux cas.",
-    "settingsMore.handOverNote":
-        "La personne doit accepter. Vous restez dans l'équipe comme admin.",
-    "settingsMore.handOverTitle": "Céder l'espace de travail",
-    "settingsMore.handToTitle": "Céder cet espace de travail à {name} ?",
+        "La personne a 7 jours pour accepter. Elle contrôlera alors la facturation et "
+        + "vos numéros, et vous deviendrez administrateur. Vous pouvez annuler tant "
+        + "qu'elle n'a pas accepté.",
+    "settingsMore.handOverTitle": "Céder cet espace de travail",
+    "settingsMore.newOwner": "Nouveau propriétaire",
     "settingsMore.handoverStopped": "Arrêté. Rien n'a changé de mains.",
-    "settingsMore.inviteBackupFirst":
-        "Invitez d'abord quelqu'un — un suppléant doit faire partie de "
-        + "l'équipe.",
     "settingsMore.nobody": "Personne",
-    "settingsMore.nobodyNamed": "Personne de désigné",
     "settingsMore.nowOwn": "Vous êtes maintenant propriétaire de cet espace de travail.",
-    "settingsMore.offerIt": "Proposer",
+    "settingsMore.offerIt": "Envoyer l'offre",
     "settingsMore.offeredTo": "Proposé à {name}. La personne a 7 jours pour accepter.",
-    "settingsMore.owner": "Propriétaire",
-    "settingsMore.ownershipDesc":
-        "Le propriétaire contrôle la facturation, le plafond de dépenses et "
-        + "vos numéros. Lui seul peut céder ce rôle.",
     "settingsMore.ownershipTitle": "Propriété",
-    "settingsMore.them": "cette personne",
-    "settingsMore.you": "Vous",
-    "settingsMore.youAreBackup": "Vous êtes le propriétaire suppléant",
 ]
 
 // --------------------------------------------------------------------------
@@ -1012,10 +972,9 @@ private let settingsMoreIosOnlyFr: [String: String] = [
 // normal space before the high punctuation. They are the iOS-only shapes — a
 // navigation title where Android has a dialog, the export card's own status
 // vocabulary (pinned in English by `UsageExportCardTests`, so the English
-// could not move), the invite note's character countdown, and the two mailto
-// subjects, whose French is web's own `rejectionMailSubject*`.
+// could not move) and the invite note's character countdown.
 //
-// ## Four keys deliberately DISAGREE with Android's value
+// ## Two keys deliberately DISAGREE with Android's value
 //
 // Each is a platform fact rather than a rewording, and the shared key is the
 // point — a value comparison should show these two and nothing else:
@@ -1026,8 +985,6 @@ private let settingsMoreIosOnlyFr: [String: String] = [
 //     THIS app.
 //   - `settingsMore.tfaFactorName` is "Loonext on iPhone". It is read inside
 //     somebody's authenticator app, beside the entry from their other devices.
-//   - `settings.supportBodyApp` / `…AppNoVersion` say `ios`. That line is a
-//     diagnostic we read off a support email.
 //
 // ## Why `settings.*` keys live in this file
 //
@@ -1056,8 +1013,6 @@ private let settingsMoreIosDocsFr: [String: String] = [
 private let settingsMoreIosRejectionEn: [String: String] = [
     "settingsMore.carrierSaid": "The carrier said: {reason}",
     "settingsMore.getHelp": "Get help from us",
-    "settingsMore.rejectionMailSubjectPort": "My number transfer keeps getting rejected",
-    "settingsMore.rejectionMailSubjectRegistration": "My registration keeps getting rejected",
     "settingsMore.rejectionUnknownFix":
         "Check the details below against your official registration "
         + "paperwork, and reply to us if nothing looks wrong.",
@@ -1072,8 +1027,6 @@ private let settingsMoreIosRejectionEn: [String: String] = [
 private let settingsMoreIosRejectionFr: [String: String] = [
     "settingsMore.carrierSaid": "Le fournisseur a dit : {reason}",
     "settingsMore.getHelp": "Obtenir de l'aide",
-    "settingsMore.rejectionMailSubjectPort": "Mon transfert de numéro est refusé chaque fois",
-    "settingsMore.rejectionMailSubjectRegistration": "Mon inscription est refusée chaque fois",
     "settingsMore.rejectionUnknownFix":
         "Comparez les renseignements ci-dessous avec vos documents "
         + "officiels d'entreprise, et répondez-nous si tout semble correct.",
@@ -1132,10 +1085,10 @@ private let settingsMoreIosRemindersFr: [String: String] = [
 
 private let settingsMoreIosHelpEn: [String: String] = [
     "settings.helpFaqNotGotA":
-        "Check whether they ever texted STOP: a carrier opt-out blocks us "
-        + "and only the customer can lift it, by texting START. If that is "
-        + "not it, email us the customer's number and roughly when you sent "
-        + "it, and we can trace the message with the carrier.",
+        "Check whether they ever texted STOP: a carrier opt-out blocks us and only "
+        + "the customer can lift it, by texting START. If that is not it, send us the "
+        + "customer's number and roughly when you sent it, and we can trace the "
+        + "message with the carrier.",
     "settings.helpFaqNotGotQ": "A customer says they never got my text. What now?",
     "settings.helpFaqPendingA":
         "We have submitted your business to the carriers and they have not "
@@ -1160,46 +1113,29 @@ private let settingsMoreIosHelpEn: [String: String] = [
         + "days, and there is nothing to do while it runs. Calls to US "
         + "numbers work the whole time, and Canadian texts are unaffected.",
     "settings.helpFaqUsSendQ": "Why won't my text to a US number send?",
-    "settings.helpFixPromise":
-        "If you tell us something's broken, we write back when it's fixed, "
-        + "not just when we've read it.",
-    "settings.helpReplyPromise":
-        "We reply {time}. We're a small team, so this is email rather than "
-        + "a chat window, and we read everything that comes in. If your texts "
-        + "have stopped arriving, say so in the subject line and we'll start "
-        + "there.",
-    "settings.helpResponseTime": "within two business days, usually sooner",
-    "settings.supportBodyApp": "App: ios {version}",
-    "settings.supportBodyAppNoVersion": "App: ios",
-    "settings.supportBodyErrors": "Recent errors on this device (newest first):",
-    "settings.supportBodyLeadIn":
-        "The details below help us look this up. Please leave them in.",
-    "settings.supportBodyPlan": "Plan: {plan}",
-    "settings.supportBodyScreen": "Screen: {situation}",
-    "settings.supportBodyUnnamed": "(unnamed)",
-    "settings.supportBodyWorkspace": "Workspace: {name} ({id})",
-    "settings.supportSituationNumberAccess": "I do not have texting access to this number",
-    "settings.supportSituationOptOutHint": "an opt-out was detected in the conversation",
-    "settings.supportSituationOptedOut": "this customer is opted out",
-    "settings.supportSituationReadOnly": "I have view-only access",
-    "settings.supportSituationRegistrationPending": "US registration is pending approval",
-    "settings.supportSituationRegistrationSuspended":
-        "the carrier suspended our US registration",
-    "settings.supportSituationSubscription": "the subscription is not active",
-    "settings.supportSituationUsTextingOff": "US texting is off for this workspace",
-    "settings.supportSituationUsageCap": "sending is paused at the spending cap",
-    "settings.supportSubjectDefault": "Help with my Loonext workspace",
-    "settings.supportSubjectIdea": "Idea for Loonext",
-    "settings.supportSubjectProblem": "Problem: {situation}",
+    "settings.helpFaqTitle": "Common questions",
+    "settings.helpMessageTitle": "Send us a message",
+    "settings.helpMessageHint":
+        "A problem, a question or an idea. If it's about one text or call, add the "
+        + "customer's number.",
+    "settings.helpReportHint":
+        "Add anything that helps us, such as the customer's number. You can also "
+        + "send it as it is.",
+    "settings.helpSend": "Send message",
+    "settings.helpSending": "Sending…",
+    "settings.helpSent": "Message sent. We'll reply to {email}.",
+    "settings.helpReplyPromise": "We reply by email.",
+    "settings.helpFixPromise": "If something's broken, we write again when it's fixed.",
+    "settings.helpAttached": "Your app version and any recent errors are sent with your message.",
+    "settings.helpEmailPhoto": "To send a photo, write to",
 ]
 
 private let settingsMoreIosHelpFr: [String: String] = [
     "settings.helpFaqNotGotA":
-        "Vérifiez s'il a déjà envoyé STOP : un désabonnement chez le "
-        + "fournisseur nous bloque et seul le client peut le lever, en "
-        + "textant START. Si ce n'est pas cela, écrivez-nous le numéro du "
-        + "client et le moment approximatif de l'envoi, et nous pourrons "
-        + "retracer le message avec le fournisseur.",
+        "Vérifiez s'il a déjà envoyé STOP : un désabonnement chez le fournisseur "
+        + "nous bloque et seul le client peut le lever, en textant START. Si ce n'est "
+        + "pas cela, envoyez-nous le numéro du client et le moment approximatif de "
+        + "l'envoi, et nous pourrons retracer le message avec le fournisseur.",
     "settings.helpFaqNotGotQ": "Un client dit qu'il n'a jamais reçu mon texto. Que faire ?",
     "settings.helpFaqPendingA":
         "Nous avons soumis votre entreprise aux fournisseurs et ils n'ont "
@@ -1230,48 +1166,30 @@ private let settingsMoreIosHelpFr: [String: String] = [
         + "américains fonctionnent tout du long, et les textos canadiens ne "
         + "sont pas touchés.",
     "settings.helpFaqUsSendQ": "Pourquoi mon texto vers un numéro américain ne part-il pas ?",
+    "settings.helpFaqTitle": "Questions fréquentes",
+    "settings.helpMessageTitle": "Envoyez-nous un message",
+    "settings.helpMessageHint":
+        "Un problème, une question ou une idée. S'il s'agit d'un seul texto ou "
+        + "appel, ajoutez le numéro du client.",
+    "settings.helpReportHint":
+        "Ajoutez tout ce qui peut nous aider, comme le numéro du client. Vous "
+        + "pouvez aussi l'envoyer tel quel.",
+    "settings.helpSend": "Envoyer le message",
+    "settings.helpSending": "Envoi…",
+    "settings.helpSent": "Message envoyé. Nous répondrons à {email}.",
+    "settings.helpReplyPromise": "Nous répondons par courriel.",
     "settings.helpFixPromise":
-        "Si vous nous signalez un problème, nous vous réécrivons quand il "
-        + "est corrigé, pas seulement quand nous l'avons lu.",
-    "settings.helpReplyPromise":
-        "Nous répondons {time}. Nous sommes une petite équipe, alors c'est "
-        + "le courriel plutôt qu'une fenêtre de clavardage, et nous lisons "
-        + "tout ce qui arrive. Si vos textos ont cessé d'arriver, dites-le "
-        + "dans l'objet et nous commencerons par là.",
-    "settings.helpResponseTime": "dans les deux jours ouvrables, généralement plus tôt",
-    "settings.supportBodyApp": "Application : ios {version}",
-    "settings.supportBodyAppNoVersion": "Application : ios",
-    "settings.supportBodyErrors":
-        "Erreurs récentes sur cet appareil (les plus récentes d'abord) :",
-    "settings.supportBodyLeadIn":
-        "Les renseignements ci-dessous nous aident à retrouver votre "
-        + "dossier. Laissez-les dans le message.",
-    "settings.supportBodyPlan": "Forfait : {plan}",
-    "settings.supportBodyScreen": "Écran : {situation}",
-    "settings.supportBodyUnnamed": "(sans nom)",
-    "settings.supportBodyWorkspace": "Espace de travail : {name} ({id})",
-    "settings.supportSituationNumberAccess": "je n'ai pas accès aux textos de ce numéro",
-    "settings.supportSituationOptOutHint":
-        "un désabonnement a été détecté dans la conversation",
-    "settings.supportSituationOptedOut": "ce client s'est désabonné",
-    "settings.supportSituationReadOnly": "j'ai un accès en lecture seule",
-    "settings.supportSituationRegistrationPending":
-        "l'inscription américaine est en attente d'approbation",
-    "settings.supportSituationRegistrationSuspended":
-        "le fournisseur a suspendu notre inscription américaine",
-    "settings.supportSituationSubscription": "l'abonnement n'est pas actif",
-    "settings.supportSituationUsTextingOff":
-        "les textos américains sont désactivés pour cet espace de travail",
-    "settings.supportSituationUsageCap": "l'envoi est suspendu au plafond de dépenses",
-    "settings.supportSubjectDefault": "Aide avec mon espace de travail Loonext",
-    "settings.supportSubjectIdea": "Idée pour Loonext",
-    "settings.supportSubjectProblem": "Problème : {situation}",
+        "Si quelque chose ne fonctionne pas, nous vous réécrivons quand c'est "
+        + "corrigé.",
+    "settings.helpAttached":
+        "La version de votre application et les erreurs récentes sont envoyées avec "
+        + "votre message.",
+    "settings.helpEmailPhoto": "Pour envoyer une photo, écrivez à",
 ]
 
 private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.sectionAi": "Lou",
-    "settingsMore.sectionAiBlurb":
-        "Loonext's assistant: drafts replies and fills in task details",
+    "settingsMore.sectionAiBlurb": "What Lou drafts and fills in for you",
     "settingsMore.sectionBilling": "Billing",
     "settingsMore.sectionBillingBlurb": "Plan, payment, and invoices",
     "settingsMore.sectionCalling": "Calling",
@@ -1356,9 +1274,7 @@ private let settingsMoreIosHomeEn: [String: String] = [
 
 private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.sectionAi": "Lou",
-    "settingsMore.sectionAiBlurb":
-        "L'assistant de Loonext : rédige des réponses et remplit les "
-        + "détails des tâches",
+    "settingsMore.sectionAiBlurb": "Ce que Lou rédige et remplit pour vous",
     "settingsMore.sectionBilling": "Facturation",
     "settingsMore.sectionBillingBlurb": "Forfait, paiement et factures",
     "settingsMore.sectionCalling": "Appels",
@@ -1659,50 +1575,44 @@ private let settingsMoreIosTeamEn: [String: String] = [
     "settingsMore.removeBody": "They lose access now. Their messages stay.",
     "settingsMore.removeTitle": "Remove {name}?",
     "settingsMore.removedAgo": "Removed {ago}",
-    "settingsMore.removedHeading": "Removed",
+    "settingsMore.removedHeading": "Removed teammates",
     "settingsMore.takesOver": "Who takes over {work}?",
     "settingsMore.taskMany": "{count} tasks",
     "settingsMore.taskOne": "1 task",
     "settingsMore.done": "Done",
     "settingsMore.email": "Email",
+    "settingsMore.inviteAddNote": "Add a note",
     "settingsMore.enterTeammateEmail": "Enter the teammate's email address.",
     "settingsMore.giveUpAccessTitle": "Give up your own access?",
     "settingsMore.invite": "Invite",
     "settingsMore.inviteEmailFailed":
-        "We couldn't email that invite. Use Copy link below and share it "
+        "We couldn't email {email}. The invite link is copied, so you can send it "
         + "yourself.",
-    "settingsMore.inviteExpired": "Expired, doesn't hold a seat",
-    "settingsMore.inviteExpires": "Expires {date}",
+    "settingsMore.inviteExpired": "Expired",
     "settingsMore.inviteLinkCopied": "Invite link copied.",
-    "settingsMore.inviteNoteLabel": "What to tell them (optional)",
-    "settingsMore.inviteNoteOneShot":
-        "They see this once, when they join. You cannot change it after the "
-        + "invite goes out.",
-    "settingsMore.invitePending": "{role} · {when}",
-    "settingsMore.inviteRevoked": "Invite revoked.",
+    "settingsMore.inviteNoteLabel": "Note",
+    "settingsMore.inviteNoteOneShot": "They see it once, when they join.",
+    "settingsMore.inviteRevoked": "Invite cancelled.",
     "settingsMore.resendInvite": "Resend",
     "settingsMore.inviteResent": "Invite resent.",
     "settingsMore.inviteSentTo": "Invite sent to {email}.",
     "settingsMore.inviteTeammate": "Invite a teammate",
-    "settingsMore.invites": "Invites",
     "settingsMore.inviting": "Inviting…",
-    "settingsMore.joinedAgo": "Joined {ago}",
     "settingsMore.makeMeRole": "Make me {role}",
     "settingsMore.memberAccessFailed": "Couldn't load their access. Try again.",
     "settingsMore.memberNumbersDesc":
         "What they can do on each number, and the rule that decided it.",
     "settingsMore.memberNumbersTitle": "Numbers {name} can reach",
     "settingsMore.members": "Members",
-    "settingsMore.membersDesc": "Who can see and answer your customers' texts.",
     "settingsMore.nameYou": "{name} (you)",
     "settingsMore.noNumbersInWorkspace": "This workspace has no numbers yet.",
-    "settingsMore.numbersLink": "Numbers",
+    "settingsMore.numbersLink": "Numbers they can use",
+    "settingsMore.removeFromTeam": "Remove from team",
     "settingsMore.oneCharacterLeft": "1 character left",
     "settingsMore.onlyAdminsInvite":
         "Only owners and admins can invite or remove teammates.",
-    "settingsMore.pendingInvites": "Pending invites",
-    "settingsMore.revoke": "Revoke",
-    "settingsMore.revoking": "Revoking…",
+    "settingsMore.pendingInvites": "Not joined yet",
+    "settingsMore.revoke": "Cancel invite",
     "settingsMore.roleAdmin": "Admin",
     "settingsMore.roleAdminBlurb":
         "Everything except transferring ownership and closing the workspace",
@@ -1714,11 +1624,9 @@ private let settingsMoreIosTeamEn: [String: String] = [
     "settingsMore.roleOwner": "Owner",
     "settingsMore.roleReadOnly": "View only",
     "settingsMore.roleReadOnlyBlurb": "Can see conversations, cannot reply or change anything",
-    "settingsMore.seatsFull":
-        "All seats are taken. Remove a teammate or revoke a pending "
-        + "invite first.",
-    "settingsMore.seatsUsed": "{used} of {limit} seats",
-    "settingsMore.seatsUsedWithUpgrade": "{used} of {limit} seats. Upgrade for more",
+    "settingsMore.seatsFull": "All {limit} seats are in use.",
+    "settingsMore.seatsFullTopPlan":
+        "All {limit} seats are in use. Remove a teammate or cancel an invite first.",
 ]
 
 private let settingsMoreIosTeamFr: [String: String] = [
@@ -1730,34 +1638,29 @@ private let settingsMoreIosTeamFr: [String: String] = [
     "settingsMore.removeBody": "Cette personne perd l'accès. Ses messages restent.",
     "settingsMore.removeTitle": "Retirer {name} ?",
     "settingsMore.removedAgo": "Retiré {ago}",
-    "settingsMore.removedHeading": "Retirés",
+    "settingsMore.removedHeading": "Anciens coéquipiers",
     "settingsMore.takesOver": "Qui prend le relais pour {work} ?",
     "settingsMore.taskMany": "{count} tâches",
     "settingsMore.taskOne": "1 tâche",
     "settingsMore.done": "Terminé",
     "settingsMore.email": "Courriel",
+    "settingsMore.inviteAddNote": "Ajouter une note",
     "settingsMore.enterTeammateEmail": "Entrez l'adresse courriel du coéquipier.",
     "settingsMore.giveUpAccessTitle": "Renoncer à votre propre accès ?",
     "settingsMore.invite": "Inviter",
     "settingsMore.inviteEmailFailed":
-        "Nous n'avons pas pu envoyer cette invitation par courriel. "
-        + "Utilisez Copier le lien ci-dessous et partagez-le vous-même.",
-    "settingsMore.inviteExpired": "Expirée, n'occupe pas de place",
-    "settingsMore.inviteExpires": "Expire le {date}",
+        "Nous n'avons pas pu écrire à {email}. Le lien d'invitation est copié, vous "
+        + "pouvez l'envoyer vous-même.",
+    "settingsMore.inviteExpired": "Expirée",
     "settingsMore.inviteLinkCopied": "Lien d'invitation copié.",
-    "settingsMore.inviteNoteLabel": "Ce qu'il faut lui dire (facultatif)",
-    "settingsMore.inviteNoteOneShot":
-        "La personne le voit une seule fois, à son arrivée. Vous ne pouvez "
-        + "plus le changer une fois l'invitation partie.",
-    "settingsMore.invitePending": "{role} · {when}",
-    "settingsMore.inviteRevoked": "Invitation révoquée.",
+    "settingsMore.inviteNoteLabel": "Note",
+    "settingsMore.inviteNoteOneShot": "Affichée une seule fois, à son arrivée.",
+    "settingsMore.inviteRevoked": "Invitation annulée.",
     "settingsMore.resendInvite": "Renvoyer",
     "settingsMore.inviteResent": "Invitation renvoyée.",
     "settingsMore.inviteSentTo": "Invitation envoyée à {email}.",
     "settingsMore.inviteTeammate": "Inviter un coéquipier",
-    "settingsMore.invites": "Invitations",
     "settingsMore.inviting": "Invitation…",
-    "settingsMore.joinedAgo": "Arrivé {ago}",
     "settingsMore.makeMeRole": "Faites de moi un {role}",
     "settingsMore.memberAccessFailed": "Impossible de charger son accès. Réessayez.",
     "settingsMore.memberNumbersDesc":
@@ -1765,17 +1668,16 @@ private let settingsMoreIosTeamFr: [String: String] = [
         + "qui l'a décidé.",
     "settingsMore.memberNumbersTitle": "Numéros que {name} peut joindre",
     "settingsMore.members": "Membres",
-    "settingsMore.membersDesc": "Qui peut voir et répondre aux textos de vos clients.",
     "settingsMore.nameYou": "{name} (vous)",
     "settingsMore.noNumbersInWorkspace": "Cet espace de travail n'a encore aucun numéro.",
-    "settingsMore.numbersLink": "Numéros",
+    "settingsMore.numbersLink": "Numéros accessibles",
+    "settingsMore.removeFromTeam": "Retirer de l'équipe",
     "settingsMore.oneCharacterLeft": "Il reste 1 caractère",
     "settingsMore.onlyAdminsInvite":
         "Seuls les propriétaires et les administrateurs peuvent inviter ou "
         + "retirer des collègues.",
-    "settingsMore.pendingInvites": "Invitations en attente",
-    "settingsMore.revoke": "Révoquer",
-    "settingsMore.revoking": "Révocation…",
+    "settingsMore.pendingInvites": "Pas encore arrivés",
+    "settingsMore.revoke": "Annuler l'invitation",
     "settingsMore.roleAdmin": "Admin",
     "settingsMore.roleAdminBlurb":
         "Tout, sauf céder la propriété et fermer l'espace de travail",
@@ -1791,12 +1693,10 @@ private let settingsMoreIosTeamFr: [String: String] = [
     "settingsMore.roleReadOnly": "Consultation seulement",
     "settingsMore.roleReadOnlyBlurb":
         "Peut voir les conversations, sans répondre ni rien changer",
-    "settingsMore.seatsFull":
-        "Toutes les places sont prises. Retirez un collègue ou "
-        + "révoquez une invitation en attente d'abord.",
-    "settingsMore.seatsUsed": "{used} sur {limit} places",
-    "settingsMore.seatsUsedWithUpgrade":
-        "{used} sur {limit} places. Passez au forfait supérieur pour en ajouter.",
+    "settingsMore.seatsFull": "Les {limit} places sont toutes occupées.",
+    "settingsMore.seatsFullTopPlan":
+        "Les {limit} places sont toutes occupées. Retirez d'abord un coéquipier ou "
+        + "annulez une invitation.",
 ]
 
 private let settingsMoreIosTagsEn: [String: String] = [

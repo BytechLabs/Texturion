@@ -1,7 +1,7 @@
 import XCTest
 @testable import Loonext
 
-/// #236 — the three pieces of the signed-in-devices screen that are logic
+/// #236 — the pieces of the signed-in-devices screen that are logic
 /// rather than layout. Ported 1:1 from the Android twin's DevicesLogicTest so
 /// the two clients promise the same words and the same order; this file is
 /// where a silent hand-port divergence would be caught, since neither app can
@@ -34,10 +34,57 @@ final class DevicesLogicTests: XCTestCase {
         XCTAssertEqual(deviceClientLabel("something-new"), "Unrecognised device")
     }
 
-    func testCountsDevicesInASentenceAPersonWouldSay() {
-        XCTAssertEqual(deviceCountLabel(1), "1 device")
-        XCTAssertEqual(deviceCountLabel(3), "3 devices")
-        XCTAssertEqual(deviceCountLabel(0), "0 devices")
+    private func teammate(
+        _ id: String, _ name: String, role: String = MemberRole.member, removedAt: String? = nil
+    ) throws -> Member {
+        let removed = removedAt.map { "\"\($0)\"" } ?? "null"
+        let json = """
+        {"id":"m-\(id)","user_id":"u-\(id)","role":"\(role)","display_name":"\(name)",
+        "deactivated_at":\(removed),"created_at":"2026-01-01T00:00:00Z"}
+        """
+        return try JSONDecoder().decode(Member.self, from: Data(json.utf8))
+    }
+
+    private func signedIn(_ memberId: String, _ lastActive: String) throws -> WorkspaceSession {
+        let json = """
+        {"id":"\(memberId)-\(lastActive)","member_id":"\(memberId)",
+        "signed_in_at":"2026-07-01T10:00:00Z","last_active_at":"\(lastActive)"}
+        """
+        return try JSONDecoder().decode(WorkspaceSession.self, from: Data(json.utf8))
+    }
+
+    func testOffersTheSignOutsTheServerWillTake() throws {
+        let members = [
+            try teammate("owner", "Sam", role: MemberRole.owner),
+            try teammate("admin", "Avery", role: MemberRole.admin),
+            try teammate("tech", "Riley"),
+            try teammate("gone", "Alex", removedAt: "2026-06-01T00:00:00Z"),
+        ]
+        XCTAssertEqual(teammatesToSignOut(members, viewerId: "u-owner").map(\.id), ["m-admin", "m-tech"])
+        XCTAssertEqual(teammatesToSignOut(members, viewerId: "u-admin").map(\.id), ["m-tech"])
+    }
+
+    func testGivesEachTeammateOneRowLatestFirst() throws {
+        let rows = devicesByTeammate(
+            [
+                try signedIn("m-tech", "2026-07-20T12:00:00Z"),
+                try signedIn("m-tech", "2026-07-21T12:00:00Z"),
+                try signedIn("m-admin", "2026-07-26T12:00:00Z"),
+                try signedIn("m-somebody-else", "2026-07-28T12:00:00Z"),
+            ],
+            teammates: [
+                try teammate("tech", "Riley"), try teammate("admin", ""), try teammate("away", "Jo"),
+            ],
+            fallbackName: "A teammate"
+        )
+        XCTAssertEqual(rows, [
+            TeammateDevices(
+                memberId: "m-admin", name: "A teammate", count: 1, lastActiveAt: "2026-07-26T12:00:00Z"
+            ),
+            TeammateDevices(
+                memberId: "m-tech", name: "Riley", count: 2, lastActiveAt: "2026-07-21T12:00:00Z"
+            ),
+        ])
     }
 
     func testPutsThePhoneInYourHandFirstWhateverItsActivitySays() {

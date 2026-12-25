@@ -227,49 +227,30 @@ object SettingsMoreStrings : AppStrings.Section {
          */
         "settingsMore.ownershipStopThis" to "Stop this",
         "settingsMore.ownershipTitle" to "Ownership",
-        "settingsMore.ownershipDesc" to
-            "The owner controls billing, the spending cap, and your numbers. " +
-            "Only they can hand that on.",
-        "settingsMore.owner" to "Owner",
-        "settingsMore.you" to "You",
         "settingsMore.aTeammate" to "a teammate",
         "settingsMore.aTeammateCapital" to "A teammate",
-        "settingsMore.them" to "them",
         "settingsMore.nobody" to "Nobody",
-        "settingsMore.nobodyNamed" to "Nobody named",
         "settingsMore.backupOwner" to "Backup owner",
         "settingsMore.backupOwnerExplain" to
-            "If you ever can't get in — you lose your email, or worse — this is the " +
-            "one person who can ask to take over. They wait a week, you can stop " +
-            "it with one click, and everyone gets told. Nothing changes today.",
-        "settingsMore.inviteBackupFirst" to
-            "Invite someone first — a backup has to be on the team.",
+            "If you lose access, only this person can ask to take over. You get a week to " +
+            "stop it.",
         "settingsMore.backupCleared" to "Backup owner cleared.",
         "settingsMore.backupSet" to "{name} is your backup owner.",
-        "settingsMore.handOverTitle" to "Hand the workspace over",
-        "settingsMore.handOverNote" to
-            "They have to accept. You stay on the team as an admin.",
+        "settingsMore.handOverTitle" to "Hand over this workspace",
+        "settingsMore.newOwner" to "New owner",
         "settingsMore.chooseTeammate" to "Choose a teammate",
-        "settingsMore.handItOver" to "Hand it over",
-        "settingsMore.handToTitle" to "Hand this workspace to {name}?",
         "settingsMore.handOverBody" to
-            "Nothing changes until they accept. When they do, they control " +
-            "billing, the spending cap, and your numbers — and you stay on the team " +
-            "as an admin. You can cancel any time before they accept, and everyone " +
-            "will be told either way.",
-        "settingsMore.offerIt" to "Offer it",
+            "They have 7 days to accept. Then they control billing and your numbers, and " +
+            "you become an admin. You can cancel until they accept.",
+        "settingsMore.offerIt" to "Send the offer",
         "settingsMore.offeredTo" to "Offered to {name}. They have 7 days to accept.",
-        "settingsMore.youAreBackup" to "You are the backup owner",
         "settingsMore.claimExplain" to
-            "If the owner can't act, you can ask to take over. They get a week to " +
-            "stop it, and everyone on the team is told straight away.",
+            "You are the backup owner. If the owner can't act, you can ask to take over.",
         "settingsMore.askTakeOver" to "Ask to take over",
         "settingsMore.claimTitle" to "Ask to take over this workspace?",
         "settingsMore.claimBody" to
-            "The owner will be emailed straight away and can stop this with one " +
-            "click for the next 7 days. Everyone on the team is told too. If nobody " +
-            "stops it, you can complete the takeover after 7 days. Only do this if " +
-            "the owner genuinely cannot act.",
+            "We email the owner now, and they have 7 days to stop it. If they don't, you " +
+            "can take over. Your whole team is told.",
         "settingsMore.claimAsked" to "Asked. The owner has 7 days to stop it.",
         "settingsMore.nowOwn" to "You now own this workspace.",
         "settingsMore.handoverStopped" to "Stopped. Nothing changed hands.",
@@ -682,8 +663,7 @@ object SettingsMoreStrings : AppStrings.Section {
         // Lou is the assistant's name and Loonext is the product's — neither is
         // translated, on any client.
         "settingsMore.sectionAi" to "Lou",
-        "settingsMore.sectionAiBlurb" to
-            "Loonext's assistant: drafts replies and fills in task details",
+        "settingsMore.sectionAiBlurb" to "What Lou drafts and fills in for you",
         "settingsMore.sectionProfile" to "Profile & account",
         "settingsMore.sectionProfileBlurb" to "Your name, theme, email, and password",
         "settingsMore.sectionDevices" to "Signed-in devices",
@@ -758,9 +738,7 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- The team --------------------------------------------------------
         "settingsMore.members" to "Members",
-        "settingsMore.membersDesc" to "Who can see and answer your customers' texts.",
-        "settingsMore.removedHeading" to "Removed",
-        "settingsMore.invites" to "Invites",
+        "settingsMore.removedHeading" to "Removed teammates",
         "settingsMore.onlyAdminsInvite" to
             "Only owners and admins can invite or remove teammates.",
         "settingsMore.roleOwner" to "Owner",
@@ -782,8 +760,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.keepMyAccess" to "Keep my access",
         "settingsMore.nameYou" to "{name} (you)",
         "settingsMore.removedAgo" to "Removed {ago}",
-        "settingsMore.joinedAgo" to "Joined {ago}",
-        "settingsMore.numbersLink" to "Numbers",
+        "settingsMore.numbersLink" to "Numbers they can use",
+        "settingsMore.removeFromTeam" to "Remove from team",
         "settingsMore.removeTitle" to "Remove {name}?",
         "settingsMore.removeBody" to "They lose access now. Their messages stay.",
         "settingsMore.takesOver" to "Who takes over {work}?",
@@ -793,34 +771,30 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.memberRemoved" to "{name} removed.",
         "settingsMore.inviteTeammate" to "Invite a teammate",
         "settingsMore.email" to "Email",
-        "settingsMore.inviteNoteLabel" to "What to tell them (optional)",
+        "settingsMore.inviteAddNote" to "Add a note",
+        "settingsMore.inviteNoteLabel" to "Note",
         "settingsMore.inviteNotePlaceholder" to
             "You'll be running the Bathurst jobs. Text Dave before quoting anything big.",
-        "settingsMore.inviteNoteOneShot" to
-            "They see this once, when they join. You cannot change it after the " +
-            "invite goes out.",
+        "settingsMore.inviteNoteOneShot" to "They see it once, when they join.",
         "settingsMore.enterTeammateEmail" to "Enter the teammate's email address.",
         "settingsMore.inviteEmailFailed" to
-            "We couldn't email that invite. Use Copy link below and share it yourself.",
+            "We couldn't email {email}. The invite link is copied, so you can send it " +
+            "yourself.",
         "settingsMore.inviteSentTo" to "Invite sent to {email}.",
         "settingsMore.inviting" to "Inviting…",
         "settingsMore.invite" to "Invite",
-        "settingsMore.seatsFull" to
-            "All seats are taken. Remove a teammate or revoke a pending invite first.",
-        "settingsMore.seatsUsed" to "{used} of {limit} seats",
-        "settingsMore.seatsUsedWithUpgrade" to "{used} of {limit} seats. Upgrade for more",
-        "settingsMore.pendingInvites" to "Pending invites",
-        "settingsMore.invitePending" to "{role} · {when}",
-        "settingsMore.inviteExpired" to "Expired, doesn't hold a seat",
-        "settingsMore.inviteExpires" to "Expires {date}",
+        "settingsMore.seatsFull" to "All {limit} seats are in use.",
+        "settingsMore.seatsFullTopPlan" to
+            "All {limit} seats are in use. Remove a teammate or cancel an invite first.",
+        "settingsMore.pendingInvites" to "Not joined yet",
+        "settingsMore.inviteExpired" to "Expired",
         "settingsMore.inviteLinkClipLabel" to "Invite link",
         "settingsMore.inviteLinkCopied" to "Invite link copied.",
         "settingsMore.copyLink" to "Copy link",
-        "settingsMore.inviteRevoked" to "Invite revoked.",
+        "settingsMore.inviteRevoked" to "Invite cancelled.",
         "settingsMore.resendInvite" to "Resend",
         "settingsMore.inviteResent" to "Invite resent.",
-        "settingsMore.revoking" to "Revoking…",
-        "settingsMore.revoke" to "Revoke",
+        "settingsMore.revoke" to "Cancel invite",
         "settingsMore.done" to "Done",
         "settingsMore.memberNumbersTitle" to "Numbers {name} can reach",
         "settingsMore.memberNumbersDesc" to
@@ -1093,8 +1067,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usedOfCap" to "{used} of {cap}",
         "settingsMore.off" to "Off",
         "settingsMore.aiNearLimit" to "Close to this month's limit. It resets on the 1st.",
-        "settingsMore.aiNoOutcomes" to
-            "Nothing recorded yet about whether these got used.",
         "settingsMore.storageReceived" to "Attachments received",
         "settingsMore.storageSent" to "Attachments sent",
         "settingsMore.storageNotes" to "Files on notes",
@@ -1531,54 +1503,34 @@ object SettingsMoreStrings : AppStrings.Section {
             "L'arrêter prend effet immédiatement.",
         "settingsMore.ownershipStopThis" to "Arrêter",
         "settingsMore.ownershipTitle" to "Propriété",
-        "settingsMore.ownershipDesc" to
-            "Le propriétaire contrôle la facturation, le plafond de dépenses et vos " +
-            "numéros. Lui seul peut céder ce rôle.",
-        "settingsMore.owner" to "Propriétaire",
-        "settingsMore.you" to "Vous",
         "settingsMore.aTeammate" to "un coéquipier",
         "settingsMore.aTeammateCapital" to "Un coéquipier",
-        "settingsMore.them" to "cette personne",
         "settingsMore.nobody" to "Personne",
-        "settingsMore.nobodyNamed" to "Personne de désigné",
         "settingsMore.backupOwner" to "Propriétaire suppléant",
         "settingsMore.backupOwnerExplain" to
-            "Si un jour vous ne pouvez plus entrer — vous perdez votre courriel, ou " +
-            "pire — voici la seule personne qui peut demander à reprendre l'espace " +
-            "de travail. Elle attend une semaine, vous pouvez l'arrêter d'un seul " +
-            "clic, et tout le monde en est informé. Rien ne change aujourd'hui.",
-        "settingsMore.inviteBackupFirst" to
-            "Invitez d'abord quelqu'un — un suppléant doit faire partie de l'équipe.",
+            "Si vous perdez l'accès, seule cette personne peut demander à reprendre " +
+            "l'espace de travail. Vous avez une semaine pour l'arrêter.",
         "settingsMore.backupCleared" to "Propriétaire suppléant retiré.",
         "settingsMore.backupSet" to "{name} est votre propriétaire suppléant.",
-        "settingsMore.handOverTitle" to "Céder l'espace de travail",
-        "settingsMore.handOverNote" to
-            "La personne doit accepter. Vous restez dans l'équipe comme admin.",
+        "settingsMore.handOverTitle" to "Céder cet espace de travail",
+        "settingsMore.newOwner" to "Nouveau propriétaire",
         "settingsMore.chooseTeammate" to "Choisir un coéquipier",
-        "settingsMore.handItOver" to "Céder",
-        "settingsMore.handToTitle" to "Céder cet espace de travail à {name} ?",
         "settingsMore.handOverBody" to
-            "Rien ne change tant que la personne n'a pas accepté. Une fois acceptée, " +
-            "elle contrôle la facturation, le plafond de dépenses et vos numéros — " +
-            "et vous restez dans l'équipe comme admin. Vous pouvez annuler à tout " +
-            "moment avant son acceptation, et tout le monde sera informé dans les " +
-            "deux cas.",
-        "settingsMore.offerIt" to "Proposer",
+            "La personne a 7 jours pour accepter. Elle contrôlera alors la facturation et " +
+            "vos numéros, et vous deviendrez administrateur. Vous pouvez annuler tant " +
+            "qu'elle n'a pas accepté.",
+        "settingsMore.offerIt" to "Envoyer l'offre",
         "settingsMore.offeredTo" to
             "Proposé à {name}. La personne a 7 jours pour accepter.",
-        "settingsMore.youAreBackup" to "Vous êtes le propriétaire suppléant",
         "settingsMore.claimExplain" to
-            "Si le propriétaire ne peut pas agir, vous pouvez demander à reprendre " +
-            "l'espace de travail. Il a une semaine pour l'arrêter, et toute " +
-            "l'équipe en est informée sur-le-champ.",
+            "Vous êtes le propriétaire de relève. Si le propriétaire ne peut pas agir, " +
+            "vous pouvez demander à reprendre l'espace de travail.",
         "settingsMore.askTakeOver" to "Demander à reprendre",
         "settingsMore.claimTitle" to "Demander à reprendre cet espace de travail ?",
         "settingsMore.claimBody" to
-            "Le propriétaire recevra un courriel sur-le-champ et pourra arrêter " +
-            "cette demande d'un seul clic pendant les 7 prochains jours. Toute " +
-            "l'équipe en est informée aussi. Si personne ne l'arrête, vous pourrez " +
-            "conclure la reprise après 7 jours. Ne faites cela que si le " +
-            "propriétaire est vraiment incapable d'agir.",
+            "Nous écrivons au propriétaire maintenant, et il a 7 jours pour l'arrêter. " +
+            "S'il ne le fait pas, vous pourrez reprendre l'espace de travail. Toute votre " +
+            "équipe est prévenue.",
         "settingsMore.claimAsked" to
             "Demande envoyée. Le propriétaire a 7 jours pour l'arrêter.",
         "settingsMore.nowOwn" to "Vous êtes maintenant propriétaire de cet espace de travail.",
@@ -2008,8 +1960,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionNotificationsBlurb" to
             "Courriel et notifications poussées pour les nouvelles conversations",
         "settingsMore.sectionAi" to "Lou",
-        "settingsMore.sectionAiBlurb" to
-            "L'assistant de Loonext : rédige des réponses et remplit les détails des tâches",
+        "settingsMore.sectionAiBlurb" to "Ce que Lou rédige et remplit pour vous",
         "settingsMore.sectionProfile" to "Profil et compte",
         "settingsMore.sectionProfileBlurb" to
             "Votre nom, le thème, le courriel et le mot de passe",
@@ -2090,10 +2041,7 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- The team --------------------------------------------------------
         "settingsMore.members" to "Membres",
-        "settingsMore.membersDesc" to
-            "Qui peut voir et répondre aux textos de vos clients.",
-        "settingsMore.removedHeading" to "Retirés",
-        "settingsMore.invites" to "Invitations",
+        "settingsMore.removedHeading" to "Anciens coéquipiers",
         "settingsMore.onlyAdminsInvite" to
             "Seuls les propriétaires et les administrateurs peuvent inviter ou retirer " +
             "des collègues.",
@@ -2116,8 +2064,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.keepMyAccess" to "Garder mon accès",
         "settingsMore.nameYou" to "{name} (vous)",
         "settingsMore.removedAgo" to "Retiré {ago}",
-        "settingsMore.joinedAgo" to "Arrivé {ago}",
-        "settingsMore.numbersLink" to "Numéros",
+        "settingsMore.numbersLink" to "Numéros accessibles",
+        "settingsMore.removeFromTeam" to "Retirer de l'équipe",
         "settingsMore.removeTitle" to "Retirer {name} ?",
         "settingsMore.removeBody" to "Cette personne perd l'accès. Ses messages restent.",
         "settingsMore.takesOver" to "Qui prend le relais pour {work} ?",
@@ -2127,39 +2075,33 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.memberRemoved" to "{name} ne fait plus partie de l'équipe.",
         "settingsMore.inviteTeammate" to "Inviter un coéquipier",
         "settingsMore.email" to "Courriel",
-        "settingsMore.inviteNoteLabel" to "Ce qu'il faut lui dire (facultatif)",
+        "settingsMore.inviteAddNote" to "Ajouter une note",
+        "settingsMore.inviteNoteLabel" to "Note",
         "settingsMore.inviteNotePlaceholder" to
             "Tu t'occuperas des chantiers de Bathurst. Écris à Dave avant de " +
             "donner un gros prix.",
-        "settingsMore.inviteNoteOneShot" to
-            "La personne le voit une seule fois, à son arrivée. Vous ne pouvez " +
-            "plus le changer une fois l'invitation partie.",
+        "settingsMore.inviteNoteOneShot" to "Affichée une seule fois, à son arrivée.",
         "settingsMore.enterTeammateEmail" to
             "Entrez l'adresse courriel du coéquipier.",
         "settingsMore.inviteEmailFailed" to
-            "Nous n'avons pas pu envoyer cette invitation par courriel. Utilisez " +
-            "Copier le lien ci-dessous et partagez-le vous-même.",
+            "Nous n'avons pas pu écrire à {email}. Le lien d'invitation est copié, vous " +
+            "pouvez l'envoyer vous-même.",
         "settingsMore.inviteSentTo" to "Invitation envoyée à {email}.",
         "settingsMore.inviting" to "Invitation…",
         "settingsMore.invite" to "Inviter",
-        "settingsMore.seatsFull" to
-            "Toutes les places sont prises. Retirez un collègue ou révoquez " +
-            "une invitation en attente d'abord.",
-        "settingsMore.seatsUsed" to "{used} sur {limit} places",
-        "settingsMore.seatsUsedWithUpgrade" to
-            "{used} sur {limit} places. Passez au forfait supérieur pour en ajouter.",
-        "settingsMore.pendingInvites" to "Invitations en attente",
-        "settingsMore.invitePending" to "{role} · {when}",
-        "settingsMore.inviteExpired" to "Expirée, n'occupe pas de place",
-        "settingsMore.inviteExpires" to "Expire le {date}",
+        "settingsMore.seatsFull" to "Les {limit} places sont toutes occupées.",
+        "settingsMore.seatsFullTopPlan" to
+            "Les {limit} places sont toutes occupées. Retirez d'abord un coéquipier ou " +
+            "annulez une invitation.",
+        "settingsMore.pendingInvites" to "Pas encore arrivés",
+        "settingsMore.inviteExpired" to "Expirée",
         "settingsMore.inviteLinkClipLabel" to "Lien d'invitation",
         "settingsMore.inviteLinkCopied" to "Lien d'invitation copié.",
         "settingsMore.copyLink" to "Copier le lien",
-        "settingsMore.inviteRevoked" to "Invitation révoquée.",
+        "settingsMore.inviteRevoked" to "Invitation annulée.",
         "settingsMore.resendInvite" to "Renvoyer",
         "settingsMore.inviteResent" to "Invitation renvoyée.",
-        "settingsMore.revoking" to "Révocation…",
-        "settingsMore.revoke" to "Révoquer",
+        "settingsMore.revoke" to "Annuler l'invitation",
         "settingsMore.done" to "Terminé",
         "settingsMore.memberNumbersTitle" to "Numéros que {name} peut joindre",
         "settingsMore.memberNumbersDesc" to
@@ -2452,8 +2394,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.off" to "Désactivé",
         "settingsMore.aiNearLimit" to
             "Proche de la limite du mois. Elle se réinitialise le 1er.",
-        "settingsMore.aiNoOutcomes" to
-            "Rien n'est encore enregistré sur l'utilisation qui en a été faite.",
         "settingsMore.storageReceived" to "Pièces jointes reçues",
         "settingsMore.storageSent" to "Pièces jointes envoyées",
         "settingsMore.storageNotes" to "Fichiers dans les notes",

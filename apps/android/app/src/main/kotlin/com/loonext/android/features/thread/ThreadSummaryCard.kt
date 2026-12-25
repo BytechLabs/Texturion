@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,6 +49,7 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.relativeTime
 import com.loonext.android.ui.common.spokenTimeOf
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 
 /**
  * #247 — the catch-up strip, above the thread and below the other banners.
@@ -364,7 +364,7 @@ fun ThreadSummaryCard(
             .padding(horizontal = 18.dp, vertical = 5.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(
-                if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHigh
+                if (isDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHigh
                 else BrandColor.Cream,
             ),
     ) {

@@ -4,9 +4,9 @@ import { ASSIGNABLE_ROLES, avatarInitials, roleHasCapability, SELF_DOWNGRADE_ACK
 import type { AssignableRole } from "@loonext/shared";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -15,11 +15,7 @@ import {
   GiveUpAccessDialog,
   roleChangeNeedsConfirming,
 } from "@/components/settings/give-up-access-dialog";
-import {
-  roleBlurbs,
-  roleLabels,
-  RoleSelect,
-} from "@/components/settings/role-select";
+import { roleLabels, RoleSelect } from "@/components/settings/role-select";
 import { OwnershipCard } from "@/components/settings/ownership-card";
 import { RemoveMemberDialog } from "@/components/settings/remove-member-dialog";
 import { RequireTwoFactorCard } from "@/components/settings/require-two-factor-card";
@@ -28,6 +24,12 @@ import { LoadError } from "@/components/ui/load-error";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Form,
   FormControl,
@@ -45,6 +47,7 @@ import type { Translate } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
 import { MemberAccessDialog } from "@/components/settings/member-access-dialog";
 import { ApiError } from "@/lib/api/error";
+import { useOwnership } from "@/lib/api/ownership";
 import {
   useCreateInvite,
   useInvites,
@@ -61,6 +64,7 @@ import {
   countPendingInvites,
   seatUsage,
 } from "@/lib/settings/seat-line";
+import { cn } from "@/lib/utils";
 
 const EMPTY_TEAMMATES: Member[] = [];
 
@@ -86,6 +90,7 @@ function MemberRow({
   const [showingAccess, setShowingAccess] = useState(false);
   const name = member.display_name || t("appShell.teamFallbackName");
   const removed = member.deactivated_at !== null;
+  const canChange = canManage && !removed;
 
   function changeRole(role: AssignableRole, acknowledged = false) {
     updateRole.mutate(
@@ -106,15 +111,15 @@ function MemberRow({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 py-3">
-      <div className="flex min-w-0 basis-full items-center gap-3 sm:grow sm:basis-40">
-        <Avatar className="size-8">
-          <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
-            {avatarInitials(name)}
-          </AvatarFallback>
-        </Avatar>
+    <div className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+      <Avatar className="size-8">
+        <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
+          {avatarInitials(name)}
+        </AvatarFallback>
+      </Avatar>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium">
+          <p className="text-sm font-medium break-words">
             {name}
             {isSelf && (
               <span className="text-muted-foreground">
@@ -123,93 +128,80 @@ function MemberRow({
               </span>
             )}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {removed
-              ? t("appShell.teamRemovedAgo", {
-                  when: formatTimestamp(member.deactivated_at!, { style: "long", t }),
-                })
-              : t("appShell.teamJoinedAgo", {
-                  when: formatTimestamp(member.created_at, { style: "long", t }),
-                })}
-          </p>
+          {removed && (
+            <p className="text-xs text-muted-foreground">
+              {t("appShell.teamRemovedAgo", {
+                when: formatTimestamp(member.deactivated_at!, { style: "long", t }),
+              })}
+            </p>
+          )}
         </div>
+        {canChange && member.role !== "owner" ? (
+          <RoleSelect
+            value={member.role}
+            t={t}
+            ariaLabel={t("appShell.teamRoleForAria", { name })}
+            className="w-40 max-w-full"
+            onValueChange={(role) => {
+              // #538: an admin who picks a lesser role for themselves loses the
+              // ability to change it back, so only that one asks first.
+              if (roleChangeNeedsConfirming(isSelf, member.role, role)) {
+                setGivingUp(role);
+                return;
+              }
+              changeRole(role);
+            }}
+            disabled={updateRole.isPending}
+          />
+        ) : (
+          <span className="text-sm text-muted-foreground">
+            {roleLabels(t)[member.role]}
+          </span>
+        )}
       </div>
-      {/* #348: the access model was complete and entirely invisible. Quiet and
-          text-only — it answers a question, it is not an action, and the row
-          already carries a role control and a destructive button. */}
-      {canManage && !removed && (
+      {canChange && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("recordMenu.moreActionsFor", { name })}
+            >
+              <MoreHorizontal className="size-4" strokeWidth={1.75} aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setShowingAccess(true)}>
+              {t("appShell.teamNumbersAction")}
+            </DropdownMenuItem>
+            {member.role !== "owner" && !isSelf && (
+              <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
+                {t("appShell.teamRemoveAction")}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {canChange && (
         <>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground hover:text-foreground"
-            onClick={() => setShowingAccess(true)}
-          >
-            {t("appShell.teamNumbersAction")}
-          </Button>
           <MemberAccessDialog
             userId={member.user_id}
             name={name}
             open={showingAccess}
             onOpenChange={setShowingAccess}
           />
-        </>
-      )}
-      {canManage && member.role !== "owner" && !removed ? (
-        <RoleSelect
-          value={member.role}
-          t={t}
-          ariaLabel={t("appShell.teamRoleForAria", { name })}
-          className="w-36 max-w-full sm:w-40"
-          onValueChange={(role) => {
-            // #538: TAKING POWERS OFF YOURSELF STOPS AND ASKS.
-            //
-            // An admin who picks "member" here loses the ability to change roles
-            // in the same stroke — which is the ability that would let them
-            // change it back. The dropdown gave no sign of that, so an afternoon
-            // of chasing the owner started with a two-click gesture.
-            //
-            // Only for THIS person's own row, and only when it takes something
-            // away. An owner demoting somebody else can undo it, and a
-            // confirmation that fires on everything is one people learn to
-            // dismiss before it matters.
-            // *Applying: Ethical Friction — a confirmation layer on the action
-            // this person cannot reverse themselves.*
-            if (roleChangeNeedsConfirming(isSelf, member.role, role)) {
-              setGivingUp(role);
-              return;
-            }
-            changeRole(role);
-          }}
-          disabled={updateRole.isPending}
-        />
-      ) : (
-        <Badge variant="secondary">{roleLabels(t)[member.role]}</Badge>
-      )}
-      {/* #538: mounted OUTSIDE the offboard block, which is guarded on `!isSelf`
-          — the one case this dialog exists for. It renders nothing until somebody
-          asks to give up their own access, which is almost always. */}
-      <GiveUpAccessDialog
-        from={member.role}
-        to={givingUp}
-        pending={updateRole.isPending}
-        onCancel={() => setGivingUp(null)}
-        onConfirm={() => {
-          const role = givingUp;
-          setGivingUp(null);
-          if (role) changeRole(role, true);
-        }}
-      />
-      {canManage && member.role !== "owner" && !isSelf && !removed && (
-        <>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground hover:text-destructive"
-            onClick={() => setConfirming(true)}
-          >
-            {t("appShell.teamRemove")}
-          </Button>
+          <GiveUpAccessDialog
+            from={member.role}
+            to={givingUp}
+            pending={updateRole.isPending}
+            onCancel={() => setGivingUp(null)}
+            onConfirm={() => {
+              const role = givingUp;
+              setGivingUp(null);
+              if (role) changeRole(role, true);
+            }}
+          />
           <RemoveMemberDialog
             member={member}
             name={name}
@@ -223,98 +215,136 @@ function MemberRow({
   );
 }
 
+/** Kept for the record and folded away: nothing can be done to somebody who has left. */
+function RemovedMembers({ members }: { members: Member[] }) {
+  const t = useT();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="mt-4 border-t border-border-subtle pt-4">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        {t("appShell.teamRemovedHeading")}
+        <ChevronDown
+          className={cn("transition-transform duration-150", open && "rotate-180")}
+          aria-hidden
+        />
+      </Button>
+      <div id={id} hidden={!open} className="mt-4 divide-y divide-border-subtle">
+        {members.map((member) => (
+          <MemberRow key={member.id} member={member} canManage={false} isSelf={false} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function copyInviteLink(inviteId: string, t: Translate) {
+  navigator.clipboard
+    .writeText(`${window.location.origin}/invite/${inviteId}`)
+    .then(() => toast.success(t("appShell.teamInviteLinkCopied")))
+    .catch(() => toast.error(t("appShell.teamInviteLinkCopyFailed")));
+}
+
 function InviteRow({ invite }: { invite: Invite }) {
   const t = useT();
   const resend = useResendInvite();
   const revoke = useRevokeInvite();
   const busy = resend.isPending || revoke.isPending;
   const expired = new Date(invite.expires_at).getTime() <= Date.now();
+  const canResend = invite.allowed_actions?.includes("resend") ?? false;
+  const canRevoke = invite.allowed_actions?.includes("revoke") ?? true;
+
+  function onResend() {
+    resend.mutate(invite.id, {
+      onSuccess: () => toast.success(t("appShell.teamInviteResent")),
+      onError: (cause) =>
+        toast.error(
+          cause instanceof ApiError
+            ? cause.message
+            : t("appShell.teamInviteResendFailed"),
+        ),
+    });
+  }
+
+  function onRevoke() {
+    revoke.mutate(invite.id, {
+      onSuccess: () => toast.success(t("appShell.teamInviteRevoked")),
+      onError: (cause) =>
+        toast.error(
+          cause instanceof ApiError
+            ? cause.message
+            : t("appShell.teamInviteRevokeFailed"),
+        ),
+    });
+  }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 py-2.5">
+    <div className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm">{invite.email}</p>
-        <p className="text-xs text-muted-foreground">
-          {roleLabels(t)[invite.role]} ·{" "}
-          {expired
-            ? t("appShell.teamInviteExpired")
-            : t("appShell.teamInviteExpires", {
-                date: formatTimestamp(invite.expires_at, { style: "long", t }),
-              })}
-        </p>
-        {/* #521: what this person will be told, still readable by the person
-            who wrote it. There is no way to change a note once the invite
-            exists, so without this the sentence becomes unverifiable the
-            moment it is sent, and the next place it appears is in front of the
-            new member. Bounded and scrollable rather than clamped: a truncated
-            note is exactly as unverifiable as no note.
-            *Applying: Zen of Clarity. The row's actions keep their weight; the
-            quote is quiet, indented, and never taller than a couple of lines
-            of the list.* */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="min-w-0 text-sm font-medium break-words">{invite.email}</p>
+          {expired && <Badge variant="secondary">{t("appShell.teamInviteExpired")}</Badge>}
+        </div>
+        <p className="text-sm text-muted-foreground">{roleLabels(t)[invite.role]}</p>
+        {/* #521: a note cannot be changed once it is sent, so this is the only
+            place the person who wrote it can read it again. */}
         {invite.note && (
-          <blockquote className="mt-1.5 max-h-16 overflow-y-auto whitespace-pre-wrap break-words border-l-2 border-border pl-2 text-xs text-muted-foreground">
+          <blockquote className="mt-1.5 max-h-16 overflow-y-auto whitespace-pre-wrap break-words text-sm">
             {invite.note}
           </blockquote>
         )}
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="text-muted-foreground"
-        disabled={expired}
-        aria-label={t("appShell.teamCopyInviteAria", { email: invite.email })}
-        onClick={() => {
-          void navigator.clipboard
-            .writeText(`${window.location.origin}/invite/${invite.id}`)
-            .then(() => toast.success(t("appShell.teamInviteLinkCopied")))
-            .catch(() => toast.error(t("appShell.teamInviteLinkCopyFailed")));
-        }}
-      >
-        {t("appShell.teamCopyLink")}
-      </Button>
-      {invite.allowed_actions?.includes("resend") && (
+      {expired && canResend && (
         <Button
-          variant="ghost"
+          type="button"
+          variant="outline"
           size="sm"
           disabled={busy}
           aria-label={t("appShell.teamResendInviteAria", { email: invite.email })}
-          onClick={() =>
-            resend.mutate(invite.id, {
-              onSuccess: () => toast.success(t("appShell.teamInviteResent")),
-              onError: (cause) =>
-                toast.error(
-                  cause instanceof ApiError
-                    ? cause.message
-                    : t("appShell.teamInviteResendFailed"),
-                ),
-            })
-          }
+          onClick={onResend}
         >
           {t("appShell.teamResendInvite")}
         </Button>
       )}
-      {invite.allowed_actions?.includes("revoke") ?? true ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground hover:text-destructive"
-          disabled={busy}
-          aria-label={t("appShell.teamRevokeInviteAria", { email: invite.email })}
-          onClick={() =>
-            revoke.mutate(invite.id, {
-              onSuccess: () => toast.success(t("appShell.teamInviteRevoked")),
-              onError: (cause) =>
-                toast.error(
-                  cause instanceof ApiError
-                    ? cause.message
-                    : t("appShell.teamInviteRevokeFailed"),
-                ),
-            })
-          }
-        >
-          {t("appShell.teamRevoke")}
-        </Button>
-      ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="-mt-1"
+            disabled={busy}
+            aria-label={t("recordMenu.moreActionsFor", { name: invite.email })}
+          >
+            <MoreHorizontal className="size-4" strokeWidth={1.75} aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {!expired && (
+            <DropdownMenuItem onSelect={() => copyInviteLink(invite.id, t)}>
+              {t("appShell.teamCopyLink")}
+            </DropdownMenuItem>
+          )}
+          {canResend && !expired && (
+            <DropdownMenuItem onSelect={onResend}>
+              {t("appShell.teamResendInvite")}
+            </DropdownMenuItem>
+          )}
+          {canRevoke && (
+            <DropdownMenuItem variant="destructive" onSelect={onRevoke}>
+              {t("appShell.teamRevoke")}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
@@ -332,16 +362,6 @@ const NOTE_MAX = 500;
  * the last stretch is the only point at which it is information.
  */
 const NOTE_COUNTDOWN_FROM = 50;
-
-/*
- * #228: what the field promises now lives in `i18n/sections/appShell.ts` as
- * `teamNoteDescription`, with the invite label beside it.
- * `packages/shared/src/member-orientation-copy.test.ts` still holds the three
- * clients to one sentence — it reads the catalogue alongside this file, because
- * the words moved and the parity requirement did not.
- *
- * The invitee sees the note in the email and when joining the workspace.
- */
 
 /*
  * Mirrors the API invite schema (apps/api/src/routes/team.ts): a real email +
@@ -382,6 +402,7 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
     defaultValues: { email: "", role: "member", note: "" },
   });
   const noteLeft = NOTE_MAX - form.watch("note").length;
+  const [isAddingNote, setIsAddingNote] = useState(false);
 
   if (invites.isPending || company.isPending) {
     return (
@@ -430,19 +451,21 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
       {
         onSuccess: (created) => {
           form.reset({ email: "", role: "member", note: "" });
+          setIsAddingNote(false);
           if (created.email_sent) {
             toast.success(
               t("appShell.teamInviteSent", { email: values.email }),
             );
           } else {
-            // #109: every invite is emailed automatically now (new addresses
-            // via Supabase Auth, existing accounts via a direct email).
-            // email_sent is false only when that send FAILED — point the
-            // inviter at the shareable link so the teammate isn't silently
-            // stranded.
             toast.warning(
               t("appShell.teamInviteEmailFailed", { email: values.email }),
-              { duration: 8000 },
+              {
+                duration: 20_000,
+                action: {
+                  label: t("appShell.teamCopyLink"),
+                  onClick: () => copyInviteLink(created.id, t),
+                },
+              },
             );
           }
         },
@@ -458,155 +481,128 @@ function InvitesSection({ activeMemberCount }: { activeMemberCount: number }) {
   }
 
   return (
-    <SettingsCard id="team-invites"
-      title={t("appShell.teamInvitesTitle")}
-      description={t("appShell.teamInvitesDescription")}
-      footer={
-        seats.canUpgrade ? (
-          // #392. At 3 of 3 the owner has a real person in front of them and a
-          // reason — the highest-intent upgrade moment this product has, and it
-          // was a sentence telling them to go and find billing themselves.
-          // *Applying: Loss Aversion (they are blocked from adding somebody
-          // right now, which is the strongest honest framing available) and §5
-          // Paywalls (a CTA at the decision point, with a chevron, not prose).*
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              {t("appShell.teamSeatsFull", {
-                used: seats.used,
-                limit: seats.limit,
-              })}
-            </p>
+    <SettingsCard id="team-invites" title={t("appShell.teamInvitesTitle")}>
+      {seats.full ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">
+            {t(seats.canUpgrade ? "appShell.teamSeatsFull" : "appShell.teamSeatsFullTopPlan", {
+              limit: seats.limit,
+            })}
+          </p>
+          {seats.canUpgrade && (
             <Button asChild size="sm" variant="outline">
               <Link href="/settings/billing?reason=seats">
                 {t("appShell.teamSeePlans")}
                 <ChevronRight className="size-4" aria-hidden />
               </Link>
             </Button>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {t("appShell.teamSeatsUsed", { used: seats.used, limit: seats.limit })}
-          </p>
-        )
-      }
-    >
-      <Form {...form}>
-        <form
-          onSubmit={(event) => { void form.handleSubmit(onSubmit)(event); }}
-          className="space-y-3"
-          noValidate
-        >
-          {/* Who, then why. The note sits under the pair rather than beside
-              them so the field an owner may want two sentences in is not a
-              third column, and so tab order still ends on Invite. */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem className="flex-1">
-                  <FormLabel>{t("appShell.teamEmailLabel")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="email"
-                      inputMode="email"
-                      autoComplete="off"
-                      placeholder="teammate@company.com"
-                      disabled={seats.full}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="role"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("appShell.teamRoleLabel")}</FormLabel>
-                  <FormControl>
-                    <RoleSelect
-                      value={field.value}
-                      onValueChange={(value) => field.onChange(value)}
-                      t={t}
-                      disabled={seats.full}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {roleBlurbs(t)[field.value]}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-          {/* #521: why this person, in the owner's words. Optional in every
-              direction: blank sends exactly the invite it sent before this
-              field existed, and nothing here can hold up a submit. */}
-          <FormField
-            control={form.control}
-            name="note"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("appShell.teamNoteLabel")}</FormLabel>
-                <FormControl>
-                  <Textarea
-                    rows={2}
-                    maxLength={NOTE_MAX}
-                    placeholder={t("appShell.teamNotePlaceholder")}
-                    disabled={seats.full}
-                    {...field}
-                  />
-                </FormControl>
-                {/* The count lives INSIDE the description because the field
-                    already points at it: `FormControl` wires aria-describedby
-                    to this one element and nothing else, so a sibling
-                    paragraph is text a screen reader never reaches from the
-                    field. The description is the live region rather than the
-                    count itself, so the region is already there when the count
-                    appears; a region that arrives already populated is the
-                    case readers announce least reliably. Nothing else in here
-                    ever changes, so the count is the only thing spoken. */}
-                <FormDescription aria-live="polite">
-                  {t("appShell.teamNoteDescription")}
-                  {noteLeft <= NOTE_COUNTDOWN_FROM && (
-                    <span className="mt-1 block text-xs tabular-nums">
-                      {t("appShell.teamNoteCharactersLeft", {
-                        characters: `${noteLeft} ${
-                          t(noteLeft === 1 ? "appShell.countCharacterOne" : "appShell.countCharacterMany")
-                        }`,
-                      })}
-                    </span>
-                  )}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+          )}
+        </div>
+      ) : (
+        <Form {...form}>
+          <form
+            onSubmit={(event) => { void form.handleSubmit(onSubmit)(event); }}
+            className="space-y-4"
+            noValidate
+          >
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-3">
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem className="flex-1">
+                    <FormLabel>{t("appShell.teamEmailLabel")}</FormLabel>
+                    <FormControl>
+                      <Input type="email" inputMode="email" autoComplete="off" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="role"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("appShell.teamRoleLabel")}</FormLabel>
+                    <FormControl>
+                      <RoleSelect
+                        value={field.value}
+                        onValueChange={(value) => field.onChange(value)}
+                        t={t}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            {isAddingNote && (
+              <FormField
+                control={form.control}
+                name="note"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("appShell.teamNoteLabel")}</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        rows={2}
+                        // oxlint-disable-next-line jsx-a11y/no-autofocus -- The "Add a note" button opens this field.
+                        autoFocus
+                        maxLength={NOTE_MAX}
+                        placeholder={t("appShell.teamNotePlaceholder")}
+                        {...field}
+                      />
+                    </FormControl>
+                    {/* The count sits inside the description because that is the
+                        one element the field points at with aria-describedby. */}
+                    <FormDescription aria-live="polite">
+                      {t("appShell.teamNoteDescription")}
+                      {noteLeft <= NOTE_COUNTDOWN_FROM && (
+                        <span className="mt-1 block text-xs tabular-nums">
+                          {t("appShell.teamNoteCharactersLeft", {
+                            characters: `${noteLeft} ${
+                              t(noteLeft === 1 ? "appShell.countCharacterOne" : "appShell.countCharacterMany")
+                            }`,
+                          })}
+                        </span>
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             )}
-          />
-          <div className="flex justify-end">
-            <Button
-              type="submit"
-              disabled={seats.full || createInvite.isPending}
-            >
-              {createInvite.isPending
-                ? t("appShell.teamSendingInvite")
-                : t("appShell.teamInviteAction")}
-            </Button>
-          </div>
-        </form>
-      </Form>
-      {form.formState.errors.root && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          {form.formState.errors.root.message}
-        </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              {!isAddingNote && (
+                <Button type="button" variant="outline" onClick={() => setIsAddingNote(true)}>
+                  {t("appShell.teamAddNote")}
+                </Button>
+              )}
+              <Button type="submit" disabled={createInvite.isPending}>
+                {createInvite.isPending
+                  ? t("appShell.teamSendingInvite")
+                  : t("appShell.teamInviteAction")}
+              </Button>
+            </div>
+            {form.formState.errors.root && (
+              <p role="alert" className="text-sm text-destructive">
+                {form.formState.errors.root.message}
+              </p>
+            )}
+          </form>
+        </Form>
       )}
       {outstanding.length > 0 && (
-        <div className="mt-4 divide-y border-t pt-1">
-          {outstanding.map((invite) => (
-            <InviteRow key={invite.id} invite={invite} />
-          ))}
+        <div className="mt-5 border-t border-border-subtle pt-5">
+          <h3 className="mb-3 text-sm font-medium text-muted-foreground">
+            {t("appShell.teamPendingHeading")}
+          </h3>
+          <div className="divide-y divide-border-subtle">
+            {outstanding.map((invite) => (
+              <InviteRow key={invite.id} invite={invite} />
+            ))}
+          </div>
         </div>
       )}
     </SettingsCard>
@@ -630,59 +626,48 @@ export default function TeamSettingsPage() {
   const active = members.data?.data.filter((m) => m.deactivated_at === null);
   const removed = members.data?.data.filter((m) => m.deactivated_at !== null);
 
+  // Shown to everybody, a plain member included: a colleague is often the first
+  // to notice a handover that is wrong (#332).
+  const ownership = <OwnershipCard members={members.data?.data ?? []} />;
+  const isChangingHands = useOwnership().data?.pending != null;
+
   return (
-    <SettingsPage
-      title={t("appShell.teamTitle")}
-      description={t("appShell.teamDescription")}
-    >
+    <SettingsPage title={t("appShell.teamTitle")}>
       <div className="space-y-6">
         {members.isPending ? (
-          <div className="space-y-3" aria-label={t("appShell.teamLoading")}>
-            <Skeleton className="h-16 w-full rounded-lg" />
-            <Skeleton className="h-16 w-full rounded-lg" />
+          <div className="space-y-6" aria-label={t("appShell.teamLoading")}>
+            <Skeleton className="h-64 w-full rounded-lg" />
+            <Skeleton className="h-48 w-full rounded-lg" />
           </div>
         ) : (members.isError ? (
           <LoadError onRetry={() => void members.refetch()} />
         ) : (
           <>
+            {isChangingHands && ownership}
             <SettingsCard id="team-members" title={t("appShell.teamMembersTitle")}>
-              <div className="divide-y">
+              <div className="divide-y divide-border-subtle">
                 {active?.map((member) => (
                   <MemberRow
                     key={member.id}
                     member={member}
                     canManage={canManage}
                     isSelf={member.user_id === userId}
-                    // #276: everyone still here is somewhere this person's
-                    // open work could go.
                     teammates={
                       active?.filter((mate) => mate.id !== member.id) ?? []
                     }
                   />
                 ))}
               </div>
-              {removed && removed.length > 0 && (
-                <div className="mt-2 border-t pt-2">
-                  <p className="pt-1 text-xs font-medium text-muted-foreground">
-                    {t("appShell.teamRemovedHeading")}
-                  </p>
-                  <div className="divide-y opacity-60">
-                    {removed.map((member) => (
-                      <MemberRow
-                        key={member.id}
-                        member={member}
-                        canManage={canManage}
-                        isSelf={member.user_id === userId}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
+              {removed && removed.length > 0 && <RemovedMembers members={removed} />}
             </SettingsCard>
-            {/* #332: everybody sees this, including a plain member — a
-                handover in flight is exactly the thing a colleague is best
-                placed to notice is wrong. */}
-            <OwnershipCard members={members.data?.data ?? []} />
+            {canManage ? (
+              <InvitesSection activeMemberCount={countActiveMembers(active ?? [])} />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {t("appShell.teamOwnersOnly")}
+              </p>
+            )}
+            {!isChangingHands && ownership}
             {/* #314: a crew-wide security policy sits with the crew, and
                 only the owner can set one. */}
             {role === "owner" && (
@@ -692,13 +677,6 @@ export default function TeamSettingsPage() {
                 ownerHasIt={company.data?.mfa_setup?.enrolled ?? true}
                 progress={company.data?.mfa_setup?.team}
               />
-            )}
-            {canManage ? (
-              <InvitesSection activeMemberCount={countActiveMembers(active ?? [])} />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {t("appShell.teamOwnersOnly")}
-              </p>
             )}
           </>
         ))}

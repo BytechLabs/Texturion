@@ -204,107 +204,9 @@ export const appShellEn = {
 
   // ── Settings › Help ───────────────────────────────────────────────────────
   helpTitle: "Help",
-  helpDescription:
-    "Tell us what's happening and we'll look at it. Email is the fastest way " +
-    "to reach a person.",
-  helpEmailUs: "Email us",
-  helpEmailUsDescription:
-    "Opens your mail app with your workspace details already filled in, so we " +
-    "can look it up without asking you first.",
-  helpEmailAddress: "Email {email}",
-  helpWhatToSay:
-    "Say what you expected and what happened instead. If it's about a " +
-    "specific text or call, the customer's phone number and roughly when it " +
-    "happened is usually all we need.",
-  helpNoMailApp: "If that button doesn't open anything",
-  helpNoMailAppDescription:
-    "Write to {email} from any email app and paste this in.",
-  helpIdeaTitle: "Got an idea?",
-  helpIdeaDescription:
-    "Something we don't do yet, or do in a way that doesn't fit how you work.",
-  helpSendIdea: "Send an idea",
-  helpIdeaFootnote:
-    "This goes to the same place, under its own subject so it doesn't get " +
-    "triaged as a fault. Half of what's in the product came from someone " +
-    "describing their day.",
   helpCommonQuestions: "Common questions",
-  helpCommonQuestionsDescription:
-    "The things that confuse people most, answered straight.",
-  helpWhatToExpect: "What to expect",
-  helpWhatToExpectDescription:
-    "An honest answer rather than a promise we'd have to break.",
-  helpReplyPromise:
-    "We reply {time}. We're a small team, so this is email rather than a chat " +
-    "window, and we read everything that comes in. If your texts have stopped " +
-    "arriving, say so in the subject line and we'll start there.",
 
   // ── Settings › Lou (AI) ───────────────────────────────────────────────────
-  aiTitle: "Lou",
-  aiDescription:
-    "Lou is the assistant built into Loonext. It drafts replies and fills in " +
-    "task details from what a customer already wrote. Every suggestion is " +
-    "yours to review and edit — Lou never sends anything, and never applies " +
-    "anything on its own.",
-  aiLoading: "Loading AI settings",
-  aiTaskCardTitle: "When you make a task from a message",
-  aiAddressLabel: "Suggest an address",
-  aiAddressBody:
-    "Read a job location out of the message (or fall back to the contact's " +
-    "address) and pre-fill the task's address. It shows where each part came " +
-    "from; you can edit or clear it before saving.",
-  aiDueLabel: "Suggest a due date & time",
-  aiDueBody:
-    "Turn phrases like “tomorrow at 2pm” or “next Tuesday” into a due date in " +
-    "your workspace's timezone. Always editable before you save.",
-  aiBusinessCardTitle: "What Lou knows about your business",
-  aiWhatYouDoLabel: "What you do",
-  aiWhatYouDoBody:
-    "One sentence, in your words. Without it Lou will not say what your " +
-    "business does, because anything it said would be guesswork. With it, " +
-    "drafts can answer “do you do X?” honestly.",
-  aiDescriptionPlaceholder:
-    "We paint houses and do small renovations in Calgary.",
-  aiRepliesCardTitle: "When you reply to a customer",
-  aiRepliesLabel: "Let Lou draft replies",
-  aiRepliesBody:
-    "Offer a few short replies you can edit before sending, drawn from the " +
-    "conversation so far. Start typing and they finish what you started " +
-    "instead.",
-  aiVoicemailCardTitle: "When someone leaves a voicemail",
-  aiVoicemailLabel: "Let Lou write voicemails down",
-  aiVoicemailBody:
-    "Show what a voicemail says next to the recording, so you can read it " +
-    "when playing it isn't an option. The recording is always kept either way.",
-  aiIntakeLabel: "Pull the request out of a voicemail",
-  aiIntakeBody:
-    "Lou reads the transcript and shows what the caller wanted and where, " +
-    "above the recording. Your greeting is untouched — if you want callers to " +
-    "say the address, ask them for it in your own greeting. Nothing books " +
-    "anything and nobody is put through a menu.",
-  aiWrapupCardTitle: "After a call ends",
-  aiWrapupLabel: "Let Lou write down your wrap-up",
-  aiWrapupBody:
-    "Press the mic in the note box and say what happened — “quoted him $2,400 " +
-    "for the tank, parts Thursday, he's confirming with his wife”. Lou writes " +
-    "your words down exactly as you said them, for you to check and post as " +
-    "an internal note.",
-  aiWrapupVoiceBefore: "It records",
-  aiWrapupVoiceEmphasis: "your",
-  aiWrapupVoiceAfter:
-    "voice, after the call has ended. The call itself is never recorded — " +
-    "voicemail a caller leaves at the beep is a separate thing, covered in " +
-    "Privacy.",
-  aiCatchupCardTitle: "When you come back to a long conversation",
-  aiCatchupLabel: "Let Lou catch you up",
-  aiCatchupBody:
-    "On a long or long-quiet conversation, Lou will read the recent messages and " +
-    "show what the customer asked, what your crew said, and what's still " +
-    "open. Only when someone asks for it — nothing runs on its own.",
-  aiCatchupBoundary:
-    "Every line points at the message it came from, so you can check it in a " +
-    "tap. Your internal notes are never read, nothing is ever sent, and your " +
-    "inbox order never changes.",
-  aiOwnersOnly: "Only owners and admins can change these.",
 
   // ── Settings › Business hours, and the away reply ─────────────────────────
   hoursLoading: "Loading business hours",
@@ -369,27 +271,19 @@ export const appShellEn = {
 
   // ── Settings › Signed-in devices ──────────────────────────────────────────
   devicesTitle: "Signed-in devices",
-  devicesDescription:
-    "Every browser and phone with access right now. Signing one out takes " +
-    "effect immediately.",
   devicesMineTitle: "Your devices",
-  devicesMineDescription: "Anything signed in as you, in any workspace.",
   devicesMineLoading: "Loading your devices",
-  devicesLostPhone: "Lost a phone, or not sure about one of these?",
-  devicesNoneSignedIn:
-    "Nothing is signed in — which cannot be true, since you are reading this. " +
-    "Refresh and check again.",
+  devicesNoneSignedIn: "No devices to show.",
+  devicesShowAll: "Show all {count}",
   devicesSignOut: "Sign out",
   devicesSignedOutOne: "Signed that device out.",
   devicesSignOutOneFailed: "Couldn't sign that device out. Try again.",
   devicesSignOutEverywhereElse: "Sign out everywhere else",
   devicesSignOutEverywhereElseTitle: "Sign out everywhere else?",
   devicesSignOutEverywhereElseBody:
-    "{subject} will stop working on their next tap, and stop receiving your " +
-    "customers' messages. You stay signed in here. Anyone who should still " +
-    "have access can sign back in with their password.",
-  devicesOneOther: "One other device",
-  devicesNOthers: "{count} other devices",
+    "{count} other devices will be signed out and stop getting your customers' messages. You stay signed in here.",
+  devicesSignOutEverywhereElseBodyOne:
+    "One other device will be signed out and stop getting your customers' messages. You stay signed in here.",
   devicesSignThemOut: "Sign them out",
   devicesNothingElseSignedIn: "Nothing else was signed in.",
   devicesSignedOutOthers: "Signed out {count} other {devices}.",
@@ -397,20 +291,16 @@ export const appShellEn = {
   /** The noun in "3 devices", so a French plural is not an appended "s". */
   deviceSingular: "device",
   devicePlural: "devices",
-  devicesCrewTitle: "The crew's devices",
-  devicesCrewDescription:
-    "Everything signed in to this workspace. Removing someone already ends " +
-    "their access — this is for a phone that went missing while they are " +
-    "still on the team.",
+  devicesCrewTitle: "Your team's devices",
   devicesCrewLoading: "Loading the crew's devices",
-  devicesCrewNoneSignedIn: "Nobody on the crew has anything signed in right now.",
-  devicesACrewMember: "A crew member",
+  devicesCrewNoneSignedIn: "Nobody else is signed in.",
+  devicesCrewCount: "{count} devices, last active {when}",
+  devicesCrewCountOne: "{count} device, last active {when}",
+  devicesACrewMember: "A teammate",
   devicesSignMemberOutTitle: "Sign {name} out?",
+  devicesSignMemberOutAria: "Sign out {name}",
   devicesSignMemberOutBody:
-    "Every device they are signed in on — {count} right now — stops working " +
-    "on its next tap and stops receiving this workspace's messages. They keep " +
-    "their seat and can sign back in; a call they are on right now is not cut " +
-    "off.",
+    "They are signed out on every device and stop getting your customers' messages. They stay on the team and can sign back in.",
   devicesSignedMemberOut: "Signed {name} out of {count} {devices}.",
   devicesTheyHadNothing: "They had nothing signed in.",
   devicesSignThemOutFailed: "Couldn't sign them out. Try again.",
@@ -506,15 +396,14 @@ export const appShellEn = {
 
   // ── Settings › Team ───────────────────────────────────────────────────────
   teamTitle: "Team",
-  teamDescription: "Who can see and answer your customers' texts.",
   teamLoading: "Loading team",
   teamMembersTitle: "Members",
   teamFallbackName: "Teammate",
   teamYouSuffix: "(you)",
-  teamJoinedAgo: "Joined {when}",
   teamRemovedAgo: "Removed {when}",
-  teamRemovedHeading: "Removed",
-  teamNumbersAction: "Numbers",
+  teamRemovedHeading: "Removed teammates",
+  teamNumbersAction: "Numbers they can use",
+  teamRemoveAction: "Remove from team",
   teamRoleForAria: "Role for {name}",
   teamRoleChangeFailed: "Couldn't change the role. Try again.",
   teamOwnersOnly: "Only owners and admins can invite or remove teammates.",
@@ -543,30 +432,27 @@ export const appShellEn = {
   countTaskMany: "tasks",
   countCharacterOne: "character",
   countCharacterMany: "characters",
-  teamInvitesTitle: "Invites",
-  teamInvitesDescription:
-    "Teammates get an email link that adds them to this workspace. If they " +
-    "already have a Loonext account, share their invite link instead.",
-  teamInviteExpired: "Expired, doesn't hold a seat",
-  teamInviteExpires: "Expires {date}",
+  teamInvitesTitle: "Invite a teammate",
+  teamPendingHeading: "Not joined yet",
+  teamInviteExpired: "Expired",
   teamCopyLink: "Copy link",
-  teamCopyInviteAria: "Copy invite link for {email}",
   teamInviteLinkCopied: "Invite link copied.",
   teamInviteLinkCopyFailed: "Couldn't copy the link.",
-  teamRevoke: "Revoke",
-  teamRevokeInviteAria: "Revoke invite for {email}",
-  teamInviteRevoked: "Invite revoked.",
+  teamRevoke: "Cancel invite",
+  teamInviteRevoked: "Invite cancelled.",
   teamResendInvite: "Resend",
   teamResendInviteAria: "Resend invite for {email}",
   teamInviteResent: "Invite resent.",
   teamInviteResendFailed: "Couldn’t resend the invite.",
-  teamInviteRevokeFailed: "Couldn't revoke the invite. Try again.",
-  teamSeatsFull: "{used} of {limit} seats. Upgrade to add more of your crew.",
-  teamSeatsUsed: "{used} of {limit} seats",
+  teamInviteRevokeFailed: "Couldn't cancel the invite. Try again.",
+  teamSeatsFull: "All {limit} seats are in use.",
+  teamSeatsFullTopPlan:
+    "All {limit} seats are in use. Remove a teammate or cancel an invite first.",
   teamSeePlans: "See plans",
   teamEmailLabel: "Email",
   teamRoleLabel: "Role",
-  teamNoteLabel: "What to tell them (optional)",
+  teamAddNote: "Add a note",
+  teamNoteLabel: "Note",
   teamNotePlaceholder:
     "What they'll be doing, or anything they should know on day one.",
   /**
@@ -580,15 +466,13 @@ export const appShellEn = {
    * rejoin `"…" + "…"` the way it does for Kotlin and Swift, so a wrapped
    * string is not the sentence any more.
    */
-  teamNoteDescription:
-    "They see this once, when they join. You cannot change it after the invite goes out.",
+  teamNoteDescription: "They see it once, when they join.",
   teamNoteCharactersLeft: "{characters} left",
   teamInviteAction: "Invite",
   teamSendingInvite: "Sending…",
   teamInviteSent: "Invite sent to {email}.",
   teamInviteEmailFailed:
-    "The invite is saved, but we couldn't email {email} — use \"Copy link\" " +
-    "below to send it to them.",
+    "The invite is saved, but we couldn't email {email}. Send them the link yourself.",
   teamInviteSendFailed: "Couldn't send the invite. Try again.",
   /* The two things the invite form refuses, said under the field itself.
      They come out of a zod schema rather than JSX, which is why they outlived
@@ -983,119 +867,9 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Aide ─────────────────────────────────────────────────────
   helpTitle: "Aide",
-  helpDescription:
-    "Dites-nous ce qui se passe et nous allons regarder. Le courriel est le " +
-    "moyen le plus rapide de joindre une personne.",
-  helpEmailUs: "Écrivez-nous",
-  helpEmailUsDescription:
-    "Ouvre votre application de courriel avec les détails de votre espace de " +
-    "travail déjà remplis, pour qu'on puisse le retrouver sans vous le " +
-    "demander.",
-  helpEmailAddress: "Écrire à {email}",
-  helpWhatToSay:
-    "Dites ce que vous attendiez et ce qui est arrivé à la place. S'il s'agit " +
-    "d'un texto ou d'un appel précis, le numéro du client et le moment " +
-    "approximatif suffisent habituellement.",
-  helpNoMailApp: "Si ce bouton n'ouvre rien",
-  helpNoMailAppDescription:
-    "Écrivez à {email} depuis n'importe quelle application de courriel et " +
-    "collez ceci.",
-  helpIdeaTitle: "Une idée ?",
-  helpIdeaDescription:
-    "Quelque chose que nous ne faisons pas encore, ou que nous faisons d'une " +
-    "façon qui ne convient pas à votre méthode de travail.",
-  helpSendIdea: "Proposer une idée",
-  helpIdeaFootnote:
-    "Cela arrive au même endroit, sous son propre sujet, pour ne pas être " +
-    "traité comme une panne. La moitié de ce qui est dans le produit vient de " +
-    "quelqu'un qui a décrit sa journée.",
   helpCommonQuestions: "Questions fréquentes",
-  helpCommonQuestionsDescription:
-    "Ce qui mêle le plus de monde, expliqué franchement.",
-  helpWhatToExpect: "À quoi vous attendre",
-  helpWhatToExpectDescription:
-    "Une réponse honnête plutôt qu'une promesse que nous devrions briser.",
-  helpReplyPromise:
-    "Nous répondons {time}. Nous sommes une petite équipe, alors c'est le " +
-    "courriel plutôt qu'une fenêtre de clavardage, et nous lisons tout ce qui " +
-    "arrive. Si vos textos ont cessé d'arriver, dites-le dans l'objet et nous " +
-    "commencerons par là.",
 
   // ── Paramètres › Lou (IA) ─────────────────────────────────────────────────
-  aiTitle: "Lou",
-  aiDescription:
-    "Lou est l'assistant intégré à Loonext. Il rédige des réponses et " +
-    "remplit les détails d'une tâche à partir de ce que le client a déjà " +
-    "écrit. Chaque suggestion vous revient à réviser et à modifier — Lou " +
-    "n'envoie jamais rien et n'applique jamais rien de lui-même.",
-  aiLoading: "Chargement des paramètres d'IA",
-  aiTaskCardTitle: "Quand vous créez une tâche à partir d'un message",
-  aiAddressLabel: "Suggérer une adresse",
-  aiAddressBody:
-    "Repérer le lieu du chantier dans le message (ou reprendre l'adresse du " +
-    "client) et préremplir l'adresse de la tâche. Chaque élément indique d'où " +
-    "il vient ; vous pouvez le modifier ou l'effacer avant d'enregistrer.",
-  aiDueLabel: "Suggérer une date et une heure d'échéance",
-  aiDueBody:
-    "Transformer des formules comme « demain à 14 h » ou « mardi prochain » " +
-    "en date d'échéance dans le fuseau de votre espace de travail. Toujours " +
-    "modifiable avant d'enregistrer.",
-  aiBusinessCardTitle: "Ce que Lou sait de votre entreprise",
-  aiWhatYouDoLabel: "Ce que vous faites",
-  aiWhatYouDoBody:
-    "Une phrase, dans vos mots. Sans elle, Lou ne dira pas ce que fait votre " +
-    "entreprise, parce que tout ce qu'il dirait serait une supposition. Avec " +
-    "elle, les brouillons peuvent répondre honnêtement à « faites-vous X ? ».",
-  aiDescriptionPlaceholder:
-    "Nous peinturons des maisons et faisons de petites rénovations à Calgary.",
-  aiRepliesCardTitle: "Quand vous répondez à un client",
-  aiRepliesLabel: "Laisser Lou rédiger des réponses",
-  aiRepliesBody:
-    "Proposer quelques réponses courtes que vous pouvez modifier avant " +
-    "l'envoi, tirées de la conversation en cours. Commencez à écrire et elles " +
-    "complètent plutôt ce que vous avez commencé.",
-  aiVoicemailCardTitle: "Quand quelqu'un laisse un message vocal",
-  aiVoicemailLabel: "Laisser Lou transcrire les messages vocaux",
-  aiVoicemailBody:
-    "Afficher ce que dit un message vocal à côté de l'enregistrement, pour " +
-    "que vous puissiez le lire quand l'écouter n'est pas possible. " +
-    "L'enregistrement est conservé dans tous les cas.",
-  aiIntakeLabel: "Dégager la demande d'un message vocal",
-  aiIntakeBody:
-    "Lou lit la transcription et affiche ce que l'appelant voulait et où, " +
-    "au-dessus de l'enregistrement. Votre message d'accueil reste intact — si " +
-    "vous voulez que les appelants donnent l'adresse, demandez-la dans votre " +
-    "propre message d'accueil. Rien n'est réservé et personne n'est envoyé " +
-    "dans un menu.",
-  aiWrapupCardTitle: "Après la fin d'un appel",
-  aiWrapupLabel: "Laisser Lou noter votre compte rendu",
-  aiWrapupBody:
-    "Appuyez sur le micro dans la boîte de note et dites ce qui s'est passé — " +
-    "« je lui ai donné un devis de 2 400 $ pour le réservoir, les pièces " +
-    "jeudi, il en parle à sa femme ». Lou écrit vos mots exactement comme " +
-    "vous les avez dits, pour que vous les révisiez et les publiiez en note " +
-    "interne.",
-  aiWrapupVoiceBefore: "Il enregistre",
-  aiWrapupVoiceEmphasis: "votre",
-  aiWrapupVoiceAfter:
-    "voix, une fois l'appel terminé. L'appel lui-même n'est jamais " +
-    "enregistré — le message vocal qu'un appelant laisse après le bip est " +
-    "une autre chose, traitée dans la Confidentialité.",
-  aiCatchupCardTitle: "Quand vous revenez à une longue conversation",
-  aiCatchupLabel: "Laisser Lou vous remettre à jour",
-  aiCatchupBody:
-    "Sur une conversation longue ou longtemps silencieuse, Lou lira les " +
-    "messages récents et montrera ce que le client a demandé, ce que votre " +
-    "équipe a répondu et ce qui reste en suspens. Seulement quand quelqu'un " +
-    "le demande — rien ne se lance tout seul.",
-  aiCatchupBoundary:
-    "Chaque ligne pointe vers le message d'où elle vient, pour que vous " +
-    "puissiez la vérifier d'une touche. Vos notes internes ne sont jamais " +
-    "lues, rien n'est jamais envoyé, et l'ordre de votre boîte de réception " +
-    "ne change jamais.",
-  aiOwnersOnly:
-    "Seuls les propriétaires et les administrateurs peuvent modifier ces " +
-    "réglages.",
 
   // ── Paramètres › Heures d'ouverture, et la réponse d'absence ──────────────
   hoursLoading: "Chargement des heures d'ouverture",
@@ -1166,31 +940,19 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Appareils connectés ──────────────────────────────────────
   devicesTitle: "Appareils connectés",
-  devicesDescription:
-    "Tous les navigateurs et téléphones qui ont accès en ce moment. " +
-    "Déconnecter un appareil prend effet immédiatement.",
   devicesMineTitle: "Vos appareils",
-  devicesMineDescription:
-    "Tout ce qui est connecté en votre nom, dans n'importe quel espace de " +
-    "travail.",
   devicesMineLoading: "Chargement de vos appareils",
-  devicesLostPhone:
-    "Téléphone perdu, ou vous avez un doute sur l'un d'eux ?",
-  devicesNoneSignedIn:
-    "Rien n'est connecté — ce qui ne peut pas être vrai, puisque vous lisez " +
-    "ceci. Actualisez et vérifiez de nouveau.",
+  devicesNoneSignedIn: "Aucun appareil à afficher.",
+  devicesShowAll: "Afficher les {count}",
   devicesSignOut: "Déconnecter",
   devicesSignedOutOne: "Cet appareil a été déconnecté.",
   devicesSignOutOneFailed: "Impossible de déconnecter cet appareil. Réessayez.",
   devicesSignOutEverywhereElse: "Déconnecter partout ailleurs",
   devicesSignOutEverywhereElseTitle: "Déconnecter partout ailleurs ?",
   devicesSignOutEverywhereElseBody:
-    "{subject} cesseront de fonctionner à la prochaine touche et cesseront de " +
-    "recevoir les messages de vos clients. Vous restez connecté ici. Toute " +
-    "personne qui doit garder l'accès peut se reconnecter avec son mot de " +
-    "passe.",
-  devicesOneOther: "Un autre appareil",
-  devicesNOthers: "{count} autres appareils",
+    "{count} autres appareils seront déconnectés et ne recevront plus les messages de vos clients. Vous restez connecté ici.",
+  devicesSignOutEverywhereElseBodyOne:
+    "Un autre appareil sera déconnecté et ne recevra plus les messages de vos clients. Vous restez connecté ici.",
   devicesSignThemOut: "Les déconnecter",
   devicesNothingElseSignedIn: "Rien d'autre n'était connecté.",
   devicesSignedOutOthers: "{count} autre {devices} déconnecté.",
@@ -1198,21 +960,16 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "Impossible de déconnecter les autres appareils. Réessayez.",
   deviceSingular: "appareil",
   devicePlural: "appareils",
-  devicesCrewTitle: "Les appareils de l'équipe",
-  devicesCrewDescription:
-    "Tout ce qui est connecté à cet espace de travail. Retirer quelqu'un met " +
-    "déjà fin à son accès — ceci sert à un téléphone égaré alors que la " +
-    "personne fait toujours partie de l'équipe.",
+  devicesCrewTitle: "Les appareils de votre équipe",
   devicesCrewLoading: "Chargement des appareils de l'équipe",
-  devicesCrewNoneSignedIn:
-    "Personne dans l'équipe n'a d'appareil connecté en ce moment.",
-  devicesACrewMember: "Un membre de l'équipe",
+  devicesCrewNoneSignedIn: "Personne d'autre n'est connecté.",
+  devicesCrewCount: "{count} appareils, dernière activité {when}",
+  devicesCrewCountOne: "{count} appareil, dernière activité {when}",
+  devicesACrewMember: "Un coéquipier",
   devicesSignMemberOutTitle: "Déconnecter {name} ?",
+  devicesSignMemberOutAria: "Déconnecter {name}",
   devicesSignMemberOutBody:
-    "Tous les appareils où cette personne est connectée — {count} en ce " +
-    "moment — cesseront de fonctionner à la prochaine touche et cesseront de " +
-    "recevoir les messages de cet espace de travail. Elle garde son siège et " +
-    "peut se reconnecter ; un appel en cours n'est pas coupé.",
+    "Cette personne est déconnectée de tous ses appareils et ne reçoit plus les messages de vos clients. Elle reste dans l'équipe et peut se reconnecter.",
   devicesSignedMemberOut: "{name} déconnecté de {count} {devices}.",
   devicesTheyHadNothing: "Cette personne n'avait rien de connecté.",
   devicesSignThemOutFailed: "Impossible de la déconnecter. Réessayez.",
@@ -1326,15 +1083,14 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Équipe ───────────────────────────────────────────────────
   teamTitle: "Équipe",
-  teamDescription: "Qui peut voir et répondre aux textos de vos clients.",
   teamLoading: "Chargement de l'équipe",
   teamMembersTitle: "Membres",
   teamFallbackName: "Collègue",
   teamYouSuffix: "(vous)",
-  teamJoinedAgo: "Arrivé {when}",
   teamRemovedAgo: "Retiré {when}",
-  teamRemovedHeading: "Retirés",
-  teamNumbersAction: "Numéros",
+  teamRemovedHeading: "Anciens coéquipiers",
+  teamNumbersAction: "Numéros accessibles",
+  teamRemoveAction: "Retirer de l'équipe",
   teamRoleForAria: "Rôle de {name}",
   teamRoleChangeFailed: "Impossible de changer le rôle. Réessayez.",
   teamOwnersOnly: "Seuls les propriétaires et les administrateurs peuvent inviter ou retirer des collègues.",
@@ -1367,45 +1123,36 @@ export const appShellFr: Translated<typeof appShellEn> = {
   countTaskMany: "tâches",
   countCharacterOne: "caractère",
   countCharacterMany: "caractères",
-  teamInvitesTitle: "Invitations",
-  teamInvitesDescription:
-    "Vos collègues reçoivent un lien par courriel qui les ajoute à cet espace " +
-    "de travail. S'ils ont déjà un compte Loonext, partagez plutôt leur lien " +
-    "d'invitation.",
-  teamInviteExpired: "Expirée, n'occupe pas de siège",
-  teamInviteExpires: "Expire le {date}",
+  teamInvitesTitle: "Inviter un coéquipier",
+  teamPendingHeading: "Pas encore arrivés",
+  teamInviteExpired: "Expirée",
   teamCopyLink: "Copier le lien",
-  teamCopyInviteAria: "Copier le lien d'invitation pour {email}",
   teamInviteLinkCopied: "Lien d'invitation copié.",
   teamInviteLinkCopyFailed: "Impossible de copier le lien.",
-  teamRevoke: "Révoquer",
-  teamRevokeInviteAria: "Révoquer l'invitation pour {email}",
-  teamInviteRevoked: "Invitation révoquée.",
+  teamRevoke: "Annuler l'invitation",
+  teamInviteRevoked: "Invitation annulée.",
   teamResendInvite: "Renvoyer",
   teamResendInviteAria: "Renvoyer l’invitation à {email}",
   teamInviteResent: "Invitation renvoyée.",
   teamInviteResendFailed: "Impossible de renvoyer l’invitation.",
-  teamInviteRevokeFailed: "Impossible de révoquer l'invitation. Réessayez.",
-  teamSeatsFull:
-    "{used} sièges sur {limit}. Passez à un forfait supérieur pour ajouter " +
-    "d'autres membres de votre équipe.",
-  teamSeatsUsed: "{used} sur {limit} places",
+  teamInviteRevokeFailed: "Impossible d'annuler l'invitation. Réessayez.",
+  teamSeatsFull: "Les {limit} places sont toutes occupées.",
+  teamSeatsFullTopPlan:
+    "Les {limit} places sont toutes occupées. Retirez d'abord un coéquipier ou annulez une invitation.",
   teamSeePlans: "Voir les forfaits",
   teamEmailLabel: "Courriel",
   teamRoleLabel: "Rôle",
-  teamNoteLabel: "Quoi lui dire (facultatif)",
+  teamAddNote: "Ajouter une note",
+  teamNoteLabel: "Note",
   teamNotePlaceholder:
     "Ce qu'elle fera, ou tout ce qu'elle devrait savoir dès le premier jour.",
-  teamNoteDescription:
-    "Elle voit ceci une fois, à son arrivée. Vous ne pouvez pas le modifier " +
-    "après l'envoi de l'invitation.",
+  teamNoteDescription: "Affichée une seule fois, à son arrivée.",
   teamNoteCharactersLeft: "{characters} restants",
   teamInviteAction: "Inviter",
   teamSendingInvite: "Envoi…",
   teamInviteSent: "Invitation envoyée à {email}.",
   teamInviteEmailFailed:
-    "L'invitation est enregistrée, mais nous n'avons pas pu écrire à " +
-    "{email} — utilisez « Copier le lien » ci-dessous pour la lui envoyer.",
+    "L'invitation est enregistrée, mais nous n'avons pas pu écrire à {email}. Envoyez-lui le lien vous-même.",
   teamInviteSendFailed: "Impossible d'envoyer l'invitation. Réessayez.",
   teamInviteEmailInvalid: "Entrez une adresse courriel valide.",
   teamInviteNoteTooLong: "Gardez la note sous {max} caractères.",

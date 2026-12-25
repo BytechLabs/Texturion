@@ -93,22 +93,13 @@ struct AutomaticTextsSectionView: View {
     /// When a text waits for somebody, and for how long.
     @ViewBuilder
     private var moreOptions: some View {
-        Button { isMoreOpen.toggle() } label: {
-            HStack(spacing: 6) {
-                Text(t("domain.autoTextsMore"))
-                Image(systemName: "chevron.down")
-                    .font(.scaled(IconSize.small))
-                    .rotationEffect(.degrees(isMoreOpen ? 180 : 0))
-                    .accessibilityHidden(true)
+        FoldButton(label: t("domain.autoTextsMore"), isOpen: $isMoreOpen)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .onAppear {
+                if let settingsAnchor, moreAnchors.contains(settingsAnchor) { isMoreOpen = true }
             }
-        }
-        .buttonStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
-        .onAppear {
-            if let settingsAnchor, moreAnchors.contains(settingsAnchor) { isMoreOpen = true }
-        }
 
         if isMoreOpen {
             SettingsCard(

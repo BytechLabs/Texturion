@@ -11262,3 +11262,41 @@ The texts the product sends by itself were spread over three pages: the missed-c
 - **What US registration holds up is said once, at the top.** The missed-call text and the away reply each said it before.
 - **The note at the end says what never changes and is true of every text above it.** STOP ends all of them, and reminders and the rating question never go out at night. The replies answer a customer who has just written or called, so they go out at any hour.
 - **Business hours keeps the week, closed dates and who is on call.**
+
+## D213 - Team and Devices show people and what can be done about them (amends #163, #236, #332)
+
+Team put when each person joined, the owner's powers and a disabled "Hand it over" ahead of inviting somebody, which is what most people open the page for. Devices listed the whole crew's sign-ins one device at a time. The "Sign out" beside one phone signed that person out of every device they had, and an admin was offered a sign-out for the owner that the server refuses.
+
+- **Team is members, then inviting, then ownership, then two-factor.** A handover that is waiting for an answer moves above all of it, because everybody should see it.
+- **A person's row has their name and their role.** Which numbers they can use and removing them are in its menu, for owners and admins only: the server answers nobody else. People who left are folded away.
+- **An invite needs an email and a role.** A note is one press away. When the seats are used up the form gives way to a sentence that says so and what to do.
+- **An invite that wasn't emailed is not lost.** The phones copy its link right away, and the website offers a button that does. "Expired" is the only badge on an invite, with "Resend" beside it.
+- **The ownership card shows only to somebody who can use it:** an owner with a team, the backup owner, or everybody while the workspace is changing hands. Handing over asks who and says what happens in one dialog.
+- **Your own devices start with the one in your hand** and stop at five until you ask for the rest. A place shows only when it is known, and never the browser's raw text.
+- **Your team's devices are one row per person**, because one press signs that person out everywhere. The owner isn't in an admin's list.
+- **What an app does on this phone only is one card**, on the phones.
+
+## D214 - everything about Lou is one page (amends D89, D117)
+
+Lou does six things, and they were described in four places under different names: cards on the Lou page, switches on its Settings tab, the same switches again under Settings, and a list on Usage. The Lou page's Activity tab was a second list of voicemails, empty for most people, of what Calls already shows. Asking for a caller's request to be picked out of a voicemail did nothing while writing voicemails out was off, and nothing said so.
+
+- **One list, one name each.** A row says where to find it and what comes out, beside its own switch. The Lou page and Settings, Lou draw the same list, and Usage uses the same names.
+- **What the business does comes first**, because Lou's replies are only as good as that sentence. It saves as it is typed.
+- **A switch that needs another turns it on.** Picking out what a caller needs reads the written voicemail, so turning it on turns that on, and it shows as off while voicemails are not written out. Its own choice is kept for when they are again.
+- **A task's address and due date are one switch.** Both are filled in for the person to check, and nobody wants one without the other.
+- **The monthly limit shows from 80% on**, on the row it belongs to. Below that it is a number nobody can act on.
+- **A member sees the same list with the switches locked** and one line that says who can change them.
+- **Lou's mark is a ring of dots** in every menu and button.
+
+## D215 - writing to us happens inside the app (amends #253, #382)
+
+Help opened the person's mail app with a block of workspace details already in it. A phone or a shared tablet without a mail account got a box of ids to copy instead, and "Report this" beside a stuck conversation did nothing there at all. The page also had one card for problems, one for ideas and one about what to expect.
+
+- **One field and one button, on all three apps.** A problem, a question and an idea all go to the same inbox, so nobody has to sort them first.
+- **"Report this" and "Get help from us" open the same form where the person is.** The app already knows what is stuck, so such a report can be sent without a word.
+- **The server adds what we need to look it up**: who wrote, the workspace, the plan, the app's version and its recent errors. The page says so.
+- **It is still email.** The message goes to the support inbox and our reply goes to the person's own address, which the app names once the message is sent. What was written is not stored and there is no ticket.
+- **A message that didn't go out stays in the field**, with the reason beside it.
+- **We reply by email, and write again when something broken is fixed.** The app never says how soon: a time we miss is worse than none.
+- **One workspace can send 20 messages in 24 hours**, on top of three a minute for each person. Each send is a line in the activity log, without what was written, and those lines are the count. Past it, the app gives the email address.
+- **Common questions are folded**, so all five fit on one screen.

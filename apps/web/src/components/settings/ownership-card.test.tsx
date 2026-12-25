@@ -5,8 +5,7 @@
  *
  * These pin the parts that are about SAFETY rather than layout: a handover in
  * flight is shown to everybody (including the plain member who is neither
- * side of it), a workspace with no backup named says so where the owner will
- * see it, and no button that hands a business to somebody appears for a caller
+ * side of it), and no button that hands a business to somebody appears for a caller
  * the server did not authorise.
  *
  * #581/#7 added the second half, at the bottom: the card is where an owner hands
@@ -36,6 +35,7 @@ import {
 import { sayEnglish } from "@/i18n/translate";
 import { ApiError } from "@/lib/api/error";
 import { toast } from "sonner";
+import { chooseOption } from "@/test/simple-select-driver";
 import { OwnershipCard } from "./ownership-card";
 
 const members: Member[] = [
@@ -121,15 +121,14 @@ vi.mock("@/lib/company/provider", () => ({
 const render = () => renderToStaticMarkup(<OwnershipCard members={members} />);
 
 describe(OwnershipCard, () => {
-  it("tells an owner with no backup that nobody is named", () => {
+  it("tells an owner what a backup owner is for", () => {
     state = { ...state, i_am_owner: true, backup_member_id: null };
     const html = render();
-    expect(html).toContain("Nobody named");
-    // And says what that costs them, rather than just flagging a gap.
-    expect(html).toContain("this is the one person who can ask to take over");
+    expect(html).toContain("Backup owner");
+    expect(html).toContain("only this person can ask to take over");
   });
 
-  it("offers no handover controls to somebody who is not the owner", () => {
+  it("draws nothing for somebody with nothing to do or to notice", () => {
     state = {
       ...state,
       i_am_owner: false,
@@ -137,12 +136,24 @@ describe(OwnershipCard, () => {
       can_claim: false,
       can_cancel: false,
     };
-    const html = render();
-    expect(html).not.toContain("Hand it over");
-    expect(html).not.toContain("Ask to take over");
-    expect(html).not.toContain("Backup owner");
-    // They still see who owns the place. It is their workspace too.
-    expect(html).toContain("Sam Founder");
+    expect(render()).toBe("");
+  });
+
+  it("draws nothing for an owner who works alone", () => {
+    state = { ...state, i_am_owner: true, can_offer: true };
+    expect(renderToStaticMarkup(<OwnershipCard members={[members[0]]} />)).toBe("");
+  });
+
+  it("picks the only teammate for the owner who hands the workspace over", () => {
+    state = { ...state, i_am_owner: true, can_offer: true };
+    mutate.mockReset();
+    mount(<OwnershipCard members={members} />);
+    fireEvent.click(screen.getByRole("button", { name: "Hand over this workspace" }));
+    expect(screen.getByText(/They have 7 days to accept/)).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: "Send the offer" }));
+
+    expect(mutate.mock.calls[0][0]).toEqual({ action: "offer", memberId: "m-partner" });
+    cleanup();
   });
 
   it("shows the claim button only to the named backup", () => {
@@ -469,16 +480,14 @@ describe("…and when the server asks who is doing this", () => {
       can_cancel: false,
     };
     refuseOnce("mfa_reprove_required");
-    mount(<OwnershipCard members={members} />);
+    const casey: Member = { ...members[1], id: "m-casey", user_id: "u-casey", display_name: "Casey Crew" };
+    mount(<OwnershipCard members={[...members, casey]} />);
 
-    // Name the teammate, then read the consequences, then press it — the card's
-    // deliberate three steps.
-    fireEvent.keyDown(screen.getByText("Choose a teammate").closest("button")!, {
-      key: "ArrowDown",
-    });
-    fireEvent.click(screen.getByRole("option", { name: "Riley Partner" }));
-    fireEvent.click(screen.getByRole("button", { name: "Hand it over" }));
-    fireEvent.click(screen.getByRole("button", { name: "Offer it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hand over this workspace" }));
+    const send = screen.getByRole("button", { name: "Send the offer" });
+    expect(send.hasAttribute("disabled")).toBe(true);
+    chooseOption(screen.getByLabelText("New owner"), "m-partner");
+    fireEvent.click(send);
 
     await answer("123456");
 

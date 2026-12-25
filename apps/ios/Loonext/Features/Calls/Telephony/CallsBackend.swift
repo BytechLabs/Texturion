@@ -231,8 +231,7 @@ struct CallsService: CallsBackend {
         cursor: String? = nil,
         limit: Int = 25,
         reason: String? = nil,
-        phoneLineId: String? = nil,
-        louActivity: Bool = false
+        phoneLineId: String? = nil
     ) async throws -> Page<Call> {
         try await api.get(
             "/v1/calls",
@@ -242,7 +241,6 @@ struct CallsService: CallsBackend {
                 "limit": String(limit),
                 "reason": reason,
                 "phone_number_id": phoneLineId,
-                "lou_activity": louActivity ? "1" : nil,
             ],
             companyId: companyId,
             cacheInMemory: cursor == nil

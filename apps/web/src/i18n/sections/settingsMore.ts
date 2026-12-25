@@ -299,9 +299,6 @@ export const settingsMoreEn = {
 
   /* Ownership (#332) */
   ownershipTitle: "Ownership",
-  ownershipDescription:
-    "The owner controls billing, the spending cap, and your numbers. Only " +
-    "they can hand that on.",
   ownershipTeammateFallback: "a teammate",
   ownershipTeammateOption: "A teammate",
   ownershipActionFailed: "That didn't go through. Try again.",
@@ -320,41 +317,24 @@ export const settingsMoreEn = {
   ownershipStopped: "Stopped. Nothing changed hands.",
   ownershipStopThis: "Stop this",
   ownershipDecline: "Decline",
-  ownershipOwnerLabel: "Owner",
-  ownershipYou: "You",
   ownershipBackupOwner: "Backup owner",
-  ownershipNobodyNamed: "Nobody named",
   ownershipBackupBody:
-    "If you ever can't get in — you lose your email, or worse — this is the " +
-    "one person who can ask to take over. They wait a week, you can stop it " +
-    "with one click, and everyone gets told. Nothing changes today.",
+    "If you lose access, only this person can ask to take over. You get a week to stop it.",
   ownershipBackupCleared: "Backup owner cleared.",
   ownershipBackupSet: "{name} is your backup owner.",
   ownershipChooseTeammate: "Choose a teammate",
   ownershipNobody: "Nobody",
-  ownershipInviteFirst: "Invite someone first — a backup has to be on the team.",
-  ownershipHandOverTitle: "Hand the workspace over",
-  ownershipHandOverBody:
-    "They have to accept. You stay on the team as an admin.",
-  ownershipHandItOver: "Hand it over",
-  ownershipYouAreBackup: "You are the backup owner",
+  ownershipHandOverTitle: "Hand over this workspace",
+  ownershipNewOwner: "New owner",
   ownershipClaimBody:
-    "If the owner can't act, you can ask to take over. They get a week to " +
-    "stop it, and everyone on the team is told straight away.",
+    "You are the backup owner. If the owner can't act, you can ask to take over.",
   ownershipAskToTakeOver: "Ask to take over",
-  ownershipOfferDialogTitle: "Hand this workspace to {name}?",
   ownershipClaimDialogTitle: "Ask to take over this workspace?",
   ownershipOfferDialogBody:
-    "Nothing changes until they accept. When they do, they control billing, " +
-    "the spending cap, and your numbers — and you stay on the team as an " +
-    "admin. You can cancel any time before they accept, and everyone will be " +
-    "told either way.",
+    "They have 7 days to accept. Then they control billing and your numbers, and you become an admin. You can cancel until they accept.",
   ownershipClaimDialogBody:
-    "The owner will be emailed straight away and can stop this with one click " +
-    "for the next 7 days. Everyone on the team is told too. If nobody stops " +
-    "it, you can complete the takeover after 7 days. Only do this if the " +
-    "owner genuinely cannot act.",
-  ownershipOfferIt: "Offer it",
+    "We email the owner now, and they have 7 days to stop it. If they don't, you can take over. Your whole team is told.",
+  ownershipOfferIt: "Send the offer",
   ownershipOfferSent: "Offered to {name}. They have 7 days to accept.",
   ownershipClaimSent: "Asked. The owner has 7 days to stop it.",
 
@@ -543,8 +523,6 @@ export const settingsMoreEn = {
   rejectionCarrierSaid: "The carrier said: {reason}",
   rejectionTakeMeToIt: "Take me to it",
   rejectionGetHelp: "Get help from us",
-  rejectionMailSubjectPort: "My number transfer keeps getting rejected",
-  rejectionMailSubjectRegistration: "My registration keeps getting rejected",
 
   /* Giving a number up for good (#523) */
   releaseTitle: "Release {number}?",
@@ -703,7 +681,7 @@ export const settingsMoreEn = {
   navTemplates: "Templates & tags",
   navTemplatesDesc: "Saved replies, and the tags your work is filed under",
   navAi: "Lou",
-  navAiDesc: "Pre-fill task address and due date from messages",
+  navAiDesc: "What Lou drafts and fills in for you",
   navUsage: "Usage",
   navUsageDesc: "Fair use and the spending cap you control",
   navBilling: "Billing",
@@ -1434,9 +1412,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   modulePricePerMonth: "{price}/mois",
 
   ownershipTitle: "Propriété",
-  ownershipDescription:
-    "Le propriétaire contrôle la facturation, le plafond de dépenses et vos " +
-    "numéros. Lui seul peut céder ce rôle.",
   ownershipTeammateFallback: "un coéquipier",
   ownershipTeammateOption: "Un coéquipier",
   ownershipActionFailed: "Cela n'a pas fonctionné. Réessayez.",
@@ -1458,47 +1433,24 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   ownershipStopped: "Arrêté. Rien n'a changé de mains.",
   ownershipStopThis: "Arrêter",
   ownershipDecline: "Refuser",
-  ownershipOwnerLabel: "Propriétaire",
-  ownershipYou: "Vous",
   ownershipBackupOwner: "Propriétaire de relève",
-  ownershipNobodyNamed: "Personne de désigné",
   ownershipBackupBody:
-    "Si un jour vous ne pouvez plus entrer — vous perdez votre courriel, ou " +
-    "pire — c'est la seule personne qui peut demander à reprendre l'espace de " +
-    "travail. Elle attend une semaine, vous pouvez l'arrêter d'un seul clic, " +
-    "et tout le monde est prévenu. Rien ne change aujourd'hui.",
+    "Si vous perdez l'accès, seule cette personne peut demander à reprendre l'espace de travail. Vous avez une semaine pour l'arrêter.",
   ownershipBackupCleared: "Propriétaire de relève retiré.",
   ownershipBackupSet: "{name} est votre propriétaire de relève.",
   ownershipChooseTeammate: "Choisissez un coéquipier",
   ownershipNobody: "Personne",
-  ownershipInviteFirst:
-    "Invitez d'abord quelqu'un — la relève doit faire partie de l'équipe.",
-  ownershipHandOverTitle: "Céder l'espace de travail",
-  ownershipHandOverBody:
-    "La personne doit accepter. Vous restez dans l'équipe comme " +
-    "administrateur.",
-  ownershipHandItOver: "Céder l'espace",
-  ownershipYouAreBackup: "Vous êtes le propriétaire de relève",
+  ownershipHandOverTitle: "Céder cet espace de travail",
+  ownershipNewOwner: "Nouveau propriétaire",
   ownershipClaimBody:
-    "Si le propriétaire ne peut pas agir, vous pouvez demander à reprendre " +
-    "l'espace de travail. Il a une semaine pour l'arrêter, et toute l'équipe " +
-    "est prévenue immédiatement.",
+    "Vous êtes le propriétaire de relève. Si le propriétaire ne peut pas agir, vous pouvez demander à reprendre l'espace de travail.",
   ownershipAskToTakeOver: "Demander à reprendre",
-  ownershipOfferDialogTitle: "Céder cet espace de travail à {name} ?",
   ownershipClaimDialogTitle: "Demander à reprendre cet espace de travail ?",
   ownershipOfferDialogBody:
-    "Rien ne change tant que la personne n'a pas accepté. Quand elle le fera, " +
-    "elle contrôlera la facturation, le plafond de dépenses et vos numéros — " +
-    "et vous resterez dans l'équipe comme administrateur. Vous pouvez annuler " +
-    "à tout moment avant qu'elle accepte, et tout le monde sera prévenu dans " +
-    "les deux cas.",
+    "La personne a 7 jours pour accepter. Elle contrôlera alors la facturation et vos numéros, et vous deviendrez administrateur. Vous pouvez annuler tant qu'elle n'a pas accepté.",
   ownershipClaimDialogBody:
-    "Le propriétaire recevra un courriel immédiatement et pourra arrêter cela " +
-    "d'un seul clic pendant les 7 prochains jours. Toute l'équipe est " +
-    "prévenue elle aussi. Si personne ne l'arrête, vous pourrez compléter la " +
-    "reprise après 7 jours. Ne faites cela que si le propriétaire est " +
-    "vraiment incapable d'agir.",
-  ownershipOfferIt: "Céder",
+    "Nous écrivons au propriétaire maintenant, et il a 7 jours pour l'arrêter. S'il ne le fait pas, vous pourrez reprendre l'espace de travail. Toute votre équipe est prévenue.",
+  ownershipOfferIt: "Envoyer l'offre",
   ownershipOfferSent: "Offert à {name}. La personne a 7 jours pour accepter.",
   ownershipClaimSent: "Demande envoyée. Le propriétaire a 7 jours pour l'arrêter.",
 
@@ -1679,10 +1631,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   rejectionCarrierSaid: "Le fournisseur a dit : {reason}",
   rejectionTakeMeToIt: "Amenez-moi au champ",
   rejectionGetHelp: "Obtenir de l'aide",
-  rejectionMailSubjectPort:
-    "Mon transfert de numéro est refusé chaque fois",
-  rejectionMailSubjectRegistration:
-    "Mon inscription est refusée chaque fois",
 
   releaseTitle: "Libérer le {number} ?",
   releaseTypeToConfirm: "Tapez {number} pour confirmer",
@@ -1842,9 +1790,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   navTemplatesDesc:
     "Réponses enregistrées, et les étiquettes qui classent votre travail",
   navAi: "Lou",
-  navAiDesc:
-    "Pré-remplir l'adresse et la date d'échéance d'une tâche à partir des " +
-    "messages",
+  navAiDesc: "Ce que Lou rédige et remplit pour vous",
   navUsage: "Utilisation",
   navUsageDesc: "Utilisation raisonnable et le plafond de dépenses que vous contrôlez",
   navBilling: "Facturation",

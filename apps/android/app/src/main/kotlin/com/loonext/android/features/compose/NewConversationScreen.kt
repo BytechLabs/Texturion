@@ -14,7 +14,6 @@ import com.loonext.android.ui.common.PaperCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,6 +83,7 @@ import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 import com.loonext.android.core.time.TimestampFormat
 import java.util.UUID
 import kotlinx.coroutines.FlowPreview
@@ -964,7 +964,7 @@ private fun MessageBox(
 /** Cream quiet-hours notice — informational, never an error. */
 @Composable
 private fun QuietHoursNotice(text: String) {
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkTheme()
     val bg = if (dark) NoteAmber.DarkBg else BrandColor.Cream
     val ink = NoteAmber.ink()
     Row(

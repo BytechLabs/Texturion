@@ -1,0 +1,229 @@
+package com.loonext.android.features.settings
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.SubscriptionStatus
+import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.ui.common.previewMe
+import com.loonext.android.ui.theme.LoonextTheme
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w390dp-h2400dp")
+class TeamSectionTest {
+    @get:Rule(order = 0)
+    val preferences = SessionPreferencesRule()
+
+    @get:Rule(order = 1)
+    internal val server = TaskTestServer(preferences)
+
+    @get:Rule(order = 2)
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val viewer = previewMe()
+    private val messages = mutableListOf<String>()
+    private var plansOpened = 0
+
+    private fun person(id: String, name: String, role: String, userId: String = "u-$id", gone: String? = null) =
+        """{"id":"$id","user_id":"$userId","role":"$role","display_name":"$name","created_at":"2026-01-01T00:00:00Z",
+            "deactivated_at":${gone?.let { "\"$it\"" }}}"""
+
+    private fun team(vararg people: String) =
+        server.answer("GET /v1/members", """{"data":[${people.joinToString()}],"next_cursor":null}""")
+
+    private fun invite(id: String, email: String, daysLeft: Long) =
+        """{"id":"$id","company_id":"co_1","invited_by":"u1","email":"$email","role":"member","expires_at":"${Instant.now().plus(daysLeft, ChronoUnit.DAYS)}",
+            "created_at":"2026-01-01T00:00:00Z","allowed_actions":["revoke","resend"]}"""
+
+    private fun ownership(vararg fields: String) = server.answer(
+        "GET /v1/company/ownership",
+        """{"owner_member_id":"m1"${fields.joinToString("") { ",$it" }}}""",
+    )
+
+    @Before
+    fun people() {
+        team(
+            person("m1", "Dana", "owner", userId = viewer.user_id),
+            person("m2", "Sam", "member"),
+            person("m3", "Alex", "member", gone = "2026-06-01T00:00:00Z"),
+        )
+        ownership(""""i_am_owner":true""", """"can_offer":true""")
+    }
+
+    private fun show(role: String = "owner", plan: String = "pro", seats: Int = 10) {
+        val scope = SettingsScope(
+            server.graph, SettingsRepository(server.graph.api), "co_1", viewer, role,
+            showMessage = { messages += it },
+        )
+        val company = CompanyView(
+            id = "co_1",
+            name = "Plumbing",
+            country = "CA",
+            us_texting_enabled = false,
+            requested_area_code = "416",
+            timezone = "America/Toronto",
+            plan = plan,
+            seat_limit = seats,
+            subscription_status = SubscriptionStatus.ACTIVE,
+            created_at = "2026-01-01T00:00:00Z",
+            updated_at = "2026-01-01T00:00:00Z",
+        )
+        compose.setContent {
+            LoonextTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    TeamSection(scope, company, onRefreshCompany = {}, onOpenPlans = { plansOpened++ })
+                }
+            }
+        }
+        waitFor("Members")
+    }
+
+    private fun isShown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.waitForIdle(); isShown(text) }
+
+    // The window is tall enough to hold the whole page, so nothing has to scroll.
+    private fun press(text: String) {
+        compose.onNode(hasText(text) and hasClickAction()).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun openMenuOf(name: String) {
+        compose.onNodeWithContentDescription("More actions for $name").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a teammate can be removed from their menu and the owner cannot`() {
+        show()
+        openMenuOf("Dana")
+        assertTrue(isShown("Numbers they can use"))
+        assertTrue(!isShown("Remove from team"))
+        press("Numbers they can use")
+        waitFor("Done")
+        press("Done")
+
+        openMenuOf("Sam")
+        press("Remove from team")
+        waitFor("Remove Sam?")
+    }
+
+    @Test
+    fun `a member who cannot manage the team gets no menus`() {
+        ownership(""""i_am_owner":false""")
+        show(role = "member")
+        waitFor("Only owners and admins can invite or remove teammates.")
+        assertTrue(compose.onAllNodes(hasContentDescription("More actions", substring = true)).fetchSemanticsNodes().isEmpty())
+        assertTrue(!isShown("Ownership"))
+    }
+
+    @Test
+    fun `people who left stay folded away until asked for`() {
+        show()
+        assertTrue(!isShown("Alex"))
+        press("Removed teammates")
+        assertTrue(isShown("Alex"))
+    }
+
+    @Test
+    fun `the note appears when somebody wants to write one`() {
+        show()
+        assertTrue(!isShown("They see it once, when they join."))
+        press("Add a note")
+        assertTrue(isShown("They see it once, when they join."))
+        assertTrue(!isShown("Add a note"))
+    }
+
+    @Test
+    fun `a full team is offered a bigger plan in place of the form`() {
+        show(plan = "starter", seats = 2)
+        waitFor("All 2 seats are in use.")
+        assertTrue(!isShown("Email"))
+        press("See plans")
+        assertEquals(1, plansOpened)
+    }
+
+    @Test
+    fun `a full team on the top plan is told what frees a seat`() {
+        show(seats = 2)
+        waitFor("All 2 seats are in use. Remove a teammate or cancel an invite first.")
+        assertTrue(!isShown("See plans"))
+    }
+
+    @Test
+    fun `an expired invite is resent from its row and a live one from its menu`() {
+        server.answer(
+            "GET /v1/invites",
+            """{"data":[${invite("i1", "casey@example.com", 5)},${invite("i2", "books@example.com", -1)}],"next_cursor":null}""",
+        )
+        server.answer("POST /v1/invites/i2/resend", invite("i2", "books@example.com", 7))
+        show()
+        waitFor("Expired")
+        press("Resend")
+        compose.waitUntil(10_000) { compose.waitForIdle(); "Invite resent." in messages }
+        assertEquals("POST /v1/invites/i2/resend", server.sent.single().substringBefore(" {"))
+
+        openMenuOf("casey@example.com")
+        press("Cancel invite")
+        compose.waitUntil(10_000) { compose.waitForIdle(); "Invite cancelled." in messages }
+        assertEquals("DELETE /v1/invites/i1", server.sent.last())
+    }
+
+    @Test
+    fun `handing over picks the only teammate`() {
+        show()
+        press("Hand over this workspace")
+        press("Send the offer")
+        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
+        assertTrue(server.sent.first(), server.sent.first().contains("m2"))
+    }
+
+    @Test
+    fun `handing over with a choice waits for one`() {
+        team(
+            person("m1", "Dana", "owner", userId = viewer.user_id),
+            person("m2", "Sam", "member"),
+            person("m4", "Jo", "member"),
+        )
+        show()
+        press("Hand over this workspace")
+        compose.onNodeWithText("Send the offer").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a workspace changing hands says so first`() {
+        ownership(
+            """"i_am_owner":true""",
+            """"can_cancel":true""",
+            """"pending":{"kind":"offer","to_member_id":"m2","ready":true,"mine":false,"created_at":"2026-01-01T00:00:00Z",
+                "ripens_at":"2026-01-01T00:00:00Z","expires_at":"2099-01-01T00:00:00Z"}""",
+        )
+        show()
+        val notice = compose.onNodeWithText("Ownership").fetchSemanticsNode().boundsInRoot.top
+        val members = compose.onNodeWithText("Members").fetchSemanticsNode().boundsInRoot.top
+        assertTrue("the handover comes before the members", notice < members)
+    }
+}

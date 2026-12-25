@@ -30,155 +30,17 @@ package com.loonext.android.core.i18n
  */
 object SettingsStrings : AppStrings.Section {
     override val en: Map<String, String> =
-        AI_EN + CLOSED_DATES_EN + CONTACT_FIELDS_EN + LEAVE_EN + HELP_EN +
+        CLOSED_DATES_EN + CONTACT_FIELDS_EN + LEAVE_EN +
             SUPPORT_EN + DELETE_ACCOUNT_EN + EMERGENCY_EN + DEVICES_EN +
             HOURS_EN + CALLING_EN + HELD_EN + HOLD_COPY_EN + REGISTRATION_EN +
             BILLING_EN + LEAD_SOURCES_EN + SIGN_IN_EN
 
     override val frCA: Map<String, String> =
-        AI_FR + CLOSED_DATES_FR + CONTACT_FIELDS_FR + LEAVE_FR + HELP_FR +
+        CLOSED_DATES_FR + CONTACT_FIELDS_FR + LEAVE_FR +
             SUPPORT_FR + DELETE_ACCOUNT_FR + EMERGENCY_FR + DEVICES_FR +
             HOURS_FR + CALLING_FR + HELD_FR + HOLD_COPY_FR + REGISTRATION_FR +
             BILLING_FR + LEAD_SOURCES_FR + SIGN_IN_FR
 }
-
-// ---------------------------------------------------------------------------
-// Settings → AI (#214, #247, #367, #507)
-// ---------------------------------------------------------------------------
-
-/**
- * The thresholds ride in as `{messages}` and `{days}` rather than being spelled
- * out, for the reason the Kotlin they came from gives: a number in settings copy
- * that disagrees with the rule is how somebody learns not to trust the settings
- * screen. The French has to interpolate the same two or the sentence promises a
- * rule with no number in it — which `AppStringsTest` checks in both languages.
- */
-private val AI_EN = mapOf(
-    "settings.aiIntro" to
-        "Let the app pre-fill task details from a message. Every suggestion is " +
-        "yours to review and edit before you save — nothing is sent or applied " +
-        "on its own.",
-    "settings.aiTaskCard" to "When you make a task from a message",
-    "settings.aiSuggestAddress" to "Suggest an address",
-    "settings.aiSuggestAddressHelp" to
-        "Read a job location out of the message (or fall back to the contact's " +
-        "address) and pre-fill the task's address. It shows where each part came " +
-        "from; you can edit or clear it before saving.",
-    "settings.aiSuggestDue" to "Suggest a due date & time",
-    "settings.aiSuggestDueHelp" to
-        "Turn phrases like \"tomorrow at 2pm\" or \"next Tuesday\" into a due date " +
-        "in your workspace's timezone. Always editable before you save.",
-    "settings.aiBusinessCard" to "What Lou knows about your business",
-    "settings.aiBusinessHelp" to
-        "One sentence, in your words. Without it Lou will not say what your " +
-        "business does, because anything it said would be guesswork. With it, " +
-        "drafts can answer \"do you do X?\" honestly.",
-    "settings.aiBusinessPlaceholder" to
-        "We paint houses and do small renovations in Calgary.",
-    "settings.aiBusinessCount" to "{count} / {max}",
-    "settings.aiThreadCard" to "When you open a long conversation",
-    "settings.aiCatchUp" to "Let Lou catch you up",
-    "settings.aiCatchUpHelp" to
-        "On a conversation of {messages} messages or more — or a shorter one nobody has " +
-        "touched in {days} days — offer a short catch-up: what they asked, what " +
-        "you said, what is still open. Lou reads the conversation to write it, " +
-        "and every line quotes a real message you can tap straight to. It is only " +
-        "ever offered, never automatic, and it changes nothing about which " +
-        "conversations you see or the order they come in.",
-    "settings.aiReplyCard" to "When you reply to a customer",
-    "settings.aiDraftReplies" to "Let Lou draft replies",
-    "settings.aiDraftRepliesHelp" to
-        "Offer a few short replies you can edit before sending, drawn from the " +
-        "conversation so far. Start typing and they finish what you started instead.",
-    "settings.aiWrapUpCard" to "After you hang up",
-    "settings.aiWrapUp" to "Let Lou write down your wrap-up",
-    "settings.aiWrapUpHelp" to
-        "Hold the microphone in the note box and say what was agreed — the quote, " +
-        "the promise, the next step. Lou writes your words down for you to check " +
-        "and post as an internal note. It hears only you, on your own phone, " +
-        "after the call has ended: never the call and never the customer. The " +
-        "recording is deleted as soon as the words come back, and nothing is " +
-        "posted until you post it.",
-    "settings.aiVoicemailCard" to "When someone leaves a voicemail",
-    "settings.aiTranscribe" to "Let Lou write voicemails down",
-    "settings.aiTranscribeHelp" to
-        "Show what a voicemail says next to the recording, so you can read it " +
-        "when playing it isn't an option. The recording is always kept either way.",
-    "settings.aiVoicemailIntake" to "Pull the request out of a voicemail",
-    "settings.aiVoicemailIntakeHelp" to
-        "Lou reads the transcript and shows what the caller wanted and where, " +
-        "above the recording. Your greeting is untouched — if you want callers to " +
-        "say the address, ask them for it in your own greeting. Nothing books " +
-        "anything and nobody is put through a menu.",
-    "settings.aiReadOnly" to "Only owners and admins can change these.",
-)
-
-private val AI_FR = mapOf(
-    "settings.aiIntro" to
-        "Laissez l'application pré-remplir les détails d'une tâche à partir d'un " +
-        "texto. Chaque suggestion vous revient : vous la vérifiez et la modifiez " +
-        "avant d'enregistrer — rien n'est envoyé ni appliqué tout seul.",
-    "settings.aiTaskCard" to "Quand vous créez une tâche à partir d'un texto",
-    "settings.aiSuggestAddress" to "Suggérer une adresse",
-    "settings.aiSuggestAddressHelp" to
-        "Repère le lieu des travaux dans le texto (ou reprend l'adresse du client) " +
-        "et pré-remplit l'adresse de la tâche. L'application indique d'où vient " +
-        "chaque élément ; vous pouvez le modifier ou l'effacer avant d'enregistrer.",
-    "settings.aiSuggestDue" to "Suggérer une date et une heure d'échéance",
-    "settings.aiSuggestDueHelp" to
-        "Transforme des formules comme « demain à 14 h » ou « mardi prochain » en " +
-        "date d'échéance, dans le fuseau horaire de votre espace de travail. " +
-        "Toujours modifiable avant d'enregistrer.",
-    "settings.aiBusinessCard" to "Ce que Lou sait de votre entreprise",
-    "settings.aiBusinessHelp" to
-        "Une phrase, dans vos mots. Sans elle, Lou ne dira pas ce que votre " +
-        "entreprise fait, parce que tout ce qu'il en dirait serait une " +
-        "supposition. Avec elle, les brouillons peuvent répondre honnêtement à " +
-        "« faites-vous ceci ? ».",
-    "settings.aiBusinessPlaceholder" to
-        "Nous peignons des maisons et faisons de petites rénovations à Calgary.",
-    "settings.aiBusinessCount" to "{count} / {max}",
-    "settings.aiThreadCard" to "Quand vous ouvrez une longue conversation",
-    "settings.aiCatchUp" to "Laisser Lou vous résumer la conversation",
-    "settings.aiCatchUpHelp" to
-        "Dans une conversation de {messages} textos ou plus — ou une plus courte à " +
-        "laquelle personne n'a touché depuis {days} jours — propose un court " +
-        "résumé : ce que le client a demandé, ce que vous avez répondu, ce qui " +
-        "reste en suspens. Lou lit la conversation pour l'écrire, et chaque ligne " +
-        "cite un vrai texto que vous pouvez ouvrir d'une touche. Ce n'est jamais " +
-        "qu'une proposition, jamais automatique, et cela ne change rien aux " +
-        "conversations que vous voyez ni à leur ordre.",
-    "settings.aiReplyCard" to "Quand vous répondez à un client",
-    "settings.aiDraftReplies" to "Laisser Lou rédiger des réponses",
-    "settings.aiDraftRepliesHelp" to
-        "Propose quelques réponses courtes que vous pouvez modifier avant " +
-        "l'envoi, tirées de la conversation jusqu'ici. Commencez à écrire et " +
-        "elles termineront plutôt ce que vous avez commencé.",
-    "settings.aiWrapUpCard" to "Après avoir raccroché",
-    "settings.aiWrapUp" to "Laisser Lou écrire votre compte rendu",
-    "settings.aiWrapUpHelp" to
-        "Maintenez le microphone dans la boîte de note et dites ce qui a été " +
-        "convenu : le devis, la promesse, la prochaine étape. Lou met vos mots par " +
-        "écrit pour que vous les vérifiiez et les publiiez en note interne. Il " +
-        "n'entend que vous, sur votre propre téléphone, une fois l'appel terminé : " +
-        "jamais l'appel et jamais le client. L'enregistrement est supprimé dès que " +
-        "les mots reviennent, et rien n'est publié tant que vous ne le publiez pas.",
-    "settings.aiVoicemailCard" to "Quand quelqu'un laisse un message vocal",
-    "settings.aiTranscribe" to "Laisser Lou mettre les messages vocaux par écrit",
-    "settings.aiTranscribeHelp" to
-        "Affiche le contenu d'un message vocal à côté de l'enregistrement, pour " +
-        "que vous puissiez le lire quand l'écouter n'est pas possible. " +
-        "L'enregistrement est conservé dans tous les cas.",
-    "settings.aiVoicemailIntake" to "Dégager la demande d'un message vocal",
-    "settings.aiVoicemailIntakeHelp" to
-        "Lou lit la transcription et affiche ce que l'appelant voulait et où, " +
-        "au-dessus de l'enregistrement. Votre message d'accueil reste intact — si " +
-        "vous voulez que les appelants donnent l'adresse, demandez-la dans votre " +
-        "propre message d'accueil. Rien n'est réservé et personne n'est renvoyé à " +
-        "un menu.",
-    "settings.aiReadOnly" to
-        "Seuls les propriétaires et les administrateurs peuvent modifier ces réglages.",
-)
 
 // ---------------------------------------------------------------------------
 // Settings → Hours → closed dates (#402)
@@ -389,77 +251,6 @@ private val LEAVE_FR = mapOf(
 )
 
 // ---------------------------------------------------------------------------
-// Settings → Help (#382, #253, #321, #555)
-// ---------------------------------------------------------------------------
-
-/**
- * The help screen's own headings. The FAQ, the fix promise and the reply
- * promise moved into [SUPPORT_EN] below, where the support pre-fill lives;
- * `SUPPORT_TOPICS` and friends in `HelpSection.kt` now READ this catalogue's
- * English rather than holding a second copy of it, so `SupportPortTest` still
- * compares the shipped sentence against `packages/shared/src/support.ts`.
- */
-private val HELP_EN = mapOf(
-    "settings.helpEmailTitle" to "Email us",
-    "settings.helpEmailIntro" to
-        "Opens your mail app with your workspace details already filled in, so we " +
-        "can look it up without asking you first.",
-    "settings.helpEmailAction" to "Email {email}",
-    "settings.helpWhatToSay" to
-        "Say what you expected and what happened instead. If it's about a specific " +
-        "text or call, the customer's number and roughly when it happened is " +
-        "usually all we need.",
-    "settings.helpNoMailAppTitle" to "If that button doesn't open anything",
-    "settings.helpNoMailAppIntro" to
-        "Write to {email} from any email app and paste this in.",
-    "settings.helpIdeaTitle" to "Got an idea?",
-    "settings.helpIdeaIntro" to
-        "Something we don't do yet, or do in a way that doesn't fit how you work.",
-    "settings.helpIdeaAction" to "Send an idea",
-    "settings.helpIdeaNote" to
-        "This goes to the same place, under its own subject so it doesn't get " +
-        "triaged as a fault. Half of what's in the product came from someone " +
-        "describing their day.",
-    "settings.helpFaqTitle" to "Common questions",
-    "settings.helpFaqIntro" to "The things that confuse people most, answered straight.",
-    "settings.helpExpectTitle" to "What to expect",
-    "settings.helpExpectIntro" to
-        "An honest answer rather than a promise we'd have to break.",
-)
-
-private val HELP_FR = mapOf(
-    "settings.helpEmailTitle" to "Écrivez-nous",
-    "settings.helpEmailIntro" to
-        "Ouvre votre application de courriel avec les détails de votre espace de " +
-        "travail déjà remplis, pour que nous puissions le retrouver sans vous le " +
-        "demander.",
-    "settings.helpEmailAction" to "Écrire à {email}",
-    "settings.helpWhatToSay" to
-        "Dites ce que vous attendiez et ce qui s'est passé à la place. S'il s'agit " +
-        "d'un texto ou d'un appel précis, le numéro du client et le moment " +
-        "approximatif nous suffisent en général.",
-    "settings.helpNoMailAppTitle" to "Si ce bouton n'ouvre rien",
-    "settings.helpNoMailAppIntro" to
-        "Écrivez à {email} depuis n'importe quelle application de courriel et " +
-        "collez ceci.",
-    "settings.helpIdeaTitle" to "Une idée ?",
-    "settings.helpIdeaIntro" to
-        "Quelque chose que nous ne faisons pas encore, ou que nous faisons d'une " +
-        "façon qui ne convient pas à votre travail.",
-    "settings.helpIdeaAction" to "Envoyer une idée",
-    "settings.helpIdeaNote" to
-        "Cela arrive au même endroit, sous son propre objet, pour ne pas être " +
-        "traité comme une panne. La moitié de ce qui est dans le produit vient de " +
-        "quelqu'un qui nous a décrit sa journée.",
-    "settings.helpFaqTitle" to "Questions fréquentes",
-    "settings.helpFaqIntro" to
-        "Ce qui déroute le plus les gens, expliqué franchement.",
-    "settings.helpExpectTitle" to "À quoi vous attendre",
-    "settings.helpExpectIntro" to
-        "Une réponse honnête plutôt qu'une promesse que nous devrions rompre.",
-)
-
-// ---------------------------------------------------------------------------
 // Settings → deleting your own account (#346, #371)
 // ---------------------------------------------------------------------------
 
@@ -631,142 +422,97 @@ private val EMERGENCY_FR = mapOf(
 // ---------------------------------------------------------------------------
 
 /**
- * Every count sentence exists TWICE — one device and several — rather than
- * dropping a "3 devices" phrase into a shared stem. `deviceCountLabel` builds
- * that phrase in English only, so the shared-stem version would have printed an
- * English fragment in the middle of a French warning about somebody's phone.
+ * A sentence with a count in it is written twice, for one device and for more:
+ * French agrees the verb and the noun with the number.
  */
 private val DEVICES_EN = mapOf(
     "settings.devicesMineTitle" to "Your devices",
-    "settings.devicesMineIntro" to
-        "Anything signed in as you, in any workspace. Signing one out takes effect " +
-        "on its next tap.",
-    "settings.devicesNoneSignedIn" to
-        "Nothing is signed in — which cannot be true, since you are reading this. " +
-        "Pull to refresh and check again.",
-    "settings.devicesLocationUnknown" to "Location not available",
+    "settings.devicesNoneSignedIn" to "No devices to show.",
+    "settings.devicesShowAll" to "Show all {count}",
     "settings.devicesThisDevice" to "This device",
     "settings.deviceWeb" to "Web browser",
     "settings.deviceBrowserOn" to "{browser} on {system}",
     "settings.deviceAndroid" to "Android app",
     "settings.deviceIos" to "iPhone or iPad",
     "settings.deviceUnknown" to "Unrecognised device",
-    "settings.devicesLastActive" to "Last active {lastActive} · signed in {signedIn}",
+    "settings.devicesLastActive" to "Last active {when}",
     "settings.devicesSignOut" to "Sign out",
     "settings.devicesSignedOutThatOne" to "Signed that device out.",
     "settings.devicesSignOutEverywhere" to "Sign out everywhere else",
     "settings.devicesSignOutEverywhereTitle" to "Sign out everywhere else?",
     "settings.devicesSignOutEverywhereBodyOne" to
-        "1 device will stop working on the next tap, and stop receiving your " +
-        "customers' messages. You stay signed in here. Anyone who should still have " +
-        "access can sign back in.",
+        "One other device will be signed out and stop getting your customers' " +
+        "messages. You stay signed in here.",
     "settings.devicesSignOutEverywhereBody" to
-        "{count} devices will stop working on the next tap, and stop receiving your " +
-        "customers' messages. You stay signed in here. Anyone who should still have " +
-        "access can sign back in.",
+        "{count} other devices will be signed out and stop getting your customers' " +
+        "messages. You stay signed in here.",
     "settings.devicesSignThemOut" to "Sign them out",
     "settings.devicesNothingElseSignedIn" to "Nothing else was signed in.",
     "settings.devicesSignedOutOne" to "Signed out 1 device.",
     "settings.devicesSignedOutMany" to "Signed out {count} devices.",
-    "settings.devicesCrewTitle" to "The crew's devices",
-    "settings.devicesCrewIntro" to
-        "Everything signed in to this workspace. Removing someone already ends " +
-        "their access — this is for a phone that went missing while they are still " +
-        "on the team.",
-    "settings.devicesCrewNoneSignedIn" to
-        "Nobody on the crew has anything signed in right now.",
-    "settings.devicesCrewMemberFallback" to "A crew member",
+    "settings.devicesCrewTitle" to "Your team's devices",
+    "settings.devicesCrewNoneSignedIn" to "Nobody else is signed in.",
+    "settings.devicesCrewCount" to "{count} devices, last active {when}",
+    "settings.devicesCrewCountOne" to "{count} device, last active {when}",
+    "settings.devicesCrewMemberFallback" to "A teammate",
     "settings.devicesSignMemberOutTitle" to "Sign {name} out?",
-    // Byte-identical to what `deviceCountLabel(1)` used to produce in this
-    // sentence, awkward dash and all. Splitting the plural out is forced (French
-    // agrees the verb), but rewording the English while doing it would be a copy
-    // change smuggled in under an extraction.
-    "settings.devicesSignMemberOutBodyOne" to
-        "Every device they are signed in on — 1 device right now — stops working on " +
-        "its next tap and stops receiving this workspace's messages. They keep " +
-        "their seat and can sign back in; a call they are on right now is not cut off.",
+    "settings.devicesSignMemberOutAria" to "Sign out {name}",
     "settings.devicesSignMemberOutBody" to
-        "Every device they are signed in on — {count} right now — stops working on " +
-        "its next tap and stops receiving this workspace's messages. They keep " +
-        "their seat and can sign back in; a call they are on right now is not cut off.",
+        "They are signed out on every device and stop getting your customers' " +
+        "messages. They stay on the team and can sign back in.",
     "settings.devicesTheyHadNothing" to "They had nothing signed in.",
     "settings.devicesSignedMemberOutOne" to "Signed {name} out of 1 device.",
     "settings.devicesSignedMemberOutMany" to "Signed {name} out of {count} devices.",
-    "settings.devicesThisPhoneOnly" to
-        "This phone only. Your other devices keep their own answer.",
-    "settings.devicesAppLockTitle" to "Lock this app",
-    "settings.devicesAppLockLabel" to "Ask before showing the inbox",
+    "settings.devicesThisPhone" to "This phone",
+    "settings.devicesAppLockLabel" to "Lock the app",
     "settings.devicesAppLockHelp" to
-        "Your fingerprint, face or screen lock, whenever the app has been away for " +
-        "a minute. Worth it if this phone is ever handed to somebody else.",
-    "settings.devicesMobileDataTitle" to "Mobile data",
+        "Asks for your fingerprint, face or screen lock after a minute away.",
 )
 
 private val DEVICES_FR = mapOf(
     "settings.devicesMineTitle" to "Vos appareils",
-    "settings.devicesMineIntro" to
-        "Tout ce qui est connecté en votre nom, dans n'importe quel espace de " +
-        "travail. La déconnexion d'un appareil prend effet à sa prochaine touche.",
-    "settings.devicesNoneSignedIn" to
-        "Rien n'est connecté — ce qui ne peut pas être vrai, puisque vous lisez " +
-        "ceci. Tirez pour actualiser et vérifiez de nouveau.",
-    "settings.devicesLocationUnknown" to "Lieu non disponible",
+    "settings.devicesNoneSignedIn" to "Aucun appareil à afficher.",
+    "settings.devicesShowAll" to "Afficher les {count}",
     "settings.devicesThisDevice" to "Cet appareil",
     "settings.deviceWeb" to "Navigateur web",
     "settings.deviceBrowserOn" to "{browser} sur {system}",
     "settings.deviceAndroid" to "Application Android",
     "settings.deviceIos" to "iPhone ou iPad",
     "settings.deviceUnknown" to "Appareil non reconnu",
-    "settings.devicesLastActive" to
-        "Dernière activité {lastActive} · connecté {signedIn}",
+    "settings.devicesLastActive" to "Dernière activité {when}",
     "settings.devicesSignOut" to "Déconnecter",
     "settings.devicesSignedOutThatOne" to "Cet appareil a été déconnecté.",
     "settings.devicesSignOutEverywhere" to "Déconnecter partout ailleurs",
     "settings.devicesSignOutEverywhereTitle" to "Déconnecter partout ailleurs ?",
     "settings.devicesSignOutEverywhereBodyOne" to
-        "1 appareil cessera de fonctionner à la prochaine touche et cessera de " +
-        "recevoir les textos de vos clients. Vous restez connecté ici. Quiconque " +
-        "doit garder l'accès peut se reconnecter.",
+        "Un autre appareil sera déconnecté et ne recevra plus les messages de vos " +
+        "clients. Vous restez connecté ici.",
     "settings.devicesSignOutEverywhereBody" to
-        "{count} appareils cesseront de fonctionner à la prochaine touche et " +
-        "cesseront de recevoir les textos de vos clients. Vous restez connecté ici. " +
-        "Quiconque doit garder l'accès peut se reconnecter.",
+        "{count} autres appareils seront déconnectés et ne recevront plus les messages " +
+        "de vos clients. Vous restez connecté ici.",
     "settings.devicesSignThemOut" to "Les déconnecter",
     "settings.devicesNothingElseSignedIn" to "Rien d'autre n'était connecté.",
     "settings.devicesSignedOutOne" to "1 appareil déconnecté.",
     "settings.devicesSignedOutMany" to "{count} appareils déconnectés.",
-    "settings.devicesCrewTitle" to "Les appareils de l'équipe",
-    "settings.devicesCrewIntro" to
-        "Tout ce qui est connecté à cet espace de travail. Retirer quelqu'un met " +
-        "déjà fin à son accès — ceci sert au téléphone égaré d'une personne " +
-        "toujours dans l'équipe.",
-    "settings.devicesCrewNoneSignedIn" to
-        "Personne dans l'équipe n'a d'appareil connecté en ce moment.",
-    "settings.devicesCrewMemberFallback" to "Un membre de l'équipe",
+    "settings.devicesCrewTitle" to "Les appareils de votre équipe",
+    "settings.devicesCrewNoneSignedIn" to "Personne d'autre n'est connecté.",
+    "settings.devicesCrewCount" to "{count} appareils, dernière activité {when}",
+    "settings.devicesCrewCountOne" to "{count} appareil, dernière activité {when}",
+    "settings.devicesCrewMemberFallback" to "Un coéquipier",
     "settings.devicesSignMemberOutTitle" to "Déconnecter {name} ?",
-    "settings.devicesSignMemberOutBodyOne" to
-        "Chaque appareil sur lequel cette personne est connectée — 1 appareil en ce " +
-        "moment — cessera de fonctionner à sa prochaine touche et cessera de " +
-        "recevoir les textos de cet espace de travail. Elle garde sa place et peut " +
-        "se reconnecter ; un appel en cours n'est pas coupé.",
+    "settings.devicesSignMemberOutAria" to "Déconnecter {name}",
     "settings.devicesSignMemberOutBody" to
-        "Chaque appareil sur lequel cette personne est connectée — {count} en ce " +
-        "moment — cessera de fonctionner à sa prochaine touche et cessera de " +
-        "recevoir les textos de cet espace de travail. Elle garde sa place et peut " +
-        "se reconnecter ; un appel en cours n'est pas coupé.",
+        "Cette personne est déconnectée de tous ses appareils et ne reçoit plus les " +
+        "messages de vos clients. Elle reste dans l'équipe et peut se reconnecter.",
     "settings.devicesTheyHadNothing" to "Cette personne n'avait rien de connecté.",
     "settings.devicesSignedMemberOutOne" to "{name} a été déconnecté de 1 appareil.",
     "settings.devicesSignedMemberOutMany" to
         "{name} a été déconnecté de {count} appareils.",
-    "settings.devicesThisPhoneOnly" to
-        "Ce téléphone seulement. Vos autres appareils gardent leur propre réglage.",
-    "settings.devicesAppLockTitle" to "Verrouiller cette application",
-    "settings.devicesAppLockLabel" to "Demander avant d'afficher la boîte de réception",
+    "settings.devicesThisPhone" to "Ce téléphone",
+    "settings.devicesAppLockLabel" to "Verrouiller l'application",
     "settings.devicesAppLockHelp" to
-        "Votre empreinte, votre visage ou le verrouillage de l'écran, dès que " +
-        "l'application a été mise de côté une minute. Utile si ce téléphone est " +
-        "parfois remis à quelqu'un d'autre.",
-    "settings.devicesMobileDataTitle" to "Données mobiles",
+        "Demande votre empreinte, votre visage ou le verrouillage de l'écran après une " +
+        "minute d'absence.",
 )
 
 // ---------------------------------------------------------------------------
@@ -1434,7 +1180,7 @@ private val BILLING_EN = mapOf(
         "past that, sends pause right away.",
     "settings.offerComeBackOnStarter" to "Come back on Starter",
     "settings.offerGetHelp" to "Get help",
-    "settings.offerMissingBody" to "If the thing you needed is not here, the fastest way to change that is to tell us what it was. We answer {when}. {promise}",
+    "settings.offerMissingBody" to "If the thing you needed is not here, the fastest way to change that is to tell us what it was. {promise}",
     "settings.offerMissingHeading" to "Tell us what was missing",
     "settings.offerPausedSeasonalBody" to "Your number and your whole message history are held for as long as you stay paused — nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
     "settings.offerPausedSeasonalHeading" to "Your plan is already paused, and that hold has no deadline",
@@ -1773,7 +1519,7 @@ private val BILLING_FR = mapOf(
         "avez déjà dépassé ce nombre, les envois s'arrêtent tout de suite.",
     "settings.offerComeBackOnStarter" to "Revenir sur Starter",
     "settings.offerGetHelp" to "Obtenir de l'aide",
-    "settings.offerMissingBody" to "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. Nous répondons {when}. {promise}",
+    "settings.offerMissingBody" to "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. {promise}",
     "settings.offerMissingHeading" to "Dites-nous ce qui manquait",
     "settings.offerPausedSeasonalBody" to "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause — rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
     "settings.offerPausedSeasonalHeading" to "Votre forfait est déjà en pause, et cette conservation n'a aucune échéance",
@@ -1857,73 +1603,31 @@ private val BILLING_FR = mapOf(
 // Settings → Help → the route to a human (#382, #253, #321)
 // ---------------------------------------------------------------------------
 
-/**
- * The support pre-fill and the questions it exists to make unnecessary.
- *
- * ## Two readers, two languages, one key each
- *
- * A support report is read TWICE. The person writing it reads the screen and the
- * body of the mail their phone opens; we read the subject line. So each sentence
- * is one key with two translations, and the two readers ask for it differently:
- * `supportBody` resolves it in the READER's language, and `supportSubjectFor`
- * resolves the same key against the ENGLISH table on purpose.
- *
- * The subject is the inbox's index. `supportSubjectFor` gives every reporter of
- * one failure the identical subject so a single search finds all of them, and
- * `docs/RELEASING.md` makes the reply a step of every release — that mechanism
- * is what #321's "we write back when it's fixed" promise rests on. A subject
- * line that changed with the reporter's language would split each failure into
- * two piles, and the pattern that matters most, five reports of one thing in a
- * morning, would be the one that stopped being visible.
- *
- * ## The response time is quoted, not translated
- *
- * `{time}` inside `helpReplyPromise` is `SUPPORT_RESPONSE_TIME`, the ONE
- * constant three clients and `SupportPortTest` read. Web interpolates the
- * English into its French for the same reason. It is listed as a known gap in
- * the extraction report rather than quietly forked here — a promise about how
- * fast we answer is not a sentence one client should reword alone.
- *
- * `android` in `supportBodyApp` is the platform's name and is never translated.
- */
+/** Writing to us, and the questions people write in with most. The website uses the same keys. */
 private val SUPPORT_EN = mapOf(
     // -- what the person was looking at, for the subject and the body --------
-    "settings.supportSituationRegistrationPending" to "US registration is pending approval",
-    "settings.supportSituationRegistrationSuspended" to
-        "the carrier suspended our US registration",
-    "settings.supportSituationUsTextingOff" to "US texting is off for this workspace",
-    "settings.supportSituationUsageCap" to "sending is paused at the spending cap",
-    "settings.supportSituationSubscription" to "the subscription is not active",
-    "settings.supportSituationOptedOut" to "this customer is opted out",
-    "settings.supportSituationOptOutHint" to "an opt-out was detected in the conversation",
-    "settings.supportSituationNumberAccess" to "I do not have texting access to this number",
-    "settings.supportSituationReadOnly" to "I have view-only access",
 
     // -- the subject line, always the English table --------------------------
-    "settings.supportSubjectDefault" to "Help with my Loonext workspace",
-    "settings.supportSubjectProblem" to "Problem: {situation}",
-    "settings.supportSubjectIdea" to "Idea for Loonext",
 
     // -- the body, which is printed on the screen as well --------------------
-    "settings.supportBodyLeadIn" to
-        "The details below help us look this up. Please leave them in.",
-    "settings.supportBodyWorkspace" to "Workspace: {name} ({id})",
-    "settings.supportBodyUnnamed" to "(unnamed)",
-    "settings.supportBodyPlan" to "Plan: {plan}",
-    "settings.supportBodyApp" to "App: android {version}",
-    "settings.supportBodyAppNoVersion" to "App: android",
-    "settings.supportBodyScreen" to "Screen: {situation}",
-    "settings.supportBodyErrors" to "Recent errors on this device (newest first):",
 
     // -- what to expect ------------------------------------------------------
-    "settings.helpResponseTime" to "within two business days, usually sooner",
-    "settings.helpReplyPromise" to
-        "We reply {time}. We're a small team, so this is email rather than a chat " +
-        "window, and we read everything that comes in. If your texts have stopped " +
-        "arriving, say so in the subject line and we'll start there.",
-    "settings.helpFixPromise" to
-        "If you tell us something's broken, we write back when it's fixed, not just " +
-        "when we've read it.",
+    "settings.helpFaqTitle" to "Common questions",
+    "settings.helpMessageTitle" to "Send us a message",
+    "settings.helpMessageHint" to
+        "A problem, a question or an idea. If it's about one text or call, add the " +
+        "customer's number.",
+    "settings.helpReportHint" to
+        "Add anything that helps us, such as the customer's number. You can also " +
+        "send it as it is.",
+    "settings.helpSend" to "Send message",
+    "settings.helpSending" to "Sending…",
+    "settings.helpSent" to "Message sent. We'll reply to {email}.",
+    "settings.helpReplyPromise" to "We reply by email.",
+    "settings.helpFixPromise" to "If something's broken, we write again when it's fixed.",
+    "settings.helpAttached" to
+        "Your app version and any recent errors are sent with your message.",
+    "settings.helpEmailPhoto" to "To send a photo, write to",
 
     // -- the questions the answers already existed for -----------------------
     // STOP and START are carrier keywords: a carrier matches on the literal
@@ -1947,9 +1651,10 @@ private val SUPPORT_EN = mapOf(
         "can raise it in Settings.",
     "settings.helpFaqNotGotQ" to "A customer says they never got my text. What now?",
     "settings.helpFaqNotGotA" to
-        "Check whether they ever texted STOP: a carrier opt-out blocks us and only the " +
-        "customer can lift it, by texting START. If that is not it, email us the customer's " +
-        "number and roughly when you sent it, and we can trace the message with the carrier.",
+        "Check whether they ever texted STOP: a carrier opt-out blocks us and only " +
+        "the customer can lift it, by texting START. If that is not it, send us the " +
+        "customer's number and roughly when you sent it, and we can trace the " +
+        "message with the carrier.",
     "settings.helpFaqPortQ" to "How long does moving my existing number take?",
     "settings.portTransferWindow" to
         "Your number keeps working with your current carrier during the transfer, " +
@@ -1958,51 +1663,25 @@ private val SUPPORT_EN = mapOf(
 )
 
 private val SUPPORT_FR = mapOf(
-    "settings.supportSituationRegistrationPending" to
-        "l'inscription américaine est en attente d'approbation",
-    "settings.supportSituationRegistrationSuspended" to
-        "le fournisseur a suspendu notre inscription américaine",
-    "settings.supportSituationUsTextingOff" to
-        "les textos américains sont désactivés pour cet espace de travail",
-    "settings.supportSituationUsageCap" to
-        "l'envoi est suspendu au plafond de dépenses",
-    "settings.supportSituationSubscription" to "l'abonnement n'est pas actif",
-    "settings.supportSituationOptedOut" to "ce client s'est désabonné",
-    "settings.supportSituationOptOutHint" to
-        "un désabonnement a été détecté dans la conversation",
-    "settings.supportSituationNumberAccess" to
-        "je n'ai pas accès aux textos de ce numéro",
-    "settings.supportSituationReadOnly" to "j'ai un accès en lecture seule",
-
-    // The subject line is resolved from the ENGLISH table whatever this says —
-    // see the header. These exist so the same sentence can be read in French
-    // inside the body, from one key rather than two.
-    "settings.supportSubjectDefault" to "Aide avec mon espace de travail Loonext",
-    "settings.supportSubjectProblem" to "Problème : {situation}",
-    "settings.supportSubjectIdea" to "Idée pour Loonext",
-
-    "settings.supportBodyLeadIn" to
-        "Les renseignements ci-dessous nous aident à retrouver votre dossier. " +
-        "Laissez-les dans le message.",
-    "settings.supportBodyWorkspace" to "Espace de travail : {name} ({id})",
-    "settings.supportBodyUnnamed" to "(sans nom)",
-    "settings.supportBodyPlan" to "Forfait : {plan}",
-    "settings.supportBodyApp" to "Application : android {version}",
-    "settings.supportBodyAppNoVersion" to "Application : android",
-    "settings.supportBodyScreen" to "Écran : {situation}",
-    "settings.supportBodyErrors" to
-        "Erreurs récentes sur cet appareil (les plus récentes d'abord) :",
-
-    "settings.helpResponseTime" to "dans les deux jours ouvrables, généralement plus tôt",
-    // Copied character for character from web's `appShell.helpReplyPromise`.
-    "settings.helpReplyPromise" to
-        "Nous répondons {time}. Nous sommes une petite équipe, alors c'est le " +
-        "courriel plutôt qu'une fenêtre de clavardage, et nous lisons tout ce qui " +
-        "arrive. Si vos textos ont cessé d'arriver, dites-le dans l'objet et nous " +
-        "commencerons par là.",
+    "settings.helpFaqTitle" to "Questions fréquentes",
+    "settings.helpMessageTitle" to "Envoyez-nous un message",
+    "settings.helpMessageHint" to
+        "Un problème, une question ou une idée. S'il s'agit d'un seul texto ou " +
+        "appel, ajoutez le numéro du client.",
+    "settings.helpReportHint" to
+        "Ajoutez tout ce qui peut nous aider, comme le numéro du client. Vous " +
+        "pouvez aussi l'envoyer tel quel.",
+    "settings.helpSend" to "Envoyer le message",
+    "settings.helpSending" to "Envoi…",
+    "settings.helpSent" to "Message envoyé. Nous répondrons à {email}.",
+    "settings.helpReplyPromise" to "Nous répondons par courriel.",
     "settings.helpFixPromise" to
-        "Si vous nous signalez un problème, nous vous réécrivons quand il est " +
-        "corrigé, pas seulement quand nous l'avons lu.",
+        "Si quelque chose ne fonctionne pas, nous vous réécrivons quand c'est " +
+        "corrigé.",
+    "settings.helpAttached" to
+        "La version de votre application et les erreurs récentes sont envoyées avec " +
+        "votre message.",
+    "settings.helpEmailPhoto" to "Pour envoyer une photo, écrivez à",
 
     "settings.helpFaqUsSendQ" to
         "Pourquoi mon texto vers un numéro américain ne part-il pas ?",
@@ -2029,10 +1708,10 @@ private val SUPPORT_FR = mapOf(
     "settings.helpFaqNotGotQ" to
         "Un client dit qu'il n'a jamais reçu mon texto. Que faire ?",
     "settings.helpFaqNotGotA" to
-        "Vérifiez s'il a déjà envoyé STOP : un désabonnement chez le " +
-        "fournisseur nous bloque et seul le client peut le lever, en textant START. Si ce " +
-        "n'est pas cela, écrivez-nous le numéro du client et le moment approximatif " +
-        "de l'envoi, et nous pourrons retracer le message avec le fournisseur.",
+        "Vérifiez s'il a déjà envoyé STOP : un désabonnement chez le fournisseur " +
+        "nous bloque et seul le client peut le lever, en textant START. Si ce n'est " +
+        "pas cela, envoyez-nous le numéro du client et le moment approximatif de " +
+        "l'envoi, et nous pourrons retracer le message avec le fournisseur.",
     "settings.helpFaqPortQ" to
         "Combien de temps prend le transfert de mon numéro actuel ?",
     "settings.portTransferWindow" to

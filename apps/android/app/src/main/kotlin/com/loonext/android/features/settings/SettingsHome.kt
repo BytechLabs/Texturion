@@ -20,7 +20,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,7 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.CreditCard
@@ -101,6 +100,7 @@ import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.Usage
 import com.loonext.android.core.model.UsageStatus
 import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LouIcon
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.PreviewHarness
@@ -121,6 +121,7 @@ import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.rememberShimmerBrush
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.launch
@@ -482,6 +483,7 @@ fun SettingsHome(
 
                             SettingsSection.Team -> TeamSection(
                                 settingsScope, company, onRefreshCompany = { refreshKey++ },
+                                onOpenPlans = { onOpenSection(SettingsSection.Billing) },
                             )
 
                             SettingsSection.Numbers -> NumbersSection(
@@ -517,7 +519,7 @@ fun SettingsHome(
                                 settingsScope, company, onCompanyUpdated,
                             )
 
-                            SettingsSection.Ai -> AiSection(settingsScope)
+                            SettingsSection.Ai -> LouSection(graph, companyId, settingsScope.role)
 
                             SettingsSection.Profile -> ProfileSection(
                                 settingsScope, workspaceName = company.name, onSignOut = onSignOut,
@@ -526,11 +528,7 @@ fun SettingsHome(
                             SettingsSection.BlockedNumbers -> BlockedNumbersSection(settingsScope)
                             SettingsSection.Devices -> DevicesSection(settingsScope)
                             SettingsSection.AuditLog -> AuditLogSection(settingsScope)
-                            SettingsSection.Help -> HelpSection(
-                                settingsScope,
-                                companyName = company.name,
-                                plan = company.plan,
-                            )
+                            SettingsSection.Help -> HelpSection(settingsScope)
 
                             SettingsSection.WhatsNew -> WhatsNewSection(
                                 settingsScope,
@@ -890,7 +888,7 @@ private fun UsageStatusCard(usage: Usage, onOpen: () -> Unit) {
     val captionColor = when (usage.status) {
         UsageStatus.CAPPED -> MaterialTheme.colorScheme.error
         UsageStatus.PACING ->
-            if (isSystemInDarkTheme()) BrandColor.DarkAmber else BrandColor.Amber
+            if (isDarkTheme()) BrandColor.DarkAmber else BrandColor.Amber
 
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -1056,13 +1054,13 @@ private fun iconFor(section: SettingsSection): ImageVector = when (section) {
     // adjacent rows would make the pair unreadable at a glance.
     SettingsSection.Payments -> Icons.Outlined.ReceiptLong
     SettingsSection.Notifications -> Icons.Outlined.Notifications
-    SettingsSection.Ai -> Icons.Outlined.AutoAwesome
+    SettingsSection.Ai -> LouIcon
     SettingsSection.Profile -> Icons.Outlined.Person
     SettingsSection.BlockedNumbers -> Icons.Outlined.Block
     SettingsSection.Devices -> Icons.Outlined.Devices
     SettingsSection.AuditLog -> Icons.Outlined.History
     SettingsSection.Help -> Icons.Outlined.SupportAgent
-    SettingsSection.WhatsNew -> Icons.Outlined.AutoAwesome
+    SettingsSection.WhatsNew -> Icons.Outlined.Campaign
     SettingsSection.Webhooks -> Icons.Outlined.Power
     SettingsSection.ApiKeys -> Icons.Outlined.Key
 }
