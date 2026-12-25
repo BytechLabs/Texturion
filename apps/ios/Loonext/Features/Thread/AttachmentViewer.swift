@@ -31,6 +31,10 @@ struct AttachmentViewer: View {
     var preview: URL?
     var previewImage: Image?
     let mintOriginal: @MainActor () async throws -> String
+    /// Whether it shows the work before or after.
+    var phase: String?
+    /// Nil for a file nobody labels.
+    var onLabel: (@MainActor (String?) -> Void)?
     /// Nil for a file that can't be deleted.
     var onDelete: (@MainActor () -> Void)?
 
@@ -80,6 +84,7 @@ struct AttachmentViewer: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(BrandColor.canvas)
 
+            if let onLabel { phases(onLabel) }
             HStack(spacing: 4) {
                 if !video {
                     iconButton("minus.magnifyingglass", key: "thread.zoomOut") {
@@ -135,6 +140,19 @@ struct AttachmentViewer: View {
                 failed = true
             }
         }
+    }
+
+    private func phases(_ onLabel: @escaping @MainActor (String?) -> Void) -> some View {
+        HStack(spacing: 6) {
+            ForEach(WorkPhase.all, id: \.self) { option in
+                ChoiceChip(label: WorkPhase.label(option, locale: appLocale), chosen: phase == option) {
+                    onLabel(phase == option ? nil : option)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18)
+        .padding(.top, 10)
     }
 
     private func iconButton(_ icon: String, key: String, action: @escaping () -> Void) -> some View {
