@@ -107,10 +107,6 @@ struct TaskBulkBar: View {
             .disabled(selected.isEmpty || saving)
         }
         .font(.golos(14, weight: .medium))
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BrandColor.insetDeep, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var countRow: some View {
