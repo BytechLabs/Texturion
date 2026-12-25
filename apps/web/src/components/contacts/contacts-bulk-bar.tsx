@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MergeDialog } from "@/components/contacts/duplicate-contacts-card";
 import { Button } from "@/components/ui/button";
+import { SelectionBar } from "@/components/ui/selection-bar";
 import { TagChecklist } from "@/components/ui/tag-checklist";
 import {
   DropdownMenu,
@@ -27,8 +28,7 @@ import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-de
 /**
  * #695 - the selection bar over the customer list.
  *
- * Appears only when something is selected and sits above the rows, so the row
- * just ticked does not jump out from under the pointer (the inbox bar's rule).
+ * Appears only when something is selected, in the shared `SelectionBar`.
  *
  * *Chunking.* Four things are visible: Tag, Untag, Export, and one "More" menu
  * holding the two the crew reaches for least (merge, delete). The brain holds
@@ -119,11 +119,7 @@ export function ContactsBulkBar({
       : null;
 
   return (
-    <div
-      role="region"
-      aria-label={t("contacts.bulkSelected", { count: selected.length })}
-      className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-muted/40 px-3 py-2"
-    >
+    <SelectionBar>
       <span className="text-sm font-medium tabular-nums">
         {t("contacts.bulkSelected", { count: selected.length })}
       </span>
@@ -230,6 +226,6 @@ export function ContactsBulkBar({
           })
         }
       />
-    </div>
+    </SelectionBar>
   );
 }

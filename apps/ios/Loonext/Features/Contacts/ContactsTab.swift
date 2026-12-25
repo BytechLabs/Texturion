@@ -286,15 +286,16 @@ struct ContactsTab: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 2)
             }
-            if isSelecting { selectionBar }
             content
-            if canImport || canExport { actionsRow }
+            if !isSelecting, canImport || canExport { actionsRow }
         }
+        .selectionBar(isShown: isSelecting) { selectionBar }
         .background(BrandColor.canvas.ignoresSafeArea())
         // #732: New contact is the tab's one main action, the shared button.
         .mainAction(
             systemImage: "person.badge.plus",
-            label: t("contactsTasks.newContact")
+            label: t("contactsTasks.newContact"),
+            isVisible: !isSelecting
         ) {
             createOpen = true
         }
@@ -844,7 +845,6 @@ struct ContactsTab: View {
                 noticeUndo = undo.map { NoticeUndo(notice: text, run: $0) }
             }
         )
-        .padding(.top, 6)
         .sheet(item: $mergingPicked) { pair in
             MergeContactsSheet(mutations: mutations, companyId: companyId, pair: pair) { result, foldedId in
                 mergingPicked = nil

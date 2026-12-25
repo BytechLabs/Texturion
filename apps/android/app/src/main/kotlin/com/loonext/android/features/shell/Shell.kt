@@ -1,5 +1,6 @@
 package com.loonext.android.features.shell
 
+import com.loonext.android.ui.common.LocalShellFoot
 import com.loonext.android.ui.common.LouIcon
 import com.loonext.android.ui.common.IconSize
 import kotlinx.coroutines.CancellationException
@@ -127,6 +128,7 @@ fun MainShell(
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
             val haptics = rememberHaptics()
+            val foot = LocalShellFoot.current
             var lastConversationsTab by rememberSaveable { mutableStateOf(ShellTab.Inbox) }
             val conversationsTab = if (tab == ShellTab.Inbox || tab == ShellTab.Calls) tab else lastConversationsTab
             LaunchedEffect(conversationsTab) { lastConversationsTab = conversationsTab }
@@ -249,18 +251,21 @@ fun MainShell(
             // Fade the content out underneath the pill (canvas → transparent).
             // Decoration over SCROLLING content only — interactive elements ride
             // the [floatingAction] slot, which draws ABOVE this and the pill.
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(130.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
-                            0.72f to MaterialTheme.colorScheme.background,
+            // A bar at the foot of the tab goes without both.
+            if (!foot.isTaken) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(130.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
+                                0.72f to MaterialTheme.colorScheme.background,
+                            ),
                         ),
-                    ),
-            )
+                )
+            }
 
             val slotCenters = remember { mutableStateMapOf<ShellTab, Float>() }
             val selectTab: (ShellTab) -> Unit = { next ->
@@ -420,7 +425,7 @@ fun MainShell(
             // The one place a floating action may live: ABOVE the gradient and
             // the pill (66dp pill + 14dp inset + 12dp gap), so it can never be
             // underdrawn (#173). Tabs provide it via the MainShell parameter.
-            floatingAction?.let { action ->
+            floatingAction?.takeIf { !foot.isTaken }?.let { action ->
                 Box(
                     Modifier
                         .align(Alignment.BottomEnd)

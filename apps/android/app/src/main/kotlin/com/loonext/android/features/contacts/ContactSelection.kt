@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MoreVert
@@ -16,7 +13,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -199,70 +195,70 @@ internal fun ContactSelectionBar(
         ),
     )
 
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = RoundedCornerShape(22.dp),
-        modifier = Modifier.padding(bottom = 10.dp),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = selection::clear, enabled = !busy) {
-                    Icon(Icons.Outlined.Close, contentDescription = t("inbox.bulkClearSelectionAria"))
-                }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = selection::clear, enabled = !busy) {
+                Icon(Icons.Outlined.Close, contentDescription = t("inbox.bulkClearSelectionAria"))
+            }
+            Row(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     t("contactsTasks.contactsSelected", "count" to "${picked.size}"),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.weight(1f).announcesChanges(),
+                    modifier = Modifier.announcesChanges(),
                 )
-                if (busy) LoadingIndicator()
-                if (single != null || actionsForMany.any { it.allowed }) {
-                    Box {
-                        IconButton(onClick = { menuOpen = true }, enabled = !busy) {
-                            Icon(
-                                Icons.Outlined.MoreVert,
-                                contentDescription = if (single != null) {
-                                    t(
-                                        "recordMenu.moreActionsFor",
-                                        "name" to (single.name?.ifBlank { null } ?: formatPhone(single.phone_e164)),
-                                    )
-                                } else {
-                                    t("inbox.bulkMoreAria")
-                                },
-                            )
-                        }
-                        if (single != null) {
-                            menuForOne(single, menuOpen) { menuOpen = false }
-                        } else {
-                            RecordMenu(
-                                expanded = menuOpen,
-                                onDismiss = { menuOpen = false },
-                                actions = actionsForMany,
-                                onSelect = { actionId, _ ->
-                                    when (actionId) {
-                                        MERGE_ACTION -> onMerge(pairOf(picked[0], picked[1]))
-                                        DELETE_ACTION -> confirmingDelete = true
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (canTag && tags.isNotEmpty()) {
-                    SecondaryButton(onClick = { choosingTags = true }, enabled = !busy) {
-                        Text(t("contactsTasks.labels"))
-                    }
-                }
-                if (canExport) {
-                    SecondaryButton(onClick = onExport, enabled = !busy) { Text(t("contactsTasks.exportCsv")) }
-                }
                 if (picked.size < shown.size) {
-                    SecondaryButton(onClick = { selection.select(shown) }, enabled = !busy) {
+                    SecondaryButton(onClick = { selection.select(shown) }, enabled = !busy, compact = true) {
                         Text(t("contactsTasks.selectAllContacts", "count" to "${shown.size}"))
                     }
                 }
+            }
+            if (busy) LoadingIndicator()
+            if (single != null || actionsForMany.any { it.allowed }) {
+                Box {
+                    IconButton(onClick = { menuOpen = true }, enabled = !busy) {
+                        Icon(
+                            Icons.Outlined.MoreVert,
+                            contentDescription = if (single != null) {
+                                t(
+                                    "recordMenu.moreActionsFor",
+                                    "name" to (single.name?.ifBlank { null } ?: formatPhone(single.phone_e164)),
+                                )
+                            } else {
+                                t("inbox.bulkMoreAria")
+                            },
+                        )
+                    }
+                    if (single != null) {
+                        menuForOne(single, menuOpen) { menuOpen = false }
+                    } else {
+                        RecordMenu(
+                            expanded = menuOpen,
+                            onDismiss = { menuOpen = false },
+                            actions = actionsForMany,
+                            onSelect = { actionId, _ ->
+                                when (actionId) {
+                                    MERGE_ACTION -> onMerge(pairOf(picked[0], picked[1]))
+                                    DELETE_ACTION -> confirmingDelete = true
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (canTag && tags.isNotEmpty()) {
+                SecondaryButton(onClick = { choosingTags = true }, enabled = !busy) {
+                    Text(t("contactsTasks.labels"))
+                }
+            }
+            if (canExport) {
+                SecondaryButton(onClick = onExport, enabled = !busy) { Text(t("contactsTasks.exportCsv")) }
             }
         }
     }
