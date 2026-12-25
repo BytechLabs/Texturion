@@ -11322,6 +11322,13 @@ Lou does six things, and they were described in four places under different name
 - **A member sees the same list with the switches locked** and one line that says who can change them.
 - **Lou's mark is a ring of dots** in every menu and button.
 
+## D230 - each workspace has a daily budget for calling out (amends D42)
+
+The carrier allows us a fixed amount of outbound calling a day, and every workspace shares it.
+
+- **Each workspace has a daily budget for outbound calls, at most half the carrier's shared daily limit** (`DAILY_CALL_BUDGET_CENTS`). It is far above what a busy crew dials in a day.
+- **It is checked before dialing and never ends a call.** If the count itself fails, the call goes through. People can still call in.
+
 ## D215 - writing to us happens inside the app (amends #253, #382)
 
 Help opened the person's mail app with a block of workspace details already in it. A phone or a shared tablet without a mail account got a box of ids to copy instead, and "Report this" beside a stuck conversation did nothing there at all. The page also had one card for problems, one for ideas and one about what to expect.
@@ -11335,9 +11342,13 @@ Help opened the person's mail app with a block of workspace details already in i
 - **One workspace can send 20 messages in 24 hours**, on top of three a minute for each person. Each send is a line in the activity log, without what was written, and those lines are the count. Past it, the app gives the email address.
 - **Common questions are folded**, so all five fit on one screen.
 
-## D230 - each workspace has a daily budget for calling out (amends D42)
+## D217 - moving a visit moves it, with its whole crew (amends D180, D182)
 
-The carrier allows us a fixed amount of outbound calling a day, and every workspace shares it.
+Opening a booked visit and pressing another day booked both days, and pressing another person sent both people. The old day had to be pressed off as well. A visit with two people was two bookings, moved one at a time. A visit that ended with the work unfinished never came back to the list to book, and nothing could be booked more than two weeks ahead.
 
-- **Each workspace has a daily budget for outbound calls, at most half the carrier's shared daily limit** (`DAILY_CALL_BUDGET_CENTS`). It is far above what a busy crew dials in a day.
-- **It is checked before dialing and never ends a call.** If the count itself fails, the call goes through. People can still call in.
+- **On a visit already booked, another day takes the place of the one chosen.** So does another person, when one person is going. With a crew, everybody going is shown and pressing a name adds or removes them.
+- **Everybody booked on a task at the same time is one visit.** Opening it from anybody's row shows them all, and moving, changing or removing it does so for all of them. On a large screen, dragging one card still moves one person.
+- **"Add a day or person" is how a visit grows.** A new booking still takes several days at once.
+- **The form goes as far ahead as it needs to**, two weeks at a time, with the same free times and warnings.
+- **A task goes back to the list to book the day after its last visit**, unless it is done. The task itself offers "Book again".
+- **"Customer confirmed" is offered for a booked visit on the phones too**, as on the website.

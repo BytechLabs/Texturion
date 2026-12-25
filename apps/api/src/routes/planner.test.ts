@@ -67,4 +67,31 @@ describe("booking a visit", () => {
     expect(sent).toMatchObject({ p_texts: [] });
     expect(answer).toMatchObject({ text: null, undo: { texts: [TASK_ID] } });
   });
+
+  it("moves a booking to a day outside the week, keeps what it holds and can put it back", async () => {
+    const id = "77777777-0000-4000-8000-0000000000b1";
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith(null));
+    sb.on("GET", "/rest/v1/task_schedule_blocks", () => [
+      { id, task_id: TASK_ID, assignee_id: MEMBER_ID, starts_at: "2027-02-01T14:00:00Z", ends_at: "2027-02-01T16:00:00Z", locked: true },
+    ]);
+    sb.on("GET", "/rest/v1/task_assignees", () => []);
+    sb.on("GET", "/rest/v1/conversations", () => []);
+    sb.on("POST", "/rest/v1/rpc/api_planner_save", () => ({ outcome: "ok" }));
+    stubFetch(jwksRoute(auth), sb.route);
+    const response = await apiRequest(app, env, await auth.token(), "/v1/planner/bookings", {
+      method: "PUT", companyId: COMPANY_ID,
+      body: {
+        day: "2027-01-07", days: 1,
+        save: [{ id, task_id: TASK_ID, assignee_id: MEMBER_ID, date: "2027-03-01", start: "09:00", end: "11:00" }],
+      },
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/api_planner_save")[0].body).toMatchObject({ p_blocks: [{ id, locked: true }] });
+    expect(sb.find("POST", "/rest/v1/rpc/api_dispatch_read").map(({ body }) => (body as { p_day: string }).p_day))
+      .toEqual(["2027-01-07", "2027-01-07", "2027-03-01"]);
+    await expect(response.json()).resolves.toMatchObject({
+      warning: null, undo: { remove: [], save: [{ id, date: "2027-02-01", start: "09:00", end: "11:00" }] },
+    });
+  });
 });
