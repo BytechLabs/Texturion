@@ -8,6 +8,7 @@ import type { DashboardLayout } from "@loonext/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { dayKey } from "@/components/tasks/day-keys";
 import type { CalendarAttentionItem } from "@/lib/api/calendar";
 import type { Call, ConversationSnippet, ForYou, SpamReviewItem } from "@/lib/api/types";
 import { countDistinctWork, ForYouView } from "./for-you-view";
@@ -467,20 +468,42 @@ describe("a task I am booked on", () => {
     overdue: true,
   } as ForYou["my_tasks"][number];
 
+  const showing = (task: Partial<ForYou["my_tasks"][number]>) => {
+    state.forYou = { waiting_on_you: [], my_tasks: [{ ...booked, ...task }], triage: null };
+    return render();
+  };
+  const undated = { due_at: null, overdue: false };
+  const nextYear = `${new Date().getFullYear() + 1}`;
+
   it("says when to be there instead of how late it is", () => {
-    state.forYou = {
-      waiting_on_you: [],
-      my_tasks: [{ ...booked, scheduled_at: "2027-03-02T14:00:00Z" }],
-      triage: null,
-    };
-    const html = render();
-    expect(html).toMatch(/Scheduled Mar 2, 2027/);
+    const html = showing({ scheduled_at: `${nextYear}-12-02T18:00:00Z` });
+    expect(html).toMatch(new RegExp(`Booked Dec 2, ${nextYear}`));
     expect(html).not.toContain("Overdue since");
   });
 
-  it("keeps the due date when nobody has booked me", () => {
-    state.forYou = { waiting_on_you: [], my_tasks: [{ ...booked, scheduled_at: null }], triage: null };
-    expect(render()).toContain("Overdue since");
+  it("keeps the due date when nobody is booked", () => {
+    expect(showing({ scheduled_at: null })).toContain("Overdue since");
+  });
+
+  it("names a teammate who is going, so I don't go too", () => {
+    const visit = { name: "Sam", starts_at: `${nextYear}-12-02T18:00:00Z` };
+    expect(showing({ teammate_visit: visit })).toMatch(/Sam is booked Dec 2/);
+    expect(showing({ teammate_visit: { ...visit, name: null } })).toMatch(/Teammate is booked Dec 2/);
+  });
+
+  it("says a day with no time", () => {
+    expect(showing({ ...undated, due_on: dayKey(new Date()) })).toContain("Due today");
+    expect(showing({ ...undated, due_on: "2026-01-05", overdue: true })).toContain("Overdue since Jan 5");
+  });
+
+  it("says who and where", () => {
+    expect(showing({ customer: "Maria Alvarez", address: "14 Birch Lane" })).toContain("Maria Alvarez, 14 Birch Lane");
+    expect(showing({ customer: null, address: "14 Birch Lane" })).toContain(">14 Birch Lane<");
+  });
+
+  it("is only its title when nothing is planned", () => {
+    const row = showing({ ...undated }).split("Paint the hallway").at(-1) ?? "";
+    expect(row.slice(0, row.indexOf("</button>"))).toBe("</span>");
   });
 });
 

@@ -4,7 +4,7 @@ import { makeTranslate } from '@/i18n/translate';
 import type { Translate } from '@/i18n/translate';
 import type { TaskDetail } from "@/lib/api/types";
 
-/** English, for a caller that has not been extracted yet. See `formatDue`. */
+/** English, for a caller that has not been extracted yet. */
 const EN = makeTranslate(DEFAULT_LOCALE);
 
 /**

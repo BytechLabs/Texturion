@@ -16,7 +16,6 @@ import com.loonext.android.ui.common.RefreshBox
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.loonext.android.core.dashboard.QueueOrder
@@ -30,12 +29,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -93,8 +95,12 @@ import com.loonext.android.core.model.ResponseTimeReport
 import com.loonext.android.core.model.SatisfactionReport
 import com.loonext.android.core.model.ReferralMoment
 import com.loonext.android.core.model.ReferralsView
-import com.loonext.android.features.tasks.dueSentenceTime
-import com.loonext.android.features.tasks.timedDue
+import com.loonext.android.core.model.ForYouTask
+import com.loonext.android.core.model.QueuedTask
+import com.loonext.android.features.tasks.DoneCircle
+import com.loonext.android.features.tasks.TaskMutations
+import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.features.calls.CallsRepository
@@ -128,11 +134,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.loonext.android.core.model.SpamReviewItem
 import com.loonext.android.core.model.forYouHeadlineWork
 import com.loonext.android.core.model.spamReviewReason
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.time.Instant
+import java.time.ZonedDateTime
 import com.loonext.android.ui.common.asButton
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -406,6 +415,9 @@ fun ForYouTab(
         }
     }
     val haptics = rememberHaptics()
+    val locale = LocalAppLocale.current
+    val snackbar = remember { SnackbarHostState() }
+    val taskMutations = remember { TaskMutations(graph.api) }
 
     // #540: the whole set goes up, matching the route — the body describes the
     // screen they want rather than a delta against a state two devices may
@@ -439,6 +451,29 @@ fun ForYouTab(
                     layout = before
                     layoutFailed = true
                 }
+        }
+    }
+
+    fun setDone(task: ForYouTask, done: Boolean) {
+        val before = graph.storeCache.flowOf<ForYou>(queueKey).value
+        if (done) {
+            haptics.confirm()
+            before?.let { graph.storeCache.put(queueKey, it.withoutMyTask(task.task_id)) }
+        }
+        coroutines.launch {
+            // Saved even when they leave this screen straight away.
+            val failure = withContext(NonCancellable) {
+                runCatching { taskMutations.setTaskDone(companyId, task.task_id, task.message_id, done) }.exceptionOrNull()
+            }
+            if (failure != null) before?.let { graph.storeCache.put(queueKey, it) }
+            refreshKey++
+            snackbar.currentSnackbarData?.dismiss()
+            if (failure != null) {
+                snackbar.showSnackbar(failure.userMessage(locale))
+            } else if (done) {
+                val said = AppStrings.translate(locale, "contactsTasks.markedDone")
+                snackbar.showUndo(said, AppStrings.translate(locale, "thread.undo")) { setDone(task, false) }
+            }
         }
     }
 
@@ -565,6 +600,7 @@ fun ForYouTab(
                 me = me,
                 onOpenConversation = { onOpenThread?.invoke(it) },
                 onOpenTask = { onOpenTask?.invoke(it) },
+                onTaskDone = { setDone(it, true) },
                 onOpenCalls = onOpenCalls,
                 onOpenNotifications = { onOpenNotifications?.invoke() },
                 onOpenContacts = onOpenContacts,
@@ -585,6 +621,7 @@ fun ForYouTab(
                 modifier = Modifier.fillMaxSize(),
             )
             LayoutAnnouncement(announcement)
+            AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
           }
         }
     }
@@ -620,6 +657,7 @@ internal fun ForYouList(
     me: Me,
     onOpenConversation: (String) -> Unit,
     onOpenTask: (String) -> Unit,
+    onTaskDone: (ForYouTask) -> Unit,
     onOpenCalls: (() -> Unit)?,
     onOpenNotifications: () -> Unit,
     /** #310/#503: the waiting-room card's doors. Required — see ForYouTab. */
@@ -1002,14 +1040,8 @@ internal fun ForYouList(
                                 }
                                 triage.tasks.forEachIndexed { index, row ->
                                     if (index > 0 || triage.conversations.isNotEmpty()) RowDivider()
-                                    TaskQueueRow(
-                                        title = row.title,
-                                        overdue = row.overdue,
-                                        dueAt = row.due_at,
-                                        scheduledAt = row.scheduled_at,
-                                        // #718: a task row opens the task.
-                                        onClick = { onOpenTask(row.task_id) },
-                                    )
+                                    // #718: a task row opens the task.
+                                    TaskQueueRow(row, onClick = { onOpenTask(row.task_id) })
                                 }
                             }
                         }
@@ -1040,14 +1072,11 @@ internal fun ForYouList(
                     QueueSection(t("inbox.forYouSectionTasks"), count = tasksTotal) {
                         forYou.my_tasks.forEachIndexed { index, row ->
                             if (index > 0) RowDivider()
+                            // #718: a task row opens the task.
                             TaskQueueRow(
-                                title = row.title,
-                                overdue = row.overdue,
-                                dueAt = row.due_at,
-                                scheduledAt = row.scheduled_at,
-                                calendarHold = row.calendar_hold,
-                                // #718: a task row opens the task.
+                                row,
                                 onClick = { onOpenTask(row.task_id) },
+                                onDone = { onTaskDone(row) },
                             )
                         }
                     }
@@ -1374,18 +1403,12 @@ private fun PersonRow(
     }
 }
 
-/** Task row: 22dp outline ring, 13.5sp SemiBold title, due/overdue why-line. */
+/** When a task happens, who for and where. [onDone] ticks it off, and is null where that isn't offered. */
 @Composable
-private fun TaskQueueRow(
-    title: String,
-    overdue: Boolean,
-    dueAt: String?,
-    scheduledAt: String? = null,
-    calendarHold: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val locale = LocalAppLocale.current
-    val late = overdue && scheduledAt == null
+private fun TaskQueueRow(task: QueuedTask, onClick: () -> Unit, onDone: (() -> Unit)? = null) {
+    val timing = queuedTaskTiming(task, ZonedDateTime.now(), LocalAppLocale.current)
+    val place = queuedTaskPlace(task)
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
     val pressSource = remember { MutableInteractionSource() }
     Row(
         Modifier
@@ -1396,18 +1419,17 @@ private fun TaskQueueRow(
                 onClick = onClick,
             )
             .pressScale(pressSource, pressed = 0.98f)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = 48.dp)
+            // The circle sits inside its touch area, so this puts it level with the avatars.
+            .padding(start = if (onDone == null) 16.dp else 5.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            Modifier
-                .size(22.dp)
-                .border(1.8.dp, MaterialTheme.colorScheme.outline, CircleShape),
-        )
-        Column(Modifier.weight(1f)) {
+        if (onDone != null) {
+            DoneCircle(done = false, onToggle = { onDone() }, touch = 44.dp)
+        }
+        Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
             Text(
-                title,
+                task.title,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -1416,37 +1438,29 @@ private fun TaskQueueRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val why = if (scheduledAt != null && !calendarHold) {
-                timedText(locale, label = { dueSentenceTime(it.orEmpty(), locale = locale) }) { time ->
-                    t("contactsTasks.scheduledWhen", "when" to time(scheduledAt))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val small = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp)
+                if (timing != null) {
+                    Text(
+                        timing.text.visible,
+                        style = small,
+                        fontWeight = if (timing.late) FontWeight.SemiBold else null,
+                        // Attention, never an error red (calm system).
+                        color = if (timing.late) coralColor() else quiet,
+                        modifier = Modifier.padding(top = 2.dp).spokenAs(timing.text),
+                    )
                 }
-            } else {
-                // timedDue, NOT timedText: relative time measures time ELAPSED, so
-                // every future due date came out as "Due now".
-                timedDue(locale) { due ->
-                    when {
-                        calendarHold -> t("contactsTasks.calendarHold")
-                        overdue -> t("inbox.forYouWhyOverdueSince", "when" to due(dueAt))
-                        dueAt != null -> t("inbox.forYouWhyDue", "when" to due(dueAt))
-                        else -> t("inbox.forYouWhyOpenTask")
-                    }
+                if (place.isNotEmpty()) {
+                    Text(
+                        place,
+                        style = small,
+                        color = quiet,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
             }
-            Text(
-                why.visible,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 11.5.sp,
-                    fontWeight = if (late) FontWeight.SemiBold else FontWeight.Normal,
-                ),
-                // Overdue = the coral attention mark, never an error red
-                // (calm system).
-                color = if (late) {
-                    coralColor()
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                },
-                modifier = Modifier.padding(top = 2.dp).spokenAs(why),
-            )
         }
     }
 }

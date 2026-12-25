@@ -287,10 +287,9 @@ class TaskMutations(private val api: ApiClient) {
      * message and owns its done state, so it is written on the task itself.
      * The API answers 422 if a message task is patched here.
      */
-    suspend fun setTaskDone(companyId: String, task: Task, done: Boolean) {
-        val messageId = task.message_id
+    suspend fun setTaskDone(companyId: String, taskId: String, messageId: String?, done: Boolean) {
         if (messageId != null) setDone(companyId, messageId, done)
-        else setCallTaskDone(companyId, task.id, done)
+        else setCallTaskDone(companyId, taskId, done)
     }
 
     /** D64: the done write for a task with no message (see [setTaskDone]). */

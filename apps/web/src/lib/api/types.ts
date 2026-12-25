@@ -2698,10 +2698,16 @@ export interface ForYouTask {
   message_id: string | null;
   assigned_user_id: string | null;
   due_at: string | null;
-  /** When this member is next booked on it in Planner. Absent from an older Worker. */
+  /** The day alone, when no time was given. */
+  due_on?: string | null;
+  /** When this member is next booked on it in Planner. */
   scheduled_at?: string | null;
+  /** The next visit somebody else is going to, when this member has none. */
+  teammate_visit?: { name: string | null; starts_at: string } | null;
   overdue: boolean;
   calendar_hold?: boolean;
+  customer?: string | null;
+  address?: string | null;
 }
 
 /** One unassigned conversation in the owner/admin "Needs an owner" strip. */
@@ -2722,9 +2728,13 @@ export interface ForYouTriageTask {
   conversation_id: string | null;
   message_id: string | null;
   due_at: string | null;
-  /** The next visit nobody is going to yet. Absent from an older Worker. */
+  /** The day alone, when no time was given. */
+  due_on?: string | null;
+  /** The next visit nobody is going to yet. */
   scheduled_at?: string | null;
   overdue: boolean;
+  customer?: string | null;
+  address?: string | null;
 }
 
 /**

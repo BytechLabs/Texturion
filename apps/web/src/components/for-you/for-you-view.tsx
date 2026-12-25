@@ -21,7 +21,7 @@ import { undoableToast } from "@/components/ui/optimistic-undo";
 import { PageFrame } from "@/components/ui/page-frame";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SimpleSelect } from "@/components/ui/simple-select";
-import { formatDue } from "@/components/tasks/task-format";
+import { formatWhen, taskWhen, visitWhen } from "@/components/tasks/task-when";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { useCalendarAttention } from "@/lib/api/calendar";
@@ -122,18 +122,43 @@ function Avatar({ name }: { name: string }) {
   );
 }
 
-/** What a task row says under its title. */
+/** "Booked today 9 AM", "Sam is booked Fri 9 AM", "Due tomorrow". Null when nothing is planned. */
 function taskTiming(
-  task: Pick<ForYouTask, "due_at" | "scheduled_at" | "overdue">,
+  task: Partial<ForYouTask>,
   t: Translate,
-): string {
-  if (task.scheduled_at) {
-    return t("inbox.forYouWhyScheduled", { when: formatDue(task.scheduled_at, t) });
+): { text: string; late: boolean } | null {
+  const now = new Date();
+  const { teammate_visit: visit } = task;
+  if (visit) {
+    const text = t("inbox.forYouTeammateVisit", {
+      name: visit.name ?? t("inbox.teammateFallback"),
+      when: formatWhen(visitWhen(visit.starts_at), now, t),
+    });
+    return { text, late: false };
   }
-  if (!task.due_at) return t("inbox.forYouWhyOpenTask");
-  return t(task.overdue ? "inbox.forYouWhyOverdueSince" : "inbox.forYouWhyDue", {
-    when: formatDue(task.due_at, t),
-  });
+  const when = taskWhen(task, now);
+  if (!when) return null;
+  const said = { when: formatWhen(when, now, t) };
+  if (when.booked) return { text: t("tasks.bookedWhen", said), late: false };
+  return task.overdue
+    ? { text: t("inbox.forYouWhyOverdueSince", said), late: true }
+    : { text: t("tasks.dueWhen", said), late: false };
+}
+
+/** Under a task's title: when it happens, then who and where. */
+function TaskDetails({ task }: { task: Partial<ForYouTask> }) {
+  const t = useT();
+  const timing = task.calendar_hold
+    ? { text: t("tasks.calendarHold"), late: true }
+    : taskTiming(task, t);
+  const place = [task.customer, task.address].filter(Boolean).join(", ");
+  if (!timing && !place) return null;
+  return (
+    <span className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+      {timing && <Why text={timing.text} warn={timing.late} />}
+      {place && <span className="truncate text-[11.5px] text-app-muted-2">{place}</span>}
+    </span>
+  );
 }
 
 /** Shared card chrome: a calm row with a hairline divider and a hover fill. */
@@ -332,7 +357,7 @@ function TaskRow({ task }: { task: ForYouTask }) {
   return (
     <div
       className={cn(
-        "flex items-center gap-3 border-b border-app-line-soft px-4 py-3 transition-colors duration-150 ease-out last:border-b-0 hover:bg-app-hover",
+        "flex items-center gap-3 border-b border-app-line-soft px-4 transition-colors duration-150 ease-out last:border-b-0 hover:bg-app-hover",
         leaving && "app-motion-row-leave",
       )}
     >
@@ -350,17 +375,12 @@ function TaskRow({ task }: { task: ForYouTask }) {
       <button
         type="button"
         onClick={() => openTask(task.task_id)}
-        className="min-w-0 flex-1 text-left"
+        className="min-w-0 flex-1 py-3 text-left"
       >
         <span className="block truncate text-[13.5px] font-semibold text-app-ink">
           {task.title}
         </span>
-        <span className="mt-0.5 block">
-          <Why
-            text={task.calendar_hold ? t("tasks.calendarHold") : taskTiming(task, t)}
-            warn={task.calendar_hold || (task.overdue && !task.scheduled_at)}
-          />
-        </span>
+        <TaskDetails task={task} />
       </button>
       {task.conversation_id !== null && (
         <Link
@@ -389,7 +409,6 @@ function TriageConvRow({ item }: { item: ForYouTriageConversation }) {
 }
 
 function TriageTaskRow({ task }: { task: ForYouTriageTask }) {
-  const t = useT();
   return (
     <Card
       href={
@@ -401,9 +420,7 @@ function TriageTaskRow({ task }: { task: ForYouTriageTask }) {
         <span className="block truncate text-[13.5px] font-semibold text-app-ink">
           {task.title}
         </span>
-        <span className="mt-0.5 block">
-          <Why text={taskTiming(task, t)} warn={task.overdue} />
-        </span>
+        <TaskDetails task={task} />
       </span>
     </Card>
   );

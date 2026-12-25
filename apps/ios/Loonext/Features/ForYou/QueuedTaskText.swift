@@ -1,0 +1,59 @@
+import Foundation
+
+struct QueuedTaskTiming: Equatable {
+    let text: TimedText
+    let late: Bool
+}
+
+/// "Booked today 9 AM", "Sam is booked Fri 9 AM" or "Due tomorrow". Nil when nothing is
+/// planned. The web twin is `taskTiming` in `for-you-view.tsx`.
+func queuedTaskTiming(_ task: some QueuedTask, now: Date, locale: String?) -> QueuedTaskTiming? {
+    func say(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(locale, key, vars)
+    }
+    /// VoiceOver gets the whole date and time.
+    func timed(_ when: TaskWhen, late: Bool = false, sentence: (String) -> String) -> QueuedTaskTiming {
+        let drawn = formatWhen(when, now: now, underHeading: false, locale: locale)
+        let spoken = when.at.map { TimestampFormat.exact(encodeDueAt($0), locale: locale) } ?? drawn
+        return QueuedTaskTiming(text: TimedText(visible: sentence(drawn), spoken: sentence(spoken)), late: late)
+    }
+
+    if task.calendar_hold == true {
+        let hold = say("contactsTasks.calendarHold")
+        return QueuedTaskTiming(text: TimedText(visible: hold, spoken: hold), late: true)
+    }
+    if let teammate = task.teammate_visit, let visit = visitWhen(teammate.starts_at) {
+        let name = teammate.name ?? say("inbox.teammateFallback")
+        return timed(visit) { say("inbox.forYouTeammateVisit", ["name": name, "when": $0]) }
+    }
+    guard let when = taskWhen(
+        scheduledAt: task.scheduled_at, dueOn: task.due_on, dueAt: task.due_at, now: now
+    ) else { return nil }
+    if when.booked {
+        return timed(when) { say("contactsTasks.bookedWhen", ["when": $0]) }
+    }
+    if task.overdue {
+        return timed(when, late: true) { say("inbox.forYouWhyOverdueSince", ["when": $0]) }
+    }
+    return timed(when) { say("contactsTasks.dueWhen", ["when": $0]) }
+}
+
+/// "Maria Alvarez, 14 Birch Lane"
+func queuedTaskPlace(_ task: some QueuedTask) -> String {
+    [task.customer, task.address].compactMap { $0 }.filter { !$0.isBlank }.joined(separator: ", ")
+}
+
+extension ForYou {
+    /// The queue as it will be once my task is done, so the row goes on the tap.
+    func withoutMyTask(_ taskId: String) -> ForYou {
+        guard my_tasks.contains(where: { $0.task_id == taskId }) else { return self }
+        var left = self
+        left.my_tasks.removeAll { $0.task_id == taskId }
+        if var totals = left.totals {
+            totals.my_tasks = max(0, totals.my_tasks - 1)
+            totals.distinct_work = max(0, totals.distinct_work - 1)
+            left.totals = totals
+        }
+        return left
+    }
+}

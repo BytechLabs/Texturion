@@ -229,6 +229,7 @@ struct ForYouTab: View {
                     pipeline: pipeline,
                     leadSources: leadSources,
                     onOpenConversation: { AppRouter.shared.openConversationId = $0 },
+                    onTaskDone: { setDone($0, true) },
                     readState: readState,
                     onOpenNotifications: onOpenNotifications,
                     onOpenCalls: onOpenCalls,
@@ -360,6 +361,34 @@ struct ForYouTab: View {
             // reloadRecentCalls' quiet-refetch handling.
             if case .ready = state, (error as? ApiError)?.invalidatesOfflineReads != true { return }
             state = .failed(error.userMessage)
+        }
+    }
+
+    private func setDone(_ task: ForYouTask, _ done: Bool) {
+        let before = state
+        if done {
+            Haptics.confirm()
+            if case .ready(let queue) = state { state = .ready(queue.withoutMyTask(task.task_id)) }
+        }
+        Task {
+            do {
+                try await graph.tasksApi.setTaskDone(
+                    companyId: companyId, taskId: task.task_id, messageId: task.message_id, done: done
+                )
+                if done {
+                    AppRouter.shared.notice = Toast.undoable(
+                        id: AppRouter.newNoticeId(),
+                        text: AppStrings.translate(appLocale, "contactsTasks.markedDone"),
+                        locale: appLocale
+                    ) {
+                        setDone(task, false)
+                    }
+                }
+            } catch {
+                state = before
+                AppRouter.shared.say(error.userMessage)
+            }
+            refreshKey += 1
         }
     }
 
@@ -541,6 +570,7 @@ struct ForYouList: View {
     /// #301: nil while it loads, and the card renders nothing.
     let leadSources: LeadSourceReport?
     let onOpenConversation: @MainActor (String) -> Void
+    let onTaskDone: @MainActor (ForYouTask) -> Void
     /// #556: the SHARED unread state, not a snapshot — the same instance the
     /// account sheet and the notifications screen read, so the dot on the bell
     /// clears the frame a mark-read lands rather than on the next refresh.
@@ -1078,12 +1108,7 @@ struct ForYouList: View {
                         id: \.element.task_id
                     ) { index, row in
                         if index > 0 || !triage.conversations.isEmpty { RowDivider() }
-                        TaskLineRow(
-                            title: row.title,
-                            overdue: row.overdue,
-                            dueAt: row.due_at,
-                            scheduledAt: row.scheduled_at
-                        ) { openTask(row.task_id) }
+                        TaskLineRow(task: row, onTap: { openTask(row.task_id) })
                     }
                 }
             }
@@ -1209,12 +1234,10 @@ struct ForYouList: View {
                     ) { index, row in
                         if index > 0 { RowDivider() }
                         TaskLineRow(
-                            title: row.title,
-                            overdue: row.overdue,
-                            dueAt: row.due_at,
-                            scheduledAt: row.scheduled_at,
-                            calendarHold: row.calendar_hold == true
-                        ) { openTask(row.task_id) }
+                            task: row,
+                            onDone: { onTaskDone(row) },
+                            onTap: { openTask(row.task_id) }
+                        )
                     }
                 }
             }
@@ -1559,74 +1582,59 @@ private struct PersonRow: View {
     }
 }
 
-private struct TaskLineRow: View {
-    let title: String
-    let overdue: Bool
-    let dueAt: String?
-    var scheduledAt: String?
-    var calendarHold = false
+/// When a task happens, who for and where. `onDone` ticks it off, and is nil where that isn't offered.
+private struct TaskLineRow<Row: QueuedTask>: View {
+    let task: Row
+    var onDone: (@MainActor () -> Void)?
     let onTap: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 12) {
-                Circle()
-                    .strokeBorder(BrandColor.muted250, lineWidth: 1.8)
-                    .frame(width: 22, height: 22)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.golos(13.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
-                        .lineLimit(1)
-                    Text(subtitle.visible)
-                        .spokenAs(subtitle)
-                        .font(.golos(11.5, weight: isLate ? .bold : .regular))
-                        // Overdue = amber, never red (calm system).
-                        .foregroundStyle(
-                            isLate ? BrandColor.overdueAmber : BrandColor.muted400
-                        )
-                }
-                Spacer(minLength: 0)
+        HStack(spacing: 0) {
+            if let onDone {
+                Button(action: onDone) { TaskDoneRing(isDone: false) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(AppStrings.translate(appLocale, "contactsTasks.markDone"))
+                    .accessibilityValue(task.title)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
+            Button(action: onTap) { details }
+                .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
+        // The ring sits inside its 44 points, so this puts it level with the avatars.
+        .padding(.leading, onDone == nil ? 16 : 5)
+        .padding(.trailing, 16)
     }
 
-    private var isLate: Bool { overdue && scheduledAt == nil }
-
-    private var subtitle: TimedText {
-        if let scheduledAt, !calendarHold {
-            return timedText(locale: appLocale, drawTime: { dueSentenceTime($0 ?? "") }) { time in
-                AppStrings.translate(appLocale, "contactsTasks.scheduledWhen", ["when": time(scheduledAt)])
+    private var details: some View {
+        let timing = queuedTaskTiming(task, now: Date(), locale: appLocale)
+        let place = queuedTaskPlace(task)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(task.title)
+                .font(.golos(13.5, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+                .lineLimit(1)
+            WrappingRows(spacing: 10, lineSpacing: 0) {
+                if let timing {
+                    Text(timing.text.visible)
+                        .spokenAs(timing.text)
+                        .font(.golos(11.5, weight: timing.late ? .bold : .regular))
+                        // Overdue = amber, never red (calm system).
+                        .foregroundStyle(timing.late ? BrandColor.overdueAmber : BrandColor.muted400)
+                        .padding(.top, 2)
+                }
+                if !place.isEmpty {
+                    Text(place)
+                        .font(.golos(11.5))
+                        .foregroundStyle(BrandColor.muted400)
+                        .lineLimit(1)
+                        .padding(.top, 2)
+                }
             }
         }
-        // timedDue, NOT timedText: relative time measures time ELAPSED, so
-        // every future due date came out as "Due now".
-        return timedDue(locale: appLocale) { due in
-            if calendarHold {
-                return AppStrings.translate(appLocale, "contactsTasks.calendarHold")
-            }
-            if overdue {
-                return AppStrings.translate(
-                    appLocale,
-                    "inbox.forYouWhyOverdueSince",
-                    ["when": due(dueAt)]
-                )
-            }
-            if let dueAt {
-                return AppStrings.translate(
-                    appLocale,
-                    "inbox.forYouWhyDue",
-                    ["when": due(dueAt)]
-                )
-            }
-            return AppStrings.translate(appLocale, "inbox.forYouWhyOpenTask")
-        }
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -1706,6 +1714,7 @@ private func previewCall(
         pipeline: nil,
         leadSources: nil,
         onOpenConversation: { _ in },
+        onTaskDone: { _ in },
         readState: CompanyReadState(),
         onOpenNotifications: {},
         onOpenCalls: {},
@@ -1750,6 +1759,7 @@ private func previewCall(
         pipeline: nil,
         leadSources: nil,
         onOpenConversation: { _ in },
+        onTaskDone: { _ in },
         readState: CompanyReadState(),
         onOpenNotifications: {},
         onOpenCalls: {},
@@ -1813,6 +1823,7 @@ private func previewCall(
         pipeline: nil,
         leadSources: nil,
         onOpenConversation: { _ in },
+        onTaskDone: { _ in },
         readState: CompanyReadState(),
         onOpenNotifications: {},
         onOpenCalls: {},

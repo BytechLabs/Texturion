@@ -280,14 +280,14 @@ class TaskMutationsTest {
         val messageTask = json.decodeFromString<com.loonext.android.core.model.Task>(taskBody)
 
         server.enqueue(MockResponse(body = callTaskBody))
-        mutations.setTaskDone("c1", callTask, true)
+        mutations.setTaskDone("c1", callTask.id, callTask.message_id, true)
         val call = server.takeRequest()
         assertEquals("PATCH", call.method)
         assertEquals("/v1/tasks/t2", call.url.encodedPath)
         assertEquals("""{"done":true}""", call.body?.utf8())
 
         server.enqueue(MockResponse(body = messageBody))
-        mutations.setTaskDone("c1", messageTask, true)
+        mutations.setTaskDone("c1", messageTask.id, messageTask.message_id, true)
         assertEquals("/v1/messages/m1", server.takeRequest().url.encodedPath)
     }
 

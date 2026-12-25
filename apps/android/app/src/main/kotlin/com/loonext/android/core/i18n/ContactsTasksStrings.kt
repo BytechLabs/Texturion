@@ -53,7 +53,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planWarnHours" to "Outside working hours",
         "contactsTasks.planWarnTravel" to "Needs {minutes} more min to drive there",
         "contactsTasks.planWarnWindow" to "Outside the customer's hours",
-        "contactsTasks.scheduledWhen" to "Scheduled {when}",
         // #228/#291 — the phone list. Named the same as iOS so the two
         // phones spell one thing once; pinned across all three clients by
         // phone-parity.test.ts.
@@ -902,7 +901,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planWarnHours" to "Hors des heures de travail",
         "contactsTasks.planWarnTravel" to "Il manque {minutes} min pour s'y rendre",
         "contactsTasks.planWarnWindow" to "Hors des disponibilités du client",
-        "contactsTasks.scheduledWhen" to "Planifié {when}",
         // #228/#291 — the phone list. Named the same as iOS so the two
         // phones spell one thing once; pinned across all three clients by
         // phone-parity.test.ts.

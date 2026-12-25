@@ -46,7 +46,8 @@ begin
   then raise exception 'Sam cannot see when he is booked: %', my_task; end if;
   my_task := public.api_for_you_by_line(company, owner_id, now(), 20, null, null) -> 'my_tasks' -> 0;
   if my_task -> 'scheduled_at' is distinct from 'null'::jsonb
-  then raise exception 'The owner was shown a booking that is Sam''s: %', my_task; end if;
+    or (my_task #>> '{teammate_visit,starts_at}')::timestamptz is distinct from monday
+  then raise exception 'The owner cannot tell that the booking is Sam''s: %', my_task; end if;
 
   outcome := public.api_dispatch_publish(company, owner_id, 1,
     jsonb_build_array(pg_temp.booking(block, task, mia, monday)), '[]');

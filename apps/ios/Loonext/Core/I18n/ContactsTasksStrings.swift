@@ -70,7 +70,6 @@ enum ContactsTasksStrings {
             "contactsTasks.planWarnHours": "Outside working hours",
             "contactsTasks.planWarnTravel": "Needs {minutes} more min to drive there",
             "contactsTasks.planWarnWindow": "Outside the customer's hours",
-            "contactsTasks.scheduledWhen": "Scheduled {when}",
             // ── Tasks ────────────────────────────────────────────────────────
             "contactsTasks.tasksTitle": "Tasks",
             "contactsTasks.searchTasks": "Search tasks",
@@ -886,7 +885,6 @@ enum ContactsTasksStrings {
             "contactsTasks.planWarnHours": "Hors des heures de travail",
             "contactsTasks.planWarnTravel": "Il manque {minutes} min pour s'y rendre",
             "contactsTasks.planWarnWindow": "Hors des disponibilités du client",
-            "contactsTasks.scheduledWhen": "Planifié {when}",
             // ── Tâches ───────────────────────────────────────────────────────
             "contactsTasks.tasksTitle": "Tâches",
             "contactsTasks.searchTasks": "Rechercher des tâches",

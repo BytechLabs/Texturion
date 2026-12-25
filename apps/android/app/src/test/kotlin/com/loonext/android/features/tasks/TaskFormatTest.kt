@@ -6,7 +6,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -15,15 +14,11 @@ import java.time.ZoneOffset
 
 /**
  * The due_at offset-ISO encoder (the API requires ISO 8601 WITH offset) plus
- * the pure overdue/label helpers, all on fixed clocks.
+ * the pure overdue helpers, all on fixed clocks.
  */
 class TaskFormatTest {
 
     private val toronto = ZoneId.of("America/Toronto")
-
-    // 2026-07-15 noon in Toronto.
-    private val clock: Clock =
-        Clock.fixed(Instant.parse("2026-07-15T16:00:00Z"), toronto)
 
     private fun task(done: Boolean = false, dueAt: String? = null) = Task(
         id = "t1",
@@ -107,24 +102,5 @@ class TaskFormatTest {
         assertNull(parseInstant(null))
         assertNull(parseInstant("not-a-date"))
         assertNull(parseInstant(""))
-    }
-
-    // ---- formatDue ---------------------------------------------------------
-
-    @Test
-    fun `due labels follow the shared timestamp rule`() {
-        assertEquals("6:00 PM", formatDue("2026-07-15T18:00:00-04:00", clock))
-        assertEquals("Tomorrow", formatDue("2026-07-16T09:00:00-04:00", clock))
-        assertEquals("Mon", formatDue("2026-07-20T09:00:00-04:00", clock))
-        assertEquals("Jul 30", formatDue("2026-07-30T09:00:00-04:00", clock))
-        assertEquals("Jan 5, 2027", formatDue("2027-01-05T09:00:00-05:00", clock))
-        assertEquals("", formatDue(null, clock))
-        assertEquals("", formatDue("garbage", clock))
-    }
-
-    @Test
-    fun `due day is judged in the viewer's zone, not UTC`() {
-        // 03:00Z on Jul 16 is still 23:00 on Jul 15 in Toronto: today, so its clock time.
-        assertEquals("11:00 PM", formatDue("2026-07-16T03:00:00Z", clock))
     }
 }
