@@ -40,7 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.CreditCard
@@ -100,6 +100,7 @@ import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.Usage
 import com.loonext.android.core.model.UsageStatus
 import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LouIcon
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.PreviewHarness
@@ -518,7 +519,7 @@ fun SettingsHome(
                                 settingsScope, company, onCompanyUpdated,
                             )
 
-                            SettingsSection.Ai -> AiSection(settingsScope)
+                            SettingsSection.Ai -> LouSection(graph, companyId, settingsScope.role)
 
                             SettingsSection.Profile -> ProfileSection(
                                 settingsScope, workspaceName = company.name, onSignOut = onSignOut,
@@ -1057,13 +1058,13 @@ private fun iconFor(section: SettingsSection): ImageVector = when (section) {
     // adjacent rows would make the pair unreadable at a glance.
     SettingsSection.Payments -> Icons.Outlined.ReceiptLong
     SettingsSection.Notifications -> Icons.Outlined.Notifications
-    SettingsSection.Ai -> Icons.Outlined.AutoAwesome
+    SettingsSection.Ai -> LouIcon
     SettingsSection.Profile -> Icons.Outlined.Person
     SettingsSection.BlockedNumbers -> Icons.Outlined.Block
     SettingsSection.Devices -> Icons.Outlined.Devices
     SettingsSection.AuditLog -> Icons.Outlined.History
     SettingsSection.Help -> Icons.Outlined.SupportAgent
-    SettingsSection.WhatsNew -> Icons.Outlined.AutoAwesome
+    SettingsSection.WhatsNew -> Icons.Outlined.Campaign
     SettingsSection.Webhooks -> Icons.Outlined.Power
     SettingsSection.ApiKeys -> Icons.Outlined.Key
 }
