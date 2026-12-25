@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -51,8 +52,9 @@ class MemberOrientationTest {
                 )
             }
         }
-        compose.waitUntil(10_000) { "GET /v1/me/joining-note" in server.asked }
-        compose.waitForIdle()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Welcome to Harbour Painting").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun waitForSave() = compose.waitUntil(10_000) { server.sent.any { it.startsWith(SAVED) } }
