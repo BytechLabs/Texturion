@@ -4,7 +4,7 @@ import com.loonext.android.features.contacts.Nanp as ContactNanp
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.SectionLabel
+import com.loonext.android.ui.common.FieldLabel
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.IconSize
@@ -423,7 +423,7 @@ private fun NewConversationLoaded(
             ) {
                 // --- To. ---
                 Column {
-                    MicroLabel(t("thread.toLabel"))
+                    FieldLabel(t("thread.toLabel"), Modifier.padding(start = 4.dp, bottom = 6.dp))
                     if (selectedContact != null) {
                         RecipientChip(
                             contact = if (alternate == null) selectedContact else selectedContact.copy(
@@ -530,7 +530,7 @@ private fun NewConversationLoaded(
 
                 // --- Message. ---
                 Column {
-                    MicroLabel(t("thread.messageLabel"))
+                    FieldLabel(t("thread.messageLabel"), Modifier.padding(start = 4.dp, bottom = 6.dp))
                     MessageBox(
                         value = composer.text,
                         onValueChange = { composer.onTextChange(it.take(4096)) },
@@ -730,12 +730,6 @@ private fun NewConversationLoaded(
             dismissLabel = t("thread.wait"),
         )
     }
-}
-
-/** Tracked uppercase micro-label above a field group ("TO", "MESSAGE"). */
-@Composable
-private fun MicroLabel(text: String) {
-    SectionLabel(text, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
 }
 
 /**

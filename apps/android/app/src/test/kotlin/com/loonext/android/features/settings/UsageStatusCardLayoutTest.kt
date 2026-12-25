@@ -63,7 +63,7 @@ class UsageStatusCardLayoutTest {
             }
         }
 
-        val heading = compose.onNodeWithText("USAGE RAISONNABLE", useUnmergedTree = true)
+        val heading = compose.onNodeWithText("Utilisation équitable", useUnmergedTree = true)
             .performScrollTo().assertIsDisplayed()
         val reset = compose.onNodeWithText("réinitialisation dans 8 jours", useUnmergedTree = true)
             .assertIsDisplayed()

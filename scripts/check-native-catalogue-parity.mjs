@@ -28,7 +28,6 @@ const platformCopy = new Set([
 const surfaceCopy = new Set([
   "contactsTasks.importChoose",
   "inbox.forYouAllCaughtUp",
-  "inbox.forYouRecentCalls",
   "inbox.forYouWorkMany",
   "inbox.forYouWorkOne",
   "settings.enableUsStartedPaused",

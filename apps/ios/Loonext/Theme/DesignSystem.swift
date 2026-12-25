@@ -173,18 +173,15 @@ struct PaperCard<Content: View>: View {
 }
 
 /// #731: what a group heading is, so it never reads as one of the rows under it.
-/// Small, bold, upper case, tracked and muted, against a row's 13.5pt semibold
-/// title in ink (web: `GROUP_HEADING_CLASS` against `NAV_LINK_CLASS`).
+/// Smaller and muted, against a row's 13.5pt title in ink (web:
+/// `GROUP_HEADING_CLASS` against `NAV_LINK_CLASS`).
 /// `SectionHeadingStyleTests` pins the difference.
 enum SectionHeadingStyle {
-    static let size: CGFloat = 10.5
-    static let kerning: CGFloat = 1.2
-    static var weight: Font.Weight { .bold }
-
-    static func text(_ label: String) -> String { label.uppercased() }
+    static let size: CGFloat = 12.5
+    static var weight: Font.Weight { .semibold }
 }
 
-/// #733: the small uppercase label over a group, a field or a list. Every such
+/// #733: the small label over a group or a list. Every such
 /// label on the phone is this view; `SectionLabelPatternGuardTests` fails a
 /// screen that draws its own. `color` is for the few that carry a state.
 struct SectionLabel: View {
@@ -197,14 +194,28 @@ struct SectionLabel: View {
     }
 
     var body: some View {
-        Text(SectionHeadingStyle.text(label))
+        Text(label)
             .font(.golos(SectionHeadingStyle.size, weight: SectionHeadingStyle.weight))
-            .kerning(SectionHeadingStyle.kerning)
             .foregroundStyle(color)
     }
 }
 
-/// Tracked uppercase micro-label + olive tabular count.
+/// The name of a form field or a choice, written above it. A `SectionLabel` heads a group.
+struct FieldLabel: View {
+    let label: String
+
+    init(_ label: String) {
+        self.label = label
+    }
+
+    var body: some View {
+        Text(label)
+            .font(.golos(13, weight: .medium))
+            .foregroundStyle(BrandColor.ink)
+    }
+}
+
+/// A `SectionLabel` and its count.
 struct SectionHeader: View {
     let label: String
     var count: Int? = nil

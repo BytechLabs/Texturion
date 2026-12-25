@@ -669,15 +669,14 @@ struct EventLine: View {
     }
 }
 
-/// Centered tracked-uppercase day label ("TODAY") — screens 21/30 drop the
-/// hairlines; the label alone carries the break.
+/// Centered day label ("Today"). Screens 21/30 drop the hairlines; the label
+/// alone carries the break.
 struct DayDividerLine: View {
     let label: String
 
     var body: some View {
-        Text(label.uppercased())
-            .font(.golos(10.5, weight: .semibold))
-            .kerning(1.0)
+        Text(label)
+            .font(.golos(12, weight: .semibold))
             .foregroundStyle(BrandColor.muted300)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)

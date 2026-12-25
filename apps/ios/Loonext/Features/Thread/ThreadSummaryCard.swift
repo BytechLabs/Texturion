@@ -277,10 +277,6 @@ struct ThreadSummaryCard: View {
 
     private func sectionView(_ group: ThreadSummaryGroup) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            // The design system's own small header rather than a hand-rolled
-            // uppercase Text: `textCase` appears nowhere else in this app, and a
-            // second spelling of the same heading is how three of them end up on
-            // one screen.
             SectionHeader(label: group.label)
             // Enumerated rather than keyed on the message id: two lines may
             // legitimately cite the SAME message, and a duplicate ForEach id

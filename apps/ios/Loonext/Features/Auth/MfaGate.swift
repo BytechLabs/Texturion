@@ -194,7 +194,7 @@ struct MfaGateView: View {
 
     private var codeField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionLabel(
+            FieldLabel(
                 AppStrings.translate(
                     appLocale,
                     step == .recovery

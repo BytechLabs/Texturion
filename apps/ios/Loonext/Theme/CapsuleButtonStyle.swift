@@ -13,7 +13,7 @@ struct CapsuleButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(controlSize == .small ? .golos(13, weight: .semibold) : font)
+            .font(controlSize == .small ? .golos(13, weight: .semibold) : font ?? .golos(15, weight: .medium))
             .foregroundStyle(label)
             .padding(padding)
             .background(fill, in: Capsule())
@@ -25,7 +25,7 @@ struct CapsuleButtonStyle: ButtonStyle {
         switch controlSize {
         case .large: EdgeInsets(top: 15, leading: 20, bottom: 15, trailing: 20)
         case .small: EdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 12)
-        default: EdgeInsets(top: 7, leading: 14, bottom: 7, trailing: 14)
+        default: EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
         }
     }
 }

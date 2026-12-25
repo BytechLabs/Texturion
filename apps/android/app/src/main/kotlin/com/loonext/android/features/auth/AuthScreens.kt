@@ -82,7 +82,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.PreviewHarness
 import com.loonext.android.ui.common.ResponsivePreviews
-import com.loonext.android.ui.common.SectionLabel
+import com.loonext.android.ui.common.FieldLabel
 import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.isCompactHeight
 import com.loonext.android.ui.common.loonextWordmark
@@ -650,7 +650,7 @@ private fun SsoBlock(busy: Boolean, onGoogle: () -> Unit) {
     }
 }
 
-/** Paper-pill input: tracked uppercase micro-label over a rounded-16 field. */
+/** Paper-pill input: its name over a rounded-16 field. */
 @Composable
 internal fun AuthField(
     label: String,
@@ -663,7 +663,7 @@ internal fun AuthField(
 ) {
     var showPassword by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
-        SectionLabel(
+        FieldLabel(
             label,
             modifier = Modifier
                 .padding(start = 4.dp, end = 4.dp, bottom = 6.dp)

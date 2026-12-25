@@ -71,7 +71,7 @@ class AuthFrenchRenderTest {
         // Field labels are drawn uppercased by `AuthField`, so this is asserted
         // as the screen actually says it — and it is the longest of them, at 22
         // characters of tracked capitals over a 360dp field.
-        compose.onNodeWithText("COURRIEL PROFESSIONNEL").assertIsDisplayed()
+        compose.onNodeWithText("Courriel professionnel").assertIsDisplayed()
     }
 
     @Test

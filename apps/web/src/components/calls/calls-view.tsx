@@ -2,7 +2,7 @@
 
 /**
  * #129 Calls — the call-log surface. Composes the shipped vocabulary only:
- * the for-you Section card (uppercase 11px header, one bordered card,
+ * the for-you Section card (small header, one bordered card,
  * hairline row separators), the shared CallRow (call-row.tsx — #205 also
  * renders it on the contact detail's call history), and EmptyState.
  * Filters are All | Missed | Voicemail, matching both phone apps: the weekly

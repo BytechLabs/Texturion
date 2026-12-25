@@ -11196,3 +11196,14 @@ Closing a workspace gave its phone numbers back to the phone company that same m
 - **The owner no longer types the business's name to close it.** That was there because the numbers couldn't be got back. The server still asks for a code.
 - **A closed workspace answers nobody.** Sessions already ended, but a member who signed in again could still read it through the API.
 - **It is erased after 30 full days**, on the next nightly run. From then on nobody can reopen it.
+
+## D207 - no words in capitals
+
+Every small heading in the app was set in 10 or 11 point capitals with wide spacing: "WAITING ON YOU", "CALLS AND NUMBERS", "WORK EMAIL". Capitals are slower to read, a screen reader may spell them out, and French loses its accents or looks shouted. On the phones the same style named form fields, so a sign-in form read as three headings.
+
+- **A heading over a group is a sentence**, 12 px on the website and 12.5 on the phones, semibold and muted. Size and colour set it apart from the rows under it.
+- **The name of a form field is a `FieldLabel`**: 13, medium, in the ink colour. It is the only label the field has, so the field isn't filled with a second copy of it.
+- **Badges and the day between messages follow the same rule.** "Urgent" and "Today" read as words.
+- **Nothing is stored in capitals**, in either language. A keyword that a customer texts is the exception.
+- **Android's text no longer carries Material's extra letter spacing.** It was set for Roboto, and made Golos looser there than on the iPhone and the website.
+- **The marketing site keeps its own type scale.**

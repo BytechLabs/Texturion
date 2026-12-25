@@ -74,8 +74,6 @@ const styles = {
     margin: 0,
     fontSize: "0.8125rem",
     fontWeight: 600,
-    letterSpacing: "0.12em",
-    textTransform: "uppercase",
     color: muted,
   },
   heading: {

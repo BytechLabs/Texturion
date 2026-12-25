@@ -1,6 +1,6 @@
 import XCTest
 
-/// #733: the small uppercase label over a group, a field or a list is `SectionLabel`
+/// #733: the small label over a group or a list is `SectionLabel`
 /// (or `SectionHeader` around it) and nowhere else.
 ///
 /// Screens each drew their own: an upper-cased `Text`, a 10.5pt bold font and a
@@ -27,9 +27,7 @@ final class SectionLabelPatternGuardTests: XCTestCase {
             ),
         ],
         exceptions: [
-            PatternException(file: "Core/Model/EmergencyFlag.swift", rule: handBuilt, reason: "The urgent badge's own word inside its filled capsule, not a label over a group."),
             PatternException(file: "Features/Calls/DialerSheet.swift", rule: handBuilt, reason: "The letters under a dial pad key (ABC, DEF), part of the key."),
-            PatternException(file: "Features/Thread/MessageBubbles.swift", rule: handBuilt, reason: "The centred day divider (TODAY) between messages, which heads no group of fields."),
         ],
         usePattern: #"\bSectionLabel\("#,
         minUsers: 6

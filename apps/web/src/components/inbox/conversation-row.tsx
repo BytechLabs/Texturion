@@ -257,7 +257,7 @@ function ConversationRowView({
                 Breaking that rhythm on purpose is what makes the thread
                 findable at 11pm, and this is the one row state worth it. */}
             {emergency && (
-              <span className="flex items-center gap-1 rounded-full bg-app-clay/12 px-1.5 py-0.5 text-[10.5px] font-semibold tracking-wide text-app-clay uppercase">
+              <span className="flex items-center gap-1 rounded-full bg-app-clay/12 px-1.5 py-0.5 text-[11px] font-semibold text-app-clay">
                 <TriangleAlert className="size-3" strokeWidth={2.25} />
                 {URGENT_BADGE_LABEL}
               </span>

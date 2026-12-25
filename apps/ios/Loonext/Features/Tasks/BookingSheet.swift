@@ -101,7 +101,7 @@ struct BookingSheet: View {
 
     private func section<Content: View>(_ key: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(text(key))
+            FieldLabel(text(key))
             content()
         }
     }

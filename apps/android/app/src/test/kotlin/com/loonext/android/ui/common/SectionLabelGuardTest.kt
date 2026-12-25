@@ -3,7 +3,7 @@ package com.loonext.android.ui.common
 import org.junit.Test
 
 /**
- * #733: the small uppercase label over a group, a field or a list is
+ * #733: the small label over a group or a list is
  * [SectionLabel] (or [SectionHeader] around it). Fails on a `Text(` that upper-cases
  * its string or sets positive letter spacing outside `Ds.kt`, unless the roster
  * says why that one is not a section label. A roster entry that no longer
@@ -24,9 +24,6 @@ class SectionLabelGuardTest {
         ),
         roster = listOf(
             GuardException("features/calls/CallKit.kt", label, 1, "The letters under a dial pad key (ABC, DEF), part of the key."),
-            GuardException("features/calls/InCallScreen.kt", label, 1, "The note card's eyebrow, tinted with the card's accent."),
-            GuardException("features/thread/MessageBubbles.kt", label, 1, "The centred day divider (TODAY) between messages, which heads no group of fields."),
-            GuardException("ui/common/UrgentBadge.kt", label, 1, "The urgent badge's own word inside its filled pill."),
         ),
     )
 

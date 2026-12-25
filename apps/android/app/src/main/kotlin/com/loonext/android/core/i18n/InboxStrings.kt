@@ -305,9 +305,9 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouWhyDue" to "Due {when}",
         "inbox.forYouWhyOpenTask" to "Open task",
         "inbox.forYouCallsLoadFailed" to "Couldn't load recent calls.",
-        "inbox.forYouRecentCalls" to "RECENT CALLS",
+        "inbox.forYouRecentCalls" to "Recent calls",
         "inbox.forYouViewAllCalls" to "View all",
-        "inbox.forYouCaughtUpHeading" to "ALL CAUGHT UP",
+        "inbox.forYouCaughtUpHeading" to "All caught up",
         "inbox.forYouCaughtUpBody" to
             "Nothing needs you right now. New messages, tasks, and missed calls land here first.",
         "inbox.forYouNotSpam" to "Not spam",
@@ -729,9 +729,9 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouWhyDue" to "Échéance {when}",
         "inbox.forYouWhyOpenTask" to "Tâche ouverte",
         "inbox.forYouCallsLoadFailed" to "Impossible de charger les appels récents.",
-        "inbox.forYouRecentCalls" to "APPELS RÉCENTS",
+        "inbox.forYouRecentCalls" to "Appels récents",
         "inbox.forYouViewAllCalls" to "Voir tout",
-        "inbox.forYouCaughtUpHeading" to "TOUT EST À JOUR",
+        "inbox.forYouCaughtUpHeading" to "Tout est à jour",
         "inbox.forYouCaughtUpBody" to
             "Rien ne demande votre attention pour l'instant. Les nouveaux textos, " +
             "les tâches et les appels manqués arrivent ici en premier.",

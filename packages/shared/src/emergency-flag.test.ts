@@ -57,10 +57,7 @@ describe("isFlaggedUrgent (#414 / #565)", () => {
     ).toBe(false);
   });
 
-  it("says Urgent, so a screen reader does not spell it", () => {
-    // The clients upper-case it in their own styling. If this constant were
-    // already upper-case, VoiceOver would read it letter by letter.
+  it("says Urgent as a word, not in capitals", () => {
     expect(URGENT_BADGE_LABEL).toBe("Urgent");
-    expect(URGENT_BADGE_LABEL).not.toBe(URGENT_BADGE_LABEL.toUpperCase());
   });
 });

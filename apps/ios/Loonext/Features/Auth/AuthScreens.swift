@@ -767,27 +767,29 @@ struct AuthField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionLabel(title)
+            FieldLabel(title)
                 .padding(.horizontal, 4)
+                // The field below carries this name itself.
+                .accessibilityHidden(true)
             Group {
                 switch kind {
                 case .name:
-                    TextField(title, text: $text)
+                    TextField("", text: $text)
                         .textContentType(.name)
                 case .email:
-                    TextField(title, text: $text)
+                    TextField("", text: $text)
                         .textContentType(.emailAddress)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 case .password:
-                    SecureField(title, text: $text)
+                    SecureField("", text: $text)
                         .textContentType(.password)
                 case .newPassword:
-                    SecureField(title, text: $text)
+                    SecureField("", text: $text)
                         .textContentType(.newPassword)
                 case .code:
-                    TextField(title, text: $text)
+                    TextField("", text: $text)
                         // iOS offers the code from Mail above the keyboard, so it has to be up.
                         .textContentType(.oneTimeCode)
                         .keyboardType(.numberPad)

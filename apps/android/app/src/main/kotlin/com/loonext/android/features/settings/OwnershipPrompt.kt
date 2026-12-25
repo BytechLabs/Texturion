@@ -30,7 +30,6 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
@@ -164,14 +163,12 @@ fun OwnershipPrompt(scope: SettingsScope, onChanged: () -> Unit) {
         }
     }
 
-    // PaperCard + the index's own 18/15 padding and micro-label caption, NOT
+    // PaperCard + the index's own 18/15 padding, NOT
     // [SettingsCard]: that one carries its own 16dp horizontal inset for the
     // section screens, and inside the index's 18dp column it would sit visibly
     // narrower than every card around it.
     PaperCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 15.dp)) {
-            SectionLabel(t("settingsMore.ownershipCaption"))
-            Spacer(Modifier.height(8.dp))
             Text(
                 handoverPromptHeadline(kind, locale),
                 style = MaterialTheme.typography.titleSmall,

@@ -39,8 +39,5 @@ export function isFlaggedUrgent(conversation: EmergencyFlagFields): boolean {
 /**
  * The word on the mark, in one place so the inbox and the thread cannot drift
  * into saying different things about the same thread.
- *
- * Upper case in the clients' own styling rather than here — a screen reader
- * should say "Urgent", not spell it.
  */
 export const URGENT_BADGE_LABEL = "Urgent";

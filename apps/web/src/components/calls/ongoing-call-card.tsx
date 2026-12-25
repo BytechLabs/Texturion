@@ -7,7 +7,7 @@
  * stamps who picked up, so the log can say WHO is on the busy line rather
  * than only that one is.
  *
- * Grammar: pinned above the call log in the app card shape (uppercase 11px
+ * Grammar: pinned above the call log in the app card shape (small
  * header, one bordered card, hairline row separators — the Recent calls
  * grammar verbatim). Each ongoing call is one row; simultaneous calls stack
  * as rows in the same card. The card clears when the row resolves — the

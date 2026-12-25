@@ -165,7 +165,7 @@ class InCallTalkBackSemanticsTest {
 
     @Test fun `the call note card is a button`() {
         show { CallNoteCard(onClick = {}) }
-        val node = compose.onNode(hasText("Call note", substring = true, ignoreCase = true)).fetchSemanticsNode()
+        val node = compose.onNode(hasText("Add a note in the conversation…")).fetchSemanticsNode()
         assertTrue(
             node.config.getOrNull(SemanticsProperties.Role) == Role.Button ||
                 node.parent?.config?.getOrNull(SemanticsProperties.Role) == Role.Button,

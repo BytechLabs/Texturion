@@ -469,8 +469,8 @@ private struct TemplateEditorSheet: View {
     }
 
     private var nameField: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(label: t("settingsMore.templateName"))
+        VStack(alignment: .leading, spacing: 6) {
+            FieldLabel(t("settingsMore.templateName"))
             TextField(t("settingsMore.templateNameSample"), text: Binding(
                 get: { name },
                 set: { next in
@@ -483,8 +483,8 @@ private struct TemplateEditorSheet: View {
     }
 
     private var messageField: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(label: t("settingsMore.templateMessage"))
+        VStack(alignment: .leading, spacing: 6) {
+            FieldLabel(t("settingsMore.templateMessage"))
             TextField(t("settingsMore.templateMessageSample"), text: Binding(
                 get: { draft },
                 set: { next in
@@ -497,7 +497,6 @@ private struct TemplateEditorSheet: View {
             Text(segmentLine)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .padding(.top, 4)
         }
     }
 
@@ -506,7 +505,7 @@ private struct TemplateEditorSheet: View {
     /// tap and inventing one is still a free-text box away.
     private var categoryField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(label: t("settingsMore.templateCategory"))
+            FieldLabel(t("settingsMore.templateCategory"))
             TextField(t("settingsMore.templateCategorySample"), text: $category)
                 .textFieldStyle(.roundedBorder)
                 .disabled(saving)
@@ -533,8 +532,8 @@ private struct TemplateEditorSheet: View {
     }
 
     private var variablesRow: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(label: t("settingsMore.templateVariables"))
+        VStack(alignment: .leading, spacing: 6) {
+            FieldLabel(t("settingsMore.templateVariables"))
             // #274: seven variables now, so they WRAP. A single row would
             // push the last ones off an iPhone, and a variable you cannot see
             // is a variable that does not exist.

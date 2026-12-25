@@ -57,11 +57,10 @@ fun UrgentBadge(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.width(3.dp))
         Text(
-            URGENT_BADGE_LABEL.uppercase(),
+            URGENT_BADGE_LABEL,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 9.5.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.4.sp,
             ),
             color = MaterialTheme.colorScheme.onErrorContainer,
         )

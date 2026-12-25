@@ -136,7 +136,7 @@ function PhotoSection({
   return (
     <section className="mt-8">
       {phase !== null && (
-        <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="mb-2 text-sm font-semibold text-muted-foreground">
           {t(WORK_PHASE_LABELS[phase])}
         </h2>
       )}

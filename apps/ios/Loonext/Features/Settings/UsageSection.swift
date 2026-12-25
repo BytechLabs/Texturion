@@ -341,7 +341,7 @@ private struct CapCard: View {
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(t("settingsMore.sendingPausesAt"))
-                                .font(.golos(10.5, weight: .semibold))
+                                .font(.golos(12))
                                 .foregroundStyle(BrandColor.muted500)
                             Text(groupDigits(capSegments(
                                 includedSegments: usage.included_segments,

@@ -162,7 +162,7 @@ class PlannerTest {
     fun `a task to book opens with its person and books in one press, and Undo sends back what the server gave`() {
         show()
         compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
-        waitFor("WHO")
+        waitFor("Who")
         compose.onNodeWithText("Book").performScrollTo().performClick()
         waitFor("Booked Dana for")
 
@@ -179,7 +179,7 @@ class PlannerTest {
     fun `the customer's text before a visit can be left out`() {
         show()
         compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
-        waitFor("WHO")
+        waitFor("Who")
         compose.onNodeWithText("Text Maria before the visit").performScrollTo().assertIsOn().performClick()
         compose.onNodeWithText("Book").performScrollTo().performClick()
         waitForSent(1)
@@ -211,7 +211,7 @@ class PlannerTest {
         compose.onNode(hasSetTextAction()).performTextReplacement("Fit gutter")
         waitFor("Use “Fit gutter”")
         compose.onNodeWithText("Use “Fit gutter”").performClick()
-        waitFor("WHO")
+        waitFor("Who")
         compose.onAllNodes(hasText("Sam"))[1].performScrollTo().performClick()
         compose.onNodeWithText("Book").performScrollTo().performClick()
         waitFor("Booked Sam for")
@@ -224,7 +224,7 @@ class PlannerTest {
     fun `a visit booked for nobody yet is on its day, and can be given to somebody`() {
         show()
         compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
-        waitFor("WHO")
+        waitFor("Who")
         compose.onNodeWithText("Nobody yet").performScrollTo().performClick()
         compose.onNodeWithText("Book").performScrollTo().performClick()
         waitFor("Nobody is going yet.")
@@ -232,7 +232,7 @@ class PlannerTest {
 
         compose.onNodeWithText("Nobody yet").assertExists()
         compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
-        waitFor("WHO")
+        waitFor("Who")
         compose.onAllNodes(hasText("Sam"))[1].performScrollTo().performClick()
         compose.onNodeWithText("Save").performScrollTo().performClick()
         waitForSent(2)
@@ -284,7 +284,7 @@ class PlannerTest {
     @Test
     fun `opened from a task, the sheet is already up for it`() {
         show(bookTask = "paint")
-        waitFor("WHO")
+        waitFor("Who")
         compose.onNodeWithText("Book").assertExists()
     }
 }

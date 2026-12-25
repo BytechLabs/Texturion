@@ -108,7 +108,7 @@ object ThreadStrings : AppStrings.Section {
             "Allow it in Settings › Apps › Loonext › Permissions.",
 
         // --- Status ------------------------------------------------------
-        "thread.statusHeading" to "STATUS",
+        "thread.statusHeading" to "Status",
         "thread.statusNew" to "New",
         "thread.statusOpen" to "Open",
         "thread.statusWaiting" to "Waiting",
@@ -911,7 +911,7 @@ object ThreadStrings : AppStrings.Section {
             "Autorisez-le dans Paramètres › Applis › Loonext › Autorisations.",
 
         // --- Status ------------------------------------------------------
-        "thread.statusHeading" to "STATUT",
+        "thread.statusHeading" to "Statut",
         "thread.statusNew" to "Nouveau",
         "thread.statusOpen" to "Ouvert",
         "thread.statusWaiting" to "En attente",

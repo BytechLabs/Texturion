@@ -93,28 +93,25 @@ describe("#540 every measure card uses the shared heading", () => {
     // The specific numbers the shared shell owns. A card repeating them is a
     // second definition even if it also happens to call the component.
     //
-    // Web's are the heading's tracking and the frame's border/paper pair. The
+    // Web's is the frame's border/paper pair. The
     // frame is included deliberately: a card that calls `MeasureCard` and then
     // draws its own bordered box inside it is back to a height-auto frame in a
     // stretched cell, which is the exact defect the shell exists to remove.
     const restated = Object.entries(CARDS)
       .filter(([, path]) =>
-        /kerning\(1\.2\)|letterSpacing = 0\.12\.em|tracking-\[0\.06em\]|rounded-app-card border border-app-line/.test(
+        /SectionHeadingStyle\.|rounded-app-card border border-app-line/.test(
           source(path),
         ),
       )
       .map(([name]) => name);
     expect(
       restated,
-      `These cards spell out the heading's kerning themselves:\n  ${ 
+      `These cards draw the heading or the frame themselves:\n  ${ 
         restated.join("\n  ")}`,
     ).toEqual([]);
   });
 
-  it("stores the heading as a sentence, because the component shouts it", () => {
-    // MeasureHeader uppercases. A catalogue holding "RESPONSE TIME" is storing
-    // a styling decision as data — it survived only because uppercasing twice
-    // looks the same, and it hands a translator a style instead of a sentence.
+  it("stores the heading as a sentence", () => {
     for (const title of [inboxEn.responseTimeTitle, inboxEn.satisfactionTitle]) {
       expect(title, `${title} is stored shouted`).not.toBe(title.toUpperCase());
     }

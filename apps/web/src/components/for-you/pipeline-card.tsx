@@ -102,8 +102,8 @@ export function PipelineCard() {
   const openItems = current.open_items ?? [];
 
   return (
-    // #540: the SAME header treatment as its three neighbours — an uppercase
-    // micro-header outside a bordered card. Before this, two of the four measures
+    // #540: the SAME header treatment as its three neighbours: a small
+    // heading outside a bordered card. Before this, two of the four measures
     // carried their title inside the card and two outside, so in one row their
     // card tops sat thirty pixels apart. That misalignment is a large part of
     // what "looks amateur" means on this screen, and no amount of encoding

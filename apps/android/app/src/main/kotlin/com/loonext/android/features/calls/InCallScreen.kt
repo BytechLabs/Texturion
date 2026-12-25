@@ -64,7 +64,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.loonext.android.core.model.Member
@@ -638,7 +637,7 @@ internal fun RingActionCircle(
     }
 }
 
-/** "Call note · saves to the thread" — tap opens the conversation (spec 26). */
+/** Tap opens the conversation, where the note is written (spec 26). */
 @Composable
 internal fun CallNoteCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
@@ -652,30 +651,21 @@ internal fun CallNoteCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .pressScale(interaction)
             .asButton(),
     ) {
-        Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.Message,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(IconSize.Small),
-                )
-                Text(
-                    t("contactsTasks.callNoteEyebrow"),
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.08.em,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
+        Row(
+            Modifier.padding(horizontal = 15.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                Icons.AutoMirrored.Outlined.Message,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(IconSize.Default),
+            )
             Text(
                 t("contactsTasks.addNotePlaceholder"),
-                fontSize = 13.5.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                modifier = Modifier.padding(top = 6.dp),
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }

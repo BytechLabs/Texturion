@@ -12,8 +12,8 @@ import SwiftUI
 /// "View all" affordance hides until the shell wires it.
 ///
 /// Visuals: "Paper & Olive" (docs/MOBILE-DESIGN.md, screen 19/29) — canvas
-/// background, radius-22 paper cards with hairline dividers, tracked
-/// micro-headers with olive counts, Bricolage screen title.
+/// background, radius-22 paper cards with hairline dividers, small
+/// headers with olive counts, Bricolage screen title.
 @MainActor
 struct ForYouTab: View {
     private struct QueueScope: Equatable {

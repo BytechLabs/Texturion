@@ -415,7 +415,7 @@ final class CustomerJourneys: XCTestCase {
         try waitFor(label("88 Queen St"))
         shot("Task in list \(suffix)")
         try waitFor(button(text("Planner", "Planificateur"))).tap()
-        try waitFor(label(text("TO BOOK", "À PLANIFIER")))
+        try waitFor(label(text("To book", "À planifier")))
         try waitFor(label("Test boiler"))
         shot("Task in Planner \(suffix)")
     }
