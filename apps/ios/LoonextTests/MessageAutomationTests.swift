@@ -63,12 +63,12 @@ final class MessageAutomationTests: XCTestCase {
     }
 
     func testTheLabelReadsSentAutomaticallyWithTheAutomationOrWithoutIt() {
-        XCTAssertEqual(sentAutomaticallyLabel("away_reply"), "Sent automatically · Away reply")
+        XCTAssertEqual(sentAutomaticallyLabel("away_reply"), "Sent automatically: Away reply")
         XCTAssertEqual(sentAutomaticallyLabel(nil), "Sent automatically")
         XCTAssertEqual(sentAutomaticallyLabel("something_new"), "Sent automatically")
         XCTAssertEqual(
             sentAutomaticallyLabel("reminder", fr),
-            "Envoyé automatiquement · Rappel de tâche"
+            "Envoyé automatiquement : Rappel de tâche"
         )
     }
 
@@ -77,7 +77,7 @@ final class MessageAutomationTests: XCTestCase {
         XCTAssertEqual(messageSenderLabel(text(), names: names), "Sam Ortiz")
         XCTAssertEqual(
             messageSenderLabel(text(automated: true, automation: "away_reply"), names: names),
-            "Sent automatically · Away reply"
+            "Sent automatically: Away reply"
         )
         XCTAssertEqual(
             messageSenderLabel(text(automated: true), names: names),

@@ -128,14 +128,14 @@ final class TrashTests: XCTestCase {
     func testARowNamesTheCustomerThenWhatIsInside() throws {
         let rows = try decode().data
         let en = MessageLocale.en
-        XCTAssertEqual(TrashText.subject(rows[0], locale: en), "Conversation · Dana Whitcomb")
+        XCTAssertEqual(TrashText.subject(rows[0], locale: en), "Conversation, Dana Whitcomb")
         XCTAssertEqual(TrashText.detailLabel(rows[0], locale: en), "12 messages")
         // No name: the number; a note with no text says so.
-        XCTAssertEqual(TrashText.subject(rows[1], locale: en), "Note · (415) 555-0188")
+        XCTAssertEqual(TrashText.subject(rows[1], locale: en), "Note, (415) 555-0188")
         XCTAssertEqual(TrashText.detailLabel(rows[1], locale: en), "No text")
-        XCTAssertEqual(TrashText.detailLabel(rows[2], locale: en), "Missed · Includes a voicemail")
+        XCTAssertEqual(TrashText.detailLabel(rows[2], locale: en), "Missed. Includes a voicemail")
         // No name and no number.
-        XCTAssertEqual(TrashText.subject(rows[3], locale: en), "Voicemail · Unknown contact")
+        XCTAssertEqual(TrashText.subject(rows[3], locale: en), "Voicemail, Unknown contact")
         XCTAssertEqual(TrashText.detailLabel(rows[3], locale: en), "42s voicemail")
     }
 
@@ -143,7 +143,7 @@ final class TrashTests: XCTestCase {
         let row = try decode().data[0]
         XCTAssertTrue(
             TrashText.deleteForeverBody(row, locale: MessageLocale.en)
-                .hasPrefix("Conversation · Dana Whitcomb will be erased now")
+                .hasPrefix("Conversation, Dana Whitcomb will be erased now")
         )
     }
 

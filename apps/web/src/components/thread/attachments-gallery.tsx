@@ -262,7 +262,7 @@ function GalleryFileRow({ item, onOpen }: { item: GalleryItem; onOpen: () => voi
         <span className="block truncate text-sm text-foreground">{label}</span>
         <span className="block text-[11px] tabular-nums text-muted-foreground">
           {sourceLabel(item.source)}
-          {size ? ` · ${size}` : ""} ·{" "}
+          {size ? `, ${size}` : ""},{" "}
           <Timestamp at={item.created_at} style="short" />
         </span>
       </span>

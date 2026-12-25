@@ -30,7 +30,7 @@ describe(searchAreaCodes, () => {
       code: "416",
       region: "ON",
       regionName: "Ontario",
-      label: "(416) · Ontario",
+      label: "(416) Ontario",
     });
   });
 
@@ -175,14 +175,14 @@ describe(areaCodeHint, () => {
 
   it("changes Canadian and US labels with the reader locale", () => {
     expect(areaCodeHint("604", "CA", "en")?.label).toBe(
-      "(604) · British Columbia",
+      "(604) British Columbia",
     );
     expect(areaCodeHint("604", "CA", "fr-CA")?.label).toBe(
-      "(604) · Colombie-Britannique",
+      "(604) Colombie-Britannique",
     );
-    expect(areaCodeHint("305", "US", "en")?.label).toBe("(305) · Florida");
+    expect(areaCodeHint("305", "US", "en")?.label).toBe("(305) Florida");
     expect(areaCodeHint("305", "US", "fr-CA")?.label).toBe(
-      "(305) · Floride",
+      "(305) Floride",
     );
   });
 });

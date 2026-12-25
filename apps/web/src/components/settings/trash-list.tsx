@@ -129,7 +129,7 @@ function TrashItem({ row, onPurge }: { row: TrashRow; onPurge: () => void }) {
           ) : (
             <span className="font-medium">{whoLabel(row, t)}</span>
           )}
-          <span className="text-muted-foreground"> · {kindLabel(row, t)}</span>
+          <span className="text-muted-foreground"> {kindLabel(row, t)}</span>
         </p>
         <p className="truncate text-sm text-muted-foreground">
           {row.kind === "contact" && contact_phone && contact_name ? (
@@ -145,7 +145,7 @@ function TrashItem({ row, onPurge }: { row: TrashRow; onPurge: () => void }) {
           {deletedBy
             ? t("trash.deletedByLine", { when, who: deletedBy })
             : t("trash.deletedByUnknown", { when })}
-          {" · "}
+          {". "}
           {daysLeftLabel(row.purge_after, t)}
         </p>
       </div>
@@ -216,7 +216,7 @@ function PurgeDialog({
       description={
         row
           ? t("trash.deleteForeverBody", {
-              what: `${kindLabel(row, t)} · ${whoLabel(row, t)}`,
+              what: `${kindLabel(row, t)}, ${whoLabel(row, t)}`,
             })
           : null
       }

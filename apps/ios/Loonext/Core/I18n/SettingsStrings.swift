@@ -766,14 +766,14 @@ private let settingsHeldEn: [String: String] = [
     "settings.heldThisNumber": "This number",
     "settings.heldOnHold": "On hold",
     "settings.heldGetInTouch": "Get in touch",
-    "settings.heldBringBackPriced": "Bring it back · {price}",
+    "settings.heldBringBackPriced": "Bring it back for {price}",
 ]
 
 private let settingsHeldFr: [String: String] = [
     "settings.heldThisNumber": "Ce numéro",
     "settings.heldOnHold": "En attente",
     "settings.heldGetInTouch": "Nous joindre",
-    "settings.heldBringBackPriced": "Le réactiver · {price}",
+    "settings.heldBringBackPriced": "Le réactiver pour {price}",
 ]
 
 // ---------------------------------------------------------------------------
@@ -838,7 +838,7 @@ private let settingsBillingEn: [String: String] = [
     "settings.keepingPro": "Your Pro plan will continue.",
     "settings.planNone": "No plan yet.",
     "settings.planNameAndPrice": "{name} {price}",
-    "settings.planNamePausedLine": "{name} · paused",
+    "settings.planNamePausedLine": "{name}, paused",
     "settings.planPillPaused": "Paused",
     "settings.planTermsMany":
         "Texts and calls for {seats} team members and {numbers} phone numbers. "
@@ -892,7 +892,7 @@ private let settingsBillingEn: [String: String] = [
 
     "settings.modulesTitle": "Add-ons",
     "settings.modulesIntro": "Optional extras billed with your plan.",
-    "settings.moduleRow": "{name} · {price}/mo",
+    "settings.moduleRow": "{name}, {price}/mo",
     "settings.moduleAddTitle": "Add {name}?",
     "settings.moduleAddBody":
         "{price}/mo is added to your plan. You're charged a prorated amount for the "
@@ -999,7 +999,7 @@ private let settingsBillingFr: [String: String] = [
     "settings.keepingPro": "Votre forfait Pro reste en vigueur.",
     "settings.planNone": "Aucun forfait pour l'instant.",
     "settings.planNameAndPrice": "{name} {price}",
-    "settings.planNamePausedLine": "{name} · en pause",
+    "settings.planNamePausedLine": "{name}, en pause",
     "settings.planPillPaused": "En pause",
     "settings.planTermsMany":
         "Textos et appels pour {seats} membres de l'équipe et {numbers} numéros "
@@ -1057,7 +1057,7 @@ private let settingsBillingFr: [String: String] = [
 
     "settings.modulesTitle": "Modules complémentaires",
     "settings.modulesIntro": "Extras facultatifs facturés avec votre forfait.",
-    "settings.moduleRow": "{name} · {price}/mois",
+    "settings.moduleRow": "{name}, {price}/mois",
     "settings.moduleAddTitle": "Ajouter {name} ?",
     "settings.moduleAddBody":
         "{price}/mois s'ajoute à votre forfait. Vous êtes facturé aujourd'hui un "
@@ -1466,13 +1466,13 @@ private let settingsCoreEn: [String: String] = [
         "Carrier-reported delivery this period. A carrier confirming it "
             + "took the message is not the same as someone reading it, so this "
             + "is the most we can honestly tell you.",
-    "settingsMore.deliveryFailed": " · {count} didn't get through",
+    "settingsMore.deliveryFailed": ", {count} didn't get through",
     "settingsMore.deliveryFailureNote":
         "A text that doesn't get through is usually a disconnected number "
             + "or a handset that has been off for days. Open the conversation "
             + "and the message itself says what the carrier reported.",
     "settingsMore.deliveryNothingBounced": "Nothing has bounced this period.",
-    "settingsMore.deliveryPending": " · {count} still on their way",
+    "settingsMore.deliveryPending": ", {count} still on their way",
     "settingsMore.deliveryPercent": "{percent}%",
     "settingsMore.deliveryTitle": "Are your texts arriving?",
     "settingsMore.details": "Details",
@@ -1957,14 +1957,14 @@ private let settingsCoreFr: [String: String] = [
             + "Qu'un fournisseur confirme avoir pris le message ne veut pas dire "
             + "que quelqu'un l'a lu : c'est le plus que nous pouvons honnêtement "
             + "vous dire.",
-    "settingsMore.deliveryFailed": " · {count} ne se sont pas rendus",
+    "settingsMore.deliveryFailed": ", {count} ne se sont pas rendus",
     "settingsMore.deliveryFailureNote":
         "Un texto qui ne se rend pas vient généralement d'un numéro "
             + "débranché ou d'un appareil éteint depuis des jours. Ouvrez la "
             + "conversation : le message lui-même dit ce que le fournisseur a "
             + "rapporté.",
     "settingsMore.deliveryNothingBounced": "Rien n'a rebondi pour cette période.",
-    "settingsMore.deliveryPending": " · {count} encore en route",
+    "settingsMore.deliveryPending": ", {count} encore en route",
     "settingsMore.deliveryPercent": "{percent} %",
     "settingsMore.deliveryTitle": "Vos textos arrivent-ils ?",
     "settingsMore.details": "Détails",

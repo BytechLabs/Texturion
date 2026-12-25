@@ -1646,7 +1646,7 @@ private let settingsMoreIosTagsEn: [String: String] = [
     "settingsMore.mergedInto": "Merged into \"{target}\".",
     "settingsMore.merging": "Merging…",
     "settingsMore.tagDescribePlaceholder": "What does this one mean?",
-    "settingsMore.tagLastUsed": " · last {ago}",
+    "settingsMore.tagLastUsed": ", last {ago}",
     "settingsMore.tagLockDesc":
         "Anyone on the crew can add a tag by default. Lock it once your "
         + "list is the list.",
@@ -1681,7 +1681,7 @@ private let settingsMoreIosTagsFr: [String: String] = [
     "settingsMore.mergedInto": "Fusionnée avec « {target} ».",
     "settingsMore.merging": "Fusion…",
     "settingsMore.tagDescribePlaceholder": "Qu'est-ce que celle-ci veut dire ?",
-    "settingsMore.tagLastUsed": " · dernière fois {ago}",
+    "settingsMore.tagLastUsed": ", dernière fois {ago}",
     "settingsMore.tagLockDesc":
         "Par défaut, toute l'équipe peut ajouter une étiquette. Verrouillez "
         + "une fois que votre liste est la bonne.",
@@ -1725,7 +1725,7 @@ private let settingsMoreIosTemplatesEn: [String: String] = [
     "settingsMore.segmentsPerSend": "{count} segments per send",
     "settingsMore.templateCategory": "Category (optional)",
     "settingsMore.templateCategorySample": "Quoting",
-    "settingsMore.templateCounter": "{used}/{max} · ",
+    "settingsMore.templateCounter": "{used}/{max}, ",
     "settingsMore.templateCreated": "Template created.",
     "settingsMore.templateDeleted": "Template deleted.",
     "settingsMore.templateMessage": "Message",
@@ -1766,7 +1766,7 @@ private let settingsMoreIosTemplatesFr: [String: String] = [
     "settingsMore.segmentsPerSend": "{count} segments par envoi",
     "settingsMore.templateCategory": "Catégorie (facultatif)",
     "settingsMore.templateCategorySample": "Soumissions",
-    "settingsMore.templateCounter": "{used}/{max} · ",
+    "settingsMore.templateCounter": "{used}/{max}, ",
     "settingsMore.templateCreated": "Modèle créé.",
     "settingsMore.templateDeleted": "Modèle supprimé.",
     "settingsMore.templateMessage": "Message",

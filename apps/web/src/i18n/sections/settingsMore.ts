@@ -932,7 +932,7 @@ export const settingsMoreEn = {
   tagNeverUsed: "never used",
   tagUsesOne: "{count} conversation",
   tagUsesMany: "{count} conversations",
-  tagLastUsed: " · last {when}",
+  tagLastUsed: ", last {when}",
   tagDescribeAria: "Describe {name}",
   tagEditDescriptionAria: "Edit the description for {name}",
   tagMerge: "Merge",
@@ -1024,8 +1024,8 @@ export const settingsMoreEn = {
 
   /* Two-factor authentication (#314, #473) */
   tfaTitle: "Two-factor authentication",
-  tfaAuthenticatorFactorName: "Authenticator app · {date}",
-  tfaPasskeyFactorName: "Passkey · {date}",
+  tfaAuthenticatorFactorName: "Authenticator app, {date}",
+  tfaPasskeyFactorName: "Passkey, {date}",
   tfaStartFailed: "Couldn't start setup. Try again.",
   tfaUnexpectedStep: "Unexpected passkey step. Start again.",
   tfaPasskeyFailed:
@@ -2044,7 +2044,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tagNeverUsed: "jamais utilisée",
   tagUsesOne: "{count} conversation",
   tagUsesMany: "{count} conversations",
-  tagLastUsed: " · dernière fois {when}",
+  tagLastUsed: ", dernière fois {when}",
   tagDescribeAria: "Décrire {name}",
   tagEditDescriptionAria: "Modifier la description de {name}",
   tagMerge: "Fusionner",
@@ -2148,8 +2148,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "documents et de renvoyer la demande.",
 
   tfaTitle: "Double authentification",
-  tfaAuthenticatorFactorName: "Application d'authentification · {date}",
-  tfaPasskeyFactorName: "Clé d'accès · {date}",
+  tfaAuthenticatorFactorName: "Application d'authentification, {date}",
+  tfaPasskeyFactorName: "Clé d'accès, {date}",
   tfaStartFailed: "Impossible de lancer la configuration. Réessayez.",
   tfaUnexpectedStep: "Étape de clé d'accès inattendue. Recommencez.",
   tfaPasskeyFailed:
