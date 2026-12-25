@@ -189,6 +189,7 @@ enum ContactsTasksStrings {
             "contactsTasks.alreadyMade": "Already made from this:",
             "contactsTasks.alreadyATask": "This is already a task.",
             "contactsTasks.bookTime": "Book a time",
+            "contactsTasks.addMore": "More",
             "contactsTasks.bookedWhen": "Booked {when}",
             "contactsTasks.bookAgain": "Book again",
             "contactsTasks.dueDate": "Due date",
@@ -240,6 +241,10 @@ enum ContactsTasksStrings {
             "contactsTasks.callVoicemailLeft": "Voicemail left",
             "contactsTasks.callUnknownCaller": "Unknown caller",
             "contactsTasks.files": "Photos and files",
+            "contactsTasks.addedPhoto": "Added a photo",
+            "contactsTasks.addedPhotos": "Added {count} photos",
+            "contactsTasks.addedFile": "Added a file",
+            "contactsTasks.addedFiles": "Added {count} files",
             "contactsTasks.activity": "Activity",
             "contactsTasks.photo": "Photo",
             "contactsTasks.couldntLoad": "Couldn't load",
@@ -298,6 +303,7 @@ enum ContactsTasksStrings {
             "contactsTasks.jobPhotosShare": "Share link",
             "contactsTasks.jobPhotosExpiry": "The photo link works until {when}.",
             "contactsTasks.jobPhotosTurnOff": "Stop sharing",
+            "contactsTasks.jobPhotosMore": "More ways to share",
             "contactsTasks.jobPhotosOff": "The photo link no longer opens.",
 
             // ── Contacts: the list, the record and the merge ─────────────────
@@ -1018,6 +1024,7 @@ enum ContactsTasksStrings {
             "contactsTasks.alreadyMade": "Déjà créé à partir d'ici :",
             "contactsTasks.alreadyATask": "C'est déjà une tâche.",
             "contactsTasks.bookTime": "Planifier une visite",
+            "contactsTasks.addMore": "Plus",
             "contactsTasks.bookedWhen": "Planifiée : {when}",
             "contactsTasks.bookAgain": "Planifier de nouveau",
             "contactsTasks.dueDate": "Échéance",
@@ -1068,6 +1075,10 @@ enum ContactsTasksStrings {
             "contactsTasks.callVoicemailLeft": "Message vocal laissé",
             "contactsTasks.callUnknownCaller": "Appelant inconnu",
             "contactsTasks.files": "Photos et fichiers",
+            "contactsTasks.addedPhoto": "A ajouté une photo",
+            "contactsTasks.addedPhotos": "A ajouté {count} photos",
+            "contactsTasks.addedFile": "A ajouté un fichier",
+            "contactsTasks.addedFiles": "A ajouté {count} fichiers",
             "contactsTasks.activity": "Activité",
             "contactsTasks.photo": "Photo",
             "contactsTasks.couldntLoad": "Chargement impossible",
@@ -1126,6 +1137,7 @@ enum ContactsTasksStrings {
             "contactsTasks.jobPhotosShare": "Partager le lien",
             "contactsTasks.jobPhotosExpiry": "Le lien vers les photos fonctionne jusqu'au {when}.",
             "contactsTasks.jobPhotosTurnOff": "Arrêter le partage",
+            "contactsTasks.jobPhotosMore": "Autres façons de partager",
             "contactsTasks.jobPhotosOff": "Le lien vers les photos ne s'ouvre plus.",
 
             // ── Clients : la liste, la fiche et la fusion ────────────────────
