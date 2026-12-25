@@ -139,6 +139,8 @@ declare
     'quotes',
     -- §4 prospect data
     'contact_messages', 'marketing_contacts',
+    -- The network behind each day's comparison requests, kept for that day.
+    'marketing_claim_days',
     -- #232/D124: a website visitor's mobile number and IP, plus a code HASH,
     -- kept 30 days for abuse forensics. Prospect data rather than contact
     -- data: at the moment the row is written the person is a stranger on

@@ -194,6 +194,36 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
+-- AB-8: one connection gets a share of the day, and the rest stays open.
+-- ---------------------------------------------------------------------------
+do $$
+declare v_result jsonb; i int;
+begin
+  for i in 1..2 loop
+    v_result := public.api_claim_contact_message(
+      'Same place ' || i, 'same@example.com', null, 'A question.',
+      '2001:db8:1:2::/64', 1000, 'general', 2);
+    if (v_result->>'allowed')::boolean is not true then
+      raise exception 'AB-8: submission % was refused inside the share (%)', i, v_result;
+    end if;
+  end loop;
+
+  v_result := public.api_claim_contact_message(
+    'Same place 3', 'same@example.com', null, 'A question.',
+    '2001:db8:1:2::/64', 1000, 'general', 2);
+  if (v_result->>'allowed')::boolean is not false then
+    raise exception 'AB-8: one connection went past its share (%)', v_result;
+  end if;
+
+  v_result := public.api_claim_contact_message(
+    'Somebody else', 'else@example.com', null, 'A question.',
+    '2001:db8:1:3::/64', 1000, 'general', 2);
+  if (v_result->>'allowed')::boolean is not true then
+    raise exception 'AB-8: another connection was refused (%)', v_result;
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------------
 -- AB-6: no end-user role can execute it.
 --
 -- SPEC §6 deny-by-default. It is security definer and writes an append-only

@@ -204,6 +204,13 @@ const envSchema = z.object({
    */
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
   /**
+   * A Turnstile widget used only by the website "Text us" button, so its
+   * tokens are worth nothing on the sign-in forms. Both or neither: with one
+   * missing the button shares the sign-in captcha.
+   */
+  TURNSTILE_WIDGET_SITE_KEY: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
+  TURNSTILE_WIDGET_SECRET_KEY: z.string().min(1).optional(),
+  /**
    * Web Push VAPID key pair as Worker secrets (SPEC §8). Standard encoding
    * (`npx web-push generate-vapid-keys`): base64url uncompressed P-256 point
    * (65 bytes) and base64url private scalar (32 bytes).
@@ -534,6 +541,10 @@ const envSchema = z.object({
    * skip it, like every other limiter here.
    */
   PUBLIC_LINK_RATE_LIMITER: rateLimiterSchema.optional(),
+
+  /** Signed-out calendar feed and unsubscribe requests, per connection. */
+  CALENDAR_FEED_RATE_LIMITER: rateLimiterSchema.optional(),
+  UNSUBSCRIBE_RATE_LIMITER: rateLimiterSchema.optional(),
 
   /**
    * #248: the contact importers (CSV and vCard), keyed on company.

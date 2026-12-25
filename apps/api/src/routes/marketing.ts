@@ -15,12 +15,11 @@
  *
  *   1. HONEYPOT — a `website` field humans never see. A bot that fills it gets
  *      the normal 201 and nothing happens, so it never learns it was dropped.
- *   2. RATE — VERIFY_RATE_LIMITER keyed on the edge IP. Absent binding (local
+ *   2. RATE — VERIFY_RATE_LIMITER keyed on the caller's network. Absent binding (local
  *      dev, tests) → skipped, exactly like every other use.
  *   3. CAPTCHA — Turnstile when TURNSTILE_SECRET_KEY is configured.
- *   4. DAILY CAP — enforced inside `api_claim_marketing_contact`, global rather
- *      than per-address, because a bot army uses a different address every time
- *      and the thing being protected is our Resend bill.
+ *   4. DAILY CAP — enforced inside `api_claim_marketing_contact`. It counts
+ *      requests across every address, and one connection gets only a share.
  *
  * ITS OWN CAP, NOT THE CONTACT FORM'S. Sharing `POST /contact` would have let a
  * capture run down the 20/day ceiling that protects the founder's actual support
@@ -45,9 +44,11 @@ import { errorResponse } from "../http/errors";
 import { verifyTurnstile } from "../http/turnstile";
 import {
   MARKETING_DAILY_CAP,
+  MARKETING_DAILY_CAP_PER_NETWORK,
   marketingConsentText,
   sendComparisonEmail,
 } from "../marketing/comparison-email";
+import { callerIp, callerNetwork } from "../public-links/guard";
 
 const captureSchema = z.object({
   email: z.email().max(254),
@@ -114,11 +115,12 @@ marketingRoutes.post("/marketing/comparison", async (c) => {
     return c.json({ ok: true }, 201);
   }
 
-  // 2. RATE, per IP.
-  const ip = c.req.header("CF-Connecting-IP") ?? "unknown";
+  // 2. RATE, per connection.
+  const ip = callerIp(c);
+  const network = callerNetwork(c);
   if (env.VERIFY_RATE_LIMITER) {
     const { success } = await env.VERIFY_RATE_LIMITER.limit({
-      key: `marketing:${ip}`,
+      key: `marketing:${network}`,
     });
     if (!success) {
       return errorResponse(c, "rate_limited", "Too many requests. Try again shortly.");
@@ -130,7 +132,14 @@ marketingRoutes.post("/marketing/comparison", async (c) => {
     if (!body.turnstileToken) {
       return errorResponse(c, "validation_failed", "Captcha token is required.");
     }
-    if (!(await verifyTurnstile(env.TURNSTILE_SECRET_KEY, body.turnstileToken, ip))) {
+    const human = await verifyTurnstile({
+      secret: env.TURNSTILE_SECRET_KEY,
+      token: body.turnstileToken,
+      ip,
+      action: "comparison",
+      origins: [env.SITE_ORIGIN, env.APP_ORIGIN],
+    });
+    if (!human) {
       return errorResponse(c, "validation_failed", "Captcha verification failed.");
     }
   }
@@ -146,6 +155,8 @@ marketingRoutes.post("/marketing/comparison", async (c) => {
     p_consent_text: marketingConsentText(body.locale),
     p_cap: MARKETING_DAILY_CAP,
     p_locale: body.locale,
+    p_network: network === "unknown" ? null : network,
+    p_network_cap: MARKETING_DAILY_CAP_PER_NETWORK,
   });
   if (error) {
     return errorResponse(c, "service_unavailable", "Could not record that right now.");
@@ -156,11 +167,10 @@ marketingRoutes.post("/marketing/comparison", async (c) => {
     if (claim.reason === "daily_cap") {
       return errorResponse(c, "rate_limited", "Too many requests today. Try tomorrow.");
     }
-    // `suppressed` (a previous spam complaint) and any validation failure both
-    // land here as a plain 201. A complaint must not be reversed by a form, and
-    // telling the submitter which of the two happened would confirm to anybody
-    // that a given address had complained about us.
-    return c.json({ ok: true }, 201);
+    // An address that unsubscribed, bounced or complained gets the answer of a
+    // request with nothing to send. The form cannot reverse any of the three,
+    // and saying which one applies would tell a stranger about that address.
+    return c.json({ ok: true, sent: false }, 201);
   }
 
   // The send is separate from the claim, and its failure is not the claim's.
@@ -219,10 +229,15 @@ marketingRoutes.post("/marketing/unsubscribe", async (c) => {
     return errorResponse(c, "validation_failed", "That unsubscribe link is not valid.");
   }
 
-  // No rate limit and no captcha, deliberately. The token is unguessable, the
-  // action is idempotent, and the worst a flood achieves is unsubscribing
-  // somebody who is already unsubscribed. A captcha here would make a mail
-  // client's one-click unsubscribe impossible, which is the opposite of the goal.
+  // No captcha: a mail client's one-click unsubscribe could not answer one.
+  // The limit is loose because a mail provider sends many people's clicks.
+  const permit = await env.UNSUBSCRIBE_RATE_LIMITER?.limit({
+    key: `unsubscribe:${callerNetwork(c)}`,
+  });
+  if (permit?.success === false) {
+    return errorResponse(c, "rate_limited", "Too many requests. Try again in a minute.");
+  }
+
   const { data, error } = await getDb(env).rpc("api_marketing_unsubscribe", {
     p_token: parsed.data.token,
   });

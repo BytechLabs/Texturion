@@ -158,6 +158,7 @@ Web and Android request map tiles from the OpenStreetMap Foundation. The map use
 | `contact_messages` | name, **email**, company, message, **IP** | **IP at 30 days**, whole row at **1 year** (#340). Erasure: `scripts/ops/erase-contact.mjs` — no account required |
 | `widget_verifications` | **the visitor's mobile number**, **IP**, and a code **hash** — never the code (#232/D124) | **Whole row at 30 days**, `api_prune_widget_verifications`. Deliberately far shorter than `contact_messages`' year: a contact submission is a message somebody meant to send and may reference later, while this is a machine artifact nobody will ever ask about, kept only for a few days of abuse forensics. Goes with the workspace in the teardown |
 | `marketing_contacts` | **email**, the consent timestamp, the surface and language it was given in, and **the exact words agreed to** | **Unsubscribed rows at 30 days**; a consent that never produced a send at **1 year**. A LIVE consent is kept while it is the basis for sends — deleting it while still mailing somebody is worse than never recording it (#312) |
+| `marketing_claim_days` | the **network** a comparison-form request came from (an IPv4 address, or the /64 of an IPv6 one) and how many it made that day | **The day.** The next request deletes earlier days |
 
 **One asymmetry in §4 worth stating out loud, because it looks like an oversight
 and is not.** An unsubscribed `marketing_contacts` row loses its plaintext at 30
@@ -271,7 +272,7 @@ workspace's egress allowance before issuing a short-lived link.
 | Carrier provisioning records can contain identity proofs. | `number_port_outs`, `text_enablement_orders`, `messaging_registrations`, `port_requests` |
 | Sessions, credentials, tokens, recovery and security controls | `user_sessions`, `push_subscriptions`, `device_push_tokens`, `calendar_feed_tokens`, `calendar_connections`, `oauth_states`, `member_telephony_credentials`, `mfa_recovery_codes`, `mfa_recovery_attempts`, `public_links`, `webhook_endpoints`, `webhook_subscriptions`, `api_keys` |
 | Private feedback sent to Loonext | `cancellation_reasons` |
-| Prospect records, member email routing and delivery diagnostics | `contact_messages`, `widget_verifications`, `marketing_contacts`, `email_events`, `email_suppressions`, `email_ledger` |
+| Prospect records, member email routing and delivery diagnostics | `contact_messages`, `widget_verifications`, `marketing_contacts`, `marketing_claim_days`, `email_events`, `email_suppressions`, `email_ledger` |
 | Short-lived access, carrier and outgoing delivery logs | `public_link_access`, `webhook_events`, `webhook_deliveries`, `webhook_disable_emails`, `state_transition_outbox` |
 | Audit metadata about downloads | `data_exports` |
 | Provider account, billing and metering records. Usage has a separate export. | `stripe_connect_accounts`, `usage_events`, `usage_alerts`, `egress_events`, `company_ai_usage`, `call_records`, `provider_costs`, `billing_disputes`, `prepayments`, `referrals` |
@@ -292,8 +293,9 @@ no natural expiry are the ones to argue about: `contacts`, `messages` and
 **#318 — the per-data-class location map.** The section headings name each
 class. The D203 migration clears stored SSN/SIN fragments from
 `messaging_registrations` and `port_requests`.
-**IP addresses** appear in three places (`audit_log.actor_ip`, `contact_messages.ip`,
-`widget_verifications.ip`) —
+**IP addresses** appear in four places (`audit_log.actor_ip`, `contact_messages.ip`,
+`widget_verifications.ip`, `marketing_claim_days.network`; the last three hold the
+/64 of an IPv6 address) —
 `user_sessions` and `public_link_access` store derived geography rather than the
 address, on purpose.
 

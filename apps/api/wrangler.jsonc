@@ -42,6 +42,8 @@
   "observability": {
     "enabled": false,
     "head_sampling_rate": 1,
+    // Request URLs are stored without their query strings.
+    "redact_query_string": true,
     "logs": {
       "enabled": true,
       "head_sampling_rate": 1,
@@ -304,6 +306,22 @@
         "type": "ratelimit",
         "namespace_id": "1014",
         "simple": { "limit": 20, "period": 60 }
+      },
+      {
+        // The signed-out calendar feed, per connection. High, because Google
+        // and Microsoft fetch many people's feeds from a few networks.
+        "name": "CALENDAR_FEED_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1201",
+        "simple": { "limit": 300, "period": 60 }
+      },
+      {
+        // Unsubscribe links, per connection. A mail provider sends many
+        // people's one-click requests from the same network.
+        "name": "UNSUBSCRIBE_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1202",
+        "simple": { "limit": 60, "period": 60 }
       }
     ]
   },

@@ -8,7 +8,8 @@
  */
 import { readFileSync } from "node:fs";
 
-import { describe, expect, it } from "vitest";
+import { Hono } from "hono";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   hashWidgetCode,
@@ -16,9 +17,30 @@ import {
   normaliseVisitorNumber,
   WIDGET_CODE_TTL_SECONDS,
   WIDGET_CODES_PER_NUMBER_PER_DAY,
-  widgetMayDiscloseGateError,
+  WIDGET_CODES_PER_COMPANY_PER_DAY,
+  WIDGET_CODES_PER_NETWORK_PER_DAY,
+  widgetRoutes,
 } from "./widget";
+import type { AppEnv } from "../context";
+import type { Env } from "../env";
+import { ApiError } from "../http/errors";
+import { runPreSendGates, sendSystemText } from "../messaging/send";
+import type * as Send from "../messaging/send";
+import { widgetBudgetCopy } from "../notifications/widget-budget";
+import { supabaseStub } from "../test/routes-harness";
+import { clearedFor, completeEnv, stubFetch } from "../test/support";
+import { resolveWidgetNumber } from "./widget-number";
+import type * as WidgetNumber from "./widget-number";
 
+vi.mock("../messaging/send", async (importOriginal) => ({
+  ...(await importOriginal<typeof Send>()),
+  runPreSendGates: vi.fn(),
+  sendSystemText: vi.fn(),
+}));
+vi.mock("./widget-number", async (importOriginal) => ({
+  ...(await importOriginal<typeof WidgetNumber>()),
+  resolveWidgetNumber: vi.fn(),
+}));
 
 describe("the number a visitor typed", () => {
   it("accepts the shapes a person actually types", () => {
@@ -170,45 +192,116 @@ describe("what the two endpoints refuse to tell a caller", () => {
   });
 });
 
-/**
- * #581 — what a stranger is allowed to learn about the business.
- *
- * The widget is reachable by anyone who can read an embed key out of a public
- * web page, and its send gates throw ApiErrors that the global error handler
- * renders verbatim. So every gate refusal was a machine-readable answer to a
- * question nobody should be able to ask a plumber's own website: are you
- * suspended for abuse, are you behind on your bill, are you still waiting on
- * carrier approval.
- *
- * Free and invisible, too — the gates run BEFORE the budget claim, so probing
- * cost nothing and left no row to notice it by.
- */
-describe("#581 which refusals a stranger may be told", () => {
-  it("tells somebody who opted out, because only they can undo it", () => {
-    // The one the carrier rules require, and the reason this route did not
-    // flatten its errors in the first place. That argument was right about
-    // this code and got applied to every other one by accident.
-    expect(widgetMayDiscloseGateError("recipient_opted_out")).toBe(true);
+const KEY = "11111111-1111-4111-8111-111111111111";
+const COMPANY = "22222222-2222-4222-8222-222222222222";
+const OWNER = "33333333-3333-4333-8333-333333333333";
+const CLAIM = "44444444-4444-4444-8444-444444444444";
+
+function startWorld(env: Env, claim: Record<string, unknown> = { allowed: true, id: CLAIM }) {
+  const sb = supabaseStub(env);
+  sb.on("POST", "/rest/v1/rpc/api_company_for_widget_key", () => Response.json(COMPANY));
+  sb.on("POST", "/rest/v1/rpc/api_claim_widget_verification", () => claim);
+  sb.on("PATCH", "/rest/v1/widget_verifications", () => []);
+  sb.on("GET", "/rest/v1/companies", () => [{ name: "Acme Plumbing", locale: "en" }]);
+  sb.on("GET", "/rest/v1/company_members", () => [{ user_id: OWNER }]);
+  sb.on("GET", `/auth/v1/admin/users/${OWNER}`, () => ({ id: OWNER, email: "owner@example.com" }));
+  const emails: Record<string, unknown>[] = [];
+  const captchaSecrets: (string | null)[] = [];
+  stubFetch(
+    sb.route,
+    async (url, request) => {
+      if (url.href !== "https://api.resend.com/emails") return undefined;
+      emails.push(await request.clone().json<Record<string, unknown>>());
+      return Response.json({ id: "email_1" });
+    },
+    async (url, request) => {
+      if (url.hostname !== "challenges.cloudflare.com") return undefined;
+      captchaSecrets.push(new URLSearchParams(await request.clone().text()).get("secret"));
+      return Response.json({ success: true, action: "widget", hostname: "app.loonext.com" });
+    },
+  );
+  return { sb, emails, captchaSecrets };
+}
+
+function start(env: Env, body: Record<string, unknown> = {}) {
+  return new Hono<AppEnv>().route("/", widgetRoutes).request(
+    "/widget/start",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "CF-Connecting-IP": "2001:db8:1:2::9" },
+      body: JSON.stringify({ widgetKey: KEY, phone: "5551234567", ...body }),
+    },
+    env,
+  );
+}
+
+describe("POST /widget/start", () => {
+  beforeEach(() => {
+    vi.mocked(resolveWidgetNumber).mockResolvedValue({ id: "line", number_e164: "+15550001111" });
+    vi.mocked(runPreSendGates).mockResolvedValue(clearedFor("+15551234567"));
+    vi.mocked(sendSystemText).mockResolvedValue({ ok: true, telnyxMessageId: "msg" } as Awaited<ReturnType<typeof sendSystemText>>);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  it("tells a stranger nothing about the workspace's own standing", () => {
-    // Each of these is a fact about the BUSINESS, not about the visitor.
-    for (const code of [
-      "sending_suspended",
-      "workspace_paused",
-      "registration_pending",
-      "rate_limited",
-      "service_unavailable",
-      "validation_failed",
-    ]) {
-      expect(widgetMayDiscloseGateError(code)).toBe(false);
+  it("gives every refusal the same answer", async () => {
+    const env = completeEnv();
+    startWorld(env, { allowed: false, reason: "ip_cap" });
+    const capped = await start(env);
+    const expected = await capped.json();
+    expect(capped.status).toBe(403);
+
+    for (const code of ["recipient_opted_out", "sending_suspended", "registration_pending"] as const) {
+      vi.mocked(runPreSendGates).mockRejectedValueOnce(new ApiError(code, "The real reason."));
+      const res = await start(env);
+      expect(res.status, code).toBe(403);
+      await expect(res.json(), code).resolves.toEqual(expected);
     }
   });
 
-  it("refuses a code it has never heard of", () => {
-    // The default matters more than the list. A gate added later must be
-    // silent until somebody decides otherwise — the failure this whole finding
-    // came from was a new code inheriting an old decision.
-    expect(widgetMayDiscloseGateError("some_gate_added_next_year")).toBe(false);
+  it("counts the visitor's whole network against its share of the day", async () => {
+    const env = completeEnv();
+    const { sb, emails } = startWorld(env);
+    expect((await start(env)).status).toBe(202);
+    expect(sb.find("POST", "/rest/v1/rpc/api_claim_widget_verification")[0].body).toMatchObject({
+      p_ip: "2001:db8:1:2::/64",
+      p_ip_cap: WIDGET_CODES_PER_NETWORK_PER_DAY,
+      p_company_cap: WIDGET_CODES_PER_COMPANY_PER_DAY,
+    });
+    expect(emails).toHaveLength(0);
+  });
+
+  it("tells the owner when the day's codes are gone and nobody finished", async () => {
+    const env = completeEnv();
+    const { emails } = startWorld(env, { allowed: true, id: CLAIM, spent_unverified: true });
+    expect((await start(env)).status).toBe(202);
+    await vi.waitFor(() => expect(emails).toHaveLength(1));
+    expect(emails[0]).toMatchObject({
+      to: ["owner@example.com"],
+      subject: "Acme Plumbing: your website button is paused for today",
+    });
+    expect(emails[0].text).toContain("https://app.loonext.com/settings/numbers");
+  });
+
+  it("checks the captcha with the button's own secret once both keys are set", async () => {
+    const shared: Env = { ...completeEnv(), TURNSTILE_SECRET_KEY: "shared-secret" };
+    const own: Env = { ...shared, TURNSTILE_WIDGET_SITE_KEY: "own-key", TURNSTILE_WIDGET_SECRET_KEY: "own-secret" };
+    const { captchaSecrets } = startWorld(shared);
+    expect((await start(shared, { turnstileToken: "token" })).status).toBe(202);
+    expect((await start(own, { turnstileToken: "token" })).status).toBe(202);
+    expect(captchaSecrets).toEqual(["shared-secret", "own-secret"]);
+
+    const app = new Hono<AppEnv>().route("/", widgetRoutes);
+    await expect((await app.request("/widget/challenge-key", {}, shared)).json()).resolves.toEqual({ site_key: null });
+    await expect((await app.request("/widget/challenge-key", {}, own)).json()).resolves.toEqual({ site_key: "own-key" });
+  });
+});
+
+describe(widgetBudgetCopy, () => {
+  it("writes to a French reader in French", () => {
+    const { subject, text } = widgetBudgetCopy("Acme", 50, "https://app.loonext.com", "fr-CA");
+    expect(subject).toBe("Acme : le bouton de votre site est en pause pour aujourd'hui");
+    expect(text).toContain("Remplacer la clé");
   });
 });

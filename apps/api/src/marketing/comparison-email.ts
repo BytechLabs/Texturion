@@ -86,7 +86,7 @@ export function marketingConsentText(locale: MarketingConsentLocale): string {
 }
 
 /**
- * Global daily ceiling on captures.
+ * Global daily ceiling on requests.
  *
  * 50/day is far above the traffic a page like this produces and caps the
  * worst-case Resend spend of a distributed bot run — the same cost-protection
@@ -94,6 +94,9 @@ export function marketingConsentText(locale: MarketingConsentLocale): string {
  * one does not also page a human.
  */
 export const MARKETING_DAILY_CAP = 50;
+
+/** One connection's share of that ceiling. */
+export const MARKETING_DAILY_CAP_PER_NETWORK = 5;
 
 /** Why a send did not happen. Every one of these is a normal outcome. */
 export type MarketingSendRefusal =

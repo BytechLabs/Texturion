@@ -16,7 +16,7 @@ import { Hono } from "hono";
 import { NOTE_ONLY_MESSAGE } from '../auth/number-access';
 import type { NumberAccessLevel } from '../auth/number-access';
 import type { AppEnv } from "../context";
-import { jobPhotoShareRoutes, publicJobPhotoRoutes } from "./job-photos";
+import { jobPhotoShareRoutes, PHOTO_LINK_EGRESS_BYTES, publicJobPhotoRoutes } from "./job-photos";
 
 const env = completeEnv();
 const COMPANY_ID = "5c5c5c5c-0000-4000-8000-00000000005c";
@@ -85,6 +85,8 @@ function visitor(options: {
   files?: Record<string, unknown>[];
   /** #581/9: bytes already spent this period, to drive the download cap. */
   egressUsedBytes?: number;
+  /** Bytes this link has already handed out. */
+  linkUsedBytes?: number;
 } = {}): SupabaseStub {
   const sb = supabaseStub(env);
   sb.on("POST", "/rest/v1/rpc/api_resolve_public_link", () =>
@@ -98,7 +100,7 @@ function visitor(options: {
     },
   );
   // One row serves both readers of this table: the page's business name, and the
-  // billing period `assertEgressWithinAllowance` resolves the allowance window from.
+  // billing period the download claim resolves the allowance window from.
   sb.on("GET", "/rest/v1/companies", () => [
     {
       name: "Acme Plumbing",
@@ -144,16 +146,18 @@ function visitor(options: {
       : rows;
   });
   // #581/9: the page claims its download egress like every other mint path.
-  sb.on("POST", "/rest/v1/rpc/claim_signed_url_egress_objects", (call) => {
+  sb.on("POST", "/rest/v1/rpc/claim_public_link_egress", (call) => {
     const body = call.body as {
       p_objects: { bytes: number }[];
       p_limit_bytes: number;
+      p_link_limit_bytes: number;
     };
     const claimed = body.p_objects.reduce((sum, object) => sum + object.bytes, 0);
     const used = options.egressUsedBytes ?? 0;
-    return used + claimed > body.p_limit_bytes
-      ? { allowed: false, used_bytes: used, claimed_bytes: 0 }
-      : { allowed: true, used_bytes: used + claimed, claimed_bytes: claimed };
+    const linkUsed = options.linkUsedBytes ?? 0;
+    return {
+      allowed: used + claimed <= body.p_limit_bytes && linkUsed + claimed <= body.p_link_limit_bytes,
+    };
   });
   sb.on(
     "POST",
@@ -511,7 +515,7 @@ describe("what the customer's page contains (#294)", () => {
 
     // And claimed what actually leaves. Charging 25 MB for a 180 KB file would spend
     // an allowance on bytes nobody downloaded.
-    const claim = sb.find("POST", "/rest/v1/rpc/claim_signed_url_egress_objects")[0]
+    const claim = sb.find("POST", "/rest/v1/rpc/claim_public_link_egress")[0]
       .body as { p_objects: { bytes: number }[] };
     expect(claim.p_objects.map((object) => object.bytes)).toEqual([180_000]);
   });
@@ -541,6 +545,21 @@ describe("what the customer's page contains (#294)", () => {
       expect(body.error.message, leak).not.toContain(leak);
     }
     // And nothing was signed on the way to saying it.
+    expect(sb.find("POST", /\/storage\/v1\/object\/sign\//)).toHaveLength(0);
+  });
+
+  it("stops a link that has used its own downloads, and signs nothing", async () => {
+    const sb = visitor({ linkUsedBytes: PHOTO_LINK_EGRESS_BYTES });
+    stubFetch(sb.route);
+
+    const res = await publicApp.request(`/photos/${TOKEN}`, {}, env);
+
+    expect(res.status).toBe(404);
+    expect((await res.json<{ error: { code: string } }>()).error.code).toBe("not_found");
+    expect(sb.find("POST", "/rest/v1/rpc/claim_public_link_egress")[0].body).toMatchObject({
+      p_link_id: "link-1",
+      p_company_id: COMPANY_ID,
+    });
     expect(sb.find("POST", /\/storage\/v1\/object\/sign\//)).toHaveLength(0);
   });
 

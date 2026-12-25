@@ -167,8 +167,8 @@
         "Global boundary error"
       ]
     },
-    "components/auth/turnstile.tsx": {
-      "why": "Private rejected-Promise detail that is deliberately swallowed; the catch sets failed and the person sees onboarding.securityCheckFailed from the catalogue. Translating this hidden Error would duplicate the real user-facing sentence and make diagnostic wording depend on UI locale.",
+    "components/captcha/captcha-check.tsx": {
+      "why": "Private rejected-Promise detail that is deliberately swallowed; the catch sets failed and the person sees the translated failure label. Translating this hidden Error would duplicate the real user-facing sentence and make diagnostic wording depend on UI locale.",
       "literals": [
         "Failed to load the Turnstile script."
       ]
