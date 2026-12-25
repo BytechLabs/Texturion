@@ -11372,6 +11372,7 @@ A task typed by hand or made from a call keeps its files on its own comments. Th
 
 - Files on a task's comments are its files, beside those on its notes. They answer as `source: "note"`, so apps already installed show them.
 - **"Text the photos to Maria"** sends the link in the task's conversation, in the customer's language. A task without a conversation offers the link alone, and the phones open their own share sheet for it.
-- Before and After are pressed beside each visit's photos, on any day. Pressing the chosen one again takes it off.
-- The task says until when a link works and has "Stop sharing", on every visit. That ends every link to its photos.
+- The task shows each photo once, as a small square. Before and After are pressed under the open photo, on any day, and count for all the photos of that visit. Pressing the chosen one again takes it off.
+- The task says until when a link works, on every visit. The link alone and "Stop sharing" are behind the dots beside the one button. Stopping ends every link to its photos.
 - A new link leaves the earlier ones working, because the customer may hold one. A text that is refused leaves no link behind.
+- **Only what a task says is a row.** What it doesn't say yet is a button or two for the next thing to do, and the rest is behind "More". A form for a new task is the same.
