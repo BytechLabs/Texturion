@@ -1,8 +1,9 @@
 "use client";
 
-import { AlignLeft, CalendarDays, Flag, ListChecks, MapPin, MessageSquare, Navigation, Plus, Repeat, Tag as TagIcon, User, Users, X } from "lucide-react";
+import { AlignLeft, CalendarClock, CalendarDays, Flag, ListChecks, MapPin, MessageSquare, Navigation, Plus, Repeat, Tag as TagIcon, User, Users, X } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -10,12 +11,14 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/i18n/provider";
+import type { MessageKey } from "@/i18n/provider";
 import { useContacts } from "@/lib/api/contacts";
 import { flattenPages } from "@/lib/api/pagination";
 import { useHasTeammates } from "@/lib/api/team";
@@ -26,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { AssigneeField } from "./assignee-field";
 import { dayKey } from "./day-keys";
 import { DueField } from "./due-field";
-import { AddButton, FieldButton, FieldLink, FieldRow, FieldText } from "./field-row";
+import { AddButton, FieldButton, FieldLink, FieldRow, FieldText, PromptButton } from "./field-row";
 import { dueText, dueWhen } from "./task-due";
 import type { TaskDue } from "./task-due";
 import { draftSummary, firstRepeatDay, isFlaggedPriority, PRIORITY_CHOICES, priorityLabelKey } from "./task-planning";
@@ -48,7 +51,7 @@ export interface TaskFieldsProps {
   dueMarks?: ReactNode;
   /** When somebody is going, or the way to book it. */
   booking?: ReactNode;
-  /** The booking already says when, so a missing due date isn't asked for. */
+  /** The day somebody is going, which a repeat counts from. */
   bookedDay?: string;
   assigneeIds: readonly string[];
   onAssignees: (ids: string[]) => void;
@@ -79,22 +82,33 @@ export interface TaskFieldsProps {
   /** The repeat is saved, so it can be paused. */
   repeatSaved?: boolean;
   textingCustomer?: { name?: string | null };
+  /** Where to book the first visit. */
+  bookHref?: string;
 }
 
+/** What a task can still say, chosen from "More". */
+type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority" | "label";
+
 /**
- * What a task says about itself. The five things every task is asked for are
- * always here; the rest is a small button until it's used. The New task form and
- * the task panel both draw this, so a task looks the same before and after it exists.
+ * What a task says about itself. Only what it says is a row. What it doesn't say
+ * yet is a few buttons for the next thing to do, with the rest behind "More". The
+ * New task form and the task panel both draw this, so a task looks the same before
+ * and after it exists.
  */
 export function TaskFields({
   due, onDue, overdue, dueMarks, booking, bookedDay, assigneeIds, onAssignees, customer, onCustomer, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
-  repeatSaved = false, textingCustomer,
+  repeatSaved = false, textingCustomer, bookHref,
 }: TaskFieldsProps) {
   const t = useT();
   const hasTeammates = useHasTeammates();
   const now = new Date();
   const flagged = isFlaggedPriority(priority);
+  /** The empty detail being filled in, which has its row until another one is. */
+  const [adding, setAdding] = useState<Detail | null>(null);
+  /** Until it is saved there is no visit to book, so the day it's due is the first thing to say. */
+  const offersDue = due === null && !repeatSaved;
+  const isShown = (detail: Detail, filled: boolean) => filled || adding === detail;
 
   const today = dayKey(now);
   const bookedOrToday = bookedDay && bookedDay > today ? bookedDay : today;
@@ -115,21 +129,21 @@ export function TaskFields({
   return (
     <div className="space-y-0.5">
       {booking}
-      {(due !== null || !bookedDay) && (
+      {isShown("due", due !== null) && (
         <FieldRow icon={CalendarDays} action={dueMarks}>
-          <DueField value={due} onCommit={onDue}>
+          <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
             <FieldButton empty={!due} className={cn(overdue && "text-warning")}>
               {due ? t("tasks.dueWhen", { when: formatWhen(dueWhen(due), now, t) }) : t("tasks.addDueDate")}
             </FieldButton>
           </DueField>
         </FieldRow>
       )}
-      {(hasTeammates || assigneeIds.length > 1) && (
+      {assigneeIds.length > (hasTeammates ? 0 : 1) && (
         <FieldRow icon={Users}>
           <AssigneeField ariaLabel={t("tasks.assignee")} value={assigneeIds} onCommit={onAssignees} />
         </FieldRow>
       )}
-      {(customer ?? onCustomer) && (
+      {(customer ?? onCustomer) && isShown("customer", customer !== null) && (
         <FieldRow
           icon={User}
           action={
@@ -149,11 +163,11 @@ export function TaskFields({
             </>
           }
         >
-          <CustomerName customer={customer} onCustomer={onCustomer} />
+          <CustomerName customer={customer} onCustomer={onCustomer} defaultOpen={adding === "customer"} />
         </FieldRow>
       )}
       {reminder}
-      <FieldRow
+      {isShown("address", address !== "") && <FieldRow
         icon={MapPin}
         action={address && (
           <Button asChild variant="ghost" size="sm" className="px-2 text-app-muted">
@@ -171,10 +185,11 @@ export function TaskFields({
           aria-label={t("tasks.address")}
           placeholder={t("tasks.addAddress")}
           autoComplete="off"
+          ref={adding === "address" ? focusField : undefined}
         />
         {addressSource && <p className="px-2 pb-1 text-xs text-app-muted">{addressSource}</p>}
-      </FieldRow>
-      <FieldRow icon={AlignLeft}>
+      </FieldRow>}
+      {isShown("notes", notes !== "") && <FieldRow icon={AlignLeft}>
         <FieldText
           multiline
           references
@@ -183,12 +198,13 @@ export function TaskFields({
           maxLength={NOTES_MAX_LENGTH}
           aria-label={t("tasks.notes")}
           placeholder={t("tasks.addNotes")}
+          ref={adding === "notes" ? focusField : undefined}
         />
-      </FieldRow>
-      {flagged && (
+      </FieldRow>}
+      {(flagged || adding === "priority") && (
         <FieldRow icon={Flag}>
-          <PriorityMenu priority={priority} onPriority={onPriority}>
-            <FieldButton className={priority === "urgent" ? "text-destructive" : "text-warning"}>{t(priorityLabelKey(priority))}</FieldButton>
+          <PriorityMenu priority={priority} onPriority={onPriority} defaultOpen={adding === "priority"}>
+            <FieldButton empty={!flagged} className={cn(flagged && (priority === "urgent" ? "text-destructive" : "text-warning"))}>{flagged ? t(priorityLabelKey(priority)) : t("tasks.priority")}</FieldButton>
           </PriorityMenu>
         </FieldRow>
       )}
@@ -197,37 +213,107 @@ export function TaskFields({
           <RepeatField {...repeatField}><FieldButton>{draftSummary(repeat, countsFrom, t)}</FieldButton></RepeatField>
         </FieldRow>
       )}
-      {labels.length > 0 && (
+      {(labels.length > 0 || adding === "label") && (
         <FieldRow icon={TagIcon}>
           <div className="flex min-h-9 flex-wrap items-center gap-1.5 px-2 py-1">
             <EditableLabelChips labels={labels} onRemove={onRemoveLabel} />
-            <LabelPicker {...labelPicker}><AddButton icon={Plus}>{t("tasks.addLabel")}</AddButton></LabelPicker>
+            <LabelPicker {...labelPicker} defaultOpen={adding === "label"}><AddButton icon={Plus}>{t("tasks.addLabel")}</AddButton></LabelPicker>
           </div>
         </FieldRow>
       )}
-      <div className="flex flex-wrap items-center pt-1 pl-8">
-        {onAddChecklist && <AddButton icon={ListChecks} onClick={onAddChecklist}>{t("tasks.checklist")}</AddButton>}
-        {!due && bookedDay && (
-          <DueField value={due} onCommit={onDue}><AddButton icon={CalendarDays}>{t("tasks.dueDate")}</AddButton></DueField>
-        )}
-        {!flagged && (
-          <PriorityMenu priority={priority} onPriority={onPriority}><AddButton icon={Flag}>{t("tasks.priority")}</AddButton></PriorityMenu>
-        )}
-        {!repeat && <RepeatField {...repeatField}><AddButton icon={Repeat}>{t("tasks.repeat")}</AddButton></RepeatField>}
-        {labels.length === 0 && <LabelPicker {...labelPicker}><AddButton icon={TagIcon}>{t("tasks.label")}</AddButton></LabelPicker>}
-      </div>
+        <Offers
+          details={[
+            onAddChecklist && "checklist",
+            due === null && !offersDue && "due",
+            customer === null && onCustomer && "customer",
+            address === "" && "address",
+            notes === "" && "notes",
+            !flagged && "priority",
+            labels.length === 0 && "label",
+          ].filter((detail) => Boolean(detail) && detail !== adding) as Detail[]}
+          onAdd={(detail) => {
+            if (detail === "checklist") onAddChecklist?.();
+            else setAdding(detail);
+          }}
+        >
+          {bookHref && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={bookHref}><CalendarClock strokeWidth={1.75} aria-hidden />{t("tasks.bookTime")}</Link>
+            </Button>
+          )}
+          {offersDue && (
+            <DueField value={due} onCommit={onDue}><PromptButton icon={CalendarDays}>{t("tasks.addDueDate")}</PromptButton></DueField>
+          )}
+          {hasTeammates && assigneeIds.length === 0 && (
+            <AssigneeField ariaLabel={t("tasks.assignee")} value={assigneeIds} onCommit={onAssignees}>
+              <PromptButton icon={Users}>{t("tasks.assignSomeone")}</PromptButton>
+            </AssigneeField>
+          )}
+          {!repeat && <RepeatField {...repeatField}><PromptButton icon={Repeat}>{t("tasks.repeat")}</PromptButton></RepeatField>}
+        </Offers>
     </div>
   );
+}
+
+const DETAILS: Record<Detail, { icon: LucideIcon; label: MessageKey }> = {
+  checklist: { icon: ListChecks, label: "tasks.checklist" },
+  due: { icon: CalendarDays, label: "tasks.addDueDate" },
+  customer: { icon: User, label: "tasks.addCustomer" },
+  address: { icon: MapPin, label: "tasks.addAddress" },
+  notes: { icon: AlignLeft, label: "tasks.addNotes" },
+  priority: { icon: Flag, label: "tasks.priority" },
+  label: { icon: TagIcon, label: "tasks.label" },
+};
+
+/** What to do about a task next, with the details few tasks need behind "More". */
+function Offers({ details, onAdd, children }: { details: Detail[]; onAdd: (detail: Detail) => void; children: ReactNode }) {
+  const t = useT();
+  /** The menu has to close before what it opens can have the focus. */
+  const chosen = useRef<Detail | null>(null);
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-2">
+      {children}
+      {details.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><PromptButton icon={Plus}>{t("tasks.addMore")}</PromptButton></DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            onCloseAutoFocus={(event) => {
+              if (!chosen.current) return;
+              event.preventDefault();
+              onAdd(chosen.current);
+              chosen.current = null;
+            }}
+          >
+            {details.map((detail) => {
+              const { icon: Icon, label } = DETAILS[detail];
+              return (
+                <DropdownMenuItem key={detail} onSelect={() => { chosen.current = detail; }}>
+                  <Icon className="size-4" strokeWidth={1.75} aria-hidden />
+                  {t(label)}
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
+}
+
+function focusField(field: HTMLElement | null) {
+  field?.focus();
 }
 
 function PriorityMenu({
   priority,
   onPriority,
+  defaultOpen,
   children,
-}: Pick<TaskFieldsProps, "priority" | "onPriority"> & { children: ReactElement }) {
+}: Pick<TaskFieldsProps, "priority" | "onPriority"> & { defaultOpen?: boolean; children: ReactElement }) {
   const t = useT();
   return (
-    <DropdownMenu>
+    <DropdownMenu defaultOpen={defaultOpen}>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuRadioGroup
@@ -243,9 +329,9 @@ function PriorityMenu({
   );
 }
 
-function CustomerName({ customer, onCustomer }: Pick<TaskFieldsProps, "customer" | "onCustomer">) {
+function CustomerName({ customer, onCustomer, defaultOpen = false }: Pick<TaskFieldsProps, "customer" | "onCustomer"> & { defaultOpen?: boolean }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [search, setSearch] = useState("");
   const contacts = useContacts(search, { enabled: open });
   const found = flattenPages(contacts.data).slice(0, CUSTOMER_CHOICES);

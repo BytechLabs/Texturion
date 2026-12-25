@@ -223,6 +223,8 @@ export const tasksEn = {
   bookedWhen: "Booked {when}",
   bookAgain: "Book again",
   bookTime: "Book a time",
+  /** Opens the details a task doesn't have yet. */
+  addMore: "More",
   linkTask: "Link to another task",
   customerConfirmed: "Customer confirmed",
   tellMeOfChanges: "Notify me of changes",
@@ -270,6 +272,10 @@ export const tasksEn = {
   remindersSent: "A reminder was sent.",
   remindersHeld: "A reminder is on hold.",
   attachments: "Photos and files",
+  addedPhoto: "Added a photo",
+  addedPhotos: "Added {count} photos",
+  addedFile: "Added a file",
+  addedFiles: "Added {count} files",
   activity: "Activity",
   deleteConfirmTitle: "Delete this task?",
   deleteConfirmBody:
@@ -330,6 +336,7 @@ export const tasksEn = {
   shareExpiryNote: "The photo link works until {when}.",
   shareCopy: "Copy link",
   shareTurnOff: "Stop sharing",
+  shareMoreAria: "More ways to share",
 
   // -------------------------------------------------------------------------
   // Taking the work away as a file (#304).
@@ -744,6 +751,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   bookedWhen: "Planifiée : {when}",
   bookAgain: "Planifier de nouveau",
   bookTime: "Planifier une visite",
+  addMore: "Plus",
   linkTask: "Lier à une autre tâche",
   customerConfirmed: "Confirmée par le client",
   tellMeOfChanges: "M'aviser des changements",
@@ -787,6 +795,10 @@ export const tasksFr: Translated<typeof tasksEn> = {
   remindersSent: "Un rappel a été envoyé.",
   remindersHeld: "Un rappel est en attente.",
   attachments: "Photos et fichiers",
+  addedPhoto: "A ajouté une photo",
+  addedPhotos: "A ajouté {count} photos",
+  addedFile: "A ajouté un fichier",
+  addedFiles: "A ajouté {count} fichiers",
   activity: "Activité",
   deleteConfirmTitle: "Supprimer cette tâche ?",
   deleteConfirmBody:
@@ -850,6 +862,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   shareExpiryNote: "Le lien vers les photos fonctionne jusqu'au {when}.",
   shareCopy: "Copier le lien",
   shareTurnOff: "Arrêter le partage",
+  shareMoreAria: "Autres façons de partager",
 
   // -------------------------------------------------------------------------
   // Exporter le travail.

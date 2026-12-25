@@ -259,6 +259,7 @@ function TaskDetailLoaded({
   /** Chosen in the ⋯ menu, which has to close before the picker can have the focus. */
   const nextLink = useRef<TaskRelation | null>(null);
 
+  const taskFileIds = useMemo(() => task.attachments.map((file) => file.id), [task.attachments]);
   const due = taskDue(task);
   const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, new Date()) : null;
   /** It was visited, and is still not done. */
@@ -377,17 +378,18 @@ function TaskDetailLoaded({
           {noAccess && <p className="text-sm text-app-muted">{t("tasks.noAccessNotice")}</p>}
           <TaskFields
             key={undone}
-            booking={!noAccess && (booked !== null || !task.done) && (
+            bookHref={noAccess || booked || task.done ? undefined : `/tasks/planner?book=${task.id}`}
+            booking={!noAccess && booked && (
               <FieldRow
                 icon={CalendarClock}
                 action={isVisitOver ? (
                   <Button asChild variant="outline" size="sm">
                     <Link href={`/tasks/planner?book=${task.id}`}>{t("tasks.bookAgain")}</Link>
                   </Button>
-                ) : booked && marks}
+                ) : marks}
               >
-                <FieldLink empty={!booked} href={booked ? `/tasks/planner?day=${booked.day}` : `/tasks/planner?book=${task.id}`}>
-                  {booked ? t("tasks.bookedWhen", { when: formatWhen(booked, new Date(), t) }) : t("tasks.bookTime")}
+                <FieldLink href={`/tasks/planner?day=${booked.day}`}>
+                  {t("tasks.bookedWhen", { when: formatWhen(booked, new Date(), t) })}
                 </FieldLink>
               </FieldRow>
             )}
@@ -464,7 +466,7 @@ function TaskDetailLoaded({
                 userId={me.data?.user_id}
                 canModerate={role === "owner" || role === "admin"}
                 postedId={postedId}
-                taskFileCount={task.attachments.length}
+                taskFileIds={taskFileIds}
               />
             </section>
           </>

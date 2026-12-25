@@ -86,6 +86,12 @@ function openWith(context = {}) {
   act(() => openNewTask(context));
 }
 
+/** What few tasks need is behind "More". */
+async function addDetail(name: string) {
+  fireEvent.keyDown(screen.getByRole("button", { name: "More" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+}
+
 function typeTitle(value: string) {
   fireEvent.change(screen.getByLabelText("What needs doing?"), {
     target: { value },
@@ -123,7 +129,8 @@ describe("#689 New task", () => {
   it("sends an address in its parts", async () => {
     openWith();
     typeTitle("Quote");
-    const address = screen.getByLabelText("Address");
+    await addDetail("Add an address");
+    const address = await screen.findByLabelText("Address");
     fireEvent.change(address, { target: { value: "14 Birch Lane, Napa, CA 94559" } });
     fireEvent.blur(address);
     fireEvent.click(screen.getByRole("button", { name: "Create task" }));
@@ -206,7 +213,7 @@ describe("#689 New task", () => {
   it("sends a picked label, and no priority nobody chose (#693)", async () => {
     openWith();
     typeTitle("Fix the boiler");
-    fireEvent.click(screen.getByRole("button", { name: "Tag" }));
+    await addDetail("Tag");
     fireEvent.click(await screen.findByText("Warranty"));
     fireEvent.click(screen.getByRole("button", { name: "Create task" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
