@@ -404,16 +404,14 @@ struct ShellView: View {
             async let firsts = meApi.firsts(companyId: company)
             async let note = meApi.joiningNote(companyId: company)
             let answer = (try? await firsts)?.oriented
-            // #521: assigned BEFORE `oriented` opens the sheet, so the first
-            // screen arrives with the note on it instead of pushing the
-            // product's copy down a beat later. A failure leaves it nil, i.e.
-            // the flow exactly as it was.
+            // #521: assigned BEFORE `oriented` opens the sheet, so it arrives
+            // with the note on it. A failure leaves it nil, i.e. no note.
             joiningNote = try? await note
             oriented = answer
         }
-        // #286: the four screens a new tech gets on their first sign-in.
-        // Presented from the shell because they belong to the SESSION rather
-        // than to whichever tab happens to be selected.
+        // #286: what a new tech gets on their first sign-in. Presented from the
+        // shell because it belongs to the SESSION rather than to whichever tab
+        // happens to be selected.
         .sheet(
             isPresented: Binding(
                 get: { shouldShowOrientation(role, oriented) },
@@ -424,14 +422,17 @@ struct ShellView: View {
                 set: { if !$0 { finishOrientation() } }
             )
         ) {
-            MemberOrientationSheet(joining: joiningNote, onFinished: finishOrientation)
+            MemberOrientationSheet(
+                workspace: membership?.name ?? "",
+                joining: joiningNote,
+                ask: notificationAsk,
+                onFinished: finishOrientation
+            )
         }
         // #286: and for everybody the orientation is not for — the owner who
         // just finished setup, anybody already here when it shipped. One
         // screen saying what we will buzz about, then the real prompt.
-        // Suppressed while the orientation is up: that flow ends on the same
-        // ask with three screens of reason in front of it, and two sheets
-        // about one permission is the cold ask with extra steps.
+        // Not after the orientation either: that carries the same ask.
         .sheet(
             isPresented: Binding(
                 get: {
@@ -461,12 +462,15 @@ struct ShellView: View {
     /// costs somebody a repeat on their next sign-in rather than the app.
     private func finishOrientation() {
         oriented = true
+        primerDismissed = true
         Task { try? await graph.meApi.markOriented(companyId: companyId) }
     }
 
     /// This viewer's role in the company the shell was hydrated for.
-    private var role: String? {
-        hydratedMe.memberships.first { $0.company_id == companyId }?.role
+    private var role: String? { membership?.role }
+
+    private var membership: Membership? {
+        hydratedMe.memberships.first { $0.company_id == companyId }
     }
 
     // MARK: - Roles with no inbox (#315)

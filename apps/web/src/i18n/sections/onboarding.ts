@@ -550,33 +550,18 @@ export const onboardingEn = {
   /*
    * ── The joining member's orientation ──────────────────────────────────────
    *
-   * These four screens are ALSO hand-ported to Android and iOS, and
-   * `packages/shared/src/member-orientation-copy.test.ts` reads all three
-   * sources so the ports cannot drift. That guard now reads this file for the
-   * web's half — the words moved here, so the guard followed them.
+   * The phones say the same words, held to these by
+   * `packages/shared/src/member-orientation-copy.test.ts`.
    */
-  orientationInboxTitle: "One inbox, the whole crew",
-  orientationInboxBody:
-    "Every text your customers send lands here, and everyone on the crew can " +
-    "see it. Nothing sits unanswered in one person's phone.",
-  orientationNumberTitle: "You answer as the business",
-  orientationNumberBody:
-    "Your replies go out from the workspace's number, so customers never get " +
-    "your personal one. If a number isn't shared with you, Settings tells you " +
-    "which and why.",
-  orientationNotesTitle: "Notes stay inside",
-  orientationNotesBody:
-    "Switch the composer to Note and only the crew sees it — the customer " +
-    "never does. Mention a teammate in one and it lands on their For you.",
-  orientationNotificationsTitle: "You choose when we buzz you",
-  orientationNotificationsBody:
-    "You're joining a workspace that already has traffic. Turn on " +
-    "notifications for the work meant for you, and change them any time in Settings.",
+  orientationTitle: "Welcome to {workspace}",
+  orientationInbox: "Your crew shares one inbox for every text and call.",
+  orientationNumber: "Customers see the business number, not yours.",
+  orientationNotes: "Notes are for the crew. Customers never see them.",
+  orientationNotifications:
+    "We can notify you about the texts, calls and tasks meant for you.",
   saysAttribution: "{name} says",
   theySaid: "They said",
   stepXofY: "Step {current} of {total}",
-  skip: "Skip",
-  next: "Next",
   notNow: "Not now",
   turnOnNotifications: "Turn on notifications",
   turningOn: "Turning on…",
@@ -1129,29 +1114,18 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Nous n'avons pas pu accepter l'invitation. Vérifiez votre connexion et réessayez.",
 
   // ── The joining member's orientation ──────────────────────────────────────
-  orientationInboxTitle: "Une boîte de réception, toute l'équipe",
-  orientationInboxBody:
-    "Chaque texto que vos clients envoient arrive ici, et toute l'équipe peut " +
-    "le voir. Rien ne reste sans réponse dans le téléphone d'une seule personne.",
-  orientationNumberTitle: "Vous répondez au nom de l'entreprise",
-  orientationNumberBody:
-    "Vos réponses partent du numéro de l'espace de travail, alors les clients " +
-    "n'obtiennent jamais votre numéro personnel. Si un numéro n'est pas " +
-    "partagé avec vous, les paramètres vous disent lequel et pourquoi.",
-  orientationNotesTitle: "Les notes restent à l'interne",
-  orientationNotesBody:
-    "Basculez le rédacteur en mode Note et seule l'équipe la voit — jamais le " +
-    "client. Mentionnez un coéquipier dans une note et elle arrive dans son Pour vous.",
-  orientationNotificationsTitle: "Vous choisissez quand nous vous avertissons",
-  orientationNotificationsBody:
-    "Vous joignez un espace de travail qui a déjà du trafic. Activez les " +
-    "notifications pour le travail qui vous est destiné, et modifiez-les quand " +
-    "vous voulez dans les paramètres.",
+  orientationTitle: "Bienvenue chez {workspace}",
+  orientationInbox:
+    "Votre équipe partage une seule boîte de réception pour les textos et les appels.",
+  orientationNumber:
+    "Les clients voient le numéro de l'entreprise, pas le vôtre.",
+  orientationNotes:
+    "Les notes sont pour l'équipe. Les clients ne les voient jamais.",
+  orientationNotifications:
+    "Nous pouvons vous aviser des textos, des appels et des tâches qui vous concernent.",
   saysAttribution: "{name} dit",
   theySaid: "On a écrit",
   stepXofY: "Étape {current} sur {total}",
-  skip: "Passer",
-  next: "Suivant",
   notNow: "Pas maintenant",
   turnOnNotifications: "Activer les notifications",
   turningOn: "Activation…",

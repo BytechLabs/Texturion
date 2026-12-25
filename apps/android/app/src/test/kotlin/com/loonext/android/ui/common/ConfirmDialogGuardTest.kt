@@ -20,7 +20,7 @@ class ConfirmDialogGuardTest {
             GuardException("features/contacts/ContactTags.kt", rule, 1, "A tag name field."),
             GuardException("features/contacts/DuplicateContactsCard.kt", rule, 1, "Merge: a radio choice of which record to keep."),
             GuardException("features/inbox/InboxTab.kt", rule, 1, "Save a view: a name field and a share checkbox."),
-            GuardException("features/onboarding/MemberOrientation.kt", rule, 1, "First-run orientation with three actions."),
+            GuardException("features/onboarding/MemberOrientation.kt", rule, 1, "The welcome for a new teammate, which asks for nothing back."),
             GuardException("features/onboarding/NotificationPrimer.kt", rule, 1, "The notification permission primer: carries an icon and asks for a permission, not a yes/no."),
             GuardException("features/settings/NumberHoursDialog.kt", rule, 1, "A number's hours: a form."),
             GuardException("features/settings/NumberIdentityDialog.kt", rule, 1, "A number's identity: a form with ten controls."),

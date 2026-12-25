@@ -37,9 +37,8 @@ class MemberOrientationLogicTest {
 
     @Test
     fun `shows nothing while the answer is still in flight`() {
-        // Null is "we have not asked yet". Flashing four screens at somebody
-        // who has been here for months, then taking them away, is worse than
-        // the wait.
+        // Null is "we have not asked yet". Flashing it at somebody who has been
+        // here for months is worse than the wait.
         assertFalse(shouldShowOrientation(MemberRole.MEMBER, null))
     }
 
@@ -52,8 +51,7 @@ class MemberOrientationLogicTest {
     @Test
     fun `does not orient a role that does not answer customers`() {
         // #315: a read-only observer and a bookkeeper are not lesser members —
-        // they are different sets. Every screen of this flow is about
-        // answering customers.
+        // they are different sets, and this is about answering customers.
         assertFalse(shouldShowOrientation(MemberRole.READ_ONLY, false))
         assertFalse(shouldShowOrientation(MemberRole.BOOKKEEPER, false))
     }
@@ -63,27 +61,6 @@ class MemberOrientationLogicTest {
         assertFalse(shouldShowOrientation("superuser", false))
         assertFalse(shouldShowOrientation(null, false))
         assertFalse(shouldShowOrientation("", false))
-    }
-
-    @Test
-    fun `the bar never starts at zero`() {
-        // Somebody on screen one accepted an invite, signed in and opened the
-        // app. *Applying: Goal Gradient Effect.*
-        assertTrue(orientationProgress(0) > 0f)
-        assertEquals(0.25f, orientationProgress(0), 0.0001f)
-    }
-
-    @Test
-    fun `the bar fills as they go and is full on the last screen`() {
-        val values = (0 until ORIENTATION_SCREEN_COUNT).map { orientationProgress(it) }
-        assertEquals(values.sorted(), values)
-        assertEquals(1f, values.last(), 0.0001f)
-    }
-
-    @Test
-    fun `the bar holds for an index outside the flow`() {
-        assertEquals(0.25f, orientationProgress(-3), 0.0001f)
-        assertEquals(1f, orientationProgress(99), 0.0001f)
     }
 
     @Test
@@ -98,8 +75,8 @@ class MemberOrientationLogicTest {
     @Test
     fun `a note of nothing but whitespace is nothing`() {
         // The server normalises blank to null, so this is belt-and-braces.
-        // But a client that trusted it blindly would draw a lime rule beside
-        // an empty line if it ever stopped.
+        // But a client that trusted it blindly would quote an empty line if it
+        // ever stopped.
         assertNull(joiningNoteToShow("   "))
         assertNull(joiningNoteToShow("\n\t "))
         assertEquals("Take the Bathurst jobs.", joiningNoteToShow("  Take the Bathurst jobs.  "))
@@ -122,14 +99,5 @@ class MemberOrientationLogicTest {
         assertEquals("They said", joiningNoteAttribution(null))
         assertEquals("They said", joiningNoteAttribution(""))
         assertEquals("They said", joiningNoteAttribution("   "))
-    }
-
-    @Test
-    fun `the flow stays short`() {
-        // "Short" is the Acceptance word, and four is the number the issue
-        // scoped. A flow that grows past that is a tutorial, which is the
-        // thing being replaced.
-        assertEquals(4, ORIENTATION_SCREEN_COUNT)
-        assertEquals(4, orientationCopy().size)
     }
 }
