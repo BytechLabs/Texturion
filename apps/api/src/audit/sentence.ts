@@ -754,6 +754,11 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
       `${who} a demandé un appel au ${phone(after.to) ?? "téléphone"} pour enregistrer un message d'accueil`,
   },
 
+  "support.message_sent": {
+    kind: "settings",
+    en: ({ who }) => `${who} sent Loonext a message`,
+    fr: ({ who }) => `${who} a envoyé un message à Loonext`,
+  },
   "settings.changed": {
     kind: "settings",
     en: ({ who, after }) => `${who} ${settingsChanged(after, "en")}`,

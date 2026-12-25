@@ -26,12 +26,17 @@ struct RejectionNotice: View {
     let reason: String?
     let submissionCount: Int?
     let onGoToField: (String) -> Void
+    /// Nil inside a sheet: the card behind it already offers our help.
+    var helpScope: SettingsScope?
 
+    @State private var isAskingUs = false
     @Environment(\.appLocale) private var appLocale
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
     }
+
+    private var offersHelp: Bool { helpScope != nil && needsHumanHelp(submissionCount) }
 
     private var guidance: RejectionGuidance? { explainRejection(domain, reason, locale: appLocale) }
 
@@ -69,34 +74,17 @@ struct RejectionNotice: View {
                 .font(.golos(11))
                 .foregroundStyle(.secondary)
 
-            if guidance?.field != nil || needsHumanHelp(submissionCount) {
+            if guidance?.field != nil || offersHelp {
                 HStack(spacing: 8) {
                     if let field = guidance?.field {
                         Button(t("settingsMore.takeMeToIt")) { onGoToField(field) }
                             .buttonStyle(.secondary)
                             .controlSize(.small)
                     }
-                    if needsHumanHelp(submissionCount) {
-                        // A whole sentence per domain rather than the `{subject}`
-                        // word dropped into one: web words the port subject as
-                        // "My number transfer…", and a support inbox sorted on
-                        // that line should read the same from all three clients.
-                        let mailSubject = t(
-                            domain == .port
-                                ? "settingsMore.rejectionMailSubjectPort"
-                                : "settingsMore.rejectionMailSubjectRegistration"
-                        )
-                        let encoded =
-                            mailSubject
-                            .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
-                            ?? "Rejected"
-                        if let url = URL(
-                            string: "mailto:support@loonext.com?subject=\(encoded)"
-                        ) {
-                            Link(t("settingsMore.getHelp"), destination: url)
-                                .buttonStyle(.secondary)
-                                .controlSize(.small)
-                        }
+                    if offersHelp {
+                        Button(t("settingsMore.getHelp")) { isAskingUs = true }
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
                     }
                 }
                 .padding(.top, 2)
@@ -105,5 +93,16 @@ struct RejectionNotice: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(Color.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+        .sheet(isPresented: $isAskingUs) {
+            if let helpScope {
+                SupportMessageSheet(
+                    repo: helpScope.repo,
+                    companyId: helpScope.companyId,
+                    title: t("settingsMore.getHelp"),
+                    about: domain == .port ? "port_rejected" : "registration_rejected",
+                    showMessage: helpScope.showMessage
+                )
+            }
+        }
     }
 }

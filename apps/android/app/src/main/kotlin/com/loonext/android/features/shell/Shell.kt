@@ -1,5 +1,6 @@
 package com.loonext.android.features.shell
 
+import com.loonext.android.ui.common.LouIcon
 import com.loonext.android.ui.common.IconSize
 import kotlinx.coroutines.CancellationException
 import androidx.compose.animation.animateColorAsState
@@ -33,7 +34,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Inbox
@@ -399,7 +399,7 @@ fun MainShell(
                         },
                     ) { selectTab(ShellTab.Tasks) }
                     NavSlot(
-                        Icons.Outlined.AutoAwesome, t(ShellTab.Lou.labelKey), tab == ShellTab.Lou,
+                        LouIcon, t(ShellTab.Lou.labelKey), tab == ShellTab.Lou,
                         modifier = Modifier.onGloballyPositioned {
                             slotCenters[ShellTab.Lou] = it.positionInParent().x + it.size.width / 2f
                         },
@@ -573,7 +573,7 @@ fun ShellContent(
             onOpenLeadSources = onOpenLeadSources,
         )
 
-        ShellTab.Lou -> LouTab(graph, companyId, me, modifier, onOpenCall)
+        ShellTab.Lou -> LouTab(graph, companyId, me, modifier)
 
         ShellTab.Tasks -> TasksTab(
             graph, companyId, me, modifier,
