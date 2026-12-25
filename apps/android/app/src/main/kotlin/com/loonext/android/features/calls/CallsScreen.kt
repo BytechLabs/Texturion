@@ -25,7 +25,6 @@ import com.loonext.android.ui.common.callActions
 import com.loonext.android.ui.common.rememberExactTime
 import com.loonext.android.ui.common.visible
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -147,6 +146,7 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.loonext.android.ui.common.asToggleButton
+import com.loonext.android.ui.theme.isDarkTheme
 
 /**
  * #228: a catalogue KEY rather than the word. The choice is
@@ -856,7 +856,7 @@ private fun SoftphoneStatusLine(
     ringPresented: Boolean = false,
 ) {
     val haptics = rememberHaptics()
-    val coral = if (isSystemInDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
+    val coral = if (isDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
     val (label, dot, text) = when {
         // #195 F7: a ring is presented but the socket is NOT ready — honest
         // over reassuring (an answer right now may stall or fail).
@@ -943,7 +943,7 @@ private fun OngoingCallRow(
     openConversation: (String) -> Unit,
 ) {
     val haptics = rememberHaptics()
-    val coral = if (isSystemInDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
+    val coral = if (isDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
     val name = callerDisplayName(call, LocalAppLocale.current)
     val phase = ongoingPhase(call)
     val status = ongoingStatusLabel(
@@ -1085,7 +1085,7 @@ internal fun CallRow(
     }
     val name = callerDisplayName(call, LocalAppLocale.current)
     val haptics = rememberHaptics()
-    val coral = if (isSystemInDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
+    val coral = if (isDarkTheme()) BrandColor.DarkCoral else BrandColor.Coral
     var menuOpen by remember { mutableStateOf(false) }
     val hasMenu = actions.visible().isNotEmpty()
     Box {

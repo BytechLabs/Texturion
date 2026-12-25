@@ -28,7 +28,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -137,6 +136,7 @@ import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.touchTarget
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 import java.io.ByteArrayOutputStream
 import java.time.ZoneId
 import java.time.Instant
@@ -164,13 +164,13 @@ object NoteAmber {
     val DarkLine = BrandColor.DarkOutline
 
     @Composable
-    fun bg(): Color = if (isSystemInDarkTheme()) DarkBg else LightBg
+    fun bg(): Color = if (isDarkTheme()) DarkBg else LightBg
 
     @Composable
-    fun ink(): Color = if (isSystemInDarkTheme()) DarkInk else LightInk
+    fun ink(): Color = if (isDarkTheme()) DarkInk else LightInk
 
     @Composable
-    fun line(): Color = if (isSystemInDarkTheme()) DarkLine else LightLine
+    fun line(): Color = if (isDarkTheme()) DarkLine else LightLine
 }
 
 /**
