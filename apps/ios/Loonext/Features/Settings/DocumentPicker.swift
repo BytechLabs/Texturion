@@ -1,16 +1,34 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The upload routes accept exactly these types, up to 10 MB each.
-let maxDocumentBytes = 10 * 1024 * 1024
+/// What each upload route takes.
+enum DocumentRules: Sendable {
+    case transfer
+    /// The carrier takes nothing but PDFs for adding texting to a landline.
+    case landline
+
+    var contentTypes: [UTType] {
+        switch self {
+        case .transfer: [.pdf, .png, .jpeg]
+        case .landline: [.pdf]
+        }
+    }
+
+    var maxBytes: Int {
+        switch self {
+        case .transfer: 10 * 1024 * 1024
+        case .landline: 5 * 1024 * 1024
+        }
+    }
+}
 
 /// One tap target that opens the system file importer for a single multipart
-/// field (LOA / carrier invoice / bill) and hands back a validated
-/// `DocumentUpload`: PDF/PNG/JPEG only, 10 MB ceiling checked client-side
-/// (the server enforces the same), bytes read off the main thread.
+/// field (LOA / carrier invoice / bill) and hands back a `DocumentUpload` that
+/// fits `accepts` (the server enforces the same), bytes read off the main thread.
 struct DocumentPickButton: View {
     let label: String
     let fieldName: String
+    let accepts: DocumentRules
     var disabled: Bool = false
     let onPicked: @MainActor (DocumentUpload) -> Void
     let onError: @MainActor (String) -> Void
@@ -28,21 +46,23 @@ struct DocumentPickButton: View {
         // value — for the same reason `fieldName` is copied into `field` below.
         // The importer's callback runs after this view has been handed off, and
         // the `Task` inside it would otherwise capture `self` to reach `t`.
-        let wrongKind = t("settings.docWrongKind")
+        let wrongKind = accepts == .landline ? t("settings.docNotPdf") : t("settings.docWrongKind")
         let unreadable = t("settings.docUnreadable")
         return Button(label) { importing = true }
             .buttonStyle(.secondary)
+            .controlSize(.small)
             .disabled(disabled)
             .fileImporter(
                 isPresented: $importing,
-                allowedContentTypes: [.pdf, .png, .jpeg]
+                allowedContentTypes: accepts.contentTypes
             ) { result in
                 switch result {
                 case .success(let url):
                     let field = fieldName
+                    let rules = accepts
                     Task {
                         let upload = await Task.detached(priority: .userInitiated) {
-                            readDocument(url: url, fieldName: field)
+                            readDocument(url: url, fieldName: field, accepts: rules)
                         }.value
                         if let upload {
                             onPicked(upload)
@@ -57,14 +77,14 @@ struct DocumentPickButton: View {
     }
 }
 
-/// Read + validate a picked document. Nil when the type is wrong, the file is
-/// empty, or it exceeds 10 MB.
-func readDocument(url: URL, fieldName: String) -> DocumentUpload? {
+/// Read + validate a picked document. Nil when `accepts` rules it out or the file is empty.
+func readDocument(url: URL, fieldName: String, accepts: DocumentRules) -> DocumentUpload? {
     let scoped = url.startAccessingSecurityScopedResource()
     defer {
         if scoped { url.stopAccessingSecurityScopedResource() }
     }
-    guard let type = UTType(filenameExtension: url.pathExtension) else { return nil }
+    guard let type = UTType(filenameExtension: url.pathExtension),
+          accepts.contentTypes.contains(where: { type.conforms(to: $0) }) else { return nil }
     let mime: String
     let fallbackExtension: String
     if type.conforms(to: .pdf) {
@@ -79,7 +99,7 @@ func readDocument(url: URL, fieldName: String) -> DocumentUpload? {
     } else {
         return nil
     }
-    guard let data = try? Data(contentsOf: url), !data.isEmpty, data.count <= maxDocumentBytes else {
+    guard let data = try? Data(contentsOf: url), !data.isEmpty, data.count <= accepts.maxBytes else {
         return nil
     }
     let name = url.lastPathComponent

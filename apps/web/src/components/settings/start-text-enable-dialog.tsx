@@ -10,7 +10,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,20 +27,25 @@ import { useCreateTextEnablement } from "@/lib/api/text-enablement";
  * live only when the order completes. The server re-validates the number
  * (US/CA local geographic, company country) and claims the plan slot.
  */
-export function StartTextEnableDialog() {
+export function StartTextEnableDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const t = useT();
   const create = useCreateTextEnablement();
 
-  const [open, setOpen] = useState(false);
   const [raw, setRaw] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  function onOpenChange(next: boolean) {
+  function setOpen(next: boolean) {
     if (!next) {
       setRaw("");
       setError(null);
     }
-    setOpen(next);
+    onOpenChange(next);
   }
 
   async function onStart() {
@@ -54,7 +58,7 @@ export function StartTextEnableDialog() {
     try {
       await create.mutateAsync(e164);
       toast.success(t("settingsMore.textEnableStarted"));
-      onOpenChange(false);
+      setOpen(false);
     } catch (error_) {
       setError(
         error_ instanceof ApiError
@@ -65,15 +69,10 @@ export function StartTextEnableDialog() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="outline">
-          {t("settingsMore.textEnableTrigger")}
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t("settingsMore.textEnableDialogTitle")}</DialogTitle>
+          <DialogTitle>{t("settingsMore.addNumberLandline")}</DialogTitle>
           <DialogDescription>
             {t("settingsMore.textEnableDialogBody")}
           </DialogDescription>
@@ -108,7 +107,7 @@ export function StartTextEnableDialog() {
           ) : null}
 
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" onClick={() => setOpen(false)}>
               {t("common.cancel")}
             </Button>
             <Button

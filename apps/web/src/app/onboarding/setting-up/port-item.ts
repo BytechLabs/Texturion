@@ -89,8 +89,8 @@ export function resolvePortChecklistItem(
 
 /**
  * Onboarding-only port copy (tone: PORTING.md §9 — plain, honest, no
- * "instant"). The in-flight states reuse `PORT_STATE_COPY` from
- * components/porting/copy.ts; only the strings unique to this checklist
+ * "instant"). The in-flight states reuse the transfer card's
+ * `settingsMore.portState…` strings; only the ones unique to this checklist
  * surface live here.
  */
 export function portChecklistCopy(t: Translate = EN) {

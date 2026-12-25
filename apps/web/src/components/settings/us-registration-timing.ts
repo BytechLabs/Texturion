@@ -71,8 +71,8 @@ export type UsRegistrationTiming =
  * What this reader has actually been told about the pause.
  *
  * Composed out of `pause-read`'s exported predicates rather than re-deriving
- * them, for the reason `holdForPort` composes `numberHoldState`: two copies of
- * one rule are not two opinions, they are silently the looser one.
+ * them: two copies of one rule are not two opinions, they are silently the
+ * looser one.
  *
  * `unasked` IS "running", and it is knowledge rather than a shrug. The gate
  * that leaves us unasked is `pauseQueryEnabled`, false only for a workspace

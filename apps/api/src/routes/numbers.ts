@@ -69,6 +69,23 @@ const NUMBER_COLUMNS =
   "last_provision_error,provision_failure_reason,updated_at,created_at," +
   "suspended_at,released_at";
 
+/** What a number can keep for itself. Null in a column follows the workspace. */
+const OWN_SETTING_COLUMNS = [
+  "label",
+  "voicemail_greeting",
+  "voicemail_greeting_id",
+  "away_message",
+  "mctb_enabled",
+  "mctb_message",
+  "timezone",
+  "business_hours",
+  "business_hours_exceptions",
+  "after_hours_calls",
+  "after_hours_greeting_id",
+  "ring_strategy",
+  "ring_seconds",
+];
+
 type NumberRowFull = PhoneNumberRow & {
   voice_enabled?: boolean;
 } & Record<string, unknown>;
@@ -119,7 +136,7 @@ async function listCompanyNumbers(
 ): Promise<NumberRowFull[]> {
   const { data, error } = await db
     .from("phone_numbers")
-    .select(NUMBER_COLUMNS)
+    .select([NUMBER_COLUMNS, ...OWN_SETTING_COLUMNS].join(","))
     .eq("company_id", companyId)
     .order("created_at", { ascending: true });
   if (error) throw new Error(`phone_numbers lookup failed: ${error.message}`);
@@ -188,6 +205,12 @@ numbersRoutes.get("/", async (c) => {
   return c.json({
     data: visible.map((row) => ({
       ...sanitizeNumber(row, c.get("role")),
+      // A workspace with one number sets everything on the workspace, so the
+      // apps offer a number's own settings only once there is a second number
+      // or something here to undo.
+      has_own_settings: OWN_SETTING_COLUMNS.some(
+        (column) => (row[column] ?? null) !== null,
+      ),
       health: health.get(row.id) ?? null,
       /** #366: null when it could not be resolved — never a guess. */
       ring_targets: ringTargets.get(row.id) ?? null,

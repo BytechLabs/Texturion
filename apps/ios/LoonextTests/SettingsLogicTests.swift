@@ -2242,18 +2242,6 @@ final class SettingsLogicTests: XCTestCase {
 
     // MARK: - Port stepper
 
-    func testPortStatusesMapOntoTheCalmFourStepTracker() {
-        XCTAssertEqual(portStepIndex(PortStatus.draft), 0)
-        XCTAssertEqual(portStepIndex(PortStatus.submitted), 1)
-        XCTAssertEqual(portStepIndex(PortStatus.exception), 1)
-        XCTAssertEqual(portStepIndex(PortStatus.inProcess), 2)
-        XCTAssertEqual(portStepIndex(PortStatus.focDateConfirmed), 2)
-        XCTAssertEqual(portStepIndex(PortStatus.activationInProgress), 2)
-        XCTAssertEqual(portStepIndex(PortStatus.ported), 3)
-        XCTAssertEqual(portStepIndex(PortStatus.cancelled), -1)
-        XCTAssertEqual(portStepIndex("brand_new_status"), -1)
-    }
-
     // MARK: - Formatting
 
     func testMoneyAndBytesFormatPlainly() {

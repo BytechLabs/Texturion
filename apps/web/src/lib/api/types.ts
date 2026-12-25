@@ -344,6 +344,8 @@ export interface PhoneNumberSummary {
    */
   ring_targets?: number | null;
   ring_target_limit?: number;
+  /** GET /v1/numbers only: this number keeps a setting instead of following the workspace. */
+  has_own_settings?: boolean;
   /** #722: GET /v1/numbers only. What this member may do now (remediate). */
   allowed_actions?: readonly string[];
   /**

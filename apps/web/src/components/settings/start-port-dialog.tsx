@@ -18,7 +18,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,12 +41,19 @@ import { formatPhone } from "@/lib/format/phone";
  * server re-validates and re-runs the check as its gate.
  */
 
-export function StartPortDialog({ country }: { country: Country }) {
+export function StartPortDialog({
+  country,
+  open,
+  onOpenChange,
+}: {
+  country: Country;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const t = useT();
   const check = useCheckPortability();
   const create = useCreatePortRequest();
 
-  const [open, setOpen] = useState(false);
   const [raw, setRaw] = useState("");
   const [checked, setChecked] = useState<PortabilityCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -89,9 +95,9 @@ export function StartPortDialog({ country }: { country: Country }) {
     setWantsBridge(false);
   }
 
-  function onOpenChange(next: boolean) {
+  function setOpen(next: boolean) {
     if (!next) reset();
-    setOpen(next);
+    onOpenChange(next);
   }
 
   async function onCheck() {
@@ -148,7 +154,7 @@ export function StartPortDialog({ country }: { country: Country }) {
           : {}),
       });
       toast.success(t("settingsMore.startPortStarted"));
-      onOpenChange(false);
+      setOpen(false);
     } catch (error_) {
       setError(
         error_ instanceof ApiError
@@ -161,12 +167,7 @@ export function StartPortDialog({ country }: { country: Country }) {
   const portable = checked?.portable === true;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="outline">
-          {t("settingsMore.startPortTrigger")}
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("settingsMore.portBringNumberTitle")}</DialogTitle>
@@ -208,14 +209,14 @@ export function StartPortDialog({ country }: { country: Country }) {
           {checked && portable ? (
             <p className="flex items-start gap-2 text-sm text-success">
               <Check className="mt-0.5 size-4 shrink-0" strokeWidth={2} aria-hidden />
-              {portabilityOkCopy(e164 ? formatPhone(e164) : raw)}
+              {portabilityOkCopy(e164 ? formatPhone(e164) : raw, t)}
               {e164 && <CopyablePhoneNumber number={e164} iconOnly className="ms-2 align-middle" />}
             </p>
           ) : null}
           {checked && !portable ? (
             <p className="flex items-start gap-2 text-sm text-muted-foreground">
               <X className="mt-0.5 size-4 shrink-0" strokeWidth={2} aria-hidden />
-              {portabilityFailCopy(checked.reason)}
+              {portabilityFailCopy(checked.reason, t)}
             </p>
           ) : null}
 
@@ -273,7 +274,7 @@ export function StartPortDialog({ country }: { country: Country }) {
           ) : null}
 
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" onClick={() => setOpen(false)}>
               {t("common.cancel")}
             </Button>
             <Button

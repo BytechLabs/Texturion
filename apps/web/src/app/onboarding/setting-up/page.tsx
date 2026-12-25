@@ -13,7 +13,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
-import { PORT_STATE_COPY } from "@/components/porting/copy";
+import { portVoiceExceptionCopy } from "@/components/porting/copy";
 import {
   provisioningWaitCopy,
   REGISTRATION_COPY,
@@ -318,7 +318,7 @@ function PortRow({
     return (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          {PORT_STATE_COPY.voiceException(port.rejection_reason)}
+          {portVoiceExceptionCopy(port.rejection_reason, t)}
         </p>
         {canAct ? (
           <Button asChild variant="outline" size="sm">
@@ -338,13 +338,15 @@ function PortRow({
   // Carrier-side phases — honest §9 copy, nothing for the user to do here.
   let body;
   if (phase === "date_confirmed") {
-    body = PORT_STATE_COPY.focConfirmed(switchDate(port.foc_date, t));
+    body = t("settingsMore.portStateFocConfirmed", {
+      date: switchDate(port.foc_date, t),
+    });
   } else if (phase === "texting_activating") {
-    body = PORT_STATE_COPY.numberSwitched;
+    body = t("settingsMore.portStateNumberSwitched");
   } else if (phase === "texting_delayed") {
-    body = PORT_STATE_COPY.messagingException;
+    body = t("settingsMore.portStateMessagingException");
   } else {
-    body = `${PORT_STATE_COPY.submitted} ${copy.inReviewWindow}`;
+    body = `${t("settingsMore.portStateSubmitted")} ${copy.inReviewWindow}`;
   }
   return (
     <div className="space-y-2">

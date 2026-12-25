@@ -33,7 +33,11 @@ import {
   useResendRegistrationOtp,
   useVerifyRegistrationOtp,
 } from "@/lib/api/registration";
-import type { CompanyView, RegistrationRow } from "@/lib/api/types";
+import type {
+  CompanyView,
+  RegistrationRow,
+  RegistrationState,
+} from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
@@ -325,6 +329,26 @@ function EnableUsCard({ company }: { company: CompanyView }) {
   );
 }
 
+/**
+ * Whether carriers still have to approve this business before it can text US
+ * customers. False for one that never asked to, which is offered it instead.
+ */
+export function isRegistrationUnfinished(
+  company: CompanyView,
+  registration: RegistrationState | undefined,
+): boolean {
+  if (company.country === "CA" && !company.us_texting_enabled) return false;
+  return registration === undefined || !isApproved(registration);
+}
+
+function isApproved({ brand, campaign }: RegistrationState): boolean {
+  return (
+    brand?.status !== "rejected" &&
+    campaign?.status === "approved" &&
+    campaign.deactivated_at === null
+  );
+}
+
 export function RegistrationSection({ company }: { company: CompanyView }) {
   const t = useT();
   const { role } = useActiveCompany();
@@ -363,6 +387,24 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
 
   const { brand, campaign } = registration.data;
 
+  if (isApproved(registration.data)) {
+    return (
+      <SettingsCard id="us-registration" title={t("settingsMore.regSectionTitle")}>
+        <p className="text-sm text-muted-foreground">
+          {campaign?.approved_at
+            ? t("settingsMore.regApprovedOn", {
+                date: new Date(campaign.approved_at).toLocaleDateString(t.locale, {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                }),
+              })
+            : t("settingsMore.regLive")}
+        </p>
+      </SettingsCard>
+    );
+  }
+
   if (!brand && !campaign) {
     return (
       <SettingsCard id="us-registration" title={t("settingsMore.regSectionTitle")}>
@@ -393,12 +435,9 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
       : (campaign?.status === "rejected"
         ? campaign
         : null);
-  const approved =
-    campaign?.status === "approved" && campaign.deactivated_at === null;
   const deactivated = campaign?.deactivated_at !== null && campaign !== null;
   const isDraft =
     !rejectedRow &&
-    !approved &&
     (brand?.status === "draft" || campaign?.status === "draft");
   const otpOutstanding =
     brand !== null &&
@@ -406,7 +445,7 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
     (brand.status === "submitted" || brand.status === "pending");
 
   const submittedAt = brand?.submitted_at ?? campaign?.submitted_at ?? null;
-  const inReview = !approved && !rejectedRow && !isDraft && submittedAt !== null;
+  const inReview = !rejectedRow && !isDraft && submittedAt !== null;
 
   const steps: { state: StepState; label: string; detail?: string | null }[] = [
     {
@@ -419,22 +458,13 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
         : t("settingsMore.regStepNotSubmitted"),
     },
     {
-      state: approved ? "done" : (inReview ? "active" : "todo"),
+      state: inReview ? "active" : "todo",
       label: t("settingsMore.regStepReview"),
-      detail: approved
-        ? null
-        : (inReview
-          ? t("settingsMore.regStepReviewDetail")
-          : null),
+      detail: inReview ? t("settingsMore.regStepReviewDetail") : null,
     },
     {
-      state: approved ? "done" : "todo",
+      state: "todo",
       label: t("settingsMore.regStepLive"),
-      detail: campaign?.approved_at
-        ? t("settingsMore.regStepApprovedOn", {
-            date: shortDate(campaign.approved_at, t.locale) ?? "",
-          })
-        : null,
     },
   ];
 
@@ -456,12 +486,6 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
           ))}
         </ol>
 
-        {approved && (
-          <p className="rounded-md bg-success/10 px-3 py-2 text-sm text-success">
-            {t("settingsMore.regLive")}
-          </p>
-        )}
-
         {inReview && !otpOutstanding && (
           <p className="rounded-md bg-warning/10 px-3 py-2 text-sm">
             {t("settingsMore.regInReview")}
@@ -470,7 +494,7 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
 
         {otpOutstanding && <OtpRow brand={brand} />}
 
-        {deactivated && !approved && !rejectedRow && (
+        {deactivated && !rejectedRow && (
           <p className="rounded-md bg-warning/10 px-3 py-2 text-sm">
             {t("settingsMore.regDeactivated")}
           </p>

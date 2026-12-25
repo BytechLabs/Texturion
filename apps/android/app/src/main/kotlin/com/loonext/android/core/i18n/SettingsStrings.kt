@@ -187,19 +187,19 @@ private val AI_FR = mapOf(
 private val CLOSED_DATES_EN = mapOf(
     "settings.closedDatesTitle" to "Closed dates",
     "settings.widgetTitle" to "Text us button for your website",
-    "settings.widgetBlurb" to "A button on your own site that turns a visitor into a conversation here. They type their number, we text them a code, and their message lands in your inbox like any other text.",
-    "settings.widgetShow" to "Get the snippet",
+    "settings.widgetBlurb" to "Visitors type a message and their number, and it lands in your inbox like any other text.",
+    "settings.widgetShow" to "Get the code",
     "settings.widgetLoading" to "Loading…",
     "settings.widgetStepCopy" to "Copy the line below.",
     "settings.widgetStepPaste" to "Paste it into your website, just before </body>.",
-    "settings.widgetStepSave" to "Save and reload your site — the button appears bottom right.",
+    "settings.widgetStepSave" to "Save and reload your site. The button appears bottom right.",
     "settings.widgetCopy" to "Copy",
     "settings.widgetCopied" to "Copied.",
-    "settings.widgetLoadFailed" to "Couldn't load your snippet. Try again.",
+    "settings.widgetLoadFailed" to "Couldn't load your code. Try again.",
     "settings.widgetRotate" to "Replace the key",
-    "settings.widgetRotateWarning" to "The button stops working on every site using the old snippet, immediately. You'll need to paste the new one everywhere you installed it.",
+    "settings.widgetRotateWarning" to "The button stops working on every site using the old code, immediately. You'll need to paste the new one everywhere you installed it.",
     "settings.widgetRotateConfirm" to "Replace it",
-    "settings.widgetRotated" to "Replaced. Paste the new snippet on your site.",
+    "settings.widgetRotated" to "Replaced. Paste the new code on your site.",
     "settings.widgetLineLabel" to "Which number website messages land on",
     "settings.widgetLineHelp" to "Replies from your crew come from this number, so pick the number you watch.",
     "settings.widgetLineDefault" to "Your first number",
@@ -222,12 +222,12 @@ private val CLOSED_DATES_EN = mapOf(
 private val CLOSED_DATES_FR = mapOf(
     "settings.closedDatesTitle" to "Dates de fermeture",
     "settings.widgetTitle" to "Bouton « Écrivez-nous » pour votre site Web",
-    "settings.widgetBlurb" to "Un bouton sur votre propre site qui transforme un visiteur en conversation ici. Il entre son numéro, nous lui envoyons un code, et son message arrive dans votre boîte comme n'importe quel texto.",
+    "settings.widgetBlurb" to "Les visiteurs écrivent un message et leur numéro, et il arrive dans votre boîte comme n'importe quel texto.",
     "settings.widgetShow" to "Obtenir le code à coller",
     "settings.widgetLoading" to "Chargement…",
     "settings.widgetStepCopy" to "Copiez la ligne ci-dessous.",
     "settings.widgetStepPaste" to "Collez-la dans votre site, juste avant </body>.",
-    "settings.widgetStepSave" to "Enregistrez et rechargez votre site — le bouton apparaît en bas à droite.",
+    "settings.widgetStepSave" to "Enregistrez et rechargez votre site. Le bouton apparaît en bas à droite.",
     "settings.widgetCopy" to "Copier",
     "settings.widgetCopied" to "Copié.",
     "settings.widgetLoadFailed" to "Impossible de charger votre code. Réessayez.",
@@ -1136,7 +1136,7 @@ private val CALLING_FR = mapOf(
 
 /**
  * Only the CONTROL is here. The sentences that explain a hold — `heldNumberKept`,
- * `suspendedNumberNote`, `heldNumberRoutes`, `portHoldNote`, `changePlanMessage`
+ * `suspendedNumberNote`, `heldNumberRoutes`, `changePlanMessage`
  * — are pure functions in `HeldNumbers.kt` with no locale in reach and a test
  * file pinning their wording. Threading a locale into them is its own change.
  */
@@ -2148,10 +2148,6 @@ private val HOLD_COPY_EN = mapOf(
     "settings.heldNoteUnknown" to "This number is on hold. {kept}",
     "settings.heldFixUnknown" to "Settings › Billing has the ways to bring it back.",
 
-    "settings.heldPortNote" to
-        "This transfer finished and the number is yours. It's on hold for a billing " +
-        "reason, not a transfer one. {kept} Its own card, further up this screen, " +
-        "says why and what can be done about it.",
 
     "settings.heldRoutePaidOrPro" to
         "Bring it back as a paid extra number for {price}, or move to Pro under " +
@@ -2222,10 +2218,6 @@ private val HOLD_COPY_FR = mapOf(
     "settings.heldFixUnknown" to
         "Paramètres › Facturation contient les façons de le récupérer.",
 
-    "settings.heldPortNote" to
-        "Ce transfert est terminé et le numéro est à vous. Il est en attente " +
-        "pour une raison de facturation, pas de transfert. {kept} Sa propre fiche, plus " +
-        "haut sur cet écran, dit pourquoi et ce qu'on peut y faire.",
 
     "settings.heldRoutePaidOrPro" to
         "Récupérez-le comme numéro supplémentaire payant à {price}, " +
@@ -2272,6 +2264,7 @@ private val REGISTRATION_EN = mapOf(
     // uploads both open. Written from the launcher's own callback, long after
     // the composition that started it — see `rememberDocumentPicker`.
     "settings.docWrongKind" to "Use a PDF, PNG, or JPEG up to 10 MB.",
+    "settings.docNotPdf" to "Use a PDF under 5 MB.",
     "settings.docUnreadable" to "Couldn't read that file. Try another one.",
 
     "settings.usApprovalWindow" to "3 to 7 business days",
@@ -2310,6 +2303,7 @@ private val REGISTRATION_EN = mapOf(
 private val REGISTRATION_FR = mapOf(
     // « Mo » plutôt que « MB », comme sur le web (`settingsMore.portDocSizeError`).
     "settings.docWrongKind" to "Utilisez un PDF, un PNG ou un JPEG de 10 Mo au maximum.",
+    "settings.docNotPdf" to "Utilisez un PDF de moins de 5 Mo.",
     "settings.docUnreadable" to "Impossible de lire ce fichier. Essayez-en un autre.",
 
     "settings.usApprovalWindow" to "3 à 7 jours ouvrables",

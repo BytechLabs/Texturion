@@ -12,12 +12,6 @@ import { describe, expect, it } from "vitest";
 const SRC = join(import.meta.dirname, "../..");
 const HOME = "components/ui/optimistic-undo.tsx";
 
-/** Deletes that ask first through a dialog of their own rather than ConfirmDialog. */
-const ASKS_ITS_OWN_WAY: Record<string, string> = {
-  "components/settings/text-enable-card.tsx":
-    "removing texting asks the owner to type the number, a form dialog",
-};
-
 const HAND_BUILT_UNDO = /label:\s*t\(\s*"(?:thread|common)\.undo"\s*\)/;
 const PLAIN_DELETE_TOAST = /toast\.success\(\s*t\(\s*"[a-zA-Z]+\.[a-zA-Z]*(?:Deleted|Removed)"/;
 
@@ -67,15 +61,8 @@ describe("#733 toasts", () => {
 
   it("a delete with no Undo asked first", () => {
     const offenders = files
-      .filter(({ path, text }) => !(path in ASKS_ITS_OWN_WAY) && deletesWithoutAsking(text))
+      .filter(({ text }) => deletesWithoutAsking(text))
       .map(({ path }) => path);
     expect(offenders).toEqual([]);
-  });
-
-  it("every named exception still reports a delete", () => {
-    const stale = Object.keys(ASKS_ITS_OWN_WAY).filter(
-      (path) => !files.some((file) => file.path === path && PLAIN_DELETE_TOAST.test(file.text)),
-    );
-    expect(stale).toEqual([]);
   });
 });

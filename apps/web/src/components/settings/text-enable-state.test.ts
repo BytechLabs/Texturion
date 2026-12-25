@@ -1,5 +1,7 @@
+import { DEFAULT_LOCALE } from "@loonext/shared";
 import { describe, expect, it } from "vitest";
 
+import { makeTranslate } from "@/i18n/translate";
 import type {
   PhoneNumberSummary,
   TextEnablement,
@@ -10,11 +12,11 @@ import {
   deriveTextEnableUiState,
   MAX_HOSTED_DOCUMENT_BYTES,
   onlyHostedNumbers,
-  splitHostedNumbers,
-  TEXT_ENABLE_STATE_COPY,
   textEnableFailedLine,
   validateHostedDocument,
 } from "./text-enable-state";
+
+const t = makeTranslate(DEFAULT_LOCALE);
 
 /** Minimal order factory — only the fields the deriver reads matter. */
 function order(overrides: Partial<TextEnablement> = {}): TextEnablement {
@@ -51,13 +53,11 @@ function number(overrides: Partial<PhoneNumberSummary> = {}): PhoneNumberSummary
 describe("deriveTextEnableUiState — one honest status per state", () => {
   it("pending without documents: quiet waiting line, upload form open", () => {
     const ui = deriveTextEnableUiState(order({ status: "pending" }));
-    expect(ui.statusLine).toBe(TEXT_ENABLE_STATE_COPY.pending);
+    expect(ui.statusLine).toBe(t("settingsMore.hostedStatePending"));
     expect(ui.tone).toBe("muted");
     expect(ui.documentsPending).toBe(true);
     expect(ui.showDocumentsForm).toBe(true);
     expect(ui.canResubmit).toBe(false);
-    expect(ui.cancellable).toBe(true);
-    expect(ui.live).toBe(false);
   });
 
   it("pending with BOTH documents on file: nothing to upload, form hidden", () => {
@@ -70,7 +70,7 @@ describe("deriveTextEnableUiState — one honest status per state", () => {
 
   it("action-required: warning tone, upload form open, no resubmit until docs fixed", () => {
     const ui = deriveTextEnableUiState(order({ status: "action-required" }));
-    expect(ui.statusLine).toBe(TEXT_ENABLE_STATE_COPY.actionRequired);
+    expect(ui.statusLine).toBe(t("settingsMore.hostedStateActionRequired"));
     expect(ui.tone).toBe("warning");
     expect(ui.showDocumentsForm).toBe(true);
     expect(ui.canResubmit).toBe(false);
@@ -84,32 +84,14 @@ describe("deriveTextEnableUiState — one honest status per state", () => {
     expect(ui.showDocumentsForm).toBe(true);
   });
 
-  it("in-progress: carrier reviewing — no upload, no resubmit, still cancellable", () => {
+  it("in-progress: carrier reviewing — no upload, no resubmit, only the wait", () => {
     const ui = deriveTextEnableUiState(
       order({ status: "in-progress", has_loa: true, has_bill: true }),
     );
-    expect(ui.statusLine).toBe(TEXT_ENABLE_STATE_COPY.inProgress);
+    expect(ui.statusLine).toBe(t("settingsMore.hostedStateInProgress"));
     expect(ui.tone).toBe("muted");
     expect(ui.showDocumentsForm).toBe(false);
     expect(ui.canResubmit).toBe(false);
-    expect(ui.cancellable).toBe(true);
-  });
-
-  it("completed: quiet done state — live, success tone, nothing actionable", () => {
-    const ui = deriveTextEnableUiState(
-      order({
-        status: "completed",
-        has_loa: true,
-        has_bill: true,
-        completed_at: "2026-07-08T09:00:00Z",
-      }),
-    );
-    expect(ui.statusLine).toBe(TEXT_ENABLE_STATE_COPY.completed);
-    expect(ui.tone).toBe("success");
-    expect(ui.live).toBe(true);
-    expect(ui.showDocumentsForm).toBe(false);
-    expect(ui.canResubmit).toBe(false);
-    expect(ui.cancellable).toBe(false);
   });
 
   it("failed: the carrier's reason verbatim + resubmit + re-upload window", () => {
@@ -125,47 +107,18 @@ describe("deriveTextEnableUiState — one honest status per state", () => {
     expect(ui.tone).toBe("warning");
     expect(ui.canResubmit).toBe(true);
     expect(ui.showDocumentsForm).toBe(true);
-    expect(ui.cancellable).toBe(true);
   });
 
   it("failed with no stored reason: calm fallback, never an empty banner", () => {
     for (const lastError of [null, "", "   "]) {
       expect(textEnableFailedLine(lastError)).toBe(
-        TEXT_ENABLE_STATE_COPY.failedFallback,
+        t("settingsMore.hostedStateFailedFallback"),
       );
     }
     const ui = deriveTextEnableUiState(
       order({ status: "failed", last_error: null }),
     );
-    expect(ui.statusLine).toBe(TEXT_ENABLE_STATE_COPY.failedFallback);
-  });
-
-  it("cancelled: terminal quiet note — nothing actionable at all", () => {
-    const ui = deriveTextEnableUiState(
-      order({ status: "cancelled", cancelled_at: "2026-07-04T10:00:00Z" }),
-    );
-    expect(ui.cancelled).toBe(true);
-    expect(ui.statusLine).toBe(TEXT_ENABLE_STATE_COPY.cancelled);
-    expect(ui.showDocumentsForm).toBe(false);
-    expect(ui.canResubmit).toBe(false);
-    expect(ui.cancellable).toBe(false);
-  });
-
-  it("cancel window matches the API: every non-terminal state is cancellable", () => {
-    const cancellable: TextEnablementStatus[] = [
-      "pending",
-      "action-required",
-      "in-progress",
-      "failed",
-    ];
-    for (const status of cancellable) {
-      expect(deriveTextEnableUiState(order({ status })).cancellable).toBe(true);
-    }
-    for (const status of ["completed", "cancelled"] as const) {
-      expect(deriveTextEnableUiState(order({ status })).cancellable).toBe(
-        false,
-      );
-    }
+    expect(ui.statusLine).toBe(t("settingsMore.hostedStateFailedFallback"));
   });
 
   it("verification window matches the API gate: only while under review", () => {
@@ -179,9 +132,9 @@ describe("deriveTextEnableUiState — one honest status per state", () => {
     for (const status of verifiable) {
       expect(deriveTextEnableUiState(order({ status })).canVerify).toBe(true);
     }
-    for (const status of ["completed", "failed", "cancelled"] as const) {
-      expect(deriveTextEnableUiState(order({ status })).canVerify).toBe(false);
-    }
+    expect(deriveTextEnableUiState(order({ status: "failed" })).canVerify).toBe(
+      false,
+    );
   });
 
   it("failed keeps the raw carrier reason visible verbatim (API last_error contract)", () => {
@@ -228,33 +181,6 @@ describe("validateHostedDocument — the PDF-only client gate", () => {
     expect(
       validateHostedDocument({ size: 1024, type: "", name: "loa.png" }),
     ).toMatch(/only PDF/);
-  });
-});
-
-describe("splitHostedNumbers — hosted rows never reach the NumberCard path", () => {
-  it("partitions by source, defensively treating a missing source as not hosted", () => {
-    const hostedRow = number({
-      id: "num-h",
-      source: "hosted",
-      voice_enabled: false,
-      requested_area_code: null,
-    });
-    const legacyRow = number({ id: "num-l", source: undefined });
-    const { hosted, rest } = splitHostedNumbers([
-      number(),
-      hostedRow,
-      legacyRow,
-    ]);
-    expect(hosted.map((n) => n.id)).toEqual(["num-h"]);
-    expect(rest.map((n) => n.id)).toEqual(["num-1", "num-l"]);
-  });
-
-  it("keeps ported rows on the non-hosted side (the port stepper owns them)", () => {
-    const { hosted, rest } = splitHostedNumbers([
-      number({ id: "num-p", source: "ported", requested_area_code: null }),
-    ]);
-    expect(hosted).toEqual([]);
-    expect(rest.map((n) => n.id)).toEqual(["num-p"]);
   });
 });
 

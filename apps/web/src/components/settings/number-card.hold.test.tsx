@@ -37,7 +37,7 @@ const suspended = {
 } as unknown as PhoneNumberSummary;
 
 function render(hold: NumberHoldState | null | undefined): string {
-  return renderToStaticMarkup(<NumberCard number={suspended} hold={hold} />);
+  return renderToStaticMarkup(<NumberCard number={suspended} hold={hold} offersOwnSettings={false} />);
 }
 
 describe("NumberCard — a suspended number's explanation", () => {
@@ -61,7 +61,7 @@ describe("NumberCard — a suspended number's explanation", () => {
     const html = render({ kind: "unknown" });
     expect(html).toContain("Texting is paused on this number");
     expect(html).not.toContain("Update your payment method");
-    expect(html).not.toContain("On hold");
+    expect(html).not.toContain("covers 1 number");
   });
 
   it("falls through to the neutral sentence when no hold is resolved at all", () => {

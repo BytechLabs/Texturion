@@ -271,19 +271,19 @@ private let settingsAiFr: [String: String] = [
 private let settingsClosedDatesEn: [String: String] = [
     "settings.closedDatesTitle": "Closed dates",
     "settings.widgetTitle": "Text us button for your website",
-    "settings.widgetBlurb": "A button on your own site that turns a visitor into a conversation here. They type their number, we text them a code, and their message lands in your inbox like any other text.",
-    "settings.widgetShow": "Get the snippet",
+    "settings.widgetBlurb": "Visitors type a message and their number, and it lands in your inbox like any other text.",
+    "settings.widgetShow": "Get the code",
     "settings.widgetLoading": "Loading…",
     "settings.widgetStepCopy": "Copy the line below.",
     "settings.widgetStepPaste": "Paste it into your website, just before </body>.",
-    "settings.widgetStepSave": "Save and reload your site — the button appears bottom right.",
+    "settings.widgetStepSave": "Save and reload your site. The button appears bottom right.",
     "settings.widgetCopy": "Copy",
     "settings.widgetCopied": "Copied.",
-    "settings.widgetLoadFailed": "Couldn't load your snippet. Try again.",
+    "settings.widgetLoadFailed": "Couldn't load your code. Try again.",
     "settings.widgetRotate": "Replace the key",
-    "settings.widgetRotateWarning": "The button stops working on every site using the old snippet, immediately. You'll need to paste the new one everywhere you installed it.",
+    "settings.widgetRotateWarning": "The button stops working on every site using the old code, immediately. You'll need to paste the new one everywhere you installed it.",
     "settings.widgetRotateConfirm": "Replace it",
-    "settings.widgetRotated": "Replaced. Paste the new snippet on your site.",
+    "settings.widgetRotated": "Replaced. Paste the new code on your site.",
     "settings.widgetLineLabel": "Which number website messages land on",
     "settings.widgetLineHelp": "Replies from your crew come from this number, so pick the number you watch.",
     "settings.widgetLineDefault": "Your first number",
@@ -307,12 +307,12 @@ private let settingsClosedDatesEn: [String: String] = [
 private let settingsClosedDatesFr: [String: String] = [
     "settings.closedDatesTitle": "Dates de fermeture",
     "settings.widgetTitle": "Bouton « Écrivez-nous » pour votre site Web",
-    "settings.widgetBlurb": "Un bouton sur votre propre site qui transforme un visiteur en conversation ici. Il entre son numéro, nous lui envoyons un code, et son message arrive dans votre boîte comme n'importe quel texto.",
+    "settings.widgetBlurb": "Les visiteurs écrivent un message et leur numéro, et il arrive dans votre boîte comme n'importe quel texto.",
     "settings.widgetShow": "Obtenir le code à coller",
     "settings.widgetLoading": "Chargement…",
     "settings.widgetStepCopy": "Copiez la ligne ci-dessous.",
     "settings.widgetStepPaste": "Collez-la dans votre site, juste avant </body>.",
-    "settings.widgetStepSave": "Enregistrez et rechargez votre site — le bouton apparaît en bas à droite.",
+    "settings.widgetStepSave": "Enregistrez et rechargez votre site. Le bouton apparaît en bas à droite.",
     "settings.widgetCopy": "Copier",
     "settings.widgetCopied": "Copié.",
     "settings.widgetLoadFailed": "Impossible de charger votre code. Réessayez.",
@@ -1782,7 +1782,6 @@ private let settingsCoreEn: [String: String] = [
     "settings.pausedLinePrice": "You're billed {price} a month while this is paused.",
     "settings.planStateUnknownNote":
         "We couldn't check your plan just now. Nothing about it has changed.",
-    "settings.portedHoldLead": "The transfer finished — it's the number that's on hold.",
     "settings.prepaidConsentCredited": "End my prepaid year and credit me {credit}",
     "settings.prepaidConsentPlain": "End my prepaid year",
     "settings.prepaidEndsCredited":
@@ -1879,6 +1878,8 @@ private let settingsCoreEn: [String: String] = [
         "Extra numbers are priced in US dollars and can't be added to a "
             + "subscription billed in another currency yet. Contact support and "
             + "we'll sort it out.",
+    "settingsMore.extraNumberStarterCap":
+        "Starter tops out at {max} numbers (1 included + 1 extra). Move to Pro for more.",
     "settingsMore.extraNumberUsTexting":
         "An extra number needs US texting turned on for your workspace "
             + "first.",
@@ -2265,8 +2266,6 @@ private let settingsCoreFr: [String: String] = [
     "settings.pausedLinePrice": "Vous êtes facturé {price} par mois pendant la pause.",
     "settings.planStateUnknownNote":
         "Nous n'avons pas pu vérifier votre forfait pour l'instant. Rien n'a changé.",
-    "settings.portedHoldLead":
-        "Le transfert est terminé — c'est la ligne qui est en attente.",
     "settings.prepaidConsentCredited":
         "Mettre fin à mon année prépayée et me créditer {credit}",
     "settings.prepaidConsentPlain": "Mettre fin à mon année prépayée",
@@ -2378,6 +2377,9 @@ private let settingsCoreFr: [String: String] = [
             + "et ne peuvent pas encore être ajoutés à un abonnement facturé "
             + "dans une autre devise. Écrivez au soutien et nous arrangerons "
             + "cela.",
+    "settingsMore.extraNumberStarterCap":
+        "Le forfait Starter s'arrête à {max} numéros (1 inclus + 1 supplémentaire). Passez à "
+        + "Pro pour en avoir plus.",
     "settingsMore.extraNumberUsTexting":
         "Un numéro supplémentaire exige d'abord que les textos américains "
             + "soient activés pour votre espace de travail.",

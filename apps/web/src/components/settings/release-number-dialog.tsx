@@ -16,19 +16,7 @@ import { HandoverConfirmDialog } from "@/components/ownership/handover-confirm-d
 import type { PhoneNumberSummary } from "@/lib/api/types";
 import { formatPhone } from "@/lib/format/phone";
 
-/**
- * Typed-confirmation release (G8): the owner types the number to confirm.
- *
- * # Why this is its own module (#523)
- *
- * It used to live inside `number-card.tsx`, which was fine while the number card
- * was the only surface that could release anything. It is not any more: a
- * transferred-in number is de-duplicated out of the card list on purpose (see
- * `port-ui-state.ts`), so `PortCard` is the only card that line has — and the
- * only place its release can be offered. Two hand-kept copies of an irreversible
- * confirmation is the shape `NumberHoldNote` was already extracted to avoid, and
- * the copy that drifts is always the one on the surface nobody tests.
- */
+/** Typed-confirmation release (G8): the owner types the number to confirm. */
 export function ReleaseNumberDialog({
   number,
   hold,
@@ -55,6 +43,23 @@ export function ReleaseNumberDialog({
   const gate = useActionConfirmation();
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // A landline stays with its own carrier: releasing it only takes texting off.
+  const words =
+    number.source === "hosted"
+      ? ({
+          title: "settingsMore.hostedRemoveTitle",
+          body: t("settingsMore.hostedRemoveBody"),
+          keep: "settingsMore.hostedKeepTexting",
+          confirm: "settingsMore.hostedRemoveTexting",
+          done: "settingsMore.hostedTextingRemoved",
+        } as const)
+      : ({
+          title: "settingsMore.releaseTitle",
+          body: releaseNumberBody(hold, t),
+          keep: "settingsMore.releaseKeep",
+          confirm: "settingsMore.releaseConfirm",
+          done: "settingsMore.releaseDone",
+        } as const);
 
   /** One attempt. The number is closed over, so a retry releases the same one. */
   function attempt(code?: string) {
@@ -65,7 +70,7 @@ export function ReleaseNumberDialog({
         onSuccess: () => {
           gate.handleDismiss();
           close(false);
-          toast.success(t("settingsMore.releaseDone", { number: display }));
+          toast.success(t(words.done, { number: display }));
         },
         onError: (cause) => {
           if (gate.demanded(cause, "release_number", (digits) => attempt(digits))) {
@@ -102,10 +107,10 @@ export function ReleaseNumberDialog({
     <ConfirmDialog
       open={open}
       onOpenChange={close}
-      title={t("settingsMore.releaseTitle", { number: display })}
-      description={releaseNumberBody(hold, t)}
-      cancelLabel={t("settingsMore.releaseKeep")}
-      confirmLabel={t("settingsMore.releaseConfirm")}
+      title={t(words.title, { number: display })}
+      description={words.body}
+      cancelLabel={t(words.keep)}
+      confirmLabel={t(words.confirm)}
       pendingLabel={t("settingsMore.releasing")}
       pending={release.isPending}
       confirmDisabled={!matches}

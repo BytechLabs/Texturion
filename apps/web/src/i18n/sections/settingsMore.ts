@@ -93,12 +93,10 @@ export const settingsMoreEn = {
   numberAccessSaved: "Saved who can use this number.",
 
   /* One number's card on Settings → Numbers */
-  numberStatusActive: "Active",
   numberStatusSettingUp: "Setting up",
   numberStatusActionNeeded: "Action needed",
   numberStatusSetupFailed: "Couldn't set up",
-  numberStatusSuspended: "Suspended",
-  numberStatusReleased: "Released",
+  numberStatusOnHold: "On hold",
   numberAreaCode: "Area code {code}",
   numberCopyAria: "Copy number",
   numberCopied: "Number copied.",
@@ -114,12 +112,11 @@ export const settingsMoreEn = {
     "to finish setup.",
   numberSetupFailed:
     "We couldn't finish setting up your number. Choose a number to try again.",
-  numberReleasedOn: "Released {date}.",
   numberChooseAction: "Choose a number",
-  numberWhoCanUseAction: "Who can use this number…",
-  numberHowItAnswersAction: "How this number answers…",
-  numberWhenOpenAction: "When this number is open…",
-  numberReleaseAction: "Release this number…",
+  numberWhoCanUseAction: "Who can use this number",
+  numberHowItAnswersAction: "How this number answers",
+  numberWhenOpenAction: "When this number is open",
+  numberReleaseAction: "Release",
 
   /* A carrier is filtering this number (#235) */
   numberHealthTitle: "Messages from this number aren't arriving reliably",
@@ -366,7 +363,7 @@ export const settingsMoreEn = {
   portStepDone: ", done",
   portStepInProgress: ", in progress",
   portStepUpcoming: ", upcoming",
-  portCancelAction: "Cancel this transfer…",
+  portCancelAction: "Cancel this transfer",
   portCancelTitle: "Cancel the transfer of {number}?",
   portCancelDescription:
     "Your number stays with your current carrier and nothing changes. You can " +
@@ -376,14 +373,8 @@ export const settingsMoreEn = {
   portCancelling: "Cancelling…",
   portCancelled: "Transfer cancelled.",
   portCancelFailed: "Couldn't cancel the transfer. Try again.",
-  portCancelledPill: "Transfer cancelled",
-  portCancelledBody:
-    "This number stayed with your previous carrier. You can start a new " +
-    "transfer any time.",
   portSubmitted: "Transfer sent to your carrier. We'll keep you posted.",
   portSubmitFailed: "Couldn't send the transfer. Try again in a moment.",
-  portOnHold: "On hold",
-  portLive: "Live on Loonext",
   portTransferring: "Transferring to Loonext",
   portSending: "Sending…",
   portSubmitAction: "Submit transfer",
@@ -436,12 +427,7 @@ export const settingsMoreEn = {
     "resubmitting.",
 
   /* The transfers section on Settings → Numbers */
-  portSectionTitle: "Number transfers",
-  portSectionDescription: "Bringing your existing number over to Loonext.",
   portBringNumberTitle: "Bring your existing number",
-  portBringNumberDescription:
-    "Transfer the number your customers already know to Loonext. It's free, " +
-    "and it keeps working until the switch completes.",
 
   /* The tracker, the state banners and the document hints that `porting/copy.ts`
      holds as data (PORTING.md §8/§9).
@@ -452,16 +438,9 @@ export const settingsMoreEn = {
      part: no "instant", no invented percentage, and a window a carrier can
      actually meet. */
   portStepSubmittedLabel: "Transfer requested",
-  portStepSubmittedMeaning:
-    "We've sent the transfer request to your current carrier.",
   portStepDateConfirmedLabel: "Switch-over date confirmed",
-  portStepDateConfirmedMeaning:
-    "Your carrier confirmed the date your number moves to Loonext.",
   portStepNumberSwitchedLabel: "Number switched",
-  portStepNumberSwitchedMeaning:
-    "Your number moved to Loonext. Turning on texting now.",
   portStepTextingLiveLabel: "Texting live",
-  portStepTextingLiveMeaning: "Text your customers straight from Loonext.",
 
   /* The portability check, before any money changes hands. */
   portabilityOk:
@@ -482,8 +461,6 @@ export const settingsMoreEn = {
     "Locked in. Your number switches to Loonext on {date}. Nothing works differently until then. We'll email you when it switches.",
   portStateNumberSwitched:
     "Your number moved to Loonext. We're turning on texting now, usually about 10 minutes, occasionally a business day or two. We'll email you the moment it's ready.",
-  portStateTextingLive:
-    "Your number is live on Loonext. Text your customers straight from here.",
   /** The carrier flagged something and did not say what. */
   portStateVoiceExceptionReasonUnknown:
     "they didn't say exactly what, so check your details below",
@@ -517,8 +494,21 @@ export const settingsMoreEn = {
   prepaidYearPaid: "We got your payment. Your plan updates in a moment.",
   prepaidYearPayAction: "Pay {price}",
 
-  /* Adding a second number */
+  /* The ways to get another number */
   provisionAddNumber: "Add a number",
+  addNumberNew: "Get a new number",
+  addNumberNewIncluded: "Included in your plan.",
+  addNumberNewPrice: "{price} a month.",
+  addNumberPaidNote:
+    "{price} a month, charged from today. All your numbers share your plan's " +
+    "messages.",
+  addNumberBringNote: "Free. It keeps working until the switch.",
+  addNumberLandline: "Add texting to a landline",
+  addNumberLandlineNote: "Calls stay with your current carrier.",
+  addNumberNeedsRoom:
+    "To bring a number or add texting to a landline, you need a free number " +
+    "in your plan. They're all in use.",
+  addNumberAllInUse: "Your plan's numbers are all in use. {reason}",
   provisionDescription:
     "Choose the number your customers will see. It's ready in about a minute.",
   provisionSettingUp: "Setting up…",
@@ -858,8 +848,8 @@ export const settingsMoreEn = {
   regStepReview: "Carrier review",
   regStepReviewDetail: "Usually 3 to 7 business days, we handle it",
   regStepLive: "US texting on",
-  regStepApprovedOn: "Approved {date}",
   regLive: "US texting is live.",
+  regApprovedOn: "Approved {date}. You can text US customers.",
   regInReview:
     "US texting activates in ~3 to 7 business days (carrier approval). " +
     "Calling, receiving texts, and texting Canadian numbers already work.",
@@ -898,7 +888,6 @@ export const settingsMoreEn = {
     "US registration started. We'll email you when it's approved.",
 
   /* Bringing a number in (PORTING.md §6) */
-  startPortTrigger: "Bring a number",
   startPortNumberLabel: "Number to transfer",
   startPortCheck: "Check",
   startPortNumberInvalid: "Enter your 10-digit US or Canadian number.",
@@ -923,25 +912,21 @@ export const settingsMoreEn = {
     "can release it later.",
   startPortAction: "Start transfer",
 
-  /* Text-enabling a landline you already have */
-  textEnableTrigger: "Text-enable a landline",
-  textEnableDialogTitle: "Text-enable your existing landline",
+  /* Adding texting to a landline you already have */
   textEnableDialogBody:
-    "Your number and your carrier stay exactly as they are; calls don't " +
-    "change. Loonext adds texting to the number; the carrier review usually " +
-    "takes a few business days, and texting goes live once it completes.",
-  textEnableNumberLabel: "Number to text-enable",
+    "Calls stay with your current carrier. It reviews the request, usually " +
+    "within a few business days, and then texting starts.",
+  textEnableNumberLabel: "Landline number",
   textEnableNumberHint:
-    "A US or Canada local landline or VoIP number. You'll upload a signed " +
-    "authorization and a recent bill for the carrier next.",
+    "Next, you'll upload a signed authorization and a recent bill.",
   textEnableNumberInvalid:
     "Enter your US or Canada business number, like +16135551234.",
-  textEnableStartAction: "Start text-enablement",
+  textEnableStartAction: "Add texting",
   textEnableStarted:
-    "Text-enablement started. Upload your signed authorization and a recent " +
-    "bill next.",
+    "We're adding texting. Upload your signed authorization and a recent bill " +
+    "next.",
   textEnableStartFailed:
-    "Couldn't start text-enabling this number. Try again in a moment.",
+    "Couldn't add texting to this number. Try again in a moment.",
 
   /* What the workspace is storing (#121/D34) */
   storageReceived: "Attachments received",
@@ -1003,13 +988,6 @@ export const settingsMoreEn = {
     "untagged rather than ask. Check the list below now and then.",
 
   /* One hosted-SMS order, and the section that lists them */
-  hostedSectionTitle: "Text-enabled numbers",
-  hostedSectionDescription:
-    "Adding texting to numbers that keep their current carrier.",
-  hostedStartDescription:
-    "Keep the number and the carrier you have; Loonext adds texting to it. " +
-    "Calls don't change; the carrier review takes a few business days, and " +
-    "texting goes live once it completes.",
   hostedStatePending:
     "Waiting on carrier review, typically a few business days. Calls keep " +
     "working with your current carrier the whole time.",
@@ -1019,12 +997,6 @@ export const settingsMoreEn = {
   hostedStateInProgress:
     "Your documents are with the carrier for review. Nothing to do; texting " +
     "turns on here the moment it completes.",
-  hostedStateCompleted:
-    "Texting is live on this number. Calls are unchanged; they stay with your " +
-    "current carrier.",
-  hostedStateCancelled:
-    "Text-enablement cancelled. Your number is untouched with your current " +
-    "carrier.",
   hostedStateFailedFallback:
     "The carrier couldn't complete this. Check your documents and resubmit.",
   hostedLoaHint:
@@ -1055,23 +1027,21 @@ export const settingsMoreEn = {
   hostedRemoveBody:
     "This releases the number from Loonext: texting stops and its plan slot " +
     "frees up. Calls aren't affected; the number itself stays with your " +
-    "current carrier. Text-enabling it again later means a fresh carrier " +
-    "review. Type the number to confirm.",
+    "current carrier. Adding texting again later means a fresh carrier " +
+    "review.",
   hostedKeepTexting: "Keep texting",
   hostedRemoveTexting: "Remove texting",
   hostedTextingRemoved: "Texting removed from {number}.",
-  hostedCancelAction: "Cancel text-enablement…",
+  hostedCancelAction: "Stop adding texting",
   hostedCancelTitle: "Stop adding texting to {number}?",
   hostedCancelBody:
     "Your number is untouched; calls and service stay with your current " +
     "carrier. You can start again any time.",
   hostedKeepGoing: "Keep going",
-  hostedCancelConfirm: "Cancel text-enablement",
-  hostedCancelled: "Text-enablement cancelled.",
+  hostedCancelConfirm: "Stop adding texting",
+  hostedCancelled: "We stopped adding texting.",
   hostedCancelFailed: "Couldn't cancel this. Try again.",
-  hostedCancelledPill: "Text-enablement cancelled",
   hostedStartedOn: "Started {date}.",
-  hostedLive: "Texting live, calls unchanged",
   hostedAdding: "Adding texting",
   hostedOwnerUploads: "An owner or admin uploads the authorization and bill.",
   hostedResubmit: "Resubmit",
@@ -1251,12 +1221,10 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Choisissez au moins une personne, ou sélectionnez Tout le monde.",
   numberAccessSaved: "Accès au numéro enregistré.",
 
-  numberStatusActive: "Actif",
   numberStatusSettingUp: "Configuration en cours",
   numberStatusActionNeeded: "Action requise",
   numberStatusSetupFailed: "Configuration impossible",
-  numberStatusSuspended: "Suspendu",
-  numberStatusReleased: "Libéré",
+  numberStatusOnHold: "En attente",
   numberAreaCode: "Indicatif régional {code}",
   numberCopyAria: "Copier le numéro",
   numberCopied: "Numéro copié.",
@@ -1273,12 +1241,11 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   numberSetupFailed:
     "Nous n'avons pas pu terminer la configuration de votre numéro. " +
     "Choisissez un numéro pour réessayer.",
-  numberReleasedOn: "Libéré le {date}.",
   numberChooseAction: "Choisir un numéro",
-  numberWhoCanUseAction: "Qui peut utiliser ce numéro…",
-  numberHowItAnswersAction: "Comment cette ligne répond…",
-  numberWhenOpenAction: "Quand cette ligne est ouverte…",
-  numberReleaseAction: "Libérer ce numéro…",
+  numberWhoCanUseAction: "Qui peut utiliser ce numéro",
+  numberHowItAnswersAction: "Comment cette ligne répond",
+  numberWhenOpenAction: "Quand cette ligne est ouverte",
+  numberReleaseAction: "Libérer",
 
   numberHealthTitle:
     "Les messages envoyés de ce numéro n'arrivent pas de façon fiable",
@@ -1540,7 +1507,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   portStepDone: ", terminé",
   portStepInProgress: ", en cours",
   portStepUpcoming: ", à venir",
-  portCancelAction: "Annuler ce transfert…",
+  portCancelAction: "Annuler ce transfert",
   portCancelTitle: "Annuler le transfert du {number} ?",
   portCancelDescription:
     "Votre numéro reste chez votre fournisseur actuel et rien ne change. Vous " +
@@ -1550,16 +1517,10 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   portCancelling: "Annulation…",
   portCancelled: "Transfert annulé.",
   portCancelFailed: "Impossible d'annuler le transfert. Réessayez.",
-  portCancelledPill: "Transfert annulé",
-  portCancelledBody:
-    "Ce numéro est resté chez votre fournisseur précédent. Vous pouvez lancer " +
-    "un nouveau transfert à tout moment.",
   portSubmitted:
     "Transfert envoyé à votre fournisseur. Nous vous tiendrons au courant.",
   portSubmitFailed:
     "Impossible d'envoyer le transfert. Réessayez dans un moment.",
-  portOnHold: "En attente",
-  portLive: "En service sur Loonext",
   portTransferring: "Transfert vers Loonext en cours",
   portSending: "Envoi…",
   portSubmitAction: "Envoyer le transfert",
@@ -1615,27 +1576,12 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Téléversez votre autorisation signée et une facture récente ci-dessus " +
     "avant de renvoyer la demande.",
 
-  portSectionTitle: "Transferts de numéro",
-  portSectionDescription:
-    "Le transfert de votre numéro actuel vers Loonext.",
-  portBringNumberTitle: "Amenez votre numéro actuel",
-  portBringNumberDescription:
-    "Transférez vers Loonext le numéro que vos clients connaissent déjà. " +
-    "C'est gratuit, et il continue de fonctionner jusqu'à la fin du " +
-    "basculement.",
+  portBringNumberTitle: "Amener votre numéro actuel",
 
   portStepSubmittedLabel: "Transfert demandé",
-  portStepSubmittedMeaning:
-    "Nous avons envoyé la demande de transfert à votre fournisseur actuel.",
   portStepDateConfirmedLabel: "Date de basculement confirmée",
-  portStepDateConfirmedMeaning:
-    "Votre fournisseur a confirmé la date à laquelle votre numéro passe à Loonext.",
   portStepNumberSwitchedLabel: "Numéro basculé",
-  portStepNumberSwitchedMeaning:
-    "Votre numéro est passé à Loonext. Activation des textos en cours.",
   portStepTextingLiveLabel: "Textos en service",
-  portStepTextingLiveMeaning:
-    "Écrivez à vos clients directement depuis Loonext.",
 
   portabilityOk:
     "Bonne nouvelle : le {number} peut être transféré vers Loonext. Il continuera de fonctionner chez votre fournisseur actuel jusqu'à la date de basculement.",
@@ -1653,8 +1599,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "C'est confirmé. Votre numéro passe à Loonext le {date}. Rien ne change d'ici là. Nous vous écrirons au moment du basculement.",
   portStateNumberSwitched:
     "Votre numéro est passé à Loonext. Nous activons les textos, généralement en une dizaine de minutes, parfois en un ou deux jours ouvrables. Nous vous écrirons dès que ce sera prêt.",
-  portStateTextingLive:
-    "Votre numéro est en service sur Loonext. Écrivez à vos clients directement d'ici.",
   portStateVoiceExceptionReasonUnknown:
     "il n'a pas précisé quoi, alors vérifiez vos renseignements ci-dessous",
   portStateVoiceException:
@@ -1688,6 +1632,20 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   prepaidYearPayAction: "Payer {price}",
 
   provisionAddNumber: "Ajouter un numéro",
+  addNumberNew: "Obtenir un nouveau numéro",
+  addNumberNewIncluded: "Inclus dans votre forfait.",
+  addNumberNewPrice: "{price} par mois.",
+  addNumberPaidNote:
+    "{price} par mois, facturé dès aujourd'hui. Tous vos numéros partagent " +
+    "les messages de votre forfait.",
+  addNumberBringNote: "Gratuit. Il continue de fonctionner jusqu'au transfert.",
+  addNumberLandline: "Ajouter les textos à une ligne fixe",
+  addNumberLandlineNote: "Les appels restent chez votre fournisseur actuel.",
+  addNumberNeedsRoom:
+    "Pour amener un numéro ou ajouter les textos à une ligne fixe, il vous " +
+    "faut un numéro libre dans votre forfait. Ils sont tous utilisés.",
+  addNumberAllInUse:
+    "Les numéros de votre forfait sont tous utilisés. {reason}",
   provisionDescription:
     "Choisissez le numéro que vos clients verront. Il est prêt en une minute " +
     "environ.",
@@ -2042,8 +2000,9 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   regStepReviewDetail:
     "Habituellement de 3 à 7 jours ouvrables, nous nous en occupons",
   regStepLive: "Textos américains activés",
-  regStepApprovedOn: "Approuvés le {date}",
   regLive: "Les textos américains sont en service.",
+  regApprovedOn:
+    "Approuvée le {date}. Vous pouvez texter vos clients américains.",
   regInReview:
     "Les textos américains s'activent dans environ 3 à 7 jours ouvrables " +
     "(approbation des fournisseurs). Les appels, la réception de textos et " +
@@ -2091,7 +2050,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Inscription américaine lancée. Nous vous écrirons quand elle sera " +
     "approuvée.",
 
-  startPortTrigger: "Amener un numéro",
   startPortNumberLabel: "Numéro à transférer",
   startPortCheck: "Vérifier",
   startPortNumberInvalid:
@@ -2121,27 +2079,21 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "transféré. Vous pourrez le libérer plus tard.",
   startPortAction: "Lancer le transfert",
 
-  textEnableTrigger: "Ajouter les textos à une ligne fixe",
-  textEnableDialogTitle: "Ajouter les textos à votre ligne fixe actuelle",
   textEnableDialogBody:
-    "Votre numéro et votre fournisseur restent exactement les mêmes ; les " +
-    "appels ne changent pas. Loonext ajoute les textos au numéro ; l'examen " +
-    "par le fournisseur prend habituellement quelques jours ouvrables, et les " +
-    "textos entrent en service une fois qu'il est terminé.",
-  textEnableNumberLabel: "Numéro à activer pour les textos",
+    "Les appels restent chez votre fournisseur actuel. Il examine la demande, " +
+    "habituellement en quelques jours ouvrables, puis les textos commencent.",
+  textEnableNumberLabel: "Numéro de la ligne fixe",
   textEnableNumberHint:
-    "Un numéro local, fixe ou VoIP, aux États-Unis ou au Canada. Vous " +
-    "téléverserez ensuite une autorisation signée et une facture récente pour " +
-    "le fournisseur.",
+    "Vous téléverserez ensuite une autorisation signée et une facture récente.",
   textEnableNumberInvalid:
     "Entrez votre numéro d'entreprise américain ou canadien, par exemple " +
     "+16135551234.",
-  textEnableStartAction: "Lancer l'activation des textos",
+  textEnableStartAction: "Ajouter les textos",
   textEnableStarted:
-    "Activation des textos lancée. Téléversez ensuite votre autorisation " +
-    "signée et une facture récente.",
+    "Nous ajoutons les textos. Téléversez ensuite votre autorisation signée " +
+    "et une facture récente.",
   textEnableStartFailed:
-    "Impossible d'activer les textos pour ce numéro. Réessayez dans un moment.",
+    "Impossible d'ajouter les textos à ce numéro. Réessayez dans un moment.",
 
   storageReceived: "Pièces jointes reçues",
   storageSent: "Pièces jointes envoyées",
@@ -2204,14 +2156,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "la conversation sans étiquette plutôt que de demander. Vérifiez la liste " +
     "ci-dessous de temps en temps.",
 
-  hostedSectionTitle: "Numéros activés pour les textos",
-  hostedSectionDescription:
-    "Ajouter les textos à des numéros qui gardent leur fournisseur actuel.",
-  hostedStartDescription:
-    "Gardez le numéro et le fournisseur que vous avez ; Loonext y ajoute les " +
-    "textos. Les appels ne changent pas ; l'examen par le fournisseur prend " +
-    "quelques jours ouvrables, et les textos entrent en service une fois " +
-    "qu'il est terminé.",
   hostedStatePending:
     "En attente de l'examen du fournisseur, habituellement quelques jours " +
     "ouvrables. Les appels continuent de fonctionner avec votre fournisseur " +
@@ -2222,12 +2166,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   hostedStateInProgress:
     "Vos documents sont chez le fournisseur pour examen. Rien à faire ; les " +
     "textos s'activent ici dès que c'est terminé.",
-  hostedStateCompleted:
-    "Les textos sont en service sur ce numéro. Les appels sont inchangés ; " +
-    "ils restent chez votre fournisseur actuel.",
-  hostedStateCancelled:
-    "Activation des textos annulée. Votre numéro reste intact chez votre " +
-    "fournisseur actuel.",
   hostedStateFailedFallback:
     "Le fournisseur n'a pas pu compléter la demande. Vérifiez vos documents " +
     "et renvoyez-la.",
@@ -2264,23 +2202,20 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Cela libère le numéro de Loonext : les textos s'arrêtent et sa place " +
     "dans le forfait se libère. Les appels ne sont pas touchés ; le numéro " +
     "lui-même reste chez votre fournisseur actuel. Y réactiver les textos " +
-    "plus tard exige un nouvel examen du fournisseur. Tapez le numéro pour " +
-    "confirmer.",
+    "plus tard exige un nouvel examen du fournisseur.",
   hostedKeepTexting: "Garder les textos",
   hostedRemoveTexting: "Retirer les textos",
   hostedTextingRemoved: "Textos retirés du {number}.",
-  hostedCancelAction: "Annuler l'activation des textos…",
+  hostedCancelAction: "Arrêter l'ajout des textos",
   hostedCancelTitle: "Arrêter l'ajout des textos au {number} ?",
   hostedCancelBody:
     "Votre numéro reste intact ; les appels et le service restent chez votre " +
     "fournisseur actuel. Vous pouvez recommencer à tout moment.",
   hostedKeepGoing: "Continuer",
-  hostedCancelConfirm: "Annuler l'activation des textos",
-  hostedCancelled: "Activation des textos annulée.",
+  hostedCancelConfirm: "Arrêter l'ajout des textos",
+  hostedCancelled: "L'ajout des textos est arrêté.",
   hostedCancelFailed: "Impossible d'annuler. Réessayez.",
-  hostedCancelledPill: "Activation des textos annulée",
   hostedStartedOn: "Commencé le {date}.",
-  hostedLive: "Textos en service, appels inchangés",
   hostedAdding: "Ajout des textos en cours",
   hostedOwnerUploads:
     "Un propriétaire ou un administrateur téléverse l'autorisation et la " +

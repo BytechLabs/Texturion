@@ -1,11 +1,13 @@
 package com.loonext.android.features.settings
 
-import androidx.compose.foundation.background
 import com.loonext.android.core.model.allows
 import com.loonext.android.ui.common.CopyablePhoneNumber
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ConfirmDialog
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,8 +19,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -34,6 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -41,7 +51,6 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
-import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.RejectionDomain
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.assertAboveIme
@@ -62,6 +71,10 @@ fun normalizeNanpInput(input: String): String? {
         else -> null
     }
 }
+
+/** CANADIAN_LOA_TEMPLATE_URL in apps/web/src/components/porting/copy.ts. */
+private const val CANADIAN_LOA_TEMPLATE_URL =
+    "https://support.telnyx.com/en/articles/6205951-porting-a-canadian-number"
 
 // ---------------------------------------------------------------------------
 // Port form (create phase 2 + fix-and-resubmit share it)
@@ -217,94 +230,13 @@ internal fun PortFormFields(
 }
 
 // ---------------------------------------------------------------------------
-// Ports block: start affordance + one tracker card per port
+// One card per transfer still under way
 // ---------------------------------------------------------------------------
 
 @Composable
-fun PortsBlock(
-    scope: SettingsScope,
-    company: CompanyView,
-    ports: List<PortRequest>,
-    /**
-     * #523: the same numbers the cards above are drawn from, so a tracker can
-     * tell whether the line its transfer delivered still works. Passed in rather
-     * than fetched here because the two surfaces describing one line must read
-     * one list — see [portLineIsHeld].
-     */
-    numbers: List<PhoneNumberSummary>,
-    onChanged: () -> Unit,
-) {
-    val canManage = SettingsRoleGate.canManageNumbers(scope.role)
-    var starting by remember { mutableStateOf(false) }
-
-    ports.filter { it.status != PortStatus.CANCELLED }.forEach { port ->
-        PortCard(
-            scope = scope,
-            port = port,
-            heldLine = portLineIsHeld(port.phone_e164, numbers),
-            onChanged = onChanged,
-        )
-    }
-
-    if (canManage && company.subscriptionActive) {
-        SettingsCard(
-            title = t("settingsMore.bringNumber"),
-            description = t("settingsMore.bringNumberDesc"),
-        ) {
-            SecondaryButton(onClick = { starting = true }) {
-                Text(t("settingsMore.startTransfer"))
-            }
-        }
-    }
-
-    if (starting) {
-        StartPortDialog(
-            scope = scope,
-            company = company,
-            onDismiss = { starting = false },
-            onCreated = {
-                starting = false
-                onChanged()
-            },
-        )
-    }
-}
-
-/**
- * #523 — the tracker's status pill, which is about the TRANSFER until the line
- * it delivered stops working, and about the line from then on.
- *
- * THE HELD BRANCH IS FIRST, and that ordering is the whole fix. A completed
- * transfer used to draw "Ported" in the positive tone whatever had since become
- * of the number, so a held ported line carried a green all-clear on one card and
- * "you can't send or answer from it" on the card above. One line, two verdicts,
- * and the pleasant one wins every reading.
- *
- * WARN RATHER THAN BAD, matching the number card's own "Suspended" pill. Nothing
- * has been lost — the number is still ours and still receiving — and a red pill
- * on a card whose note says "it hasn't been given up" would contradict its own
- * paragraph, which is the class of defect this function exists to end.
- *
- * Extracted from the composable so it can be proven: a unit test cannot render a
- * card, and the property that matters here is a decision, not a pixel.
- */
-internal fun portPill(status: String, heldLine: Boolean, locale: String = "en"): Pair<String, PillTone> = when {
-    heldLine -> "On hold" to PillTone.Warn
-    status == PortStatus.CANCEL_PENDING -> "Cancelling" to PillTone.Neutral
-    status == PortStatus.EXCEPTION -> "Needs attention" to PillTone.Warn
-    status == PortStatus.PORTED -> AppStrings.translate(locale, "settingsMore.portStepPorted") to PillTone.Positive
-    else -> {
-        val step = PORT_STEPS.getOrNull(portStepIndex(status))
-        (step?.let { AppStrings.translate(locale, it) } ?: status) to PillTone.Warn
-    }
-}
-
-@Composable
-private fun PortCard(
+internal fun PortCard(
     scope: SettingsScope,
     port: PortRequest,
-    /** #523: the number this transfer delivered is suspended — see [portLineIsHeld]. */
-    heldLine: Boolean,
     onChanged: () -> Unit,
 ) {
     val canManage = SettingsRoleGate.canManageNumbers(scope.role)
@@ -319,37 +251,12 @@ private fun PortCard(
     val locale = LocalAppLocale.current
 
     SettingsCard(
-        title = t("settingsMore.transferTitle", "number" to formatPhone(port.phone_e164)),
+        title = formatPhone(port.phone_e164),
+        description = t("settingsMore.portTransferring"),
         phoneNumber = port.phone_e164,
     ) {
-        val (pillLabel, pillTone) = portPill(port.status, heldLine, locale)
-        StatusPill(pillLabel, pillTone)
-        Spacer(Modifier.height(8.dp))
-        // THE STEPPER STAYS FILLED UNDER A HOLD, deliberately. The transfer did
-        // complete, and emptying it to make the card look consistent would delete
-        // the true half of the story in order to fix the false one. What was
-        // wrong was reading a finished transfer as a verdict on the line, so the
-        // pill above and the note below say which is which — in that order,
-        // because somebody who reads only the top of a card has to leave with the
-        // half that changes what they do next.
-        PortStepper(port.status)
-        if (heldLine) {
-            Text(
-                portHoldNote(locale),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
-
-        port.foc_date?.let { foc ->
-            Text(
-                t("settingsMore.focDate", "date" to foc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
+        PortStepper(portSteps(port))
+        portStateLine(port, locale)?.let { ReadOnlyLine(it, Modifier.padding(top = 10.dp)) }
         if (port.status == PortStatus.EXCEPTION) {
             Spacer(Modifier.height(8.dp))
             // #319: the carrier's token, translated into what happened and the
@@ -369,7 +276,7 @@ private fun PortCard(
                 },
             )
         }
-        if (port.bridge_number_e164 != null) {
+        if (port.bridge_number_e164 != null && port.messaging_port_status != "ported") {
             CopyablePhoneNumber(
                 number = port.bridge_number_e164,
                 label = t(
@@ -381,16 +288,7 @@ private fun PortCard(
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
-        if (port.assignment_blocked) {
-            Text(
-                t("settingsMore.registrationHeld"),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
         if (port.status in PRE_CUTOVER_STATUSES) {
-            // Last of the informational block, above the actions: status, then
-            // the facts about this transfer, then what to do about them.
             Spacer(Modifier.height(8.dp))
             PreCutoverChecklist()
         }
@@ -403,12 +301,20 @@ private fun PortCard(
             Spacer(Modifier.height(8.dp))
             PortDocumentsRow(scope, port, onChanged)
         }
+        if (!canManage && port.status == PortStatus.DRAFT) {
+            ReadOnlyLine(t("settingsMore.portOwnerSubmits"), Modifier.padding(top = 6.dp))
+        }
+        if (!canManage && port.status == PortStatus.EXCEPTION) {
+            ReadOnlyLine(t("settingsMore.portAskOwnerToFix"), Modifier.padding(top = 6.dp))
+        }
 
+        val canSubmit = canManage && port.status == PortStatus.DRAFT && port.has_loa && port.has_invoice &&
+            port.allowed_actions.allows("submit")
+        val canResubmit = canManage && port.status == PortStatus.EXCEPTION &&
+            port.allowed_actions.allows("fix_and_resubmit")
         InlineError(actionError)
-        Row(modifier = Modifier.padding(top = 6.dp)) {
-            if (canManage && port.status == PortStatus.DRAFT && port.has_loa && port.has_invoice &&
-                port.allowed_actions.allows("submit")
-            ) {
+        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (canSubmit) {
                 Button(
                     onClick = {
                         busy = true
@@ -440,25 +346,20 @@ private fun PortCard(
                         },
                     )
                 }
-                Spacer(Modifier.width(8.dp))
             }
-            if (canManage && port.status == PortStatus.EXCEPTION && port.allowed_actions.allows("fix_and_resubmit")) {
+            if (canResubmit) {
                 Button(
                     onClick = { fixing = true },
                     enabled = !busy,
                 ) { Text(t("settingsMore.fixResubmit")) }
-                Spacer(Modifier.width(8.dp))
             }
-            if (canCancel &&
-                port.status != PortStatus.PORTED &&
-                port.status != PortStatus.CANCEL_PENDING &&
-                port.allowed_actions.allows("cancel")
-            ) {
-                SecondaryButton(onClick = { cancelling = true }, enabled = !busy, color = MaterialTheme.colorScheme.error) {
-                    Text(
-                        t("settingsMore.cancelTransfer"),
-                    )
-                }
+            if (canCancel && port.status != PortStatus.PORTED && port.allowed_actions.allows("cancel")) {
+                SecondaryButton(
+                    onClick = { cancelling = true },
+                    enabled = !busy,
+                    color = MaterialTheme.colorScheme.error,
+                    compact = !canSubmit && !canResubmit,
+                ) { Text(t("settingsMore.cancelTransfer")) }
             }
         }
     }
@@ -511,42 +412,36 @@ private fun PortCard(
     }
 }
 
-/** The calm 4-step tracker: Draft → Submitted → In progress → Ported. */
 @Composable
-private fun PortStepper(status: String) {
-    val index = portStepIndex(status)
-    val locale = LocalAppLocale.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        PORT_STEPS.forEachIndexed { i, step ->
-            val reached = index >= i
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                androidx.compose.foundation.layout.Box(
-                    Modifier
-                        .size(10.dp)
-                        .background(
-                            if (reached) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            RoundedCornerShape(percent = 50),
-                        ),
+private fun PortStepper(steps: List<PortStep>) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        steps.forEach { step ->
+            val label = t(step.labelKey)
+            val spoken = label + t(step.state.spokenKey)
+            val isAhead = step.state == PortStepState.Todo
+            Row(
+                modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    when (step.state) {
+                        PortStepState.Done -> Icons.Outlined.CheckCircle
+                        PortStepState.Active -> Icons.Outlined.Schedule
+                        PortStepState.Todo -> Icons.Outlined.RadioButtonUnchecked
+                    },
+                    contentDescription = null,
+                    tint = if (isAhead) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(IconSize.Default),
                 )
+                Spacer(Modifier.width(10.dp))
                 Text(
-                    AppStrings.translate(locale, step),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (reached) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            if (i < PORT_STEPS.lastIndex) {
-                androidx.compose.foundation.layout.Box(
-                    Modifier
-                        .weight(1f)
-                        .padding(horizontal = 4.dp)
-                        .height(2.dp)
-                        .background(
-                            if (index > i) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant,
-                        ),
+                    label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (isAhead) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                 )
             }
         }
@@ -562,16 +457,14 @@ private fun PortStepper(status: String) {
  * `in-process` is here even though it is not one of the three statuses #319
  * names, because it is where a submitted transfer actually sits: routes/
  * porting.ts moves draft → in-process on submit, and exception → in-process on
- * resubmit. Leaving it out would hide the checklist for most of the wait. Our
- * own tracker already groups it with the other two at "In progress"
- * (portStepIndex).
+ * resubmit. Leaving it out would hide the checklist for most of the wait.
  */
 /**
  * #248: `internal` rather than private so a test can compare it to the shared
  * module at RUNTIME. The first attempt read this set out of the source with a
  * regex and got nothing — these are constants, not string literals — which is the
  * fragility that makes a source lint the wrong tool when the real values are
- * reachable. Same reason `portPill` above is internal.
+ * reachable.
  */
 internal val PRE_CUTOVER_STATUSES = setOf(
     PortStatus.SUBMITTED,
@@ -598,8 +491,8 @@ private fun preCutoverSteps(): List<Pair<String, String>> = listOf(
 )
 
 /**
- * Quiet guidance, not an alarm. It sits under the status pill and must not
- * out-shout it, so this borrows RejectionNotice's nested-block shape (same
+ * Quiet guidance, not an alarm. It must not out-shout where the transfer is, so
+ * this borrows RejectionNotice's nested-block shape (same
  * radius, same insets) with the neutral container instead of the error one —
  * nothing here has gone wrong, and a red panel on a healthy transfer reads as
  * one that hasn't.
@@ -645,7 +538,9 @@ private fun PortDocumentsRow(scope: SettingsScope, port: PortRequest, onChanged:
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
+    val context = LocalContext.current
     val picker = rememberDocumentPicker(
+        accepts = DocumentRules.Transfer,
         onPicked = { upload ->
             uploading = true
             error = null
@@ -675,15 +570,12 @@ private fun PortDocumentsRow(scope: SettingsScope, port: PortRequest, onChanged:
         onError = { message -> error = message },
     )
 
-    Text(
-        t("settingsMore.portDocsNote"),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Row(modifier = Modifier.padding(top = 6.dp)) {
+    ReadOnlyLine(t("settingsMore.portDocsNote"))
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SecondaryButton(
             onClick = { picker.pick("loa") },
             enabled = !uploading,
+            compact = true,
         ) {
             Text(
                 if (port.has_loa) {
@@ -693,10 +585,10 @@ private fun PortDocumentsRow(scope: SettingsScope, port: PortRequest, onChanged:
                 },
             )
         }
-        Spacer(Modifier.width(8.dp))
         SecondaryButton(
             onClick = { picker.pick("invoice") },
             enabled = !uploading,
+            compact = true,
         ) {
             Text(
                 if (port.has_invoice) {
@@ -705,6 +597,11 @@ private fun PortDocumentsRow(scope: SettingsScope, port: PortRequest, onChanged:
                     t("settingsMore.uploadBill")
                 },
             )
+        }
+        if (port.country == "CA") {
+            SecondaryButton(onClick = { openExternal(context, CANADIAN_LOA_TEMPLATE_URL) }, compact = true) {
+                Text(t("settingsMore.portDocCaTemplate"))
+            }
         }
     }
     if (uploading) {
@@ -723,7 +620,7 @@ private fun PortDocumentsRow(scope: SettingsScope, port: PortRequest, onChanged:
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun StartPortDialog(
+internal fun StartPortDialog(
     scope: SettingsScope,
     company: CompanyView,
     onDismiss: () -> Unit,

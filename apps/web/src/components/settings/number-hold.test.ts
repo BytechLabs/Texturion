@@ -8,13 +8,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { HeldNumbersView } from "@/lib/api/billing";
-import type {
-  CompanyView,
-  PhoneNumberSummary,
-  PortRequest,
-} from "@/lib/api/types";
 
-import { holdForPort, numberHoldState } from "./number-hold";
+import { numberHoldState } from "./number-hold";
 
 function view(over: Partial<HeldNumbersView> = {}): HeldNumbersView {
   return {
@@ -108,75 +103,5 @@ describe(numberHoldState, () => {
         held: view({ reason: "subscription_inactive" }),
       }),
     ).toEqual({ kind: "subscription_inactive" });
-  });
-});
-
-/**
- * #523 — the same question, asked from the port stepper.
- *
- * A transferred-in number is de-duplicated out of the `NumberCard` list, so its
- * stepper is the only card it has. The stepper reads the PORT row, which knows
- * the transfer completed and nothing about whether the line still works — which
- * is how a held ported number came to read "Live on Loonext" over a number that
- * cannot send.
- */
-function portRow(over: Partial<PortRequest> = {}): PortRequest {
-  return {
-    id: "port-1",
-    phone_e164: "+14165550142",
-    status: "ported",
-    messaging_port_status: "ported",
-    ...over,
-  } as unknown as PortRequest;
-}
-
-function numberRow(over: Partial<PhoneNumberSummary> = {}): PhoneNumberSummary {
-  return {
-    id: "n2",
-    status: "suspended",
-    number_e164: "+14165550142",
-    source: "ported",
-    requested_area_code: null,
-    ...over,
-  } as unknown as PhoneNumberSummary;
-}
-
-const live = { subscription_status: "active" } as CompanyView;
-
-describe(holdForPort, () => {
-  it("explains a held transferred line exactly as the number card would", () => {
-    expect(holdForPort(portRow(), [numberRow()], live, view())).toEqual({
-      kind: "over_allowance",
-      allowance: 1,
-    });
-  });
-
-  it("says nothing about a line that is working", () => {
-    expect(
-      holdForPort(portRow(), [numberRow({ status: "active" })], live, view()),
-    ).toBeNull();
-  });
-
-  it("says nothing while the number has not arrived", () => {
-    // Mid-transfer there is no E.164 on the row, so nothing matches and nothing
-    // is claimed. This is what lets the card replace its transfer banner
-    // outright when a hold IS resolved.
-    expect(
-      holdForPort(
-        portRow({ status: "in-process" }),
-        [numberRow({ status: "provisioning", number_e164: null })],
-        live,
-        undefined,
-      ),
-    ).toBeNull();
-  });
-
-  it("declines to name a cause it could not read", () => {
-    // The billing route is behind `billing.manage` and can also simply fail.
-    // The stepper must not fall back to the payment-method guess here any more
-    // than the number card does.
-    expect(holdForPort(portRow(), [numberRow()], live, undefined)).toEqual({
-      kind: "unknown",
-    });
   });
 });

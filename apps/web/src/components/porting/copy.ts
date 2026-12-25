@@ -1,9 +1,4 @@
-import { DEFAULT_LOCALE } from "@loonext/shared";
-
-import { makeTranslate } from '@/i18n/translate';
-import type { Translate } from '@/i18n/translate';
-
-import type { PortStepKey } from "./port-ui-state";
+import type { Translate } from "@/i18n/translate";
 
 /**
  * Customer-facing porting copy (PORTING.md §8/§9 — exact, honest strings).
@@ -12,57 +7,27 @@ import type { PortStepKey } from "./port-ui-state";
  * registration copy: plain, no false urgency, no "instant".
  */
 
-/**
- * #228: English is the DEFAULT here, not the only option.
- *
- * The sentences themselves now live in `i18n/sections/settingsMore.ts`, in both
- * languages. What stays in this module is the DECISION of which one a given
- * transfer state deserves — which is the part `port-ui-state.test.ts` and
- * `port-card.test.tsx` assert, with no provider in the room.
- *
- * So every function here takes the reader's own `t` and falls back to English,
- * and the plain constants resolve through English at import time. A caller that
- * has a reader (any `"use client"` component, through `useT()`) should pass it;
- * a caller that has not been converted yet reads exactly what it read before.
- */
-const EN = makeTranslate(DEFAULT_LOCALE);
-
 export const PORT_CHECKOUT_TIMELINE_KEYS = [
   "settings.portTransferWindow",
   "settingsMore.portTimelineTextingStarts",
 ] as const;
 
-/** The 4-step tracker labels + owner-facing meaning (PORTING.md §8.2 table). */
-export const PORT_STEP_COPY: Record<
-  PortStepKey,
-  { label: string; meaning: string }
-> = {
-  submitted: {
-    label: EN("settingsMore.portStepSubmittedLabel"),
-    meaning: EN("settingsMore.portStepSubmittedMeaning"),
-  },
-  date_confirmed: {
-    label: EN("settingsMore.portStepDateConfirmedLabel"),
-    meaning: EN("settingsMore.portStepDateConfirmedMeaning"),
-  },
-  number_switched: {
-    label: EN("settingsMore.portStepNumberSwitchedLabel"),
-    meaning: EN("settingsMore.portStepNumberSwitchedMeaning"),
-  },
-  texting_live: {
-    label: EN("settingsMore.portStepTextingLiveLabel"),
-    meaning: EN("settingsMore.portStepTextingLiveMeaning"),
-  },
-};
+/** The 4-step tracker's label per step (PORTING.md §8.2 table). */
+export const PORT_STEP_LABELS = {
+  submitted: "settingsMore.portStepSubmittedLabel",
+  date_confirmed: "settingsMore.portStepDateConfirmedLabel",
+  number_switched: "settingsMore.portStepNumberSwitchedLabel",
+  texting_live: "settingsMore.portStepTextingLiveLabel",
+} as const;
 
 /** Portability check result copy (PORTING.md §9, pre-pay). */
-export function portabilityOkCopy(display: string, t: Translate = EN): string {
+export function portabilityOkCopy(display: string, t: Translate): string {
   return t("settingsMore.portabilityOk", { number: display });
 }
 
 export function portabilityFailCopy(
   reason: string | null,
-  t: Translate = EN,
+  t: Translate,
 ): string {
   const why = reason?.trim()
     ? reason.trim()
@@ -70,32 +35,17 @@ export function portabilityFailCopy(
   return t("settingsMore.portabilityFail", { reason: why });
 }
 
-/**
- * Per-state banner copy for the Settings port card (PORTING.md §9).
- *
- * The four states that interpolate something take `t` as a trailing argument;
- * the five that do not are resolved in English at import time, and their
- * translated twins are one `t("settingsMore.portState…")` away at the call site.
- */
-export const PORT_STATE_COPY = {
-  submitted: EN("settingsMore.portStateSubmitted"),
-  focConfirmed: (date: string, t: Translate = EN) =>
-    t("settingsMore.portStateFocConfirmed", { date }),
-  numberSwitched: EN("settingsMore.portStateNumberSwitched"),
-  textingLive: EN("settingsMore.portStateTextingLive"),
-  voiceException: (reason: string | null, t: Translate = EN) =>
-    t("settingsMore.portStateVoiceException", {
-      reason:
-        reason?.trim().replace(/[.!?]+$/, "") ||
-        t("settingsMore.portStateVoiceExceptionReasonUnknown"),
-    }),
-  messagingException: EN("settingsMore.portStateMessagingException"),
-  assignmentBlocked: (number: string, t: Translate = EN) =>
-    t("settingsMore.portStateAssignmentBlocked", { number }),
-  documentsPending: EN("settingsMore.portStateDocumentsPending"),
-  bridgeAvailable: (bridge: string, t: Translate = EN) =>
-    t("settingsMore.portStateBridgeAvailable", { bridge }),
-} as const;
+/** What the carrier objected to, for a transfer it turned back (PORTING.md §9). */
+export function portVoiceExceptionCopy(
+  reason: string | null,
+  t: Translate,
+): string {
+  return t("settingsMore.portStateVoiceException", {
+    reason:
+      reason?.trim().replace(/[.!?]+$/, "") ||
+      t("settingsMore.portStateVoiceExceptionReasonUnknown"),
+  });
+}
 
 /**
  * What the customer should DO while the transfer is in flight (#319). All four
@@ -129,13 +79,6 @@ export const PORT_STATE_COPY = {
 // Re-exported rather than moved-and-rewritten so every call site here is
 // unchanged, and there is still exactly one definition.
 export { PORT_PRE_CUTOVER_CHECKLIST } from "@loonext/shared";
-
-/** Plain one-liners explaining the two required documents (labels, not jargon). */
-export const PORT_DOCUMENT_HINTS = {
-  loa: EN("settingsMore.portHintLoa"),
-  loaCa: EN("settingsMore.portHintLoaCa"),
-  invoice: EN("settingsMore.portHintInvoice"),
-} as const;
 
 /** Telnyx Canadian LOA template (PORTING.md §3.2 — linked for CA ports). */
 export const CANADIAN_LOA_TEMPLATE_URL =

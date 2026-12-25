@@ -284,6 +284,7 @@ fun NumberPickerDialog(
     error: String?,
     onDismiss: () -> Unit,
     onPick: (NumberPick) -> Unit,
+    note: String? = null,
 ) {
     var pick by remember { mutableStateOf<NumberPick?>(null) }
     AlertDialog(
@@ -291,6 +292,7 @@ fun NumberPickerDialog(
         title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).assertAboveIme("dialog")) {
+                note?.let { ReadOnlyLine(it, Modifier.padding(bottom = 12.dp)) }
                 NumberPicker(
                     repo = scope.repo,
                     country = country,

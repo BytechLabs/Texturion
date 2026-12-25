@@ -39,7 +39,7 @@ afterEach(cleanup);
 
 function lineOptions() {
   render(<WebsiteWidgetCard appOrigin="https://app.example.test" />);
-  fireEvent.click(screen.getByRole("button", { name: "Get the snippet" }));
+  fireEvent.click(screen.getByRole("button", { name: "Get the code" }));
   fireEvent.keyDown(document.querySelector("#widget-line")!, { key: "ArrowDown" });
   return screen.getAllByRole("option").map((option) => option.textContent);
 }
