@@ -55,13 +55,13 @@ enum CalendarFeedStrings {
             // The second press. Says what breaks, rather than asking "are you
             // sure" — which is why the confirmation dialog that carries it hides
             // its own title instead of adding a question above it.
-            "calendarFeed.revokeConfirm": "Turn it off — my calendar stops updating",
+            "calendarFeed.revokeConfirm": "Turn it off and stop updating my calendar",
 
             "calendarFeed.shownOnceTitle": "Copy this link now",
             "calendarFeed.shownOnceDetail":
                 "This is the only time you will see it. Paste it into your calendar app to "
                 + "subscribe. Anyone with this link can see your scheduled tasks, so keep it "
-                + "to yourself — if it gets out, get a new link and the old one stops "
+                + "to yourself. If it gets out, get a new link and the old one stops "
                 + "working.",
             "calendarFeed.copy": "Copy link",
             "calendarFeed.copied": "Copied",
@@ -194,12 +194,12 @@ enum CalendarFeedStrings {
             "calendarFeed.revoke": "Désactiver",
             // The same "say what breaks" rule as the English, kept short enough
             // to fit a button: the consequence, not a confirmation question.
-            "calendarFeed.revokeConfirm": "Désactiver — mon calendrier cesse de se mettre à jour",
+            "calendarFeed.revokeConfirm": "Désactiver et cesser de mettre mon calendrier à jour",
 
             "calendarFeed.shownOnceTitle": "Copiez ce lien maintenant",
             "calendarFeed.shownOnceDetail":
                 "C'est la seule fois que vous le verrez. Collez-le dans votre application de "
-                + "calendrier pour vous abonner. Toute personne ayant ce lien peut voir vos tâches planifiées, alors gardez-le pour vous — s'il circule, obtenez un "
+                + "calendrier pour vous abonner. Toute personne ayant ce lien peut voir vos tâches planifiées, alors gardez-le pour vous. S'il circule, obtenez un "
                 + "nouveau lien et l'ancien cessera de fonctionner.",
             "calendarFeed.copy": "Copier le lien",
             "calendarFeed.copied": "Copié",

@@ -1613,7 +1613,7 @@ describe("#277 the answers a paused workspace gets on the cancel card", () => {
     expect(copy).not.toContain("outruns the hold");
     // Every deadline this answer names belongs to CANCELLING. The pause has no
     // clock on it, which is the entire difference being described.
-    expect(copy).toContain("nothing expires while your plan is paused");
+    expect(copy).toContain("Nothing expires while your plan is paused");
     expect(copy).not.toMatch(HOLD_STATED_WITHOUT_ANCHOR);
     // Still no control: Resume is already on the paused card at the top of this
     // screen, and a second one here would be this card growing a funnel.
