@@ -31,14 +31,20 @@ a customer of two years. Judge that screen.
 
 ## Then answer ten questions
 
-Answer "Yes", "No", "Can't tell" or "Doesn't apply". Every answer names the picture and
-the thing you saw. Judge the whole screen, because that is what people meet. A "No" is
-for what this change added or made worse, and for a screen that is too much as a whole,
-whoever made it so. One small old fault on an otherwise quiet screen goes under "Was
-already there" instead.
+Answer "Yes", "No", "Can't tell" or "Doesn't apply". Judge the whole screen, because that
+is what people meet.
+
+**A "No" needs a picture and a harm**: what somebody in a hurry would misread, press by
+mistake, hunt for, or have to scroll past. When you can't name the harm, the answer is
+"Yes". Put what could merely be neater under "Smaller things", which holds nothing up.
+So do older faults on an otherwise quiet screen; a screen that is too much as a whole is a
+"No" whoever made it so.
+
+"Can't tell" is for a question that a missing picture leaves open and that matters.
 
 1. Is there one main action in view, with the rest behind a tap or in a menu? Several
-   buttons side by side or stacked for one thing is a no.
+   buttons of the same weight for one thing is a no. One clear button with one quieter
+   choice beside it is a yes.
 2. Does everything appear only once? The same item, fact or button in two places is a no.
    A person's name on each of their own rows, or the chosen day as a heading, isn't.
 3. Are rows plain, with no button repeated from row to row? This covers rows of people
@@ -50,14 +56,16 @@ already there" instead.
    colour and more than a few grey words? Compare every pair from your list.
 7. Does every state from your list have a visible sign, and the same one on every screen
    and app? A state you can only infer from a menu item is a no.
-8. Is each action where somebody would look for it, and is every step of the flow
-   pictured? A missing first step is a no, even when the rest looks fine.
+8. Is each action where somebody would look for it, and can the flow be followed from its
+   first step? When something must be set up first, that is the first step. When nothing
+   shows how it is started, that is a no, even when the rest looks fine. Other steps that
+   aren't pictured are missing pictures.
 9. If something was added to a busy screen, was something removed or folded? Compare
    the before picture. When there is none, "Can't tell". A quiet screen with room is
    "Doesn't apply".
 10. Does the screen keep the deslop-ui rules? Go through its Text, Less UI, Layout and
-   Behavior sections and name each rule you can see broken. Leave out what a picture can't
-   show, such as filters in an address.
+   Behavior sections and name each rule you can see broken with a harm. The rest are
+   smaller things. Leave out what a picture can't show, such as filters in an address.
 
 Don't be kind and don't look for something to say. A plain, quiet screen gets ten short
 answers of "Yes". Say "No" when you can point at it. Don't comment on colours, fonts or
@@ -71,5 +79,5 @@ wording unless they make one of the ten a no.
 - **The ten answers**, one or two lines each.
 - **What to change**, the most important first, at most five. Say what to remove, fold or
   move. Never suggest adding text.
-- **Was already there**: small older faults, one line each, at most five.
+- **Smaller things**, one line each, at most five. Say which were there before.
 - **Pictures that are missing**, only those a question needed.

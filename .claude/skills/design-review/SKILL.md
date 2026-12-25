@@ -31,7 +31,8 @@ away, put the new thing behind a tap.
   for. After an action that lasts (blocked, away, paid), picture the page and the
   list with it on.
 - **Website, Android and iPhone.** iPhone pictures come from the pull request's run,
-  in the `ios-dashboard-screenshots` artifact. Download and look at them. A link to
+  in the `ios-dashboard-screenshots` artifact, and `manifest.json` in it has each
+  picture's name. Download and look at them. A link to
   them is not a review.
 - Before and after, dark, French, and a small screen, as docs/DESIGN.md asks.
 
@@ -59,7 +60,7 @@ is not a fact.
 
 A "can't tell" means a picture is missing. Take it.
 
-What the reviewer lists under "Was already there" doesn't hold up this change. Fix what
+What the reviewer lists under "Smaller things" doesn't hold up this change. Fix what
 is quick, and write the rest down where the next piece of work is chosen.
 
 If the same screen gets a "no" three times, the layout is wrong. Start it again from
