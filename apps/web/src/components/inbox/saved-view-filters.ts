@@ -126,7 +126,5 @@ export function suggestViewName(
   if (filters.spam) parts.push("Spam");
   if (filters.snoozed) parts.push("Snoozed");
   if (filters.awaiting) parts.push("Unanswered");
-  // A middot rather than a dash: Law 6 bans em and en dashes in rendered copy,
-  // and a hyphen reads as part of a word.
-  return parts.join(" · ");
+  return parts.join(", ");
 }

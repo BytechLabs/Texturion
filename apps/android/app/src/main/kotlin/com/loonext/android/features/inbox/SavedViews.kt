@@ -255,7 +255,5 @@ internal fun suggestViewName(
     if (selection.spamOnly) parts.add(say("inbox.viewNameSpam"))
     if (selection.snoozedOnly) parts.add(say("inbox.viewNameSnoozed"))
     if (selection.awaitingOnly) parts.add(say("inbox.viewNameUnanswered"))
-    // A middot, not a dash: Law 6 bans em and en dashes in rendered copy and a
-    // hyphen reads as part of a word.
-    return parts.joinToString(" · ")
+    return parts.joinToString(", ")
 }
