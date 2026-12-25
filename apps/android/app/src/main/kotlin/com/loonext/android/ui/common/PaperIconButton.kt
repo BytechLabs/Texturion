@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.loonext.android.ui.theme.accentMark
 
 /**
  * #733: a header's secondary action: a 44dp paper circle with one stroke icon
@@ -62,7 +63,7 @@ fun PaperIconButton(
                 Modifier
                     .align(Alignment.TopEnd)
                     .size(9.dp)
-                    .background(MaterialTheme.colorScheme.secondary, CircleShape),
+                    .background(accentMark(), CircleShape),
             )
         }
     }

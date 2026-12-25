@@ -560,8 +560,7 @@ private struct TasksFilterRow: View {
                     options: whoOptions,
                     selected: narrowing.who,
                     label: text("contactsTasks.assignee"),
-                    showsDetail: false,
-                    usesMenu: true
+                    showsDetail: false
                 ) { who in
                     narrowing.who = who
                 }

@@ -181,7 +181,7 @@ final class MediaKindTests: XCTestCase {
         XCTAssertEqual(audioRowCaption(failed: false), "Audio message")
         XCTAssertEqual(
             audioRowCaption(failed: true),
-            "Audio unavailable · tap to retry"
+            "Audio unavailable. Tap to retry."
         )
     }
 

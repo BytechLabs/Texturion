@@ -181,7 +181,7 @@ export function PhoneLineNavigation({ children, rail = false }: { children: Reac
             {rail ? <Phone className="size-5" aria-hidden /> : <ChevronsUpDown className="size-4" aria-hidden />}
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side={rail ? "right" : "top"}>{rail ? `${switchLabel} · ${selected.name}` : switchLabel}</TooltipContent>
+        <TooltipContent side={rail ? "right" : "top"}>{rail ? `${switchLabel}, ${selected.name}` : switchLabel}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent side={rail ? "right" : "bottom"} align="start" className="w-56">
         <LineMenuItems />

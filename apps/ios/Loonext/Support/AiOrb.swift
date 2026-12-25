@@ -64,7 +64,7 @@ struct AiOrb: View {
                     )
                     context.fill(
                         Path(ellipseIn: CGRect(origin: origin, size: CGSize(width: dot, height: dot))),
-                        with: .color(BrandColor.olive.opacity(opacity))
+                        with: .color(BrandColor.accentMark.opacity(opacity))
                     )
                 }
             }

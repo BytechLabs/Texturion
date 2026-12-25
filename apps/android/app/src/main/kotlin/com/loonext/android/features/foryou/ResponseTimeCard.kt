@@ -48,6 +48,7 @@ import com.loonext.android.core.model.ResponseTimeReport
 import com.loonext.android.ui.common.ProportionRing
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.asToggleButton
+import com.loonext.android.ui.theme.accentMark
 
 /**
  * #239 — the response-time panel, Paper & Olive.
@@ -208,7 +209,7 @@ private fun ResponseTimeBody(
                         "answered" to report.answered.toString(),
                         "leads" to report.leads.toString(),
                     ),
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = accentMark(),
                     // #540: the same mark web draws — 40, with the count
                     // inside it. At 22 the arc is an icon, and there is no room
                     // for the figure that says what it is counting.

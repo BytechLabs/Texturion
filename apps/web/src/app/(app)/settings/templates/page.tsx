@@ -59,7 +59,7 @@ function TemplateRow({
       </div>
       <div className="flex shrink-0 gap-1">
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           onClick={onEdit}
           aria-label={t("appShell.templateEditAria", { name: template.name })}
@@ -67,7 +67,7 @@ function TemplateRow({
           {t("appShell.templateEdit")}
         </Button>
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           className="text-muted-foreground hover:text-destructive"
           onClick={onDelete}

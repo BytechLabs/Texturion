@@ -126,7 +126,7 @@ export function CallerIdCard({
               </Button>
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 disabled={update.isPending}
                 onClick={closeEditor}
