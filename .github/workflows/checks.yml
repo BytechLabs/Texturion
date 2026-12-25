@@ -1309,6 +1309,10 @@ jobs:
         # carries Chrome's system libraries, so the browser alone is enough.
         run: timeout 300 pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
 
+      # `next start` sends no script policy, so this loads the Worker itself.
+      - name: Load the web Worker under its script policy
+        run: node scripts/script-policy-audit.mjs
+
       - name: Start the built web app
         run: |
           pnpm --filter @loonext/web exec next start -p 3100 &

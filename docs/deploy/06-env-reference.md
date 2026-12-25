@@ -223,23 +223,22 @@ artifact is never deployed).
 
 ---
 
-## C.1 One staging switch, off in every environment
+## C.1 One emergency switch, unset in every environment
 
-`CSP_STAGING` is read straight from the Worker environment by
-`apps/web/src/middleware.ts` rather than through `apps/web/src/env.ts`, because
-it is neither a build-time public var nor a secret — it is an operator switch
-with exactly one value.
+`SCRIPT_POLICY` is read from the web Worker's environment by
+`apps/web/worker.mjs`. It is neither a build-time public var nor a secret.
 
 | Var | Value | What it does |
 |-----|-------|--------------|
-| `CSP_STAGING` | `report-only` | Sends the nonce-bearing `Content-Security-Policy-Report-Only` header (#577 step 2), whose violations go to PostHog's CSP endpoint under the `NEXT_PUBLIC_POSTHOG_KEY` project, sampled at 10% (D147). Anything else, including absent, sends nothing. |
+| `SCRIPT_POLICY` | `report-only` | The browser stops refusing scripts on the product's pages and only reports them. Anything else, including absent, leaves the policy enforced there. |
 
-**Leave it unset.** The policy blocks nothing, but the app is prerendered — 93
-static HTML files whose inline scripts cannot carry a per-request nonce — so
-every visitor would report a violation we have already measured on the build.
-Open a window deliberately, read PostHog's `$csp_violation` events, close it.
-`apps/web/src/lib/observability/csp.ts` carries the measurement and what
-enforcement would actually cost.
+**Leave it unset.** Use it only when a release leaves a page blank or a button
+dead and the browser console names `script-src`: Cloudflare, `loonext-web`,
+Settings, Variables. It works at once, and the next deploy clears it.
+
+The marketing site only ever reports. Reports go to PostHog as
+`$csp_violation`, sampled at 10%.
+`apps/web/src/lib/observability/script-policy.ts` says why the two differ.
 
 ---
 
