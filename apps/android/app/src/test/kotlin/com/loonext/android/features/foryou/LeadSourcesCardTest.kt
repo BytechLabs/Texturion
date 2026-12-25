@@ -37,7 +37,7 @@ class LeadSourcesCardTest {
             total = 50,
         )
         assertEquals(
-            "Most of the work you can account for came from Truck — 30 of 40.",
+            "Most of the work you can account for came from Truck, 30 of 40.",
             leadingSentence(report, locale),
         )
     }
@@ -102,7 +102,7 @@ class LeadSourcesCardTest {
         // And it can carry the headline, because "most of your work came from
         // your website" is the sentence #232 exists to be able to say.
         assertEquals(
-            "Most of the work you can account for came from your website — 45 of 85.",
+            "Most of the work you can account for came from your website, 45 of 85.",
             leadingSentence(report, locale),
         )
     }

@@ -116,7 +116,7 @@ const GAP_FRAGMENTS: readonly string[] = [
   "a few hours after a task is marked done",
   "Per-person scores are off",
   "coaching signal rather than a ",
-  "turn it on in Settings",
+  "Turn it on in Settings",
 ];
 
 const CLIENTS = ["web", "android", "ios"] as const;

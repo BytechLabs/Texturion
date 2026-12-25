@@ -78,7 +78,7 @@ Good news: US carriers approved ${companyName}'s texting registration. That ` +
       `part is finished, and it does not expire.
 
 ` +
-      `Your plan is paused, so nothing is going out yet — US texts included. ` +
+      `Your plan is paused, so nothing is going out yet, US texts included. ` +
       `Your number, your history and this approval are all being held exactly ` +
       `where you left them.
 
@@ -128,7 +128,7 @@ export function registrationSuspendedCopy(
   env: Env,
 ): EmailCopy {
   return copy(
-    "US texting is paused — the carrier suspended your registration",
+    "US texting is paused. The carrier suspended your registration",
     `Hi,
 
 US texts for ${companyName} have stopped going out. The carrier ` +

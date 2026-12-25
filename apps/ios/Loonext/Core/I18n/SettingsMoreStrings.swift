@@ -1425,7 +1425,7 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
     "settingsMore.saveRecoveryCodes": "Save your recovery codes",
     "settingsMore.saveRecoveryCodesBody":
         "This is the only time you will see these. If you lose your phone, "
-        + "one of these codes is how you get back in — without them, getting "
+        + "one of these codes is how you get back in. Without them, getting "
         + "back into your business number takes us weeks.",
     "settingsMore.savedThem": "I've saved them",
     "settingsMore.setUpTwoFactor": "Set up two-factor",
@@ -1446,8 +1446,8 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
         "A code from an app, on top of your password. It is what stops a "
         + "stolen password becoming somebody texting your customers as you.",
     "settingsMore.twoFactorHow":
-        "You will add Loonext to an authenticator app — Google "
-        + "Authenticator, 1Password, whatever you already use — and enter the "
+        "You will add Loonext to an authenticator app (Google "
+        + "Authenticator, 1Password, whatever you already use) and enter the "
         + "six-digit code it shows. We will give you backup codes for the day "
         + "you lose the phone.",
     "settingsMore.twoFactorOff": "Two-factor authentication is off.",
@@ -1514,7 +1514,7 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
     "settingsMore.saveRecoveryCodes": "Enregistrez vos codes de récupération",
     "settingsMore.saveRecoveryCodesBody":
         "C'est la seule fois où vous les verrez. Si vous perdez votre "
-        + "téléphone, l'un de ces codes est votre moyen de revenir — sans "
+        + "téléphone, l'un de ces codes est votre moyen de revenir. Sans "
         + "eux, récupérer l'accès à votre ligne d'affaires nous prend des "
         + "semaines.",
     "settingsMore.savedThem": "Je les ai enregistrés",
@@ -1538,8 +1538,8 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
         + "C'est ce qui empêche un mot de passe volé de devenir quelqu'un qui "
         + "texte vos clients en votre nom.",
     "settingsMore.twoFactorHow":
-        "Vous ajouterez Loonext à une application d'authentification — "
-        + "Google Authenticator, 1Password, celle que vous utilisez déjà — et "
+        "Vous ajouterez Loonext à une application d'authentification "
+        + "(Google Authenticator, 1Password, celle que vous utilisez déjà) et "
         + "vous entrerez le code à six chiffres qu'elle affiche. Nous vous "
         + "donnerons des codes de secours pour le jour où vous perdrez le "
         + "téléphone.",
@@ -2298,8 +2298,8 @@ private let settingsMoreIosPortFr: [String: String] = [
         + "cette boîte de réception plutôt que dans l'ancienne.",
     "settingsMore.cutoverTextsTrail": "Les textos peuvent suivre les appels avec du retard.",
     "settingsMore.cutoverTextsTrailDetail":
-        "La voix et les textos peuvent se terminer à des moments différents "
-        + ": les textos peuvent prendre une journée de plus. Nous vous dirons "
+        "La voix et les textos peuvent se terminer à des moments différents : "
+        + "les textos peuvent prendre une journée de plus. Nous vous dirons "
         + "quand les deux seront actifs.",
     "settingsMore.submitTransfer": "Soumettre le transfert",
 ]
@@ -2397,7 +2397,7 @@ private let settingsMoreIosNumbersEn: [String: String] = [
     "settingsMore.levelNote": "View & notes only",
     "settingsMore.levelText": "Can text",
     "settingsMore.numberHealthCause":
-        "Carriers sometimes start filtering a number — often one that was "
+        "Carriers sometimes start filtering a number, often one that was "
         + "reused from a previous business. We've been alerted and we're on "
         + "it; you don't need to do anything yet.",
     "settingsMore.numberHealthNoRate": "Fewer of your texts are getting through than usual.",
@@ -2424,7 +2424,7 @@ private let settingsMoreIosNumbersFr: [String: String] = [
     "settingsMore.levelNote": "Consultation et notes seulement",
     "settingsMore.levelText": "Peut texter",
     "settingsMore.numberHealthCause":
-        "Les fournisseurs se mettent parfois à filtrer un numéro — souvent "
+        "Les fournisseurs se mettent parfois à filtrer un numéro, souvent "
         + "un numéro réutilisé d'une entreprise précédente. Nous avons été "
         + "avertis et nous nous en occupons ; vous n'avez rien à faire pour "
         + "le moment.",
