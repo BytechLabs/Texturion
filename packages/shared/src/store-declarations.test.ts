@@ -184,7 +184,7 @@ describe("#502 the deletion promises still have something behind them", () => {
    * silently on a page nobody visits.
    */
   const surfaces: [string, string[]][] = [
-    ["iOS", ["apps", "ios", "Loonext", "Features", "Settings", "DeleteAccountCard.swift"]],
+    ["iOS", ["apps", "ios", "Loonext", "Features", "Settings", "DeleteAccountRow.swift"]],
     [
       "Android",
       [
@@ -199,10 +199,10 @@ describe("#502 the deletion promises still have something behind them", () => {
         "android",
         "features",
         "settings",
-        "DeleteAccountCard.kt",
+        "DeleteAccountRow.kt",
       ],
     ],
-    ["web", ["apps", "web", "src", "components", "settings", "delete-account-card.tsx"]],
+    ["web", ["apps", "web", "src", "components", "settings", "delete-account-row.tsx"]],
     [
       "the filed deletion URL",
       ["apps", "web", "src", "app", "(marketing)", "legal", "delete-my-data", "page.tsx"],
@@ -218,8 +218,8 @@ describe("#502 the deletion promises still have something behind them", () => {
    *
    * Apple 5.1.1(v) is about REACHABILITY: the requirement is that somebody can
    * delete their account from inside the app, and both declarations tell a
-   * reviewer the exact route (Settings, Account, Delete your account). The
-   * check above passes on a `DeleteAccountCard` nobody renders, which is the
+   * reviewer the exact route (Settings, Account, Delete account). The
+   * check above passes on a `DeleteAccountRow` nobody renders, which is the
    * state a refactor leaves behind when it drops one call site: the file is
    * still in the tree, the declaration still promises the route, and the button
    * is gone from the app.
@@ -227,8 +227,8 @@ describe("#502 the deletion promises still have something behind them", () => {
   const mounts: [string, string[], RegExp][] = [
     [
       "iOS",
-      ["apps", "ios", "Loonext", "Features", "Settings", "ProfileSection.swift"],
-      /DeleteAccountCard\s*\(/,
+      ["apps", "ios", "Loonext", "Features", "Settings", "AccountSection.swift"],
+      /DeleteAccountRow\s*\(/,
     ],
     [
       "Android",
@@ -244,21 +244,26 @@ describe("#502 the deletion promises still have something behind them", () => {
         "android",
         "features",
         "settings",
-        "ProfileSection.kt",
+        "AccountSection.kt",
       ],
-      /DeleteAccountCard\s*\(/,
+      /DeleteAccountRow\s*\(/,
     ],
     [
       "web",
+      ["apps", "web", "src", "components", "settings", "leaving-card.tsx"],
+      /<DeleteAccountRow\s*\/?>/,
+    ],
+    [
+      "web's Account page",
       ["apps", "web", "src", "app", "(app)", "settings", "account", "page.tsx"],
-      /<DeleteAccountCard\s*\/?>/,
+      /<LeavingCard\s*\/?>/,
     ],
   ];
 
   it.each(mounts)("%s actually renders it", (label, parts, mounted) => {
     expect(
       read(...parts),
-      `${label}: ${parts.join("/")} no longer renders DeleteAccountCard, so the ` +
+      `${label}: ${parts.join("/")} no longer renders DeleteAccountRow, so the ` +
         "in-app deletion route both store declarations promise does not exist",
     ).toMatch(mounted);
   });
