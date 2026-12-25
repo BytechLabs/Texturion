@@ -60,6 +60,24 @@ describe("the calendar feed link", () => {
 
     expect(res.status).toBe(404);
   });
+
+  it("says when a calendar last checked, and leaves out the app's own look at a new link", async () => {
+    const created = "2026-12-01T10:00:00.000Z";
+    const lastRead = async (last_read_at: string | null) => {
+      const sb = supabaseStub(env);
+      sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+      sb.on("GET", "/rest/v1/calendar_feed_tokens", () => [{ created_at: created, last_read_at }]);
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, env, await auth.token(), "/v1/calendar/feed", {
+        companyId: COMPANY_ID,
+      });
+      return (await res.json<{ last_read_at: string | null }>()).last_read_at;
+    };
+
+    await expect(lastRead(null)).resolves.toBeNull();
+    await expect(lastRead("2026-12-01T10:00:02.000Z")).resolves.toBeNull();
+    await expect(lastRead("2026-12-01T10:01:00.000Z")).resolves.toBe("2026-12-01T10:01:00.000Z");
+  });
 });
 
 describe("the calendar feed answers the app's own page", () => {
