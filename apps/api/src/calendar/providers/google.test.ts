@@ -499,6 +499,7 @@ describe("Google calendar provider", () => {
     expect(JSON.parse(requireString(scrubInit.body))).toEqual({
       summary: "Loonext event removed",
       description: "",
+      location: "",
     });
   });
 

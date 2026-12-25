@@ -24,7 +24,8 @@ declare
     'push_subscriptions','notification_prefs','usage_alerts','grace_notices',
     'port_requests','call_records','company_modules',
     'calendar_connections','oauth_states','webhook_subscriptions',
-    'task_calendar_links','calendar_outbox','calendar_reminder_replans','calendar_attention_notices'];
+    'task_calendar_links','calendar_outbox','calendar_reminder_replans','calendar_attention_notices',
+    'calendar_visit_events','calendar_visit_syncs'];
   missing text;
   no_rls  text;
 begin

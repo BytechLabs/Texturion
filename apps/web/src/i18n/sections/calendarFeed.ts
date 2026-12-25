@@ -56,7 +56,7 @@ export const calendarFeedEn = {
   failed: "That didn't go through. Try again.",
 
   twoWayDisclosure:
-    "Loonext creates calendar events for scheduled tasks assigned to you and checks those linked events for schedule changes. It never imports unrelated events or invites customers. Connecting revokes your existing read-only calendar feed so each task appears once.",
+    "Change a task's due date in either place, and move booked visits in Planner. Loonext never imports other events or invites customers. Connecting turns off your read-only link, so nothing shows twice.",
 
   googleProvider: "Google Calendar",
   microsoftProvider: "Microsoft 365",
@@ -212,7 +212,7 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   failed: "Ça n'a pas fonctionné. Réessayez.",
 
   twoWayDisclosure:
-    "Loonext crée des événements de calendrier pour les tâches planifiées qui vous sont attribuées et vérifie les changements d'horaire de ces événements liés. Il n'importe jamais les événements sans lien et n'invite jamais de clients. La connexion révoque votre flux de calendrier existant en lecture seule afin que chaque tâche n'apparaisse qu'une fois.",
+    "Changez l'échéance d'une tâche d'un côté ou de l'autre, et déplacez les visites réservées dans le Planificateur. Loonext n'importe jamais d'autres événements et n'invite jamais de clients. La connexion désactive votre lien en lecture seule, pour que rien n'apparaisse deux fois.",
 
   googleProvider: "Google Agenda",
   microsoftProvider: "Microsoft 365",

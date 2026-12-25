@@ -11378,3 +11378,23 @@ Alerts only looked at due dates, so a visit booked in the Planner reminded nobod
 - When the last visit of a task is over and the task is still open 15 minutes later, its crew is asked once whether it is done. The alert opens the task, where it can be marked done or booked again. A task with another visit to come isn't asked about, and neither is one the overdue alert already covered.
 - Moving a visit or changing who goes starts this over.
 - Both follow the person's notification choices, quiet hours, and the setting that keeps content off lock screens.
+
+## D220 - a number that waits on somebody says so on their phone (amends D16)
+
+A rejected US registration, a stopped one, a missing code or a stuck transfer was an English email. Nothing in the phone apps said so, and texting could stay off for days.
+
+- Each of those emails now goes with a push, in the reader's language, to the people who manage numbers. So does a transfer's date, texting that arrives late after a transfer, and somebody asking to take a number away.
+- `GET /v1/company` and `/v1/me` answer `needs_you` for those people: the one thing to do first, and the number it is about. A registration comes before a single number, because it stops every US text.
+- All three apps show it at the top of every page with one button to the place it is fixed. The rest of the crew isn't asked to do what they can't.
+- A stopped registration reads as stopped, not as in review. We take it up with the carriers, so nobody is told to send it again.
+- The waiting card steps aside while something waits on the reader.
+
+## D221 - a booked visit is an event in Google and Outlook too (amends D137, D183)
+
+A connected calendar showed a task's due date and nothing of the days somebody was booked, so the person it belonged to saw the wrong hour or nothing at all. The subscribed feed has shown bookings since D183.
+
+- **Each booking is its own event**, for the hours booked, with the address as its location and a link to the task. It goes to the person booked.
+- **The booking takes the due date's place** in that person's calendar, as in the feed. Take the last one off the schedule and the due date comes back.
+- **Visits only go out.** Moving one can text the customer (D210), and a slipped finger in a calendar app is not a reason to. An event dragged to another time goes back to the booked one within minutes.
+- **An event its person deletes stays deleted** until the visit itself changes, and an event they add guests to is left alone.
+- **Finishing a task clears the visits still to come.** The ones already done stay, so last week still reads as it happened.
