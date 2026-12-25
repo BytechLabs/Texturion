@@ -474,7 +474,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Send later (#233 / #539) ---------------------------------------------------
         "thread.scheduledConfirm" to "Sending {when}.",
-        "thread.scheduledNoPhotos" to "A scheduled text can't carry photos yet.",
         "thread.scheduledActions" to "Scheduled text actions",
         "thread.scheduledEditText" to "Edit text",
         "thread.scheduledChangeTime" to "Change time",
@@ -1308,7 +1307,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Send later (#233 / #539) ---------------------------------------------------
         "thread.scheduledConfirm" to "Envoi {when}.",
-        "thread.scheduledNoPhotos" to "Un texto programmé ne peut pas encore contenir de photos.",
         "thread.scheduledActions" to "Actions du texto programmé",
         "thread.scheduledEditText" to "Modifier le texte",
         "thread.scheduledChangeTime" to "Changer l’heure",

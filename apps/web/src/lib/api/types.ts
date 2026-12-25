@@ -829,6 +829,8 @@ export interface ConversationListItem
   tags: Tag[];
   unread: boolean;
   last_message: ConversationSnippet | null;
+  /** When the first text goes, on a conversation that has none yet. */
+  first_text_at?: string | null;
 }
 
 export interface AttachmentSummary {
@@ -1000,7 +1002,8 @@ export interface ReadReceipt {
 /** POST /v1/conversations (compose) response. */
 export interface ComposeResult {
   conversation: Conversation;
-  message: Message;
+  /** Absent when the text was scheduled rather than sent. */
+  message?: Message;
 }
 
 // ---------------------------------------------------------------------------

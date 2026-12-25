@@ -11,7 +11,7 @@ struct ThreadNotice: Identifiable, Sendable {
     var trashLabel: String?
 }
 
-private extension ApiError {
+extension ApiError {
     var scheduleQuietHoursOutcome: ScheduleOutcome {
         let hour = messageVars["hour"].flatMap(Int.init).flatMap { (0...23).contains($0) ? $0 : nil }
         return .needsQuietHoursConfirm(localHour: hour)
@@ -91,7 +91,7 @@ final class ThreadController {
     /// timeline must not be able to see one — showing an unsent message as sent
     /// is the worst failure this feature has.
     private(set) var scheduled: [ScheduledMessage] = []
-    @ObservationIgnored private var scheduleAttempt: (body: String, sendAt: String, key: String)?
+    @ObservationIgnored private var scheduleAttempt: (body: String, media: [String], sendAt: String, key: String)?
 
     private let outbox: Outbox
     private let requestOutboxFlush: () -> Void
@@ -445,10 +445,12 @@ final class ThreadController {
     func scheduleSend(
         body: String,
         sendAtISO: String,
-        quietHoursConfirmed: Bool
+        quietHoursConfirmed: Bool,
+        media: [OutboundMedia] = []
     ) async -> ScheduleOutcome {
-        if scheduleAttempt?.body != body || scheduleAttempt?.sendAt != sendAtISO {
-            scheduleAttempt = (body, sendAtISO, UUID().uuidString)
+        let files = media.map(\.base64)
+        if scheduleAttempt?.body != body || scheduleAttempt?.media != files || scheduleAttempt?.sendAt != sendAtISO {
+            scheduleAttempt = (body, files, sendAtISO, UUID().uuidString)
         }
         let key = scheduleAttempt?.key
         do {
@@ -458,7 +460,8 @@ final class ThreadController {
                 body: body,
                 sendAtISO: sendAtISO,
                 quietHoursConfirmed: quietHoursConfirmed,
-                idempotencyKey: key
+                idempotencyKey: key,
+                media: media
             )
             if scheduleAttempt?.key == key { scheduleAttempt = nil }
             try? await refreshScheduled()

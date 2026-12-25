@@ -47,7 +47,8 @@ import { usePhoneLine } from "@/components/shell/phone-line";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
-import { scheduledActionAllowed, scheduledRecipient, useCancelScheduledMessage, useScheduledMessages } from '@/lib/api/scheduled-messages';
+import { scheduledActionAllowed,
+  scheduledMediaLabel, scheduledRecipient, useCancelScheduledMessage, useScheduledMessages } from '@/lib/api/scheduled-messages';
 import type { ScheduledMessage } from '@/lib/api/scheduled-messages';
 import type { RecordAction } from "@/lib/record-actions/types";
 import { useNavigate } from "@/lib/use-navigate";
@@ -263,7 +264,9 @@ function ScheduledListRow({
             {held ? t("tasks.scheduledWaiting") : sendAtLabel(row, t)}
           </span>
         </div>
-        <p className="mt-0.5 truncate text-[12.5px] text-app-muted">{row.body}</p>
+        <p className="mt-0.5 truncate text-[12.5px] text-app-muted">
+          {[row.body, scheduledMediaLabel(row)].filter(Boolean).join(", ")}
+        </p>
 {/* The reason, in ONE sentence chosen by the shared module. Not
             paraphrased per surface: two surfaces paraphrasing one sentence is
             how they end up disagreeing about why a text did not go.

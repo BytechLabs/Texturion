@@ -341,6 +341,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.bookingDuePrecision" to "Provide a time or a date for this task.",
         "apiRefusals.remindersWorkspaceNotFound" to "No such workspace.",
         "apiRefusals.scheduledTextHorizon" to "We can hold a message for up to {days} days.",
+        "apiRefusals.scheduledTextTooLong" to "A scheduled text can be up to {max} characters.",
         "apiRefusals.scheduledTextQuietHours" to
             "That lands at {hour}:00 in the customer's quiet hours. Confirm to schedule it anyway.",
         "apiRefusals.scheduledTextKeyUsed" to
@@ -734,6 +735,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.bookingDuePrecision" to "Indiquez une heure ou une date pour cette tâche.",
         "apiRefusals.remindersWorkspaceNotFound" to "Cet espace de travail est introuvable.",
         "apiRefusals.scheduledTextHorizon" to "Vous pouvez planifier un texto jusqu’à {days} jours à l’avance.",
+        "apiRefusals.scheduledTextTooLong" to "Un texto planifié peut contenir jusqu’à {max} caractères.",
         "apiRefusals.scheduledTextQuietHours" to
             "Ce texto arrive vers {hour} h pendant les heures de silence du client. Confirmez pour le programmer quand même.",
         "apiRefusals.scheduledTextKeyUsed" to

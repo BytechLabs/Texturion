@@ -117,6 +117,7 @@ import com.loonext.android.features.tasks.composerReferenceQuery
 import com.loonext.android.features.tasks.insertReference
 import com.loonext.android.features.thread.MentionableMember
 import com.loonext.android.features.thread.PickedMention
+import com.loonext.android.core.model.OutboundMedia
 import com.loonext.android.core.model.DestinationClock
 import com.loonext.android.core.compose.OnMyWay
 import com.loonext.android.core.model.Message
@@ -481,7 +482,7 @@ fun ThreadComposer(
      * and an affordance that only ever fails is worse than no affordance.
      */
     onScheduleSend: (
-        suspend (body: String, sendAtIso: String, quietHoursConfirmed: Boolean) -> ScheduleOutcome
+        suspend (body: String, media: List<OutboundMedia>, sendAtIso: String, quietHoursConfirmed: Boolean) -> ScheduleOutcome
     )? = null,
     /**
      * #690: the `#` picker for an internal NOTE. Null shows no picker. It is
@@ -501,7 +502,6 @@ fun ThreadComposer(
     val micDeniedCopy = t("thread.micDeniedWrapUp")
     val micStartFailedCopy = t("thread.micStartFailed")
     val attachLimitTextCopy = t("thread.attachLimitText", "max" to "$MAX_PHOTOS")
-    val scheduledNoPhotosCopy = t("thread.scheduledNoPhotos")
     val teammateName = t("thread.teammate")
     /** #294: the staged photo open in the markup editor, if any. */
     var markingUp by remember { mutableStateOf<StagedFile?>(null) }
@@ -767,14 +767,11 @@ fun ThreadComposer(
      */
     fun scheduleFor(at: Instant, quietHoursConfirmed: Boolean = false) {
         val schedule = onScheduleSend ?: return
-        if (state.photos.isNotEmpty()) {
-            onNotice(scheduledNoPhotosCopy)
-            return
-        }
         val body = state.text.trim()
-        if (body.isEmpty()) return
+        val media = state.photos.map { it.toOutboundMedia() }
+        if (body.isEmpty() && media.isEmpty()) return
         scope.launch {
-            when (val outcome = schedule(body, at.toString(), quietHoursConfirmed)) {
+            when (val outcome = schedule(body, media, at.toString(), quietHoursConfirmed)) {
                 ScheduleOutcome.Scheduled -> {
                     haptics.confirm()
                     quietConfirmFor = null

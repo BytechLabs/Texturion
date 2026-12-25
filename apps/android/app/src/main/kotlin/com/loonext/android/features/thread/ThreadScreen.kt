@@ -1601,8 +1601,8 @@ private fun ThreadLoaded(
             // API would refuse it, and an affordance that only ever fails is
             // worse than no affordance.
             onScheduleSend = if (detail.viewer_level == "text" && !viewerReadOnly) {
-                { body, sendAtIso, confirmed ->
-                    controller.scheduleSend(body, sendAtIso, confirmed)
+                { body, media, sendAtIso, confirmed ->
+                    controller.scheduleSend(body, sendAtIso, confirmed, media)
                 }
             } else {
                 null

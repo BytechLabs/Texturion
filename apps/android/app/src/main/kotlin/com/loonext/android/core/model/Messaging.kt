@@ -187,6 +187,8 @@ data class ConversationListItem(
     val tags: List<Tag> = emptyList(),
     val unread: Boolean = false,
     val last_message: ConversationSnippet? = null,
+    /** When the first text goes, on a conversation that has none yet. */
+    val first_text_at: String? = null,
     /**
      * #293: when THIS member's deferral brings the thread back, and why they
      * deferred it. Null for everyone else — the snooze is mine, the
@@ -493,7 +495,12 @@ data class ScheduledMessage(
     val conversations: ScheduledConversation? = null,
     /** #722: what this member may do to the text now (edit, cancel); null from an older API. */
     val allowed_actions: List<String>? = null,
+    /** What goes with the words. */
+    val media: List<ScheduledMedia> = emptyList(),
 )
+
+@Serializable
+data class ScheduledMedia(val content_type: String = "")
 
 @Serializable
 data class ScheduledConversation(val contacts: ScheduledContact? = null)
@@ -605,7 +612,8 @@ data class ReadReceipt(
 @Serializable
 data class ComposeResult(
     val conversation: Conversation,
-    val message: Message,
+    /** Null when the text was scheduled rather than sent. */
+    val message: Message? = null,
 )
 
 @Serializable

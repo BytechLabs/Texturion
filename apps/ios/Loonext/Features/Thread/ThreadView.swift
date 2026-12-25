@@ -1589,14 +1589,15 @@ private struct ThreadBody: View {
         // An `if` and a local, not a ternary: a @MainActor function type is
         // implicitly @Sendable, and a ternary does not carry that contextual
         // type into the literal.
-        var onScheduleSend: (@MainActor (String, String, Bool) async -> ScheduleOutcome)?
+        var onScheduleSend: (@MainActor (String, [OutboundMedia], String, Bool) async -> ScheduleOutcome)?
         if detail.viewer_level == "text", !viewerReadOnly {
             let scheduleController = controller
-            onScheduleSend = { body, sendAtISO, confirmed in
+            onScheduleSend = { body, media, sendAtISO, confirmed in
                 await scheduleController.scheduleSend(
                     body: body,
                     sendAtISO: sendAtISO,
-                    quietHoursConfirmed: confirmed
+                    quietHoursConfirmed: confirmed,
+                    media: media
                 )
             }
         }

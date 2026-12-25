@@ -1120,7 +1120,7 @@ export function Composer({
   const [pickTimeOpen, setPickTimeOpen] = useState(false);
   const [quietConfirmFor, setQuietConfirmFor] = useState<QuietHoursConfirmation | null>(null);
   const schedule = useScheduleMessage();
-  const scheduleAttempt = useRef<{ conversationId: string; body: string; sendAt: string; key: string } | null>(null);
+  const scheduleAttempt = useRef<{ conversationId: string; content: string; sendAt: string; key: string } | null>(null);
 
   const doSend = useCallback(async () => {
     if (!canSend || preparingSend.current) return;
@@ -1407,16 +1407,24 @@ export function Composer({
    */
   const scheduleFor = useCallback(
     async (sendAtIso: string, quietHoursConfirmed = false) => {
-      if (attachments.length > 0) {
-        toast.error(t("thread.scheduledNoPhotos"));
-        return;
-      }
       const body = text.trim();
-      if (body === "") return;
+      const draftAttachments = attachments;
+      if (body === "" && draftAttachments.length === 0) return;
+      const content = `${body} ${attachmentSignature(draftAttachments)}`;
       let attempt = scheduleAttempt.current;
-      if (attempt?.conversationId !== conversationId || attempt.body !== body || attempt.sendAt !== sendAtIso) {
-        attempt = { conversationId, body, sendAt: sendAtIso, key: crypto.randomUUID() };
+      if (attempt?.conversationId !== conversationId || attempt.content !== content || attempt.sendAt !== sendAtIso) {
+        attempt = { conversationId, content, sendAt: sendAtIso, key: crypto.randomUUID() };
         scheduleAttempt.current = attempt;
+      }
+      let media: OutboundMedia[];
+      try {
+        media = await Promise.all(draftAttachments.map(async (item) => ({
+          content_type: item.contentType,
+          base64: await fileToBase64(item.file),
+        })));
+      } catch {
+        toast.error(t("thread.fileReadFailed"));
+        return;
       }
       try {
         await schedule.mutateAsync({
@@ -1424,11 +1432,19 @@ export function Composer({
           body,
           sendAt: sendAtIso,
           quietHoursConfirmed,
+          media,
           idempotencyKey: attempt.key,
         });
         if (scheduleAttempt.current === attempt) {
           scheduleAttempt.current = null;
           setText((current) => current.trim() === body ? "" : current);
+          if (attachmentsRef.current === draftAttachments) {
+            setAttachments([]);
+            setMediaErrors([]);
+          }
+          for (const item of draftAttachments) {
+            if (item.previewUrl !== null) URL.revokeObjectURL(item.previewUrl);
+          }
         }
         setQuietConfirmFor(null);
         toast.success(
@@ -1451,7 +1467,7 @@ export function Composer({
         );
       }
     },
-    [attachments.length, conversationId, schedule, text, t],
+    [attachments, conversationId, schedule, text, t],
   );
 
   // #716: one Lou offer at a time, and only beside the orb, so not on a note

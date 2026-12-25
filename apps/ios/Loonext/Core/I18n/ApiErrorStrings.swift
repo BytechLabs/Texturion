@@ -342,6 +342,7 @@ enum ApiErrorStrings {
             "apiRefusals.bookingDuePrecision": "Provide a time or a date for this task.",
             "apiRefusals.remindersWorkspaceNotFound": "No such workspace.",
             "apiRefusals.scheduledTextHorizon": "We can hold a message for up to {days} days.",
+            "apiRefusals.scheduledTextTooLong": "A scheduled text can be up to {max} characters.",
             "apiRefusals.scheduledTextQuietHours":
                 "That lands at {hour}:00 in the customer's quiet hours. Confirm to schedule it anyway.",
             "apiRefusals.scheduledTextKeyUsed":
@@ -736,6 +737,7 @@ enum ApiErrorStrings {
             "apiRefusals.bookingDuePrecision": "Indiquez une heure ou une date pour cette tâche.",
             "apiRefusals.remindersWorkspaceNotFound": "Cet espace de travail est introuvable.",
             "apiRefusals.scheduledTextHorizon": "Vous pouvez planifier un texto jusqu’à {days} jours à l’avance.",
+            "apiRefusals.scheduledTextTooLong": "Un texto planifié peut contenir jusqu’à {max} caractères.",
             "apiRefusals.scheduledTextQuietHours":
                 "Ce texto arrive vers {hour} h pendant les heures de silence du client. Confirmez pour le programmer quand même.",
             "apiRefusals.scheduledTextKeyUsed":

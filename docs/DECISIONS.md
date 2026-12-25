@@ -11447,3 +11447,14 @@ A task that repeats made its next occurrence with a due date and no visit. Someb
 - Whoever is going hears about it when it is booked, once. An occurrence made later tells nobody that day, because the alert before a visit (D219) and the daily summary do.
 - Customers hear about later visits only from the reminders the task already sends.
 - Giving this one and the later ones to somebody else (D153) gives them the later visits as well.
+
+## D230 - any text can wait, the first one and its photos included
+
+"Send later" worked only inside a conversation that already existed, and only for words. Somebody writing to a new customer at nine in the evening had to send it then or remember it in the morning, and a text with a photo said "can't carry photos yet".
+
+- **"Send later" is on the new-text screen**, beside Send, with the same two mornings and the same picker. The times are the customer's, from their time zone or their area code.
+- **The conversation opens right away with the text waiting in it.** It can be changed, moved or cancelled there like any other, and the inbox row says when it goes instead of showing nothing.
+- What the first text carries is settled when it is written: the names filled in, and the signature if the business signs first texts. It counts as signed only once a text has really gone.
+- The late-hour question is about the hour the text arrives, not the hour it is written.
+- **Photos and files go with a scheduled text**, up to the three a text can carry, with or without words. They are stored when it is scheduled. If they can't be reached at the time, the text waits and tries again. It never goes without them.
+- A cancelled text keeps its files while Undo can bring it back, and in the Trash as long as its conversation does. After that they are deleted.

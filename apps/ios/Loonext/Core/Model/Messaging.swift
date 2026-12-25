@@ -155,6 +155,8 @@ struct ConversationListItem: Codable, Sendable {
     @Default<DefaultEmptyList<Tag>> var tags: [Tag]
     @Default<DefaultFalse> var unread: Bool
     let last_message: ConversationSnippet?
+    /// When the first text goes, on a conversation that has none yet.
+    var first_text_at: String? = nil
     /// #293: when THIS member's deferral brings the thread back, and why they
     /// deferred it. Nil for everyone else — the snooze is mine, the
     /// conversation is the crew's — and nil once the return time has passed,
@@ -477,9 +479,15 @@ struct ScheduledMessage: Codable, Sendable, Identifiable {
     var conversations: ScheduledConversation? = nil
     /// #722: What this member may do to the text now (edit, cancel). Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil
+    /// What goes with the words. Nil from an older API.
+    var media: [ScheduledMedia]? = nil
 
     var rung: String { clock_source ?? "company" }
     var isHeld: Bool { status == "held" }
+}
+
+struct ScheduledMedia: Codable, Sendable {
+    let content_type: String
 }
 
 struct ScheduledConversation: Codable, Sendable {
@@ -565,7 +573,8 @@ struct ReadReceipt: Codable, Sendable {
 /// POST /v1/conversations (compose) response.
 struct ComposeResult: Codable, Sendable {
     let conversation: Conversation
-    let message: Message
+    /// Nil when the text was scheduled rather than sent.
+    let message: Message?
 }
 
 struct Template: Codable, Sendable {

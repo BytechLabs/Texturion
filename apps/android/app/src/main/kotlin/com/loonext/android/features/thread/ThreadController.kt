@@ -10,6 +10,7 @@ import com.loonext.android.core.oncall.OnCall
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.data.MeRepository
 import com.loonext.android.core.data.StoreCache
+import com.loonext.android.core.model.OutboundMedia
 import com.loonext.android.core.model.Attachment
 import com.loonext.android.core.model.AttachmentSummary
 import com.loonext.android.core.model.BlockedSender
@@ -64,7 +65,7 @@ data class ThreadNotice(
     val trashLabel: String? = null,
 )
 
-private fun quietHoursOutcome(cause: Exception): ScheduleOutcome.NeedsQuietHoursConfirm? {
+internal fun quietHoursOutcome(cause: Exception): ScheduleOutcome.NeedsQuietHoursConfirm? {
     val error = cause as? ApiException ?: return null
     if (error.code != ApiErrorCode.QUIET_HOURS_CONFIRMATION_REQUIRED) return null
     val hour = error.messageVars["hour"]?.toIntOrNull()?.takeIf { it in 0..23 }
@@ -203,7 +204,12 @@ class ThreadController(
     var taskChangedTick by mutableStateOf(0)
         private set
 
-    private data class ScheduleAttempt(val body: String, val sendAt: String, val key: String)
+    private data class ScheduleAttempt(
+        val body: String,
+        val media: List<OutboundMedia>,
+        val sendAt: String,
+        val key: String,
+    )
     private var scheduleAttempt: ScheduleAttempt? = null
 
     private val outbox = outboxCoordinator.store
@@ -482,11 +488,12 @@ class ThreadController(
         body: String,
         sendAtIso: String,
         quietHoursConfirmed: Boolean,
+        media: List<OutboundMedia> = emptyList(),
     ): ScheduleOutcome {
-        val attempt = scheduleAttempt?.takeIf { it.body == body && it.sendAt == sendAtIso }
-            ?: ScheduleAttempt(body, sendAtIso, UUID.randomUUID().toString()).also { scheduleAttempt = it }
+        val attempt = scheduleAttempt?.takeIf { it.body == body && it.media == media && it.sendAt == sendAtIso }
+            ?: ScheduleAttempt(body, media, sendAtIso, UUID.randomUUID().toString()).also { scheduleAttempt = it }
         try {
-            repo.scheduleMessage(companyId, conversationId, body, sendAtIso, quietHoursConfirmed, attempt.key)
+            repo.scheduleMessage(companyId, conversationId, body, sendAtIso, quietHoursConfirmed, attempt.key, media)
         } catch (cause: ApiDecodeException) {
             // A decode failure follows a successful write.
         } catch (cause: Exception) {

@@ -1999,7 +1999,10 @@ private struct ConversationRow: View {
     }
 
     private var snippet: String {
-        messagePreview(row.last_message, locale: appLocale)
+        if row.last_message == nil, let at = row.first_text_at.flatMap(parseSnoozeInstant) {
+            return AppStrings.translate(appLocale, "inbox.rowScheduledFor", ["when": sendAtLabel(at, in: .current)])
+        }
+        return messagePreview(row.last_message, locale: appLocale)
     }
 
     var body: some View {

@@ -684,7 +684,7 @@ class ThreadControllerTest {
             meUserId = "u1",
             scope = scope,
             outboxCoordinator = OutboxCoordinator(
-                store = Outbox(ctx),
+                store = FakeOutbox(),
                 repository = MessagingRepository(api),
                 tasks = TaskMutations(api),
                 files = MultipartClient(api, "http://localhost"),

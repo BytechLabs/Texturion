@@ -83,6 +83,8 @@ data class ComposeBody(
     /** #274: whether the words changed after it was inserted. */
     val template_edited: Boolean? = null,
     val contact_phone_e164: String? = null,
+    /** Send it then rather than now. */
+    val send_at: String? = null,
 )
 
 /** POST /v1/conversations/:id/notes request body. */
@@ -350,6 +352,7 @@ class MessagingRepository(private val api: ApiClient) {
         sendAtIso: String,
         quietHoursConfirmed: Boolean = false,
         idempotencyKey: String? = null,
+        media: List<OutboundMedia> = emptyList(),
     ): ScheduledMessage = api.post<ScheduledMessageEnvelope, JsonObject>(
         "/v1/scheduled-messages",
         buildJsonObject {
@@ -357,6 +360,16 @@ class MessagingRepository(private val api: ApiClient) {
             put("body", body)
             put("send_at", sendAtIso)
             if (quietHoursConfirmed) put("quiet_hours_confirmed", true)
+            if (media.isNotEmpty()) {
+                putJsonArray("media") {
+                    media.forEach { file ->
+                        add(buildJsonObject {
+                            put("content_type", file.content_type)
+                            put("base64", file.base64)
+                        })
+                    }
+                }
+            }
         },
         companyId = companyId,
         idempotencyKey = idempotencyKey,

@@ -318,7 +318,6 @@ export const threadEn = {
   sendFailedConnection: "That didn't send. Check your connection and try again.",
   scheduledFor: "Scheduled for {when}. You can cancel it any time before it goes.",
   scheduleFailed: "That could not be scheduled. Try again.",
-  scheduledNoPhotos: "A scheduled text can't carry photos yet.",
   scheduledActions: "Scheduled text actions",
   scheduledEditText: "Edit text",
   scheduledChangeTime: "Change time",
@@ -1143,7 +1142,6 @@ export const threadFr: Translated<typeof threadEn> = {
   scheduledFor:
     "Programmé pour {when}. Vous pouvez l'annuler à tout moment avant l'envoi.",
   scheduleFailed: "Impossible de programmer cet envoi. Réessayez.",
-  scheduledNoPhotos: "Un texto programmé ne peut pas encore contenir de photos.",
   scheduledActions: "Actions du texto programmé",
   scheduledEditText: "Modifier le texte",
   scheduledChangeTime: "Changer l’heure",

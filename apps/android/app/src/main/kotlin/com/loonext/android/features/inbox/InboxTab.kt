@@ -2290,7 +2290,12 @@ private fun ConversationRow(
                     flagAndTime()
                 }
             }
-            val snippet = messagePreview(row.last_message)
+            val firstTextAt = row.first_text_at?.takeIf { row.last_message == null }
+            val snippet = if (firstTextAt != null) {
+                t("inbox.rowScheduledFor", "when" to TimestampFormat.label(firstTextAt, TimestampFormat.Style.LONG))
+            } else {
+                messagePreview(row.last_message)
+            }
             // A message carrying media reads differently at a glance from one
             // that is only text. The clip shows whenever there is an attachment,
             // including alongside a caption, where the label alone would not
