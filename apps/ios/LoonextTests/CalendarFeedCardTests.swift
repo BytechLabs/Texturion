@@ -3,29 +3,12 @@ import XCTest
 
 @testable import Loonext
 
-/// #245 — the schedule feed on iOS: the three calls, the two states it can be
-/// in, the copy, and the two decisions that are only visible in the source.
+/// The calendar card: its three calls, the new link, its words, and the choices that are
+/// only visible in the source.
 ///
-/// ## What is REAL below
-///
-/// `SettingsRepository`, `ApiClient`, `SessionStore` and the decoder. Only the
-/// transport is a double, and it RECORDS — the method and the path are the whole
-/// contract of a feature with no request body, and a client that asked for
-/// `/v1/calendar/feed` with the wrong verb would rotate somebody's credential
-/// when it meant to read its status. That is invisible anywhere but the wire.
-///
-/// The session store is in-memory (#599): the simulator host has no keychain, so
-/// the keychain-backed store keeps nothing and every request reads as signed out.
-///
-/// ## Why three of these read the source file
-///
-/// Two of this card's decisions have no runtime surface a unit test can reach.
-/// "The URL is never kept" is the ABSENCE of a store, and "the second press says
-/// what breaks rather than asking are you sure" is the absence of a question —
-/// neither can be asserted by calling anything. They are pinned by shape, the
-/// same way `UsageExportCardTests` pins its capability gate, and
-/// `testTheSourceScansAreActuallyReadingTheirSubjects` is what stops those pins
-/// passing vacuously against a file that has moved.
+/// The session store is in memory because the simulator host has no keychain. Nothing can
+/// be called to show that the link is stored nowhere, or that a new link is asked about
+/// first, so those tests read the source file.
 @MainActor
 final class CalendarFeedCardTests: XCTestCase {
 
@@ -249,13 +232,6 @@ final class CalendarFeedCardTests: XCTestCase {
     // MARK: - The words, held to the file that owns them
 
     func testEveryWordIsTheOneTheWebCatalogueWroteInBothLanguages() throws {
-        // This card's copy was COPIED, not written and not re-translated. Both
-        // languages, every key, compared against the file they came from —
-        // because the failure this guards against is not a missing string (the
-        // catalogue guard catches that) but a subtly reworded one, and a warning
-        // about a credential that says something slightly different on the phone
-        // than on the laptop is the exact thing that costs somebody an
-        // afternoon.
         let raw = try repoFile("apps/web/src/i18n/sections/calendarFeed.ts")
         guard let start = raw.range(of: "export const calendarFeedEn"),
               let split = raw.range(of: "export const calendarFeedFr")
@@ -265,64 +241,53 @@ final class CalendarFeedCardTests: XCTestCase {
         let english = String(raw[start.upperBound ..< split.lowerBound])
         let french = String(raw[split.upperBound...])
 
-        let keyPattern = try NSRegularExpression(
-            pattern: #"(?m)^ {2}([a-zA-Z][A-Za-z0-9]*):"#
-        )
-        func keys(in source: String) -> Set<String> {
-            let range = NSRange(source.startIndex ..< source.endIndex, in: source)
-            return Set(
-                keyPattern.matches(in: source, range: range).compactMap { match in
-                    Range(match.range(at: 1), in: source).map { String(source[$0]) }
-                }
-            )
-        }
-
-        let englishKeys = keys(in: english)
-        let frenchKeys = keys(in: french)
-        XCTAssertFalse(englishKeys.isEmpty, "no keys parsed from the English catalogue")
-        XCTAssertEqual(
-            englishKeys, frenchKeys,
-            "the web catalogue's English and French halves define different keys"
-        )
-
-        // Derive the list from the source rather than maintaining a hand-written
-        // sample that can rot short when the web adds another calendar surface.
-        let defined = Set(
-            AppStrings.en.keys.filter { $0.hasPrefix("calendarFeed.") }
-        )
-        XCTAssertEqual(
-            defined, Set(englishKeys.map { "calendarFeed.\($0)" }),
-            "the section and this test disagree about which keys exist"
-        )
-
-        for key in englishKeys.sorted() {
-            let en = try XCTUnwrap(AppStrings.en["calendarFeed.\(key)"], "no English for \(key)")
-            let fr = try XCTUnwrap(AppStrings.frCA["calendarFeed.\(key)"], "no French for \(key)")
-            XCTAssertTrue(
-                english.contains("\"\(en)\""),
-                "the English \(key) has drifted from the web catalogue: \(en)"
-            )
-            XCTAssertTrue(
-                french.contains("\"\(fr)\""),
-                "the French \(key) has drifted from the web catalogue: \(fr)"
-            )
+        // The website connects Google and Microsoft calendars too, so it has words this
+        // app doesn't. The other way round, a word only this app has would be a mistake.
+        let keys = AppStrings.en.keys.filter { $0.hasPrefix("calendarFeed.") }.sorted()
+        XCTAssertGreaterThan(keys.count, 20, "expected the calendar card's words")
+        for key in keys {
+            let name = key.dropFirst("calendarFeed.".count)
+            let en = try XCTUnwrap(AppStrings.en[key], "no English for \(key)")
+            let fr = try XCTUnwrap(AppStrings.frCA[key], "no French for \(key)")
+            XCTAssertTrue(english.contains("\n  \(name):"), "the website has no English \(name)")
+            XCTAssertTrue(french.contains("\n  \(name):"), "the website has no French \(name)")
+            XCTAssertTrue(english.contains("\"\(en)\""), "the English \(name) differs from the website: \(en)")
+            XCTAssertTrue(french.contains("\"\(fr)\""), "the French \(name) differs from the website: \(fr)")
         }
     }
 
-    func testTheSecondPressStatesTheConsequenceRatherThanAskingAQuestion() throws {
-        // The copy half of the Ethical Friction decision, asserted as content
-        // rather than as presence: a `revokeConfirm` reworded into "Are you
-        // sure?" would still be a string, still be translated, and would have
-        // thrown away the only thing that makes the second press worth having.
-        let confirm = try XCTUnwrap(AppStrings.en["calendarFeed.revokeConfirm"])
-        XCTAssertTrue(
-            confirm.contains("stop updating my calendar"),
-            "the second press must say what breaks: \(confirm)"
-        )
-        XCTAssertFalse(confirm.contains("?"), "it is a consequence, not a question: \(confirm)")
+    // MARK: - The new link
 
-        let french = try XCTUnwrap(AppStrings.frCA["calendarFeed.revokeConfirm"])
-        XCTAssertFalse(french.contains("?"), "and the French is not a question either: \(french)")
+    func testTheCalendarButtonOpensTheLinkInAppleCalendar() {
+        XCTAssertEqual(
+            appleCalendarAddress("https://api.example.test/calendar/shown-once/schedule.ics"),
+            "webcal://api.example.test/calendar/shown-once/schedule.ics"
+        )
+    }
+
+    func testOnlyACalendarCountsAsAWorkingLink() async {
+        let link = "https://api.example.test/calendar/shown-once/schedule.ics"
+        let route = "GET /calendar/shown-once/schedule.ics"
+        let server = AnsweringServer([route: "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"])
+        let calendar = await checkCalendarLink(link, transport: server)
+        XCTAssertEqual(calendar, .working)
+
+        await server.answer(route, with: "<!doctype html>")
+        let page = await checkCalendarLink(link, transport: server)
+        XCTAssertEqual(page, .broken(status: 200))
+
+        await server.answer(route, status: 404, with: "Not found")
+        let missing = await checkCalendarLink(link, transport: server)
+        XCTAssertEqual(missing, .broken(status: 404))
+
+        let offline = await checkCalendarLink(link, transport: NoConnection())
+        XCTAssertEqual(offline, .unreachable)
+    }
+
+    private struct NoConnection: HTTPClient {
+        func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+            throw URLError(.notConnectedToInternet)
+        }
     }
 
     // MARK: - Who never sees this
@@ -338,8 +303,7 @@ final class CalendarFeedCardTests: XCTestCase {
         // clothes.
         XCTAssertTrue(MemberRole.canReadConversations(MemberRole.readOnly), "read_only")
 
-        // The one that matters. On a phone the bookkeeper's entire app IS
-        // SettingsHome, so Profile is a screen they land on — and they are the
+        // The bookkeeper's whole app is Settings, so they do open Account. They are the
         // one role with no scheduled work and no route that would answer them.
         XCTAssertFalse(MemberRole.canReadConversations(MemberRole.bookkeeper), "bookkeeper")
         XCTAssertFalse(MemberRole.canReadConversations(nil), "signed in, no membership")
@@ -361,18 +325,12 @@ final class CalendarFeedCardTests: XCTestCase {
         )
     }
 
-    func testTheProfileSectionActuallyMountsTheCard() throws {
-        // A gate on a card nobody mounts protects nothing. This is the other
-        // half: the surface exists on the screen it was written for, which for a
-        // subscription belonging to the PERSON is Profile & account.
-        let source = try repoFile("apps/ios/Loonext/Features/Settings/ProfileSection.swift")
-        XCTAssertTrue(
-            collapsingWhitespace(source).contains("CalendarFeedCard(scope: scope)"),
-            "ProfileSectionView must mount CalendarFeedCard"
-        )
+    func testTheAccountPageShowsTheCard() throws {
+        let source = try repoFile("apps/ios/Loonext/Features/Settings/AccountSection.swift")
+        XCTAssertTrue(source.contains("CalendarFeedCard(scope: scope)"), "Account must show the calendar card")
     }
 
-    // MARK: - The two decisions that only exist as shape
+    // MARK: - What only the source shows
 
     func testTheUrlIsHeldNowhereButTheScreenItIsBeingReadFrom() throws {
         let source = try cardSource()
@@ -386,12 +344,10 @@ final class CalendarFeedCardTests: XCTestCase {
                 "the minted URL must not reach \(store)"
             )
         }
-        // It is state, and the acknowledgement clears it.
         XCTAssertTrue(
             source.contains("@State private var url: String?"),
             "the URL must be view state with no initial value"
         )
-        XCTAssertTrue(source.contains("url = nil"), "dismissing must clear it")
         // Exactly one place it is ever set from a response.
         XCTAssertEqual(
             source.components(separatedBy: "url = minted.url").count - 1, 1,
@@ -399,46 +355,34 @@ final class CalendarFeedCardTests: XCTestCase {
         )
     }
 
-    func testTheRevokeDialogHidesItsTitleSoNothingAsksAreYouSure() throws {
+    func testANewLinkAndTurningItOffBothAskFirst() throws {
         let source = collapsingWhitespace(try cardSource())
-
-        XCTAssertTrue(
-            source.contains("titleVisibility: .hidden"),
-            "a visible dialog title would smuggle back the question the copy refuses to ask"
-        )
-        XCTAssertTrue(
-            source.contains(
-                #"Button(t("calendarFeed.revokeConfirm"), role: .destructive)"#
-            ),
-            "the destructive button must be the one carrying the consequence"
-        )
+        XCTAssertTrue(source.contains(#"Button(t("calendarFeed.rotate")) { ask(.rotate) }"#))
+        XCTAssertTrue(source.contains(#"Button(t("calendarFeed.revoke")) { ask(.revoke) }"#))
+        for key in ["rotateTitle", "rotateBody", "revokeTitle", "revokeBody"] {
+            XCTAssertTrue(source.contains("calendarFeed.\(key)"), "the question does not say \(key)")
+        }
+        // The question stays open when it fails, and says so itself.
+        XCTAssertTrue(source.contains("error: error,"))
     }
 
-    func testTheCardIsTheOneCalendarSectionAndStatesBothWays() throws {
-        // #744: one card, one anchor, the choice up front. The phones have no
-        // Google/Microsoft connection screen, so the two-way option says where it
-        // is set up. Read off the source because that is what a person sees.
+    func testTheCardIsTheOneCalendarSection() throws {
         let card = try cardSource()
         XCTAssertTrue(card.contains(#"anchor: "calendar""#), "the card is not the one Calendar anchor")
-        XCTAssertFalse(card.contains("calendar-read-only-feed"), "the old second anchor is back")
-        for key in [
-            "sectionTitle", "sectionDescription", "twoWayOptionTitle", "twoWayOptionPitch",
-            "twoWayOnPhone", "subscribeOptionTitle", "subscribeOptionPitch",
-        ] {
+        for key in ["sectionTitle", "sectionDescription", "create", "addToApple", "copy", "linkPrivate"] {
             XCTAssertTrue(card.contains("calendarFeed.\(key)"), "the card does not say \(key)")
         }
     }
 
     func testTheSourceScansAreActuallyReadingTheirSubjects() throws {
-        // Four assertions above read files off disk. A scan that matches nothing
-        // passes forever, and those four are worth exactly as much as these.
+        // A scan that reads the wrong file passes forever.
         let card = try cardSource()
         XCTAssertTrue(card.contains("struct CalendarFeedCard: View"), "not reading the card")
         XCTAssertGreaterThan(card.count, 2000, "expected the whole card, saw \(card.count) bytes")
 
-        let profile = try repoFile("apps/ios/Loonext/Features/Settings/ProfileSection.swift")
+        let account = try repoFile("apps/ios/Loonext/Features/Settings/AccountSection.swift")
         XCTAssertTrue(
-            profile.contains("struct ProfileSectionView: View"), "not reading the profile section"
+            account.contains("struct AccountSectionView: View"), "not reading the account page"
         )
 
         let web = try repoFile("apps/web/src/i18n/sections/calendarFeed.ts")

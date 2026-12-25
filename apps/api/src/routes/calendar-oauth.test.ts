@@ -141,7 +141,7 @@ describe("calendar OAuth callback", () => {
     const first = await callback(env, "google");
     expect(first.status).toBe(303);
     expect(first.headers.get("location")).toBe(
-      "https://app.loonext.com/settings/profile?calendar=connected",
+      "https://app.loonext.com/settings/account?calendar=connected",
     );
     expect(watchBody).toMatchObject({ address: "https://api.loonext.com/calendar/webhooks/google" });
     expect(tokenForms.map((form) => [form.get("code_verifier"), form.get("code")])).toEqual([[VERIFIER, "provider-code"]]);
@@ -173,7 +173,7 @@ describe("calendar OAuth callback", () => {
     const replay = await callback(env, "google");
     expect(replay.status).toBe(303);
     expect(replay.headers.get("location")).toBe(
-      "https://app.loonext.com/settings/profile?calendar=failed",
+      "https://app.loonext.com/settings/account?calendar=failed",
     );
     expect(tokenCalls).toBe(1);
     expect(consumeCount).toBe(2);
@@ -194,7 +194,7 @@ describe("calendar OAuth callback", () => {
     const response = await callback(env, "microsoft");
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe(
-      "https://app.loonext.com/settings/profile?calendar=failed",
+      "https://app.loonext.com/settings/account?calendar=failed",
     );
     expect(sb.find("POST", "/rest/v1/rpc/api_consume_calendar_oauth_state")).toHaveLength(1);
     expect(sb.find("POST", "/rest/v1/rpc/api_complete_calendar_connection")).toHaveLength(0);
@@ -217,7 +217,7 @@ describe("calendar OAuth callback", () => {
     const response = await callback(env, "google");
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe(
-      "https://app.loonext.com/settings/profile?calendar=failed",
+      "https://app.loonext.com/settings/account?calendar=failed",
     );
     expect(sb.find("GET", "/rest/v1/companies")).toHaveLength(0);
     expect(sb.find("POST", "/rest/v1/rpc/api_complete_calendar_connection")).toHaveLength(0);
@@ -276,7 +276,7 @@ describe("calendar OAuth callback", () => {
     expect(response.status).toBe(303);
     expect(tokenForms.map((form) => form.get("code_verifier"))).toEqual([VERIFIER]);
     expect(response.headers.get("location")).toBe(
-      "https://app.loonext.com/settings/profile?calendar=connected",
+      "https://app.loonext.com/settings/account?calendar=connected",
     );
     expect(subscriptionBody).toMatchObject({
       changeType: "created,updated,deleted",
@@ -367,7 +367,7 @@ describe("calendar OAuth callback", () => {
     const response = await callback(env, "google");
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe(
-      `https://app.loonext.com/settings/profile?calendar=${outcome}`,
+      `https://app.loonext.com/settings/account?calendar=${outcome}`,
     );
     expect(response.headers.get("location")).not.toContain("must-not-leak");
     expect(stopBody).toMatchObject({ resourceId: "provisional-resource" });

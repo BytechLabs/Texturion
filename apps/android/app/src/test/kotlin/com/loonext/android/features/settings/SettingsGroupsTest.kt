@@ -16,7 +16,7 @@ class SettingsGroupsTest {
         "messages" to listOf("hours", "templates"),
         "phone" to listOf("numbers", "calling", "blockedNumbers"),
         "billing" to listOf("usage", "billing", "payments"),
-        "you" to listOf("notifications", "profile", "account", "devices"),
+        "you" to listOf("notifications", "account", "devices"),
         "developers" to listOf("webhooks", "apiKeys"),
         "support" to listOf("history", "help", "whatsNew"),
     )
