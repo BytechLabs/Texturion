@@ -39,10 +39,10 @@ struct TaskDueSheet: View {
             .navigationTitle(text("contactsTasks.dueDate"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(text("common.cancel")) { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(text("contactsTasks.dueDone")) { finish(due) }
                 }
             }

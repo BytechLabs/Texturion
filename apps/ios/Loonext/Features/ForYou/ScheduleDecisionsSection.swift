@@ -165,10 +165,10 @@ private struct MovedScheduleSheet: View {
             }
             .navigationTitle(AppStrings.translate(appLocale, "calendarFeed.movedJob"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(AppStrings.translate(appLocale, "common.cancel")) { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(AppStrings.translate(appLocale, "calendarFeed.saveMovedDate")) { onSave(date) }
                 }
             }

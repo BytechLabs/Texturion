@@ -6,6 +6,7 @@ import SwiftUI
 struct CapsuleButtonStyle: ButtonStyle {
     let fill: Color
     let label: Color
+    var minHeight: CGFloat?
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
@@ -15,6 +16,7 @@ struct CapsuleButtonStyle: ButtonStyle {
             .font(controlSize == .small ? .golos(13, weight: .semibold) : .golos(15, weight: .medium))
             .foregroundStyle(label)
             .padding(padding)
+            .frame(minHeight: minHeight)
             .background(fill, in: Capsule())
             .contentShape(TouchArea())
             .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.4)
@@ -41,6 +43,10 @@ extension ButtonStyle where Self == CapsuleButtonStyle {
 
     static func filled(_ fill: Color) -> CapsuleButtonStyle {
         CapsuleButtonStyle(fill: fill, label: BrandColor.paper)
+    }
+
+    static func filled(minHeight: CGFloat) -> CapsuleButtonStyle {
+        CapsuleButtonStyle(fill: BrandColor.ink, label: BrandColor.paper, minHeight: minHeight)
     }
 
     static var secondary: CapsuleButtonStyle { .secondary(BrandColor.ink) }

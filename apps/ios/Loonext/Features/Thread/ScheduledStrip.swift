@@ -175,10 +175,10 @@ private struct ScheduledStripRow: View {
                     .accessibilityLabel(t("thread.scheduledEditText"))
                     .navigationTitle(t("thread.scheduledEditText"))
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
+                        SheetDismissAction {
                             Button(t("common.cancel")) { editing = false }
                         }
-                        ToolbarItem(placement: .confirmationAction) {
+                        SheetMainAction {
                             Button(t("common.save")) { save(body: draft) }
                                 .disabled(saving || draft.utf16.count > ScheduledSend.bodyMax
                                     || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

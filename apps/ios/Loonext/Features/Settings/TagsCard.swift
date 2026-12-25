@@ -350,10 +350,10 @@ private struct MergeTagSheet: View {
             .navigationTitle(t("settingsMore.mergeTitle", ["tag": from.name]))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(t("common.cancel")) { onDismiss() }.disabled(merging)
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(
                         merging ? t("settingsMore.merging") : t("settingsMore.merge")
                     ) { merge() }

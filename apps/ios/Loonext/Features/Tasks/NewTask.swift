@@ -89,7 +89,7 @@ struct NewTaskSheet: View {
             .navigationTitle(text("thread.newTask"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(text("common.cancel")) { dismiss() }.disabled(creating)
                 }
             }

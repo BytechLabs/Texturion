@@ -782,7 +782,7 @@ private struct StartPortSheet: View {
             .navigationTitle(AppStrings.translate(appLocale, "settingsMore.bringNumber"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(AppStrings.translate(appLocale, "common.cancel")) { onDismiss() }
                         .disabled(pending)
                 }
@@ -913,7 +913,7 @@ private struct FixPortSheet: View {
             .navigationTitle(AppStrings.translate(appLocale, "settingsMore.fixResubmit"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(AppStrings.translate(appLocale, "common.cancel")) { onDismiss() }
                         .disabled(pending)
                 }

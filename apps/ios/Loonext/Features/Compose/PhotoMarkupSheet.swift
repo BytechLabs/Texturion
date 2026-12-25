@@ -154,13 +154,13 @@ struct PhotoMarkupSheet: View {
             .navigationTitle(AppStrings.translate(appLocale, "thread.markupTitle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(AppStrings.translate(appLocale, "common.cancel")) {
                         onCancel()
                     }
                     .disabled(saving)
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(
                         saving
                             ? AppStrings.translate(appLocale, "common.saving")

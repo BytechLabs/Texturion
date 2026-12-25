@@ -1268,7 +1268,7 @@ struct ContactDetailView: View {
             .navigationTitle(t("contactsTasks.customerErasureAction"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(t("common.cancel")) { showErasure = false }.disabled(working)
                 }
             }
