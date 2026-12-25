@@ -619,9 +619,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         // The keypad's "*" is ink on paper (about 16:1); the audit reads the
         // anti-aliased edge of a glyph that thin.
         if label == "*" { return true }
+        let frame = issue.element?.frame ?? .zero
+        // The words of a row cut off by the bottom edge aren't drawn, and the audit reads what is left.
+        if frame.midY > app.frame.maxY { return true }
         // A row that scrolls under the round button is read through it.
         let mainAction = app.buttons["main-action"]
-        if mainAction.exists, let frame = issue.element?.frame, mainAction.frame.intersects(frame) { return true }
+        if mainAction.exists, mainAction.frame.intersects(frame) { return true }
         // WCAG exempts a control that is switched off from the contrast minimum,
         // and the audit does not know the label belongs to one.
         let button = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
