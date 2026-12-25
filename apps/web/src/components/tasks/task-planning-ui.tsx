@@ -148,18 +148,20 @@ export function LabelPicker({
   taken,
   onPick,
   onCreate,
+  defaultOpen = false,
   children,
 }: {
   /** Names already on the task. */
   taken: readonly string[];
   onPick: (tag: Tag) => void;
   onCreate: (name: string) => void;
+  defaultOpen?: boolean;
   /** What opens it. */
   children: ReactElement;
 }) {
   const t = useT();
   const tags = useTags().data?.data ?? [];
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [text, setText] = useState("");
   const isNamed = (name: string) => (other: string) => other.toLowerCase() === name.toLowerCase();
   const typed = text.trim();
