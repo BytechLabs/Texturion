@@ -561,9 +561,9 @@ export const settingsEn = {
   passwordNewLabel: "New password",
   passwordCodeLabel: "Confirmation code",
   passwordTooShort: "Use at least 8 characters.",
-  passwordNonceRequired: "Enter the 6-digit code from your email.",
+  passwordNonceRequired: "Enter the code from your email.",
   passwordReauthSent:
-    "For your security, enter the 6-digit code we just emailed you.",
+    "For your security, enter the code we just emailed you.",
   passwordSet: "Password set.",
   passwordUpdated: "Password updated.",
 
@@ -1150,9 +1150,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
   passwordCodeLabel: "Code de confirmation",
   passwordTooShort: "Utilisez au moins 8 caractères.",
   passwordNonceRequired:
-    "Entrez le code à 6 chiffres reçu par courriel.",
+    "Entrez le code reçu par courriel.",
   passwordReauthSent:
-    "Par sécurité, entrez le code à 6 chiffres que nous venons de vous envoyer.",
+    "Par sécurité, entrez le code que nous venons de vous envoyer.",
   passwordSet: "Mot de passe défini.",
   passwordUpdated: "Mot de passe mis à jour.",
 

@@ -215,6 +215,53 @@ class AccountSectionTest {
         assertEquals(0, buttons("New password"))
     }
 
+    private fun refuseChange(code: String) {
+        server.answers["PUT /gotrue/auth/v1/user"] =
+            MockResponse(code = 422, body = """{"error_code":"$code","msg":"Refused"}""")
+    }
+
+    /** Opens the form, types a password and presses its button, which is named like the one that opened it. */
+    private fun changePassword(to: String) {
+        pressSpoken("Change password")
+        field("New password").performTextReplacement(to)
+        press("Change password")
+    }
+
+    @Test
+    fun `an older session is asked for an emailed code, and can have another`() {
+        server.answer("GET /gotrue/auth/v1/reauthenticate", "{}")
+        open()
+        refuseChange("reauthentication_needed")
+        changePassword("ladder-paint-9")
+        waitFor("the code field") { buttons("Code from the email") == 1 }
+
+        refuseChange("reauthentication_not_valid")
+        field("Code from the email").performTextReplacement("11111111")
+        press("Change password")
+        waitFor("the refusal") { count("That code isn't right or has expired", substring = true) == 1 }
+        press("Send a new code")
+        waitFor("a second code") {
+            server.asked.count { it == "GET /gotrue/auth/v1/reauthenticate" } == 2 && count("isn't right", substring = true) == 0
+        }
+
+        server.answer("PUT /gotrue/auth/v1/user", "{}")
+        field("Code from the email").performTextReplacement("12345678")
+        press("Change password")
+        waitFor("the save") { reloads == 1 }
+        assertEquals(
+            """PUT /gotrue/auth/v1/user {"password":"ladder-paint-9","nonce":"12345678"}""",
+            server.sent.last(),
+        )
+    }
+
+    @Test
+    fun `a password known from a leak is refused in plain words`() {
+        open()
+        refuseChange("weak_password")
+        changePassword("password123")
+        waitFor("the reason") { count("has leaked online", substring = true) == 1 }
+    }
+
     @Test
     fun `somebody with a password is told the other ways in`() {
         open(linkedAccounts = listOf("google", "apple"))

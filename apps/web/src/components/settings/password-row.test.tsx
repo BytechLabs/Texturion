@@ -1,4 +1,5 @@
 /** @vitest-environment happy-dom */
+import { AuthApiError } from "@supabase/supabase-js";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -47,6 +48,21 @@ function submitNewPassword(buttonName: string) {
   fireEvent.click(screen.getByRole("button", { name: buttonName }));
 }
 
+const refusal = (code: string) => ({ error: new AuthApiError("Refused", 422, code) });
+
+/** Sends a new password from an older session, which asks for an emailed code. */
+async function askForCode() {
+  updateUser.mockResolvedValueOnce(refusal("reauthentication_needed"));
+  show(true, []);
+  submitNewPassword("Change password");
+  await screen.findByLabelText("Confirmation code");
+}
+
+function sendCode(code: string) {
+  fireEvent.change(screen.getByLabelText("Confirmation code"), { target: { value: code } });
+  fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+}
+
 describe("the password row", () => {
   it("offers a first password to somebody who only signs in with Google", () => {
     show(false, ["google"]);
@@ -87,11 +103,36 @@ describe("the password row", () => {
     await waitFor(() => expect(screen.queryByLabelText("Confirmation code")).not.toBeNull());
     expect(reauthenticate).toHaveBeenCalledOnce();
 
-    fireEvent.change(screen.getByLabelText("Confirmation code"), { target: { value: "123456" } });
+    fireEvent.change(screen.getByLabelText("Confirmation code"), { target: { value: "12345678" } });
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await waitFor(() =>
-      expect(updateUser).toHaveBeenLastCalledWith({ password: NEW_PASSWORD, nonce: "123456" }),
+      expect(updateUser).toHaveBeenLastCalledWith({ password: NEW_PASSWORD, nonce: "12345678" }),
     );
+  });
+
+  it("can send another code after one expired", async () => {
+    await askForCode();
+    updateUser.mockResolvedValue(refusal("reauthentication_not_valid"));
+    sendCode("11111111");
+    await screen.findByText(/isn't right or has expired/);
+    fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
+    await waitFor(() => expect(reauthenticate).toHaveBeenCalledTimes(2));
+    expect(screen.getByLabelText<HTMLInputElement>("Confirmation code").value).toBe("");
+  });
+
+  it("asks for a new code after the current password was typed as the new one", async () => {
+    await askForCode();
+    updateUser.mockResolvedValue(refusal("same_password"));
+    sendCode("12345678");
+    await screen.findByText("That's already your password. Pick a new one.");
+    expect(screen.queryByLabelText("Confirmation code")).toBeNull();
+  });
+
+  it("explains why a leaked password was refused", async () => {
+    updateUser.mockResolvedValue(refusal("weak_password"));
+    show(true, []);
+    submitNewPassword("Change password");
+    await expect(screen.findByText(/has leaked online/)).resolves.toBeInstanceOf(Element);
   });
 
   it("keeps the form open with the reason when the password is refused", async () => {

@@ -356,6 +356,17 @@ private fun PasswordRow(
         onEditingChange(false)
     }
 
+    suspend fun emailCode() {
+        try {
+            authClient.requestReauthenticationNonce(freshAccessToken(scope, locale), locale)
+            code = ""
+            codeNeeded = true
+            error = null
+        } catch (cause: Exception) {
+            error = cause.userMessage(locale)
+        }
+    }
+
     fun submit() {
         if (password.length < PASSWORD_MIN) {
             error = AppStrings.translate(locale, "settingsMore.passwordTooShort")
@@ -380,18 +391,18 @@ private fun PasswordRow(
                 )
                 scope.reloadMe()
             } catch (cause: Exception) {
-                val isStale = cause is ApiException && cause.code == REAUTHENTICATION_NEEDED
-                if (!isStale || codeNeeded) {
-                    error = cause.userMessage(locale)
+                val reason = (cause as? ApiException)?.code
+                if (reason == REAUTHENTICATION_NEEDED && !codeNeeded) {
+                    // The server wants a fresh proof of who this is: it emails a code, sent with the next try.
+                    emailCode()
                     return@launch
                 }
-                // The server wants a fresh proof of who this is: it emails a code, sent with the next try.
-                try {
-                    authClient.requestReauthenticationNonce(freshAccessToken(scope, locale), locale)
-                    codeNeeded = true
-                } catch (codeCause: Exception) {
-                    error = codeCause.userMessage(locale)
+                if (reason == "same_password") {
+                    // The server spent the code on this attempt, so the next one asks for another.
+                    code = ""
+                    codeNeeded = false
                 }
+                error = cause.userMessage(locale)
             } finally {
                 saving = false
             }
@@ -445,6 +456,19 @@ private fun PasswordRow(
                 )
             }
             InlineError(error, Modifier.announcesChanges())
+            if (codeNeeded) {
+                SecondaryButton(
+                    onClick = {
+                        saving = true
+                        coroutines.launch {
+                            emailCode()
+                            saving = false
+                        }
+                    },
+                    enabled = !saving,
+                    modifier = Modifier.padding(top = 8.dp),
+                ) { Text(t("auth.codeResend")) }
+            }
             FormButtons(
                 submitLabel = if (saving) t("common.saving") else action,
                 canSubmit = canSubmit,

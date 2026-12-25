@@ -82,7 +82,7 @@ export function PasswordRow({
 
 /**
  * Supabase asks for a fresh proof when the session is older than 24 hours. The change is
- * tried first; if it asks, a six-digit code is emailed and the same change is sent again
+ * tried first; if it asks, a code is emailed and the same change is sent again
  * with it.
  */
 function PasswordForm({
@@ -97,6 +97,7 @@ function PasswordForm({
   const t = useT();
   const queryClient = useQueryClient();
   const [codeRequested, setCodeRequested] = useState(false);
+  const [sendingCode, setSendingCode] = useState(false);
 
   const schema = useMemo(() => makeSchema(t), [t]);
   const form = useForm<Values>({
@@ -119,24 +120,40 @@ function PasswordForm({
         return;
       }
       if (!needsReauth(error)) {
-        form.setError("password", { message: authErrorMessage(error) });
+        form.setError("password", { message: authErrorMessage(error, t) });
         return;
       }
-      const { error: codeError } = await auth.reauthenticate();
-      if (codeError) {
-        form.setError("root", { message: authErrorMessage(codeError) });
-        return;
-      }
-      setCodeRequested(true);
+      await emailCode();
       return;
     }
 
     const { error } = await auth.updateUser({ password: values.password, nonce: plan.nonce });
+    if (error?.code === "same_password") {
+      // Supabase spent the code on this attempt, so the next one asks for another.
+      form.setValue("nonce", "");
+      setCodeRequested(false);
+    }
     if (error) {
-      form.setError("nonce", { message: authErrorMessage(error) });
+      const isAboutPassword = error.code === "same_password" || error.code === "weak_password";
+      form.setError(isAboutPassword ? "password" : "nonce", {
+        message: authErrorMessage(error, t),
+      });
       return;
     }
     finish();
+  }
+
+  async function emailCode() {
+    setSendingCode(true);
+    form.clearErrors();
+    const { error } = await getSupabaseBrowser().auth.reauthenticate();
+    setSendingCode(false);
+    if (error) {
+      form.setError("root", { message: authErrorMessage(error, t) });
+      return;
+    }
+    form.setValue("nonce", "");
+    setCodeRequested(true);
   }
 
   function finish() {
@@ -199,11 +216,21 @@ function PasswordForm({
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={form.formState.isSubmitting}>
+          <Button type="submit" disabled={form.formState.isSubmitting || sendingCode}>
             {form.formState.isSubmitting
               ? t("common.saving")
               : t(hasPassword ? "account.changePassword" : "account.addPassword")}
           </Button>
+          {codeRequested && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={form.formState.isSubmitting || sendingCode}
+              onClick={() => void emailCode()}
+            >
+              {t(sendingCode ? "onboarding.sending" : "onboarding.codeResend")}
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={onClose}>
             {t("common.cancel")}
           </Button>

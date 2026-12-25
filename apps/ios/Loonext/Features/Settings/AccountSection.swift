@@ -414,6 +414,16 @@ private struct AccountPasswordRow: View {
                 Button(saving ? t("common.saving") : actionName) { submit() }
                     .buttonStyle(.filled)
                     .disabled(password.isEmpty || (codeNeeded && code.isBlank))
+                if codeNeeded {
+                    Button(t("shell.authCodeResend")) {
+                        saving = true
+                        Task {
+                            await emailCode()
+                            saving = false
+                        }
+                    }
+                    .buttonStyle(.secondary)
+                }
                 Button(t("common.cancel")) { close() }
                     .buttonStyle(.secondary)
             }
@@ -458,17 +468,28 @@ private struct AccountPasswordRow: View {
             } catch let cause as ApiError where cause.code == reauthenticationNeededCode && !codeNeeded {
                 // The sign-in is too old to change a password, so a code goes out by email
                 // and the same change is sent again with it.
-                do {
-                    let token = try await scope.repo.freshAccessToken()
-                    try await auth.requestReauthenticationNonce(accessToken: token)
-                    codeNeeded = true
-                } catch {
-                    self.error = error.userMessage(appLocale)
-                }
+                await emailCode()
             } catch {
+                if (error as? ApiError)?.code == "same_password" {
+                    // The server spent the code on this attempt, so the next one asks for another.
+                    code = ""
+                    codeNeeded = false
+                }
                 self.error = error.userMessage(appLocale)
             }
             saving = false
+        }
+    }
+
+    private func emailCode() async {
+        do {
+            let token = try await scope.repo.freshAccessToken()
+            try await SettingsAuthClient().requestReauthenticationNonce(accessToken: token)
+            code = ""
+            codeNeeded = true
+            error = nil
+        } catch {
+            self.error = error.userMessage(appLocale)
         }
     }
 }
