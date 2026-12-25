@@ -199,6 +199,10 @@ export function useReleaseNumber() {
         queryKey: keys.company(companyId),
         refetchType: "active",
       });
+      void queryClient.invalidateQueries({
+        queryKey: keys.textEnablements.all(companyId),
+        refetchType: "active",
+      });
     },
   });
 }

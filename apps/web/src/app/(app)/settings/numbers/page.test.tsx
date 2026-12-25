@@ -5,16 +5,15 @@ import type { CompanyView, PhoneNumberSummary } from "@/lib/api/types";
 import NumbersSettingsPage from "./page";
 
 /**
- * #74: a plan-included number can be (re)provisioned in-app whenever a slot is
- * open — the fix for a Starter who releases their only number and was otherwise
- * stranded (the old affordance was Pro-only). These tests pin the page's gating
- * logic: which affordance/empty-state renders for each plan × slot state. The
- * heavy child sections are stubbed so the assertions are about the gate alone.
+ * What the page shows, and in what order. The cards themselves are stubbed and have
+ * their own suites.
  */
 const state = {
   role: "owner" as "owner" | "admin" | "member",
   company: null as unknown as CompanyView,
   numbers: [] as PhoneNumberSummary[],
+  portsPending: false,
+  registrationUnfinished: false,
 };
 
 /** #523: was the held-numbers route enabled, and what did it answer. */
@@ -69,7 +68,13 @@ vi.mock("@/lib/api/numbers", () => ({
   }),
 }));
 vi.mock("@/lib/api/porting", () => ({
-  usePortRequests: () => ({ isPending: false, data: { data: [] } }),
+  usePortRequests: () => ({ isPending: state.portsPending }),
+}));
+vi.mock("@/lib/api/text-enablement", () => ({
+  useTextEnablements: () => ({ isPending: false }),
+}));
+vi.mock("@/lib/api/registration", () => ({
+  useRegistration: () => ({ isPending: false, data: undefined }),
 }));
 /**
  * #523: the page asks WHY a suspended number is suspended — but only when it
@@ -84,49 +89,39 @@ vi.mock("@/lib/api/billing", () => ({
     return { data: held.data };
   },
 }));
-/**
- * #523: the card is stubbed (its copy has its own suites) but its props are
- * recorded — `subscriptionActive` is half the release rule and defaults FALSE,
- * so forgetting to pass it does not fail loudly, it silently withholds the
- * release control from every held number on the screen.
- */
+/** What each number's card was told. */
 const numberCard = vi.hoisted(() => ({
-  props: [] as { subscriptionActive?: boolean }[],
+  props: [] as { subscriptionActive?: boolean; offersOwnSettings: boolean }[],
 }));
 vi.mock("@/components/settings/number-card", () => ({
   NumberCard: (props: {
     number: PhoneNumberSummary;
     subscriptionActive?: boolean;
+    offersOwnSettings: boolean;
   }) => {
     numberCard.props.push(props);
     return <div>card:{props.number.status}</div>;
   },
 }));
 vi.mock("@/components/settings/provision-number-dialog", () => ({
-  ProvisionNumberDialog: () => <button type="button">Add a number</button>,
+  ProvisionNumberDialog: () => null,
 }));
-/**
- * #523: the port section is the ONLY card a transferred-in number gets, so it
- * has to be handed the numbers list and the billing answer or a held ported
- * line has nowhere to be explained. Recorded rather than rendered — the card's
- * own copy has its own suite; what this file owns is the wiring.
- */
-const portSection = vi.hoisted(() => ({
-  props: null as { numbers?: unknown[]; held?: unknown } | null,
+vi.mock("@/components/settings/start-port-dialog", () => ({
+  StartPortDialog: () => null,
+}));
+vi.mock("@/components/settings/start-text-enable-dialog", () => ({
+  StartTextEnableDialog: () => null,
 }));
 vi.mock("@/components/settings/port-section", () => ({
-  PortSection: (props: { numbers?: unknown[]; held?: unknown }) => {
-    portSection.props = props;
-    return null;
-  },
+  PortSection: () => null,
 }));
 vi.mock("@/components/settings/text-enable-section", () => ({
   TextEnableSection: () => null,
 }));
 vi.mock("@/components/settings/registration-section", () => ({
-  RegistrationSection: () => null,
+  RegistrationSection: () => <div>registration</div>,
+  isRegistrationUnfinished: () => state.registrationUnfinished,
 }));
-
 
 function company(overrides: Partial<CompanyView> = {}): CompanyView {
   return {
@@ -169,7 +164,8 @@ beforeEach(() => {
   state.numbers = [];
   held.asked = false;
   held.data = undefined;
-  portSection.props = null;
+  state.portsPending = false;
+  state.registrationUnfinished = false;
   numberCard.props = [];
 });
 
@@ -199,19 +195,6 @@ describe("#523 asking why a number is on hold", () => {
     expect(held.asked).toBe(false);
   });
 
-  it("hands the transfer stepper what it needs to explain a held ported line", () => {
-    // A ported row is de-duplicated OUT of the number cards on purpose, so the
-    // stepper is the only surface it has. Without both of these it goes on
-    // saying "Live on Loonext" over a number that cannot send — which is the
-    // whole D4 defect, and it is invisible from inside the port card.
-    const held523 = { reason: "over_plan_allowance", held: [], allowance: 1 };
-    held.data = held523;
-    state.numbers = [suspendedNumber()];
-    render();
-    expect(portSection.props?.numbers).toEqual(state.numbers);
-    expect(portSection.props?.held).toBe(held523);
-  });
-
   it("tells each card whether the plan is live, so a held one can be released", () => {
     // The release rule refuses a suspended number on a dead subscription — the
     // problem there is the card, not the plan, and an irreversible control in
@@ -237,129 +220,135 @@ describe("#523 asking why a number is on hold", () => {
   });
 });
 
-describe("/settings/numbers provisioning affordance (#74)", () => {
-  it("lets an active Starter with an open slot get a number (release dead-end fix)", () => {
-    state.company = company({ plan: "starter", subscription_status: "active" });
-    state.numbers = []; // released their only number → no non-released rows
+describe("a number's own settings", () => {
+  const offered = () => numberCard.props.map((card) => card.offersOwnSettings);
+
+  it("are left out when they would repeat the workspace's", () => {
+    state.numbers = [{ ...activeNumber(), has_own_settings: false }];
+    render();
+    expect(offered()).toEqual([false]);
+  });
+
+  it("are offered on a second number", () => {
+    state.numbers = [
+      { ...activeNumber(), has_own_settings: false },
+      { ...activeNumber(), id: "n2", has_own_settings: false },
+    ];
+    render();
+    expect(offered()).toEqual([true, true]);
+  });
+
+  it("stay reachable on an only number that has some", () => {
+    state.numbers = [{ ...activeNumber(), has_own_settings: true }];
+    render();
+    expect(offered()).toEqual([true]);
+  });
+});
+
+describe("the order of the page", () => {
+  it("puts US registration above everything else until it is approved", () => {
+    state.numbers = [activeNumber()];
+    state.registrationUnfinished = true;
     const html = render();
-    expect(html).toContain("Add a number");
-    expect(html).toContain("included in your plan");
-    // The misleading "created automatically" line is gone once a slot is open.
+    expect(html.indexOf("registration")).toBeGreaterThan(html.indexOf("card:"));
+    expect(html.indexOf("registration")).toBeLessThan(
+      html.indexOf("Add a number"),
+    );
+  });
+
+  it("moves it to the end once approved", () => {
+    state.numbers = [activeNumber()];
+    const html = render();
+    expect(html.indexOf("registration")).toBeGreaterThan(
+      html.indexOf("Add a number"),
+    );
+  });
+
+  it("draws nothing until every part has loaded, so nothing jumps", () => {
+    state.numbers = [activeNumber()];
+    state.portsPending = true;
+    const html = render();
+    expect(html).toContain("Loading numbers");
+    expect(html).not.toContain("card:");
+  });
+});
+
+describe("adding a number", () => {
+  const TRANSFER = "Bring your existing number";
+  const LANDLINE = "Add texting to a landline";
+  const NEW = "Get a new number";
+  const two = () => [activeNumber(), { ...activeNumber(), id: "n2" }];
+
+  it("offers all three ways while the plan has a free number", () => {
+    // Also the way back for a Starter who released their only number (#74).
+    const html = render();
+    expect(html).toContain(NEW);
+    expect(html).toContain("Included in your plan.");
+    expect(html).toContain(TRANSFER);
+    expect(html).toContain(LANDLINE);
     expect(html).not.toContain("created automatically");
   });
 
-  it("offers a US-enabled Starter its 2nd number as a $5 paid extra (#105)", () => {
-    state.company = company({
-      plan: "starter",
-      subscription_status: "active",
-      us_texting_enabled: true,
-    });
+  it("offers Pro its second number as included", () => {
+    state.company = company({ plan: "pro" });
+    state.numbers = [activeNumber()];
+    expect(render()).toContain("Included in your plan.");
+  });
+
+  it("does not offer a transfer or a landline the server would refuse", () => {
+    // Both need a number the plan includes, and the refusal came after the form.
+    state.company = company({ us_texting_enabled: true });
     state.numbers = [activeNumber()];
     const html = render();
-    expect(html).toContain("Add a number");
-    expect(html).toContain("$5");
-    // The shared-quota truth is stated BEFORE the buy (#80).
-    expect(html).toContain("shared across all your numbers");
+    expect(html).not.toContain(TRANSFER);
+    expect(html).not.toContain(LANDLINE);
+    expect(html).toContain("you need a free number in your plan");
+    expect(html).toContain('href="/settings/billing"');
   });
 
-  it("hides the paid-extra affordance without US texting enabled (#105)", () => {
-    state.company = company({
-      plan: "starter",
-      subscription_status: "active",
-      country: "US",
-      us_texting_enabled: false,
-    });
+  it("states what an extra number costs", () => {
+    state.company = company({ us_texting_enabled: true });
     state.numbers = [activeNumber()];
+    expect(render()).toContain("$5 a month.");
+
+    state.company = company({ plan: "pro", us_texting_enabled: true });
+    state.numbers = two();
     const html = render();
-    expect(html).not.toContain("Add a number");
+    expect(html).toContain("$4 a month.");
+    // Pro is the largest plan, so there is nothing to look at.
+    expect(html).not.toContain('href="/settings/billing"');
   });
 
-  // #464: "Why is extra phone number US only?? that makes no sense." It didn't.
-  // Canada has no 10DLC equivalent, so `us_texting_enabled` is never true for a
-  // CA workspace — and this page required it, which refused every Canadian
-  // customer forever, for a carrier rule that does not apply to them.
-  it("offers a Canadian workspace its paid extra, with no registration wait", () => {
-    state.company = company({
-      plan: "starter",
-      subscription_status: "active",
-      country: "CA",
-      us_texting_enabled: false,
-    });
+  it("names the currency where a bare dollar sign means another one", () => {
+    // #464: a Canadian workspace can buy one too, with no registration wait.
+    state.company = company({ country: "CA", us_texting_enabled: false });
     state.numbers = [activeNumber()];
-    const html = render();
-    expect(html).toContain("Add a number");
-    expect(html).toContain("$5");
+    expect(render()).toContain("US$5 a month.");
   });
 
-  it("still holds a Canadian Starter to the hard 2-number max", () => {
-    state.company = company({
-      plan: "starter",
-      subscription_status: "active",
-      country: "CA",
-      us_texting_enabled: false,
-    });
-    state.numbers = [
-      activeNumber(),
-      { ...activeNumber(), id: "00000000-0000-4000-8000-000000000002" },
-    ];
-    const html = render();
-    expect(html).not.toContain("Add a number");
+  it("says why when no more can be added", () => {
+    state.company = company({ us_texting_enabled: false });
+    state.numbers = [activeNumber()];
+    const waiting = render();
+    expect(waiting).toContain("numbers are all in use.");
+    expect(waiting).not.toContain(NEW);
+
+    state.company = company({ us_texting_enabled: true });
+    state.numbers = two();
+    const full = render();
+    expect(full).toContain("numbers are all in use.");
+    expect(full).not.toContain(NEW);
   });
 
-  it("hides the affordance at Starter's hard 2-number max (#105)", () => {
-    state.company = company({
-      plan: "starter",
-      subscription_status: "active",
-      us_texting_enabled: true,
-    });
-    state.numbers = [
-      activeNumber(),
-      { ...activeNumber(), id: "00000000-0000-4000-8000-000000000002" },
-    ];
-    const html = render();
-    expect(html).not.toContain("Add a number");
-  });
-
-  it("offers a US-enabled Pro a 3rd number as a $4 paid extra (#105)", () => {
-    state.company = company({
-      plan: "pro",
-      subscription_status: "active",
-      us_texting_enabled: true,
-    });
-    state.numbers = [
-      activeNumber(),
-      { ...activeNumber(), id: "00000000-0000-4000-8000-000000000002" },
-    ];
-    const html = render();
-    expect(html).toContain("Add a number");
-    expect(html).toContain("$4");
-    expect(html).toContain("shared across all your numbers");
-  });
-
-  it("shows the 'created automatically' note before the subscription is active", () => {
-    state.company = company({
-      plan: "starter",
-      subscription_status: "incomplete",
-    });
-    state.numbers = [];
+  it("says the number comes by itself before the subscription starts", () => {
+    state.company = company({ subscription_status: "incomplete" });
     const html = render();
     expect(html).toContain("created automatically");
     expect(html).not.toContain("Add a number");
   });
 
-  it("offers Pro its second number when one slot is used", () => {
-    state.company = company({ plan: "pro", subscription_status: "active" });
-    state.numbers = [activeNumber()];
-    const html = render();
-    expect(html).toContain("Add a number");
-    expect(html).toContain("Pro includes a second number");
-  });
-
-  it("hides the affordance from non-managers (members)", () => {
+  it("is only for people who manage numbers", () => {
     state.role = "member";
-    state.company = company({ plan: "starter", subscription_status: "active" });
-    state.numbers = [];
-    const html = render();
-    expect(html).not.toContain("Add a number");
+    expect(render()).not.toContain("Add a number");
   });
 });

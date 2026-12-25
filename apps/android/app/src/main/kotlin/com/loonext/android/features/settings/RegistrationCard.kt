@@ -2,6 +2,8 @@ package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Column
 import com.loonext.android.core.model.allows
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Row
@@ -35,6 +37,7 @@ import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 /**
  * Settings' card for US texting: turning it on in Canada, then the registration itself.
@@ -63,11 +66,28 @@ fun RegistrationBlock(
         EnableUsCard(scope, company, pause, onChanged)
         return
     }
+    val isUnfinished = isRegistrationUnfinished(company, registration)
     SettingsCard(
         title = t("settingsMore.textingRegistration"),
-        description = t("settingsMore.textingRegistrationDesc"),
+        description = if (isUnfinished) t("settingsMore.textingRegistrationDesc") else null,
+        anchor = "us-registration",
     ) {
-        RegistrationSteps(scope, company, registration, onChanged)
+        if (isUnfinished) {
+            RegistrationSteps(scope, company, registration, onChanged)
+        } else {
+            val approvedAt = parseServerTime(registration.campaign?.approved_at)
+            ReadOnlyLine(
+                if (approvedAt == null) {
+                    t("settingsMore.regLive")
+                } else {
+                    val day = approvedAt.atZone(ZoneId.systemDefault()).toLocalDate()
+                    t(
+                        "settingsMore.regApprovedOn",
+                        "date" to TimestampFormat.shortDate(day, LocalAppLocale.current, includeYear = true),
+                    )
+                },
+            )
+        }
     }
 }
 
@@ -117,6 +137,8 @@ internal fun RegistrationSteps(
             submissionCount = rejected.submission_count,
             onGoToField = { focusField = it },
         )
+    } else if (campaign?.deactivated_at != null) {
+        ReadOnlyLine(t("settingsMore.regDeactivated"), Modifier.padding(top = 8.dp))
     }
 
     // Sole-proprietor brands verify ownership with an SMS PIN to the
@@ -218,7 +240,7 @@ private fun EnableUsCard(
     // before the pause existed rather than guessing in either direction.
     val copy = enableUsCopy(fee, pause.isPaused, locale)
 
-    SettingsCard(title = t("settingsMore.usTexting"), description = copy.description) {
+    SettingsCard(title = t("settingsMore.usTexting"), description = copy.description, anchor = "us-texting") {
         if (SettingsRoleGate.canEnableUsTexting(scope.role)) {
             // ABOVE THE BUTTON, because it is what pressing the button gets you
             // and when. Under it, the disclosure would be read after the press.

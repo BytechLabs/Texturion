@@ -14,19 +14,28 @@ import org.junit.Test
  */
 class ExtraNumberGateTest {
 
+    /** A Pro workspace using both numbers its plan includes, unless a test says otherwise. */
+    private fun blockedReason(
+        country: String,
+        usTextingEnabled: Boolean,
+        billingCurrency: String?,
+        plan: String? = "pro",
+        numbersInUse: Int = 2,
+    ): String? = extraNumberBlockedReason(plan, numbersInUse, country, usTextingEnabled, billingCurrency)
+
     @Test
     fun `a Canadian workspace may buy one, with no registration to wait on`() {
         // Canada has no 10DLC equivalent, so us_texting_enabled is never true
         // for a CA workspace. Requiring it refused every Canadian customer
         // forever, for a US carrier rule that does not apply to them.
         assertNull(
-            extraNumberBlockedReason(country = "CA", usTextingEnabled = false, billingCurrency = "usd"),
+            blockedReason(country = "CA", usTextingEnabled = false, billingCurrency = "usd"),
         )
     }
 
     @Test
     fun `a US workspace waits for carrier approval`() {
-        val reason = extraNumberBlockedReason(country = "US", usTextingEnabled = false, billingCurrency = "usd")
+        val reason = blockedReason(country = "US", usTextingEnabled = false, billingCurrency = "usd")
         assertTrue(
             "should name the gate, got: $reason",
             reason?.contains("US texting") == true,
@@ -36,17 +45,32 @@ class ExtraNumberGateTest {
     @Test
     fun `an approved US workspace may buy one`() {
         assertNull(
-            extraNumberBlockedReason(country = "US", usTextingEnabled = true, billingCurrency = "usd"),
+            blockedReason(country = "US", usTextingEnabled = true, billingCurrency = "usd"),
         )
     }
 
     @Test
     fun `a country the provisioner cannot order in is refused`() {
         // The gate guards a CHARGE, so an unrecognised country fails closed.
-        val reason = extraNumberBlockedReason(country = "GB", usTextingEnabled = true, billingCurrency = "usd")
+        val reason = blockedReason(country = "GB", usTextingEnabled = true, billingCurrency = "usd")
         assertTrue(
             "should say which countries work, got: $reason",
             reason?.contains("US and Canadian") == true,
+        )
+    }
+
+    @Test
+    fun `Starter stops at two numbers and Pro does not`() {
+        val reason = blockedReason("CA", usTextingEnabled = false, billingCurrency = "usd", plan = "starter")
+        assertTrue("should name the limit, got: $reason", reason?.contains("2 numbers") == true)
+        assertNull(
+            blockedReason(
+                "CA",
+                usTextingEnabled = false,
+                billingCurrency = "usd",
+                plan = "starter",
+                numbersInUse = 1,
+            ),
         )
     }
 
@@ -55,7 +79,7 @@ class ExtraNumberGateTest {
         // The string is the only thing the customer is told, so a blocked case
         // that says nothing is worse than no gate at all.
         for (args in listOf("US" to false, "GB" to true)) {
-            val reason = extraNumberBlockedReason(args.first, args.second, "usd")
+            val reason = blockedReason(args.first, args.second, "usd")
             assertTrue("${args.first} must explain itself", (reason?.length ?: 0) > 20)
         }
     }
@@ -65,7 +89,7 @@ class ExtraNumberGateTest {
         // #522: the extra-number prices are filed in USD only, so Stripe refuses
         // an item in another currency outright. Said in a sentence rather than
         // left to arrive as a failed charge.
-        val reason = extraNumberBlockedReason(
+        val reason = blockedReason(
             country = "CA",
             usTextingEnabled = false,
             billingCurrency = "cad",
@@ -82,14 +106,14 @@ class ExtraNumberGateTest {
         // must not lose somebody a purchase the server would allow. Mirrors
         // billingCurrencyOf on the server.
         assertNull(
-            extraNumberBlockedReason(
+            blockedReason(
                 country = "CA",
                 usTextingEnabled = false,
                 billingCurrency = null,
             ),
         )
         assertNull(
-            extraNumberBlockedReason(
+            blockedReason(
                 country = "CA",
                 usTextingEnabled = false,
                 billingCurrency = "  USD  ",
@@ -100,7 +124,7 @@ class ExtraNumberGateTest {
     @Test
     fun `the currency it enforces is the shared constant`() {
         assertNull(
-            extraNumberBlockedReason(
+            blockedReason(
                 country = "US",
                 usTextingEnabled = true,
                 billingCurrency = EXTRA_NUMBER_CURRENCY,

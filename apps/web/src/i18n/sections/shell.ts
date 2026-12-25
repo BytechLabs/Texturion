@@ -154,7 +154,7 @@ export const shellEn = {
   regNumberActionNeeded:
     "We couldn't finish setting up your number. Choose a number to finish setup.",
   regHostedReview:
-    "Text-enabling your existing number. Carrier review usually takes a few business days. Calls keep working the whole time.",
+    "Adding texting to your existing number. Carrier review usually takes a few business days. Calls keep working the whole time.",
   regPending:
     "US texting activates in ~3 to 7 business days (carrier approval). Calling, receiving texts, and texting Canadian numbers already work.",
   regBusinessDetailsNeeded: "Enter your business details for US texting",

@@ -124,20 +124,20 @@ class BuyingSwitchTest {
 
     @Test
     fun `an extra number is offered while buying is on`() {
-        show { scope -> AddNumberCard(scope, company(canBuy = true), listOf(number), onChanged = {}) }
-        compose.onNodeWithText("Choose a number").assertExists()
+        show { scope -> AddNumberCard(scope, company(canBuy = true), numbersInUse = 1, onOpenPlans = {}, onChanged = {}) }
+        compose.onNodeWithText("Get a new number").assertExists()
     }
 
     @Test
     fun `no extra number is offered while buying is off`() {
-        show { scope -> AddNumberCard(scope, company(canBuy = false), listOf(number), onChanged = {}) }
-        compose.onNodeWithText("Choose a number").assertDoesNotExist()
+        show { scope -> AddNumberCard(scope, company(canBuy = false), numbersInUse = 1, onOpenPlans = {}, onChanged = {}) }
+        compose.onNodeWithText("Get a new number").assertDoesNotExist()
     }
 
     @Test
     fun `a number the plan includes can still be added`() {
-        show { scope -> AddNumberCard(scope, company(canBuy = false), emptyList(), onChanged = {}) }
-        compose.onNodeWithText("Choose a number").assertExists()
+        show { scope -> AddNumberCard(scope, company(canBuy = false), numbersInUse = 0, onOpenPlans = {}, onChanged = {}) }
+        compose.onNodeWithText("Get a new number").assertExists()
     }
 
     @Test

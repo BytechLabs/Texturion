@@ -358,6 +358,8 @@ struct PhoneNumberSummary: Codable, Sendable {
     let retrying: Bool?
     /// #722: GET /v1/numbers only. What this member may do now (remediate). Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil
+    /// GET /v1/numbers only. Whether it has a greeting, hours or replies of its own.
+    var has_own_settings: Bool? = nil
 }
 
 struct RegistrationSummary: Codable, Sendable {

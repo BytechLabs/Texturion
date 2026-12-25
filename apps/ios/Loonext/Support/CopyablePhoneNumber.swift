@@ -4,12 +4,10 @@ import UIKit
 struct CopyablePhoneNumber: View {
     let number: String?
     var label: String? = nil
-    var struckThrough = false
     var minimumHeight: CGFloat? = nil
 
     var body: some View {
         Text(label ?? formatPhone(number))
-            .strikethrough(struckThrough)
             .frame(minHeight: minimumHeight, alignment: .leading)
             .phoneNumberCopyOnHold(number)
     }

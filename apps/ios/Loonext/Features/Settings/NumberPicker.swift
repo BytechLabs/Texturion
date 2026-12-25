@@ -277,6 +277,7 @@ struct NumberPickerSheet: View {
     let country: String
     let initialAreaCode: String?
     let title: String
+    var note: String?
     let pending: Bool
     let error: String?
     let onDismiss: @MainActor () -> Void
@@ -290,6 +291,9 @@ struct NumberPickerSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if let note {
+                        ReadOnlyLine(note).padding(.bottom, 12)
+                    }
                     NumberPicker(
                         repo: scope.repo,
                         country: country,

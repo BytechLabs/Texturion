@@ -1,5 +1,9 @@
 import SwiftUI
 
+/// CANADIAN_LOA_TEMPLATE_URL in apps/web/src/components/porting/copy.ts.
+private let canadianLoaTemplate =
+    URL(string: "https://support.telnyx.com/en/articles/6205951-porting-a-canadian-number")!
+
 // MARK: - Port form (create phase 2 + fix-and-resubmit share it)
 
 struct PortForm: Equatable, Sendable {
@@ -150,69 +154,11 @@ struct PortFormFields: View {
     }
 }
 
-// MARK: - Ports block: start affordance + one tracker card per port
+// MARK: - One card per transfer still under way
 
-@MainActor
-struct PortsBlock: View {
-    let scope: SettingsScope
-    let company: CompanyView
-    let ports: [PortRequest]
-    /// #523 — the numbers list, so a FINISHED transfer can find out whether the
-    /// line it delivered still works. A port row knows the transfer completed
-    /// and nothing at all about a hold, which is how this block came to say
-    /// "Ported, all done" an inch under a number card saying "On hold".
-    /// `portedLineIsOnHold` is the whole of the matching rule.
-    let numbers: [PhoneNumberSummary]
-    let onChanged: @MainActor () -> Void
-
-    @State private var starting = false
-
-    @Environment(\.appLocale) private var appLocale
-
-    var body: some View {
-        ForEach(ports.filter { $0.status != PortStatus.cancelled }, id: \.id) { port in
-            PortCard(
-                scope: scope,
-                port: port,
-                onHold: portedLineIsOnHold(port, in: numbers),
-                onChanged: onChanged
-            )
-        }
-
-        if SettingsRoleGate.canManageNumbers(scope.role) && company.subscriptionActive {
-            SettingsCard(
-                title: AppStrings.translate(appLocale, "settingsMore.bringNumber"),
-                description: AppStrings.translate(appLocale, "settingsMore.bringNumberDesc")
-            ) {
-                Button(AppStrings.translate(appLocale, "settingsMore.startTransfer")) {
-                    starting = true
-                }
-                    .buttonStyle(.secondary)
-            }
-            .sheet(isPresented: $starting) {
-                StartPortSheet(scope: scope, company: company) {
-                    starting = false
-                    onChanged()
-                } onDismiss: {
-                    starting = false
-                }
-            }
-        }
-    }
-}
-
-private struct PortCard: View {
+struct PortCard: View {
     let scope: SettingsScope
     let port: PortRequest
-    /// #523 — the line this finished transfer delivered is SUSPENDED. Resolved
-    /// by `PortsBlock` from the numbers list, false on every ordinary transfer.
-    ///
-    /// It changes two things and deliberately not a third: the pill stops
-    /// celebrating, and a sentence says which of the two things is held. The
-    /// STEPPER is left fully filled, because it reports the transfer's own story
-    /// and that story is true — the number did move to us. Dimming it would
-    /// replace one wrong claim with another.
-    let onHold: Bool
     let onChanged: @MainActor () -> Void
 
     @State private var fixing = false
@@ -237,107 +183,65 @@ private struct PortCard: View {
     /// moot). `in-process` is included even though #319 names only the other
     /// three, because it is where a submitted transfer actually sits — `submit`
     /// and `resubmit` below both land the order there (routes/porting.ts) — so
-    /// leaving it out would blank the guidance for most of the wait. The
-    /// tracker already folds it in with the other two at "In progress"
-    /// (`portStepIndex`), and web/Android gate on the same four.
+    /// leaving it out would blank the guidance for most of the wait. Web and
+    /// Android gate on the same four.
     private var isPreCutover: Bool { preCutoverStatuses.contains(port.status) }
+
+    private var canSubmit: Bool {
+        canManage && port.status == PortStatus.draft && port.has_loa && port.has_invoice
+            && port.allowed_actions.allows("submit")
+    }
+
+    private var canResubmit: Bool {
+        canManage && port.status == PortStatus.exception && port.allowed_actions.allows("fix_and_resubmit")
+    }
 
     var body: some View {
         SettingsCard(
-            title: AppStrings.translate(
-                appLocale,
-                "settingsMore.transferTitle",
-                ["number": formatPhone(port.phone_e164)]
-            ),
+            title: formatPhone(port.phone_e164),
+            description: AppStrings.translate(appLocale, "settingsMore.portTransferring"),
             phoneNumber: port.phone_e164
         ) {
-            statusPill
-            Spacer().frame(height: 8)
-            PortStepper(status: port.status)
-
-            // #523: the line is on hold, said in the app's one sentence for a
-            // hold rather than a second copy of it. Directly under the stepper
-            // and above every other note on this card, because it is the only
-            // thing here that decides whether the number works today — the
-            // switch date, the temporary number and the registration note all
-            // describe a transfer, and this describes the line.
-            if onHold {
-                Text(
-                    portedLineOnHoldLine(
-                        canManageBilling: SettingsRoleGate.canManageBilling(scope.role),
-                        locale: appLocale
-                    )
+            PortStepper(steps: portSteps(port))
+            if let line = portStateLine(port, locale: appLocale) {
+                ReadOnlyLine(line)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
+            }
+            if port.status == PortStatus.exception {
+                // #319: the carrier's own token translated into what happened
+                // and the one thing to change, with a jump into the fix sheet
+                // at the field it concerns. The raw reason is not lost — the
+                // notice keeps it on screen, demoted, and it is all the
+                // customer has when the catalogue does not recognise it.
+                RejectionNotice(
+                    domain: .port,
+                    reason: port.rejection_reason,
+                    submissionCount: port.submission_count,
+                    onGoToField: { field in
+                        // Viewers read the rejection but cannot act on it, the
+                        // same way "Fix and resubmit" below is owner/admin only.
+                        guard canManage else { return }
+                        focusField = field
+                        fixing = true
+                    }
                 )
-                .font(.golos(13))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
             }
-
-            // Grouped for one mechanical reason: a ViewBuilder block takes ten
-            // children and this card was already at ten, so #319's checklist
-            // below had nowhere to go. These four are the card's context lines
-            // — what the carriers have said about THIS transfer — so they group
-            // without inventing a relationship. Group flattens into the
-            // enclosing stack, so nothing about the layout changes.
-            //
-            // The block stands at NINE children after #523's hold note above.
-            // The tenth is the last one that fits; the eleventh does not
-            // compile, and the error it produces names none of this.
-            Group {
-                if let foc = port.foc_date {
-                    Text(
-                        AppStrings.translate(
-                            appLocale, "settingsMore.focDate", ["date": foc]
-                        )
+            if let bridge = port.bridge_number_e164, port.messaging_port_status != "ported" {
+                CopyablePhoneNumber(
+                    number: bridge,
+                    label: AppStrings.translate(
+                        appLocale,
+                        "settingsMore.bridgeNumber",
+                        ["number": formatPhone(bridge)]
                     )
-                        .font(.golos(13))
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 6)
-                }
-                if port.status == PortStatus.exception {
-                    // #319: the carrier's own token translated into what happened
-                    // and the one thing to change, with a jump into the fix sheet
-                    // at the field it concerns. The raw reason is not lost — the
-                    // notice keeps it on screen, demoted, and it is all the
-                    // customer has when the catalogue does not recognise it.
-                    RejectionNotice(
-                        domain: .port,
-                        reason: port.rejection_reason,
-                        submissionCount: port.submission_count,
-                        onGoToField: { field in
-                            // Viewers read the rejection but cannot act on it, the
-                            // same way "Fix and resubmit" below is owner/admin only.
-                            guard canManage else { return }
-                            focusField = field
-                            fixing = true
-                        }
-                    )
-                    .padding(.top, 8)
-                }
-                if let bridge = port.bridge_number_e164 {
-                    CopyablePhoneNumber(
-                        number: bridge,
-                        label: AppStrings.translate(
-                            appLocale,
-                            "settingsMore.bridgeNumber",
-                            ["number": formatPhone(bridge)]
-                        )
-                    )
-                        .font(.golos(13))
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 6)
-                }
-                if port.assignment_blocked {
-                    Text(AppStrings.translate(appLocale, "settingsMore.registrationHeld"))
+                )
                     .font(.golos(13))
+                    .foregroundStyle(.secondary)
                     .padding(.top, 6)
-                }
             }
             if isPreCutover {
-                // Last of the informational block, above the actions: where the
-                // transfer is, then the facts about it, then what to do about
-                // them while there is still time.
                 PreCutoverChecklist()
             }
 
@@ -348,11 +252,20 @@ private struct PortCard: View {
                 Spacer().frame(height: 8)
                 PortDocumentsRow(scope: scope, port: port, onChanged: onChanged)
             }
+            if !canManage && (port.status == PortStatus.draft || port.status == PortStatus.exception) {
+                ReadOnlyLine(
+                    AppStrings.translate(
+                        appLocale,
+                        port.status == PortStatus.draft
+                            ? "settingsMore.portOwnerSubmits" : "settingsMore.portAskOwnerToFix"
+                    )
+                )
+                .padding(.top, 6)
+            }
 
             InlineError(actionError)
-            HStack(spacing: 8) {
-                if canManage && port.status == PortStatus.draft && port.has_loa && port.has_invoice
-                    && port.allowed_actions.allows("submit") {
+            WrappingRows(spacing: 8) {
+                if canSubmit {
                     Button(
                         AppStrings.translate(
                             appLocale,
@@ -362,8 +275,7 @@ private struct PortCard: View {
                         .buttonStyle(.filled)
                         .disabled(busy)
                 }
-                if canManage && port.status == PortStatus.exception
-                    && port.allowed_actions.allows("fix_and_resubmit") {
+                if canResubmit {
                     Button(AppStrings.translate(appLocale, "settingsMore.fixResubmit")) {
                         focusField = nil
                         fixing = true
@@ -371,12 +283,12 @@ private struct PortCard: View {
                         .buttonStyle(.filled)
                         .disabled(busy)
                 }
-                if canCancel && port.status != PortStatus.ported && port.status != PortStatus.cancelPending
-                    && port.allowed_actions.allows("cancel") {
+                if canCancel && port.status != PortStatus.ported && port.allowed_actions.allows("cancel") {
                     Button(AppStrings.translate(appLocale, "settingsMore.cancelTransfer")) {
                         cancelling = true
                     }
                         .buttonStyle(.secondary(BrandColor.destructive))
+                        .controlSize(canSubmit || canResubmit ? .regular : .small)
                         .disabled(busy)
                 }
             }
@@ -402,59 +314,6 @@ private struct PortCard: View {
                 onConfirm: { cancel() },
                 onDismiss: { cancelling = false }
             )
-        }
-    }
-
-    @ViewBuilder
-    private var statusPill: some View {
-        if onHold {
-            // #523: FIRST, so it can only ever replace the completed "Ported"
-            // pill — `portedLineIsOnHold` is false for every other status.
-            //
-            // "On hold" in the amber tone, the same three words and the same
-            // tone the number card's pill uses for this row: one line, one
-            // status word, whichever of its two cards the owner looks at. The
-            // pill it displaces was "Ported" in the POSITIVE (lime) tone, which
-            // is the loudest claim on the card and reads as "all done" — over a
-            // number that can neither send nor answer. The sentence under the
-            // stepper says which of the transfer and the line is held, so the
-            // shorter label cannot be read as the transfer stalling.
-            StatusPill(
-                label: AppStrings.translate(appLocale, "settingsMore.portOnHold"),
-                tone: .warn
-            )
-        } else {
-            switch port.status {
-            case PortStatus.cancelPending:
-                StatusPill(
-                    label: AppStrings.translate(appLocale, "settingsMore.portCancelling"),
-                    tone: .neutral
-                )
-            case PortStatus.exception:
-                StatusPill(
-                    label: AppStrings.translate(
-                        appLocale, "settingsMore.portNeedsAttention"
-                    ),
-                    tone: .warn
-                )
-            case PortStatus.ported:
-                StatusPill(
-                    label: AppStrings.translate(appLocale, "settingsMore.portStepPorted"),
-                    tone: .positive
-                )
-            default:
-                let index = portStepIndex(port.status)
-                // The carrier's own status word is the last resort, and it is
-                // deliberately NOT translated: it is theirs, and a guess at what
-                // a token we have never seen means would be worse than showing
-                // it. Same rule as the rejection reason two cards down.
-                StatusPill(
-                    label: portStepKeys.indices.contains(index)
-                        ? AppStrings.translate(appLocale, portStepKeys[index])
-                        : port.status,
-                    tone: .warn
-                )
-            }
         }
     }
 
@@ -494,33 +353,34 @@ private struct PortCard: View {
     }
 }
 
-/// The calm 4-step tracker: Draft → Submitted → In progress → Ported.
 private struct PortStepper: View {
-    let status: String
+    let steps: [PortStep]
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        let index = portStepIndex(status)
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(portStepKeys.enumerated()), id: \.offset) { i, step in
-                VStack(spacing: 2) {
-                    Circle()
-                        .fill(index >= i ? BrandColor.olive : Color(.secondarySystemFill))
-                        .frame(width: 10, height: 10)
-                    Text(AppStrings.translate(appLocale, step))
-                        .font(.golos(11))
-                        .foregroundStyle(index >= i ? Color.primary : Color.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(steps, id: \.labelKey) { step in
+                let label = AppStrings.translate(appLocale, step.labelKey)
+                HStack(spacing: 10) {
+                    Image(systemName: icon(step.state))
+                        .font(.scaled(IconSize.standard))
+                        .foregroundStyle(step.state == .todo ? BrandColor.muted400 : BrandColor.ink)
+                    Text(label)
+                        .font(.golos(14))
+                        .foregroundStyle(step.state == .todo ? BrandColor.muted600 : BrandColor.ink)
                 }
-                if i < portStepKeys.count - 1 {
-                    Rectangle()
-                        .fill(index > i ? BrandColor.olive : Color(.separator).opacity(0.5))
-                        .frame(height: 2)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, 4)
-                        .padding(.top, 4)
-                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label + AppStrings.translate(appLocale, step.state.spokenKey))
             }
+        }
+    }
+
+    private func icon(_ state: PortStepState) -> String {
+        switch state {
+        case .done: "checkmark.circle"
+        case .active: "clock"
+        case .todo: "circle"
         }
     }
 }
@@ -542,8 +402,8 @@ private struct PortStepper: View {
 /// top-down and stops early. Fixed copy, fixed order, byte-identical on web and
 /// Android, and nothing is added after the fourth.
 ///
-/// Deliberately quieter than the status pill above it. Nothing has gone wrong
-/// here, so it borrows ``ReachNote``'s neutral shell — the same inset well and
+/// Deliberately quiet. Nothing has gone wrong here, so it borrows
+/// ``ReachNote``'s neutral shell — the same inset well and
 /// radius — rather than the amber or destructive containers: a
 /// warning panel under a healthy transfer reads as a transfer that is not
 /// healthy, and it would out-shout the one line that reports where the transfer
@@ -599,18 +459,18 @@ private struct PortDocumentsRow: View {
     @State private var error: String?
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Text(AppStrings.translate(appLocale, "settingsMore.portDocsNote"))
-        .font(.golos(13))
-        .foregroundStyle(.secondary)
-        HStack(spacing: 8) {
+        ReadOnlyLine(AppStrings.translate(appLocale, "settingsMore.portDocsNote"))
+        WrappingRows(spacing: 8) {
             DocumentPickButton(
                 label: AppStrings.translate(
                     appLocale,
                     port.has_loa ? "settingsMore.replaceLoa" : "settingsMore.uploadLoa"
                 ),
                 fieldName: "loa",
+                accepts: .transfer,
                 disabled: uploading,
                 onPicked: { upload($0) },
                 onError: { error = $0 }
@@ -621,10 +481,18 @@ private struct PortDocumentsRow: View {
                     port.has_invoice ? "settingsMore.replaceBill" : "settingsMore.uploadBill"
                 ),
                 fieldName: "invoice",
+                accepts: .transfer,
                 disabled: uploading,
                 onPicked: { upload($0) },
                 onError: { error = $0 }
             )
+            if port.country == "CA" {
+                Button(AppStrings.translate(appLocale, "settingsMore.portDocCaTemplate")) {
+                    openURL(canadianLoaTemplate)
+                }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+            }
         }
         .padding(.top, 6)
         if uploading {
@@ -665,7 +533,7 @@ private struct PortDocumentsRow: View {
 
 // MARK: - Start-a-port sheet: portability check first, then the full account form
 
-private struct StartPortSheet: View {
+struct StartPortSheet: View {
     let scope: SettingsScope
     let company: CompanyView
     let onCreated: @MainActor () -> Void

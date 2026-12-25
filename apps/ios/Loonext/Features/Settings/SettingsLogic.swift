@@ -436,35 +436,73 @@ func isValidDayWindow(open: String, close: String) -> Bool {
     isValidHhmm(open) && isValidHhmm(close) && open != close
 }
 
-// MARK: - Port tracker stepper
+// MARK: - Transfer tracker (apps/web/src/components/porting/port-ui-state.ts)
 
-/// #228: catalogue KEYS rather than the four words.
-///
-/// The list is read from a plain `let` outside any view, which has no locale to
-/// look a sentence up with — so it holds the keys and the tracker translates
-/// them where it draws them. `portStepIndex` below is what every test asserts,
-/// and it is untouched: the index is the model, the words are the rendering.
-let portStepKeys = [
-    "settingsMore.portStepDraft",
-    "settingsMore.portStepSubmitted",
-    "settingsMore.portStepInProgress",
-    "settingsMore.portStepPorted",
+enum PortStepState: Sendable {
+    case done, active, todo
+
+    /// What VoiceOver adds after the step's name.
+    var spokenKey: String {
+        switch self {
+        case .done: "settingsMore.portStepDone"
+        case .active: "settingsMore.portStepInProgress"
+        case .todo: "settingsMore.portStepUpcoming"
+        }
+    }
+}
+
+struct PortStep: Equatable, Sendable {
+    let labelKey: String
+    let state: PortStepState
+}
+
+private let dateConfirmedStatuses: Set<String> = [
+    PortStatus.focDateConfirmed, PortStatus.activationInProgress, PortStatus.ported,
 ]
 
-/// Index into `portStepKeys` for the calm 4-step tracker; -1 = terminal/off-track.
-func portStepIndex(_ status: String) -> Int {
-    switch status {
-    case PortStatus.draft:
-        return 0
-    case PortStatus.submitted, PortStatus.exception:
-        return 1
-    case PortStatus.inProcess, PortStatus.focDateConfirmed, PortStatus.activationInProgress:
-        return 2
-    case PortStatus.ported:
-        return 3
-    default:
-        return -1
+/// The four steps of a transfer. None is under way while the carrier has turned it back.
+func portSteps(_ port: PortRequest) -> [PortStep] {
+    let steps: [(labelKey: String, isDone: Bool)] = [
+        ("settingsMore.portStepSubmittedLabel", port.status != PortStatus.draft),
+        ("settingsMore.portStepDateConfirmedLabel", dateConfirmedStatuses.contains(port.status)),
+        ("settingsMore.portStepNumberSwitchedLabel", port.status == PortStatus.ported),
+        ("settingsMore.portStepTextingLiveLabel", port.messaging_port_status == "ported" && !port.assignment_blocked),
+    ]
+    let current = port.status == PortStatus.exception ? nil : steps.firstIndex { !$0.isDone }
+    return steps.enumerated().map { index, step in
+        let state: PortStepState = step.isDone ? .done : index == current ? .active : .todo
+        return PortStep(labelKey: step.labelKey, state: state)
     }
+}
+
+/// What is happening with a transfer now, or nil while the carrier's refusal says it.
+func portStateLine(_ port: PortRequest, locale: String? = nil, timeZone: TimeZone = .current) -> String? {
+    if port.status == PortStatus.exception { return nil }
+    if port.assignment_blocked {
+        return AppStrings.translate(
+            locale, "settingsMore.portStateAssignmentBlocked", ["number": formatPhone(port.phone_e164)]
+        )
+    }
+    if port.messaging_port_status == "exception" {
+        return AppStrings.translate(locale, "settingsMore.portStateMessagingException")
+    }
+    if port.status == PortStatus.ported {
+        return AppStrings.translate(locale, "settingsMore.portStateNumberSwitched")
+    }
+    if dateConfirmedStatuses.contains(port.status) {
+        let day = parseWireTimestamp(port.foc_date).map {
+            TimestampFormat.weekdayAndDay($0, locale: locale, timeZone: timeZone)
+        }
+        return AppStrings.translate(
+            locale, "settingsMore.portStateFocConfirmed",
+            ["date": day ?? AppStrings.translate(locale, "settingsMore.portSwitchDateUnknown")]
+        )
+    }
+    if port.status == PortStatus.draft {
+        let hasDocuments = port.has_loa && port.has_invoice
+        return hasDocuments ? nil : AppStrings.translate(locale, "settingsMore.portStateDocumentsPending")
+    }
+    return AppStrings.translate(locale, "settingsMore.portStateSubmitted")
 }
 
 // MARK: - Formatting helpers
@@ -645,6 +683,9 @@ func usRegistrationFeeCents(_ currency: BillingCurrency) -> Int {
 /// no rule that yields a CAD figure for a $5 line.
 let extraNumberCurrency: BillingCurrency = .usd
 
+/// STARTER_MAX_TOTAL_NUMBERS in packages/shared/src/extra-numbers.ts.
+private let starterMaxTotalNumbers = 2
+
 /// Monthly price per extra number in the minor unit —
 /// EXTRA_NUMBER_MONTHLY_CENTS (#80: $5 Starter, $4 Pro).
 ///
@@ -659,8 +700,8 @@ func extraNumberMonthlyCents(_ plan: String?) -> Int? {
     }
 }
 
-/// "US$5/mo" to a CAD workspace, "$5/mo" to a USD one — nil when there is no
-/// plan whose price book applies.
+/// What one extra number costs each month: "US$5" to a CAD workspace, "$5" to a
+/// USD one, nil when there is no plan whose price book applies.
 ///
 /// #522: this card is where consent to the charge is given, so the bare "$5" it
 /// used to print was the defect in miniature — to a Canadian reader "$5" means
@@ -668,7 +709,7 @@ func extraNumberMonthlyCents(_ plan: String?) -> Int? {
 /// exactly when it differs from the reader's.
 func extraNumberMonthly(_ plan: String?, audience: BillingCurrency, locale: String? = nil) -> String? {
     guard let cents = extraNumberMonthlyCents(plan) else { return nil }
-    return formatMoneyIn(cents, extraNumberCurrency, audience: audience, locale: locale) + (locale == "fr-CA" ? "/mois" : "/mo")
+    return formatMoneyIn(cents, extraNumberCurrency, audience: audience, locale: locale)
 }
 
 /// Why this workspace cannot buy one more number, or nil when it can.
@@ -682,9 +723,10 @@ func extraNumberMonthly(_ plan: String?, audience: BillingCurrency, locale: Stri
 /// `usTextingEnabled` is the 10DLC gate and is NEVER true for a Canadian
 /// workspace, because Canada has no such registration — so that condition
 /// refused every Canadian customer forever, and told them "an extra number is a
-/// US number", which is not true. The Starter total cap is checked by the caller,
-/// which already counts live numbers.
+/// US number", which is not true.
 func extraNumberBlockedReason(
+    plan: String?,
+    numbersInUse: Int,
     country: String,
     usTextingEnabled: Bool,
     billingCurrency: String?,
@@ -696,6 +738,11 @@ func extraNumberBlockedReason(
     // US only: the carriers must approve the brand before a US number can text.
     if country == "US" && !usTextingEnabled {
         return AppStrings.translate(locale, "settingsMore.extraNumberUsTexting")
+    }
+    if plan == "starter" && numbersInUse >= starterMaxTotalNumbers {
+        return AppStrings.translate(
+            locale, "settingsMore.extraNumberStarterCap", ["max": String(starterMaxTotalNumbers)]
+        )
     }
     // #522: a Stripe subscription bills in ONE currency and every item on it has
     // to carry an amount in that currency, so a USD-only price cannot join a
@@ -2771,84 +2818,11 @@ func reinstateOutcomeMessage(
 /// opinion about one state into the product. This says what is true in BOTH
 /// cases and points at the one screen that says which.
 func suspendedNumberLine(canManageBilling: Bool, locale: String? = nil) -> String {
-    AppStrings.translate(locale, "settings.heldNoteLead") + " "
-        + heldNumberTail(canManageBilling: canManageBilling, locale: locale)
-}
-
-/// What is true of EVERY hold, and where the reader goes next.
-///
-/// Extracted because Settings › Numbers draws one held line on TWO cards. A
-/// transferred-in number gets a `NumberCard` (since #523 admitted `suspended`
-/// to the filter) AND a completed transfer tracker directly below it, and both
-/// have to describe the same line. Two hand-kept copies of a sentence whose
-/// whole job is to be exactly true drift, and the one that drifts is always the
-/// one on the surface nobody tests — which is precisely how the tracker went on
-/// saying "Ported" over a line that cannot send.
-///
-/// Neither caller names a CAUSE. `GET /v1/billing/held-numbers` decides that and
-/// sits behind `billing.manage`, so a tech reading either card cannot be told
-/// which of the two reasons applies, and re-deriving it from
-/// `subscription_status` would put a second opinion about one state into the
-/// product. Both sentences are true of an allowance hold and of a past-due one.
-func heldNumberTail(canManageBilling: Bool, locale: String? = nil) -> String {
-    AppStrings.translate(locale, "settings.heldTailFacts") + " "
-        + AppStrings.translate(
-            locale,
-            canManageBilling ? "settings.heldTailWhereOwner" : "settings.heldTailWhereMember"
-        )
-}
-
-/// #523 — has this COMPLETED transfer delivered a line that is now on hold?
-///
-/// # The contradiction this closes
-///
-/// #523 admitted `suspended` rows to the number-card filter, so a held ported
-/// line finally gets a card saying it is on hold. The transfer tracker beside it
-/// was left alone, and a completed one draws "Ported" in the POSITIVE tone over
-/// a fully filled olive stepper. One screen then said both "this line is on hold
-/// and cannot send" and "Ported, all done" — two stories about one line, which
-/// is worse than the single wrong story it replaced. The oldest-first restore
-/// makes it the likely pairing rather than an exotic one: the number a workspace
-/// ported in most recently is exactly the one left held.
-///
-/// # Why it is gated on the transfer being FINISHED
-///
-/// The pill it overrides is the completed one, and only that one. A transfer
-/// still with the carriers has its own true story — where the order has got to —
-/// and replacing that with "On hold" would be a fresh wrong story rather than a
-/// fix. The gate also keeps one real collision out: a landline that was
-/// text-enabled first (a `hosted` row, live, with this E.164 on it) and is being
-/// ported for voice afterwards would otherwise let a hold on the hosted row
-/// silence the in-flight tracker.
-///
-/// # Why it matches on the E.164
-///
-/// It is the one identifier the two rows are guaranteed to agree on after
-/// cutover; `phone_numbers.porting_status` is never sent to a client. A row that
-/// is `suspended` is by definition not `released`, so a number somebody gave up
-/// cannot resolve here and put a hold note on a line nobody holds.
-func portedLineIsOnHold(_ port: PortRequest, in numbers: [PhoneNumberSummary]) -> Bool {
-    guard port.status == PortStatus.ported else { return false }
-    return numbers.contains { number in
-        number.number_e164 == port.phone_e164 && number.status == NumberStatus.suspended
-    }
-}
-
-/// What the TRANSFER tracker says once the line it delivered is on hold.
-///
-/// It leads by naming which of the two things is held, because the card is
-/// titled "Transfer: …" and the pill above now reads "On hold" — the same three
-/// words the number card uses, so one line has one status word on this screen.
-/// Without this sentence those words could be read as the transfer itself
-/// stalling, which is a third wrong story and the one this card is least
-/// entitled to tell: the stepper below it is fully filled and correct, because
-/// the transfer genuinely did complete.
-///
-/// The rest is `heldNumberTail`, byte-identical to the number card's, so the two
-/// cards about one line cannot disagree about what a hold is.
-func portedLineOnHoldLine(canManageBilling: Bool, locale: String? = nil) -> String {
-    AppStrings.translate(locale, "settings.portedHoldLead") + " "
-        + heldNumberTail(canManageBilling: canManageBilling, locale: locale)
+    [
+        "settings.heldNoteLead",
+        "settings.heldTailFacts",
+        canManageBilling ? "settings.heldTailWhereOwner" : "settings.heldTailWhereMember",
+    ].map { AppStrings.translate(locale, $0) }.joined(separator: " ")
 }
 
 /// #523 — may this number be given up right now? ONE RULE, THREE CLIENTS.

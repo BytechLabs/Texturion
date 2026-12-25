@@ -1,6 +1,8 @@
 package com.loonext.android.features.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import com.loonext.android.core.model.allows
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ConfirmDialog
@@ -27,58 +29,31 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.model.CompanyView
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+/** Whether the carrier is waiting for the two documents, or for better ones. */
+internal fun needsDocuments(order: TextEnablementOrder): Boolean =
+    order.status == TextEnablementStatus.ACTION_REQUIRED ||
+        (order.status == TextEnablementStatus.PENDING && (!order.has_loa || !order.has_bill))
+
+private val REVIEW_STATUSES = setOf(
+    TextEnablementStatus.PENDING,
+    TextEnablementStatus.ACTION_REQUIRED,
+    TextEnablementStatus.IN_PROGRESS,
+)
+
 /**
- * Text-enablement (#157): "keep your number" — hosted SMS on an existing
- * landline/VoIP number while calls stay with the current carrier. Orders are
- * carrier-reviewed over days; the cards say so plainly and texting is live
- * only at `completed`.
+ * Texting being added to a landline (#157). Calls stay with the current carrier,
+ * which reviews the request over a few business days. Drawn only for an open
+ * order: a finished one is a number like any other. Same as
+ * apps/web/src/components/settings/text-enable-card.tsx.
  */
 @Composable
-fun TextEnableBlock(
-    scope: SettingsScope,
-    company: CompanyView,
-    orders: List<TextEnablementOrder>,
-    onChanged: () -> Unit,
-) {
-    val canManage = SettingsRoleGate.canManageNumbers(scope.role)
-    var starting by remember { mutableStateOf(false) }
-
-    orders.filter { it.status != TextEnablementStatus.CANCELLED }.forEach { order ->
-        TextEnableCard(scope, order, onChanged)
-    }
-
-    if (canManage && company.subscriptionActive) {
-        SettingsCard(
-            title = t("settingsMore.textEnableTitle"),
-            description = t("settingsMore.textEnableDesc"),
-        ) {
-            SecondaryButton(onClick = { starting = true }) {
-                Text(t("settingsMore.textEnableAction"))
-            }
-        }
-    }
-
-    if (starting) {
-        StartTextEnableDialog(
-            scope = scope,
-            onDismiss = { starting = false },
-            onCreated = {
-                starting = false
-                onChanged()
-            },
-        )
-    }
-}
-
-@Composable
-private fun TextEnableCard(
+internal fun TextEnableCard(
     scope: SettingsScope,
     order: TextEnablementOrder,
     onChanged: () -> Unit,
@@ -91,68 +66,50 @@ private fun TextEnableCard(
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
 
-    val open = order.status != TextEnablementStatus.COMPLETED &&
-        order.status != TextEnablementStatus.CANCELLED
+    val hasFailed = order.status == TextEnablementStatus.FAILED
+    val needsDocuments = needsDocuments(order)
 
     SettingsCard(
-        title = t("settingsMore.textEnableCardTitle", "number" to formatPhone(order.phone_e164)),
+        title = formatPhone(order.phone_e164),
+        description = t("settingsMore.hostedAdding"),
         phoneNumber = order.phone_e164,
     ) {
-        when (order.status) {
-            TextEnablementStatus.COMPLETED ->
-                StatusPill(t("settingsMore.teLive"), PillTone.Positive)
-
-            TextEnablementStatus.FAILED ->
-                StatusPill(t("settingsMore.teFailed"), PillTone.Bad)
-
-            TextEnablementStatus.ACTION_REQUIRED ->
-                StatusPill(t("settingsMore.statusActionNeeded"), PillTone.Warn)
-
-            TextEnablementStatus.IN_PROGRESS ->
-                StatusPill(t("settingsMore.teReviewing"), PillTone.Warn)
-
-            TextEnablementStatus.PENDING ->
-                StatusPill(t("settingsMore.teReceived"), PillTone.Warn)
-
-            else -> StatusPill(order.status, PillTone.Neutral)
+        if (hasFailed || needsDocuments) {
+            StatusPill(t("settingsMore.statusActionNeeded"), PillTone.Warn)
+            Spacer(Modifier.height(6.dp))
         }
-        Spacer(Modifier.height(6.dp))
-        // The carrier's own `last_error` is appended verbatim — it is their
-        // sentence, and a translation of it here would be a second copy that
-        // goes stale the moment they reword theirs.
-        val carrierSays = order.last_error
-            ?.let { t("settingsMore.colonReason", "reason" to it) }
-            ?: t("settingsMore.fullStop")
-        Text(
-            when (order.status) {
-                TextEnablementStatus.COMPLETED -> t("settingsMore.teLiveBody")
-
-                TextEnablementStatus.FAILED ->
-                    t("settingsMore.teFailedBody") + carrierSays +
-                        t("settingsMore.teFixAndResubmit")
-
-                TextEnablementStatus.ACTION_REQUIRED ->
-                    t("settingsMore.teActionBody") + carrierSays
-
-                else -> t("settingsMore.teReviewingBody")
+        ReadOnlyLine(
+            when {
+                // The carrier's own sentence, shown as it is.
+                hasFailed -> order.last_error?.takeIf { it.isNotBlank() }
+                    ?: t("settingsMore.hostedStateFailedFallback")
+                needsDocuments -> t("settingsMore.hostedStateActionRequired")
+                order.status == TextEnablementStatus.PENDING -> t("settingsMore.hostedStatePending")
+                else -> t("settingsMore.hostedStateInProgress")
             },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        if (canManage && open) {
+        if (hasFailed || needsDocuments) {
+            Spacer(Modifier.height(8.dp))
             // #722: each control also needs the server's list to offer its action.
-            if (order.allowed_actions.allows("upload_documents")) {
-                Spacer(Modifier.height(8.dp))
+            if (canManage && order.allowed_actions.allows("upload_documents")) {
                 TextEnableDocumentsRow(scope, order, onChanged)
+            } else if (!canManage) {
+                ReadOnlyLine(
+                    t(if (hasFailed) "settingsMore.hostedAskOwnerToFix" else "settingsMore.hostedOwnerUploads"),
+                )
             }
+        }
+        if (canManage && order.status in REVIEW_STATUSES) {
             Spacer(Modifier.height(8.dp))
             VerificationRow(scope, order, onChanged)
         }
 
         InlineError(actionError)
-        Row(modifier = Modifier.padding(top = 6.dp)) {
-            if (canManage && order.status == TextEnablementStatus.FAILED && order.allowed_actions.allows("resubmit")) {
+        val hasAnswered = order.status == TextEnablementStatus.ACTION_REQUIRED && order.has_loa && order.has_bill
+        val canResubmit = canManage && (hasFailed || hasAnswered) && order.allowed_actions.allows("resubmit")
+        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (canResubmit) {
                 Button(
                     onClick = {
                         busy = true
@@ -163,7 +120,7 @@ private fun TextEnableCard(
                                 scope.showMessage(
                                     AppStrings.translate(
                                         locale,
-                                        "settingsMore.orderResubmitted",
+                                        "settingsMore.hostedResubmitted",
                                     ),
                                 )
                                 onChanged()
@@ -184,27 +141,27 @@ private fun TextEnableCard(
                         },
                     )
                 }
-                Spacer(Modifier.width(8.dp))
             }
-            if (canCancel && open && order.allowed_actions.allows("cancel")) {
-                SecondaryButton(onClick = { cancelling = true }, enabled = !busy, color = MaterialTheme.colorScheme.error) {
-                    Text(
-                        t("settingsMore.cancelOrder"),
-                    )
-                }
+            if (canCancel && order.allowed_actions.allows("cancel")) {
+                SecondaryButton(
+                    onClick = { cancelling = true },
+                    enabled = !busy,
+                    color = MaterialTheme.colorScheme.error,
+                    compact = !canResubmit,
+                ) { Text(t("settingsMore.hostedCancelAction")) }
             }
         }
     }
 
     if (cancelling) {
         ConfirmDialog(
-            title = t("settingsMore.cancelTextEnableTitle"),
-            body = t("settingsMore.cancelTextEnableBody"),
-            confirmLabel = t("settingsMore.cancelOrder"),
+            title = t("settingsMore.hostedCancelTitle", "number" to formatPhone(order.phone_e164)),
+            body = t("settingsMore.hostedCancelBody"),
+            confirmLabel = t("settingsMore.hostedCancelAction"),
             destructive = true,
             pending = busy,
             error = actionError,
-            dismissLabel = t("settingsMore.keepItGoing"),
+            dismissLabel = t("settingsMore.hostedKeepGoing"),
             onDismiss = { cancelling = false },
             onConfirm = {
                 busy = true
@@ -214,10 +171,7 @@ private fun TextEnableCard(
                         scope.repo.cancelTextEnablement(scope.companyId, order.id)
                         cancelling = false
                         scope.showMessage(
-                            AppStrings.translate(
-                                locale,
-                                "settingsMore.textEnableCancelled",
-                            ),
+                            AppStrings.translate(locale, "settingsMore.hostedCancelled"),
                         )
                         onChanged()
                     } catch (cause: Exception) {
@@ -242,6 +196,7 @@ private fun TextEnableDocumentsRow(
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
     val picker = rememberDocumentPicker(
+        accepts = DocumentRules.Landline,
         onPicked = { upload ->
             uploading = true
             error = null
@@ -271,15 +226,12 @@ private fun TextEnableDocumentsRow(
         onError = { message -> error = message },
     )
 
-    Text(
-        t("settingsMore.teDocsNote"),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Row(modifier = Modifier.padding(top = 6.dp)) {
+    ReadOnlyLine(t("settingsMore.hostedDocsNote"))
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SecondaryButton(
             onClick = { picker.pick("loa") },
             enabled = !uploading,
+            compact = true,
         ) {
             Text(
                 if (order.has_loa) {
@@ -289,10 +241,10 @@ private fun TextEnableDocumentsRow(
                 },
             )
         }
-        Spacer(Modifier.width(8.dp))
         SecondaryButton(
             onClick = { picker.pick("bill") },
             enabled = !uploading,
+            compact = true,
         ) {
             Text(
                 if (order.has_bill) {
@@ -353,20 +305,17 @@ private fun VerificationRow(
         }
     }
 
-    Text(
-        t("settingsMore.ownershipCheckNote"),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Row(modifier = Modifier.padding(top = 6.dp)) {
+    ReadOnlyLine(t("settingsMore.hostedVerifyBody", "number" to formatPhone(order.phone_e164)))
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SecondaryButton(
             onClick = { requestCode("sms") },
             enabled = !requesting && !verifying,
+            compact = true,
         ) { Text(t("settingsMore.textMeTheCode")) }
-        Spacer(Modifier.width(8.dp))
         SecondaryButton(
             onClick = { requestCode("call") },
             enabled = !requesting && !verifying,
+            compact = true,
         ) { Text(t("settingsMore.callMeInstead")) }
     }
     if (codeSent) {
@@ -425,7 +374,7 @@ private fun VerificationRow(
 }
 
 @Composable
-private fun StartTextEnableDialog(
+internal fun StartTextEnableDialog(
     scope: SettingsScope,
     onDismiss: () -> Unit,
     onCreated: () -> Unit,
@@ -438,9 +387,9 @@ private fun StartTextEnableDialog(
     val locale = LocalAppLocale.current
 
     ConfirmDialog(
-        title = t("settingsMore.textEnableTitle"),
-        body = t("settingsMore.startTextEnableBody"),
-        confirmLabel = t("settingsMore.start"),
+        title = t("settingsMore.addNumberLandline"),
+        body = t("settingsMore.textEnableDialogBody"),
+        confirmLabel = t("settingsMore.textEnableStartAction"),
         pending = pending,
         error = error,
         onDismiss = onDismiss,
@@ -456,7 +405,7 @@ private fun StartTextEnableDialog(
                 try {
                     scope.repo.createTextEnablement(scope.companyId, idempotencyKey, e164)
                     scope.showMessage(
-                        AppStrings.translate(locale, "settingsMore.teOrderCreated"),
+                        AppStrings.translate(locale, "settingsMore.textEnableStarted"),
                     )
                     onCreated()
                 } catch (cause: Exception) {

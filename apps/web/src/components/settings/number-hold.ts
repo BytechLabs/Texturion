@@ -1,10 +1,4 @@
-import { numberForPort } from "@/components/porting/port-ui-state";
 import type { HeldNumbersView } from "@/lib/api/billing";
-import type {
-  CompanyView,
-  PhoneNumberSummary,
-  PortRequest,
-} from "@/lib/api/types";
 
 /**
  * #523 — WHY this number is suspended, and therefore what to tell its owner.
@@ -75,34 +69,4 @@ export function numberHoldState(args: {
   if (!args.subscriptionActive) return { kind: "subscription_inactive" };
 
   return { kind: "unknown" };
-}
-
-/**
- * The same question, asked from the PORT stepper.
- *
- * A transferred-in number is de-duplicated out of the `NumberCard` list (see
- * `port-ui-state.ts`), so its stepper is the only card it has — and the stepper
- * reads the port row, which knows the transfer finished and nothing about
- * whether the line still works. That is how a held ported number came to read
- * "Live on Loonext" with four green ticks over a number that cannot send.
- *
- * Composed out of the two existing pieces rather than given a rule of its own:
- * the port card must answer this question exactly as the number card does, or a
- * workspace holding one bought and one transferred line is told two different
- * stories about one plan.
- */
-export function holdForPort(
-  port: PortRequest,
-  numbers: readonly PhoneNumberSummary[],
-  company: Pick<CompanyView, "subscription_status">,
-  held: HeldNumbersView | undefined,
-): NumberHoldState | null {
-  const row = numberForPort(port, numbers);
-  if (!row) return null;
-  return numberHoldState({
-    status: row.status,
-    numberId: row.id,
-    subscriptionActive: company.subscription_status === "active",
-    held,
-  });
 }

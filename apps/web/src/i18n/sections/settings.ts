@@ -676,26 +676,25 @@ export const settingsEn = {
   /* #232 — the Text-us widget's snippet. */
   widgetTitle: "Text us button for your website",
   widgetBlurb:
-    "A button on your own site that turns a visitor into a conversation here. " +
-    "They type their number, we text them a code, and their message lands in " +
-    "your inbox like any other text.",
-  widgetShow: "Get the snippet",
+    "Visitors type a message and their number, and it lands in your inbox like " +
+    "any other text.",
+  widgetShow: "Get the code",
   /** #232: the frame showing the real widget on a stand-in page. */
   widgetPreviewTitle: "A preview of your Text us button",
   widgetPreviewHint: "Your site, with the button on it.",
   widgetStepCopy: "Copy the line below.",
   widgetStepPaste: "Paste it into your website, just before </body>.",
-  widgetStepSave: "Save and reload your site — the button appears bottom right.",
+  widgetStepSave: "Save and reload your site. The button appears bottom right.",
   widgetCopy: "Copy",
   widgetCopied: "Copied.",
   widgetCopyFailed: "Couldn't copy it. Select the line and copy it by hand.",
-  widgetLoadFailed: "Couldn't load your snippet. Try again.",
+  widgetLoadFailed: "Couldn't load your code. Try again.",
   widgetRotate: "Replace the key",
   widgetRotateWarning:
-    "The button stops working on every site using the old snippet, " +
+    "The button stops working on every site using the old code, " +
     "immediately. You'll need to paste the new one everywhere you installed it.",
   widgetRotateConfirm: "Replace it",
-  widgetRotated: "Replaced. Paste the new snippet on your site.",
+  widgetRotated: "Replaced. Paste the new code on your site.",
   /** #232 phase 3: which of the workspace's lines the website rings. */
   widgetLineLabel: "Which number website messages land on",
   widgetLineHelp:
@@ -1334,16 +1333,15 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   widgetTitle: "Bouton « Écrivez-nous » pour votre site Web",
   widgetBlurb:
-    "Un bouton sur votre propre site qui transforme un visiteur en " +
-    "conversation ici. Il entre son numéro, nous lui envoyons un code, et son " +
-    "message arrive dans votre boîte comme n'importe quel texto.",
+    "Les visiteurs écrivent un message et leur numéro, et il arrive dans votre " +
+    "boîte comme n'importe quel texto.",
   widgetShow: "Obtenir le code à coller",
   widgetPreviewTitle: "Un aperçu de votre bouton « Écrivez-nous »",
   widgetPreviewHint: "Votre site, avec le bouton dessus.",
   widgetStepCopy: "Copiez la ligne ci-dessous.",
   widgetStepPaste: "Collez-la dans votre site, juste avant </body>.",
   widgetStepSave:
-    "Enregistrez et rechargez votre site — le bouton apparaît en bas à droite.",
+    "Enregistrez et rechargez votre site. Le bouton apparaît en bas à droite.",
   widgetCopy: "Copier",
   widgetCopied: "Copié.",
   widgetCopyFailed:

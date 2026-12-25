@@ -414,8 +414,8 @@ export const onboardingEn = {
    * The port branch of the same checklist (setting-up/port-item.ts).
    *
    * Tone per PORTING.md §9: plain, honest, never "instant". The in-flight
-   * states reuse `PORT_STATE_COPY` from components/porting/copy.ts; only the
-   * strings unique to this checklist are here.
+   * states reuse `settingsMore.portState…`; only the strings unique to this
+   * checklist are here.
    */
   portChecklistTitle: "Transferring your number to Loonext",
   portChecklistNeedsDocuments:

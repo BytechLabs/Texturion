@@ -63,7 +63,7 @@ describe("SPEC §4.4 banner copy — exact strings", () => {
 
   it("keeps the hosted-review line honest — multi-day, never 'under a minute'", () => {
     expect(REGISTRATION_COPY.hostedReview).toBe(
-      "Text-enabling your existing number. Carrier review usually takes a few business days. Calls keep working the whole time.",
+      "Adding texting to your existing number. Carrier review usually takes a few business days. Calls keep working the whole time.",
     );
     expect(REGISTRATION_COPY.hostedReview).not.toMatch(/under a minute/);
   });

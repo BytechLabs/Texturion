@@ -58,6 +58,7 @@ function failedCopy(n: PhoneNumberSummary, t: Translate): string {
   return t("settingsMore.numberSetupFailed");
 }
 
+/** Says something only when the number isn't simply working. */
 function StatusBadge({ number }: { number: PhoneNumberSummary }) {
   const t = useT();
   // Amber badge text is amber-800 in light (status-pill convention):
@@ -68,13 +69,6 @@ function StatusBadge({ number }: { number: PhoneNumberSummary }) {
     </Badge>
   );
   switch (number.status) {
-    case "active": {
-      return (
-        <Badge className="border-transparent bg-success/10 text-success">
-          {t("settingsMore.numberStatusActive")}
-        </Badge>
-      );
-    }
     case "provisioning": {
       return amber(t("settingsMore.numberStatusSettingUp"));
     }
@@ -95,14 +89,10 @@ function StatusBadge({ number }: { number: PhoneNumberSummary }) {
       );
     }
     case "suspended": {
-      return amber(t("settingsMore.numberStatusSuspended"));
+      return amber(t("settingsMore.numberStatusOnHold"));
     }
-    case "released": {
-      return (
-        <Badge variant="secondary">
-          {t("settingsMore.numberStatusReleased")}
-        </Badge>
-      );
+    default: {
+      return null;
     }
   }
 }
@@ -112,6 +102,7 @@ export function NumberCard({
   number,
   hold,
   subscriptionActive = false,
+  offersOwnSettings,
 }: {
   number: PhoneNumberSummary;
   /**
@@ -133,6 +124,11 @@ export function NumberCard({
    * regardless of this flag, which is every ordinary card on the screen.
    */
   subscriptionActive?: boolean;
+  /**
+   * Whether to offer this number's own greeting, hours and replies. With one
+   * number they are the workspace's settings a second time.
+   */
+  offersOwnSettings: boolean;
 }) {
   const t = useT();
   const { role } = useActiveCompany();
@@ -142,29 +138,25 @@ export function NumberCard({
   const [managingIdentity, setManagingIdentity] = useState(false);
   const [managingHours, setManagingHours] = useState(false);
   const now = useNow();
-  const released = number.status === "released";
-  const canManage = role === "owner" || role === "admin";
+  const canManage = roleHasCapability(role, "numbers.manage");
+  // Who may use it, how it answers and when it is open all describe a number
+  // that is answering.
+  const canConfigure = canManage && number.status === "active";
   const canRelease =
     roleHasCapability(role, "workspace.own") &&
     mayReleaseNumber(number.status, number.number_e164, subscriptionActive);
 
   return (
-    <div className="rounded-lg border bg-card px-4 py-4 sm:px-5">
+    <div className="rounded-lg border bg-card px-5 py-5 sm:px-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <p
-          className={
-            released
-              ? "text-xl font-medium tabular-nums text-muted-foreground line-through"
-              : "text-xl font-medium tabular-nums"
-          }
-        >
+        <p className="text-xl font-medium tabular-nums">
           {number.number_e164
             ? formatPhone(number.number_e164)
             : t("settingsMore.numberAreaCode", {
                 code: number.requested_area_code ?? "–",
               })}
         </p>
-        {number.number_e164 && !released && (
+        {number.number_e164 && (
           <Button
             variant="ghost"
             size="icon-sm"
@@ -229,15 +221,9 @@ export function NumberCard({
       {number.status === "suspended" && (
         <NumberHoldNote hold={hold} className="mt-2" />
       )}
-      {released && number.released_at && (
+      {number.status === "active" && number.source === "hosted" && (
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("settingsMore.numberReleasedOn", {
-            date: new Date(number.released_at).toLocaleDateString(t.locale, {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            }),
-          })}
+          {t("settingsMore.addNumberLandlineNote")}
         </p>
       )}
       {/* #722: the server says whether this number may be remediated (a failed
@@ -245,7 +231,7 @@ export function NumberCard({
           the status and the role check. */}
       {(number.allowed_actions?.includes("remediate") ??
         (canManage && number.status === "provision_failed")) && (
-        <div className="mt-3 border-t pt-3">
+        <div className="mt-4">
           <Button size="sm" onClick={() => setChoosing(true)}>
             {t("settingsMore.numberChooseAction")}
           </Button>
@@ -256,86 +242,82 @@ export function NumberCard({
           />
         </div>
       )}
-      {canManage && !released && number.number_e164 && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 border-t pt-3">
-          {/* #106: per-number access — who can use it, at what level. */}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="px-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
-            onClick={() => setManagingAccess(true)}
-          >
-            {t("settingsMore.numberWhoCanUseAction")}
-          </Button>
+      {(canConfigure || canRelease) && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {canConfigure && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setManagingAccess(true)}
+            >
+              {t("settingsMore.numberWhoCanUseAction")}
+            </Button>
+          )}
+          {canConfigure && offersOwnSettings && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setManagingIdentity(true)}
+              >
+                {t("settingsMore.numberHowItAnswersAction")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setManagingHours(true)}
+              >
+                {t("settingsMore.numberWhenOpenAction")}
+              </Button>
+            </>
+          )}
+          {/* #523: ONE release rule across the three clients (see
+              `release-number.ts`). Two independent questions on purpose:
+              `workspace.own` is the same capability `DELETE /v1/numbers/:id`
+              requires, and the lifecycle is asked separately so a role change
+              can never quietly become a lifecycle change. */}
+          {canRelease && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-destructive hover:text-destructive"
+              onClick={() => setReleasing(true)}
+            >
+              {t("settingsMore.numberReleaseAction")}
+            </Button>
+          )}
+        </div>
+      )}
+      {canConfigure && number.number_e164 && (
+        <>
           <NumberAccessDialog
             numberId={number.id}
             number={number.number_e164}
             open={managingAccess}
             onOpenChange={setManagingAccess}
           />
-          {/* #307: how the line ANSWERS, beside who can use it. The two are
-              the same kind of question about one number, and a second number
-              is a second business — the greeting, the name on a missed-call
-              text and the after-hours reply should be able to differ. */}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="px-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
-            onClick={() => setManagingIdentity(true)}
-          >
-            {t("settingsMore.numberHowItAnswersAction")}
-          </Button>
           <NumberIdentityDialog
             numberId={number.id}
             open={managingIdentity}
             onOpenChange={setManagingIdentity}
           />
-          {/*
-            #307: a SECOND entry rather than more rows in the first dialog.
-            "How this line answers" is already five fields, and when the line
-            is open is a different question asked at a different time.
-          */}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="px-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
-            onClick={() => setManagingHours(true)}
-          >
-            {t("settingsMore.numberWhenOpenAction")}
-          </Button>
           <NumberHoursDialog
             numberId={number.id}
             open={managingHours}
             onOpenChange={setManagingHours}
           />
-        </div>
+        </>
       )}
-      {/* #523: ONE release rule across the three clients — see
-          `release-number.ts` for the three answers this replaces and why
-          Android's won. Two independent gates on purpose: `workspace.own` is
-          the same capability `DELETE /v1/numbers/:id` requires, and the
-          lifecycle question is asked separately so a role change can never
-          quietly become a lifecycle change. */}
       {canRelease && (
-        <div className="mt-3 border-t pt-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="px-0 text-muted-foreground hover:bg-transparent hover:text-destructive"
-            onClick={() => setReleasing(true)}
-          >
-            {t("settingsMore.numberReleaseAction")}
-          </Button>
-          <ReleaseNumberDialog
-            number={number}
-            /* The words and the control have to be about the same state — a
-               held number's confirmation promises a free replacement it cannot
-               deliver unless this is passed. */
-            hold={hold}
-            open={releasing}
-            onOpenChange={setReleasing}
-          />
-        </div>
+        <ReleaseNumberDialog
+          number={number}
+          /* The words and the control have to be about the same state — a
+             held number's confirmation promises a free replacement it cannot
+             deliver unless this is passed. */
+          hold={hold}
+          open={releasing}
+          onOpenChange={setReleasing}
+        />
       )}
     </div>
   );

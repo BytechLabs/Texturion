@@ -16,7 +16,7 @@ private const val EXTRA_NUMBER_CATALOG_PATH = "packages/shared/src/extra-numbers
  * that ask for consent to that charge.
  *
  * WHAT WAS WRONG. `NumbersSection.kt` read
- * `val extraPrice = if (company.plan == "pro") "$4/mo" else "$5/mo"` and wrote
+ * `val extraPrice = if (company.plan == "pro") "$4" else "$5"` and wrote
  * it into the description of the card whose only control buys a number. Two
  * failures in one line. The figures were typed rather than mirrored, so a
  * repricing in the shared catalogue would ship to the API and
@@ -118,19 +118,19 @@ class ExtraNumberPriceTest {
      */
     @Test
     fun `a Canadian workspace is told the extra number is priced in US dollars`() {
-        assertEquals("US\$5/mo", extraNumberMonthly("starter", "cad", "CA"))
-        assertEquals("US\$4/mo", extraNumberMonthly("pro", "cad", "CA"))
+        assertEquals("US\$5", extraNumberMonthly("starter", "cad", "CA"))
+        assertEquals("US\$4", extraNumberMonthly("pro", "cad", "CA"))
     }
 
     /** Its own audience reads a bare dollar sign — "US$5" to a US workspace is noise. */
     @Test
     fun `a US workspace reads a bare dollar sign`() {
-        assertEquals("\$5/mo", extraNumberMonthly("starter", "usd", "US"))
-        assertEquals("\$4/mo", extraNumberMonthly("pro", "usd", "US"))
+        assertEquals("\$5", extraNumberMonthly("starter", "usd", "US"))
+        assertEquals("\$4", extraNumberMonthly("pro", "usd", "US"))
     }
 
     /**
-     * The property that stops a hardcode satisfying both tests above. `"$5/mo"`
+     * The property that stops a hardcode satisfying both tests above. `"$5"`
      * answers the US case perfectly and is precisely the shipped defect; it
      * cannot also answer the Canadian one.
      */
@@ -157,15 +157,15 @@ class ExtraNumberPriceTest {
     fun `the stored currency beats the country`() {
         assertEquals(
             "a CA workspace grandfathered onto USD billing is its own audience",
-            "\$5/mo",
+            "\$5",
             extraNumberMonthly("starter", "usd", "CA"),
         )
         assertEquals(
             "with no stored currency the country decides",
-            "US\$5/mo",
+            "US\$5",
             extraNumberMonthly("starter", null, "CA"),
         )
-        assertEquals("\$5/mo", extraNumberMonthly("starter", null, "US"))
+        assertEquals("\$5", extraNumberMonthly("starter", null, "US"))
     }
 
     /**
@@ -195,7 +195,7 @@ class ExtraNumberPriceTest {
                     EXTRA_NUMBER_MONTHLY_CENTS.getValue(plan),
                     EXTRA_NUMBER_PRICE_CURRENCY,
                     BillingCurrency.CAD,
-                ) + "/mo",
+                ),
                 extraNumberMonthly(plan, "cad", "CA"),
             )
         }
@@ -286,9 +286,9 @@ class ExtraNumberPriceTest {
             src.contains("\"price\" to extraPrice"),
         )
         val catalogue = readMainSource("core/i18n/SettingsMoreStrings.kt")
-        val priced = catalogue.substringAfter("\"settingsMore.addNumberPriced\" to")
+        val priced = catalogue.substringAfter("\"settingsMore.addNumberNewPrice\" to")
         assertTrue(
-            "settingsMore.addNumberPriced must interpolate {price}, or the figure " +
+            "settingsMore.addNumberNewPrice must interpolate {price}, or the figure " +
                 "the card resolved never reaches the reader",
             priced.substringBefore("\"settingsMore.").contains("{price}"),
         )

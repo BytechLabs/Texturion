@@ -14,8 +14,10 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.push.APP_ORIGIN
 import com.loonext.android.ui.common.absoluteTime
+import com.loonext.android.ui.common.formatPhone
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 
 /**
@@ -529,26 +531,63 @@ fun isValidDayWindow(open: String, close: String): Boolean =
     isValidHhmm(open) && isValidHhmm(close) && open != close
 
 // ---------------------------------------------------------------------------
-// Port tracker stepper
+// Transfer tracker (apps/web/src/components/porting/port-ui-state.ts)
 // ---------------------------------------------------------------------------
 
-val PORT_STEPS = listOf(
-    "settingsMore.portStepDraft",
-    "settingsMore.portStepSubmitted",
-    "settingsMore.portStepInProgress",
-    "settingsMore.portStepPorted",
-)
+/** [spokenKey] is what a screen reader adds after the step's name. */
+enum class PortStepState(val spokenKey: String) {
+    Done("settingsMore.portStepDone"),
+    Active("settingsMore.portStepInProgress"),
+    Todo("settingsMore.portStepUpcoming"),
+}
 
-/** Index into [PORT_STEPS] for the calm 4-step tracker; -1 = terminal/off-track. */
-fun portStepIndex(status: String): Int = when (status) {
-    PortStatus.DRAFT -> 0
-    PortStatus.SUBMITTED, PortStatus.EXCEPTION -> 1
-    PortStatus.IN_PROCESS, PortStatus.FOC_DATE_CONFIRMED,
-    PortStatus.ACTIVATION_IN_PROGRESS,
-    -> 2
+data class PortStep(val labelKey: String, val state: PortStepState)
 
-    PortStatus.PORTED -> 3
-    else -> -1
+private val DATE_CONFIRMED_STATUSES =
+    setOf(PortStatus.FOC_DATE_CONFIRMED, PortStatus.ACTIVATION_IN_PROGRESS, PortStatus.PORTED)
+
+/** The four steps of a transfer. None is under way while the carrier has turned it back. */
+fun portSteps(port: PortRequest): List<PortStep> {
+    val steps = listOf(
+        "settingsMore.portStepSubmittedLabel" to (port.status != PortStatus.DRAFT),
+        "settingsMore.portStepDateConfirmedLabel" to (port.status in DATE_CONFIRMED_STATUSES),
+        "settingsMore.portStepNumberSwitchedLabel" to (port.status == PortStatus.PORTED),
+        "settingsMore.portStepTextingLiveLabel" to
+            (port.messaging_port_status == "ported" && !port.assignment_blocked),
+    )
+    val current = steps.indexOfFirst { (_, isDone) -> !isDone }
+        .takeUnless { port.status == PortStatus.EXCEPTION }
+    return steps.mapIndexed { index, (labelKey, isDone) ->
+        val state = when {
+            isDone -> PortStepState.Done
+            index == current -> PortStepState.Active
+            else -> PortStepState.Todo
+        }
+        PortStep(labelKey, state)
+    }
+}
+
+/** What is happening with a transfer now, or null while the carrier's refusal says it. */
+fun portStateLine(port: PortRequest, locale: String? = null, zone: ZoneId = ZoneId.systemDefault()): String? {
+    fun say(key: String, vararg vars: Pair<String, String>) =
+        AppStrings.translate(locale, "settingsMore.$key", vars.toMap())
+    return when {
+        port.status == PortStatus.EXCEPTION -> null
+        port.assignment_blocked -> say("portStateAssignmentBlocked", "number" to formatPhone(port.phone_e164))
+        port.messaging_port_status == "exception" -> say("portStateMessagingException")
+        port.status == PortStatus.PORTED -> say("portStateNumberSwitched")
+        port.status in DATE_CONFIRMED_STATUSES -> say(
+            "portStateFocConfirmed",
+            "date" to (
+                parseServerTime(port.foc_date)
+                    ?.let { TimestampFormat.fullDay(it.atZone(zone).toLocalDate(), locale) }
+                    ?: say("portSwitchDateUnknown")
+                ),
+        )
+        port.status == PortStatus.DRAFT ->
+            if (port.has_loa && port.has_invoice) null else say("portStateDocumentsPending")
+        else -> say("portStateSubmitted")
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1003,8 +1042,8 @@ internal val EXTRA_NUMBER_MONTHLY_CENTS: Map<String, Int> = mapOf(
 internal val EXTRA_NUMBER_PRICE_CURRENCY: BillingCurrency = BillingCurrency.USD
 
 /**
- * "US$5/mo" for a Canadian workspace, "$5/mo" for a US one — what one extra
- * number costs on [plan].
+ * "US$5" for a Canadian workspace, "$5" for a US one: what one extra number
+ * costs each month on [plan].
  *
  * Null when the plan is not one we sell extras on, so a caller renders no price
  * rather than a zero. Same resolution as [planFacts] and [usRegistrationFee]:
@@ -1016,8 +1055,7 @@ fun extraNumberMonthly(plan: String?, billingCurrency: String?, country: String?
     // price would be naming a figure for a purchase that cannot happen.
     val cents = EXTRA_NUMBER_MONTHLY_CENTS[plan] ?: return null
     val audience = resolveBillingCurrency(billingCurrency, country)
-    return formatMoney(cents, EXTRA_NUMBER_PRICE_CURRENCY, audience, locale) +
-        if (locale == "fr-CA") "/mois" else "/mo"
+    return formatMoney(cents, EXTRA_NUMBER_PRICE_CURRENCY, audience, locale)
 }
 
 // ---------------------------------------------------------------------------
