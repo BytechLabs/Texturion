@@ -1596,6 +1596,7 @@
    "section": "account",
    "anchor": "shortcuts",
    "page": null,
+   "only": "web",
    "en": [
     "Keyboard shortcuts",
     "hotkeys",
@@ -1806,6 +1807,64 @@
     "sessions des membres",
     "téléphone perdu",
     "révoquer"
+   ]
+  },
+  {
+   "id": "devices:app-lock",
+   "section": "devices",
+   "anchor": "app-lock",
+   "page": null,
+   "only": "phone",
+   "en": [
+    "Lock the app",
+    "app lock",
+    "face id",
+    "touch id",
+    "fingerprint",
+    "biometrics",
+    "passcode",
+    "pin",
+    "unlock",
+    "security"
+   ],
+   "fr": [
+    "Verrouiller l'application",
+    "verrou",
+    "verrouillage",
+    "face id",
+    "touch id",
+    "empreinte",
+    "biométrie",
+    "code",
+    "nip",
+    "déverrouiller",
+    "sécurité"
+   ]
+  },
+  {
+   "id": "devices:mobile-data",
+   "section": "devices",
+   "anchor": "mobile-data",
+   "page": null,
+   "only": "phone",
+   "en": [
+    "Full-size photos on Wi-Fi only",
+    "mobile data",
+    "cellular",
+    "data usage",
+    "data saver",
+    "wifi",
+    "roaming",
+    "photo quality"
+   ],
+   "fr": [
+    "Photos en pleine résolution sur Wi-Fi seulement",
+    "données mobiles",
+    "données cellulaires",
+    "forfait de données",
+    "wifi",
+    "itinérance",
+    "qualité des photos"
    ]
   },
   {
@@ -2124,7 +2183,8 @@
     "ai:ai-business",
     "ai:ai-task",
     "usage:usage-history",
-    "account:two-factor"
+    "account:two-factor",
+    "devices:app-lock"
    ]
   },
   {
@@ -2397,7 +2457,8 @@
    "visible": "member",
    "ids": [
     "account:change-password",
-    "account:two-factor"
+    "account:two-factor",
+    "devices:app-lock"
    ]
   },
   {
@@ -2527,6 +2588,109 @@
    "visible": "all",
    "ids": [
     "payments:payments-setup"
+   ]
+  },
+  {
+   "query": "lock",
+   "locale": "en",
+   "visible": "all",
+   "ids": [
+    "devices:app-lock",
+    "blockedNumbers:blocked-list",
+    "workspace:time-zone",
+    "workspace:language",
+    "calling:call-screening",
+    "templates:tag-lock",
+    "usage:usage-delivery",
+    "notifications:team-notifications"
+   ]
+  },
+  {
+   "query": "lock",
+   "locale": "en",
+   "visible": "member",
+   "ids": [
+    "devices:app-lock",
+    "notifications:team-notifications"
+   ]
+  },
+  {
+   "query": "face id",
+   "locale": "en",
+   "visible": "all",
+   "ids": [
+    "devices:app-lock"
+   ]
+  },
+  {
+   "query": "face id",
+   "locale": "en",
+   "visible": "member",
+   "ids": [
+    "devices:app-lock"
+   ]
+  },
+  {
+   "query": "mobile data",
+   "locale": "en",
+   "visible": "all",
+   "ids": [
+    "devices:mobile-data"
+   ]
+  },
+  {
+   "query": "mobile data",
+   "locale": "en",
+   "visible": "member",
+   "ids": [
+    "devices:mobile-data"
+   ]
+  },
+  {
+   "query": "shortcuts",
+   "locale": "en",
+   "visible": "all",
+   "ids": []
+  },
+  {
+   "query": "shortcuts",
+   "locale": "en",
+   "visible": "member",
+   "ids": []
+  },
+  {
+   "query": "verrouiller",
+   "locale": "fr",
+   "visible": "all",
+   "ids": [
+    "devices:app-lock",
+    "templates:tag-lock",
+    "notifications:team-notifications"
+   ]
+  },
+  {
+   "query": "verrouiller",
+   "locale": "fr",
+   "visible": "member",
+   "ids": [
+    "devices:app-lock",
+    "notifications:team-notifications"
+   ]
+  },
+  {
+   "query": "données mobiles",
+   "locale": "fr",
+   "visible": "all",
+   "ids": [
+    "devices:mobile-data"
+   ]
+  },
+  {
+   "query": "données mobiles",
+   "locale": "fr",
+   "visible": "member",
+   "ids": [
+    "devices:mobile-data"
    ]
   }
  ]

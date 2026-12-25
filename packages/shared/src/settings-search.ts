@@ -1,6 +1,9 @@
 import type { Locale } from "./locale";
 import type { SettingsSectionId } from "./settings-visibility";
 
+/** The website, or the iPhone and Android apps. */
+export type SettingsClient = "web" | "phone";
+
 /**
  * #719: every setting, findable by what a person would type.
  *
@@ -17,6 +20,8 @@ export interface SettingsIndexEntry {
   anchor: string;
   /** The slug of the page when the section has more than one. */
   page?: string;
+  /** The clients that have this setting, when it is not all of them. */
+  only?: SettingsClient;
   en: readonly string[];
   fr: readonly string[];
 }
@@ -38,6 +43,11 @@ function entry(
     fr: words["fr-CA"],
     ...(page ? { page } : {}),
   };
+}
+
+/** A setting that only the website, or only the phone apps, have. */
+function only(client: SettingsClient, row: SettingsIndexEntry): SettingsIndexEntry {
+  return { ...row, only: client };
 }
 
 export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
@@ -297,9 +307,9 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   entry("account", "theme",
     ["Theme", "dark mode", "light mode", "appearance", "colors", "night mode"],
     ["Thème", "mode sombre", "mode clair", "apparence", "couleurs", "mode nuit"]),
-  entry("account", "shortcuts",
+  only("web", entry("account", "shortcuts",
     ["Keyboard shortcuts", "hotkeys", "keys", "command palette", "shortcut"],
-    ["Raccourcis clavier", "touches", "palette de commandes", "raccourci"]),
+    ["Raccourcis clavier", "touches", "palette de commandes", "raccourci"])),
   entry("account", "change-email",
     ["Email", "change email", "email address", "login email"],
     ["Courriel", "changer le courriel", "adresse courriel", "adresse e-mail"]),
@@ -329,6 +339,12 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   entry("devices", "crew-devices",
     ["Your team's devices", "crew devices", "member sessions", "lost phone", "revoke"],
     ["Les appareils de votre équipe", "sessions des membres", "téléphone perdu", "révoquer"]),
+  only("phone", entry("devices", "app-lock",
+    ["Lock the app", "app lock", "face id", "touch id", "fingerprint", "biometrics", "passcode", "pin", "unlock", "security"],
+    ["Verrouiller l'application", "verrou", "verrouillage", "face id", "touch id", "empreinte", "biométrie", "code", "nip", "déverrouiller", "sécurité"])),
+  only("phone", entry("devices", "mobile-data",
+    ["Full-size photos on Wi-Fi only", "mobile data", "cellular", "data usage", "data saver", "wifi", "roaming", "photo quality"],
+    ["Photos en pleine résolution sur Wi-Fi seulement", "données mobiles", "données cellulaires", "forfait de données", "wifi", "itinérance", "qualité des photos"])),
 
   // Help
   entry("help", "help-message",
@@ -415,18 +431,20 @@ function phraseMatches(query: string, phrase: string): boolean {
 
 /**
  * The settings that match `query`, label matches first, then synonyms, each
- * group in index order. Only sections `canSee` allows are searched.
+ * group in index order. Only sections `canSee` allows are searched, and only
+ * the settings this client has.
  */
 export function searchSettings(
   query: string,
   locale: SettingsSearchLocale,
   canSee: (section: SettingsSectionId) => boolean,
+  client: SettingsClient = "web",
 ): SettingsSearchResult[] {
   const q = normalizeSettingsQuery(query);
   if (!q) return [];
   const results: SettingsSearchResult[] = [];
   for (const item of SETTINGS_INDEX) {
-    if (!canSee(item.section)) continue;
+    if (!canSee(item.section) || (item.only && item.only !== client)) continue;
     const words = locale === "fr" ? item.fr : item.en;
     const [label] = words;
     if (label === undefined) continue;
