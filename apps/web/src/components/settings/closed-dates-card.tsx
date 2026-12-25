@@ -238,7 +238,7 @@ function ClosureForm({
         <Button type="submit" disabled={saving}>
           {saving ? t("common.saving") : t("settings.closedDatesAdd")}
         </Button>
-        <Button type="button" variant="ghost" disabled={saving} onClick={onCancel}>
+        <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>
           {t("common.cancel")}
         </Button>
       </div>

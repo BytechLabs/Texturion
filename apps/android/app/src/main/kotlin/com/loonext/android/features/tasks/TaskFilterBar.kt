@@ -116,7 +116,7 @@ internal fun TaskFilterItems(
     }
     if (filters.menuCount > 0) {
         DropdownMenuItem(
-            text = { Text(t("contactsTasks.clearFilters"), color = MaterialTheme.colorScheme.secondary) },
+            text = { Text(t("contactsTasks.clearFilters")) },
             onClick = onClear,
         )
     }

@@ -73,7 +73,7 @@ object TwoClocks {
      * worth naming. Passing the same string twice is the same as passing null,
      * which is what makes this safe to call unconditionally from a render path.
      *
-     * The separator is a middot rather than a bracket or a slash: it reads as one
+     * The separator is a comma, as in any other sentence: it reads as one
      * line of two facts, which is what it is, and it survives a narrow row without
      * looking like a truncation.
      */
@@ -93,8 +93,8 @@ object TwoClocks {
     /**
      * The same two facts spelled out, for TalkBack.
      *
-     * A middot is announced as "middle dot" or skipped entirely depending on the
-     * reader, and "8:00 AM their time middle dot 11:00 AM yours" is not a sentence.
+     * A comma is only a pause, and "8:00 AM their time, 11:00 AM yours" does not say
+     * that the two are the same moment.
      */
     fun bothClocksSpoken(there: String, here: String? = null, locale: String? = null): String {
         val t = there.trim()

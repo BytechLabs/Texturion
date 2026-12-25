@@ -136,7 +136,7 @@ describe("#228 the relationship line in French", () => {
 
   it("builds the whole line in French", () => {
     const line = contactRelationshipLine(7, "2026-03-04T10:00:00Z", sayFr);
-    expect(line).toBe("Client depuis mars 2026 · 7 conversations");
+    expect(line).toBe("Client depuis mars 2026, 7 conversations");
     expect(line, "a variable survived the fill").not.toMatch(/\{/);
   });
 

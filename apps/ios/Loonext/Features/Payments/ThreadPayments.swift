@@ -423,7 +423,7 @@ private struct PaymentStripRow: View {
             appLocale,
             paymentRequestLabel(request.resolvedState)
         )
-        return "\(state) · \(request.amountLabel(locale: appLocale))"
+        return "\(state), \(request.amountLabel(locale: appLocale))"
             + " — \(request.description)"
     }
 

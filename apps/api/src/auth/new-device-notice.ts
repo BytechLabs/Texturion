@@ -52,7 +52,7 @@ const DEVICE_NOTICE = {
     location: (where: string) => where ? `Location (approximate): ${where}` : "Location: not available",
     time: (date: Date) => `Time: ${date.toUTCString()}`,
     expected: "If this was you, there is nothing to do.",
-    unexpected: "If it was not, open Settings → Signed-in devices and sign that device " +
+    unexpected: "If it was not, open Settings → Devices and sign that device " +
       "out. It stops working immediately, and it stops receiving your customers' messages.",
   },
   "fr-CA": {
@@ -65,7 +65,7 @@ const DEVICE_NOTICE = {
       timeZone: "UTC",
     })}`,
     expected: "Si c’était vous, vous n’avez rien à faire.",
-    unexpected: "Si vous ne reconnaissez pas cette connexion, ouvrez Paramètres → Appareils connectés " +
+    unexpected: "Si vous ne reconnaissez pas cette connexion, ouvrez Paramètres → Appareils " +
       "et déconnectez l’appareil. Il perdra aussitôt l’accès à Loonext et ne recevra plus les messages de vos clients.",
   },
 };

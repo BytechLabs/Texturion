@@ -669,7 +669,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionAiBlurb" to "What Lou drafts and fills in for you",
         "settingsMore.sectionProfile" to "Profile & account",
         "settingsMore.sectionProfileBlurb" to "Your name, theme, email, and password",
-        "settingsMore.sectionDevices" to "Signed-in devices",
+        "settingsMore.sectionDevices" to "Devices",
         "settingsMore.sectionDevicesBlurb" to "Every browser and phone with access right now",
         "settingsMore.sectionHelp" to "Help",
         "settingsMore.sectionHelpBlurb" to "Get in touch when something isn't right",
@@ -717,7 +717,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tagNeverUsed" to "never used",
         "settingsMore.tagOneThread" to "1 conversation",
         "settingsMore.tagThreads" to "{count} conversations",
-        "settingsMore.tagLastUsed" to " · last {ago}",
+        "settingsMore.tagLastUsed" to ", last {ago}",
         "settingsMore.mergeTitle" to "Merge \"{tag}\" into another tag",
         "settingsMore.mergeBody" to
             "Every conversation tagged \"{tag}\" keeps its place under " +
@@ -828,7 +828,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.templateMessage" to "Message",
         "settingsMore.templateMessageSample" to
             "On our way. See you in about 20 minutes.",
-        "settingsMore.templateCounter" to "{used}/{max} · ",
+        "settingsMore.templateCounter" to "{used}/{max}, ",
         "settingsMore.oneSegmentPerSend" to "1 segment per send",
         "settingsMore.segmentsPerSend" to "{count} segments per send",
         "settingsMore.templateCategory" to "Category (optional)",
@@ -1120,8 +1120,8 @@ object SettingsMoreStrings : AppStrings.Section {
             "took the message is not the same as someone reading it, so this is the " +
             "most we can honestly tell you.",
         "settingsMore.deliveryDelivered" to "{count} confirmed delivered",
-        "settingsMore.deliveryFailed" to " · {count} didn't get through",
-        "settingsMore.deliveryPending" to " · {count} still on their way",
+        "settingsMore.deliveryFailed" to ", {count} didn't get through",
+        "settingsMore.deliveryPending" to ", {count} still on their way",
         "settingsMore.deliveryByCountry" to "{country}: {figure}",
         "settingsMore.deliveryCounts" to "{delivered} of {total}",
         "settingsMore.deliveryPercent" to "{percent}%",
@@ -1970,7 +1970,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionProfile" to "Profil et compte",
         "settingsMore.sectionProfileBlurb" to
             "Votre nom, le thème, le courriel et le mot de passe",
-        "settingsMore.sectionDevices" to "Appareils connectés",
+        "settingsMore.sectionDevices" to "Appareils",
         "settingsMore.sectionDevicesBlurb" to
             "Chaque navigateur et téléphone qui a accès en ce moment",
         "settingsMore.sectionHelp" to "Aide",
@@ -2022,7 +2022,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tagNeverUsed" to "jamais utilisée",
         "settingsMore.tagOneThread" to "1 conversation",
         "settingsMore.tagThreads" to "{count} conversations",
-        "settingsMore.tagLastUsed" to " · dernière fois {ago}",
+        "settingsMore.tagLastUsed" to ", dernière fois {ago}",
         "settingsMore.mergeTitle" to "Fusionner « {tag} » avec une autre étiquette",
         "settingsMore.mergeBody" to
             "Chaque conversation étiquetée « {tag} » garde sa place sous " +
@@ -2141,7 +2141,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.templateMessage" to "Message",
         "settingsMore.templateMessageSample" to
             "Nous sommes en route. On arrive dans une vingtaine de minutes.",
-        "settingsMore.templateCounter" to "{used}/{max} · ",
+        "settingsMore.templateCounter" to "{used}/{max}, ",
         "settingsMore.oneSegmentPerSend" to "1 segment par envoi",
         "settingsMore.segmentsPerSend" to "{count} segments par envoi",
         "settingsMore.templateCategory" to "Catégorie (facultatif)",
@@ -2457,8 +2457,8 @@ object SettingsMoreStrings : AppStrings.Section {
             "fournisseur confirme avoir pris le message ne veut pas dire que " +
             "quelqu'un l'a lu : c'est le plus que nous pouvons honnêtement vous dire.",
         "settingsMore.deliveryDelivered" to "{count} livrés avec confirmation",
-        "settingsMore.deliveryFailed" to " · {count} ne se sont pas rendus",
-        "settingsMore.deliveryPending" to " · {count} encore en route",
+        "settingsMore.deliveryFailed" to ", {count} ne se sont pas rendus",
+        "settingsMore.deliveryPending" to ", {count} encore en route",
         "settingsMore.deliveryByCountry" to "{country} : {figure}",
         "settingsMore.deliveryCounts" to "{delivered} sur {total}",
         "settingsMore.deliveryPercent" to "{percent} %",

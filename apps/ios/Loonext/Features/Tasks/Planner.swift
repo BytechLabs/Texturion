@@ -209,7 +209,7 @@ struct Planner: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 Circle()
-                    .fill(chosen ? BrandColor.paper : BrandColor.olive)
+                    .fill(chosen ? BrandColor.paper : BrandColor.accentMark)
                     .frame(width: 5, height: 5)
                     .opacity(booked ? 1 : 0)
             }

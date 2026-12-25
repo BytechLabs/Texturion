@@ -220,7 +220,7 @@ function AttachmentActions({
 
 /** The "Image · 24 KB · Note" sub-line, dropping absent parts. */
 function subLine(parts: (string | null | undefined)[]): string {
-  return parts.filter((part): part is string => Boolean(part)).join(" · ");
+  return parts.filter((part): part is string => Boolean(part)).join(", ");
 }
 
 function ImageAttachmentRow({
@@ -296,7 +296,7 @@ function ImageAttachmentRow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm text-foreground">{label}</span>
           <span className="block text-[11px] tabular-nums text-muted-foreground">
-            {subLine([t("misc.attachmentKindImage"), size, meta])} ·{" "}
+            {subLine([t("misc.attachmentKindImage"), size, meta])},{" "}
             <Timestamp at={attachment.created_at} style="short" />
           </span>
         </span>
@@ -372,7 +372,7 @@ function FileAttachmentRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-foreground">{label}</span>
         <span className="block text-[11px] tabular-nums text-muted-foreground">
-          {subLine([typeLabel, size, meta])} ·{" "}
+          {subLine([typeLabel, size, meta])},{" "}
           <Timestamp at={attachment.created_at} style="short" />
         </span>
       </span>

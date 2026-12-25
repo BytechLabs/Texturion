@@ -122,7 +122,7 @@ export function LeadSourcesCard({
                 {archived.map((source) => (
                   <li key={source.id} className="flex min-h-10 items-center justify-between gap-3 text-sm">
                     <span className="min-w-0 truncate text-muted-foreground">{source.name}</span>
-                    <Button variant="ghost" size="sm" onClick={() => setArchived(source.id, false)}>
+                    <Button variant="outline" size="sm" onClick={() => setArchived(source.id, false)}>
                       {t("settings.leadSourceRestoreAction")}
                     </Button>
                   </li>
