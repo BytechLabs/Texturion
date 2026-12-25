@@ -223,14 +223,14 @@ internal class TaskEditor(
 
     fun sendPhotos() = withPhotos(PhotosWait.Sending) {
         val share = mutations.sendJobPhotos(companyId, taskId)
-        task.value = task.value?.copy(photo_share = share)
+        task.value = task.value?.copy(photo_share = share.copy(text = "sent"))
         notice(AppStrings.translate(locale, "contactsTasks.jobPhotosSent"))
     }
 
     /** [share] opens the phone's own share sheet, unless the screen has closed. */
     fun linkPhotos(share: (String) -> Unit) = withPhotos(PhotosWait.Linking) {
         val link = mutations.shareJobPhotos(companyId, taskId)
-        task.value = task.value?.copy(photo_share = JobPhotoShare(link.expires_at))
+        task.value = task.value?.copy(photo_share = JobPhotoShare(link.expires_at, task.value?.photo_share?.text))
         if (open) share(link.url)
     }
 

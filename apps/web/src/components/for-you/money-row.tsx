@@ -40,12 +40,15 @@ export function MoneyRow({
           className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-app-hover disabled:opacity-60 data-[state=open]:bg-app-hover"
         >
           <span className="min-w-0 flex-1">
-            {name && <span className="block truncate font-medium">{name}</span>}
-            <span className="block truncate text-app-muted">{detail}</span>
-          </span>
-          <span className="shrink-0 text-right">
-            <span className="block font-medium tabular-nums">{amount}</span>
-            <span className="block text-[12px] text-app-muted-2">{note}</span>
+            {/* Two lines of their own, so a long note never cuts the name or number above it. */}
+            <span className="flex items-baseline gap-2 font-medium">
+              <span className="min-w-0 flex-1 truncate">{name ?? detail}</span>
+              <span className="shrink-0 tabular-nums">{amount}</span>
+            </span>
+            <span className="flex items-baseline gap-2 text-app-muted">
+              <span className="min-w-0 flex-1 truncate">{name && detail}</span>
+              <span className="shrink-0 text-[12px] text-app-muted-2">{note}</span>
+            </span>
           </span>
           <MoreHorizontal className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
         </DropdownMenuTrigger>

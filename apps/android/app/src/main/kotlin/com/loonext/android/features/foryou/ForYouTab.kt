@@ -1261,27 +1261,37 @@ private fun MoneyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Two lines of their own, so a long note never cuts the name or number above it.
             Column(Modifier.weight(1f)) {
-                name?.let {
+                val strong = MaterialTheme.typography.bodyMedium
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
+                        name ?: detail,
+                        style = strong,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
+                    Text(amount, style = strong, fontWeight = FontWeight.Medium)
                 }
-                Text(detail, style = small, color = quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(amount, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                if (note != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        sign?.let { Icon(it, contentDescription = null, tint = quiet, modifier = Modifier.size(12.dp)) }
-                        Text(note, style = small, color = quiet)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (name == null) "" else detail,
+                        style = small,
+                        color = quiet,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (note != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            sign?.let { Icon(it, contentDescription = null, tint = quiet, modifier = Modifier.size(12.dp)) }
+                            Text(note, style = small, color = quiet)
+                        }
+                    } else {
+                        since?.let { Timestamp(it, textStyle = small, color = quiet) }
                     }
-                } else {
-                    since?.let { Timestamp(it, textStyle = small, color = quiet) }
                 }
             }
             Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Small))

@@ -462,7 +462,7 @@ class TaskDetailTest {
         showPhotos()
         assertTrue(!shows("Text the photos to the customer"))
         press("Share link")
-        waitForText("Shared until")
+        waitUntil { compose.onAllNodesWithContentDescription("More ways to share").fetchSemanticsNodes().isNotEmpty() }
         val sheet = shadowOf(compose.activity).nextStartedActivity
         val shared = IntentCompat.getParcelableExtra(sheet, Intent.EXTRA_INTENT, Intent::class.java)
         assertEquals("https://x.test/photos/abc", shared?.getStringExtra(Intent.EXTRA_TEXT))

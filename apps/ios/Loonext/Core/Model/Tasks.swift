@@ -224,6 +224,8 @@ struct JobPhotoLink: Codable, Sendable {
 /// D222: that a customer can open the task's photos, and until when.
 struct JobPhotoShare: Codable, Sendable {
     let expires_at: String
+    /// "sent" or "failed" for the text that carried it. Nil for a link nobody texted.
+    var text: String?
 }
 
 /// One item of the D28 derived attachments union (no URL — mint per item).

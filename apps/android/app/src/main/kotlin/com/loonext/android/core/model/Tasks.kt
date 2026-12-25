@@ -280,7 +280,11 @@ data class JobPhotoLink(
 
 /** D222: that a customer can open the task's photos, and until when. */
 @Serializable
-data class JobPhotoShare(val expires_at: String)
+data class JobPhotoShare(
+    val expires_at: String,
+    /** "sent" or "failed" for the text that carried it. Null for a link nobody texted. */
+    val text: String? = null,
+)
 
 /** One item of the D28 derived attachments union (no URL — mint per item). */
 @Serializable

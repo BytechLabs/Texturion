@@ -347,7 +347,7 @@ export function useShareJobPhotos(taskId: string) {
         `/v1/tasks/${taskId}/photos/share`,
         { method: "POST", companyId },
       ),
-    onSuccess: ({ expires_at }) => patch(() => ({ photo_share: { expires_at } })),
+    onSuccess: ({ expires_at }) => patch(({ photo_share }) => ({ photo_share: { expires_at, text: photo_share?.text } })),
   });
 }
 
@@ -359,7 +359,7 @@ export function useSendJobPhotos(taskId: string) {
   return useMutation({
     mutationFn: () =>
       apiFetch<{ expires_at: string }>(`/v1/tasks/${taskId}/photos/send`, { method: "POST", companyId }),
-    onSuccess: ({ expires_at }) => patch(() => ({ photo_share: { expires_at } })),
+    onSuccess: ({ expires_at }) => patch(() => ({ photo_share: { expires_at, text: "sent" } })),
     // A text the carrier turned away keeps its link, for the retry in the conversation.
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: keys.tasks.detail(companyId, taskId), exact: true });

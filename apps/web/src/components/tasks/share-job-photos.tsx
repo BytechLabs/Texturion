@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, Link2, MoreHorizontal, Send } from "lucide-react";
+import { CircleCheck, Link2, MoreHorizontal, Send, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -16,9 +16,9 @@ import { formatCalendarDate } from "@/lib/format/time";
  * #294, D222: gives the customer a page with the photos of their work.
  *
  * One press texts it to them. A task without a conversation has nobody to text, so
- * its one press copies the link. Once they have it, the button's place says so, and
- * sending again is behind the dots with the rest. A failed text leaves no link
- * behind; the server takes it back.
+ * its one press copies the link. Once they were texted, the button's place says so,
+ * and sending again is behind the dots with the rest. A text that didn't arrive
+ * leaves the button, and says that.
  */
 export function ShareJobPhotos({ task }: { task: TaskDetail }) {
   const t = useT();
@@ -51,6 +51,7 @@ export function ShareJobPhotos({ task }: { task: TaskDetail }) {
   const sendTo = name ? t("tasks.sendPhotosTo", { name }) : t("tasks.sendPhotosToCustomer");
   const sendLabel = send.isPending ? t("tasks.photosSending") : sendTo;
   const live = task.photo_share;
+  const sent = live?.text === "sent";
   const busy = send.isPending || share.isPending || revoke.isPending;
 
   const canText = task.conversation_id !== null;
@@ -70,8 +71,14 @@ export function ShareJobPhotos({ task }: { task: TaskDetail }) {
 
   return (
     <div className="space-y-1.5 pt-1">
+      {live?.text === "failed" && (
+        <p className="flex items-center gap-1.5 text-[13px] text-app-amber-ink">
+          <TriangleAlert className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+          {t("tasks.photosNotDelivered")}
+        </p>
+      )}
       <div className="flex items-center gap-1">
-        {live ? (
+        {live && sent ? (
           <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-app-muted">
             <CircleCheck className="size-4 shrink-0 text-success" strokeWidth={1.75} aria-hidden />
             {t("tasks.shareExpiryNote", { when: formatCalendarDate(live.expires_at, t.locale) })}
@@ -97,8 +104,8 @@ export function ShareJobPhotos({ task }: { task: TaskDetail }) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {live && canText && <DropdownMenuItem onSelect={text}>{sendLabel}</DropdownMenuItem>}
-              <DropdownMenuItem onSelect={() => void copy()}>{t("tasks.shareCopy")}</DropdownMenuItem>
+              {sent && canText && <DropdownMenuItem onSelect={text}>{sendLabel}</DropdownMenuItem>}
+              {canText && <DropdownMenuItem onSelect={() => void copy()}>{t("tasks.shareCopy")}</DropdownMenuItem>}
               {live && <DropdownMenuItem onSelect={stop}>{t("tasks.shareTurnOff")}</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>

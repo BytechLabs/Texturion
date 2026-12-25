@@ -1540,6 +1540,12 @@ export interface TaskAttachmentItem {
   added_by_user_id: string | null;
 }
 
+/** The customer's live link to a task's photos, and what became of the text that carried it. */
+export interface PhotoShare {
+  expires_at: string;
+  text?: "sent" | "failed" | null;
+}
+
 /** GET /v1/tasks/:id — the full detail (row + resolved profiles + source). */
 export interface TaskDetail extends Task {
   reminders?: {
@@ -1562,7 +1568,7 @@ export interface TaskDetail extends Task {
   /** The D28 derived union — a read view; tasks never own uploads. */
   attachments: TaskAttachmentItem[];
   /** The customer's live link to the photos. Null when there is none, or for a member who can't share. */
-  photo_share?: { expires_at: string } | null;
+  photo_share?: PhotoShare | null;
   /** The merged activity+discussion timeline (D-C events + D-D notes). */
   activity: TaskActivityItem[];
   /**

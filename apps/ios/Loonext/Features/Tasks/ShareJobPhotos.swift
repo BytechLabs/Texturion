@@ -3,8 +3,9 @@ import SwiftUI
 /// #294, D222: gives the customer a page with the photos of their work.
 ///
 /// One press texts it to them. A task without a conversation has nobody to text, so it
-/// gets the link alone, through the phone's own share sheet. Once they have it, the
-/// button's place says so, and sending again is behind the dots with the rest.
+/// gets the link alone, through the phone's own share sheet. Once they were texted,
+/// the button's place says so, and sending again is behind the dots with the rest. A text
+/// that didn't arrive leaves the button, and says that.
 struct ShareJobPhotos: View {
     let task: TaskDetail
     @Bindable var model: TaskDetailModel
@@ -14,16 +15,19 @@ struct ShareJobPhotos: View {
     var body: some View {
         // The customer's page shows what the crew took, so their own photos alone are nothing to send.
         if task.hasCrewPhotos {
-            HStack(spacing: 4) {
-                if let live = task.photo_share {
-                    shared(until: live.expires_at)
-                } else {
-                    Button(action: share) {
-                        Label(shareLabel, systemImage: canText ? "paperplane" : "square.and.arrow.up")
+            VStack(alignment: .leading, spacing: 6) {
+                if task.photo_share?.text == "failed" { notDelivered }
+                HStack(spacing: 4) {
+                    if let live = task.photo_share, live.text == "sent" {
+                        shared(until: live.expires_at)
+                    } else {
+                        Button(action: share) {
+                            Label(shareLabel, systemImage: canText ? "paperplane" : "square.and.arrow.up")
+                        }
+                        .buttonStyle(.secondary)
                     }
-                    .buttonStyle(.secondary)
+                    if canText || task.photo_share != nil { rest }
                 }
-                if canText || task.photo_share != nil { rest }
             }
             .disabled(model.photosWait != nil)
             .padding(.top, 6)
@@ -31,6 +35,12 @@ struct ShareJobPhotos: View {
                 ShareSheet(item: model.photoLink ?? "") { _ in model.photoLink = nil }
             }
         }
+    }
+
+    private var notDelivered: some View {
+        Label(text("contactsTasks.jobPhotosNotDelivered"), systemImage: "exclamationmark.triangle")
+            .font(.golos(14))
+            .foregroundStyle(BrandColor.overdueAmber)
     }
 
     private func shared(until end: String) -> some View {
@@ -55,10 +65,12 @@ struct ShareJobPhotos: View {
 
     private var rest: some View {
         Menu {
-            if canText, task.photo_share != nil {
+            if canText, task.photo_share?.text == "sent" {
                 Button(shareLabel, systemImage: "paperplane") { model.sendPhotos() }
             }
-            Button(text("contactsTasks.jobPhotosShare"), systemImage: "square.and.arrow.up") { model.linkPhotos() }
+            if canText {
+                Button(text("contactsTasks.jobPhotosShare"), systemImage: "square.and.arrow.up") { model.linkPhotos() }
+            }
             if task.photo_share != nil {
                 Button(text("contactsTasks.jobPhotosTurnOff"), systemImage: "xmark") { model.stopSharingPhotos() }
             }

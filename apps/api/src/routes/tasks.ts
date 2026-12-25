@@ -85,6 +85,7 @@ import {
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import { hashToken } from "../public-links/tokens";
 import { companySettingDefault, resolveLocale, roleHasCapability } from "@loonext/shared";
 import { doneToggleAction, taskAllowedActions } from "./task-actions";
 import { ApiError, errorResponse } from "../http/errors";
@@ -2469,7 +2470,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
       // existing data with no new table. Sorted (created_at, id) ASC so the
       // drawer reads oldest-first, like the thread.
       loadTaskActivity(db, companyId, row, profilesRead),
-      loadPhotoShare(db, companyId, id),
+      loadPhotoShare(db, companyId, id, row.conversation_id),
     ]);
   const subscription = unwrap<{ unsubscribed_at: string | null }[]>(
     subscriptionRes,
@@ -2518,12 +2519,23 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
   });
 });
 
+interface PhotoShare {
+  expires_at: string;
+  /** What became of the text that carried it. Null for a link nobody texted. */
+  text: "sent" | "failed" | null;
+}
+
 /** The customer's live link to this task's photos, so it can be turned off on any visit. */
-async function loadPhotoShare(db: Db, companyId: string, taskId: string): Promise<{ expires_at: string } | null> {
-  const [link] = unwrap<{ expires_at: string }[]>(
+async function loadPhotoShare(
+  db: Db,
+  companyId: string,
+  taskId: string,
+  conversationId: string | null,
+): Promise<PhotoShare | null> {
+  const links = unwrap<{ expires_at: string; token_hash: string; created_at: string }[]>(
     await db
       .from("public_links")
-      .select("expires_at")
+      .select("expires_at, token_hash, created_at")
       .eq("company_id", companyId)
       .eq("purpose", "photo_set")
       .eq("subject_type", "task_photos")
@@ -2531,10 +2543,34 @@ async function loadPhotoShare(db: Db, companyId: string, taskId: string): Promis
       .is("revoked_at", null)
       .gt("expires_at", new Date().toISOString())
       .order("expires_at", { ascending: false })
-      .limit(1),
+      .limit(20),
     "photo link lookup",
   );
-  return link ?? null;
+  if (links.length === 0) return null;
+  const share = { expires_at: links[0].expires_at };
+  if (!conversationId) return { ...share, text: null };
+
+  const texts = unwrap<{ body: string; status: string }[]>(
+    await db
+      .from("messages")
+      .select("body, status")
+      .eq("company_id", companyId)
+      .eq("conversation_id", conversationId)
+      .eq("direction", "outbound")
+      .like("body", "%/photos/%")
+      .gte("created_at", links.map((link) => link.created_at).toSorted()[0])
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    "photo text lookup",
+  );
+  // The link is kept only as a hash, and other tasks may have texted photos here too.
+  const hashes = new Set(links.map((link) => link.token_hash));
+  for (const { body, status } of texts) {
+    const token = /\/photos\/([\w-]+)/.exec(body)?.[1];
+    if (token && hashes.has(await hashToken(token))) return { ...share, text: status === "failed" ? "failed" : "sent" };
+  }
+  return { ...share, text: null };
 }
 
 /** Display names by user id, in one read; none to look up costs nothing. */

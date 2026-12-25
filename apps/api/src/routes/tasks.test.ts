@@ -15,6 +15,7 @@ import { jwtAuth } from "../auth/jwt";
 import type { AppEnv } from "../context";
 import type { Env } from "../env";
 import { ApiError, errorResponse } from "../http/errors";
+import { hashToken } from "../public-links/tokens";
 import { restMatch, rpcMatch, stubRoute } from '../test/messaging-support';
 import type { Stub } from '../test/messaging-support';
 import { authorizeRoute, completeEnv, createTestAuth, jwksRoute, stubFetch as stubFetchBase } from '../test/support';
@@ -1562,7 +1563,7 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
       ],
     );
     const link = stubRoute(restMatch(env, "GET", "public_links"), () => [
-      { expires_at: "2026-08-01T00:00:00.000Z" },
+      { expires_at: "2026-08-01T00:00:00.000Z", token_hash: "x", created_at: "2026-07-02T00:00:00.000Z" },
     ]);
     stubFetch(
       jwksRoute(auth),
@@ -1583,7 +1584,39 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
     expect(body.attachments).toMatchObject([
       { id: NOTE_ATT_ID, source: "note", note_id: NOTE_ID, work_phase: "before", added_by_user_id: NOTE_AUTHOR },
     ]);
-    expect(body.photo_share).toEqual({ expires_at: "2026-08-01T00:00:00.000Z" });
+    expect(body.photo_share).toEqual({ expires_at: "2026-08-01T00:00:00.000Z", text: null });
+  });
+
+  it.each([
+    ["delivered", "sent"],
+    ["failed", "failed"],
+  ])("says the photos were texted, and a %s text reads as %s", async (status, text) => {
+    const tokenHash = await hashToken("shown-once");
+    const detail = stubRoute(restMatch(env, "GET", "tasks"), () => [taskRow()]);
+    const link = stubRoute(restMatch(env, "GET", "public_links"), () => [
+      { expires_at: "2026-08-01T00:00:00.000Z", token_hash: tokenHash, created_at: "2026-07-02T00:00:00.000Z" },
+    ]);
+    const texts = stubRoute(
+      restMatch(env, "GET", "messages", (url) => url.searchParams.has("body")),
+      () => [
+        { body: "https://x.test/photos/another-task", status: "sent" },
+        { body: "https://x.test/photos/shown-once", status },
+      ],
+    );
+    stubFetch(
+      jwksRoute(auth),
+      membersRoute(),
+      numberAccessRoute(),
+      subscriptionRoute(),
+      detail.route,
+      link.route,
+      texts.route,
+      ...["profiles", "attachments", "message_attachments", "messages", "conversation_events", "task_comments"].map(
+        (table) => stubRoute(restMatch(env, "GET", table), () => []).route,
+      ),
+    );
+    const body = await (await request("GET", `/v1/tasks/${TASK_ID}`)).json<Record<string, unknown>>();
+    expect(body.photo_share).toEqual({ expires_at: "2026-08-01T00:00:00.000Z", text });
   });
 
   it("#2: a note promoted to a task surfaces the source note's OWN files in the union", async () => {

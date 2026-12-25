@@ -425,7 +425,9 @@ final class TaskDetailModel {
 
     func sendPhotos() {
         withPhotos(.sending) { [self] in
-            showPhotoShare(try await mutations.sendJobPhotos(companyId: companyId, taskId: taskId))
+            var share = try await mutations.sendJobPhotos(companyId: companyId, taskId: taskId)
+            share.text = "sent"
+            showPhotoShare(share)
             AppRouter.shared.say(text("contactsTasks.jobPhotosSent"))
         }
     }
@@ -433,7 +435,7 @@ final class TaskDetailModel {
     func linkPhotos() {
         withPhotos(.linking) { [self] in
             let link = try await mutations.shareJobPhotos(companyId: companyId, taskId: taskId)
-            showPhotoShare(JobPhotoShare(expires_at: link.expires_at))
+            showPhotoShare(JobPhotoShare(expires_at: link.expires_at, text: task?.photo_share?.text))
             if isShown { photoLink = link.url }
         }
     }

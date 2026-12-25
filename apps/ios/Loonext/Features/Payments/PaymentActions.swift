@@ -143,19 +143,22 @@ struct MoneyRow: View {
             LineActionButtons(actions: actions)
         } label: {
             HStack(spacing: 8) {
+                // Two lines of their own, so a long note never cuts the name or number above it.
                 VStack(alignment: .leading, spacing: 2) {
-                    if let contact {
-                        Text(contact)
-                            .font(.golos(13, weight: .semibold))
-                            .foregroundStyle(BrandColor.ink)
+                    HStack(spacing: 8) {
+                        Text(contact ?? detail).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Text(amount).monospacedDigit().fixedSize()
                     }
-                    Text(detail)
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted500)
+                    .font(.golos(13, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                    HStack(spacing: 8) {
+                        if contact != nil { Text(detail).font(.golos(13)).lineLimit(1) }
+                        Spacer(minLength: 0)
+                        latest
+                    }
+                    .foregroundStyle(BrandColor.muted500)
                 }
-                .lineLimit(1)
-                Spacer(minLength: 4)
-                money
                 Image(systemName: "ellipsis")
                     .font(.scaled(IconSize.small))
                     .foregroundStyle(BrandColor.muted500)
@@ -170,23 +173,16 @@ struct MoneyRow: View {
         .disabled(isBusy)
     }
 
-    private var money: some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            Text(amount)
-                .font(.golos(13, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(BrandColor.ink)
-            HStack(spacing: 3) {
-                if let symbol = note?.symbol {
-                    Image(systemName: symbol).accessibilityHidden(true)
-                }
-                Text(note?.text ?? since.map { relativeTime($0) } ?? "")
-                    .monospacedDigit()
+    private var latest: some View {
+        HStack(spacing: 3) {
+            if let symbol = note?.symbol {
+                Image(systemName: symbol).accessibilityHidden(true)
             }
-            .font(.golos(11))
-            .foregroundStyle(BrandColor.muted500)
+            Text(note?.text ?? since.map { relativeTime($0) } ?? "")
+                .monospacedDigit()
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .font(.golos(11))
+        .fixedSize()
     }
 }
 

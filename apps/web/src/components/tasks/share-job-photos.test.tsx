@@ -82,10 +82,20 @@ describe("giving a customer their photos", () => {
   });
 
   it("turns off a link somebody made on an earlier visit", async () => {
-    show({ photo_share: { expires_at: UNTIL } });
+    show({ photo_share: { expires_at: UNTIL, text: "sent" } });
     choose("Stop sharing");
     await waitFor(() => expect(screen.queryByText(/Shared until/)).toBeNull());
     expect(apiFetch).toHaveBeenCalledWith("/v1/tasks/t-1/photos/share", { method: "DELETE", companyId: "c-1" });
+  });
+
+  it("keeps the button for a link nobody texted, and says a text that didn't arrive", () => {
+    show({ photo_share: { expires_at: UNTIL, text: null } });
+    expect(screen.getByRole("button", { name: "Text the photos to Maria" })).toBeInstanceOf(Element);
+    expect(screen.queryByText(/Shared until|delivered/)).toBeNull();
+    cleanup();
+    show({ photo_share: { expires_at: UNTIL, text: "failed" } });
+    expect(screen.getByText("The photos weren't delivered.")).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Text the photos to Maria" })).toBeInstanceOf(Element);
   });
 
   it("shows the link to copy by hand when the browser refuses", async () => {
