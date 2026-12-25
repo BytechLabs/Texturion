@@ -318,6 +318,18 @@ private struct ChangePasswordBlock: View {
                     .buttonStyle(.filled)
                     .disabled(saving || password.isEmpty || (nonceNeeded && nonce.isBlank))
                     .padding(.top, 8)
+                if nonceNeeded {
+                    Button(AppStrings.translate(appLocale, "shell.authCodeResend")) {
+                        saving = true
+                        Task {
+                            await emailCode()
+                            saving = false
+                        }
+                    }
+                        .buttonStyle(.secondary)
+                        .disabled(saving)
+                        .padding(.top, 8)
+                }
             }
         }
     }
@@ -352,18 +364,28 @@ private struct ChangePasswordBlock: View {
             } catch let cause as ApiError where cause.code == reauthenticationNeededCode && !nonceNeeded {
                 // Stale session: GoTrue wants a fresh proof. Email the
                 // one-time code, then retry the same change with it.
-                do {
-                    let token = try await scope.repo.freshAccessToken()
-                    try await auth.requestReauthenticationNonce(accessToken: token)
-                    nonceNeeded = true
-                    error = nil
-                } catch {
-                    self.error = error.userMessage
-                }
+                await emailCode()
             } catch {
-                self.error = error.userMessage
+                if (error as? ApiError)?.code == "same_password" {
+                    // GoTrue spent the code on this attempt, so the next one asks for another.
+                    nonce = ""
+                    nonceNeeded = false
+                }
+                self.error = error.userMessage(appLocale)
             }
             saving = false
+        }
+    }
+
+    private func emailCode() async {
+        do {
+            let token = try await scope.repo.freshAccessToken()
+            try await SettingsAuthClient().requestReauthenticationNonce(accessToken: token)
+            nonce = ""
+            nonceNeeded = true
+            error = nil
+        } catch {
+            self.error = error.userMessage(appLocale)
         }
     }
 }

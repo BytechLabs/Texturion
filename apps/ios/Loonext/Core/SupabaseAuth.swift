@@ -1,12 +1,14 @@
 import Foundation
 
 /// GoTrue's refusals that say what to do next, in the reader's language.
-private let refusalKeys = [
+let authRefusalKeys = [
     "invalid_credentials": "shell.authErrInvalidCredentials",
     "user_already_exists": "shell.authErrEmailTaken",
     "email_exists": "shell.authErrEmailTaken",
     "weak_password": "shell.authErrWeakPassword",
+    "same_password": "shell.authErrSamePassword",
     "otp_expired": "shell.authErrCodeRefused",
+    "reauthentication_not_valid": "shell.authErrCodeRefused",
     "over_request_rate_limit": "shell.authErrTooManyAttempts",
     "over_email_send_rate_limit": "shell.authErrTooManyAttempts",
 ]
@@ -254,6 +256,6 @@ struct SupabaseAuth: Sendable {
     }
 
     private static func refusal(code: String, message: String, status: Int) -> ApiError {
-        ApiError(code: code, message: message, httpStatus: status, messageKey: refusalKeys[code])
+        ApiError(code: code, message: message, httpStatus: status, messageKey: authRefusalKeys[code])
     }
 }

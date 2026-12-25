@@ -471,7 +471,7 @@ final class BillingPauseTests: XCTestCase {
         // one has to end by admitting a long season outruns the hold; the paused
         // one would be contradicting the paused card twelve lines above it.
         let paused = cardAnswer(.ready(pause(pausedAt: pausedAtStamp)), "seasonal")
-        XCTAssertTrue(paused?.body.contains("nothing expires while your plan is paused") ?? false)
+        XCTAssertTrue(paused?.body.contains("Nothing expires while your plan is paused") ?? false)
         XCTAssertFalse(paused?.body.contains("outruns the hold") ?? true)
 
         let unpaused = cardAnswer(.ready(pause()), "seasonal")

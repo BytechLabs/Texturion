@@ -95,7 +95,7 @@ describe("onCallSilenceWarning (#538 audit)", () => {
     // Says what is actually lost — the pages reach nothing — and that nobody else
     // finds out, which is the part that makes it a customer problem.
     expect(warning).toContain("go nowhere");
-    expect(warning).toContain("no one else is told");
+    expect(warning).toContain("No one else is told");
     // And offers the way out rather than only the objection.
     expect(warning).toContain("Hand the shift over");
   });

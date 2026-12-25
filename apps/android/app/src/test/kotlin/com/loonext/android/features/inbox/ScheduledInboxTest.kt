@@ -120,7 +120,7 @@ class ScheduledInboxTest {
                 }
                 // The row goes before the server answers; this note comes after.
                 compose.waitUntil(timeoutMillis = 5000) {
-                    compose.onAllNodesWithText("Annulé — ce texto ne partira pas.").fetchSemanticsNodes().isNotEmpty()
+                    compose.onAllNodesWithText("Annulé. Ce texto ne partira pas.").fetchSemanticsNodes().isNotEmpty()
                 }
                 assertEquals("""{"scheduled_messages":[]}""", queued.get())
             } finally {

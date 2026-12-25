@@ -488,7 +488,7 @@ attachmentsRoutes.post("/attachments", requireCapability("conversations.note"), 
     if (ownerTypeRaw === "task") {
       throw new ApiError(
         "validation_failed",
-        "owner_type: files can't be uploaded to a task anymore — attach them to a note in the task's discussion instead.",
+        "owner_type: files can't be uploaded to a task anymore. Attach them to a note in the task's discussion instead.",
       );
     }
     throw new ApiError(
