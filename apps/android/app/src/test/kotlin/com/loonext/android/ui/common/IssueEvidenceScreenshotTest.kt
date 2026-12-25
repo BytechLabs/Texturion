@@ -607,8 +607,14 @@ class IssueEvidenceScreenshotTest {
     @Test fun `task-one-person light`() = task("task-one-person", dark = false, members = MEMBERS_JSON)
     @Test fun `task-one-person dark`() = task("task-one-person", dark = true, members = MEMBERS_JSON)
 
-    @Test fun `task-due light`() = task("task-due", dark = false) { press("Add a due date", then = "Next week") }
-    @Test fun `task-due dark`() = task("task-due", dark = true) { press("Add a due date", then = "Next week") }
+    @Test fun `task-due light`() = task("task-due", dark = false) {
+        press("More", then = "Add a due date")
+        press("Add a due date", then = "Next week")
+    }
+    @Test fun `task-due dark`() = task("task-due", dark = true) {
+        press("More", then = "Add a due date")
+        press("Add a due date", then = "Next week")
+    }
 
     @Test fun `task-repeat light`() = task("task-repeat", dark = false) { press("Repeat", then = "Every month") }
 
@@ -706,17 +712,34 @@ class IssueEvidenceScreenshotTest {
 
     /** Two visits' photos, and a link the customer already has. */
     private fun photoTask(): List<String> {
-        for (id in listOf("a1", "a2")) {
-            extraJson["/v1/attachments/$id/url"] = """{"url":"https://photos.invalid/$id","expires_at":"2027-01-20T15:00:00Z"}"""
+        for ((index, id) in listOf("a1", "a2", "a3", "a4").withIndex()) {
+            extraJson["/v1/attachments/$id/url"] = """{"url":"${samplePhoto(index)}","expires_at":"2027-01-20T15:00:00Z"}"""
         }
         return listOf(
             """"conversation_id":"c1","contact":{"id":"p1","name":"Maria Alvarez"},"allowed_actions":["complete","share_photos"]""",
             """"photo_share":{"expires_at":"2027-01-20T15:00:00Z"}""",
             """"attachments":[
               {"id":"a1","source":"note","kind":"image","note_id":"n1","work_phase":"before","added_by_user_id":"usr_3","created_at":"2026-12-20T15:00:00Z"},
-              {"id":"a2","source":"note","kind":"image","note_id":"n2","added_by_user_id":"usr_3","created_at":"2026-12-20T18:00:00Z"}
+              {"id":"a2","source":"note","kind":"image","note_id":"n1","work_phase":"before","added_by_user_id":"usr_3","created_at":"2026-12-20T15:00:00Z"},
+              {"id":"a3","source":"note","kind":"image","note_id":"n2","work_phase":"after","added_by_user_id":"usr_3","created_at":"2026-12-20T18:00:00Z"},
+              {"id":"a4","source":"note","kind":"image","note_id":"n3","added_by_user_id":"usr_3","created_at":"2026-12-20T18:30:00Z"},
+              {"id":"a5","source":"note","kind":"file","file_name":"permit.pdf","note_id":"n3","added_by_user_id":"usr_3","created_at":"2026-12-20T18:30:00Z"}
             ]""",
         )
+    }
+
+    /** A plain picture of its own colour, so a screen of photos doesn't come out blank. */
+    private fun samplePhoto(index: Int): String {
+        val bitmap = android.graphics.Bitmap.createBitmap(240, 240, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.HSVToColor(floatArrayOf(30f + index * 50f, 0.25f, 0.85f)))
+        val panel = android.graphics.Paint().apply { color = android.graphics.Color.HSVToColor(floatArrayOf(200f + index * 30f, 0.3f, 0.45f)) }
+        canvas.drawRect(70f, 50f, 170f, 200f, panel)
+        // Robolectric's pixel buffers have to be first used from this thread, not the loader's.
+        bitmap.copyPixelsToBuffer(java.nio.IntBuffer.allocate(240 * 240))
+        val file = java.io.File.createTempFile("photo", ".png").apply { deleteOnExit() }
+        file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return file.toURI().toString()
     }
 
     private fun hiddenTask() = listOf(
@@ -748,7 +771,7 @@ class IssueEvidenceScreenshotTest {
             press("Ajouter une échéance", then = "La semaine prochaine")
         }
 
-    @Test fun `new-task-one-person light`() = newTask("new-task-one-person", dark = false, members = MEMBERS_JSON, waitFor = "Add notes")
+    @Test fun `new-task-one-person light`() = newTask("new-task-one-person", dark = false, members = MEMBERS_JSON, waitFor = "More")
 
     private fun newTask(
         name: String,

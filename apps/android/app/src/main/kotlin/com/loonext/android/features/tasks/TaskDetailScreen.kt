@@ -510,6 +510,7 @@ private fun TaskDetailContent(
                         },
                         modifier = Modifier.padding(horizontal = TASK_SIDE),
                     )
+                    val taskFileIds = remember(task.attachments) { task.attachments.map { it.id }.toSet() }
                     TaskActivity(
                         taskId = task.id,
                         changes = changes,
@@ -535,6 +536,7 @@ private fun TaskDetailContent(
                             onChanged = onChanged,
                             onError = editor::report,
                             references = references,
+                            taskFileIds = taskFileIds,
                         )
                     }
                     waitingNotes.forEach { row ->
@@ -780,27 +782,16 @@ private fun TaskDetailFields(
         saved = true,
         done = task.done,
         onAddChecklist = onAddChecklist,
-        booking = if (noAccess || (task.done && bookedAt == null)) {
+        onBook = if (noAccess || task.done || bookedAt != null) null else ({ onPlan(PlannerStart(day = null, bookTask = task.id)) }),
+        booking = if (noAccess || bookedAt == null) {
             null
         } else {
             {
-                FieldRow(Icons.Outlined.EditCalendar, action = if (isVisitOver) bookAgain else marks.takeIf { bookedAt != null }) {
+                FieldRow(Icons.Outlined.EditCalendar, action = if (isVisitOver) bookAgain else marks) {
+                    val at = bookedAt.atZone(now.zone)
                     FieldButton(
-                        text = if (bookedAt == null) {
-                            t("contactsTasks.bookTime")
-                        } else {
-                            val at = bookedAt.atZone(now.zone)
-                            t("contactsTasks.bookedWhen", "when" to formatWhen(TaskWhen(at.toLocalDate(), at, booked = true), now, locale))
-                        },
-                        onClick = {
-                            onPlan(
-                                PlannerStart(
-                                    day = bookedAt?.atZone(workspaceZone)?.toLocalDate(),
-                                    bookTask = task.id.takeIf { bookedAt == null },
-                                ),
-                            )
-                        },
-                        empty = bookedAt == null,
+                        text = t("contactsTasks.bookedWhen", "when" to formatWhen(TaskWhen(at.toLocalDate(), at, booked = true), now, locale)),
+                        onClick = { onPlan(PlannerStart(day = bookedAt.atZone(workspaceZone).toLocalDate(), bookTask = null)) },
                     )
                 }
             }
