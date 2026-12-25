@@ -88,7 +88,7 @@ export function LeadSourcePicker({
     return (
       <div className="space-y-1.5">
         <p className="text-sm">
-          {currentName}
+          {currentName},
           <span className="ml-1.5 text-[12px] text-app-muted-2">
             {t("contacts.sourceFromLine")}
           </span>
@@ -107,7 +107,7 @@ export function LeadSourcePicker({
     <div className="space-y-1.5">
       {currentName ? (
         <p className="text-sm">
-          {currentName}
+          {currentName},
           <span className="ml-1.5 text-[12px] text-app-muted-2">
             {t("contacts.sourceSaidSo")}
           </span>

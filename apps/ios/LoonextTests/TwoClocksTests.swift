@@ -152,7 +152,7 @@ final class TwoClocksTests: XCTestCase {
     func testTheSeparatorMatchesTheSharedModule() throws {
         let shared = try sharedSource()
         XCTAssertTrue(
-            shared.contains("${t} ${CLOCK_THERE} · ${here.trim()} ${CLOCK_HERE}"),
+            shared.contains("${t} ${CLOCK_THERE}, ${here.trim()} ${CLOCK_HERE}"),
             "the visible separator has drifted from the shared module"
         )
         XCTAssertTrue(

@@ -121,10 +121,10 @@ func callWhyLine(_ call: Call, _ locale: String? = nil) -> String? {
 func callOutcomeLabel(_ call: Call, locale: String? = nil) -> String {
     let outbound = call.direction == "outbound"
     let duration = call.forward_seconds > 0
-        ? " · \(formatCallDuration(call.forward_seconds, locale: locale))"
+        ? ", \(formatCallDuration(call.forward_seconds, locale: locale))"
         : ""
     let actor = call.answered_by_name
-    let why = callWhyLine(call, locale).map { " · \($0)" } ?? ""
+    let why = callWhyLine(call, locale).map { ". \($0)" } ?? ""
     func say(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(locale, key, vars)
     }
