@@ -152,7 +152,7 @@ async function deliver(
     const text =
       `${actor} just ${what} in ${company.name}.\n\n` +
       `If that was expected, nothing needs doing. If it was not, the full ` +
-      `record — who, when, and from where — is at ` +
+      `record (who, when, and from where) is at ` +
       `${env.APP_ORIGIN}/settings/audit-log.\n\n` +
       `You are getting this because you own this workspace. It is sent for ` +
       `bulk actions only, and never for your own.`;

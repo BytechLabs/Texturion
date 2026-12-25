@@ -122,7 +122,7 @@ export function budgetAlertCopy(args: BudgetCopyArgs): {
   // makes the rest survivable and the one an alarmed reader will forget.
   const inboxHolds =
     `Every text still lands in your Loonext inbox exactly as normal. ` +
-    `Nothing is dropped, delayed or lost — this limit is only on the alerts.`;
+    `Nothing is dropped, delayed or lost. This limit is only on the alerts.`;
   const raiseIt =
     `If days like this are becoming normal for you, reply to this email and ` +
     `we will raise your limit.`;
@@ -133,7 +133,7 @@ export function budgetAlertCopy(args: BudgetCopyArgs): {
       text:
         `Hi,\n\n${busy} You have used about 80% of today's ${limit} email ` +
         `alerts.\n\nIf it keeps up, EMAIL alerts pause until midnight. Your ` +
-        `crew's phones keep buzzing either way — push notifications run on a ` +
+        `crew's phones keep buzzing either way. Push notifications run on a ` +
         `separate, much higher limit and are not affected.\n\n${inboxHolds}` +
         `\n\nThere is nothing you need to fix. If you are not expecting this ` +
         `much volume, open the inbox and check for spam conversations. ${raiseIt}` +
@@ -148,7 +148,7 @@ export function budgetAlertCopy(args: BudgetCopyArgs): {
         `Hi,\n\n${busy} You have used all ${limit} of today's email alerts, ` +
         `so email alerts are paused until midnight.\n\nYour crew's phones are ` +
         `still buzzing. Push notifications run on a separate, much higher ` +
-        `limit and are unaffected by this — so the team is still being told ` +
+        `limit and are unaffected by this, so the team is still being told ` +
         `about new texts.\n\n${inboxHolds}\n\nOpen your inbox: ${inboxUrl}` +
         `\n\nLoonext`,
     };
@@ -176,7 +176,7 @@ export function budgetAlertCopy(args: BudgetCopyArgs): {
       `notifications, so push alerts for new texts are paused until ` +
       `midnight. Your crew's phones will not buzz for a new text until ` +
       `then.\n\n${inboxHolds} Open it directly and work from there for the ` +
-      `rest of today — that is the reliable place to see everything, and it ` +
+      `rest of today. That is the reliable place to see everything, and it ` +
       `is complete.\n\nA day this busy is unusual. If it is not a surprise, ` +
       `reply to this email and we will raise your limit; if it is, check the ` +
       `inbox for spam conversations.\n\nOpen your inbox: ${inboxUrl}\n\nLoonext`,

@@ -266,13 +266,13 @@ object SettingsMoreStrings : AppStrings.Section {
             "and read payouts.",
         "settingsMore.opening" to "Opening…",
         "settingsMore.payouts" to "Payouts",
-        "settingsMore.payoutsOn" to "On — money reaches your bank",
+        "settingsMore.payoutsOn" to "On. Money reaches your bank",
         "settingsMore.payoutsOff" to "Stripe has not switched payouts on yet",
         "settingsMore.chargedIn" to "Charged in",
         "settingsMore.stripeDashboardNote" to
             "Refunds, receipts and payout history all live in your Stripe " +
             "dashboard. We never hold your money and we take nothing on " +
-            "top of what you charge — Stripe's own card fee is the only " +
+            "top of what you charge. Stripe's own card fee is the only " +
             "deduction.",
 
         // -- Bringing a number in from another carrier -----------------------
@@ -919,7 +919,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tfaUsePasskey" to "Use a passkey",
         "settingsMore.tfaPasskeyPitch" to
             "Use your fingerprint, face or screen lock as the second step. " +
-            "Nothing to type and nothing to lose — it stays on this phone. We " +
+            "Nothing to type and nothing to lose. It stays on this phone. We " +
             "will give you backup codes for the day the phone doesn't.",
         "settingsMore.tfaPasskeyFactorName" to "Passkey on Android",
         "settingsMore.tfaPasskeyFailed" to
@@ -930,8 +930,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.newRecoveryCodes" to "New recovery codes",
         "settingsMore.turnOff" to "Turn off",
         "settingsMore.twoFactorHow" to
-            "You will add Loonext to an authenticator app — Google Authenticator, " +
-            "1Password, whatever you already use — and enter the six-digit code " +
+            "You will add Loonext to an authenticator app (Google Authenticator, " +
+            "1Password, whatever you already use) and enter the six-digit code " +
             "it shows. We will give you backup codes for the day you lose the phone.",
         "settingsMore.setUpTwoFactor" to "Set up two-factor",
         "settingsMore.addToAuthenticator" to "Add Loonext to your authenticator",
@@ -951,7 +951,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.saveRecoveryCodes" to "Save your recovery codes",
         "settingsMore.saveRecoveryCodesBody" to
             "This is the only time you will see these. If you lose your phone, one " +
-            "of these codes is how you get back in — without them, getting back into " +
+            "of these codes is how you get back in. Without them, getting back into " +
             "your business number takes us weeks.",
         "settingsMore.savedThem" to "I've saved them",
         "settingsMore.twoFactorOn" to "Two-factor authentication is on.",
@@ -1264,7 +1264,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.numberHealthNoRate" to
             "Fewer of your texts are getting through than usual.",
         "settingsMore.numberHealthCause" to
-            "Carriers sometimes start filtering a number — often one that was " +
+            "Carriers sometimes start filtering a number, often one that was " +
             "reused from a previous business. We've been alerted and we're on it; " +
             "you don't need to do anything yet.",
 
@@ -1279,7 +1279,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "afterward. Type the number to confirm.",
         "settingsMore.releaseBodyHeld" to
             "This is a number your plan doesn't cover, and releasing it is the other way " +
-            "out of that hold — it ends the hold by giving the number up rather than " +
+            "out of that hold. It ends the hold by giving the number up rather than " +
             "by bringing it back. Customers who text it won't reach you afterward, and " +
             "you can't get the same number back. Your plan stops being over its " +
             "allowance, and what you pay doesn't change. Type the number to confirm.",
@@ -1548,14 +1548,14 @@ object SettingsMoreStrings : AppStrings.Section {
             "remboursements et consulter les versements.",
         "settingsMore.opening" to "Ouverture…",
         "settingsMore.payouts" to "Versements",
-        "settingsMore.payoutsOn" to "Activés — l'argent se rend à votre banque",
+        "settingsMore.payoutsOn" to "Activés. L'argent se rend à votre banque",
         "settingsMore.payoutsOff" to "Stripe n'a pas encore activé les versements",
         "settingsMore.chargedIn" to "Facturé en",
         "settingsMore.stripeDashboardNote" to
             "Les remboursements, les reçus et l'historique des versements se " +
             "trouvent tous dans votre tableau de bord Stripe. Nous ne gardons " +
             "jamais votre argent et nous ne prenons rien de plus que ce que vous " +
-            "facturez — les frais de carte de Stripe sont la seule retenue.",
+            "facturez. Les frais de carte de Stripe sont la seule retenue.",
 
         // -- Bringing a number in from another carrier -----------------------
         "settingsMore.stateLabel" to "État",
@@ -2236,7 +2236,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tfaUsePasskey" to "Utiliser une clé d'accès",
         "settingsMore.tfaPasskeyPitch" to
             "Utilisez votre empreinte, votre visage ou le verrouillage de votre " +
-            "écran comme deuxième étape. Rien à taper et rien à perdre — cela " +
+            "écran comme deuxième étape. Rien à taper et rien à perdre. Cela " +
             "reste sur ce téléphone. Nous vous donnerons des codes de secours " +
             "pour le jour où le téléphone vous fera défaut.",
         "settingsMore.tfaPasskeyFactorName" to "Clé d'accès sur Android",
@@ -2249,8 +2249,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.newRecoveryCodes" to "Nouveaux codes de récupération",
         "settingsMore.turnOff" to "Désactiver",
         "settingsMore.twoFactorHow" to
-            "Vous ajouterez Loonext à une application d'authentification — Google " +
-            "Authenticator, 1Password, celle que vous utilisez déjà — et vous " +
+            "Vous ajouterez Loonext à une application d'authentification (Google " +
+            "Authenticator, 1Password, celle que vous utilisez déjà) et vous " +
             "entrerez le code à six chiffres qu'elle affiche. Nous vous donnerons " +
             "des codes de secours pour le jour où vous perdrez le téléphone.",
         "settingsMore.setUpTwoFactor" to "Configurer la double authentification",
@@ -2274,7 +2274,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.saveRecoveryCodes" to "Enregistrez vos codes de récupération",
         "settingsMore.saveRecoveryCodesBody" to
             "C'est la seule fois où vous les verrez. Si vous perdez votre " +
-            "téléphone, l'un de ces codes est votre moyen de revenir — sans eux, " +
+            "téléphone, l'un de ces codes est votre moyen de revenir. Sans eux, " +
             "récupérer l'accès à votre ligne d'affaires nous prend des semaines.",
         "settingsMore.savedThem" to "Je les ai enregistrés",
         "settingsMore.twoFactorOn" to "L'authentification à deux facteurs est active.",
@@ -2588,7 +2588,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.numberHealthNoRate" to
             "Moins de vos textos se rendent à destination qu'à l'habitude.",
         "settingsMore.numberHealthCause" to
-            "Les fournisseurs se mettent parfois à filtrer un numéro — souvent un " +
+            "Les fournisseurs se mettent parfois à filtrer un numéro, souvent un " +
             "numéro réutilisé d'une entreprise précédente. Nous avons été avertis et " +
             "nous nous en occupons ; vous n'avez rien à faire pour le moment.",
 
@@ -2597,12 +2597,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.releaseBody" to
             "Cela abandonne le numéro pour de bon. Les clients qui le textent ne vous " +
             "joindront plus, et vous ne pouvez pas récupérer le même numéro. Cela ne " +
-            "change ni votre forfait ni ce que vous payez — un numéro est inclus, " +
+            "change ni votre forfait ni ce que vous payez. Un numéro est inclus, " +
             "alors vous pouvez en configurer un nouveau ici par la suite. Tapez le " +
             "numéro pour confirmer.",
         "settingsMore.releaseBodyHeld" to
             "Ce numéro n'est pas couvert par votre forfait, et le libérer est l'autre " +
-            "façon de sortir de cette attente — cela met fin à l'attente en " +
+            "façon de sortir de cette attente. Cela met fin à l'attente en " +
             "abandonnant le numéro plutôt qu'en le rétablissant. Les clients qui le " +
             "textent ne vous joindront plus par la suite, et vous ne pouvez pas " +
             "récupérer le même numéro. Votre forfait cesse de dépasser son allocation, " +

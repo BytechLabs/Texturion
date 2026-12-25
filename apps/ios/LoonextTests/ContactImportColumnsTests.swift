@@ -998,8 +998,8 @@ final class ContactImportColumnsTests: XCTestCase {
         XCTAssertEqual(ContactImportField.optedOut.localizedLabel(fr), "Ne pas texter")
 
         let column = ContactImportColumn(index: 3, header: "", samples: [])
-        XCTAssertEqual(column.title, "Column 4 — no heading")
-        XCTAssertEqual(column.localizedTitle(fr), "Colonne 4 — sans en-tête")
+        XCTAssertEqual(column.title, "Column 4, no heading")
+        XCTAssertEqual(column.localizedTitle(fr), "Colonne 4, sans en-tête")
         XCTAssertEqual(column.sampleLine, "every row leaves this blank")
         XCTAssertEqual(
             column.line(showingAll: false, locale: fr),

@@ -65,11 +65,11 @@ export const settingsEn = {
      and spelled the way iOS already spells it. */
   keywordEmpty: "Type a word first.",
   keywordOneWord:
-    "One word only — customers text a single word, so a phrase would never match.",
+    "One word only: customers text a single word, so a phrase would never match.",
   keywordAlphanumeric:
     "Letters and numbers only. Punctuation is stripped from what customers send.",
-  keywordTooShort: "Too short — use at least 2 characters.",
-  keywordTooLong: "Too long — 15 characters at most.",
+  keywordTooShort: "Too short. Use at least 2 characters.",
+  keywordTooLong: "Too long. 15 characters at most.",
   /* Names {word} TWICE on purpose in the away notice below; here once. */
   keywordCarrierOwned:
     "{word} is answered by the phone carrier before it reaches us, so it can't be an emergency word.",
@@ -100,10 +100,10 @@ export const settingsEn = {
   offerGetHelp: "Get help",
   offerMissingBody: "If the thing you needed is not here, the fastest way to change that is to tell us what it was. {promise}",
   offerMissingHeading: "Tell us what was missing",
-  offerPausedSeasonalBody: "Your number and your whole message history are held for as long as you stay paused — nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
+  offerPausedSeasonalBody: "Your number and your whole message history are held for as long as you stay paused. Nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
   offerPausedSeasonalHeading: "Your plan is already paused, and that hold has no deadline",
-  offerRegistrationFeePaid: " You have already paid the one-time registration fee, and it is charged at most once per workspace, ever — coming back does not charge it again.",
-  offerSeasonalBody: "It keeps receiving texts the whole time, so nothing a customer sends is lost — you cannot reply until you are back, and your message history stays put. The {days} days run after the plan ends, so a quiet season longer than that outruns the hold and the number goes back to the phone company.",
+  offerRegistrationFeePaid: " You have already paid the one-time registration fee, and it is charged at most once per workspace, ever. Coming back does not charge it again.",
+  offerSeasonalBody: "It keeps receiving texts the whole time, so nothing a customer sends is lost. You cannot reply until you are back, and your message history stays put. The {days} days run after the plan ends, so a quiet season longer than that outruns the hold and the number goes back to the phone company.",
   offerSeasonalGraceBody: "It is still receiving texts, so nothing a customer sends is lost, though you cannot reply until you are back. That date is {days} days after the plan ended. Resubscribe before then and the number and your whole message history come back with you.",
   offerSeasonalGraceHeading: "Your number is still yours until the date below",
   offerSeasonalHeading: "Your number is held for {days} days after the plan ends",
@@ -112,9 +112,9 @@ export const settingsEn = {
   offerStarterHeading: "Starter is the same product, priced for a smaller crew",
   offerStarterHeadingGrace: "There is a smaller plan to come back on",
   offerStarterPrice: "Starter is {starter} a month instead of {pro}, with smaller texting and calling allowances under the same fair-use policy.",
-  offerStarterTail: "The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from — a second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
+  offerStarterTail: "The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from. A second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
   offerStarterTailGrace: "Come back on Starter and your number and your whole message history come with you.",
-  offerStarterTailPaused: "Your plan is paused, so this takes two steps in this order: resume first, then switch plans. The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from — a second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
+  offerStarterTailPaused: "Your plan is paused, so this takes two steps in this order: resume first, then switch plans. The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from. A second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
   planSwitchToStarter: "Switch to Starter",
 
 
@@ -203,7 +203,7 @@ export const settingsEn = {
   cancelReasonNotUsing: "Not using it",
   cancelReasonOther: "Something else",
   cancelConsequence:
-    "Cancel anytime. Your plan runs to the end of the billing period and does not renew — texting stops then, if it has not stopped already. We hold your number for {days} days after the plan ends. After that the number is released for good.",
+    "Cancel anytime. Your plan runs to the end of the billing period and does not renew. Texting stops then, if it has not stopped already. We hold your number for {days} days after the plan ends. After that the number is released for good.",
   cancelQuestion: "Tell us why (optional)",
   cancelQuestionNote: "It helps us fix things, and it changes nothing about cancelling.",
   cancelExportTitle: "Take your contacts with you",
@@ -220,7 +220,7 @@ export const settingsEn = {
      because an admin cannot do any of it — and they are the one relaying the
      deadline to the owner, so the anchor matters more here rather than less. */
   cancelAdminConsequence:
-    "Only the owner can cancel this plan. When they do, the plan runs to the end of the billing period and does not renew — texting stops then, if it has not stopped already. We hold the number for {days} days after the plan ends. After that the number is released for good.",
+    "Only the owner can cancel this plan. When they do, the plan runs to the end of the billing period and does not renew. Texting stops then, if it has not stopped already. We hold the number for {days} days after the plan ends. After that the number is released for good.",
   cancelAdminNote:
     "The payment portal an admin reaches is the card screen and has no " +
     "cancellation on it, so this is not something to go looking for there.",
@@ -231,7 +231,7 @@ export const settingsEn = {
   holdEndedLead: "The {days}-day hold on your number ended on",
   holdEndedTail:
     ". We are not keeping it for you any more, so plan on a new number if you " +
-    "resubscribe — your message history is still here either way.",
+    "resubscribe. Your message history is still here either way.",
   holdUntilLead: "We hold your number until",
   holdUntilTail:
     ". Resubscribe before then and everything picks up where it left off.",
@@ -343,7 +343,7 @@ export const settingsEn = {
   deleteAccountOwnerLead: "You own",
   deleteAccountOwnerTail:
     ". A workspace cannot be left without an owner, so hand it to someone else " +
-    "or close it first — then you can delete your account.",
+    "or close it first. Then you can delete your account.",
   deleteAccountOwnerWhere:
     "Closing a workspace is on its Workspace settings page.",
   deleteAccountSignedOut:
@@ -357,7 +357,7 @@ export const settingsEn = {
     "is lost.",
   deleteAccountRecordStays:
     "Texts you sent to customers, tasks you logged and notes you wrote stay " +
-    "with the business. They have to — that record is theirs, and some of it " +
+    "with the business. They have to. That record is theirs, and some of it " +
     "we are required by law to keep. They will no longer carry your name.",
   deleteAccountEmailNote:
     "We email you a confirmation before your address is removed. It is the " +
@@ -467,25 +467,25 @@ export const settingsEn = {
   heldCoversFewerOne:
     "Your {plan} plan covers fewer numbers than you have, so this one is on hold.",
   heldCoversCountMany:
-    "Your {plan} plan covers {count} {noun}, and you have more than that — so " +
+    "Your {plan} plan covers {count} {noun}, and you have more than that, so " +
     "these are on hold.",
   heldCoversCountOne:
-    "Your {plan} plan covers {count} {noun}, and you have more than that — so " +
+    "Your {plan} plan covers {count} {noun}, and you have more than that, so " +
     "this one is on hold.",
   heldNumberNoun: "number",
   heldNumbersNoun: "numbers",
   heldReassuranceMany:
     "Nothing has been given up. We're still holding them for you, texts and " +
-    "calls still come through, and the history is untouched — you just can't " +
+    "calls still come through, and the history is untouched. You just can't " +
     "send or answer from them while they're on hold.",
   heldReassuranceOne:
     "Nothing has been given up. We're still holding it for you, texts and " +
-    "calls still come through, and the history is untouched — you just can't " +
+    "calls still come through, and the history is untouched. You just can't " +
     "send or answer from it while it's on hold.",
   heldYourNumber: "Your number",
   heldThisNumber: "this number",
   heldSince: "On hold since {since}.",
-  heldBringBack: "Bring it back — {price}/mo",
+  heldBringBack: "Bring it back for {price}/mo",
   heldConfirmTitle: "Bring {number} back?",
   heldConfirmBody:
     "This adds an extra number to your plan at {price}/mo, charged today for " +
@@ -497,10 +497,10 @@ export const settingsEn = {
   heldIsBack: "{number} is back. You can send and answer from it again.",
   heldReinstateFailed: "Couldn't bring the number back. Try again.",
   heldUpgradeMany:
-    "Moving to Pro brings them back too — Pro includes {count} numbers, at no " +
+    "Moving to Pro brings them back too. Pro includes {count} numbers, at no " +
     "extra charge per number.",
   heldUpgradeOne:
-    "Moving to Pro brings it back too — Pro includes {count} numbers, at no " +
+    "Moving to Pro brings it back too. Pro includes {count} numbers, at no " +
     "extra charge per number.",
   heldNoRouteMany:
     "To bring them back, get in touch and we'll sort it out with you.",
@@ -606,12 +606,11 @@ export const settingsEn = {
   passwordNewLabel: "New password",
   passwordConfirmLabel: "Confirm password",
   passwordCodeLabel: "Confirmation code",
-  passwordCodeHelp: "Enter the 6-digit code we emailed you.",
   passwordTooShort: "Use at least 8 characters.",
   passwordMismatch: "The passwords don't match.",
-  passwordNonceRequired: "Enter the 6-digit code from your email.",
+  passwordNonceRequired: "Enter the code from your email.",
   passwordReauthSent:
-    "For your security, enter the 6-digit code we just emailed you.",
+    "For your security, enter the code we just emailed you.",
   passwordSet: "Password set.",
   passwordUpdated: "Password updated.",
 
@@ -722,11 +721,11 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
   keywordEmpty: "Tapez d'abord un mot.",
   keywordOneWord:
-    "Un seul mot — les clients envoient un mot unique, alors une expression ne correspondrait jamais.",
+    "Un seul mot. Les clients envoient un mot unique, alors une expression ne correspondrait jamais.",
   keywordAlphanumeric:
     "Lettres et chiffres seulement. La ponctuation est retirée de ce que les clients envoient.",
-  keywordTooShort: "Trop court — utilisez au moins 2 caractères.",
-  keywordTooLong: "Trop long — 15 caractères au maximum.",
+  keywordTooShort: "Trop court. Utilisez au moins 2 caractères.",
+  keywordTooLong: "Trop long. 15 caractères au maximum.",
   keywordCarrierOwned:
     "{word} reçoit une réponse du fournisseur avant de nous parvenir : ce mot ne peut donc pas servir d'urgence.",
   awayEmergencyOff:
@@ -743,10 +742,10 @@ export const settingsFr: Translated<typeof settingsEn> = {
   offerGetHelp: "Obtenir de l'aide",
   offerMissingBody: "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. {promise}",
   offerMissingHeading: "Dites-nous ce qui manquait",
-  offerPausedSeasonalBody: "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause — rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
+  offerPausedSeasonalBody: "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause. Rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
   offerPausedSeasonalHeading: "Votre forfait est déjà en pause, et cette conservation n'a aucune échéance",
-  offerRegistrationFeePaid: " Vous avez déjà payé les frais d'inscription uniques, et ils sont facturés au plus une fois par espace de travail, à jamais — revenir ne les facture pas de nouveau.",
-  offerSeasonalBody: "Il continue de recevoir les textos tout du long, alors rien de ce qu'un client envoie n'est perdu — vous ne pouvez pas répondre avant votre retour, et votre historique de messages reste en place. Les {days} jours courent après la fin du forfait : une saison tranquille plus longue dépasse donc la conservation, et le numéro retourne à la compagnie de téléphone.",
+  offerRegistrationFeePaid: " Vous avez déjà payé les frais d'inscription uniques, et ils sont facturés au plus une fois par espace de travail, à jamais. Revenir ne les facture pas de nouveau.",
+  offerSeasonalBody: "Il continue de recevoir les textos tout du long, alors rien de ce qu'un client envoie n'est perdu. Vous ne pouvez pas répondre avant votre retour, et votre historique de messages reste en place. Les {days} jours courent après la fin du forfait : une saison tranquille plus longue dépasse donc la conservation, et le numéro retourne à la compagnie de téléphone.",
   offerSeasonalGraceBody: "Il reçoit encore les textos, alors rien de ce qu'un client envoie n'est perdu, même si vous ne pouvez pas répondre avant votre retour. Cette date tombe {days} jours après la fin du forfait. Réabonnez-vous avant, et le numéro ainsi que tout votre historique de messages reviennent avec vous.",
   offerSeasonalGraceHeading: "Votre numéro vous appartient encore jusqu'à la date ci-dessous",
   offerSeasonalHeading: "Votre numéro est conservé {days} jours après la fin du forfait",
@@ -755,9 +754,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
   offerStarterHeading: "Starter est le même produit, au prix d'une plus petite équipe",
   offerStarterHeadingGrace: "Il existe un forfait plus petit pour revenir",
   offerStarterPrice: "Starter coûte {starter} par mois au lieu de {pro}, avec des quantités de textos et d'appels plus petites, sous la même politique d'usage raisonnable.",
-  offerStarterTail: "Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi — un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
+  offerStarterTail: "Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi. Un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
   offerStarterTailGrace: "Revenez sur Starter et votre numéro ainsi que tout votre historique de messages vous suivent.",
-  offerStarterTailPaused: "Votre forfait est en pause : cela se fait donc en deux étapes, dans cet ordre — reprenez d'abord, puis changez de forfait. Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi — un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
+  offerStarterTailPaused: "Votre forfait est en pause : cela se fait donc en deux étapes, dans cet ordre. Reprenez d'abord, puis changez de forfait. Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi. Un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
   planSwitchToStarter: "Passer à Starter",
 
 
@@ -837,7 +836,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   cancelReasonNotUsing: "Je ne m'en sers pas",
   cancelReasonOther: "Autre chose",
   cancelConsequence:
-    "Annulez à tout moment. Votre forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas — les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. Nous conservons votre numéro pendant {days} jours après la fin du forfait. Ensuite, le numéro est libéré définitivement.",
+    "Annulez à tout moment. Votre forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas. Les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. Nous conservons votre numéro pendant {days} jours après la fin du forfait. Ensuite, le numéro est libéré définitivement.",
   cancelQuestion: "Dites-nous pourquoi (facultatif)",
   cancelQuestionNote:
     "Cela nous aide à nous améliorer et ne change rien à l'annulation.",
@@ -852,7 +851,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "Ce bouton vous mène à Stripe, où vous terminez l'annulation.",
   cancelAction: "Continuer vers l'annulation",
   cancelAdminConsequence:
-    "Seul le propriétaire peut annuler ce forfait. Lorsqu'il le fait, le forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas — les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. Nous conservons le numéro pendant {days} jours après la fin du forfait. Ensuite, le numéro est libéré définitivement.",
+    "Seul le propriétaire peut annuler ce forfait. Lorsqu'il le fait, le forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas. Les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. Nous conservons le numéro pendant {days} jours après la fin du forfait. Ensuite, le numéro est libéré définitivement.",
   cancelAdminNote:
     "Le portail de paiement auquel accède un administrateur est l'écran de la " +
     "carte ; il n'y a aucune annulation à y trouver.",
@@ -863,7 +862,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "La conservation de votre numéro pendant {days} jours a pris fin le",
   holdEndedTail:
     ". Nous ne le gardons plus pour vous : prévoyez un nouveau numéro si vous " +
-    "vous réabonnez — votre historique de messages reste ici dans tous les cas.",
+    "vous réabonnez. Votre historique de messages reste ici dans tous les cas.",
   holdUntilLead: "Nous conservons votre numéro jusqu'au",
   holdUntilTail:
     ". Réabonnez-vous avant cette date et tout reprend là où vous l'aviez " +
@@ -991,7 +990,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   deleteAccountRecordStays:
     "Les textos que vous avez envoyés aux clients, les tâches que vous avez " +
     "consignées et les notes que vous avez écrites restent à l'entreprise. " +
-    "C'est obligatoire — ce registre lui appartient, et la loi nous oblige à " +
+    "C'est obligatoire. Ce registre lui appartient, et la loi nous oblige à " +
     "en conserver une partie. Votre nom n'y figurera plus.",
   deleteAccountEmailNote:
     "Nous vous envoyons une confirmation par courriel avant de retirer votre " +
@@ -1102,26 +1101,26 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "celui-ci est en attente.",
   heldCoversCountMany:
     "Votre forfait {plan} couvre {count} {noun}, et vous en avez plus que " +
-    "cela — alors ceux-ci sont en attente.",
+    "cela, alors ceux-ci sont en attente.",
   heldCoversCountOne:
     "Votre forfait {plan} couvre {count} {noun}, et vous en avez plus que " +
-    "cela — alors celui-ci est en attente.",
+    "cela, alors celui-ci est en attente.",
   heldNumberNoun: "numéro",
   heldNumbersNoun: "numéros",
   heldReassuranceMany:
     "Rien n'a été abandonné. Nous les gardons toujours pour vous, les textos " +
-    "et les appels entrent encore, et l'historique est intact — vous ne " +
+    "et les appels entrent encore, et l'historique est intact. Vous ne " +
     "pouvez simplement pas envoyer ni répondre à partir de ces numéros tant " +
     "qu'ils sont en attente.",
   heldReassuranceOne:
     "Rien n'a été abandonné. Nous le gardons toujours pour vous, les textos " +
-    "et les appels entrent encore, et l'historique est intact — vous ne " +
+    "et les appels entrent encore, et l'historique est intact. Vous ne " +
     "pouvez simplement pas envoyer ni répondre à partir de ce numéro tant " +
     "qu'il est en attente.",
   heldYourNumber: "Votre numéro",
   heldThisNumber: "ce numéro",
   heldSince: "En attente depuis le {since}.",
-  heldBringBack: "Le récupérer — {price}/mois",
+  heldBringBack: "Le récupérer pour {price}/mois",
   heldConfirmTitle: "Récupérer {number} ?",
   heldConfirmBody:
     "Cela ajoute un numéro supplémentaire à votre forfait à {price}/mois, " +
@@ -1136,10 +1135,10 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "partir de ce numéro.",
   heldReinstateFailed: "Impossible de récupérer le numéro. Réessayez.",
   heldUpgradeMany:
-    "Passer à Pro les récupère aussi — Pro inclut {count} numéros, sans frais " +
+    "Passer à Pro les récupère aussi. Pro inclut {count} numéros, sans frais " +
     "supplémentaires par numéro.",
   heldUpgradeOne:
-    "Passer à Pro le récupère aussi — Pro inclut {count} numéros, sans frais " +
+    "Passer à Pro le récupère aussi. Pro inclut {count} numéros, sans frais " +
     "supplémentaires par numéro.",
   heldNoRouteMany:
     "Pour les récupérer, écrivez-nous et nous réglerons cela avec vous.",
@@ -1248,13 +1247,12 @@ export const settingsFr: Translated<typeof settingsEn> = {
   passwordNewLabel: "Nouveau mot de passe",
   passwordConfirmLabel: "Confirmer le mot de passe",
   passwordCodeLabel: "Code de confirmation",
-  passwordCodeHelp: "Entrez le code à 6 chiffres que nous vous avons envoyé.",
   passwordTooShort: "Utilisez au moins 8 caractères.",
   passwordMismatch: "Les mots de passe ne correspondent pas.",
   passwordNonceRequired:
-    "Entrez le code à 6 chiffres reçu par courriel.",
+    "Entrez le code reçu par courriel.",
   passwordReauthSent:
-    "Par sécurité, entrez le code à 6 chiffres que nous venons de vous envoyer.",
+    "Par sécurité, entrez le code que nous venons de vous envoyer.",
   passwordSet: "Mot de passe défini.",
   passwordUpdated: "Mot de passe mis à jour.",
 
