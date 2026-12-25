@@ -852,7 +852,8 @@ tasksRoutes.post("/tasks", requireCapability("conversations.note"), async (c) =>
       return errorResponse(
         c,
         "rate_limited",
-        "That is a lot of new tasks at once. Wait a minute and try again.",
+        "Too many tries. Wait a minute and try again.",
+        { key: "apiRefusals.tooManyTries" },
       );
     }
   }
