@@ -47,11 +47,11 @@ export const calendarFeedEn = {
   rotate: "Get a new link",
   revoke: "Turn it off",
   /** The second press. Says what breaks, rather than asking "are you sure". */
-  revokeConfirm: "Turn it off — my calendar stops updating",
+  revokeConfirm: "Turn it off and stop updating my calendar",
 
   shownOnceTitle: "Copy this link now",
   shownOnceDetail:
-    "This is the only time you will see it. Paste it into your calendar app to subscribe. Anyone with this link can see your scheduled tasks, so keep it to yourself — if it gets out, get a new link and the old one stops working.",
+    "This is the only time you will see it. Paste it into your calendar app to subscribe. Anyone with this link can see your scheduled tasks, so keep it to yourself. If it gets out, get a new link and the old one stops working.",
   copy: "Copy link",
   copied: "Copied",
   done: "Done",
@@ -216,11 +216,11 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   revoke: "Désactiver",
   // The same "say what breaks" rule as the English, kept short enough to fit a
   // button: the consequence, not a confirmation question.
-  revokeConfirm: "Désactiver — mon calendrier cesse de se mettre à jour",
+  revokeConfirm: "Désactiver et cesser de mettre mon calendrier à jour",
 
   shownOnceTitle: "Copiez ce lien maintenant",
   shownOnceDetail:
-    "C'est la seule fois que vous le verrez. Collez-le dans votre application de calendrier pour vous abonner. Toute personne ayant ce lien peut voir vos tâches planifiées, alors gardez-le pour vous — s'il circule, obtenez un nouveau lien et l'ancien cessera de fonctionner.",
+    "C'est la seule fois que vous le verrez. Collez-le dans votre application de calendrier pour vous abonner. Toute personne ayant ce lien peut voir vos tâches planifiées, alors gardez-le pour vous. S'il circule, obtenez un nouveau lien et l'ancien cessera de fonctionner.",
   copy: "Copier le lien",
   copied: "Copié",
   done: "Terminé",

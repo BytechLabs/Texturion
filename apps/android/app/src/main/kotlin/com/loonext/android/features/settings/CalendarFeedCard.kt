@@ -69,7 +69,7 @@ import kotlinx.coroutines.launch
  * gloves on a job site would otherwise end a subscription silently. Silently is
  * the whole problem: from the member's side nothing announces it, their calendar
  * simply stops updating. So the confirm button carries the consequence
- * ("Turn it off — my calendar stops updating") rather than asking "are you
+ * ("Turn it off and stop updating my calendar") rather than asking "are you
  * sure", and the body repeats what is relying on it. *Applying: Ethical
  * Friction.*
  *

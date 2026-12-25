@@ -28,15 +28,15 @@ describe("needsReauth (D18 §1.6 stale-session detection)", () => {
   });
 });
 
-describe("isValidNonce (6-digit reauth code)", () => {
-  it("accepts exactly six digits, trimming whitespace", () => {
+describe("isValidNonce (emailed reauth code)", () => {
+  it("accepts six to eight digits, trimming whitespace", () => {
     expect(isValidNonce("123456")).toBe(true);
-    expect(isValidNonce("  654321 ")).toBe(true);
+    expect(isValidNonce("  87654321 ")).toBe(true);
   });
 
   it("rejects the wrong length or non-digits", () => {
     expect(isValidNonce("12345")).toBe(false);
-    expect(isValidNonce("1234567")).toBe(false);
+    expect(isValidNonce("123456789")).toBe(false);
     expect(isValidNonce("12a456")).toBe(false);
     expect(isValidNonce("")).toBe(false);
   });

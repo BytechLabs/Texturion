@@ -565,7 +565,7 @@ companiesRoutes.post("/companies", async (c) => {
     return errorResponse(
       c,
       "conflict",
-      `You already own ${String(company.limit)} workspaces — the most an account can create. Delete one you no longer use first.`,
+      `You already own ${String(company.limit)} workspaces, the most an account can create. Delete one you no longer use first.`,
     );
   }
   // Stage the onboarding pick on the fresh company (the create RPC signature is

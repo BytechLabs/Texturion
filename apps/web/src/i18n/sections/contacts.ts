@@ -229,7 +229,7 @@ export const contactsEn = {
   merge: "Merge",
   mergeTitle: "Merge these two customers",
   mergeBlurb:
-    "Everything from both — messages, tasks, photos, notes — ends up under the " +
+    "Everything from both (messages, tasks, photos, notes) ends up under the " +
     "record you keep. Both phone numbers keep working.",
   mergeWhichToKeep: "Which one to keep",
   mergeDirection:
@@ -343,7 +343,7 @@ export const contactsEn = {
   consentNotRecordedLead: "Consent not recorded for",
   consentNotRecordedTail: "of these contacts",
   consentRefusedNote:
-    "Some of these customers have already asked this business to stop texting them. They were imported and their opt-out still stands — your consent statement was not recorded against them.",
+    "Some of these customers have already asked this business to stop texting them. They were imported and their opt-out still stands. Your consent statement was not recorded against them.",
   downloadRefusedRows: "Download the refused rows",
   andMore: "…and {count} more.",
 
@@ -710,8 +710,8 @@ export const contactsFr: Translated<typeof contactsEn> = {
   merge: "Fusionner",
   mergeTitle: "Fusionner ces deux clients",
   mergeBlurb:
-    "Tout ce que contiennent les deux fiches — messages, tâches, photos, " +
-    "notes — se retrouve sous celle que vous gardez. Les deux numéros " +
+    "Tout ce que contiennent les deux fiches (messages, tâches, photos, " +
+    "notes) se retrouve sous celle que vous gardez. Les deux numéros " +
     "continuent de fonctionner.",
   mergeWhichToKeep: "Laquelle garder",
   mergeDirection:
@@ -834,7 +834,7 @@ export const contactsFr: Translated<typeof contactsEn> = {
   consentNotRecordedLead: "Consentement non enregistré pour",
   consentNotRecordedTail: "de ces clients",
   consentRefusedNote:
-    "Certains de ces clients ont déjà demandé à cette entreprise de cesser de leur envoyer des textos. Ils ont été importés et leur désabonnement demeure en vigueur — votre déclaration de consentement n'a pas été enregistrée pour eux.",
+    "Certains de ces clients ont déjà demandé à cette entreprise de cesser de leur envoyer des textos. Ils ont été importés et leur désabonnement demeure en vigueur. Votre déclaration de consentement n'a pas été enregistrée pour eux.",
   downloadRefusedRows: "Télécharger les lignes refusées",
   andMore: "…et {count} de plus.",
 
