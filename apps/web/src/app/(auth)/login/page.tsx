@@ -32,6 +32,7 @@ import { publicEnv } from "@/env";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { codeAlreadySent, emailCode } from "@/lib/auth/email-code";
+import { invitePath } from "@/lib/auth/invite-link";
 import { keptEmail } from "@/lib/auth/kept-email";
 import { authErrorMessage } from "@/lib/auth/messages";
 import { needsStepUp } from "@/lib/auth/mfa-step-up";
@@ -80,6 +81,7 @@ function LoginForm() {
   }, [searchParams, t]);
 
   const lastUsed = useLastUsedMethod();
+  const afterCode = invitePath(searchParams.get("next")) ?? "/onboarding";
   const schema = useMemo(() => makeSchema(t), [t]);
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -102,7 +104,7 @@ function LoginForm() {
     const { error } = await emailCode({
       email,
       type: "signup",
-      linkOpens: "/onboarding",
+      linkOpens: afterCode,
       captchaToken,
     });
     if (error && !codeAlreadySent(error)) setServerError(authErrorMessage(error, t));
@@ -154,7 +156,7 @@ function LoginForm() {
       <EmailCodeStep
         email={unconfirmedEmail}
         type="signup"
-        linkOpens="/onboarding"
+        linkOpens={afterCode}
         onVerified={landAfterSignIn}
         onChangeEmail={() => setUnconfirmedEmail(null)}
       />

@@ -25,6 +25,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.loonext.android.features.thread.PendingBubble
+import com.loonext.android.features.thread.PendingSend
+import com.loonext.android.features.thread.ThreadQuotes
+import com.loonext.android.features.thread.WaitingNote
+import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.SettingChoice
 import com.loonext.android.core.model.SettingChoices
@@ -336,6 +341,74 @@ class IssueEvidenceScreenshotTest {
         }
     }
 
+    // --- quotes in a conversation (D221) ---------------------------------------------
+
+    @Test fun `thread-quotes light`() = quotes("thread-quotes", dark = false)
+    @Test fun `thread-quotes dark`() = quotes("thread-quotes", dark = true)
+
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun `thread-quotes-small-phone light`() =
+        quotes("thread-quotes-small-phone", dark = false, widthDp = 320, fontScale = 1.5f, locale = MessageLocale.FR_CA)
+
+    @Test fun `quote-form light`() = quotes("quote-form", dark = false, writing = true)
+
+    @Test
+    fun waitingNotesLight() = shoot("waiting-notes", dark = false, settle = true) { WaitingNotes() }
+
+    @Test
+    fun waitingNotesDark() = shoot("waiting-notes", dark = true, settle = true) { WaitingNotes() }
+
+    @Test
+    fun waitingNotesLargeFrench() = shoot("waiting-notes-fr", dark = false, widthDp = 320, settle = true) {
+        CompositionLocalProvider(
+            LocalAppLocale provides MessageLocale.FR_CA,
+            LocalDensity provides Density(LocalDensity.current.density, 1.6f),
+        ) { WaitingNotes() }
+    }
+
+    @Composable
+    private fun WaitingNotes() = Column(Modifier.fillMaxSize().padding(vertical = 12.dp)) {
+        listOf(
+            WaitingNote("n1", "Old tank is out, new one goes in tomorrow", 2, noSignal = true, refusal = null),
+            WaitingNote("n2", "Shut-off is behind the panel", 0, noSignal = false, refusal = null),
+            WaitingNote("n3", "", 1, noSignal = false, refusal = "That file is too big."),
+        ).forEach { note ->
+            PendingBubble(PendingSend(note.localId, note.body, note.fileCount, "2026-12-25T10:00:00Z", note.localId, note = note))
+        }
+    }
+
+    private fun quotes(
+        name: String,
+        dark: Boolean,
+        widthDp: Int = 390,
+        fontScale: Float = 1f,
+        locale: String = MessageLocale.EN,
+        writing: Boolean = false,
+    ) {
+        extraJson["/v1/quotes"] = if (writing) """{"data":[]}""" else QUOTES_JSON
+        shoot(name, dark, widthDp = widthDp, settle = true) {
+            CompositionLocalProvider(
+                LocalAppLocale provides locale,
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+            ) {
+                ThreadQuotes(
+                    graph = graph,
+                    companyId = "co_1",
+                    conversationId = "c1",
+                    quoteChangedTick = 0,
+                    canAct = true,
+                    draftOpen = writing,
+                    onCloseDraft = {},
+                    onNotice = {},
+                    onSent = {},
+                    currency = BillingCurrency.USD,
+                    onBook = {},
+                    onAskForPayment = {},
+                )
+            }
+        }
+    }
+
     // --- 4. settings ------------------------------------------------------------------
 
     @Test @Config(qualifiers = "w390dp-h1700dp-xhdpi")
@@ -405,8 +478,8 @@ class IssueEvidenceScreenshotTest {
             onAnswerSpamReview = { _, _ -> },
             recentCalls = LoadState.Ready(callFixtures()),
             outstandingQuotes = emptyList(),
-            chasedQuotes = null,
-            onChaseQuote = { _, _ -> },
+            remindingQuote = null,
+            onRemindQuote = {},
             responseTime = ResponseTimeReport(
                 leads = 4,
                 answered = 3,
@@ -484,6 +557,16 @@ class IssueEvidenceScreenshotTest {
     @Test @Config(qualifiers = "w320dp-h640dp-xhdpi")
     fun `task-plain-small-phone light`() =
         task("task-plain-small-phone", dark = false, heightDp = 640, widthDp = 320, fontScale = 2f, locale = MessageLocale.FR_CA)
+
+    @Test @Config(qualifiers = "w390dp-h1200dp-xhdpi")
+    fun `task-photos light`() = task("task-photos", dark = false, heightDp = 1200, fields = photoTask())
+
+    @Test @Config(qualifiers = "w390dp-h1200dp-xhdpi")
+    fun `task-photos dark`() = task("task-photos", dark = true, heightDp = 1200, fields = photoTask())
+
+    @Test @Config(qualifiers = "w320dp-h1700dp-xhdpi")
+    fun `task-photos-fr-small light`() =
+        task("task-photos-fr-small", dark = false, heightDp = 1700, widthDp = 320, fontScale = 1.5f, fields = photoTask(), locale = MessageLocale.FR_CA)
 
     @Test fun `task-hidden light`() = task("task-hidden", dark = false, fields = hiddenTask())
     @Test fun `task-hidden dark`() = task("task-hidden", dark = true, fields = hiddenTask())
@@ -585,6 +668,21 @@ class IssueEvidenceScreenshotTest {
             """"priority":"urgent","labels":[{"id":"tg1","name":"Repeat customer"},{"id":"tg2","name":"Landlord"}]""",
             """"repeat":{"kind":"schedule","unit":"month","every":6}""",
             """"attachments":[{"id":"a1","source":"message","kind":"file","file_name":"Quote 1042.pdf","content_type":"application/pdf","size_bytes":182044,"created_at":"2026-12-20T14:58:00Z"}]""",
+        )
+    }
+
+    /** Two visits' photos, and a link the customer already has. */
+    private fun photoTask(): List<String> {
+        for (id in listOf("a1", "a2")) {
+            extraJson["/v1/attachments/$id/url"] = """{"url":"https://photos.invalid/$id","expires_at":"2027-01-20T15:00:00Z"}"""
+        }
+        return listOf(
+            """"conversation_id":"c1","contact":{"id":"p1","name":"Maria Alvarez"},"allowed_actions":["complete","share_photos"]""",
+            """"photo_share":{"expires_at":"2027-01-20T15:00:00Z"}""",
+            """"attachments":[
+              {"id":"a1","source":"note","kind":"image","note_id":"n1","work_phase":"before","added_by_user_id":"usr_3","created_at":"2026-12-20T15:00:00Z"},
+              {"id":"a2","source":"note","kind":"image","note_id":"n2","added_by_user_id":"usr_3","created_at":"2026-12-20T18:00:00Z"}
+            ]""",
         )
     }
 
@@ -1415,6 +1513,15 @@ class IssueEvidenceScreenshotTest {
           {"id":"h1","kind":"created","category":"change","occurred_at":"2026-12-20T15:00:00Z","actor":{"type":"member","user_id":"usr_1","display_name":"Jordan Lee"},"payload":{}}
         ],"next_cursor":null}"""
 
+        const val QUOTES_JSON = """{"data":[
+            {"id":"q1","amount_cents":48000,"currency":"usd","description":"Replace the water heater","status":"sent",
+             "expires_at":"2099-01-01T00:00:00Z","allowed_actions":["remind","revise","withdraw","decline"]},
+            {"id":"q2","amount_cents":125000,"currency":"usd","description":"Repipe the upstairs bath","status":"accepted",
+             "expires_at":"2099-01-01T00:00:00Z","allowed_actions":["undo_acceptance"],"task":{"id":"t1","booked":false}},
+            {"id":"q3","amount_cents":32500,"currency":"usd","description":"New outdoor tap","status":"viewed",
+             "expires_at":"2020-01-01T00:00:00Z","allowed_actions":["revise"]}
+        ]}"""
+
         const val MEMBERS_JSON = """{"data":[{"id":"mem_1","user_id":"usr_1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Jordan Lee"}],"next_cursor":null}"""
 
         const val TEAM_MEMBERS_JSON = """{"data":[
@@ -1425,7 +1532,7 @@ class IssueEvidenceScreenshotTest {
         ],"next_cursor":null}"""
 
         const val INVITES_JSON = """{"data":[
-          {"id":"inv_1","company_id":"co_1","email":"alex@example.com","role":"member","invited_by":"usr_1","expires_at":"2099-01-01T00:00:00Z","created_at":"2026-07-10T00:00:00Z"},
+          {"id":"inv_1","company_id":"co_1","email":"","kind":"link","allowed_actions":["revoke","resend"],"role":"member","invited_by":"usr_1","expires_at":"2099-01-01T00:00:00Z","created_at":"2026-07-10T00:00:00Z"},
           {"id":"inv_2","company_id":"co_1","email":"books@example.com","role":"bookkeeper","invited_by":"usr_1","expires_at":"2099-01-01T00:00:00Z","created_at":"2026-07-11T00:00:00Z"}
         ],"next_cursor":null}"""
 

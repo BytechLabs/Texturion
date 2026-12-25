@@ -13,6 +13,8 @@ final class TaskDetailModel {
         case failed(String)
     }
 
+    enum PhotosWait { case sending, linking, stopping }
+
     /// Asked before a task with notes or files is deleted.
     struct Deletion {
         let summary: String
@@ -45,6 +47,10 @@ final class TaskDetailModel {
     /// Goes up when an edit is given up, so the fields go back to what is saved.
     private(set) var resets = 0
     private(set) var isDeleting = false
+    /// What the customer's photos are waiting on.
+    private(set) var photosWait: PhotosWait?
+    /// A fresh link to the photos, for the share sheet.
+    var photoLink: String?
     private(set) var isDeleted = false
     var correction: BookingCorrectionNotice?
     var asksScope = false
@@ -310,7 +316,7 @@ final class TaskDetailModel {
         let isDone = !task.done
         if isDone { Haptics.confirm() } else { Haptics.tap() }
         showAndSave({ $0.done = isDone }, { [self] in
-            try await mutations.setTaskDone(
+            try await graph.outbox.setTaskDone(
                 companyId: companyId, taskId: taskId, messageId: task.message_id, done: isDone
             )
         })
@@ -330,6 +336,65 @@ final class TaskDetailModel {
         showAndSave({ $0.subscribed = isFollowing }, { [self] in
             try await mutations.follow(companyId: companyId, taskId: taskId, follow: isFollowing)
         })
+    }
+
+    // MARK: - The customer's photos
+
+    /// D222: says whether one visit's photos are before or after. Nil takes the label off.
+    func labelPhotos(noteId: String, phase: String?) {
+        Haptics.tap()
+        showAndSave({ task in
+            for index in task.attachments.indices where task.attachments[index].note_id == noteId {
+                task.attachments[index].work_phase = phase
+            }
+        }, { [self] in
+            try await mutations.labelJobPhotos(companyId: companyId, taskId: taskId, noteId: noteId, phase: phase)
+        })
+    }
+
+    func sendPhotos() {
+        withPhotos(.sending) { [self] in
+            showPhotoShare(try await mutations.sendJobPhotos(companyId: companyId, taskId: taskId))
+            AppRouter.shared.say(text("contactsTasks.jobPhotosSent"))
+        }
+    }
+
+    func linkPhotos() {
+        withPhotos(.linking) { [self] in
+            let link = try await mutations.shareJobPhotos(companyId: companyId, taskId: taskId)
+            showPhotoShare(JobPhotoShare(expires_at: link.expires_at))
+            if isShown { photoLink = link.url }
+        }
+    }
+
+    func stopSharingPhotos() {
+        withPhotos(.stopping) { [self] in
+            try await mutations.revokeJobPhotos(companyId: companyId, taskId: taskId)
+            showPhotoShare(nil)
+            AppRouter.shared.say(text("contactsTasks.jobPhotosOff"))
+        }
+    }
+
+    private func showPhotoShare(_ share: JobPhotoShare?) {
+        guard var task else { return }
+        task.photo_share = share
+        phase = .ready(task)
+    }
+
+    private func withPhotos(_ step: PhotosWait, _ work: @escaping @MainActor () async throws -> Void) {
+        guard photosWait == nil else { return }
+        photosWait = step
+        Haptics.tap()
+        Task {
+            do {
+                try await work()
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+                // A text the carrier turned away keeps its link, for the retry in the conversation.
+                refresh()
+            }
+            photosWait = nil
+        }
     }
 
     func link(_ relation: String, to otherTaskId: String) {

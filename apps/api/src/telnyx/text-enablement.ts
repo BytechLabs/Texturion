@@ -79,6 +79,7 @@ import {
 } from "./provisioning";
 import { getDb } from "../db";
 import type { Env } from "../env";
+import { pushNumberNotice } from "../notifications/number-notice";
 import { captureException, workerEnv } from "../observability/capture";
 
 export const MAX_ENABLEMENT_ATTEMPTS = 5;
@@ -615,7 +616,15 @@ export async function resumeTextEnablement(
     const result = await runTextEnablementPass(env, db, leased);
     if (result.kind === "return") return result.order;
     if (result.kind === "reread") return await readOrder(db, leased.id);
-    return await updateOrderUnlessCancelled(env, db, leased.id, result.patch);
+    const updated = await updateOrderUnlessCancelled(env, db, leased.id, result.patch);
+    if (updated.status === "failed" && leased.status !== "failed") {
+      await pushNumberNotice(env, db, {
+        companyId: updated.company_id,
+        kind: "textingFailed",
+        number: updated.phone_e164,
+      });
+    }
+    return updated;
   } finally {
     await releaseTextEnablementLease(db, leased.id);
   }

@@ -157,7 +157,7 @@ class ThreadPushActionReceiver : BroadcastReceiver() {
                             createdAt = Instant.now().toString(),
                             ownerUserId = scope.userId,
                         )
-                        if (!graph.outbox.enqueue(row, emptyList())) return@withTimeout
+                        if (!graph.outbox.keep(row, emptyList())) return@withTimeout
                         graph.flushOutbox()
                         val manager = context.getSystemService(NotificationManager::class.java)
                         val matching = manager.activeNotifications.firstOrNull {

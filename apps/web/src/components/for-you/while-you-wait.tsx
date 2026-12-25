@@ -50,7 +50,7 @@ export function WhileYouWait() {
   // Only while the wait is genuinely on the carriers. A workspace we are
   // waiting ON gets nothing from here — pointing it at templates would point
   // away from the thing actually blocking it.
-  if (!snapshot || !isWaitingOnRegistration(snapshot)) return null;
+  if (!snapshot || data?.company?.needs_you || !isWaitingOnRegistration(snapshot)) return null;
 
   const progress = registrationProgress(snapshot);
   // #228: the shared module names its three lines rather than writing them,

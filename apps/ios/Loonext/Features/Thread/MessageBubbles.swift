@@ -516,6 +516,7 @@ struct PendingBubble: View {
     let pending: PendingSend
     var onSendNow: @MainActor () -> Void = {}
     var onDelete: @MainActor () -> Void = {}
+    var onDeleteNote: @MainActor () -> Void = {}
 
     @Environment(\.appLocale) private var appLocale
 
@@ -530,6 +531,21 @@ struct PendingBubble: View {
     private var isWaiting: Bool { pending.queued || pending.blockedReason != nil }
 
     var body: some View {
+        if let note = pending.note {
+            WaitingNoteText(note: note, onRetry: onSendNow, onDelete: onDeleteNote)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background(BrandColor.cream, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .frame(maxWidth: 340)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 3)
+        } else {
+            textBubble
+        }
+    }
+
+    private var textBubble: some View {
         VStack(alignment: .trailing, spacing: 2) {
             VStack(alignment: .leading, spacing: 2) {
                 if pending.mediaCount > 0 {

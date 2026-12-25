@@ -34,6 +34,9 @@ class StoreCache {
 object CacheKeys {
     fun forYou(companyId: String, lineId: String? = null) =
         if (lineId == null) "forYou/$companyId" else "forYou/$companyId/$lineId"
+    /** One person's invites to other workspaces, whichever one is open. */
+    const val MY_INVITES = "myInvites"
+
     fun scheduleDecisions(companyId: String) = "scheduleDecisions/$companyId"
     /** #342: spam marks that do not look like spam. */
     fun spamReview(companyId: String) = "spamReview/$companyId"

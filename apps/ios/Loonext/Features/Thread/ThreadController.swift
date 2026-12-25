@@ -28,7 +28,9 @@ final class ThreadController {
     let repo: MessagingRepository
 
     private let meApi: MeApi
-    private let uploader: NoteFileUploader
+    /// Ticks a task or the message it came from, and keeps the tick when there is no signal (D224).
+    typealias TickTask = @MainActor (_ taskId: String?, _ messageId: String?, _ done: Bool) async throws -> Void
+    private let tickTask: TickTask
     /// The contact-field writes reuse the contacts feature's tested mutation
     /// (explicit-null clears) rather than growing a duplicate here.
     private let contacts: ContactMutations
@@ -148,17 +150,17 @@ final class ThreadController {
     init(
         repo: MessagingRepository,
         meApi: MeApi,
-        uploader: NoteFileUploader,
         contacts: ContactMutations,
         companyId: String,
         conversationId: String,
         meUserId: String,
+        tickTask: @escaping TickTask,
         outbox: Outbox = Outbox(),
         requestOutboxFlush: @escaping () -> Void = {}
     ) {
         self.repo = repo
         self.meApi = meApi
-        self.uploader = uploader
+        self.tickTask = tickTask
         self.contacts = contacts
         self.companyId = companyId
         self.conversationId = conversationId
@@ -890,10 +892,15 @@ final class ThreadController {
     }
 
     func updateQueuedRows(_ rows: [QueuedSend]) {
-        let restored = rows.filter { row in
-            row.companyId == companyId && row.conversationId == conversationId &&
+        let mine = rows.filter { row in
+            row.companyId == companyId && row.conversationId == conversationId && row.what != .done &&
                 (row.ownerUserId == nil || row.ownerUserId == meUserId)
-        }.sorted { $0.createdAt < $1.createdAt }.map { row in
+        }
+        // A note already in the thread shows its own files arriving.
+        let arriving = Set(mine.filter(\.isAddingFiles).compactMap(\.savedNoteId))
+        let hasArrived = !notesGettingFiles.subtracting(arriving).isEmpty
+        notesGettingFiles = arriving
+        let restored = mine.filter { !$0.isAddingFiles }.sorted { $0.createdAt < $1.createdAt }.map { row in
             PendingSend(
                 localId: row.localId,
                 body: row.body,
@@ -901,7 +908,8 @@ final class ThreadController {
                 createdAt: row.createdAt,
                 idempotencyKey: row.localId,
                 queued: !row.blocked,
-                blockedReason: row.blocked ? row.lastError : nil
+                blockedReason: row.blocked ? row.lastError : nil,
+                note: row.what == .note ? WaitingNote(row) : nil
             )
         }
         let known = Set(restored.map(\.localId))
@@ -910,7 +918,7 @@ final class ThreadController {
         pendingSends = pendingSends.filter {
             !known.contains($0.localId) && !$0.queued && $0.blockedReason == nil
         } + restored
-        if delivered { refreshAfterReconnect() }
+        if delivered || hasArrived { refreshAfterReconnect() }
         if restored.contains(where: { $0.blockedReason != nil && !alreadyBlocked.contains($0.localId) }) {
             refreshGates()
         }
@@ -927,18 +935,7 @@ final class ThreadController {
     /// they still want it sent. Clears the block so the next flush actually
     /// asks, rather than reporting the old answer.
     func retryQueued(_ localId: String) {
-        guard var row = outbox.all().first(where: { $0.localId == localId }) else { return }
-        row.blocked = false
-        row.lastError = nil
-        // Photos whose files are gone are dropped HERE rather than at flush,
-        // because the row said "send the text on its own" and this is the
-        // person taking it up. Leaving them on would make the next flush refuse
-        // for the same reason and the button do nothing.
-        row.media = row.media.filter { outbox.readMedia(localId, $0) != nil }
-        // They have been told it is old and chose to send it, so the age-out
-        // must not stop it again.
-        row.staleAcknowledged = true
-        outbox.put(row)
+        guard outbox.release(localId) != nil else { return }
         restoreQueued()
         requestOutboxFlush()
     }
@@ -977,7 +974,7 @@ final class ThreadController {
         )) ?? []
     }
 
-    /// D28 chain: the note row first, then each staged file against its id.
+    /// The note and its files are kept on the phone first, so no signal loses neither (D224).
     func saveNote(
         body: String,
         files: [StagedFile],
@@ -986,69 +983,42 @@ final class ThreadController {
         workPhase: String? = nil,
         onRestore: @escaping @MainActor () -> Void
     ) {
-        Task {
-            let note: Message
-            do {
-                note = try await repo.createNote(
-                    companyId: companyId,
-                    conversationId: conversationId,
-                    body: body,
-                    mentionUserIds: mentionUserIds,
-                    workPhase: workPhase
-                )
-            } catch {
-                onRestore()
-                notify(error.userMessage)
-                return
-            }
-            messages = mergeMessagesFirstPage(messages, [note])
-            await upload(files, toNote: note.id)
-        }
+        var row = newNote(body)
+        row.mentionUserIds = mentionUserIds
+        row.workPhase = workPhase
+        if !keep(row, files) { onRestore() }
     }
 
     /// Adds files to a note that is already saved.
     func addFiles(_ files: [StagedFile], toNote noteId: String) {
-        Task { await upload(files, toNote: noteId) }
+        if files.isEmpty { return }
+        var row = newNote("")
+        row.savedNoteId = noteId
+        keep(row, files)
     }
 
-    private func upload(_ files: [StagedFile], toNote noteId: String) async {
-        if files.isEmpty { return }
-        notesGettingFiles.insert(noteId)
-        var failedCount = 0
-        for file in files {
-            guard let bytes = await Task.detached(operation: { readStagedFile(file) }).value
-            else {
-                failedCount += 1
-                continue
-            }
-            do {
-                let landed = try await uploader.upload(
-                    companyId: companyId,
-                    noteId: noteId,
-                    fileName: file.name,
-                    contentType: file.contentType,
-                    bytes: bytes
-                )
-                showFile(landed, onNote: noteId)
-            } catch {
-                failedCount += 1
-            }
-            Task.detached { discardStagedFile(file) }
+    private func newNote(_ body: String) -> QueuedSend {
+        QueuedSend(
+            localId: UUID().uuidString,
+            companyId: companyId,
+            conversationId: conversationId,
+            body: body,
+            createdAt: ISO8601DateFormatter().string(from: Date()),
+            ownerUserId: meUserId,
+            kind: .note
+        )
+    }
+
+    @discardableResult
+    private func keep(_ row: QueuedSend, _ files: [StagedFile]) -> Bool {
+        guard outbox.enqueue(row, media: files.map(\.forOutbox)) else {
+            notify(t("thread.noteCannotKeep"))
+            return false
         }
-        notesGettingFiles.remove(noteId)
-        if failedCount > 0 {
-            notify(
-                failedCount == files.count
-                    ? t("thread.noteFilesAllFailed")
-                    : t(
-                        "thread.noteFilesSomeFailed",
-                        [
-                            "failed": String(failedCount),
-                            "total": String(files.count),
-                        ]
-                    )
-            )
-        }
+        files.forEach(discardStagedFile)
+        updateQueuedRows(outbox.all())
+        requestOutboxFlush()
+        return true
     }
 
     func deleteFile(_ fileId: String) async {
@@ -1060,21 +1030,6 @@ final class ThreadController {
         }
         guard var note = messages.first(where: { $0.attachments.contains { $0.id == fileId } }) else { return }
         note.attachments.removeAll { $0.id == fileId }
-        replaceMessage(note)
-    }
-
-    private func showFile(_ file: Attachment, onNote noteId: String) {
-        guard var note = messages.first(where: { $0.id == noteId }) else { return }
-        // The live update may have brought the file in already.
-        if note.attachments.contains(where: { $0.id == file.id }) { return }
-        note.attachments.append(
-            AttachmentSummary(
-                id: file.id,
-                content_type: file.content_type ?? "application/octet-stream",
-                size_bytes: file.size_bytes,
-                file_name: file.file_name
-            )
-        )
         replaceMessage(note)
     }
 
@@ -1095,9 +1050,7 @@ final class ThreadController {
         replaceMessage(optimistic)
         Task {
             do {
-                replaceMessage(
-                    try await repo.setDone(companyId: companyId, messageId: message.id, done: turningOn)
-                )
+                try await tickTask(nil, message.id, turningOn)
                 try? await refreshEvents()
             } catch {
                 replaceMessage(message)
@@ -1672,12 +1625,7 @@ final class ThreadController {
         conversationTasks = .ready(swap(rows, turningOn))
         Task {
             do {
-                try await repo.setTaskDone(
-                    companyId: companyId,
-                    taskId: task.id,
-                    messageId: task.message_id,
-                    done: turningOn
-                )
+                try await tickTask(task.id, task.message_id, turningOn)
                 try? await refreshMessagesFirstPage()
                 try? await refreshEvents()
             } catch {

@@ -94,4 +94,26 @@ describe("booking a visit", () => {
       warning: null, undo: { remove: [], save: [{ id, date: "2027-02-01", start: "09:00", end: "11:00" }] },
     });
   });
+
+  it("shows where a day's visits would go, and refuses a day that has passed", async () => {
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("POST", "/rest/v1/rpc/api_dispatch_read", ({ body }) => {
+      const plan = planWith(null);
+      const [day] = plan.days;
+      const next = { date: "2027-01-08", start: "2027-01-08T05:00:00Z", end: "2027-01-09T05:00:00Z", closed: false };
+      return {
+        ...plan, days: (body as { p_days: number }).p_days === 1 ? [day] : [day, next],
+        blocks: [{ id: "b1", task_id: TASK_ID, assignee_id: MEMBER_ID, starts_at: "2027-01-07T14:00:00Z", ends_at: "2027-01-07T16:00:00Z", locked: false }],
+      };
+    });
+    stubFetch(jwksRoute(auth), sb.route);
+    const token = await auth.token();
+    const move = await apiRequest(app, env, token, "/v1/planner/move?from=2027-01-07", { companyId: COMPANY_ID });
+    await expect(move.json()).resolves.toMatchObject({
+      to: "2027-01-08", remove: [], save: [{ id: "b1", assignee_id: MEMBER_ID, date: "2027-01-08", start: "09:00", end: "11:00" }],
+    });
+    const past = await apiRequest(app, env, token, "/v1/planner/move?from=2027-01-04", { companyId: COMPANY_ID });
+    expect(past.status).toBe(422);
+  });
 });

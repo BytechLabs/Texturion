@@ -1,8 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useState } from "react";
-import { FileText, Pencil, Send, Trash2 } from "lucide-react";
+import { FileText, MoreHorizontal, Pencil, Send, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 import {
   billingCurrencyOf,
@@ -14,8 +22,11 @@ import {
 
 import { useLocale, useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
-import { useChangeQuoteDraft, useCreateQuote, useQuoteDecision, useQuotes, useSendQuote } from '@/lib/api/quotes';
+import { useChangeQuoteDraft, useCreateQuote, useQuoteDecision, useQuotes, useRemindAboutQuote, useSendQuote } from '@/lib/api/quotes';
 import type { Quote, QuoteDecisionAction } from '@/lib/api/quotes';
+import { useCompany } from "@/lib/api/companies";
+import { ApiError } from "@/lib/api/error";
+import { usePayoutAccount } from "@/lib/api/payments";
 import { cn } from "@/lib/utils";
 
 const DECISION_COPY = {
@@ -71,6 +82,8 @@ const DEFAULT_EXPIRY_DAYS = 14;
 
 function isWorthShowing(quote: Quote, now: number): boolean {
   if (quote.allowed_actions?.includes("undo_acceptance") && Date.parse(quote.expires_at) > now) return true;
+  // A yes stays until the work it promised has a day.
+  if (quote.task && !quote.task.booked) return true;
   const status = quote.effective_status;
   if (status !== "withdrawn" && !isQuoteDecided(status)) return true;
   const decided = quote.decided_at ? Date.parse(quote.decided_at) : Number.NaN;
@@ -82,6 +95,8 @@ function QuoteRow({
   quote,
   onSend,
   onAskForPayment,
+  onRemind,
+  onRevise,
   onDecision,
   onEdit,
   onDelete,
@@ -91,8 +106,10 @@ function QuoteRow({
 }: {
   quote: Quote;
   onSend: () => void;
-  /** #287: accepted → pay now, carrying the agreed figure. */
-  onAskForPayment: () => void;
+  /** #287: accepted → pay now, carrying the agreed figure. Absent while the workspace can't take money. */
+  onAskForPayment?: () => void;
+  onRemind: () => void;
+  onRevise: () => void;
   onDecision: (action: QuoteDecisionAction) => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -105,11 +122,17 @@ function QuoteRow({
   // later changes billing currency must not restate old prices.
   const currency = billingCurrencyOf(quote.currency);
   const amount = formatMoney(quote.amount_cents, currency, currency, t.locale);
-  const isDraft = quote.effective_status === "draft";
+  const status = quote.effective_status;
+  const allows = (action: string) => canSend && (quote.allowed_actions?.includes(action) ?? false);
+  const isOpen = status === "sent" || status === "viewed";
+  const decisions = [
+    ...(["withdraw", "decline"] as const).filter(allows),
+    ...(quote.allowed_actions?.includes("undo_acceptance") ? ["undo-acceptance" as const] : []),
+  ];
 
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-[13px]">
-      <div className="flex min-w-0 grow basis-48 items-center gap-2">
+      <div className="flex min-w-0 grow basis-72 items-center gap-2">
         <FileText
           className="size-3.5 shrink-0 text-muted-foreground"
           aria-hidden="true"
@@ -121,92 +144,78 @@ function QuoteRow({
         <span
           className={cn(
             "shrink-0",
-            quote.effective_status === "accepted"
+            status === "accepted"
               ? "text-success"
-              : (quote.effective_status === "expired" ||
-                  quote.effective_status === "declined" ||
-                  quote.effective_status === "withdrawn"
+              : (status === "expired" || status === "declined" || status === "withdrawn"
                 ? "text-muted-foreground"
                 : "text-foreground"),
           )}
         >
-          {t(QUOTE_STATUS_KEYS[quote.effective_status])}
+          {t(QUOTE_STATUS_KEYS[status])}
         </span>
       </div>
-      <div className="flex max-w-full flex-wrap items-center gap-1 empty:hidden">
+      <div className="flex max-w-full flex-wrap items-center gap-1.5 empty:hidden">
+        {canSend && quote.task && !quote.task.booked && (
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/tasks/planner?book=${quote.task.id}`}>{t("quotes.bookWork")}</Link>
+          </Button>
+        )}
         {/* #287 — the loop the issue says makes both features worth more than
             either alone: a price the customer has already agreed to, taken
             without anybody retyping it. Only on an ACCEPTED quote, because
             asking for money against one nobody answered is the ask this product
             does not make. */}
-        {quote.effective_status === "accepted" && canSend && (
-          <button
-            type="button"
-            onClick={onAskForPayment}
-            className="tap-target inline-flex max-w-full items-center gap-1 text-left rounded-app-ctrl px-2 text-[13px] font-medium text-primary hover:underline"
-          >
+        {status === "accepted" && canSend && onAskForPayment && (
+          <Button type="button" variant="outline" size="sm" onClick={onAskForPayment}>
             {t("quotes.askForPayment")}
-          </button>
+          </Button>
         )}
-        {canSend && (quote.allowed_actions?.includes("send") ?? isDraft) && (
-          <button
-            type="button"
-            onClick={onSend}
-            disabled={sending}
-            /* The amount rides on the button: this is the act the customer sees,
-               and it binds a price. */
-            className="tap-target inline-flex max-w-full items-center gap-1 text-left rounded-app-ctrl px-2 text-[13px] font-medium text-primary hover:underline disabled:opacity-60"
-          >
-            <Send className="size-3.5 shrink-0" aria-hidden="true" />
+        {allows("send") && (
+          /* The amount rides on the button: this is the act the customer sees,
+             and it binds a price. */
+          <Button type="button" variant="outline" size="sm" onClick={onSend} disabled={sending}>
+            <Send strokeWidth={1.75} aria-hidden />
             {sending ? t("quotes.sending") : t("quotes.sendFor", { amount })}
-          </button>
+          </Button>
         )}
-        {canSend && quote.allowed_actions?.includes("withdraw") && (
-          <button
-            type="button"
-            onClick={() => onDecision("withdraw")}
-            className="tap-target shrink-0 rounded-app-ctrl px-2 font-medium text-primary hover:underline"
-          >
-            {t("quotes.withdraw")}
-          </button>
+        {allows("remind") && (
+          <Button type="button" variant="outline" size="sm" onClick={onRemind} disabled={sending}>
+            {sending ? t("quotes.sending") : t("quotes.remind")}
+          </Button>
         )}
-        {canSend && quote.allowed_actions?.includes("decline") && (
-          <button
-            type="button"
-            onClick={() => onDecision("decline")}
-            className="tap-target shrink-0 rounded-app-ctrl px-2 font-medium text-primary hover:underline"
-          >
-            {t("quotes.markDeclined")}
-          </button>
+        {isOpen && quote.reminded_at && !allows("remind") && (
+          <span className="pr-1 text-muted-foreground">{t("quotes.reminded")}</span>
         )}
-        {quote.allowed_actions?.includes("undo_acceptance") && (
-          <button
-            type="button"
-            onClick={() => onDecision("undo-acceptance")}
-            className="tap-target shrink-0 rounded-app-ctrl px-2 font-medium text-primary hover:underline"
-          >
-            {t("quotes.undoAcceptance")}
-          </button>
+        {allows("revise") && (
+          <Button type="button" variant="outline" size="sm" onClick={onRevise} disabled={sending}>
+            {t(isOpen ? "quotes.change" : "quotes.quoteAgain")}
+          </Button>
         )}
-        {canSend && quote.allowed_actions?.includes("edit") && (
-          <button
-            type="button"
-            onClick={onEdit}
-            aria-label={t("quotes.editDraft")}
-            className="tap-target rounded-app-ctrl px-2 text-primary"
-          >
-            <Pencil className="size-3.5" aria-hidden />
-          </button>
+        {allows("edit") && (
+          <Button type="button" variant="ghost" size="icon-sm" onClick={onEdit} aria-label={t("quotes.editDraft")}>
+            <Pencil strokeWidth={1.75} aria-hidden />
+          </Button>
         )}
-        {canSend && quote.allowed_actions?.includes("delete") && (
-          <button
-            type="button"
-            onClick={onDelete}
-            aria-label={t("quotes.deleteDraft")}
-            className="tap-target rounded-app-ctrl px-2 text-primary"
-          >
-            <Trash2 className="size-3.5" aria-hidden />
-          </button>
+        {allows("delete") && (
+          <Button type="button" variant="ghost" size="icon-sm" onClick={onDelete} aria-label={t("quotes.deleteDraft")}>
+            <Trash2 strokeWidth={1.75} aria-hidden />
+          </Button>
+        )}
+        {decisions.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={t("quotes.moreActions")}>
+                <MoreHorizontal strokeWidth={1.75} aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {decisions.map((action) => (
+                <DropdownMenuItem key={action} onSelect={() => onDecision(action)}>
+                  {t(DECISION_COPY[action].label)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
     </div>
@@ -231,7 +240,9 @@ export function QuoteStrip({
   const { locale } = useLocale();
   const quotes = useQuotes(conversationId);
   const create = useCreateQuote(conversationId);
-  const send = useSendQuote(conversationId);
+  const company = useCompany();
+  const send = useSendQuote();
+  const remind = useRemindAboutQuote();
   const decision = useQuoteDecision(conversationId);
   const changeDraft = useChangeQuoteDraft(conversationId);
 
@@ -241,11 +252,14 @@ export function QuoteStrip({
   const [quoteDecision, setQuoteDecision] = useState<{ id: string; action: QuoteDecisionAction } | null>(null);
   const [reason, setReason] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
+  /** The sent quote the form is writing another version of. */
+  const [revising, setRevising] = useState<{ id: string; open: boolean } | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const focusAmount = useCallback((input: HTMLInputElement | null) => {
-    input?.focus();
+    input?.focus({ preventScroll: true });
+    input?.closest("[data-quote-form]")?.scrollIntoView({ block: "end" });
   }, []);
-  const showForm = canSend && (draftOpen || editId !== null);
+  const showForm = canSend && (draftOpen || editId !== null || revising !== null);
   const decisionCopy = quoteDecision && DECISION_COPY[quoteDecision.action];
 
   const now = Date.now();
@@ -253,17 +267,42 @@ export function QuoteStrip({
     isWorthShowing(quote, now),
   );
 
+  const account = usePayoutAccount(canSend && rows.some((quote) => quote.effective_status === "accepted"));
+  const canCharge = account.data?.charges_enabled === true;
+  const textError = send.error ?? remind.error;
+  const saving = create.isPending || changeDraft.isPending || send.isPending;
+  const typedCents = parseMoneyInputToCents(amount, locale);
+  const formQuote = quotes.data?.data.find((quote) => quote.id === (editId ?? revising?.id));
+  const formCurrency = billingCurrencyOf(formQuote?.currency ?? company.data?.billing_currency);
+  const typedAmount = typedCents !== null && typedCents > 0
+    ? formatMoney(typedCents, formCurrency, formCurrency, locale)
+    : null;
+
   if (rows.length === 0 && !showForm) return null;
+
+  function openForm(quote: Quote) {
+    setAmount((quote.amount_cents / 100).toFixed(2));
+    setDescription(quote.description);
+    setError(null);
+  }
+
+  function textCustomer(mutation: typeof send, quoteId: string) {
+    send.reset();
+    remind.reset();
+    mutation.mutate(quoteId);
+  }
 
   function closeForm() {
     setEditId(null);
+    setRevising(null);
     setAmount("");
     setDescription("");
     setError(null);
     onCloseDraft();
   }
 
-  function submit() {
+  /** The draft is saved first either way, so a text that fails loses nothing typed. */
+  function submit(sendNow: boolean) {
     setError(null);
     const amountCents = parseMoneyInputToCents(amount, locale);
     if (amountCents === null || amountCents <= 0) {
@@ -275,12 +314,16 @@ export function QuoteStrip({
       return;
     }
     const expiresAt = new Date(now + DEFAULT_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    const finish = (quoteId: string) => {
+      closeForm();
+      if (sendNow) textCustomer(send, quoteId);
+    };
     if (editId) {
       changeDraft.mutate({
         id: editId,
         draft: { amount_cents: amountCents, description: description.trim(), expires_at: expiresAt },
       }, {
-        onSuccess: closeForm,
+        onSuccess: () => finish(editId),
         onError: () => setError(t("quotes.editDraftFailed")),
       });
       return;
@@ -290,9 +333,10 @@ export function QuoteStrip({
         amountCents,
         description: description.trim(),
         expiresAt,
+        replaces: revising?.id,
       },
       {
-        onSuccess: closeForm,
+        onSuccess: (quote) => finish(quote.id),
         // A thread with no contact is the one server-side refusal a person
         // can act on, so it gets its own line rather than the generic one.
         onError: (cause: unknown) =>
@@ -307,37 +351,46 @@ export function QuoteStrip({
 
   return (
     <div className="mx-auto w-full max-w-[42rem] px-1 pb-2">
-      {rows.map((quote) => (
+      {/* The strip is short on a phone, so the form a row opened takes its place. */}
+      {editId === null && revising === null && rows.map((quote) => (
         <QuoteRow
           key={quote.id}
           quote={quote}
           t={t}
           canSend={canSend}
-          sending={send.isPending && send.variables === quote.id}
-          onSend={() => send.mutate(quote.id)}
+          sending={(send.isPending && send.variables === quote.id) || (remind.isPending && remind.variables === quote.id)}
+          onSend={() => textCustomer(send, quote.id)}
+          onRemind={() => textCustomer(remind, quote.id)}
+          onRevise={() => {
+            setEditId(null);
+            setRevising({ id: quote.id, open: quote.effective_status === "sent" || quote.effective_status === "viewed" });
+            openForm(quote);
+          }}
           onDecision={(action) => {
             decision.reset();
             setReason("");
             setQuoteDecision({ id: quote.id, action });
           }}
           onEdit={() => {
+            setRevising(null);
             setEditId(quote.id);
-            setAmount((quote.amount_cents / 100).toFixed(2));
-            setDescription(quote.description);
-            setError(null);
+            openForm(quote);
           }}
           onDelete={() => {
             changeDraft.reset();
             setDeleteId(quote.id);
           }}
-          onAskForPayment={() =>
-            onAskForPayment?.({
-              amountCents: quote.amount_cents,
-              description: quote.description,
-            })
-          }
+          onAskForPayment={canCharge
+            ? () => onAskForPayment?.({ amountCents: quote.amount_cents, description: quote.description })
+            : undefined}
         />
       ))}
+
+      {textError && (
+        <p role="alert" className="pb-1.5 text-[13px] text-destructive">
+          {textError instanceof ApiError ? textError.message : t("common.somethingWentWrong")}
+        </p>
+      )}
 
       {quoteDecision && decisionCopy && (
         <ConfirmDialog
@@ -398,9 +451,10 @@ export function QuoteStrip({
       </ConfirmDialog>
 
       {showForm && (
-        <div className="mt-1 space-y-2 rounded-app-card border border-app-line p-3">
+        <div data-quote-form className="mt-1 space-y-2 rounded-app-card border border-app-line p-3">
           <div className="flex gap-2">
             <input
+              key={editId ?? revising?.id ?? "new"}
               ref={focusAmount}
               type="text"
               inputMode="decimal"
@@ -425,6 +479,7 @@ export function QuoteStrip({
               filled in. A price with no expiry binds the business forever. */}
           <p className="text-[12px] text-muted-foreground">
             {t("quotes.expiresInDays", { days: String(DEFAULT_EXPIRY_DAYS) })}
+            {revising?.open && ` ${t("quotes.replaces")}`}
           </p>
 
           {error && (
@@ -433,29 +488,24 @@ export function QuoteStrip({
             </p>
           )}
 
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={submit}
-              disabled={create.isPending || changeDraft.isPending}
-              className="tap-target rounded-app-ctrl bg-primary px-3 py-1.5 text-[13px] font-medium text-primary-foreground disabled:opacity-60"
-            >
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" onClick={() => submit(true)} disabled={saving}>
+              {typedAmount ? t("quotes.sendFor", { amount: typedAmount }) : t("quotes.sendQuote")}
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => submit(false)} disabled={saving}>
               {create.isPending || changeDraft.isPending ? t("quotes.saving") : t("quotes.saveDraft")}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (editId) {
-                  closeForm();
-                } else {
-                  onCloseDraft();
-                  setError(null);
-                }
-              }}
-              className="tap-target rounded-app-ctrl px-3 py-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-            >
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => {
+              // A new quote keeps what was typed, in case the press was a slip.
+              if (editId || revising) {
+                closeForm();
+              } else {
+                onCloseDraft();
+                setError(null);
+              }
+            }} disabled={saving}>
               {t("common.cancel")}
-            </button>
+            </Button>
           </div>
         </div>
       )}

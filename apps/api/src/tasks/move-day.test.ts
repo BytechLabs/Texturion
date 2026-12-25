@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+
+import type { DispatchTask, StoredPlan } from "./dispatch";
+import { dayMove } from "./move-day";
+
+type Block = StoredPlan["blocks"][number];
+
+/** Monday to Sunday, 8 to 5 in Los Angeles, with the weekend off. */
+const DATES = Array.from({ length: 14 }, (_, index) => `2026-12-${String(7 + index).padStart(2, "0")}`);
+const NOW = Date.parse("2026-12-07T14:00:00Z");
+const at = (date: string, hour: number) => new Date(Date.parse(`${date}T08:00:00Z`) + hour * 3_600_000).toISOString();
+
+const visit = (id: string, task_id: string, assignee_id: string | null, date: string, from: number, to: number): Block => ({
+  id, task_id, assignee_id, starts_at: at(date, from), ends_at: at(date, to), locked: false, visit: false, address_confirmed: false,
+});
+
+function plan(blocks: Block[], fields: Record<string, Partial<DispatchTask>> = {}): StoredPlan {
+  return {
+    timezone: "America/Los_Angeles", revision: 0, queue_truncated: false, blocks,
+    members: ["dana", "mia", "sam"].map((id) => ({ id, name: id })),
+    days: DATES.map((date, index) => {
+      const closed = index % 7 > 4;
+      return { date, start: at(date, 0), end: at(date, 24), closed, opens_at: closed ? null : at(date, 8), closes_at: closed ? null : at(date, 17) };
+    }),
+    tasks: [...new Set(blocks.map((block) => block.task_id))].map((id) => ({
+      id, title: id, due_on: null, due_at: null, dispatch_estimate: null, windows: [], assigned_user_id: null, address: null,
+      lat: null, lng: null, updated_at: "2026-12-01T00:00:00Z", done: false, scheduled_count: 0, ...fields[id],
+    })),
+  };
+}
+
+const [, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY] = DATES;
+const landing = (stored: StoredPlan, ask: Parameters<typeof dayMove>[1]) => dayMove(stored, ask, NOW).visits
+  .map(({ title, date, start, end, assignee_ids }) => [title, date, start, end, ...assignee_ids].join(" "));
+
+describe("moving a day", () => {
+  it("goes to the next working day with every visit at its own time, crew included", () => {
+    const stored = plan([
+      visit("1", "paint", "sam", FRIDAY, 9, 12), visit("2", "paint", "mia", FRIDAY, 9, 12), visit("3", "quote", null, FRIDAY, 13, 14),
+    ]);
+    const move = dayMove(stored, { from: FRIDAY }, NOW);
+    expect(move.to).toBe("2026-12-14");
+    expect(move.visits.map(({ title, assignee_ids }) => [title, ...assignee_ids])).toEqual([["paint", "sam", "mia"], ["quote"]]);
+    expect(move.save).toEqual([
+      { id: "1", task_id: "paint", assignee_id: "sam", date: "2026-12-14", start: "09:00", end: "12:00" },
+      { id: "2", task_id: "paint", assignee_id: "mia", date: "2026-12-14", start: "09:00", end: "12:00" },
+      { id: "3", task_id: "quote", assignee_id: null, date: "2026-12-14", start: "13:00", end: "14:00" },
+    ]);
+  });
+
+  it("uses the next gap when the time is taken, without taking the time of a visit that fits", () => {
+    expect(landing(plan([
+      visit("1", "paint", "sam", TUESDAY, 9, 11), visit("2", "sink", "sam", TUESDAY, 11, 13), visit("3", "roof", "sam", WEDNESDAY, 8, 11),
+    ]), { from: TUESDAY })).toEqual([
+      `sink ${WEDNESDAY} 11:00 13:00 sam`, `paint ${WEDNESDAY} 13:00 15:00 sam`,
+    ]);
+  });
+
+  it("goes a day further when there is no room, or the same task is already there", () => {
+    expect(landing(plan([
+      visit("1", "sink", "sam", TUESDAY, 9, 11), visit("2", "paint", "sam", TUESDAY, 13, 17),
+      visit("3", "paint", "sam", WEDNESDAY, 8, 17), visit("4", "paint", "sam", THURSDAY, 13, 17),
+    ]), { from: TUESDAY })).toEqual([`sink ${THURSDAY} 09:00 11:00 sam`, `paint ${FRIDAY} 13:00 17:00 sam`]);
+  });
+
+  it("goes where it is asked to, even on a day off, and says so", () => {
+    const { visits } = dayMove(plan([visit("1", "paint", "sam", TUESDAY, 9, 11)]), { from: TUESDAY, to: "2026-12-12" }, NOW);
+    expect(visits).toMatchObject([{ date: "2026-12-12", start: "09:00" }]);
+  });
+
+  it("leaves out finished tasks and visits that are over", () => {
+    const stored = plan([
+      visit("1", "paint", "sam", DATES[0], 1, 3), visit("2", "sink", "sam", DATES[0], 9, 11), visit("3", "roof", "sam", DATES[0], 12, 13),
+    ], { roof: { done: true } });
+    expect(landing(stored, { from: DATES[0] })).toEqual([`sink ${TUESDAY} 09:00 11:00 sam`]);
+  });
+
+  it("tells the customers who get texts about the task", () => {
+    const customer_text = { customer: "Ana", on: true };
+    const stored = plan([visit("1", "paint", "sam", TUESDAY, 9, 11), visit("2", "sink", "sam", TUESDAY, 13, 14)],
+      { paint: { customer_text }, sink: { customer_text: { ...customer_text, on: false } } });
+    expect(dayMove(stored, { from: TUESDAY }, NOW).texts).toEqual(["paint"]);
+    expect(dayMove(stored, { from: TUESDAY, person: "sam", giveTo: "mia" }, NOW).texts).toEqual([]);
+  });
+});
+
+describe("giving somebody's day away", () => {
+  it("keeps the day and the times, and leaves the rest of the crew", () => {
+    const stored = plan([
+      visit("1", "paint", "sam", TUESDAY, 9, 12), visit("2", "paint", "dana", TUESDAY, 9, 12), visit("3", "roof", "dana", TUESDAY, 13, 15),
+    ]);
+    const move = dayMove(stored, { from: TUESDAY, person: "sam", giveTo: "mia" }, NOW);
+    expect(move.to).toBe(TUESDAY);
+    expect(move.save).toEqual([{ id: "1", task_id: "paint", assignee_id: "mia", date: TUESDAY, start: "09:00", end: "12:00" }]);
+    expect(move.visits).toMatchObject([{ assignee_ids: ["mia", "dana"] }]);
+  });
+
+  it("only takes the person off when the other one is going already", () => {
+    const stored = plan([visit("1", "paint", "sam", TUESDAY, 9, 12), visit("2", "paint", "mia", TUESDAY, 9, 12)]);
+    expect(dayMove(stored, { from: TUESDAY, person: "sam", giveTo: "mia" }, NOW)).toMatchObject({ save: [], remove: ["1"] });
+  });
+
+  it("finds a gap around what the other person has", () => {
+    expect(landing(plan([visit("1", "paint", "sam", TUESDAY, 9, 11), visit("2", "roof", "mia", TUESDAY, 8, 10)]),
+      { from: TUESDAY, person: "sam", giveTo: "mia" })).toEqual([`paint ${TUESDAY} 10:00 12:00 mia`]);
+  });
+});

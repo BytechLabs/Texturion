@@ -60,12 +60,14 @@ import {
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
-import { errorResponse } from "../http/errors";
+import { ApiError, errorResponse, usedKeyResponse } from "../http/errors";
 import { buildPage, decodeCursor } from "../http/pagination";
 import { filterToTaskViewers, notifyTaskChangeSafely } from "../tasks/notify";
 import { mayHoldReference, syncReferences } from "../tasks/references";
 import {
   executionCtxOf,
+  isUniqueViolation,
+  optionalIdempotencyKey,
   parseJsonBody,
   parseLimit,
   pathUuid,
@@ -333,6 +335,23 @@ async function commentItem(
 
 const COMMENT_COLUMNS = "id,author_user_id,body,created_at,edited_at";
 
+interface CommentRow {
+  id: string;
+  author_user_id: string;
+  body: string;
+  created_at: string;
+  edited_at: string | null;
+}
+
+/** The app's own id for the comment, so sending it twice saves it once. */
+function commentIdFrom(c: Context<AppEnv>): string | null {
+  const key = optionalIdempotencyKey(c);
+  if (key !== null && !z.uuid().safeParse(key).success) {
+    throw new ApiError("validation_failed", "Idempotency-Key must be a UUID.");
+  }
+  return key;
+}
+
 export const taskActivityRoutes = new Hono<AppEnv>();
 
 taskActivityRoutes.get(
@@ -409,6 +428,7 @@ taskActivityRoutes.post(
   async (c) => {
     const taskId = pathUuid(c, "id");
     const body = await parseJsonBody(c, commentSchema);
+    const commentId = commentIdFrom(c);
     const companyId = c.get("companyId");
     const db = getDb(getEnv(c.env));
 
@@ -434,26 +454,36 @@ taskActivityRoutes.post(
       }
     }
 
-    const rows = unwrap<
-      {
-        id: string;
-        author_user_id: string;
-        body: string;
-        created_at: string;
-        edited_at: string | null;
-      }[]
-    >(
-      await db
-        .from("task_comments")
-        .insert({
-          company_id: companyId,
-          task_id: taskId,
-          author_user_id: c.get("userId"),
-          body: body.body,
-        })
-        .select(COMMENT_COLUMNS),
-      "task comment insert",
-    );
+    const { data: inserted, error: insertError } = await db
+      .from("task_comments")
+      .insert({
+        ...(commentId === null ? {} : { id: commentId }),
+        company_id: companyId,
+        task_id: taskId,
+        author_user_id: userId,
+        body: body.body,
+      })
+      .select(COMMENT_COLUMNS);
+    // D224: a phone that lost our answer sends the note again. The first one stands.
+    if (commentId !== null && isUniqueViolation(insertError)) {
+      const [saved] = unwrap<CommentRow[]>(
+        await db
+          .from("task_comments")
+          .select(COMMENT_COLUMNS)
+          .eq("company_id", companyId)
+          .eq("id", commentId)
+          .eq("task_id", taskId)
+          .eq("author_user_id", userId)
+          .limit(1),
+        "saved comment lookup",
+      );
+      if (!saved) {
+        return usedKeyResponse(c);
+      }
+      return c.json(await commentItem(db, companyId, saved), 200);
+    }
+    if (insertError) throw new Error(`task comment insert failed: ${insertError.message}`);
+    const rows = inserted as CommentRow[];
 
     // #690: a `#T-142` in the comment is a reference.
     if (mayHoldReference(body.body)) {

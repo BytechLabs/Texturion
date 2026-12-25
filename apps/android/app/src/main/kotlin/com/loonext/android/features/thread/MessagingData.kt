@@ -719,6 +719,8 @@ class MessagingRepository(private val api: ApiClient) {
         taskId: String? = null,
         mentionUserIds: List<String> = emptyList(),
         workPhase: String? = null,
+        idempotencyKey: String? = null,
+        expectedUserId: String? = null,
     ): Message = api.post(
         "/v1/conversations/$conversationId/notes",
         NoteBody(
@@ -728,6 +730,8 @@ class MessagingRepository(private val api: ApiClient) {
             work_phase = workPhase,
         ),
         companyId = companyId,
+        idempotencyKey = idempotencyKey,
+        expectedUserId = expectedUserId,
     )
 
     /** Who this member may name on a note here (already number-access filtered). */
@@ -741,23 +745,6 @@ class MessagingRepository(private val api: ApiClient) {
         ).data
 
     // --- Per-message facets --------------------------------------------------
-
-    suspend fun setDone(companyId: String, messageId: String, done: Boolean): Message =
-        api.patch(
-            "/v1/messages/$messageId",
-            buildJsonObject { put("done", done) },
-            companyId = companyId,
-        )
-
-    /** D64: a task promoted from a call has no message; its done is written on the task. */
-    suspend fun setCallTaskDone(companyId: String, taskId: String, done: Boolean) {
-        // The answer is the raw task row; nothing here reads it, so it is not decoded as one.
-        api.patch<JsonObject, JsonObject>(
-            "/v1/tasks/$taskId",
-            buildJsonObject { put("done", done) },
-            companyId = companyId,
-        )
-    }
 
     suspend fun setMessagePinned(
         companyId: String,

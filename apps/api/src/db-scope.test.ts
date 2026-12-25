@@ -309,12 +309,13 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     why: "Expires undelivered notices across workspaces before the email idempotency window ends",
   },
   "routes/team.ts::invites": {
-    count: 1,
+    count: 2,
     why:
       "invites addressed to the CALLING USER's email, deliberately across " +
       "every company — you are shown invitations to workspaces you are not " +
       "yet a member of, which is exactly what an invite is. Scoped by the " +
-      "verified email from the JWT, not by company",
+      "verified email from the JWT, not by company. The other is the page an " +
+      "invite link opens, scoped by the hash of the link's own secret",
   },
   "routes/porting.ts::port_requests": {
     count: 1,

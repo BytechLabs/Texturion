@@ -61,9 +61,9 @@ import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.Member
-import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.model.addressProvenanceLabel
@@ -77,6 +77,9 @@ import com.loonext.android.features.activity.ActivityRecordType
 import com.loonext.android.features.activity.rememberActivityPages
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailPlayerRow
+import com.loonext.android.features.thread.QueuedKind
+import com.loonext.android.features.thread.WaitingNoteText
+import com.loonext.android.features.thread.asWaitingNote
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
@@ -85,11 +88,11 @@ import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.RecordHeader
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.ResyncOnResume
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonBlock
 import com.loonext.android.ui.common.TaskActionId
 import com.loonext.android.ui.common.TaskActionsInput
 import com.loonext.android.ui.common.announcesChanges
-import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.taskActions
@@ -369,6 +372,20 @@ private fun TaskDetailContent(
     }
 
     val calls = remember(graph) { CallsRepository(graph.api) }
+    val queued by remember(graph) { graph.outbox.rows }.collectAsState(initial = null)
+    val waitingNotes = remember(queued, task.id) {
+        queued.orEmpty().filter { it.kind == QueuedKind.NOTE && it.taskId == task.id && it.ownerUserId == me.user_id }
+    }
+    // One of them, or a file of one, has reached the server.
+    val stillWaiting = waitingNotes.sumOf { it.media.size + if (it.savedNoteId == null) 1 else 0 }
+    var wasWaiting by remember(task.id) { mutableIntStateOf(stillWaiting) }
+    LaunchedEffect(stillWaiting) {
+        if (stillWaiting < wasWaiting) {
+            onChanged()
+            editor.refresh()
+        }
+        wasWaiting = stillWaiting
+    }
     val scroll = rememberScrollState()
     var showNewest by remember { mutableStateOf(false) }
     LaunchedEffect(notes.items) {
@@ -444,18 +461,15 @@ private fun TaskDetailContent(
                     }
                     TaskFiles(
                         task = task,
+                        editor = editor,
                         mutations = mutations,
                         companyId = companyId,
                         nameOf = nameOf,
-                        onDeleted = if (MemberRole.has(role, Capability.CONVERSATIONS_NOTE)) {
-                            {
-                                onChanged()
-                                editor.refresh()
-                            }
-                        } else {
-                            null
+                        canWrite = MemberRole.has(role, Capability.CONVERSATIONS_NOTE),
+                        onDeleted = {
+                            onChanged()
+                            editor.refresh()
                         },
-                        onError = editor::report,
                     )
                     TaskLinksSection(
                         links = links,
@@ -492,6 +506,16 @@ private fun TaskDetailContent(
                             references = references,
                         )
                     }
+                    waitingNotes.forEach { row ->
+                        key(row.localId) {
+                            WaitingNoteText(
+                                row.asWaitingNote(),
+                                onRetry = { graph.appScope.launch { graph.outbox.retry(row.localId) } },
+                                onDelete = { graph.appScope.launch { graph.outbox.store.remove(row.localId) } },
+                                modifier = Modifier.padding(start = TASK_ROW_START + TASK_TOUCH, end = TASK_SIDE),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -503,11 +527,8 @@ private fun TaskDetailContent(
                 // A task made from a text keeps its notes in that thread.
                 conversationId = task.conversation_id.takeIf { task.message_id != null },
                 references = references,
-                onPosted = {
-                    showNewest = true
-                    onChanged()
-                    editor.refresh()
-                },
+                meUserId = me.user_id,
+                onKept = { showNewest = true },
             )
         }
     }

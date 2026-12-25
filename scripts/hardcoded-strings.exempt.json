@@ -100,12 +100,6 @@
         "Can't reach the sign-in service. Check your connection."
       ]
     },
-    "Features/Compose/NoteUpload.swift": {
-      "why": "This is an HTTP multipart Content-Disposition header prefix. Its spelling and escaping are protocol bytes consumed by the server; translating it would corrupt uploads rather than localise a label.",
-      "literals": [
-        "Content-Disposition: form-data; name=\\"
-      ]
-    },
     "Features/Contacts/ContactDetailView.swift": {
       "why": "This sentence is fixture content inside an Xcode preview, not a shipped label or default shown to a customer. Translating it would only change the developer's representative sample data.",
       "literals": [
