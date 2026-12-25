@@ -1236,7 +1236,7 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.sectionBillingBlurb": "Plan, payment, and invoices",
     "settingsMore.sectionCalling": "Calling",
     "settingsMore.sectionCallingBlurb": "Voicemail, how phones ring, screening, caller ID",
-    "settingsMore.sectionDevices": "Signed-in devices",
+    "settingsMore.sectionDevices": "Devices",
     "settingsMore.sectionDevicesBlurb": "Every browser and phone with access right now",
     "settingsMore.sectionHelp": "Help",
     "settingsMore.sectionHelpBlurb": "Get in touch when something isn't right",
@@ -1323,7 +1323,7 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.sectionBillingBlurb": "Forfait, paiement et factures",
     "settingsMore.sectionCalling": "Appels",
     "settingsMore.sectionCallingBlurb": "Boîte vocale, sonnerie, filtrage, afficheur",
-    "settingsMore.sectionDevices": "Appareils connectés",
+    "settingsMore.sectionDevices": "Appareils",
     "settingsMore.sectionDevicesBlurb":
         "Chaque navigateur et téléphone qui a accès en ce moment",
     "settingsMore.sectionHelp": "Aide",

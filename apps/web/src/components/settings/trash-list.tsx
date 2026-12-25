@@ -85,7 +85,7 @@ export function TrashList() {
         {trash.hasNextPage && (
           <div className="border-t p-3 text-center">
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={() => void trash.fetchNextPage()}
               disabled={trash.isFetchingNextPage}
@@ -172,7 +172,7 @@ function TrashItem({ row, onPurge }: { row: TrashRow; onPurge: () => void }) {
           {restore.isPending ? t("trash.restoring") : t("trash.restore")}
         </Button>
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           className="text-muted-foreground hover:text-destructive"
           onClick={onPurge}

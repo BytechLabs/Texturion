@@ -142,7 +142,7 @@ export function CalendarFeedCard() {
                   </span>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
                     onClick={recheck}
                   >
@@ -230,7 +230,7 @@ export function CalendarFeedCard() {
           ) : (
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={() => setConfirmingRevoke(true)}
             >

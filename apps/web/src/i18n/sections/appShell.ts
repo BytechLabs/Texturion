@@ -368,7 +368,7 @@ export const appShellEn = {
     "need it.",
 
   // ── Settings › Signed-in devices ──────────────────────────────────────────
-  devicesTitle: "Signed-in devices",
+  devicesTitle: "Devices",
   devicesMineTitle: "Your devices",
   devicesMineLoading: "Loading your devices",
   devicesNoneSignedIn: "No devices to show.",
@@ -1147,7 +1147,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "travail. Demandez au propriétaire si vous en avez besoin.",
 
   // ── Paramètres › Appareils connectés ──────────────────────────────────────
-  devicesTitle: "Appareils connectés",
+  devicesTitle: "Appareils",
   devicesMineTitle: "Vos appareils",
   devicesMineLoading: "Chargement de vos appareils",
   devicesNoneSignedIn: "Aucun appareil à afficher.",
