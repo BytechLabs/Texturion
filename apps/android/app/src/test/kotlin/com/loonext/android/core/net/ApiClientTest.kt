@@ -208,6 +208,50 @@ class ApiClientTest {
     }
 
     @Test
+    fun `a session the server has ended is cleared`() = runTest {
+        repeat(2) {
+            api.enqueue(MockResponse(code = 401, body = """{"error":{"code":"unauthorized","message":"nope"}}"""))
+        }
+        gotrue.enqueue(
+            MockResponse(
+                body = """{"access_token":"token-2","refresh_token":"refresh-2",
+                    "expires_in":3600,"user":{"id":"user-1","email":"a@b.c"}}""",
+            ),
+        )
+        try {
+            client().get<Pong>("/v1/me")
+            fail("expected ApiException")
+        } catch (e: ApiException) {
+            assertEquals(ApiErrorCode.UNAUTHORIZED, e.code)
+        }
+        assertTrue(sessions.cleared)
+    }
+
+    @Test
+    fun `a late refusal does not end a newer sign-in`() = runTest {
+        api.dispatcher = object : mockwebserver3.Dispatcher() {
+            override fun dispatch(request: mockwebserver3.RecordedRequest): MockResponse {
+                if (request.headers["Authorization"] == "Bearer token-2") sessions.flow.value = liveSession("token-3")
+                return MockResponse(code = 401, body = """{"error":{"code":"unauthorized","message":"nope"}}""")
+            }
+        }
+        gotrue.enqueue(
+            MockResponse(
+                body = """{"access_token":"token-2","refresh_token":"refresh-2",
+                    "expires_in":3600,"user":{"id":"user-1","email":"a@b.c"}}""",
+            ),
+        )
+        try {
+            client().get<Pong>("/v1/me")
+            fail("expected ApiException")
+        } catch (e: ApiException) {
+            assertEquals(ApiErrorCode.UNAUTHORIZED, e.code)
+        }
+        assertFalse(sessions.cleared)
+        assertEquals("token-3", sessions.flow.value?.accessToken)
+    }
+
+    @Test
     fun `an expired token refreshes proactively before the request`() = runTest {
         sessions.flow.value = liveSession().copy(
             expiresAt = System.currentTimeMillis() / 1000 - 10,

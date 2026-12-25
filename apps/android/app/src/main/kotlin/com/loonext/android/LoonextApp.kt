@@ -44,7 +44,6 @@ import com.loonext.android.features.thread.OutboxWork
 import com.loonext.android.features.thread.QueuedSend
 import com.loonext.android.push.APP_ORIGIN
 import com.loonext.android.push.ChannelIds
-import com.loonext.android.push.PUSH_NOTIFICATION_ID
 import com.loonext.android.push.PushContent
 import com.loonext.android.push.PushHooks
 import com.loonext.android.push.outboxNoticeTag
@@ -252,6 +251,8 @@ class AppGraph(
         SessionEnded.onEnded {
             storeCache.clear()
             notificationsReadState.clear()
+            realtime.disconnect()
+            SoftphoneManager.peek()?.stop()
             appScope.launch(Dispatchers.Main.immediate) { taskNoteUploads.clear() }
             // #183 part 3: tear down the Connected-Apps account so the
             // "Call/Text with Loonext" rows leave with the session.
@@ -261,12 +262,10 @@ class AppGraph(
             }
             appScope.launch {
                 runCatching { OutboxWork.cancel(app) }
-                val rows = runCatching { outbox.store.all() }.getOrDefault(emptyList())
-                outbox.store.clear()
-                val manager = NotificationManagerCompat.from(app)
-                rows.forEach { row ->
-                    manager.cancel(outboxNoticeTag(row.conversationId), PUSH_NOTIFICATION_ID)
-                }
+                runCatching { ComposerDrafts(app).clearAll() }
+                runCatching { outbox.store.clear() }
+                runCatching { NotificationManagerCompat.from(app).cancelAll() }
+                runCatching { pushRegistrar.forget() }
             }
         }
         // #176 warmer: the moment a company is active, prime every tab's

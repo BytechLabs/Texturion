@@ -3,6 +3,7 @@ package com.loonext.android.push
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.net.asRecordId
 import java.net.URI
 import java.net.URLDecoder
 
@@ -111,8 +112,8 @@ data class PushContent(
     val isCallEnd: Boolean get() = kind == PushKind.CALL_END
 
     /** `call` query param from the wake link (`/calls?call=<call_session_id>`). */
-    val callSessionId: String? get() = url?.let { queryParam(it, "call") }
-    val transferId: String? get() = if (isCall) url?.let { queryParam(it, "transfer") } else null
+    val callSessionId: String? get() = url?.let { queryParam(it, "call") }.asRecordId()
+    val transferId: String? get() = if (isCall) url?.let { queryParam(it, "transfer") }.asRecordId() else null
 }
 
 fun outboxNoticeTag(conversationId: String): String = "outbox:$conversationId"

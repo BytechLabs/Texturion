@@ -97,6 +97,25 @@ class PresenceLogicTest {
     }
 
     @Test
+    fun `an entry with a field of the wrong type is dropped and the rest stay`() {
+        val good = mapOf(
+            "user_id" to "\"sam\"", "conversation_id" to "\"$CONV\"", "display_name" to "\"Sam\"",
+            "at" to "$NOW", "typing" to "true",
+        )
+        fun meta(fields: Map<String, String>) = fields.entries.joinToString(",", "{", "}") { (k, v) -> "\"$k\":$v" }
+        val bad = listOf(
+            good + ("user_id" to "5"), good + ("user_id" to "{}"), good + ("conversation_id" to "[]"),
+            good + ("display_name" to "{\"a\":1}"), good + ("display_name" to "7"), good + ("at" to "\"$NOW\""),
+            good + ("at" to "null"), good + ("typing" to "\"true\""), good + ("typing" to "1"),
+        )
+        val metas = (bad + listOf(good)).joinToString(",") { meta(it) }
+
+        val entries = presenceEntries(applyPresenceState(obj("""{"sam":{"metas":[$metas]}}""")))
+
+        assertEquals(listOf(PresenceEntry("sam", "Sam", CONV, NOW, true)), entries)
+    }
+
+    @Test
     fun `a malformed meta never takes the whole frame down`() {
         // The socket layer cannot afford to throw on a payload it did not
         // expect: one bad frame would kill presence for the session.

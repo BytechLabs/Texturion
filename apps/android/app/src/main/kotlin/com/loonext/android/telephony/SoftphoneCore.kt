@@ -258,6 +258,9 @@ class SoftphoneCore(
         private set
     private var callerIdName: String = ""
 
+    /** Moves on with every [stop], so a connection begun before it is never finished. */
+    private var registration = 0
+
     init {
         scope.launch {
             sdk.events.collect { event ->
@@ -293,14 +296,53 @@ class SoftphoneCore(
         }
     }
 
+    /**
+     * Take this device off the phone line: live calls end, rings go quiet, and
+     * nothing connects again until [start]. A ringing call is not declined, so it
+     * keeps ringing on the member's other devices.
+     */
+    fun stop() {
+        registration++
+        companyId = null
+        callerIdName = ""
+        recoverJob?.cancel()
+        _state.value.calls
+            .filterNot { it.direction == CallDirection.INBOUND && it.phase == CallPhase.RINGING }
+            .forEach { hangup(it.id) }
+        reapOnClientDeath()
+        sdk.disconnect()
+        watchJobs.values.forEach { it.cancel() }
+        watchJobs.clear()
+        handles.clear()
+        sdkPhases.clear()
+        pendingHoldToggle.clear()
+        resolvingLegs.clear()
+        cancelledPlacements.clear()
+        ringFirstSeenMs.clear()
+        consultInviteWatchdog?.cancel()
+        consultInviteWatchdog = null
+        completingConsult = false
+        resumeAfterConsult = null
+        pushHintSession = null
+        pushHintIsTransfer = false
+        pushHintCaller = null
+        pushHintAtMs = null
+        _state.value = SoftphoneSnapshot()
+    }
+
     /** Mint a fresh token and register — single-flight, no-op unless down. */
     private suspend fun ensureConnected() {
-        val company = companyId ?: return
         connectMutex.withLock {
+            val company = companyId ?: return
+            val started = registration
             if (_state.value.status != SoftphoneStatus.DISCONNECTED) return
             _state.update { CallStateMachine.connecting(it) }
             try {
                 val token = api.mintToken(company)
+                if (company != companyId || started != registration) {
+                    _state.update { CallStateMachine.disconnected(it) }
+                    return
+                }
                 sdk.connect(token.token, callerIdName)
             } catch (cause: Exception) {
                 _state.update { CallStateMachine.disconnected(it) }
@@ -1557,8 +1599,15 @@ class SoftphoneCore(
      * A 404 on either call (the push aged out / hidden number) is SILENT by
      * contract, as is ring-me's request-property 409; real failures propagate
      * so the caller (SoftphoneManager) can retry and tray-fall-back.
+     *
+     * [onConfirmed] runs once the server has agreed to ring this device.
      */
-    suspend fun onIncomingCallPush(sessionId: String, callerHint: String? = null, transferId: String? = null) {
+    suspend fun onIncomingCallPush(
+        sessionId: String,
+        callerHint: String? = null,
+        transferId: String? = null,
+        onConfirmed: () -> Unit = {},
+    ) {
         val company = requireCompany()
         // Remember which session is (supposedly) ringing us — presentation
         // reconciliation correlates a later INVITE against this hint.
@@ -1611,6 +1660,7 @@ class SoftphoneCore(
             // coming; refresh the hint clock so the correlation window tracks
             // the re-dial, not the original push.
             pushHintAtMs = now()
+            onConfirmed()
             return
         }
         if (ack?.reason != CallWakePolicy.REASON_RECENT_LEG) {
@@ -1623,9 +1673,14 @@ class SoftphoneCore(
         delay(CallWakePolicy.RING_ME_RETRY_MS)
         if (company != companyId || CallWakePolicy.anyEngaged(_state.value.calls)) return
         val retry = requestRingMe(company, sessionId, transferId)
-        if (retry != null && retry.rang != false) pushHintAtMs = now()
-        else if (retry?.reason == CallWakePolicy.REASON_NOT_YOUR_TURN ||
-            (transferId != null && retry?.reason != "live_leg")) finishWake(sessionId)
+        if (retry != null && retry.rang != false) {
+            pushHintAtMs = now()
+            onConfirmed()
+        } else if (retry?.reason == CallWakePolicy.REASON_NOT_YOUR_TURN ||
+            (transferId != null && retry?.reason != "live_leg")
+        ) {
+            finishWake(sessionId)
+        }
     }
 
     private fun finishWake(sessionId: String) {

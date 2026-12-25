@@ -19,6 +19,14 @@ import java.net.URI
  * here, and a link that resolves to nothing is a tap that appears to do nothing.
  */
 class DeepLinkTest {
+    private companion object {
+        const val CONVERSATION = "c0000000-0000-4000-8000-000000000001"
+        const val MESSAGE = "e0000000-0000-4000-8000-000000000002"
+        const val TASK = "70000000-0000-4000-8000-000000000003"
+        const val CALL = "50000000-0000-4000-8000-000000000004"
+        const val OTHER_CALL = "50000000-0000-4000-8000-000000000005"
+    }
+
     @Serializable
     private data class PushRouteVector(
         val url: String,
@@ -70,17 +78,17 @@ class DeepLinkTest {
     @Test
     fun `a thread link can name the message to open at`() {
         assertEquals(
-            DeepLink.Thread("conv-1", messageId = "m-7"),
-            deepLinkFor(listOf("inbox", "conv-1"), messageParam = "m-7"),
+            DeepLink.Thread(CONVERSATION, messageId = MESSAGE),
+            deepLinkFor(listOf("inbox", CONVERSATION), messageParam = MESSAGE),
         )
-        assertNull((deepLinkFor(listOf("inbox", "conv-1"), messageParam = " ") as DeepLink.Thread).messageId)
+        assertNull((deepLinkFor(listOf("inbox", CONVERSATION), messageParam = " ") as DeepLink.Thread).messageId)
     }
 
     @Test
     fun `a thread link opens the thread`() {
         assertEquals(
-            DeepLink.Thread("conv-1"),
-            deepLinkFor(listOf("inbox", "conv-1")),
+            DeepLink.Thread(CONVERSATION),
+            deepLinkFor(listOf("inbox", CONVERSATION)),
         )
     }
 
@@ -89,14 +97,14 @@ class DeepLinkTest {
         // The server points reminders at /inbox/<conv>?task=<id> so one tap
         // carries the address and checklist AND the thread they are about.
         assertEquals(
-            DeepLink.Thread("conv-1", "task-9"),
-            deepLinkFor(listOf("inbox", "conv-1"), taskParam = "task-9"),
+            DeepLink.Thread(CONVERSATION, TASK),
+            deepLinkFor(listOf("inbox", CONVERSATION), taskParam = TASK),
         )
     }
 
     @Test
     fun `a task with no thread behind it opens its own page`() {
-        assertEquals(DeepLink.Task("task-9"), deepLinkFor(listOf("tasks", "task-9")))
+        assertEquals(DeepLink.Task(TASK), deepLinkFor(listOf("tasks", TASK)))
     }
 
     @Test
@@ -108,28 +116,28 @@ class DeepLinkTest {
 
     @Test
     fun `a task named in the query opens it`() {
-        assertEquals(DeepLink.Task("task-9"), deepLinkFor(listOf("tasks"), taskParam = "task-9"))
+        assertEquals(DeepLink.Task(TASK), deepLinkFor(listOf("tasks"), taskParam = TASK))
     }
 
     @Test
     fun `a blank task param is not a task`() {
         assertEquals(
-            DeepLink.Thread("conv-1"),
-            deepLinkFor(listOf("inbox", "conv-1"), taskParam = "  "),
+            DeepLink.Thread(CONVERSATION),
+            deepLinkFor(listOf("inbox", CONVERSATION), taskParam = "  "),
         )
     }
 
     @Test
     fun `the legacy conversations path still resolves`() {
         assertEquals(
-            DeepLink.Thread("conv-1"),
-            deepLinkFor(listOf("conversations", "conv-1")),
+            DeepLink.Thread(CONVERSATION),
+            deepLinkFor(listOf("conversations", CONVERSATION)),
         )
     }
 
     @Test
     fun `a call link carries its session`() {
-        assertEquals(DeepLink.Calls("sess-3"), deepLinkFor(listOf("calls"), callParam = "sess-3"))
+        assertEquals(DeepLink.Calls(CALL), deepLinkFor(listOf("calls"), callParam = CALL))
         assertEquals(DeepLink.Calls(null), deepLinkFor(listOf("calls")))
     }
 
@@ -144,7 +152,7 @@ class DeepLinkTest {
         // the query param, so a permalink somebody was handed resolved to the
         // empty calls list — the "tap appears to do nothing" this table exists
         // to prevent.
-        assertEquals(DeepLink.Calls("sess-3"), deepLinkFor(listOf("calls", "sess-3")))
+        assertEquals(DeepLink.Calls(CALL), deepLinkFor(listOf("calls", CALL)))
     }
 
     @Test
@@ -152,17 +160,26 @@ class DeepLinkTest {
         // The query form is the ring-wake link a push sends; a path segment is
         // only present when a human followed a link to one specific call.
         assertEquals(
-            DeepLink.Calls("from-path"),
-            deepLinkFor(listOf("calls", "from-path"), callParam = "from-query"),
+            DeepLink.Calls(CALL),
+            deepLinkFor(listOf("calls", CALL), callParam = OTHER_CALL),
         )
     }
 
     @Test
     fun `a blank call segment falls back to the param`() {
         assertEquals(
-            DeepLink.Calls("sess-3"),
-            deepLinkFor(listOf("calls", "  "), callParam = "sess-3"),
+            DeepLink.Calls(CALL),
+            deepLinkFor(listOf("calls", "  "), callParam = CALL),
         )
+    }
+
+    @Test
+    fun `a link whose id is not a record opens the list it belongs to`() {
+        assertEquals(DeepLink.Inbox, deepLinkFor(listOf("inbox", "../me")))
+        assertEquals(DeepLink.Thread(CONVERSATION), deepLinkFor(listOf("inbox", CONVERSATION), "a/b", null, "c?d"))
+        assertEquals(DeepLink.Tasks, deepLinkFor(listOf("tasks", "$TASK/photos/share")))
+        assertEquals(DeepLink.Calls(null), deepLinkFor(listOf("calls"), callParam = "one", transferParam = OTHER_CALL))
+        assertEquals(DeepLink.Calls(CALL), deepLinkFor(listOf("calls"), callParam = CALL, transferParam = "two"))
     }
 
     @Test

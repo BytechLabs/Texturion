@@ -3,6 +3,7 @@ package com.loonext.android
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.IconSize
+import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -79,6 +80,7 @@ import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.net.asRecordId
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.update.UpdatePrompt
@@ -130,6 +132,7 @@ import com.loonext.android.features.tasks.TaskDetailScreen
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.ThreadScreen
+import com.loonext.android.push.APP_HOST
 import com.loonext.android.push.CALLBACK_PATTERN
 import com.loonext.android.push.PushHooks
 import com.loonext.android.push.clearConversationNotifications
@@ -222,21 +225,23 @@ fun deepLinkFor(
     messageParam: String? = null,
     transferParam: String? = null,
 ): DeepLink? = when {
-    segments.size >= 2 && (segments[0] == "inbox" || segments[0] == "conversations") ->
+    segments.size >= 2 && (segments[0] == "inbox" || segments[0] == "conversations") -> {
         // A task reminder links to the JOB over its customer's thread, so the
         // query decides what opens on top. Reading only the path left the
         // reader in the thread with the address and checklist still a search
         // away, which is what the link exists to save them.
-        DeepLink.Thread(
-            segments[1],
-            taskParam?.takeIf { it.isNotBlank() },
-            messageParam?.takeIf { it.isNotBlank() },
-        )
+        val conversationId = segments[1].asRecordId()
+        if (conversationId == null) {
+            DeepLink.Inbox
+        } else {
+            DeepLink.Thread(conversationId, taskParam.asRecordId(), messageParam.asRecordId())
+        }
+    }
 
     segments.firstOrNull() == "inbox" -> DeepLink.Inbox
     segments.firstOrNull() == "tasks" -> {
-        val taskId = segments.getOrNull(1)?.takeUnless { it == "planner" } ?: taskParam
-        if (taskId.isNullOrBlank()) DeepLink.Tasks else DeepLink.Task(taskId)
+        val taskId = (segments.getOrNull(1)?.takeUnless { it == "planner" } ?: taskParam).asRecordId()
+        if (taskId == null) DeepLink.Tasks else DeepLink.Task(taskId)
     }
 
     // #336: a call now has an address, so `/calls/<session>` is a real link
@@ -247,12 +252,14 @@ fun deepLinkFor(
     // Before this, `/calls/<session>` matched here and then read only the
     // query — so a permalink resolved to the empty calls list, which is the
     // "tap appears to do nothing" this function exists to prevent.
-    segments.firstOrNull() == "calls" ->
+    segments.firstOrNull() == "calls" -> {
+        val fromPath = segments.getOrNull(1)?.takeIf { it.isNotBlank() }
+        val sessionId = (fromPath ?: callParam).asRecordId()
         DeepLink.Calls(
-            segments.getOrNull(1)?.takeIf { it.isNotBlank() }
-                ?: callParam?.takeIf { it.isNotBlank() },
-            transferParam?.takeIf { segments.size == 1 && !callParam.isNullOrBlank() && it.isNotBlank() },
+            sessionId,
+            transferParam.asRecordId()?.takeIf { segments.size == 1 && sessionId != null },
         )
+    }
 
     // #523: four server pushes point at `/settings/billing` — the #523 hold,
     // the cancellation notice and both grace warnings — and every one of them
@@ -318,20 +325,18 @@ fun settingsSectionFor(slug: String?): SettingsSection? = when (slug?.trim()) {
 }
 
 /** Notification-tap URLs: https://app.loonext.com/inbox/{id} or /calls?call=… */
-private fun parseDeepLink(uri: Uri?): DeepLink? {
+internal fun parseDeepLink(uri: Uri?): DeepLink? {
     uri ?: return null
     // Every VIEW intent the app receives reaches here, including ones carrying
     // an opaque uri (no authority, so no path and no query). Asking such a uri
     // for a query parameter throws, and an app link is always hierarchical, so
     // there is nothing here to read anyway.
-    if (uri.isOpaque) return null
+    if (uri.isOpaque || uri.scheme != "https" || uri.authority != APP_HOST) return null
     if (uri.pathSegments == listOf("calls")) {
         val number = uri.getQueryParameter("dial")
-        val company = uri.getQueryParameter("workspace")
-        val member = uri.getQueryParameter("member")
-        if (number != null && CALLBACK_PATTERN.matches(number) &&
-            !company.isNullOrBlank() && !member.isNullOrBlank()
-        ) {
+        val company = uri.getQueryParameter("workspace").asRecordId()
+        val member = uri.getQueryParameter("member").asRecordId()
+        if (number != null && CALLBACK_PATTERN.matches(number) && company != null && member != null) {
             return DeepLink.Dial(number, company, member)
         }
     }
@@ -478,12 +483,14 @@ class MainActivity : FragmentActivity() {
         intent ?: return null
         if (intent.action != Intent.ACTION_VIEW) return null
         val kind = contactsActionKind(intent.type, packageName) ?: return null
-        val data = intent.data ?: return null
+        val data = intent.data?.takeIf {
+            it.scheme == ContentResolver.SCHEME_CONTENT && it.authority == ContactsContract.AUTHORITY
+        } ?: return null
         val number = runCatching {
             contentResolver.query(
                 data, arrayOf(ContactsContract.Data.DATA1), null, null, null,
             )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        }.getOrNull()?.takeIf(CALLBACK_PATTERN::matches) ?: return null
         return when (kind) {
             ContactsActionKind.CALL -> DeepLink.Dial(number)
             ContactsActionKind.TEXT -> DeepLink.ComposeTo(number)

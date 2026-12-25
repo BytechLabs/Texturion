@@ -18,9 +18,9 @@ import com.loonext.android.core.model.VoicemailTaskDraft
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.core.net.pathSegment
 import com.loonext.android.features.compose.AiOutcome
 import com.loonext.android.ui.common.formatPhone
-import java.net.URLEncoder
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
@@ -252,7 +252,7 @@ internal class NewTaskLinks(private val api: ApiClient, private val companyId: S
 
     suspend fun callId(source: NewTaskSource.Call): String = source.callId ?: source.sessionId.orEmpty().let { session ->
         callIds.getOrPut(session) {
-            api.get<CallIdRef>("/v1/calls/${URLEncoder.encode(session, "UTF-8")}", companyId = companyId).id
+            api.get<CallIdRef>("/v1/calls/${pathSegment(session)}", companyId = companyId).id
         }
     }
 

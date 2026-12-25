@@ -151,6 +151,16 @@ class PushRegistrar(context: Context, private val api: ApiClient) {
         PushPrefs.clearRegistration(appContext)
     }
 
+    /**
+     * The session ended without [unregister], so the server row is out of reach.
+     * Forget the workspace and retire the token, so this phone stops receiving.
+     */
+    suspend fun forget() {
+        val registered = PushPrefs.token(appContext) != null
+        PushPrefs.clearRegistration(appContext)
+        if (registered && isFirebaseAvailable(appContext)) deleteFcmToken()
+    }
+
     private suspend fun upload(companyId: String, token: String) {
         try {
             val rowId = postToken(companyId, token)
