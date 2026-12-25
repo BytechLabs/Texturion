@@ -7,7 +7,7 @@ private let email = "jo@example.test"
 private let session = #"{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"u1","email":"jo@example.test"}}"#
 
 /// Signing up, resetting a password and signing in before the email was confirmed,
-/// all with the six digits from the email.
+/// all with the code from the email.
 @MainActor
 final class EmailCodeTests: XCTestCase {
     private let server = AnsweringServer([:])
@@ -42,7 +42,7 @@ final class EmailCodeTests: XCTestCase {
         XCTAssertNil(store.current())
 
         await server.answer("POST /auth/v1/verify", with: session)
-        model.verifyCode(.signUp, email: email, code: "123456")
+        model.verifyCode(.signUp, email: email, code: "12345678")
         try await finish(model)
         XCTAssertFalse(model.isCodeRefused)
         XCTAssertEqual(store.current()?.accessToken, "a")
@@ -50,7 +50,7 @@ final class EmailCodeTests: XCTestCase {
         let sent = await server.sent
         XCTAssertEqual(
             sent.last?.body,
-            .object(["type": .string("signup"), "email": .string(email), "token": .string("123456")])
+            .object(["type": .string("signup"), "email": .string(email), "token": .string("12345678")])
         )
     }
 
@@ -113,7 +113,7 @@ final class EmailCodeTests: XCTestCase {
     func testAResetCodeLeavesTheNewPasswordToChoose() async throws {
         await server.answer("POST /auth/v1/verify", with: session)
         let model = model()
-        model.verifyCode(.recovery, email: email, code: "123456")
+        model.verifyCode(.recovery, email: email, code: "12345678")
         try await finish(model)
         XCTAssertNotNil(store.current())
         XCTAssertTrue(graph.authManager.isChoosingPassword)
@@ -136,8 +136,26 @@ final class EmailCodeTests: XCTestCase {
         let refused = await saveNewPassword("password")
         XCTAssertEqual(
             refused,
-            .refused("That password is too easy to guess. Use at least 8 characters.")
+            .refused("That password is easy to guess or has leaked online. Choose a different one with at least 8 characters.")
         )
+    }
+
+    func testChangingThePasswordInSettingsExplainsARefusal() async throws {
+        let client = SettingsAuthClient(
+            supabaseURL: URL(string: "https://auth.invalid")!, publishableKey: "test-key", transport: server
+        )
+        for (code, sentence) in [
+            ("weak_password", "That password is easy to guess or has leaked online. Choose a different one with at least 8 characters."),
+            ("reauthentication_not_valid", "That code isn't right or has expired. Check it, or send a new one."),
+        ] {
+            await refuse("PUT /auth/v1/user", 422, code)
+            do {
+                try await client.updatePassword(accessToken: "a", password: "password123", nonce: "12345678")
+                XCTFail("\(code) was not refused")
+            } catch {
+                XCTAssertEqual(error.userMessage("en"), sentence)
+            }
+        }
     }
 
     private func saveNewPassword(_ password: String) async -> PasswordSaveResult {

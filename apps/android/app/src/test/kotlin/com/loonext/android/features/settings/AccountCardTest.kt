@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +16,7 @@ import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -70,6 +72,56 @@ class AccountCardTest {
         }
         assertEquals(listOf("""PUT /auth/v1/user {"password":"ladder-paint-9"}"""), server.sent.toList())
         assertEquals("Password set.", said)
+    }
+
+    private fun refuseChange(code: String) {
+        server.answers["PUT /auth/v1/user"] = MockResponse(code = 422, body = """{"error_code":"$code","msg":"Refused"}""")
+    }
+
+    private fun save() = compose.onNodeWithText("Save password").performClick()
+
+    private fun waitFor(text: String) = compose.waitUntil(10_000) {
+        compose.waitForIdle()
+        count(text) == 1
+    }
+
+    @Test
+    fun `an older session is asked for an emailed code, and can have another`() {
+        showAccount(scope())
+        compose.onNodeWithText("Change password").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("ladder-paint-9")
+        refuseChange("reauthentication_needed")
+        save()
+        waitFor("Code from the email")
+
+        refuseChange("reauthentication_not_valid")
+        compose.onNode(hasSetTextAction() and hasText("Code from the email")).performTextReplacement("11111111")
+        save()
+        waitFor("That code isn't right or has expired.")
+        compose.onNodeWithText("Send a new code").performClick()
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            server.sent.count { it == "POST /auth/v1/reauthenticate {}" } == 2 && count("isn't right") == 0
+        }
+
+        server.answer("PUT /auth/v1/user", "{}")
+        compose.onNode(hasSetTextAction() and hasText("Code from the email")).performTextReplacement("12345678")
+        save()
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            reloads == 1
+        }
+        assertEquals("""PUT /auth/v1/user {"password":"ladder-paint-9","nonce":"12345678"}""", server.sent.last())
+    }
+
+    @Test
+    fun `a password known from a leak is refused in plain words`() {
+        showAccount(scope())
+        compose.onNodeWithText("Change password").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("password123")
+        refuseChange("weak_password")
+        save()
+        waitFor("That password is easy to guess or has leaked online.")
     }
 
     @Test

@@ -85,7 +85,7 @@ export default function ResetPasswordPage() {
         email={sentTo}
         type="recovery"
         linkOpens={NEW_PASSWORD_PATH}
-        onVerified={() => router.replace(NEW_PASSWORD_PATH)}
+        onVerified={() => router.replace(`${NEW_PASSWORD_PATH}${window.location.search}`)}
         onChangeEmail={() => setSentTo(null)}
       />
     );

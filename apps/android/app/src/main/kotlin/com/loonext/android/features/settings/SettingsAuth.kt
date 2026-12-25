@@ -1,5 +1,6 @@
 package com.loonext.android.features.settings
 
+import com.loonext.android.core.auth.AUTH_REFUSALS
 import com.loonext.android.core.auth.await
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.net.ApiErrorCode
@@ -143,6 +144,6 @@ class SettingsAuthClient(
                 "settingsMore.somethingWentWrongStatus",
                 mapOf("status" to status.toString()),
             )
-        return ApiException(code, message, status)
+        return ApiException(code, message, status, messageKey = AUTH_REFUSALS[code])
     }
 }

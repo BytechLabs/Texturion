@@ -139,6 +139,20 @@ This is a change nobody can be locked out by: it applies to passwords being
 **set**, and existing sessions and existing passwords are untouched. A member
 with a shorter legacy password keeps signing in until they change it.
 
+### Sign-in rules every release publishes
+
+These are set in [`supabase/config.toml`](../../supabase/config.toml) and
+published by the same script as the emails (§8b), so change them there:
+
+- an emailed code has 8 digits and works for 10 minutes, and so do email links
+- changing the password from a session older than a day asks for an emailed code
+- a session unused for 30 days has to sign in again
+- an account holds at most 4 second steps
+- a password known from a leak is refused (set in the script: `config.toml` has
+  no name for it)
+
+The 30 days and the leaked-password rule need Supabase Pro.
+
 ---
 
 ## 7. Signup CAPTCHA = Cloudflare Turnstile
@@ -186,7 +200,7 @@ invitations through the Resend REST API.
 
 ### 8b. Publish the branded auth emails
 
-The five Loonext emails live in **`supabase/templates/*.html`**, with their
+The six Loonext emails live in **`supabase/templates/*.html`**, with their
 subjects in [`supabase/config.toml`](../../supabase/config.toml). The hosted
 project reads neither, so without this step it sends **Supabase's stock
 boilerplate**, and the sign-up and password screens ask for a code that email
@@ -201,7 +215,7 @@ node scripts/ops/push-auth-emails.mjs           # say what differs
 node scripts/ops/push-auth-emails.mjs --apply   # publish it
 ```
 
-Then send yourself a **password-reset** email and check it shows a six-digit
+Then send yourself a **password-reset** email and check it shows an eight-digit
 code, that the code opens **Choose a new password**, and that the From name is
 **Loonext**.
 

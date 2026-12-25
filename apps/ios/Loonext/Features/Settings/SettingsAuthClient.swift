@@ -341,6 +341,6 @@ struct SettingsAuthClient: Sendable {
                 "settingsMore.somethingWentWrongStatus",
                 ["status": String(status)]
             )
-        return ApiError(code: code, message: message, httpStatus: status)
+        return ApiError(code: code, message: message, httpStatus: status, messageKey: authRefusalKeys[code])
     }
 }
