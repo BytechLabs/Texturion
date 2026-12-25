@@ -223,7 +223,7 @@ final class GettingStartedLogicTests: XCTestCase {
         // The one worth learning deliberately rather than by accident: getting
         // it wrong means a customer received something meant for a colleague.
         let note = memberSteps(firsts()).first { $0.key == "note" }
-        XCTAssertTrue(note?.hint?.contains("the customer never sees them") == true)
+        XCTAssertTrue(note?.hint?.contains("The customer never sees them") == true)
     }
 
     func testAPartlyFinishedListIsNotComplete() {
