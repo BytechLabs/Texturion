@@ -89,6 +89,7 @@ import com.loonext.android.ui.common.SkeletonBlock
 import com.loonext.android.ui.common.TaskActionId
 import com.loonext.android.ui.common.TaskActionsInput
 import com.loonext.android.ui.common.announcesChanges
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.taskActions
@@ -678,7 +679,7 @@ private fun TaskDetailFields(
     val bookedAt = parseInstant(task.scheduled_at)
     val isVisitOver = bookedAt != null && !task.done && bookedAt.atZone(now.zone).toLocalDate() < now.toLocalDate()
     val bookAgain: @Composable () -> Unit = {
-        SecondaryButton(onClick = { onPlan(PlannerStart(bookTask = task.id)) }, compact = true) {
+        SecondaryButton(onClick = { onPlan(PlannerStart(day = null, bookTask = task.id)) }, compact = true) {
             Text(t("contactsTasks.bookAgain"))
         }
     }
