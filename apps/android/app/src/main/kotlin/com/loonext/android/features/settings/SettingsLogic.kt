@@ -1439,13 +1439,12 @@ private fun seasonalOffer(
 private fun missingFeatureOffer(locale: String? = null): CancellationOffer = CancellationOffer(
     reason = "missing_feature",
     heading = AppStrings.translate(locale, "settings.offerMissingHeading"),
-    // The two promises come from the keys the help screen reads, so the offer
+    // The promise comes from the key the help screen reads, so the offer
     // cannot promise something that screen does not — in either language.
     body = AppStrings.translate(
         locale,
         "settings.offerMissingBody",
         mapOf(
-            "when" to AppStrings.translate(locale, "settings.helpResponseTime"),
             "promise" to AppStrings.translate(locale, "settings.helpFixPromise"),
         ),
     ),

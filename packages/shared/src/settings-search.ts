@@ -330,21 +330,12 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
     ["Les appareils de votre équipe", "sessions des membres", "téléphone perdu", "révoquer"]),
 
   // Help
-  entry("help", "help-email",
-    ["Email us", "contact", "support", "help", "contact us", "talk to a human", "customer service"],
-    ["Écrivez-nous", "contact", "soutien", "aide", "nous joindre", "service à la clientèle"]),
-  entry("help", "help-no-mail",
-    ["If that button doesn't open anything", "mail app", "copy email", "email address for support"],
-    ["Si ce bouton n'ouvre rien", "application de courriel", "copier l'adresse"]),
-  entry("help", "help-idea",
-    ["Got an idea?", "feature request", "suggest", "suggestion", "feedback", "idea"],
-    ["Une idée ?", "demande de fonctionnalité", "suggérer", "suggestion", "commentaires", "idée"]),
+  entry("help", "help-message",
+    ["Send us a message", "contact", "support", "help", "contact us", "email us", "talk to a human", "customer service", "report a problem", "feedback", "suggestion", "idea", "feature request", "response time"],
+    ["Envoyez-nous un message", "contact", "soutien", "aide", "nous joindre", "écrivez-nous", "service à la clientèle", "signaler un problème", "commentaires", "suggestion", "idée", "demande de fonctionnalité", "temps de réponse"]),
   entry("help", "help-faq",
     ["Common questions", "faq", "questions", "how do i", "answers"],
-    ["Questions courantes", "faq", "questions", "comment faire", "réponses"]),
-  entry("help", "help-expect",
-    ["What to expect", "response time", "how fast", "support hours"],
-    ["À quoi s'attendre", "temps de réponse", "rapidité", "heures du soutien"]),
+    ["Questions fréquentes", "questions courantes", "faq", "questions", "comment faire", "réponses"]),
 
   // What's new
   entry("whatsNew", "whats-new-feed",

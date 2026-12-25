@@ -61,11 +61,6 @@ import Foundation
 ///                                   English. The keys exist below in both
 ///                                   languages; finishing this is a change to
 ///                                   those two test files.
-///   the `HelpSection.swift` mirrors `supportTopics`, `supportFixPromise` and
-///                                   `supportResponseTime` — a parity test pins
-///                                   each against another client, and
-///                                   `settings.offerMissingBody` interpolates
-///                                   them rather than forking them.
 ///   `emergencySafetyLine`,          each pinned word for word elsewhere.
 ///   `ContactFields.Copy`
 enum SettingsStrings {
@@ -96,7 +91,6 @@ private let settingsStringsEnglish: [String: String] = settingsStringsFolded([
     settingsClosedDatesEn,
     settingsContactFieldsEn,
     settingsLeaveEn,
-    settingsHelpEn,
     settingsDeleteAccountEn,
     settingsEmergencyEn,
     settingsDevicesEn,
@@ -113,7 +107,6 @@ private let settingsStringsFrench: [String: String] = settingsStringsFolded([
     settingsClosedDatesFr,
     settingsContactFieldsFr,
     settingsLeaveFr,
-    settingsHelpFr,
     settingsDeleteAccountFr,
     settingsEmergencyFr,
     settingsDevicesFr,
@@ -335,75 +328,6 @@ private let settingsLeaveFr: [String: String] = [
     "settings.closeWorkspaceExportFirst": "Exporter d’abord vos données",
     "settings.closeWorkspaceKeep": "Le garder",
     "settings.closeWorkspaceConfirmAction": "Fermer l'espace de travail",
-]
-
-// ---------------------------------------------------------------------------
-// Settings → Help (#382, #253, #321, #555)
-// ---------------------------------------------------------------------------
-
-/// `supportTopics`, `supportFixPromise` and the response-time sentence are NOT
-/// here. All three are hand-ported MIRRORS of `packages/shared/src/support.ts`
-/// pinned by content, and a French copy in this catalogue would be a second
-/// original for a string whose whole point is that three clients say it
-/// identically. They are named in the extraction report rather than half-moved.
-private let settingsHelpEn: [String: String] = [
-    "settings.helpEmailTitle": "Email us",
-    "settings.helpEmailIntro":
-        "Opens your mail app with your workspace details already filled in, so we "
-        + "can look it up without asking you first.",
-    "settings.helpEmailAction": "Email {email}",
-    "settings.helpWhatToSay":
-        "Say what you expected and what happened instead. If it's about a specific "
-        + "text or call, the customer's number and roughly when it happened is "
-        + "usually all we need.",
-    "settings.helpNoMailAppTitle": "If that button doesn't open anything",
-    "settings.helpNoMailAppIntro":
-        "Write to {email} from any email app and paste this in.",
-    "settings.helpIdeaTitle": "Got an idea?",
-    "settings.helpIdeaIntro":
-        "Something we don't do yet, or do in a way that doesn't fit how you work.",
-    "settings.helpIdeaAction": "Send an idea",
-    "settings.helpIdeaNote":
-        "This goes to the same place, under its own subject so it doesn't get "
-        + "triaged as a fault. Half of what's in the product came from someone "
-        + "describing their day.",
-    "settings.helpFaqTitle": "Common questions",
-    "settings.helpFaqIntro": "The things that confuse people most, answered straight.",
-    "settings.helpExpectTitle": "What to expect",
-    "settings.helpExpectIntro":
-        "An honest answer rather than a promise we'd have to break.",
-]
-
-private let settingsHelpFr: [String: String] = [
-    "settings.helpEmailTitle": "Écrivez-nous",
-    "settings.helpEmailIntro":
-        "Ouvre votre application de courriel avec les détails de votre espace de "
-        + "travail déjà remplis, pour que nous puissions le retrouver sans vous le "
-        + "demander.",
-    "settings.helpEmailAction": "Écrire à {email}",
-    "settings.helpWhatToSay":
-        "Dites ce que vous attendiez et ce qui s'est passé à la place. S'il s'agit "
-        + "d'un texto ou d'un appel précis, le numéro du client et le moment "
-        + "approximatif nous suffisent en général.",
-    "settings.helpNoMailAppTitle": "Si ce bouton n'ouvre rien",
-    "settings.helpNoMailAppIntro":
-        "Écrivez à {email} depuis n'importe quelle application de courriel et "
-        + "collez ceci.",
-    "settings.helpIdeaTitle": "Une idée ?",
-    "settings.helpIdeaIntro":
-        "Quelque chose que nous ne faisons pas encore, ou que nous faisons d'une "
-        + "façon qui ne convient pas à votre travail.",
-    "settings.helpIdeaAction": "Envoyer une idée",
-    "settings.helpIdeaNote":
-        "Cela arrive au même endroit, sous son propre objet, pour ne pas être "
-        + "traité comme une panne. La moitié de ce qui est dans le produit vient de "
-        + "quelqu'un qui nous a décrit sa journée.",
-    "settings.helpFaqTitle": "Questions fréquentes",
-    "settings.helpFaqIntro":
-        "Ce qui déroute le plus les gens, expliqué franchement.",
-    "settings.helpExpectTitle": "À quoi vous attendre",
-    "settings.helpExpectIntro":
-        "Une réponse honnête plutôt qu'une promesse que nous devrions rompre.",
 ]
 
 // ---------------------------------------------------------------------------
@@ -1484,7 +1408,7 @@ private let settingsCoreEn: [String: String] = [
     "settings.offerGetHelp": "Get help",
     "settings.offerMissingBody":
         "If the thing you needed is not here, the fastest way to change "
-            + "that is to tell us what it was. We answer {when}. {promise}",
+            + "that is to tell us what it was. {promise}",
     "settings.offerMissingHeading": "Tell us what was missing",
     "settings.offerPausedSeasonalBody":
         "Your number and your whole message history are held for as long as you stay paused — nothing expires while your plan is paused, and there is no date you have to be back by. Cancelling instead ends the pause and starts a clock: {days} days after the plan ends, and at the end of it the number goes back to the phone company.",
@@ -1954,8 +1878,7 @@ private let settingsCoreFr: [String: String] = [
     "settings.offerGetHelp": "Obtenir de l'aide",
     "settings.offerMissingBody":
         "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour "
-            + "que cela change est de nous dire ce que c'était. Nous répondons "
-            + "{when}. {promise}",
+            + "que cela change est de nous dire ce que c'était. {promise}",
     "settings.offerMissingHeading": "Dites-nous ce qui manquait",
     "settings.offerPausedSeasonalBody":
         "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause — rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
