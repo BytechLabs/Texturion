@@ -1392,7 +1392,7 @@ class SoftphoneCoreTest {
         h.core.answer("in-1")
 
         val state = h.core.state.value
-        assertEquals("Couldn't answer — try again.", state.error)
+        assertEquals("Couldn't answer. Try again.", state.error)
         assertEquals("the ring survives the failed answer", CallPhase.RINGING, state.calls.single().phase)
         assertEquals("answer", reportedTag)
         h.scope.cancel()
@@ -1431,7 +1431,7 @@ class SoftphoneCoreTest {
 
         h.core.answer("in-fr")
 
-        assertEquals("Impossible de répondre — réessayez.", h.core.state.value.error)
+        assertEquals("Impossible de répondre. Réessayez.", h.core.state.value.error)
         h.scope.cancel()
     }
 

@@ -49,7 +49,7 @@ describe("self downgrade (#538)", () => {
     expect(losesRoleControl("admin", "member")).toBe(true);
     const warning = selfDowngradeWarning("admin", "member", sayEn)!;
     expect(warning).toContain("change it back");
-    expect(warning).toContain("only an owner can");
+    expect(warning).toContain("Only an owner can");
   });
 
   it("says what things ARE, not what they are called in the code", () => {

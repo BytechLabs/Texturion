@@ -41,7 +41,7 @@ class SelfDowngradeTest {
         assertTrue(SelfDowngrade.losesRoleControl(MemberRole.ADMIN, MemberRole.MEMBER))
         val warning = SelfDowngrade.warning(MemberRole.ADMIN, MemberRole.MEMBER)!!
         assertTrue(warning, warning.contains("change it back"))
-        assertTrue(warning, warning.contains("only an owner can"))
+        assertTrue(warning, warning.contains("Only an owner can"))
     }
 
     @Test

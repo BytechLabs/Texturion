@@ -53,7 +53,7 @@ function rendered(locale: Locale): Record<string, string> {
 describe("the English a crew reads today", () => {
   it("is unchanged, word for word", () => {
     expect(rendered("en")).toEqual({
-      emergencyTitle: "EMERGENCY — Dana Reyes",
+      emergencyTitle: "EMERGENCY: Dana Reyes",
       snippetAttachment: "Sent an attachment",
       snippetMessage: "Sent a message",
       inboundWithheldBody: "Sent you a message",

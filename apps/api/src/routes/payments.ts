@@ -899,7 +899,7 @@ export async function createStripePaymentLink(
         type: "hosted_confirmation",
         hosted_confirmation: {
           custom_message:
-            `Thanks — ${args.businessName} has been paid. ` +
+            `Thanks. ${args.businessName} has been paid. ` +
             "Your receipt is on its way by email.",
         },
       },

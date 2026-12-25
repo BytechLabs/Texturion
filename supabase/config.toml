@@ -232,13 +232,17 @@ double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
 enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
+# Turn this on once every installed phone app is newer than 0.30: those ask Supabase for the code in a
+# way it doesn't answer, so changing the password from an older session would stop there.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
 max_frequency = "1s"
-# Number of characters used in the email OTP.
-otp_length = 6
-# Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+# Number of characters used in the email OTP. The code screens on the web and in both apps send the code
+# themselves once this many digits are typed.
+otp_length = 8
+# Number of seconds before the email OTP expires (defaults to 1 hour). Links in the same emails, and the
+# one in a team invitation, last as long.
+otp_expiry = 600
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -251,7 +255,7 @@ otp_expiry = 3600
 # sender_name = "Admin"
 
 # Loonext-branded auth emails. These files are the single source of truth for
-# the five auth templates. The hosted project does NOT read config.toml: each
+# the auth templates. The hosted project does NOT read config.toml: each
 # release publishes the same subjects + HTML to it with
 # scripts/ops/push-auth-emails.mjs.
 [auth.email.template.confirmation]
@@ -274,6 +278,10 @@ content_path = "./supabase/templates/recovery.html"
 subject = '{{ if eq (printf "%v" .Data.locale) "fr-CA" }}Confirmez votre nouvelle adresse courriel{{ else }}Confirm your new email{{ end }}'
 content_path = "./supabase/templates/email_change.html"
 
+[auth.email.template.reauthentication]
+subject = '{{ if eq (printf "%v" .Data.locale) "fr-CA" }}{{ .Token }} est votre code Loonext{{ else }}{{ .Token }} is your Loonext code{{ end }}'
+content_path = "./supabase/templates/reauthentication.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true
@@ -295,11 +303,12 @@ max_frequency = "5s"
 # 4152127777 = "123456"
 
 # Configure logged in session timeouts.
-# [auth.sessions]
+[auth.sessions]
 # Force log out after the specified duration.
 # timebox = "24h"
 # Force log out if the user has been inactive longer than the specified duration.
-# inactivity_timeout = "8h"
+# 30 days: longer than a vacation, so a phone opened every few days never meets it.
+inactivity_timeout = "720h"
 
 # This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
 # [auth.hook.before_user_created]
@@ -322,7 +331,8 @@ auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
 # Multi-factor-authentication is available to Supabase Pro plan.
 [auth.mfa]
 # Control how many MFA factors can be enrolled at once per user.
-max_enrolled_factors = 10
+# Settings offers an authenticator app and a passkey, so this leaves room to replace either one.
+max_enrolled_factors = 4
 
 # Control MFA via App Authenticator (TOTP)
 [auth.mfa.totp]
