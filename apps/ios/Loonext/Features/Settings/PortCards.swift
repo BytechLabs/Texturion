@@ -204,6 +204,7 @@ struct PortRow: View {
         let line = portRowLine(port, locale: appLocale)
         ItemRow(
             title: formatPhone(port.phone_e164),
+            copyValue: port.phone_e164,
             detail: TimedText(visible: line, spoken: line),
             detailLines: 6,
             onOpen: { panel = .details },

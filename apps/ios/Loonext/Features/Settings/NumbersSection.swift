@@ -301,6 +301,7 @@ private struct NumberRow: View {
     var body: some View {
         ItemRow(
             title: display,
+            copyValue: number.number_e164,
             detail: detail.map { TimedText(visible: $0, spoken: $0) },
             detailLines: 6,
             onOpen: onOpen,

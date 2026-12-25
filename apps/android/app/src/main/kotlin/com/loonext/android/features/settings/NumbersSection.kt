@@ -349,6 +349,7 @@ private fun NumberRow(
         title = number.number_e164?.let(::formatPhone)
             ?: number.requested_area_code?.let { t("settingsMore.areaCodeIs", "areaCode" to it) }
             ?: t("settingsMore.yourNumber"),
+        copyValue = number.number_e164,
         detail = when (number.status) {
             NumberStatus.ACTIVE -> number.health?.let { t("settingsMore.numberUnreliable") }
             NumberStatus.PROVISIONING ->

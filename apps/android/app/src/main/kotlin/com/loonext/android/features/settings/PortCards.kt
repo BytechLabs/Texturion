@@ -269,6 +269,7 @@ internal fun PortRow(
 
     ItemRow(
         title = formatPhone(port.phone_e164),
+        copyValue = port.phone_e164,
         detail = plain(portRowLine(port, LocalAppLocale.current)),
         detailLines = Int.MAX_VALUE,
         state = {

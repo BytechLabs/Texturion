@@ -3,10 +3,12 @@ import SwiftUI
 /// One thing in a list: who it is, a line about it, one figure and one state.
 /// There is no slot for a button. Pressing the row opens what can be done with the
 /// thing, so a list never repeats the same actions on every line. A row with nothing
-/// to open leaves out `onOpen` and draws no arrow.
+/// to open leaves out `onOpen` and draws no arrow. A row about a phone number passes it
+/// as `copyValue`, so holding the row copies it.
 @MainActor
 struct ItemRow<Leading: View, Sign: View>: View {
     let title: String
+    let copyValue: String?
     let detail: TimedText?
     let detailLines: Int
     let value: String?
@@ -16,6 +18,7 @@ struct ItemRow<Leading: View, Sign: View>: View {
 
     init(
         title: String,
+        copyValue: String? = nil,
         detail: TimedText? = nil,
         detailLines: Int = 2,
         value: String? = nil,
@@ -24,6 +27,7 @@ struct ItemRow<Leading: View, Sign: View>: View {
         @ViewBuilder sign: () -> Sign
     ) {
         self.title = title
+        self.copyValue = copyValue
         self.detail = detail
         self.detailLines = detailLines
         self.value = value
@@ -36,8 +40,9 @@ struct ItemRow<Leading: View, Sign: View>: View {
         if let onOpen {
             Button { onOpen() } label: { content }
                 .buttonStyle(.plain)
+                .phoneNumberCopyOnHold(copyValue)
         } else {
-            content
+            content.phoneNumberCopyOnHold(copyValue)
         }
     }
 
@@ -81,6 +86,7 @@ struct ItemRow<Leading: View, Sign: View>: View {
 extension ItemRow where Leading == EmptyView {
     init(
         title: String,
+        copyValue: String? = nil,
         detail: TimedText? = nil,
         detailLines: Int = 2,
         value: String? = nil,
@@ -88,7 +94,7 @@ extension ItemRow where Leading == EmptyView {
         @ViewBuilder sign: () -> Sign
     ) {
         self.init(
-            title: title, detail: detail, detailLines: detailLines, value: value, onOpen: onOpen,
+            title: title, copyValue: copyValue, detail: detail, detailLines: detailLines, value: value, onOpen: onOpen,
             leading: { EmptyView() }, sign: sign
         )
     }
@@ -97,13 +103,14 @@ extension ItemRow where Leading == EmptyView {
 extension ItemRow where Leading == EmptyView, Sign == EmptyView {
     init(
         title: String,
+        copyValue: String? = nil,
         detail: TimedText? = nil,
         detailLines: Int = 2,
         value: String? = nil,
         onOpen: (@MainActor () -> Void)? = nil
     ) {
         self.init(
-            title: title, detail: detail, detailLines: detailLines, value: value, onOpen: onOpen,
+            title: title, copyValue: copyValue, detail: detail, detailLines: detailLines, value: value, onOpen: onOpen,
             leading: { EmptyView() }, sign: { EmptyView() }
         )
     }

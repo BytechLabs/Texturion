@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -25,12 +27,14 @@ import androidx.compose.ui.unit.dp
  * One thing in a list: who it is, a line about it, one figure and one state.
  * There is no slot for a button. Pressing the row opens what can be done with the
  * thing, so a list never repeats the same actions on every line. A row with nothing
- * to open leaves out [onOpen] and draws no arrow.
+ * to open leaves out [onOpen] and draws no arrow. A row about a phone number passes it
+ * as [copyValue], so holding the row copies it.
  */
 @Composable
 fun ItemRow(
     title: String,
     modifier: Modifier = Modifier,
+    copyValue: String? = null,
     detail: TimedText? = null,
     detailLines: Int = 2,
     value: String? = null,
@@ -39,10 +43,11 @@ fun ItemRow(
     state: (@Composable () -> Unit)? = null,
     onOpen: (() -> Unit)? = null,
 ) {
-    val pressable = if (onOpen == null) {
-        modifier
-    } else {
-        modifier.clickable(enabled = enabled, role = Role.Button, onClick = onOpen)
+    val pressable = when {
+        enabled && !copyValue.isNullOrBlank() -> modifier.copyPhoneNumberOnHold(copyValue, onOpen)
+            .semantics { if (onOpen != null) role = Role.Button }
+        onOpen != null -> modifier.clickable(enabled = enabled, role = Role.Button, onClick = onOpen)
+        else -> modifier
     }
     Row(
         pressable.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 10.dp),
