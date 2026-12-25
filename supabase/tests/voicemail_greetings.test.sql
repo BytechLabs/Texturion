@@ -216,7 +216,7 @@ begin
   exception when sqlstate 'LX025' then
     refused := true;
   end;
-  if not refused then
+  if refused is distinct from true then
     raise exception 'VG-LIMIT FAILED: a 26th greeting was kept';
   end if;
   raise notice 'VG-LIMIT PASSED: a workspace keeps 25 greetings';
