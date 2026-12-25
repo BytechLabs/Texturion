@@ -11287,3 +11287,13 @@ Lou does six things, and they were described in four places under different name
 - **The monthly limit shows from 80% on**, on the row it belongs to. Below that it is a number nobody can act on.
 - **A member sees the same list with the switches locked** and one line that says who can change them.
 - **Lou's mark is a ring of dots** in every menu and button.
+
+## D218 - a booked visit is an event in Google and Outlook too (amends D137, D183)
+
+A connected calendar showed a task's due date and nothing of the days somebody was booked, so the person it belonged to saw the wrong hour or nothing at all. The subscribed feed has shown bookings since D183.
+
+- **Each booking is its own event**, for the hours booked, with the address as its location and a link to the task. It goes to the person booked.
+- **The booking takes the due date's place** in that person's calendar, as in the feed. Take the last one off the schedule and the due date comes back.
+- **Visits only go out.** Moving one can text the customer (D210), and a slipped finger in a calendar app is not a reason to. An event dragged to another time goes back to the booked one within minutes.
+- **An event its person deletes stays deleted** until the visit itself changes, and an event they add guests to is left alone.
+- **Finishing a task clears the visits still to come.** The ones already done stay, so last week still reads as it happened.

@@ -17,6 +17,8 @@ import {
 import { CalendarProviderError } from './providers/types';
 import type { CalendarProvider, CalendarProviderName, CalendarRemoteEvent } from './providers/types';
 import type { CalendarScheduleSnapshot } from "./sync";
+import { createCalendarVisitStore, syncCalendarVisits } from "./visits";
+import type { CalendarVisitStore } from "./visits";
 
 const CLAIM_LIMIT = 25;
 const LEASE_SECONDS = 120;
@@ -104,8 +106,9 @@ export interface CalendarTaskRow {
   due_at: string | null;
   assigned_user_id: string | null;
   /**
-   * Everyone on the task (#689 C). Each assignee's connection mirrors it, so
-   * eligibility asks whether the connection's member is ON the task. Absent on
+   * Everyone on the task (#689 C) with no visit booked: a booked visit has its
+   * own event instead of the due date (D218). Each assignee's connection
+   * mirrors it, so eligibility asks whether the member is ON the task. Absent on
    * a row read without the crew, which falls back to the first assignee.
    */
   assignee_ids?: string[];
@@ -341,6 +344,8 @@ export interface CalendarWorkerDependencies {
   ): Promise<CalendarAuthorizedProvider>;
   webhookCallbackUrl?(provider: CalendarProviderName): string;
   discloseOwner?(disclosure: CalendarOwnerDisclosureRow): Promise<void>;
+  /** Booked visits (D218), which go to the calendar and never come back. */
+  visits?: CalendarVisitStore;
   /** The web app's origin, for the link back to each task. */
   appOrigin: string;
   now?: Date;
@@ -1428,6 +1433,7 @@ async function processPull(
       throw error;
     }
 
+    await deps.visits?.noteChanges(connection.id, page.events);
     for (const notice of page.events) {
       seenInstanceIds.add(notice.instanceId);
       const link = await deps.store.findSyncableLink(
@@ -1611,6 +1617,7 @@ export async function drainCalendarSync(
   revocations: number;
   renewals: number;
   outbound: number;
+  visits: number;
   pulls: number;
 }> {
   const deps: CalendarWorkerDependencies = {
@@ -1792,6 +1799,18 @@ export async function drainCalendarSync(
     }
   }
 
+  const visits = deps.visits
+    ? await syncCalendarVisits({
+        store: deps.visits,
+        connection: (id) => deps.store.getConnection(id),
+        authorize: (connection) => deps.authorize(connection),
+        appOrigin: deps.appOrigin,
+        workerId: deps.workerId!,
+        retrySeconds: retryDelaySeconds,
+        errorCode,
+      })
+    : 0;
+
   const pulls = await deps.store.claimPulls(
     deps.workerId!,
     CLAIM_LIMIT,
@@ -1824,6 +1843,7 @@ export async function drainCalendarSync(
     revocations: revocations.length,
     renewals: renewals.length,
     outbound: outbox.length,
+    visits,
     pulls: pulls.length,
   };
 }
@@ -2004,15 +2024,20 @@ export function createCalendarSyncStore(db: SupabaseClient): CalendarSyncStore {
     async getTask(id) {
       const { data, error } = await db
         .from("tasks")
-        .select("*, done_state:task_done_at, crew:task_assignees(user_id)")
+        .select("*, done_state:task_done_at, crew:task_assignees(user_id), booked:task_schedule_blocks(assignee_id)")
         .eq("id", id)
         .maybeSingle();
       rpcError("read tasks", error);
       if (!data) return null;
-      const { crew, ...task } = data as CalendarTaskRow & {
+      const { crew, booked, ...task } = data as CalendarTaskRow & {
         crew: { user_id: string }[] | null;
+        booked: { assignee_id: string | null }[] | null;
       };
-      return { ...task, assignee_ids: (crew ?? []).map((row) => row.user_id) };
+      const bookedIds = new Set((booked ?? []).map((row) => row.assignee_id));
+      return {
+        ...task,
+        assignee_ids: (crew ?? []).map((row) => row.user_id).filter((userId) => !bookedIds.has(userId)),
+      };
     },
     getLink: (id) => one("task_calendar_links", { id }),
     async findSyncableLink(companyId, connectionId, providerInstanceId) {
@@ -2420,6 +2445,7 @@ export async function runCalendarSyncJob(env: Env): Promise<void> {
       `${env.API_ORIGIN}/calendar/webhooks/${provider}`,
     discloseOwner: (disclosure) =>
       discloseCalendarOwner(env, db, disclosure),
+    visits: createCalendarVisitStore(db),
     appOrigin: env.APP_ORIGIN,
     workerId,
   });

@@ -29,7 +29,7 @@ export const calendarFeedEn = {
     "See your scheduled tasks in the calendar you already use. Pick one of the two ways below.",
   twoWayOptionTitle: "Connect Google or Microsoft (two-way)",
   twoWayOptionPitch:
-    "A change in Loonext or in your calendar shows up in both. Pick this if you use Google Calendar or Microsoft 365.",
+    "Your due dates and booked visits show in your calendar. Pick this if you use Google Calendar or Microsoft 365.",
   subscribeOptionTitle: "Subscribe from any calendar app (read-only)",
   subscribeOptionPitch:
     "Your tasks appear in your calendar, but changes made there do not come back. Pick this for Apple Calendar or any other app, or if you would rather not connect an account.",
@@ -64,7 +64,7 @@ export const calendarFeedEn = {
   failed: "That didn't go through. Try again.",
 
   twoWayDisclosure:
-    "Loonext creates calendar events for scheduled tasks assigned to you and checks those linked events for schedule changes. It never imports unrelated events or invites customers. Connecting revokes your existing read-only calendar feed so each task appears once.",
+    "Change a task's due date in either place, and move booked visits in Planner. Loonext never imports other events or invites customers. Connecting turns off your read-only link, so nothing shows twice.",
 
   googleProvider: "Google Calendar",
   microsoftProvider: "Microsoft 365",
@@ -197,7 +197,7 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
     "Voyez vos tâches planifiées dans le calendrier que vous utilisez déjà. Choisissez l'une des deux façons ci-dessous.",
   twoWayOptionTitle: "Connecter Google ou Microsoft (bidirectionnel)",
   twoWayOptionPitch:
-    "Un changement dans Loonext ou dans votre calendrier apparaît des deux côtés. Choisissez cette option si vous utilisez Google Agenda ou Microsoft 365.",
+    "Vos échéances et vos visites réservées apparaissent dans votre calendrier. Choisissez cette option si vous utilisez Google Agenda ou Microsoft 365.",
   subscribeOptionTitle: "S'abonner depuis n'importe quelle application de calendrier (lecture seule)",
   subscribeOptionPitch:
     "Vos tâches apparaissent dans votre calendrier, mais les changements qui y sont faits ne reviennent pas. Choisissez cette option pour Calendrier Apple ou toute autre application, ou si vous préférez ne pas connecter de compte.",
@@ -232,7 +232,7 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   failed: "Ça n'a pas fonctionné. Réessayez.",
 
   twoWayDisclosure:
-    "Loonext crée des événements de calendrier pour les tâches planifiées qui vous sont attribuées et vérifie les changements d'horaire de ces événements liés. Il n'importe jamais les événements sans lien et n'invite jamais de clients. La connexion révoque votre flux de calendrier existant en lecture seule afin que chaque tâche n'apparaisse qu'une fois.",
+    "Changez l'échéance d'une tâche d'un côté ou de l'autre, et déplacez les visites réservées dans le Planificateur. Loonext n'importe jamais d'autres événements et n'invite jamais de clients. La connexion désactive votre lien en lecture seule, pour que rien n'apparaisse deux fois.",
 
   googleProvider: "Google Agenda",
   microsoftProvider: "Microsoft 365",

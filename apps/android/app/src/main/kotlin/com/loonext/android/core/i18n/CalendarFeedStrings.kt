@@ -35,7 +35,7 @@ object CalendarFeedStrings : AppStrings.Section {
         "calendarFeed.sectionTitle" to "Calendar",
         "calendarFeed.sectionDescription" to "See your scheduled tasks in the calendar you already use. Pick one of the two ways below.",
         "calendarFeed.twoWayOptionTitle" to "Connect Google or Microsoft (two-way)",
-        "calendarFeed.twoWayOptionPitch" to "A change in Loonext or in your calendar shows up in both. Pick this if you use Google Calendar or Microsoft 365.",
+        "calendarFeed.twoWayOptionPitch" to "Your due dates and booked visits show in your calendar. Pick this if you use Google Calendar or Microsoft 365.",
         "calendarFeed.subscribeOptionTitle" to "Subscribe from any calendar app (read-only)",
         "calendarFeed.subscribeOptionPitch" to "Your tasks appear in your calendar, but changes made there do not come back. Pick this for Apple Calendar or any other app, or if you would rather not connect an account.",
         "calendarFeed.subscribeAlternative" to "Or subscribe read-only",
@@ -70,7 +70,7 @@ object CalendarFeedStrings : AppStrings.Section {
 
         "calendarFeed.failed" to "That didn't go through. Try again.",
 
-        "calendarFeed.twoWayDisclosure" to "Loonext creates calendar events for scheduled tasks assigned to you and checks those linked events for schedule changes. It never imports unrelated events or invites customers. Connecting revokes your existing read-only calendar feed so each task appears once.",
+        "calendarFeed.twoWayDisclosure" to "Change a task's due date in either place, and move booked visits in Planner. Loonext never imports other events or invites customers. Connecting turns off your read-only link, so nothing shows twice.",
         "calendarFeed.googleProvider" to "Google Calendar",
         "calendarFeed.microsoftProvider" to "Microsoft 365",
         "calendarFeed.connectGoogle" to "Connect Google Calendar",
@@ -174,7 +174,7 @@ object CalendarFeedStrings : AppStrings.Section {
         "calendarFeed.sectionTitle" to "Calendrier",
         "calendarFeed.sectionDescription" to "Voyez vos tâches planifiées dans le calendrier que vous utilisez déjà. Choisissez l'une des deux façons ci-dessous.",
         "calendarFeed.twoWayOptionTitle" to "Connecter Google ou Microsoft (bidirectionnel)",
-        "calendarFeed.twoWayOptionPitch" to "Un changement dans Loonext ou dans votre calendrier apparaît des deux côtés. Choisissez cette option si vous utilisez Google Agenda ou Microsoft 365.",
+        "calendarFeed.twoWayOptionPitch" to "Vos échéances et vos visites réservées apparaissent dans votre calendrier. Choisissez cette option si vous utilisez Google Agenda ou Microsoft 365.",
         "calendarFeed.subscribeOptionTitle" to "S'abonner depuis n'importe quelle application de calendrier (lecture seule)",
         "calendarFeed.subscribeOptionPitch" to "Vos tâches apparaissent dans votre calendrier, mais les changements qui y sont faits ne reviennent pas. Choisissez cette option pour Calendrier Apple ou toute autre application, ou si vous préférez ne pas connecter de compte.",
         "calendarFeed.subscribeAlternative" to "Ou s'abonner en lecture seule",
@@ -210,7 +210,7 @@ object CalendarFeedStrings : AppStrings.Section {
 
         "calendarFeed.failed" to "Ça n'a pas fonctionné. Réessayez.",
 
-        "calendarFeed.twoWayDisclosure" to "Loonext crée des événements de calendrier pour les tâches planifiées qui vous sont attribuées et vérifie les changements d'horaire de ces événements liés. Il n'importe jamais les événements sans lien et n'invite jamais de clients. La connexion révoque votre flux de calendrier existant en lecture seule afin que chaque tâche n'apparaisse qu'une fois.",
+        "calendarFeed.twoWayDisclosure" to "Changez l'échéance d'une tâche d'un côté ou de l'autre, et déplacez les visites réservées dans le Planificateur. Loonext n'importe jamais d'autres événements et n'invite jamais de clients. La connexion désactive votre lien en lecture seule, pour que rien n'apparaisse deux fois.",
         "calendarFeed.googleProvider" to "Google Agenda",
         "calendarFeed.microsoftProvider" to "Microsoft 365",
         "calendarFeed.connectGoogle" to "Connecter Google Agenda",
