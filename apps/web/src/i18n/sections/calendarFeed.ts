@@ -71,6 +71,7 @@ export const calendarFeedEn = {
   connectGoogle: "Connect Google Calendar",
   connectMicrosoft: "Connect Microsoft 365",
   connecting: "Opening calendar sign-in…",
+  finishing: "Connecting your calendar…",
   providerUnavailable: "{provider} is not available in this workspace.",
 
   connected: "Connected",
@@ -239,6 +240,7 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   connectGoogle: "Connecter Google Agenda",
   connectMicrosoft: "Connecter Microsoft 365",
   connecting: "Ouverture de la connexion au calendrier…",
+  finishing: "Connexion de votre calendrier…",
   providerUnavailable: "{provider} n'est pas disponible dans cet espace de travail.",
 
   connected: "Connecté",

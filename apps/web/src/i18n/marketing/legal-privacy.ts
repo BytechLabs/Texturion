@@ -8,7 +8,7 @@ export const legalPrivacyEn = {
     "How Loonext handles your data under PIPEDA and Quebec Law 25: US data processing named plainly, and a firm commitment that mobile numbers and SMS consent data are never sold or shared for third-party marketing.",
   title: "Privacy policy",
   breadcrumbLabel: "Privacy policy",
-  lastUpdated: "December 24, 2026",
+  lastUpdated: "December 25, 2026",
   summary:
     "We collect only what the service needs to run your inbox, including account details, the contacts and messages your business handles, and billing through Stripe. We store account and inbox data in the United States. AI and map services can process data outside the United States. Mobile numbers and SMS consent data are never sold or shared with third parties for their own marketing. You can ask to see, correct, or delete your information at any time.",
 
@@ -93,7 +93,7 @@ export const legalPrivacyEn = {
   calendarGoogle:
     "**Loonext's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements.** We do not use calendar information to train models or to advertise.",
   calendarEnding:
-    "**Ending it.** Disconnect in Settings and we revoke our access at the provider, erase the stored credential at once, and remove the events we created, or clear their contents where deleting one would affect other people. If a provider will not confirm that, we tell your workspace owner. You can also remove Loonext in your Google or Microsoft account permissions. When a workspace is closed, every record described here goes with it.",
+    "**Ending it.** Disconnect in Settings and we stop reading your calendar and remove the events we created, or clear their contents where deleting one would affect other people. If a provider will not confirm that, we tell your workspace owner. Then we end our access at Google and erase the stored credential. If Google does not answer, we try for about three days before erasing it. Microsoft does not let an app end its own access, so there we erase the stored credential. You can also remove Loonext in your Google or Microsoft account permissions. When a workspace is closed, every record described here goes with it.",
   sharingOne:
     "Our service providers are {vendors}. Each provider receives the data it needs for its work, as described on our {subprocessors}. Web and Android maps load tiles from the OpenStreetMap Foundation. Automatic lookup of saved street addresses is paused. We may disclose data if the law requires it. We do not sell personal information.",
   sharingTwo:
@@ -132,7 +132,7 @@ export const legalPrivacyFr: Translated<typeof legalPrivacyEn> = {
     "Comment Loonext traite vos données en vertu de la LPRPDE et de la Loi 25 du Québec : le traitement aux États-Unis annoncé clairement, et l'engagement ferme que les numéros de mobile et les données de consentement aux SMS ne sont jamais vendus ni transmis à des fins de marketing par des tiers.",
   title: "Politique de confidentialité",
   breadcrumbLabel: "Politique de confidentialité",
-  lastUpdated: "24 décembre 2026",
+  lastUpdated: "25 décembre 2026",
   summary:
     "Nous recueillons les données nécessaires au fonctionnement de votre boîte de réception, dont les renseignements du compte, les contacts et les messages que traite votre entreprise, ainsi que les données de facturation par Stripe. Nous stockons les données du compte et de la boîte de réception aux États-Unis. Les services d’IA et de cartographie peuvent traiter des données à l’extérieur des États-Unis. Les numéros de mobile et les données de consentement aux SMS ne sont jamais vendus ni transmis à des tiers pour leur propre marketing. Vous pouvez demander en tout temps à voir, à corriger ou à supprimer vos renseignements.",
 
@@ -217,7 +217,7 @@ export const legalPrivacyFr: Translated<typeof legalPrivacyEn> = {
   calendarGoogle:
     "**Loonext's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements.** En français : l'utilisation et le transfert à toute autre application, par Loonext, des renseignements reçus des API de Google respecteront la politique sur les données des utilisateurs des services d'API de Google, y compris les exigences d'utilisation limitée. Nous n'utilisons pas les renseignements du calendrier pour entraîner des modèles ni pour faire de la publicité.",
   calendarEnding:
-    "**Y mettre fin.** Déconnectez-vous dans les paramètres et nous révoquons notre accès auprès du fournisseur, effaçons immédiatement l'identifiant conservé et supprimons les événements que nous avons créés, ou en vidons le contenu lorsque leur suppression toucherait d'autres personnes. Si un fournisseur ne le confirme pas, nous en avisons le propriétaire de votre espace de travail. Vous pouvez aussi retirer Loonext dans les permissions de votre compte Google ou Microsoft. Lorsqu'un espace de travail est fermé, tous les dossiers décrits ici disparaissent avec lui.",
+    "**Y mettre fin.** Déconnectez-vous dans les paramètres et nous cessons de lire votre calendrier et supprimons les événements que nous avons créés, ou en vidons le contenu lorsque leur suppression toucherait d'autres personnes. Si un fournisseur ne le confirme pas, nous en avisons le propriétaire de votre espace de travail. Nous mettons ensuite fin à notre accès chez Google et effaçons l'identifiant conservé. Si Google ne répond pas, nous essayons pendant environ trois jours avant de l'effacer. Microsoft ne permet pas à une application de mettre fin à son propre accès : dans ce cas, nous effaçons l'identifiant conservé. Vous pouvez aussi retirer Loonext dans les permissions de votre compte Google ou Microsoft. Lorsqu'un espace de travail est fermé, tous les dossiers décrits ici disparaissent avec lui.",
   sharingOne:
     "Nos fournisseurs de services sont {vendors}. Chacun reçoit les données dont il a besoin pour son travail, comme le précise notre {subprocessors}. Sur le Web et Android, les cartes chargent des tuiles de l’OpenStreetMap Foundation. La recherche automatique d’adresses postales enregistrées est suspendue. Nous pouvons communiquer des données si la loi l’exige. Nous ne vendons pas de renseignements personnels.",
   sharingTwo:
