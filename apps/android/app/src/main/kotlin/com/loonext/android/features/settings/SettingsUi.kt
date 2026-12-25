@@ -5,8 +5,10 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
@@ -66,6 +69,12 @@ import com.loonext.android.ui.theme.isDarkTheme
  * require (store rules: hosted Stripe pages open in the REAL browser via
  * ACTION_VIEW, never a webview or custom tab).
  */
+
+/** The space between two settings in one card. */
+internal val SETTING_GAP = 20.dp
+
+/** The narrowest a row's text gets before its button moves to the next line. */
+private val ROW_TEXT_MIN = 140.dp
 
 /** #178: every fair-use mention (Usage, Billing) links to the same policy. */
 internal const val FAIR_USE_URL = "https://loonext.com/legal/fair-use"
@@ -171,6 +180,57 @@ internal fun SettingsRowAnchor(anchor: String, content: @Composable ColumnScope.
             .background(fill, MaterialTheme.shapes.small),
         content = content,
     )
+}
+
+/** The name of a setting and a line about it, above the control that changes it. */
+@Composable
+internal fun LabelAndHint(label: String, hint: String? = null) {
+    Text(label, style = MaterialTheme.typography.bodyLarge)
+    if (hint != null) ReadOnlyLine(hint, Modifier.padding(top = 2.dp))
+    Spacer(Modifier.height(8.dp))
+}
+
+/**
+ * One row of a card: a name, a line about it, and one small button at the end. The button moves
+ * below the text when the two don't fit side by side. [content] is what the row says or opens
+ * underneath.
+ */
+@Composable
+internal fun SettingRow(
+    label: String,
+    hint: String? = null,
+    control: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit = {},
+) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .widthIn(min = ROW_TEXT_MIN)
+                    .semantics(mergeDescendants = true) {},
+            ) {
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+                if (hint != null) ReadOnlyLine(hint, Modifier.padding(top = 2.dp))
+            }
+            control?.invoke()
+        }
+        content()
+    }
+}
+
+/** Buttons side by side. One that doesn't fit moves to the next line. */
+@Composable
+internal fun ButtonFlow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    FlowRow(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) { content() }
 }
 
 /** Honest read-only line for members ("Only owners and admins can…"). */

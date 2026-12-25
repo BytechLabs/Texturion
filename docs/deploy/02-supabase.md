@@ -125,7 +125,7 @@ Supabase → **Authentication → Providers → Email** → set **Minimum passwo
 length** to **8**.
 
 Every client already tells the user 8 — `apps/web/src/app/(auth)/signup/page.tsx`,
-`update-password/page.tsx` and `components/settings/change-password-card.tsx` all
+`update-password/page.tsx` and `components/settings/password-row.tsx` all
 validate `z.string().min(8, "Use at least 8 characters.")`. That validation is a
 **courtesy to the person typing**, not a control: passwords are set against
 GoTrue directly, so anything that skips the form — a script, a stale build, a

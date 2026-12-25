@@ -22,7 +22,7 @@ export const legalDeleteMyDataEn = {
   sectionHelp: "If you cannot sign in",
 
   accountOne:
-    "In Loonext, go to **Settings → Account → Delete your account**. It is in the same place in the web app, the iPhone app and the Android app. You will see exactly what will happen, and you type **delete** to confirm.",
+    "In Loonext, go to **Settings → Account → Delete account**. It is in the same place in the web app, the iPhone app and the Android app. You will see exactly what will happen, and you type **delete** to confirm.",
   accountTwo:
     "If you own a workspace you will be asked to hand it to someone else or close it first. A workspace cannot be left with nobody in charge of it: the phone number, the billing and the customer history all belong to somebody.",
   workspaceOne:
@@ -79,7 +79,7 @@ export const legalDeleteMyDataFr: Translated<typeof legalDeleteMyDataEn> = {
   sectionHelp: "Si vous ne pouvez pas ouvrir une session",
 
   accountOne:
-    "Dans Loonext, allez à **Paramètres → Compte → Supprimer votre compte**. La commande se trouve au même endroit dans l'application Web, l'application iPhone et l'application Android. Vous verrez exactement ce qui arrivera, puis vous taperez **supprimer** pour confirmer.",
+    "Dans Loonext, allez à **Paramètres → Compte → Supprimer le compte**. La commande se trouve au même endroit dans l'application Web, l'application iPhone et l'application Android. Vous verrez exactement ce qui arrivera, puis vous taperez **supprimer** pour confirmer.",
   accountTwo:
     "Si vous êtes propriétaire d'un espace de travail, on vous demandera d'abord d'en confier la responsabilité à quelqu'un d'autre ou de le fermer. Un espace de travail ne peut pas rester sans responsable : le numéro de téléphone, la facturation et l'historique des clients doivent relever de quelqu'un.",
   workspaceOne:

@@ -1,0 +1,251 @@
+package com.loonext.android.features.settings
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import com.loonext.android.core.auth.Session
+import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.model.MemberRole
+import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.ui.common.previewMe
+import com.loonext.android.ui.theme.LoonextTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w400dp-h800dp")
+class AccountSectionTest {
+
+    @get:Rule(order = 0)
+    val preferences = SessionPreferencesRule()
+
+    @get:Rule(order = 1)
+    internal val server = TaskTestServer(preferences)
+
+    @get:Rule(order = 2)
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private var said = ""
+    private var reloads = 0
+    private var signedOut = 0
+    private val opened = mutableListOf<Pair<SettingsSection, String>>()
+
+    @Before
+    fun setUp() {
+        server.answer("GET /v1/calendar/feed", """{"active":false}""")
+        server.answer("GET /v1/mfa", """{"enrolled":false,"factors":[]}""")
+    }
+
+    @After
+    fun tearDown() = runBlocking { server.graph.prefs.setUiLocale(null) }
+
+    private fun open(
+        role: String = MemberRole.MEMBER,
+        hasPassword: Boolean = true,
+        linkedAccounts: List<String> = emptyList(),
+        owns: List<String> = emptyList(),
+    ) {
+        val here = previewMe().memberships.single().copy(role = role)
+        val elsewhere = owns.mapIndexed { at, name ->
+            here.copy(company_id = "co_${at + 2}", name = name, role = MemberRole.OWNER)
+        }
+        val scope = SettingsScope(
+            graph = server.graph,
+            repo = SettingsRepository(server.graph.api),
+            companyId = "co_1",
+            me = previewMe().copy(
+                memberships = listOf(here) + elsewhere,
+                has_password = hasPassword,
+                linked_accounts = linkedAccounts,
+            ),
+            role = role,
+            reloadMe = { reloads++ },
+            showMessage = { said = it },
+        )
+        compose.setContent {
+            LoonextTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    AccountSection(
+                        scope,
+                        workspaceName = "Northside Plumbing",
+                        onSignOut = { signedOut++ },
+                        onOpenSetting = { section, anchor -> opened += section to anchor },
+                    )
+                }
+            }
+        }
+        waitFor("the two-factor row") { count("A second step after your password", substring = true) == 1 }
+    }
+
+    private fun waitFor(what: String, isTrue: () -> Boolean) {
+        compose.waitUntil(what, 20_000) {
+            compose.waitForIdle()
+            isTrue()
+        }
+    }
+
+    private fun count(text: String, substring: Boolean = false) =
+        compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().size
+
+    private fun buttons(spoken: String) =
+        compose.onAllNodesWithContentDescription(spoken).fetchSemanticsNodes().size
+
+    private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
+    private fun pressSpoken(name: String) =
+        compose.onNodeWithContentDescription(name).performScrollTo().performClick()
+
+    private fun nameField() = compose.onNode(hasSetTextAction() and hasText("Name"))
+
+    private fun field(label: String) = compose.onNodeWithContentDescription(label)
+
+    @Test
+    fun `a name is saved with a button that shows only once it changes`() {
+        server.answer("PATCH /v1/me", """{"display_name":"Jo Lee","locale":null}""")
+        open()
+        assertEquals(0, count("Save"))
+
+        nameField().performTextReplacement("   ")
+        assertEquals(0, count("Save"))
+        compose.onNodeWithText("1 to 80 characters.").assertExists()
+
+        nameField().performTextReplacement(" Jo Lee ")
+        press("Save")
+        waitFor("the save") { reloads == 1 && count("Save") == 0 }
+        assertEquals(listOf("""PATCH /v1/me {"display_name":"Jo Lee"}"""), server.sent.toList())
+        assertEquals("Name saved.", said)
+    }
+
+    @Test
+    fun `a language is sent, then shown as the chosen one`() {
+        open()
+        press("Same as this phone")
+        press("Français (Canada)")
+        waitFor("the language") { count("Français (Canada)") == 1 && count("Same as this phone") == 0 }
+        assertEquals(listOf("""PATCH /v1/me {"locale":"fr-CA"}"""), server.sent.toList())
+        assertEquals(MessageLocale.FR_CA, runBlocking { server.graph.prefs.uiLocale.first() })
+    }
+
+    @Test
+    fun `a language that did not save says so and changes nothing`() {
+        server.refusal = MockResponse(code = 500, body = "{}")
+        open()
+        press("Same as this phone")
+        press("Français (Canada)")
+        waitFor("the failure") { count("Couldn't save your language. Try again.") == 1 }
+        compose.onNodeWithText("Same as this phone").assertExists()
+        assertEquals(null, runBlocking { server.graph.prefs.uiLocale.first() })
+    }
+
+    @Test
+    fun `after a new email is sent the row says both addresses must confirm`() {
+        open()
+        compose.onNodeWithText("jordan@example.com").assertExists()
+        pressSpoken("Change email")
+        field("New email").performTextReplacement("jo@example.com")
+        press("Change email")
+        waitFor("the sentence") { count("Check both inboxes.", substring = true) == 1 }
+        assertEquals(0, buttons("New email"))
+        assertEquals(1, buttons("Change email"))
+    }
+
+    @Test
+    fun `an address Apple made can't be changed here`() {
+        runBlocking {
+            server.graph.sessionStore.save(
+                Session("t", "r", System.currentTimeMillis() / 1000 + 3600, "usr_1", "x7@privaterelay.appleid.com"),
+            )
+        }
+        open(linkedAccounts = listOf("apple"))
+        waitFor("the note") { count("Apple made this address", substring = true) == 1 }
+        assertEquals(0, buttons("Change email"))
+    }
+
+    @Test
+    fun `somebody who only signs in with Google can add a password`() {
+        open(hasPassword = false, linkedAccounts = listOf("google"))
+        compose.onNodeWithText("You sign in with Google.").assertExists()
+        pressSpoken("Add a password")
+        field("New password").performTextReplacement("ladder-paint-9")
+        press("Add a password")
+        waitFor("the save") { reloads == 1 }
+        assertEquals(listOf("""PUT /gotrue/auth/v1/user {"password":"ladder-paint-9"}"""), server.sent.toList())
+        assertEquals("Password set.", said)
+        assertEquals(0, buttons("New password"))
+    }
+
+    @Test
+    fun `somebody with a password is told the other ways in`() {
+        open(linkedAccounts = listOf("google", "apple"))
+        compose.onNodeWithText("You can also sign in with Google or Apple.").assertExists()
+        assertEquals(1, buttons("Change password"))
+    }
+
+    @Test
+    fun `opening one form closes the other`() {
+        open()
+        pressSpoken("Change email")
+        pressSpoken("Change password")
+        assertEquals(0, buttons("New email"))
+        assertEquals(1, buttons("New password"))
+    }
+
+    @Test
+    fun `a member can sign out of this phone or leave`() {
+        open()
+        compose.onNodeWithText("Leave workspace").performScrollTo().assertIsDisplayed()
+        press("Sign out")
+        assertEquals(1, signedOut)
+        compose.onNodeWithText("Signing out…").assertExists()
+    }
+
+    @Test
+    fun `an owner sees why the account can't be deleted and where to go`() {
+        open(role = MemberRole.OWNER, owns = listOf("Harbour Painting"))
+        compose.onNodeWithText(
+            "You own Northside Plumbing and Harbour Painting. " +
+                "To delete your account, first give them to a teammate or close them.",
+        ).performScrollTo().assertIsDisplayed()
+        assertEquals(0, count("Delete account"))
+        assertEquals(0, count("Leave workspace"))
+
+        press("Change owner")
+        press("Close workspace")
+        assertEquals(
+            listOf(SettingsSection.Team to "ownership", SettingsSection.Workspace to "close-workspace"),
+            opened,
+        )
+    }
+
+    @Test
+    fun `an owner of another workspace is told, without buttons for this one`() {
+        open(owns = listOf("Harbour Painting"))
+        compose.onNodeWithText("You own Harbour Painting.", substring = true).assertExists()
+        assertEquals(0, count("Delete account"))
+        assertEquals(0, count("Change owner"))
+        assertEquals(0, count("Close workspace"))
+    }
+}

@@ -181,12 +181,6 @@ private val CONTACT_FIELDS_FR = mapOf(
 // ---------------------------------------------------------------------------
 
 private val LEAVE_EN = mapOf(
-    "settings.leaveTitle" to "Leave this workspace",
-    "settings.leaveIntro" to
-        "End your own access to {workspace}. Your open work goes back to the " +
-        "team.",
-    "settings.leaveAction" to "Leave workspace",
-    "settings.leavePending" to "Leaving…",
     "settings.leaveConfirmTitle" to "Leave {workspace}?",
     "settings.leaveConfirmBody" to
         "Your access ends now, on every device. Messages you sent stay, and " +
@@ -215,12 +209,6 @@ private val LEAVE_EN = mapOf(
 )
 
 private val LEAVE_FR = mapOf(
-    "settings.leaveTitle" to "Quitter cet espace de travail",
-    "settings.leaveIntro" to
-        "Mettez fin à votre accès à {workspace}. Votre travail en cours " +
-        "retourne à l'équipe.",
-    "settings.leaveAction" to "Quitter l'espace de travail",
-    "settings.leavePending" to "Départ en cours…",
     "settings.leaveConfirmTitle" to "Quitter {workspace} ?",
     "settings.leaveConfirmBody" to
         "Votre accès prend fin maintenant, sur tous vos appareils. Les textos " +
@@ -254,95 +242,12 @@ private val LEAVE_FR = mapOf(
 // Settings → deleting your own account (#346, #371)
 // ---------------------------------------------------------------------------
 
-/**
- * `{word}` is the word that has to be typed, and it is NOT translated: the
- * comparison in `DeleteAccountCard` is against the literal `delete`, so a French
- * label naming a French word would ask for a word the check refuses.
- */
 private val DELETE_ACCOUNT_EN = mapOf(
-    "settings.deleteTitle" to "Delete your account",
-    "settings.deleteIntro" to
-        "Removes you from Loonext entirely. This cannot be undone.",
-    "settings.deleteAction" to "Delete my account",
-    "settings.deletePending" to "Deleting…",
-    "settings.deleteChecking" to "Checking your account…",
-    "settings.deletePreviewFailed" to
-        "Couldn't check your account. Try again in a moment.",
-    "settings.deleteFailed" to "Couldn't delete your account. Try again in a moment.",
-    "settings.deleteBlockedByOwnership" to
-        "You own {workspaces}. A workspace cannot be left without an owner, so hand " +
-        "it to someone else or close it first — then you can delete your account.",
-    "settings.deleteClosingIsElsewhere" to
-        "Closing a workspace is on the workspace settings screen.",
-    "settings.deleteSignedOut" to
-        "You are signed out everywhere and cannot sign back in. Your name comes off " +
-        "the app, and notifications stop.",
-    "settings.deleteLeaveOne" to "You leave your workspace.",
-    "settings.deleteLeaveOneOpenWork" to
-        "You leave your workspace, and anything you are still working on goes back " +
-        "to the crew so nothing is lost.",
-    "settings.deleteLeaveMany" to "You leave all {count} of your workspaces.",
-    "settings.deleteLeaveManyOpenWork" to
-        "You leave all {count} of your workspaces, and anything you are still " +
-        "working on goes back to the crew so nothing is lost.",
-    "settings.deleteRecordStays" to
-        "Texts you sent to customers, tasks you logged and notes you wrote stay with " +
-        "the business. They have to — that record is theirs, and some of it we are " +
-        "required by law to keep. They will no longer carry your name.",
-    "settings.deleteConfirmationEmail" to
-        "We email you a confirmation before your address is removed. It is the last " +
-        "thing you will get from us, and it is worth keeping.",
-    "settings.deleteConfirmTitle" to "Delete your account?",
-    "settings.deleteConfirmBody" to
-        "You will be signed out everywhere and will not be able to sign back in. " +
-        "Your work stays with the business, without your name on it. Nobody can " +
-        "undo this.",
     "settings.deleteTypeToConfirm" to "Type {word} to confirm",
     "settings.deleteKeep" to "Keep my account",
 )
 
 private val DELETE_ACCOUNT_FR = mapOf(
-    "settings.deleteTitle" to "Supprimer votre compte",
-    "settings.deleteIntro" to
-        "Vous retire entièrement de Loonext. Cette action est irréversible.",
-    "settings.deleteAction" to "Supprimer mon compte",
-    "settings.deletePending" to "Suppression…",
-    "settings.deleteChecking" to "Vérification de votre compte…",
-    "settings.deletePreviewFailed" to
-        "Impossible de vérifier votre compte. Réessayez dans un moment.",
-    "settings.deleteFailed" to
-        "Impossible de supprimer votre compte. Réessayez dans un moment.",
-    "settings.deleteBlockedByOwnership" to
-        "Vous êtes propriétaire de {workspaces}. Un espace de travail ne peut pas " +
-        "rester sans propriétaire : confiez-le à quelqu'un d'autre ou fermez-le " +
-        "d'abord — vous pourrez ensuite supprimer votre compte.",
-    "settings.deleteClosingIsElsewhere" to
-        "La fermeture d'un espace de travail se fait dans les paramètres de " +
-        "l'espace de travail.",
-    "settings.deleteSignedOut" to
-        "Vous êtes déconnecté partout et ne pourrez plus vous reconnecter. Votre nom " +
-        "est retiré de l'application et les notifications cessent.",
-    "settings.deleteLeaveOne" to "Vous quittez votre espace de travail.",
-    "settings.deleteLeaveOneOpenWork" to
-        "Vous quittez votre espace de travail, et tout ce sur quoi vous travaillez " +
-        "encore retourne à l'équipe pour que rien ne se perde.",
-    "settings.deleteLeaveMany" to "Vous quittez vos {count} espaces de travail.",
-    "settings.deleteLeaveManyOpenWork" to
-        "Vous quittez vos {count} espaces de travail, et tout ce sur quoi vous " +
-        "travaillez encore retourne à l'équipe pour que rien ne se perde.",
-    "settings.deleteRecordStays" to
-        "Les textos envoyés aux clients, les tâches consignées et les notes que vous " +
-        "avez écrites restent à l'entreprise. C'est obligatoire : ce dossier lui " +
-        "appartient, et la loi nous oblige à en conserver une partie. Votre nom n'y " +
-        "figurera plus.",
-    "settings.deleteConfirmationEmail" to
-        "Nous vous envoyons une confirmation par courriel avant de retirer votre " +
-        "adresse. C'est la dernière chose que vous recevrez de nous, et elle vaut la " +
-        "peine d'être conservée.",
-    "settings.deleteConfirmTitle" to "Supprimer votre compte ?",
-    "settings.deleteConfirmBody" to
-        "Vous serez déconnecté partout et ne pourrez plus vous reconnecter. Votre " +
-        "travail reste à l'entreprise, sans votre nom. Personne ne peut annuler ceci.",
     "settings.deleteTypeToConfirm" to "Tapez {word} pour confirmer",
     "settings.deleteKeep" to "Garder mon compte",
 )
@@ -2024,23 +1929,13 @@ private val LEAD_SOURCES_FR = mapOf(
 
 private val SIGN_IN_EN = mapOf(
     "settings.emailRelayNote" to "Apple made this address and forwards it to your own email.",
-    "settings.passwordSetAction" to "Set a password",
-    "settings.passwordChangeAction" to "Change password",
     "settings.passwordSet" to "Password set.",
-    "settings.passwordOnlyAccounts" to
-        "You sign in with {accounts}. A password gives you another way in.",
-    "settings.passwordAlsoAccounts" to "You can also sign in with {accounts}.",
     "settings.signInGoogleOrApple" to "Google or Apple",
 )
 
 private val SIGN_IN_FR = mapOf(
     "settings.emailRelayNote" to
         "Apple a créé cette adresse et la transfère à votre propre courriel.",
-    "settings.passwordSetAction" to "Définir un mot de passe",
-    "settings.passwordChangeAction" to "Changer le mot de passe",
     "settings.passwordSet" to "Mot de passe défini.",
-    "settings.passwordOnlyAccounts" to
-        "Vous vous connectez avec {accounts}. Un mot de passe vous donne une autre façon d'entrer.",
-    "settings.passwordAlsoAccounts" to "Vous pouvez aussi vous connecter avec {accounts}.",
     "settings.signInGoogleOrApple" to "Google ou Apple",
 )

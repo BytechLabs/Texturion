@@ -207,6 +207,8 @@ struct AccountSheet: View {
                 Text(AppStrings.translate(appLocale, "shell.theme"))
                     .font(.golos(13.5, weight: .semibold))
                     .foregroundStyle(BrandColor.ink)
+                    // The control below says this name itself.
+                    .accessibilityHidden(true)
                 ThemeSegmentedControl(theme: $prefs.theme)
                     .frame(maxWidth: 230)
             }

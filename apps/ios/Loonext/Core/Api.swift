@@ -70,7 +70,7 @@ struct MeApi: Sendable {
     /// `nil` is sent as a JSON null rather than omitted, and the difference is
     /// the whole feature: the route treats an absent key as "leave it alone"
     /// and an explicit null as "ask the device, then the workspace". Omitting it
-    /// would make "Same as my phone" a control that does nothing.
+    /// would make "Same as this phone" a control that does nothing.
     func updateLocale(_ locale: String?) async throws {
         let _: JSONValue = try await api.patch(
             "/v1/me",

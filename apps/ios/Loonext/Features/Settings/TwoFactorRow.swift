@@ -1,35 +1,13 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Two-factor authentication (#314) — the iOS half of the web's card, on
-/// Settings → Profile & account under the password.
-///
-/// ONE DELIBERATE DIFFERENCE FROM WEB, and it is the whole mobile design:
-/// there is no QR code. A QR shown ON the phone that would have to scan it is
-/// useless. Instead the app hands the `otpauth://` URI straight to whatever
-/// authenticator is installed — one tap, no typing — and falls back to the
-/// secret with a copy button when nothing handles it.
-///
-/// Everything else matches web, including the part that matters most: the
-/// recovery-codes sheet cannot be dismissed until the codes have been copied.
-/// Somebody who enrols and swipes that sheet away has armed a lock and thrown
-/// away the spare key, and this product's lock is their business phone line.
-
-/// #473 — the two kinds of second factor, and the rule for naming them.
-///
-/// Hand-ported from `packages/shared/src/mfa-factors.ts`, which web renders
-/// directly. `internal` rather than `private` so `LoonextTests` can hold the
-/// port to its original — a hand-port with nothing checking it is a copy that
-/// drifts, and this one's fallback branch is both the easiest to drop and the
-/// most dangerous to lose.
+/// The two kinds of second step. The same rules as `packages/shared/src/mfa-factors.ts`,
+/// which `PasskeyEnrolmentTests` holds these to.
 let factorPasskey = "webauthn"
 let factorAuthenticator = "totp"
 
-/// The sentence for somebody who already holds at least one factor.
-///
-/// The `else` is load-bearing. An unnamed factor type must read as "two-factor
-/// is on", never as nothing: telling somebody who IS protected that they are not
-/// invites them to enrol a second time, or to believe the account is open.
+/// Says which kinds are on. A kind this app doesn't know still reads as "two-factor is on",
+/// so nobody who is protected is told they aren't.
 func mfaSummaryKey(_ factorTypes: [String?]) -> String {
     let passkey = factorTypes.contains(factorPasskey)
     let authenticator = factorTypes.contains(factorAuthenticator)
@@ -41,10 +19,7 @@ func mfaSummaryKey(_ factorTypes: [String?]) -> String {
     }
 }
 
-/// Which kinds are still missing, so the card offers exactly those.
-///
-/// Empty for somebody holding both, and empty for somebody with none — who gets
-/// the first-time pitch rather than an "add another" affordance.
+/// The kinds still missing. Empty for somebody with none, who is offered both to start with.
 func missingFactorTypes(_ factorTypes: [String?]) -> [String] {
     guard !factorTypes.isEmpty else { return [] }
     return [factorPasskey, factorAuthenticator].filter { !factorTypes.contains($0) }
@@ -62,8 +37,9 @@ private enum EnrolStep: Identifiable {
     }
 }
 
+/// Setting up two-factor, seeing what is on, and turning it off.
 @MainActor
-struct TwoFactorCard: View {
+struct TwoFactorRow: View {
     let scope: SettingsScope
 
     @State private var state: LoadState<MfaState> = .loading
@@ -73,9 +49,7 @@ struct TwoFactorCard: View {
     @State private var busy = false
     @State private var actionError: String?
     @State private var confirmingOff = false
-    /// #473: false until the probe answers. Passkeys are offered only once this
-    /// domain has actually associated this bundle — see PasskeyEnrolment.swift
-    /// for why the switch is read from the web app rather than a build flag.
+    /// False until the web address says this app may use passkeys for it.
     @State private var passkeysAvailable = false
 
     private let authClient = SettingsAuthClient()
@@ -87,36 +61,41 @@ struct TwoFactorCard: View {
     }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
             switch state {
             case .loading:
-                CenteredLoading().frame(height: 120)
+                SettingRow(label: t("settingsMore.twoFactorTitle")) {
+                    ProgressView().controlSize(.small)
+                }
             case .failed(let message):
-                LoadError(message: message) { refreshKey += 1 }
-                    .frame(height: 120)
+                SettingRow(label: t("settingsMore.twoFactorTitle"))
+                LoadError(message: message, variant: .inline) { refreshKey += 1 }
+                    .padding(.top, 8)
             case .ready(let mfa):
-                card(mfa)
+                if mfa.isEnrolled {
+                    turnedOn(mfa)
+                } else {
+                    turnedOff
+                }
             }
+            // A sheet that is open says what went wrong itself.
+            if step == nil, !confirmingOff { ErrorLine(error: actionError) }
         }
         .task(id: "\(scope.me.user_id)|\(refreshKey)") {
             if case .ready = state {} else { state = .loading }
             do {
                 state = .ready(try await scope.repo.mfa())
+            } catch is CancellationError {
+                return
             } catch {
                 if case .ready = state {
-                    scope.showMessage(error.userMessage)
+                    scope.showMessage(error.userMessage(appLocale))
                 } else {
-                    state = .failed(error.userMessage)
+                    state = .failed(error.userMessage(appLocale))
                 }
             }
         }
-        .task {
-            // #473: ask the domain whether it has associated this bundle before
-            // offering a passkey. Runs once per appearance and needs no refresh
-            // key — the answer changes when the web app deploys, not when this
-            // card reloads.
-            passkeysAvailable = await Passkeys.isDomainAssociated()
-        }
+        .task { passkeysAvailable = await Passkeys.isDomainAssociated() }
         .sheet(item: $step) { current in
             switch current {
             case .verify(let factorId, let secret, let uri):
@@ -143,104 +122,66 @@ struct TwoFactorCard: View {
         }
     }
 
-    // MARK: - The card
+    // MARK: - Off and on
 
-    @ViewBuilder
-    private func card(_ mfa: MfaState) -> some View {
-        SettingsCard(
-            title: t("settingsMore.twoFactorTitle"), anchor: "two-factor",
-            description: t("settingsMore.twoFactorDesc")
-        ) {
-            VStack(alignment: .leading, spacing: 10) {
-                if mfa.isEnrolled {
-                    // #473: NAMES WHAT IS ON, because two kinds can be.
-                    // "Two-factor is on" would leave somebody who added a
-                    // passkey unable to tell whether last year's authenticator
-                    // app is still there — and that answer decides what happens
-                    // when they lose one of the two.
-                    Text(t(mfaSummaryKey(mfa.allFactors.map(\.type))))
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.ink)
-                    if mfa.codesRemaining > 0 {
-                        // Two whole sentences rather than a plural glued on
-                        // mid-string: "1 recovery code left" and "{count}
-                        // recovery codes left" agree in French too, which
-                        // assembling "code"/"codes" around a number cannot.
-                        ReadOnlyLine(
-                            mfa.codesRemaining == 1
-                                ? t("settingsMore.oneRecoveryCodeLeft")
-                                : t(
-                                    "settingsMore.recoveryCodesLeft",
-                                    ["count": String(mfa.codesRemaining)]
-                                )
-                        )
-                    } else {
-                        // Nought left is a lockout waiting for a lost phone,
-                        // so it reads as something to fix, not a statistic.
-                        StatusPill(label: t("settingsMore.noRecoveryCodesLeft"), tone: .warn)
-                    }
-                    HStack(spacing: 8) {
-                        Button(t("settingsMore.newRecoveryCodes")) { issueCodes() }
-                            .buttonStyle(.secondary)
-                            .controlSize(.small)
-                            .disabled(busy)
-                        Button(t("settingsMore.turnOff")) { confirmingOff = true }
-                            .buttonStyle(.secondary)
-                            .controlSize(.small)
-                            .disabled(busy)
-                    }
-                    // #473 — THE SECOND FACTOR, which had no way in.
-                    //
-                    // The enrolment control lives in the other branch of this
-                    // `if`, so the first factor hid the way to the second:
-                    // somebody with an authenticator app could never add a
-                    // passkey. Only the MISSING kind is offered, as one quiet
-                    // action beside the other management controls rather than a
-                    // second pitch competing with them.
-                    //
-                    // Applying: Chunking, and Zen of Clarity — the option that
-                    // does not apply is absent rather than disabled.
-                    let missing = missingFactorTypes(mfa.allFactors.map(\.type))
-                    if missing.contains(factorPasskey), passkeysAvailable {
-                        Button(t("settingsMore.tfaAddPasskey")) { beginPasskey() }
-                            .buttonStyle(.secondary)
-                            .disabled(busy)
-                    }
-                    if missing.contains(factorAuthenticator) {
-                        Button(t("settingsMore.tfaAddAuthenticator")) { beginEnrolment() }
-                            .buttonStyle(.secondary)
-                            .disabled(busy)
-                    }
-                } else if passkeysAvailable {
-                    // #473 — the passkey leads where this domain allows it.
-                    //
-                    // #314 shipped codes from an authenticator app and said in
-                    // its own words that passkeys suit these users better. It is
-                    // right, and most right here: one phone, with the
-                    // authenticator on the same screen as the app asking for the
-                    // six digits it shows. The app is still offered underneath,
-                    // in full, because a passkey lives on THIS handset and
-                    // somebody who works from two should be able to choose.
-                    //
-                    // Applying: Outcomes Over Features — the pitch is what it is
-                    // like to use, not what it is called.
-                    ReadOnlyLine(t("settingsMore.tfaPasskeyPitch"))
+    private var turnedOff: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SettingRow(
+                label: t("settingsMore.twoFactorTitle"),
+                hint: passkeysAvailable
+                    ? "\(t("account.twoFactorHint")) \(t("account.passkeyHint"))"
+                    : t("account.twoFactorHint")
+            )
+            WrappingRows(spacing: 8, lineSpacing: 8) {
+                if passkeysAvailable {
                     Button(t("settingsMore.tfaUsePasskey")) { beginPasskey() }
-                        .buttonStyle(.filled)
-                        .disabled(busy)
+                        .buttonStyle(.secondary)
+                }
+                Button(t("settingsMore.tfaAddAuthenticator")) { beginEnrolment() }
+                    .buttonStyle(.secondary)
+            }
+            .controlSize(.small)
+            .disabled(busy)
+        }
+    }
+
+    private func turnedOn(_ mfa: MfaState) -> some View {
+        let types = mfa.allFactors.map(\.type)
+        let missing = missingFactorTypes(types)
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                SettingRow(label: t("settingsMore.twoFactorTitle"), hint: t(mfaSummaryKey(types)))
+                Text(codesLeft(mfa.codesRemaining))
+                    .font(.golos(12))
+                    .foregroundStyle(mfa.codesRemaining > 0 ? BrandColor.muted600 : BrandColor.overdueAmber)
+            }
+            WrappingRows(spacing: 8, lineSpacing: 8) {
+                if missing.contains(factorPasskey), passkeysAvailable {
+                    Button(t("settingsMore.tfaAddPasskey")) { beginPasskey() }
+                        .buttonStyle(.secondary)
+                }
+                if missing.contains(factorAuthenticator) {
                     Button(t("settingsMore.tfaAddAuthenticator")) { beginEnrolment() }
                         .buttonStyle(.secondary)
-                        .disabled(busy)
-                } else {
-                    ReadOnlyLine(t("settingsMore.twoFactorHow"))
-                    Button(t("settingsMore.setUpTwoFactor")) { beginEnrolment() }
-                        .buttonStyle(.filled)
-                        .disabled(busy)
                 }
-                if let actionError, step == nil, !confirmingOff {
-                    InlineError(actionError)
+                Button(t("settingsMore.newRecoveryCodes")) { issueCodes() }
+                    .buttonStyle(.secondary)
+                Button(t("settingsMore.turnOff")) {
+                    actionError = nil
+                    confirmingOff = true
                 }
+                .buttonStyle(.secondary(BrandColor.destructive))
             }
+            .controlSize(.small)
+            .disabled(busy)
+        }
+    }
+
+    private func codesLeft(_ count: Int) -> String {
+        switch count {
+        case 0: t("settingsMore.noRecoveryCodesLeft")
+        case 1: t("settingsMore.oneRecoveryCodeLeft")
+        default: t("settingsMore.recoveryCodesLeft", ["count": String(count)])
         }
     }
 
@@ -263,7 +204,7 @@ struct TwoFactorCard: View {
             extra: {
                 VStack(alignment: .leading, spacing: 10) {
                     if let url = URL(string: uri) {
-                        // The mobile answer to "scan this QR with this phone".
+                        // A phone can't scan a QR code on its own screen.
                         Link(t("settingsMore.openAuthenticator"), destination: url)
                             .buttonStyle(.secondary)
                             .controlSize(.small)
@@ -291,14 +232,8 @@ struct TwoFactorCard: View {
     private func beginEnrolment() {
         busy = true
         actionError = nil
-        // The name this factor carries inside the reader's own authenticator
-        // app, which is the one place it is ever read — so it follows the
-        // reader's language, exactly as Android's twin key does. Loonext and
-        // iPhone are a product and a platform and stay as they are in both.
+        // Shown inside the person's own authenticator app.
         let factorName = t("settingsMore.tfaFactorName")
-        // Read off the view alongside `factorName`, for the same reason: the
-        // refusal this call can throw is shown to the reader verbatim, and it
-        // is composed after an await.
         let reader = appLocale
         Task {
             do {
@@ -320,12 +255,8 @@ struct TwoFactorCard: View {
         }
     }
 
-    /// #473 — enrol a passkey: create the factor, run the platform's sheet,
-    /// hand the answer back, then issue recovery codes.
-    ///
-    /// The codes come LAST and only on success, exactly as the authenticator
-    /// path does. A passkey armed with no spare key is a lock on a business
-    /// phone line whose only key is inside a phone.
+    /// The recovery codes come last, once the passkey works. Without them a lost phone
+    /// would lock its owner out.
     private func beginPasskey() {
         busy = true
         actionError = nil
@@ -363,9 +294,7 @@ struct TwoFactorCard: View {
                     options: options
                 )
                 guard let authorization else {
-                    // Dismissed. Not an error — leave the card as it was, and
-                    // take the half-made factor back out so it cannot sit
-                    // unverified against the account forever.
+                    // They changed their mind, so the half-made passkey is removed.
                     try? await authClient.unenrollFactor(
                         accessToken: token, factorId: factorId
                     )
@@ -396,8 +325,7 @@ struct TwoFactorCard: View {
                     rpId: Passkeys.relyingPartyId,
                     registrationResponseJson: responseJson
                 )
-                // The verify response is a FRESH session at aal2 — storing it is
-                // what makes the workspace gate stop refusing this device.
+                // A workspace that requires two-factor lets this phone in with the new session.
                 scope.graph.sessionStore.save(session.session)
                 let issued = try await scope.repo.issueRecoveryCodes()
                 step = .codes(issued.all)
@@ -423,8 +351,7 @@ struct TwoFactorCard: View {
                 let challenge = try await authClient.challengeFactor(
                     accessToken: token, factorId: factorId
                 )
-                // The verify response is a FRESH session at aal2 — storing it
-                // is what makes the workspace gate stop refusing this device.
+                // A workspace that requires two-factor lets this phone in with the new session.
                 let next = try await authClient.verifyFactor(
                     accessToken: token,
                     factorId: factorId,
@@ -498,8 +425,7 @@ struct RecoveryCodesSheet: View {
             title: t("settingsMore.saveRecoveryCodes"),
             message: t("settingsMore.saveRecoveryCodesBody"),
             confirmLabel: t("settingsMore.savedThem"),
-            // The friction is the feature: this is the step people skip and
-            // then need six months later.
+            // People skip this step and need the codes months later.
             confirmEnabled: copied,
             dismissLabel: "",
             onConfirm: onSaved,
