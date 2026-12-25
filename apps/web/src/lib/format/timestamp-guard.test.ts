@@ -223,7 +223,7 @@ const ROSTER: readonly { file: string; call: string; reason: string }[] = [
     reason: 'The day a plan was paused, inside "since {date}" ("depuis le {date}").',
   },
   {
-    file: "components/settings/port-card.tsx",
+    file: "components/settings/port-row.tsx",
     call: "toLocaleDateString(",
     reason: "The carrier's switch-over day: a day with no time of day.",
   },

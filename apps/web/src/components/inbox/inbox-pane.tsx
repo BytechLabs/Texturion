@@ -1,7 +1,7 @@
 "use client";
 
 import { PageHeader } from "@/components/ui/page-header";
-import { Search, SquarePen } from "lucide-react";
+import { ListChecks, Search, SquarePen } from "lucide-react";
 import Link from "next/link";
 import {
   useParams,
@@ -12,11 +12,16 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { HeaderMoreMenu } from "@/components/ui/header-more-menu";
+import { focusSelectionBar } from "@/components/ui/selection-bar";
 import { ConversationsNavigation } from "@/components/shell/conversations-navigation";
 import { usePhoneLine } from "@/components/shell/phone-line";
 import { useT } from "@/i18n/provider";
 import { useSavedViews } from "@/lib/api/saved-views";
 import { useActiveCompany } from "@/lib/company/provider";
+import { EMPTY_SELECTION } from "@/lib/inbox/bulk-selection";
+import type { BulkSelection } from "@/lib/inbox/bulk-selection";
 import { onInboxSearchFocusRequest } from "@/lib/inbox/shortcuts";
 import { inboxHref, mergeInboxListParams } from "@/lib/inbox/thread-href";
 import { cn } from "@/lib/utils";
@@ -37,10 +42,11 @@ import { SearchResults } from "./search-results";
  */
 export function InboxPane({
   compact,
-  displayMenu,
+  displayItems,
 }: {
   compact: boolean;
-  displayMenu: React.ReactNode;
+  /** Menu items for how the list is drawn. */
+  displayItems: React.ReactNode;
 }) {
   const t = useT();
   const router = useRouter();
@@ -93,6 +99,10 @@ export function InboxPane({
 
   const q = searchQueryOf(filters);
   const [searchOpen, setSearchOpen] = useState(false);
+  /** Null until picking starts. */
+  const [selection, setSelection] = useState<BulkSelection | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [canPick, setCanPick] = useState(false);
   const [searchFocusNonce, setSearchFocusNonce] = useState(0);
   const searchVisible = searchOpen || (filters.q ?? "") !== "";
 
@@ -122,6 +132,8 @@ export function InboxPane({
   // #548: the same rule the filter bar goes quiet on. Written out twice, the
   // bar could leave a status tab lit over results that ignore it.
   const searching = isSearchingInbox(filters);
+  // The results can't be picked, and the picked rows are not among them.
+  if (searching && selection) setSelection(null);
   const activeConversationId =
     typeof params.conversationId === "string" && params.conversationId !== "new"
       ? params.conversationId
@@ -133,6 +145,7 @@ export function InboxPane({
       <PageHeader
         className="flex-nowrap px-3.5 pb-1 pt-3.5"
         title={t("inbox.title")}
+        picking={picking}
         secondary={
           <div className="flex items-center gap-2">
             <Button
@@ -150,7 +163,18 @@ export function InboxPane({
             >
               <Search className="size-4" strokeWidth={1.75} aria-hidden />
             </Button>
-            {displayMenu}
+            <HeaderMoreMenu onCloseAutoFocus={focusSelectionBar}>
+              <DropdownMenuItem
+                className="min-h-11 md:min-h-8"
+                disabled={!canPick}
+                onSelect={() => setSelection(EMPTY_SELECTION)}
+              >
+                <ListChecks strokeWidth={1.75} aria-hidden />
+                {t("inbox.selectConversations")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {displayItems}
+            </HeaderMoreMenu>
           </div>
         }
         primary={
@@ -188,6 +212,10 @@ export function InboxPane({
             hasUrlFilters={hasActiveFilters(filters)}
             activeConversationId={activeConversationId}
             listQuery={currentQuery}
+            selection={selection}
+            onSelectionChange={setSelection}
+            onCanPickChange={setCanPick}
+            onPickingChange={setPicking}
           />
         </>
       )}

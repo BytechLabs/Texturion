@@ -1,8 +1,9 @@
+/** @vitest-environment happy-dom */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render as mount, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { MfaState } from "@/lib/api/mfa";
 import { TwoFactorRow } from "./two-factor-row";
@@ -29,13 +30,52 @@ vi.mock("@/lib/supabase/browser", () => ({
 }));
 
 
-const render = () => renderToStaticMarkup(<TwoFactorRow />);
+/** The row on the page, which an open dialog hides from a screen reader. */
+const row = () =>
+  screen.getByRole("button", { name: /^Two-factor authentication/, hidden: true });
+
+/** The words in the dialog the row opens. */
+function render() {
+  mount(<TwoFactorRow />);
+  fireEvent.click(row());
+  return screen.getByRole("dialog").textContent;
+}
+
+afterEach(cleanup);
 
 describe("the two-factor row", () => {
+  it("is one row that says whether it is on, until it's pressed", () => {
+    state = { ...state, enrolled: false };
+    mount(<TwoFactorRow />);
+    expect(row().textContent).toBe("Two-factor authenticationOff");
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("asks before turning off, in place of the first dialog", () => {
+    state = {
+      factors: [{ id: "f1", type: "totp", name: null, created_at: null }],
+      enrolled: true,
+      recovery_codes_remaining: 7,
+      aal: "aal2",
+    };
+    render();
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(
+      screen.getByRole("dialog", { name: "Turn off two-factor authentication?" }),
+    ).toBeInstanceOf(Element);
+  });
+
+  it("shows the ways to set it up at once where that is the only task", () => {
+    state = { ...state, enrolled: false, factors: [] };
+    mount(<TwoFactorRow isOnlyTask />);
+    expect(screen.getByRole("button", { name: "Use an authenticator app" })).toBeInstanceOf(Element);
+  });
+
   it("says what it protects against before asking somebody to start", () => {
     state = { ...state, enrolled: false };
     const html = render();
-    expect(html).toContain("a stolen password isn&#x27;t enough");
+    expect(html).toContain("a stolen password isn't enough");
     expect(html).toContain("Use an authenticator app");
   });
 
@@ -58,8 +98,9 @@ describe("the two-factor row", () => {
       recovery_codes_remaining: 0,
       aal: "aal2",
     };
-    // Nought left is a lockout waiting for a lost phone.
+    // Nought left is a lockout waiting for a lost phone, so the row itself says it.
     expect(render()).toContain("No recovery codes left");
+    expect(row().textContent).toContain("No recovery codes left");
   });
 
   it("offers a way to re-issue codes without turning the factor off", () => {
@@ -76,26 +117,18 @@ describe("the two-factor row", () => {
 });
 
 /**
- * #473 — the passkey half.
- *
- * The card renders in the `node` environment, so `window` is absent and the
- * passkey path is off by default — which is itself the first assertion: a browser
- * that cannot do WebAuthn must not be offered a button that opens nothing, and
- * Safari on an old iPad in a work van is a real device.
+ * #473 — the passkey half. The test browser has no passkeys until a test gives it some, which is
+ * itself the first assertion: a browser that can't do it must not be offered one, and Safari
+ * on an old iPad in a work van is a real device.
  */
 describe("passkeys (#473)", () => {
   function withWebAuthn<T>(body: () => T): T {
-    const had = "window" in globalThis;
-    // Only what the card actually feature-tests. A fuller fake would be a fake
-    // of a thing this test does not exercise.
-    (globalThis as { window?: unknown }).window = {
-      PublicKeyCredential: function PublicKeyCredential() {},
-      location: { hostname: "app.loonext.com", origin: "https://app.loonext.com" },
-    };
+    // Only what the card tests for.
+    vi.stubGlobal("PublicKeyCredential", vi.fn());
     try {
       return body();
     } finally {
-      if (!had) delete (globalThis as { window?: unknown }).window;
+      vi.unstubAllGlobals();
     }
   }
 
@@ -108,10 +141,12 @@ describe("passkeys (#473)", () => {
 
   it("leads with the passkey where the browser can, and still offers the app", () => {
     state = { factors: [], enrolled: false, recovery_codes_remaining: 0, aal: "aal1" };
-    const html = withWebAuthn(render);
-    expect(html).toContain("Use a passkey");
-    expect(html).toContain("Use an authenticator app");
-    expect(html).toContain("face, fingerprint or screen lock");
+    withWebAuthn(render);
+    const rows = within(screen.getByRole("dialog")).getAllByRole("button", { name: /^Use/ });
+    expect(rows.map((option) => option.textContent)).toEqual([
+      "Use a passkeyA passkey uses your face, fingerprint or screen lock.",
+      "Use an authenticator app",
+    ]);
   });
 
   it("names a passkey as what is on, rather than saying authenticator app", () => {

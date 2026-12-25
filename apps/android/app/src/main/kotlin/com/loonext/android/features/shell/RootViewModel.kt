@@ -48,6 +48,8 @@ sealed interface RootState {
         /** The invite being accepted, or the closed workspace being reopened. */
         val opening: String? = null,
         val failure: String? = null,
+        /** [failure] is about an invite that has expired or was already used. */
+        val isInviteRefused: Boolean = false,
     ) : NeedsSetup
 
     /** Owner or admin of a workspace that hasn't paid yet. */
@@ -256,14 +258,19 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
     private fun openFromSetup(id: String, open: suspend (RootState.NeedsWorkspace) -> String) {
         val step = _state.value as? RootState.NeedsWorkspace ?: return
         if (step.opening != null) return
-        _state.value = step.copy(opening = id, failure = null)
+        _state.value = step.copy(opening = id, failure = null, isInviteRefused = false)
         viewModelScope.launch {
             try {
                 graph.prefs.setActiveCompany(open(step))
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                _state.value = step.copy(opening = null, failure = cause.userMessage(uiLocale()))
+                _state.value = step.copy(
+                    opening = null,
+                    failure = cause.userMessage(uiLocale()),
+                    isInviteRefused = step.invites.any { it.id == id } &&
+                        (cause as? ApiException)?.code in setOf(ApiErrorCode.CONFLICT, ApiErrorCode.NOT_FOUND),
+                )
                 return@launch
             }
             bootstrap()

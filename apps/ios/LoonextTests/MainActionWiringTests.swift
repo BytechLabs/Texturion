@@ -91,6 +91,21 @@ final class MainActionWiringTests: XCTestCase {
         }
     }
 
+    /// While rows are picked, their bar has the only main action.
+    func testPickingRowsPutsTheMainActionAndTheHeadersButtonsAside() throws {
+        let lists: [(path: String, mainAction: String, asides: Int)] = [
+            ("Features/Inbox/InboxTab.swift", "!$0.searching && !isSelecting($0)", 2),
+            ("Features/Tasks/TasksTab.swift", "isVisible: selection == nil", 1),
+            // Its header has no buttons. The one put aside adds a contact from the phone's own.
+            ("Features/Contacts/ContactsTab.swift", "isVisible: !isSelecting", 1),
+        ]
+        for list in lists {
+            let text = try source(list.path)
+            XCTAssertTrue(text.contains(list.mainAction), "\(list.path) keeps its main action while picking")
+            XCTAssertEqual(count(of: ".stepsAside(isPicking:", in: text), list.asides, list.path)
+        }
+    }
+
     func testTheSharedButtonIsAnInkCircleOverTheTouchMinimum() throws {
         let text = try source("Theme/MainAction.swift")
         XCTAssertTrue(text.contains("BrandColor.ink, in: Circle()"))

@@ -24,8 +24,8 @@ class SelectFieldGuardTest {
             GuardException("features/compose/AttachmentPicker.kt", menu, 1, "Opens the camera, photo library, or file picker."),
             GuardException("features/contacts/ContactsTab.kt", menu, 1, "The import menu: CSV or vCard, each starts a flow."),
             GuardException("features/tasks/TasksTab.kt", menu, 1, "The page's overflow: actions."),
-            GuardException("features/tasks/TaskBulkBar.kt", menu, 1, "The bulk bar's overflow: actions on the selected tasks."),
             GuardException("features/tasks/TaskFilterBar.kt", menu, 1, "The Filter button's list: any number of its boxes can be ticked."),
+            GuardException("features/settings/WorkspaceExportCard.kt", menu, 1, "The parts of an export too big for one file, each a download."),
             GuardException("features/thread/AttachmentsGalleryScreen.kt", menu, 1, "A file's report action."),
         ),
     )

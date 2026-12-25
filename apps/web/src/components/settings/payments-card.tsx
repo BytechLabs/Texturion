@@ -68,7 +68,7 @@ export function PaymentsCard() {
 
   if (account.isLoading) {
     return (
-      <SettingsCard id="payments-setup" title={t("payments.settingsTitle")}>
+      <SettingsCard id="payments-setup">
         {/* A skeleton, not a spinner: the shape of what is coming is itself
             information, and it stops the card jumping when it lands. */}
         <div className="space-y-2">
@@ -125,8 +125,7 @@ export function PaymentsCard() {
 
   return (
     <SettingsCard id="payments-setup"
-      title={t("payments.settingsTitle")}
-      description={readinessWords(state.title_key, state.title, t)}
+      title={readinessWords(state.title_key, state.title, t)}
     >
       <p className="text-sm text-muted-foreground">
         {readinessWords(state.detail_key, state.detail, t)}

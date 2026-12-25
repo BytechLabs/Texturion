@@ -41,22 +41,9 @@ export const settingsMoreEn = {
    */
   onCallTitle: "On call",
 
-
-  beforeSwitch: "Before your number switches",
-  cutoverKeepOld: "Keep your old service active.",
-  cutoverKeepOldDetail: "Cancelling before the transfer finishes can release the number back to the carrier, and that is the one way to genuinely lose it.",
-  cutoverExport: "Export your message history.",
-  cutoverExportDetail: "The number moves, your old conversations do not.",
-  cutoverTellCrew: "Tell the crew the switch date.",
-  cutoverTellCrewDetail: "From that morning, calls and texts arrive in this inbox instead of the old one.",
-  cutoverTextsTrail: "Expect texting to trail calls.",
-  cutoverTextsTrailDetail: "Voice and texting can finish on different clocks, so texts may take an extra day. We will tell you when both are live.",
-
-  /*
-   * #319 — what to do before a number transfer completes. Both phones have said these since #228 reached them; the web imported the shared checklist and rendered whatever English came back. The ORDER is the copy: cancelling early is the one mistake that can genuinely lose the number, so it stays first in every language.
-   */
-
-
+  /* Said once a transfer has its date. Losing the number is the worse of the two, so it goes first. */
+  cutoverKeepOld: "Keep your old service until your number moves. Cancelling it early can lose you the number.",
+  cutoverTextsTrail: "Texts may take an extra day.",
   /*
    * #321 — the changelog, in the words the phones already say. Both hold these under settingsMore.whatsNew*; the web rendered the shared module's English. The marketing copy of this list resolves against English on purpose: that site is its own deliverable.
    */
@@ -98,9 +85,6 @@ export const settingsMoreEn = {
   numberStatusSetupFailed: "Couldn't set up",
   numberStatusOnHold: "On hold",
   numberAreaCode: "Area code {code}",
-  numberCopyAria: "Copy number",
-  numberCopied: "Number copied.",
-  numberCopyFailed: "Couldn't copy the number.",
   numberSetupSlow:
     "We're still setting up your number. This is taking a little longer " +
     "than usual.",
@@ -131,25 +115,13 @@ export const settingsMoreEn = {
   numberHealthSince: "Since {date}",
 
   /* Why a suspended number is suspended (#523) */
-  numberHoldOverAllowanceUnknown:
-    "On hold. Your plan covers fewer numbers than you have. Texts and calls " +
-    "still come through and nothing has been given up; you just can't send or " +
-    "answer from it.",
-  numberHoldOverAllowanceOne:
-    "On hold. Your plan covers {count} number and you have more. Texts and " +
-    "calls still come through and nothing has been given up; you just can't " +
-    "send or answer from it.",
-  numberHoldOverAllowanceMany:
-    "On hold. Your plan covers {count} numbers and you have more. Texts and " +
-    "calls still come through and nothing has been given up; you just can't " +
-    "send or answer from it.",
-  numberHoldBringBackLink: "See how to bring it back",
-  numberHoldPaused: "Texting is paused.",
-  numberHoldUpdatePaymentLink: "Update your payment method",
-  numberHoldTurnBackOn: "to turn it back on.",
-  numberHoldPausedHere: "Texting is paused on this number.",
-  numberHoldCheckBillingLink: "Check billing",
-  numberHoldToSeeWhy: "to see why.",
+  numberHoldAllowance: "Your plan covers fewer numbers than you have.",
+  numberHoldPastDue: "The last payment didn't go through.",
+  numberHoldCanceled: "The subscription is canceled.",
+  numberHoldStillGets:
+    "This number still gets texts and calls, but you can't send or answer from it.",
+  numberHoldAskOwner: "Ask an owner or admin to bring it back.",
+  numberHoldSeeHow: "See how to bring it back",
 
   /* Said by both per-number dialogs (#307) */
   loading: "Loading…",
@@ -167,7 +139,7 @@ export const settingsMoreEn = {
   numberHoursDescription:
     "The after-hours reply on this number follows this clock. Leave it alone " +
     "and it follows your workspace.",
-  timezoneLabel: "Timezone",
+  timezoneLabel: "Time zone",
   numberOpenHoursLabel: "Open hours",
   hoursNotSet: "No hours are set, so you count as open at any time.",
   numberHoursSaved: "Saved. This number keeps these hours from now on.",
@@ -343,7 +315,6 @@ export const settingsMoreEn = {
   portStepDone: ", done",
   portStepInProgress: ", in progress",
   portStepUpcoming: ", upcoming",
-  portCancelAction: "Cancel this transfer",
   portCancelTitle: "Cancel the transfer of {number}?",
   portCancelDescription:
     "Your number stays with your current carrier and nothing changes. You can " +
@@ -355,12 +326,8 @@ export const settingsMoreEn = {
   portCancelFailed: "Couldn't cancel the transfer. Try again.",
   portSubmitted: "Transfer sent to your carrier. We'll keep you posted.",
   portSubmitFailed: "Couldn't send the transfer. Try again in a moment.",
-  portTransferring: "Transferring to Loonext",
   portSending: "Sending…",
   portSubmitAction: "Submit transfer",
-  portUploadThenSubmit:
-    "Upload your signed authorization and a recent bill above, then submit " +
-    "the transfer.",
   portOwnerSubmits:
     "An owner or admin uploads the documents and submits the transfer.",
   portAskOwnerToFix:
@@ -378,7 +345,8 @@ export const settingsMoreEn = {
     "Choose your signed authorization and/or a recent bill to upload.",
   portDocUploaded: "Documents uploaded.",
   portDocUploadFailed: "Couldn't upload your documents. Try again in a moment.",
-  portDocLoaLabel: "Signed authorization (LOA)",
+  portDocLoaLabel: "Signed authorization",
+  portDocsNote: "PDF, PNG, or JPEG, up to 10 MB.",
   portDocCaTemplate: "Download the Canadian authorization template",
   portDocInvoiceLabel: "Recent bill",
   portDocUploading: "Uploading…",
@@ -394,12 +362,12 @@ export const settingsMoreEn = {
   portFixProvince: "Province",
   portFixZip: "ZIP code",
   portFixPostalCode: "Postal code",
-  portFixRequired: "Every field except the account number needs a value.",
+  portFixRequired: "{field} needs a value.",
   portFixResubmitted: "Resubmitted. We'll email you as it moves along.",
   portFixResubmitFailed:
     "Couldn't resubmit the transfer. Try again in a moment.",
   portFixAccountOnFile: "On file, leave blank to keep it",
-  portFixDocuments: "Documents",
+  portOtherDetails: "Other details",
   portFixResubmitting: "Resubmitting…",
   portFixResubmitAction: "Fix and resubmit",
   portFixUploadFirst:
@@ -421,6 +389,14 @@ export const settingsMoreEn = {
   portStepDateConfirmedLabel: "Switch-over date confirmed",
   portStepNumberSwitchedLabel: "Number switched",
   portStepTextingLiveLabel: "Texting live",
+  portRowAssignmentBlocked: "Your old texting provider still holds it",
+  portRowReady: "Ready to submit",
+  portRowDocuments: "Add your authorization and a recent bill",
+  portRowProblems: "{count} things to fix",
+  portRowDate: "{date}",
+  portRowWaiting: "Waiting for your current carrier",
+  portRowTexting: "Turning on texting",
+  portMoving: "Moving",
 
   /* The portability check, before any money changes hands. */
   portabilityOk:
@@ -437,21 +413,16 @@ export const settingsMoreEn = {
   /* One banner per state the transfer can be in. */
   portStateSubmitted:
     "Transfer in progress. We've sent the request to your current carrier. They usually respond within a couple of business days. Your number still works on your old carrier for now.",
-  portStateFocConfirmed:
-    "Locked in. Your number switches to Loonext on {date}. Nothing works differently until then. We'll email you when it switches.",
+  portStateFocConfirmed: "Your number moves to Loonext on {date}. We'll email you when it does.",
   portStateNumberSwitched:
     "Your number moved to Loonext. We're turning on texting now, usually about 10 minutes, occasionally a business day or two. We'll email you the moment it's ready.",
   /** The carrier flagged something and did not say what. */
-  portStateVoiceExceptionReasonUnknown:
-    "they didn't say exactly what, so check your details below",
-  portStateVoiceException:
-    "Your carrier flagged something on the transfer: {reason}. Fix it and resubmit. It usually takes a couple of minutes, and there's no fee to try again.",
   portStateMessagingException:
     "Your number moved over, but texting is taking a bit longer. Your old provider hasn't released the texting routing yet. We're escalating with the carrier on your behalf; this usually clears within a business day or two and there's nothing you need to do.",
   portStateAssignmentBlocked:
     "One more step: ask your previous texting provider to remove {number} from their carrier campaign, then we'll finish connecting it. We'll retry automatically once they do.",
   portStateDocumentsPending:
-    "Almost there. Upload your signed authorization (LOA) and a recent bill, then submit the transfer to your carrier.",
+    "Almost there. Upload your signed authorization and a recent bill, then submit the transfer to your carrier.",
   portStateBridgeAvailable:
     "Your temporary number {bridge} is ready so you can text today. Once your real number finishes transferring, you can release the temporary one.",
 
@@ -511,15 +482,8 @@ export const settingsMoreEn = {
   referralMonthsEarnedMany: "{count} free months earned so far.",
 
   /* A carrier said no (#352) */
-  rejectionUnknownPort:
-    "The carrier turned down this transfer and did not say why in a way we " +
-    "can translate.",
-  rejectionUnknownRegistration:
-    "The carrier turned down this registration and did not say why in a way " +
-    "we can translate.",
-  rejectionUnknownFix:
-    "Check the details below against your official registration paperwork, " +
-    "and reply to us if nothing looks wrong.",
+  rejectionUnknownWhat: "The carrier turned this down without a clear reason.",
+  rejectionUnknownFix: "Check your details against your paperwork, and write to us if nothing looks wrong.",
   rejectionCarrierSaid: "The carrier said: {reason}",
   rejectionTakeMeToIt: "Take me to it",
   rejectionGetHelp: "Get help from us",
@@ -667,9 +631,8 @@ export const settingsMoreEn = {
   settingsSearchNone: "No settings match “{query}”.",
   settingsSearchClear: "Clear search",
   settingsSearchResultsAria: "Matching settings",
-  settingsSearchPath: "{group} › {section}",
   navWorkspace: "Workspace",
-  navWorkspaceDesc: "Company name, timezone, contact fields",
+  navWorkspaceDesc: "Company name, time zone, contact fields",
   navTeam: "Team",
   navTeamDesc: "Members, roles, and invites",
   navNumbers: "Numbers",
@@ -919,8 +882,8 @@ export const settingsMoreEn = {
   storageBarPart: "{size} {kind}",
 
   /* The timezone picker (D15) */
-  timezoneSearchPlaceholder: "Search timezones…",
-  timezoneNoMatch: "No timezone matches that.",
+  timezoneSearchPlaceholder: "Search time zones…",
+  timezoneNoMatch: "No time zone matches that.",
 
   /* The seven-row week (#307) */
   hoursOpenAria: "{day} open time",
@@ -936,11 +899,9 @@ export const settingsMoreEn = {
   tagUsesOne: "{count} conversation",
   tagUsesMany: "{count} conversations",
   tagLastUsed: ", last {when}",
-  tagDescribeAria: "Describe {name}",
-  tagEditDescriptionAria: "Edit the description for {name}",
   tagMerge: "Merge",
   tagMerging: "Merging…",
-  tagDescriptionPlaceholder: "What does this one mean?",
+  tagDescriptionLabel: "What does this one mean?",
   tagMergeTitle: "Merge “{name}” into another tag",
   tagMergeBody:
     "Every conversation tagged “{name}” keeps its place under the tag you " +
@@ -951,24 +912,16 @@ export const settingsMoreEn = {
   tagMergeOutcomeMany:
     "{count} conversations move to “{into}”. “{name}” stops existing.",
   tagMergeFailed: "Could not merge those. Try again in a moment.",
-  tagLockTitle: "Who can create tags",
-  tagLockDescription:
-    "Anyone on the crew can add a tag by default. Lock it once your list is " +
-    "the list.",
   tagLockLabel: "Only owners and admins can create tags",
   tagLockHint:
-    "Everyone can still use every tag you already have. This only stops new " +
-    "ones being invented mid-job.",
-  tagLockedNote:
-    "A tech who needs a category you do not have will leave the conversation " +
-    "untagged rather than ask. Check the list below now and then.",
+    "Everyone can still use the tags you have.",
 
   /* One hosted-SMS order, and the section that lists them */
   hostedStatePending:
     "Waiting on carrier review, typically a few business days. Calls keep " +
     "working with your current carrier the whole time.",
   hostedStateActionRequired:
-    "The carrier needs your signed authorization (LOA) and a recent bill " +
+    "The carrier needs your signed authorization and a recent bill " +
     "before it can continue.",
   hostedStateInProgress:
     "Your documents are with the carrier for review. Nothing to do; texting " +
@@ -1082,8 +1035,7 @@ export const settingsMoreEn = {
   greetingDefaultNameAfterHours: "After-hours greeting",
   greetingDeleteAria: "Delete {name}",
   greetingMicDenied:
-    "Your browser blocked the microphone. Allow it in the address bar and try " +
-    "again, or record by phone.",
+    "Your browser blocked the microphone. Allow it in the address bar and try again.",
   greetingTooLong: "Keep the recording under two minutes.",
   greetingSaved: "Callers now hear your recording.",
   greetingSavedAfterHours: "Callers now hear your recording after hours.",
@@ -1134,15 +1086,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   onCallTitle: "De garde",
 
 
-  beforeSwitch: "Avant la bascule de votre numéro",
-  cutoverKeepOld: "Gardez votre ancien service actif.",
-  cutoverKeepOldDetail: "Annuler avant la fin du transfert peut rendre le numéro au fournisseur, et c'est la seule façon de le perdre pour de bon.",
-  cutoverExport: "Exportez votre historique de messages.",
-  cutoverExportDetail: "Le numéro change de main, pas vos anciennes conversations.",
-  cutoverTellCrew: "Dites la date de bascule à l'équipe.",
-  cutoverTellCrewDetail: "À partir de ce matin-là, les appels et les textos arrivent dans cette boîte de réception plutôt que dans l'ancienne.",
-  cutoverTextsTrail: "Les textos peuvent suivre les appels avec du retard.",
-  cutoverTextsTrailDetail: "La voix et les textos peuvent se terminer à des moments différents : les textos peuvent prendre une journée de plus. Nous vous dirons quand les deux seront actifs.",
+  cutoverKeepOld: "Gardez votre ancien service jusqu'au transfert. L'annuler avant peut vous faire perdre le numéro.",
+  cutoverTextsTrail: "Les textos peuvent prendre une journée de plus.",
 
 
 
@@ -1187,9 +1132,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   numberStatusSetupFailed: "Configuration impossible",
   numberStatusOnHold: "En attente",
   numberAreaCode: "Indicatif régional {code}",
-  numberCopyAria: "Copier le numéro",
-  numberCopied: "Numéro copié.",
-  numberCopyFailed: "Impossible de copier le numéro.",
   numberSetupSlow:
     "Nous configurons encore votre numéro. Cela prend un peu plus de temps " +
     "que d'habitude.",
@@ -1221,27 +1163,15 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "sous la normale pour ce numéro.",
   numberHealthSince: "Depuis le {date}",
 
-  numberHoldOverAllowanceUnknown:
-    "En attente. Votre forfait couvre moins de numéros que vous en avez. Les " +
-    "textos et les appels entrent toujours et rien n'a été perdu ; vous ne " +
-    "pouvez simplement pas envoyer ni répondre à partir de ce numéro.",
-  numberHoldOverAllowanceOne:
-    "En attente. Votre forfait couvre {count} numéro et vous en avez " +
-    "davantage. Les textos et les appels entrent toujours et rien n'a été " +
-    "perdu ; vous ne pouvez simplement pas envoyer ni répondre à partir de ce " +
-    "numéro.",
-  numberHoldOverAllowanceMany:
-    "En attente. Votre forfait couvre {count} numéros et vous en avez " +
-    "davantage. Les textos et les appels entrent toujours et rien n'a été " +
-    "perdu ; vous ne pouvez simplement pas envoyer ni répondre à partir de ce " +
-    "numéro.",
-  numberHoldBringBackLink: "Voyez comment le rétablir",
-  numberHoldPaused: "L'envoi de textos est en pause.",
-  numberHoldUpdatePaymentLink: "Mettez à jour votre mode de paiement",
-  numberHoldTurnBackOn: "pour le réactiver.",
-  numberHoldPausedHere: "L'envoi de textos est en pause sur ce numéro.",
-  numberHoldCheckBillingLink: "Consultez la facturation",
-  numberHoldToSeeWhy: "pour savoir pourquoi.",
+  numberHoldAllowance: "Votre forfait couvre moins de numéros que vous en avez.",
+  numberHoldPastDue: "Le dernier paiement n'a pas été accepté.",
+  numberHoldCanceled: "L'abonnement est annulé.",
+  numberHoldStillGets:
+    "Ce numéro reçoit encore les textos et les appels, mais vous ne pouvez " +
+    "pas envoyer ni répondre.",
+  numberHoldAskOwner:
+    "Demandez à un propriétaire ou à un administrateur de le récupérer.",
+  numberHoldSeeHow: "Voir comment le récupérer",
 
   loading: "Chargement…",
   sameAsWorkspace: "Comme votre espace de travail",
@@ -1442,7 +1372,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   portStepDone: ", terminé",
   portStepInProgress: ", en cours",
   portStepUpcoming: ", à venir",
-  portCancelAction: "Annuler ce transfert",
   portCancelTitle: "Annuler le transfert du {number} ?",
   portCancelDescription:
     "Votre numéro reste chez votre fournisseur actuel et rien ne change. Vous " +
@@ -1456,12 +1385,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Transfert envoyé à votre fournisseur. Nous vous tiendrons au courant.",
   portSubmitFailed:
     "Impossible d'envoyer le transfert. Réessayez dans un moment.",
-  portTransferring: "Transfert vers Loonext en cours",
   portSending: "Envoi…",
   portSubmitAction: "Envoyer le transfert",
-  portUploadThenSubmit:
-    "Téléversez votre autorisation signée et une facture récente ci-dessus, " +
-    "puis envoyez le transfert.",
   portOwnerSubmits:
     "Un propriétaire ou un administrateur téléverse les documents et envoie " +
     "le transfert.",
@@ -1482,7 +1407,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   portDocUploaded: "Documents téléversés.",
   portDocUploadFailed:
     "Impossible de téléverser vos documents. Réessayez dans un moment.",
-  portDocLoaLabel: "Autorisation signée (LOA)",
+  portDocLoaLabel: "Autorisation signée",
+  portDocsNote: "PDF, PNG ou JPEG, 10 Mo au maximum.",
   portDocCaTemplate: "Télécharger le modèle d'autorisation canadien",
   portDocInvoiceLabel: "Facture récente",
   portDocUploading: "Téléversement…",
@@ -1497,14 +1423,13 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   portFixProvince: "Province",
   portFixZip: "Code ZIP",
   portFixPostalCode: "Code postal",
-  portFixRequired:
-    "Tous les champs sauf le numéro de compte doivent être remplis.",
+  portFixRequired: "Il manque une valeur : {field}.",
   portFixResubmitted:
     "Demande renvoyée. Nous vous écrirons au fur et à mesure.",
   portFixResubmitFailed:
     "Impossible de renvoyer le transfert. Réessayez dans un moment.",
   portFixAccountOnFile: "Au dossier, laissez vide pour le conserver",
-  portFixDocuments: "Documents",
+  portOtherDetails: "Autres renseignements",
   portFixResubmitting: "Renvoi…",
   portFixResubmitAction: "Corriger et renvoyer",
   portFixUploadFirst:
@@ -1517,6 +1442,14 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   portStepDateConfirmedLabel: "Date de basculement confirmée",
   portStepNumberSwitchedLabel: "Numéro basculé",
   portStepTextingLiveLabel: "Textos en service",
+  portRowAssignmentBlocked: "Votre ancien fournisseur de textos le retient encore",
+  portRowReady: "Prêt à envoyer",
+  portRowDocuments: "Ajoutez votre autorisation et une facture récente",
+  portRowProblems: "{count} choses à corriger",
+  portRowDate: "Le {date}",
+  portRowWaiting: "Réponse attendue de votre fournisseur actuel",
+  portRowTexting: "Activation des textos",
+  portMoving: "En transfert",
 
   portabilityOk:
     "Bonne nouvelle : le {number} peut être transféré vers Loonext. Il continuera de fonctionner chez votre fournisseur actuel jusqu'à la date de basculement.",
@@ -1530,20 +1463,15 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
 
   portStateSubmitted:
     "Transfert en cours. Nous avons envoyé la demande à votre fournisseur actuel. Il répond habituellement en deux jours ouvrables. Votre numéro fonctionne encore chez votre ancien fournisseur pour l'instant.",
-  portStateFocConfirmed:
-    "C'est confirmé. Votre numéro passe à Loonext le {date}. Rien ne change d'ici là. Nous vous écrirons au moment du basculement.",
+  portStateFocConfirmed: "Votre numéro passe à Loonext le {date}. Nous vous écrirons à ce moment-là.",
   portStateNumberSwitched:
     "Votre numéro est passé à Loonext. Nous activons les textos, généralement en une dizaine de minutes, parfois en un ou deux jours ouvrables. Nous vous écrirons dès que ce sera prêt.",
-  portStateVoiceExceptionReasonUnknown:
-    "il n'a pas précisé quoi, alors vérifiez vos renseignements ci-dessous",
-  portStateVoiceException:
-    "Votre fournisseur a signalé un problème sur le transfert : {reason}. Corrigez-le et renvoyez la demande. Cela prend habituellement quelques minutes, et il n'y a aucuns frais pour réessayer.",
   portStateMessagingException:
     "Votre numéro a été transféré, mais les textos prennent un peu plus de temps. Votre ancien fournisseur n'a pas encore libéré l'acheminement des textos. Nous faisons le suivi auprès du fournisseur pour vous ; cela se règle habituellement en un ou deux jours ouvrables et vous n'avez rien à faire.",
   portStateAssignmentBlocked:
     "Une dernière étape : demandez à votre ancien fournisseur de textos de retirer le {number} de sa campagne, puis nous terminerons le raccordement. Nous réessaierons automatiquement dès que ce sera fait.",
   portStateDocumentsPending:
-    "Presque terminé. Téléversez votre autorisation signée (LOA) et une facture récente, puis envoyez le transfert à votre fournisseur.",
+    "Presque terminé. Téléversez votre autorisation signée et une facture récente, puis envoyez le transfert à votre fournisseur.",
   portStateBridgeAvailable:
     "Votre numéro temporaire {bridge} est prêt : vous pouvez écrire à vos clients dès aujourd'hui. Une fois le transfert de votre vrai numéro terminé, vous pourrez libérer le numéro temporaire.",
 
@@ -1603,15 +1531,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   referralMonthsEarnedOne: "{count} mois gratuit obtenu jusqu'à maintenant.",
   referralMonthsEarnedMany: "{count} mois gratuits obtenus jusqu'à maintenant.",
 
-  rejectionUnknownPort:
-    "Le fournisseur a refusé ce transfert sans dire pourquoi d'une façon que " +
-    "nous pouvons traduire.",
-  rejectionUnknownRegistration:
-    "Le fournisseur a refusé cette inscription sans dire pourquoi d'une façon " +
-    "que nous pouvons traduire.",
-  rejectionUnknownFix:
-    "Vérifiez les renseignements ci-dessous avec vos documents d'entreprise " +
-    "officiels, et écrivez-nous si rien ne semble erroné.",
+  rejectionUnknownWhat: "Le fournisseur a refusé la demande sans raison claire.",
+  rejectionUnknownFix: "Comparez vos renseignements à vos documents, et écrivez-nous si tout semble correct.",
   rejectionCarrierSaid: "Le fournisseur a dit : {reason}",
   rejectionTakeMeToIt: "Amenez-moi au champ",
   rejectionGetHelp: "Obtenir de l'aide",
@@ -1759,7 +1680,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   settingsSearchNone: "Aucun paramètre ne correspond à « {query} ».",
   settingsSearchClear: "Effacer la recherche",
   settingsSearchResultsAria: "Paramètres correspondants",
-  settingsSearchPath: "{group} › {section}",
   navWorkspace: "Espace de travail",
   navWorkspaceDesc: "Nom, fuseau horaire, champs de contact",
   navTeam: "Équipe",
@@ -2051,11 +1971,9 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tagUsesOne: "{count} conversation",
   tagUsesMany: "{count} conversations",
   tagLastUsed: ", dernière fois {when}",
-  tagDescribeAria: "Décrire {name}",
-  tagEditDescriptionAria: "Modifier la description de {name}",
   tagMerge: "Fusionner",
   tagMerging: "Fusion…",
-  tagDescriptionPlaceholder: "Qu'est-ce que celle-ci veut dire ?",
+  tagDescriptionLabel: "Qu'est-ce que celle-ci veut dire ?",
   tagMergeTitle: "Fusionner « {name} » avec une autre étiquette",
   tagMergeBody:
     "Chaque conversation étiquetée « {name} » garde sa place sous " +
@@ -2067,27 +1985,18 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tagMergeOutcomeMany:
     "{count} conversations passent à « {into} ». « {name} » cesse d'exister.",
   tagMergeFailed: "Impossible de les fusionner. Réessayez dans un moment.",
-  tagLockTitle: "Qui peut créer des étiquettes",
-  tagLockDescription:
-    "Par défaut, toute personne de l'équipe peut ajouter une étiquette. " +
-    "Verrouillez une fois que votre liste est la bonne.",
   tagLockLabel:
     "Seuls les propriétaires et les administrateurs peuvent créer des " +
     "étiquettes",
   tagLockHint:
-    "Tout le monde peut encore utiliser chaque étiquette que vous avez déjà. " +
-    "Cela empêche seulement d'en inventer de nouvelles en pleine tâche.",
-  tagLockedNote:
-    "Un technicien qui a besoin d'une catégorie que vous n'avez pas laissera " +
-    "la conversation sans étiquette plutôt que de demander. Vérifiez la liste " +
-    "ci-dessous de temps en temps.",
+    "Tout le monde peut encore utiliser les étiquettes existantes.",
 
   hostedStatePending:
     "En attente de l'examen du fournisseur, habituellement quelques jours " +
     "ouvrables. Les appels continuent de fonctionner avec votre fournisseur " +
     "actuel pendant tout ce temps.",
   hostedStateActionRequired:
-    "Le fournisseur a besoin de votre autorisation signée (LOA) et d'une " +
+    "Le fournisseur a besoin de votre autorisation signée et d'une " +
     "facture récente avant de pouvoir continuer.",
   hostedStateInProgress:
     "Vos documents sont chez le fournisseur pour examen. Rien à faire ; les " +
@@ -2210,8 +2119,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   greetingDefaultNameAfterHours: "Message d'accueil hors des heures",
   greetingDeleteAria: "Supprimer {name}",
   greetingMicDenied:
-    "Votre navigateur a bloqué le microphone. Autorisez-le dans la barre " +
-    "d'adresse et réessayez, ou enregistrez par téléphone.",
+    "Votre navigateur a bloqué le microphone. Autorisez-le dans la barre d'adresse et réessayez.",
   greetingTooLong: "L'enregistrement doit durer moins de deux minutes.",
   greetingSaved: "Vos appelants entendent maintenant votre enregistrement.",
   greetingSavedAfterHours:

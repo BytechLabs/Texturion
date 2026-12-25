@@ -31,6 +31,8 @@ struct WorkspaceSetup {
     /// The invite being accepted, or the closed workspace being reopened.
     var opening: String?
     var failure: String?
+    /// `failure` is about an invite that has expired or was already used.
+    var isInviteRefused = false
 }
 
 /// #483: the waits before each retry of a bootstrap number list that failed.
@@ -256,6 +258,7 @@ final class RootViewModel {
     private func openFromSetup(_ id: String, open: @escaping @MainActor (WorkspaceSetup) async throws -> String) {
         guard case .needsSetup(var setup) = state, setup.opening == nil else { return }
         setup.failure = nil
+        setup.isInviteRefused = false
         let idle = setup
         setup.opening = id
         state = .needsSetup(setup)
@@ -266,6 +269,9 @@ final class RootViewModel {
             } catch {
                 var failed = idle
                 failed.failure = error.userMessage
+                let code = (error as? ApiError)?.code
+                failed.isInviteRefused = idle.invites.contains { $0.id == id }
+                    && (code == ApiErrorCode.conflict || code == ApiErrorCode.notFound)
                 state = .needsSetup(failed)
                 return
             }

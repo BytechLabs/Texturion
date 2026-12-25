@@ -23,7 +23,7 @@ func isDeleteWord(_ typed: String, _ locale: String) -> Bool {
     return typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == word
 }
 
-/// Deleting your own account. An owner sees what to do first instead of the button.
+/// Deleting your own account. An owner is told what to do first instead.
 @MainActor
 struct DeleteAccountRow: View {
     let scope: SettingsScope
@@ -38,30 +38,31 @@ struct DeleteAccountRow: View {
     var body: some View {
         let owned = ownedWorkspaceNames(scope.me)
         SettingsRowAnchor(anchor: "delete-account") {
-            if owned.isEmpty {
-                SettingRow(label: t("account.yourAccount"), hint: t("account.deleteHint")) {
-                    Button(t("account.deleteAccount")) { asking = true }
-                        .buttonStyle(.secondary(BrandColor.destructive))
-                        .controlSize(.small)
-                }
-            } else {
-                SettingRow(label: t("account.yourAccount"), hint: ownershipNote(owned, appLocale))
-                // Both screens are about the workspace that is open now.
-                if scope.role == MemberRole.owner {
-                    WrappingRows(spacing: 8, lineSpacing: 8) {
-                        Button(t("account.changeOwner")) { onChangeOwner() }
-                            .buttonStyle(.secondary)
-                        Button(t("account.closeWorkspace")) { onCloseWorkspace() }
-                            .buttonStyle(.secondary)
-                    }
-                    .controlSize(.small)
-                    .padding(.top, 8)
-                }
-            }
+            ItemRow(title: t("account.deleteAccount"), onOpen: { asking = true })
         }
         .sheet(isPresented: $asking) {
-            DeleteAccountSheet(scope: scope, onDeleted: onDeleted, onDismiss: { asking = false })
+            if owned.isEmpty {
+                DeleteAccountSheet(scope: scope, onDeleted: onDeleted, onDismiss: { asking = false })
+            } else {
+                ownerFirst(owned)
+            }
         }
+    }
+
+    private func ownerFirst(_ owned: [String]) -> some View {
+        SettingSheet(title: t("account.deleteAccount"), message: ownershipNote(owned, appLocale)) {
+            // Both screens are about the workspace that is open now.
+            if scope.role == MemberRole.owner {
+                ItemRow(title: t("account.changeOwner"), onOpen: { leave(for: onChangeOwner) })
+                RowDivider()
+                ItemRow(title: t("account.closeWorkspace"), onOpen: { leave(for: onCloseWorkspace) })
+            }
+        }
+    }
+
+    private func leave(for screen: @MainActor () -> Void) {
+        asking = false
+        screen()
     }
 
     private func t(_ key: String) -> String {

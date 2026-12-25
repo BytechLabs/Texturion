@@ -9,7 +9,9 @@ import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
+import com.loonext.android.core.model.RejectionDomain
 import com.loonext.android.core.model.Usage
+import com.loonext.android.core.model.readRejection
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.push.APP_ORIGIN
@@ -444,7 +446,7 @@ fun defaultVoicemailGreeting(companyName: String, locale: String? = null): Strin
     )
 
 // ---------------------------------------------------------------------------
-// Number status honesty — mirror of web components/settings/number-card.tsx
+// Number status honesty — mirror of web components/settings/number-row.tsx
 // ---------------------------------------------------------------------------
 
 /** A provision_failed row the auto-retry loop can't fix — needs a new pick. */
@@ -534,8 +536,10 @@ enum class PortStepState(val spokenKey: String) {
 
 data class PortStep(val labelKey: String, val state: PortStepState)
 
-private val DATE_CONFIRMED_STATUSES =
-    setOf(PortStatus.FOC_DATE_CONFIRMED, PortStatus.ACTIVATION_IN_PROGRESS, PortStatus.PORTED)
+/** PORT_DATED_STATUSES in packages/shared/src/porting.ts: a date is set and the number hasn't moved. */
+internal val PORT_DATED_STATUSES = setOf(PortStatus.FOC_DATE_CONFIRMED, PortStatus.ACTIVATION_IN_PROGRESS)
+
+private val DATE_CONFIRMED_STATUSES = PORT_DATED_STATUSES + PortStatus.PORTED
 
 /** The four steps of a transfer. None is under way while the carrier has turned it back. */
 fun portSteps(port: PortRequest): List<PortStep> {
@@ -558,6 +562,33 @@ fun portSteps(port: PortRequest): List<PortStep> {
     }
 }
 
+private fun switchDate(port: PortRequest, locale: String?, zone: ZoneId): String? =
+    parseServerTime(port.foc_date)?.let { TimestampFormat.fullDay(it.atZone(zone).toLocalDate(), locale) }
+
+/** A transfer's one line in the list: what is wrong, the day it moves, or what it waits for. */
+fun portRowLine(port: PortRequest, locale: String? = null, zone: ZoneId = ZoneId.systemDefault()): String {
+    fun say(key: String, vararg vars: Pair<String, String>) =
+        AppStrings.translate(locale, "settingsMore.$key", vars.toMap())
+    if (port.status == PortStatus.EXCEPTION) {
+        val known = readRejection(RejectionDomain.PORT, port.rejection_reason, locale).known
+        return if (known.size > 1) {
+            say("portRowProblems", "count" to known.size.toString())
+        } else {
+            known.firstOrNull()?.what ?: say("rejectionUnknownWhat")
+        }
+    }
+    return when {
+        port.status == PortStatus.DRAFT ->
+            say(if (port.has_loa && port.has_invoice) "portRowReady" else "portRowDocuments")
+        port.assignment_blocked -> say("portRowAssignmentBlocked")
+        port.status == PortStatus.PORTED -> say("portRowTexting")
+        port.status in PORT_DATED_STATUSES ->
+            switchDate(port, locale, zone)?.let { say("portRowDate", "date" to it) }
+                ?: say("portStepDateConfirmedLabel")
+        else -> say("portRowWaiting")
+    }
+}
+
 /** What is happening with a transfer now, or null while the carrier's refusal says it. */
 fun portStateLine(port: PortRequest, locale: String? = null, zone: ZoneId = ZoneId.systemDefault()): String? {
     fun say(key: String, vararg vars: Pair<String, String>) =
@@ -569,11 +600,7 @@ fun portStateLine(port: PortRequest, locale: String? = null, zone: ZoneId = Zone
         port.status == PortStatus.PORTED -> say("portStateNumberSwitched")
         port.status in DATE_CONFIRMED_STATUSES -> say(
             "portStateFocConfirmed",
-            "date" to (
-                parseServerTime(port.foc_date)
-                    ?.let { TimestampFormat.fullDay(it.atZone(zone).toLocalDate(), locale) }
-                    ?: say("portSwitchDateUnknown")
-                ),
+            "date" to (switchDate(port, locale, zone) ?: say("portSwitchDateUnknown")),
         )
         port.status == PortStatus.DRAFT ->
             if (port.has_loa && port.has_invoice) null else say("portStateDocumentsPending")
@@ -2094,18 +2121,39 @@ fun deviceClientLabel(client: String, locale: String? = null): String = AppStrin
     },
 )
 
+/** One line of the devices list: every sign-in on it reads the same. */
+data class FoldedDevice(
+    val sessionIds: List<String>,
+    val name: String,
+    val client: String,
+    val location: String?,
+    val lastActiveAt: String,
+    val current: Boolean,
+)
+
 /**
- * The order a person reads their own device list in: the one they are holding
- * first, then everything else by most recently active.
- *
- * Sorting is done here rather than trusted from the server because "this
- * device" has to be identified and dismissed before any other row means
- * anything, and the server orders by activity alone.
+ * Somebody's own devices as they read them: this one first and alone, then the rest by
+ * latest activity, with sign-ins of the same name and place on one line.
  */
-fun orderMyDevices(sessions: List<DeviceSession>): List<DeviceSession> =
-    sessions.sortedWith(
-        compareByDescending<DeviceSession> { it.current }.thenByDescending { it.last_active_at },
-    )
+fun foldDevices(sessions: List<DeviceSession>, locale: String? = null): List<FoldedDevice> =
+    sessions
+        .sortedWith(compareByDescending<DeviceSession> { it.current }.thenByDescending { it.last_active_at })
+        .groupBy { Triple(it.current, deviceName(it, locale), it.location) }
+        .map { (key, same) ->
+            FoldedDevice(
+                sessionIds = same.map { it.id },
+                name = key.second,
+                client = same.first().client,
+                location = key.third,
+                lastActiveAt = same.first().last_active_at,
+                current = key.first,
+            )
+        }
+
+/** "Chrome on Windows" or "Android app". The user agent itself tells nobody anything and never shows. */
+private fun deviceName(session: DeviceSession, locale: String?): String =
+    session.user_agent?.takeIf { session.client == SessionClient.WEB }?.let { browserOnSystem(it, locale) }
+        ?: deviceClientLabel(session.client, locale)
 
 /** What one teammate is signed in on, in one line. */
 data class TeammateDevices(

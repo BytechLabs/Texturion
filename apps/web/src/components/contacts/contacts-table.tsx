@@ -37,7 +37,9 @@ import { contactDisplayName } from "@/lib/format/phone";
 import { Timestamp } from "@/components/ui/timestamp";
 import { SearchField } from "@/components/ui/search-field";
 import { ResultsStatus } from "@/components/ui/results-status";
+import { PICKED_ROW_CLASS, useReportPicking } from "@/components/ui/selection-bar";
 import { SimpleSelect } from "@/components/ui/simple-select";
+import { cn } from "@/lib/utils";
 import { contactsViewFromSearch, writeField, writeQuery, writeSort, writeTag } from "@/lib/url/contact-list-url";
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -117,10 +119,13 @@ const ContactRow = memo(ContactRowView);
 function ContactRowView({
   contact,
   selected,
+  isPicking,
   onToggle,
 }: {
   contact: ContactListItem;
   selected: boolean;
+  /** A ref, so the first pick doesn't redraw every row. */
+  isPicking: React.RefObject<boolean>;
   onToggle: (id: string, on: boolean) => void;
 }) {
   const t = useT();
@@ -153,7 +158,7 @@ function ContactRowView({
   return (
     <ContactRowMenu contact={contact}>
       <TableRow
-        className="cursor-pointer"
+        className={cn("cursor-pointer", selected && PICKED_ROW_CLASS)}
         onFocus={prefetch}
         onTouchStart={prefetch}
         onPointerEnter={(event) => {
@@ -162,6 +167,22 @@ function ContactRowView({
           hoverTimer.current = setTimeout(prefetch, HOVER_PREFETCH_MS);
         }}
         onPointerLeave={cancelHover}
+        // While picking, a press anywhere picks: neither the link nor the copy button acts.
+        onClickCapture={(event) => {
+          if (
+            !isPicking.current ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            (event.target as HTMLElement).closest("[role=checkbox]")
+          ) {
+            return;
+          }
+          event.preventDefault();
+          event.stopPropagation();
+          onToggle(contact.id, !selected);
+        }}
         // Mouse convenience only. Keyboard and screen reader users get the
         // real link in the name cell, so the row itself stays a plain table row.
         onClick={(event) => {
@@ -251,9 +272,12 @@ function ContactRowView({
  */
 export function ContactsTable({
   emptyAction,
+  onPickingChange,
 }: {
   /** Rendered inside the brand-new empty state (e.g. the import button). */
   emptyAction?: React.ReactNode;
+  /** Whether the bar for the picked rows is showing. */
+  onPickingChange?: (picking: boolean) => void;
 }) {
   const t = useT();
   const { role } = useActiveCompany();
@@ -278,6 +302,12 @@ export function ContactsTable({
     () => rows.filter((row) => selectedIds.has(row.id)),
     [rows, selectedIds],
   );
+  const picking = !contacts.isError && selectedRows.length > 0;
+  useReportPicking(picking, onPickingChange);
+  const isPicking = useRef(picking);
+  useEffect(() => {
+    isPicking.current = picking;
+  }, [picking]);
   const allSelected = rows.length > 0 && selectedRows.length === rows.length;
   const toggleRow = useCallback((id: string, on: boolean) => {
     setSelectedIds((current) => {
@@ -367,6 +397,7 @@ export function ContactsTable({
                 key={contact.id}
                 contact={contact}
                 selected={selectedIds.has(contact.id)}
+                isPicking={isPicking}
                 onToggle={toggleRow}
               />
             ))}
@@ -425,7 +456,7 @@ export function ContactsTable({
         query={query}
         count={contacts.isSuccess && !contacts.isPlaceholderData ? rows.length : null}
       />
-      {!contacts.isError && selectedRows.length > 0 && (
+      {picking && (
         <ContactsBulkBar
           selected={selectedRows}
           canEdit={canEdit}

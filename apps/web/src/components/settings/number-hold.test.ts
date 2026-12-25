@@ -34,21 +34,38 @@ describe(numberHoldState, () => {
       numberHoldState({
         status: "active",
         numberId: "n2",
-        subscriptionActive: true,
+        subscriptionStatus: "active",
         held: view(),
       }),
     ).toBeNull();
   });
 
-  it("uses the server's answer, with the allowance it served", () => {
+  it("uses the server's answer, with the price it served", () => {
     expect(
       numberHoldState({
         status: "suspended",
         numberId: "n2",
-        subscriptionActive: true,
-        held: view({ allowance: 1 }),
+        subscriptionStatus: "active",
+        held: view(),
       }),
-    ).toEqual({ kind: "over_allowance", allowance: 1 });
+    ).toEqual({
+      kind: "over_allowance",
+      buyBack: { cents: 500, currency: "usd" },
+      canUpgrade: true,
+    });
+  });
+
+  it("offers no purchase the server would refuse or can't price", () => {
+    for (const refused of [{ can_reinstate: false }, { extra_number_cents: null }]) {
+      expect(
+        numberHoldState({
+          status: "suspended",
+          numberId: "n2",
+          subscriptionStatus: "active",
+          held: view({ ...refused, can_upgrade: false }),
+        }),
+      ).toEqual({ kind: "over_allowance", canUpgrade: false });
+    }
   });
 
   it("does not carry the workspace's reason onto a row the server did not name", () => {
@@ -59,7 +76,7 @@ describe(numberHoldState, () => {
       numberHoldState({
         status: "suspended",
         numberId: "someone-else",
-        subscriptionActive: true,
+        subscriptionStatus: "active",
         held: view(),
       }),
     ).toEqual({ kind: "unknown" });
@@ -70,10 +87,10 @@ describe(numberHoldState, () => {
       numberHoldState({
         status: "suspended",
         numberId: "n2",
-        subscriptionActive: false,
+        subscriptionStatus: "past_due",
         held: undefined,
       }),
-    ).toEqual({ kind: "subscription_inactive" });
+    ).toEqual({ kind: "subscription_inactive", isCanceled: false });
   });
 
   it("answers 'unknown' for a reader who could not ask — never a guess", () => {
@@ -85,7 +102,7 @@ describe(numberHoldState, () => {
       numberHoldState({
         status: "suspended",
         numberId: "n2",
-        subscriptionActive: true,
+        subscriptionStatus: "active",
         held: undefined,
       }),
     ).toEqual({ kind: "unknown" });
@@ -99,9 +116,9 @@ describe(numberHoldState, () => {
       numberHoldState({
         status: "suspended",
         numberId: "n2",
-        subscriptionActive: false,
+        subscriptionStatus: "canceled",
         held: view({ reason: "subscription_inactive" }),
       }),
-    ).toEqual({ kind: "subscription_inactive" });
+    ).toEqual({ kind: "subscription_inactive", isCanceled: true });
   });
 });

@@ -1,8 +1,7 @@
 /**
  * @vitest-environment happy-dom
  *
- * #713: one Tags control instead of Tag and Untag, and no "More" menu that
- * opens on nothing for a member who may neither merge nor delete.
+ * #713: one Tags control instead of Tag and Untag, and the rest in the menu.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -73,19 +72,17 @@ describe(ContactsBulkBar, () => {
     ).toBe("mixed");
   });
 
-  it("shows no More menu to a member who may neither merge nor delete", () => {
+  it("offers only what this member may do", () => {
+    const more = () => {
+      fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+      return screen.getAllByRole("menuitem").map((item) => item.textContent);
+    };
     renderBar(false);
-    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
-  });
-
-  it("shows More when either item is allowed", () => {
-    state.canDelete = true;
-    renderBar(false);
-    expect(screen.getByRole("button", { name: "More actions" })).toBeInstanceOf(Element);
+    expect(more()).toEqual(["Export"]);
     cleanup();
-    state.canDelete = false;
+    state.canDelete = true;
     renderBar(true);
-    expect(screen.getByRole("button", { name: "More actions" })).toBeInstanceOf(Element);
+    expect(more()).toEqual(["Export", "Merge", "Delete"]);
   });
 
   it("offers to bring back exactly the customers a delete took away", () => {

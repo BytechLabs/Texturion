@@ -9,9 +9,29 @@ final class LeadSourceSettingsCardTests: XCTestCase {
     private let google = #"{"id":"s2","name":"Google","archived_at":null,"number_ids":[]}"#
     private let homeShow = #"{"id":"s3","name":"Home show","archived_at":"2026-11-01T00:00:00Z","number_ids":[]}"#
 
-    func testTheCardInBothThemes() async throws {
-        try await picture("lead sources", height: 480, sources: [truck, google, homeShow])
-        try await picture("lead sources empty", height: 260, sources: [])
+    func testTheRowInBothThemes() async throws {
+        try await picture("lead sources", height: 120, sources: [truck, google, homeShow]) {
+            LeadSourceSettingsCard(sources: $0)
+        }
+        try await picture("lead sources empty", height: 120, sources: []) {
+            LeadSourceSettingsCard(sources: $0)
+        }
+    }
+
+    func testTheChoiceOnANumberInBothThemes() async throws {
+        try await picture("number source", height: 480, sources: [truck, google, homeShow]) {
+            NumberSourceSheet(numberId: "n2", sources: $0, onChosen: {})
+        }
+    }
+
+    func testANumberOnASourceIsAskedAboutEvenWhenItIsTheOnlyOne() async throws {
+        let list = try await loaded([truck, homeShow])
+        XCTAssertEqual(list.source(ofNumber: "n2")?.name, "Truck")
+        XCTAssertNil(list.source(ofNumber: "n1"))
+        XCTAssertTrue(list.asksAboutNumbers(count: 1))
+        let untracked = try await loaded([google])
+        XCTAssertFalse(untracked.asksAboutNumbers(count: 1))
+        XCTAssertTrue(untracked.asksAboutNumbers(count: 2))
     }
 
     func testTheNameFormInBothThemes() async throws {
@@ -65,38 +85,37 @@ final class LeadSourceSettingsCardTests: XCTestCase {
         try JSONDecoder().decode([LeadSource].self, from: Data("[\(rows.joined(separator: ","))]".utf8))
     }
 
-    private func picture(_ name: String, height: CGFloat, sources: [String]) async throws {
-        let numbers = try JSONDecoder().decode(
-            [PhoneNumberSummary].self,
-            from: Data(
-                """
-                [{"id":"n1","label":"Main line","status":"active","country":"US","number_e164":"+14155550100",
-                "requested_area_code":null,"created_at":"2026-01-01T00:00:00Z","source":null,"voice_enabled":true},
-                {"id":"n2","label":"Truck line","status":"active","country":"US","number_e164":"+14155550177",
-                "requested_area_code":null,"created_at":"2026-01-01T00:00:00Z","source":null,"voice_enabled":true}]
-                """.utf8
-            )
+    private func loaded(_ sources: [String]) async throws -> LeadSourceList {
+        let server = AnsweringServer(["GET /v1/lead-sources": page(sources)])
+        let list = LeadSourceList(scope: scope(server))
+        try await list.load()
+        return list
+    }
+
+    private func page(_ sources: [String]) -> String { #"{"data":[\#(sources.joined(separator: ","))]}"# }
+
+    private func scope(_ server: AnsweringServer) -> SettingsScope {
+        let store = signedInStore()
+        let graph = AppGraph(sessionStore: store, transport: server)
+        return SettingsScope(
+            graph: graph,
+            repo: SettingsRepository(api: graph.api, sessionStore: store),
+            companyId: "c1",
+            me: Me(user_id: "u1", display_name: "Jo Painter", memberships: [], email_state: nil, company: nil),
+            role: MemberRole.owner,
+            showMessage: { _ in }
         )
-        let me = Me(user_id: "u1", display_name: "Jo Painter", memberships: [], email_state: nil, company: nil)
-        let list = #"{"data":[\#(sources.joined(separator: ","))]}"#
-        try await keepPictures(
-            name, height: height, answers: ["GET /v1/lead-sources": list], until: "GET /v1/lead-sources"
-        ) { server in
-            let store = signedInStore()
-            let graph = AppGraph(sessionStore: store, transport: server)
-            let scope = SettingsScope(
-                graph: graph,
-                repo: SettingsRepository(api: graph.api, sessionStore: store),
-                companyId: "c1",
-                me: me,
-                role: MemberRole.owner,
-                showMessage: { _ in }
-            )
+    }
+
+    private func picture<Content: View>(
+        _ name: String, height: CGFloat, sources: [String], @ViewBuilder content: (LeadSourceList) -> Content
+    ) async throws {
+        let list = try await loaded(sources)
+        try await keepPictures(name, height: height) { _ in
             VStack {
-                LeadSourceSettingsCard(scope: scope, numbers: numbers)
-                Spacer()
+                content(list)
+                Spacer(minLength: 0)
             }
-            .padding(.vertical, 16)
             .background(BrandColor.canvas)
         }
     }

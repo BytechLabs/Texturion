@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import com.loonext.android.core.model.allows
+import com.loonext.android.core.model.explainTextingFailure
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Row
@@ -56,6 +57,7 @@ private val REVIEW_STATUSES = setOf(
 internal fun TextEnableCard(
     scope: SettingsScope,
     order: TextEnablementOrder,
+    anchor: String? = null,
     onChanged: () -> Unit,
 ) {
     val canManage = SettingsRoleGate.canManageNumbers(scope.role)
@@ -72,16 +74,16 @@ internal fun TextEnableCard(
     SettingsCard(
         title = formatPhone(order.phone_e164),
         description = t("settingsMore.hostedAdding"),
+        anchor = anchor,
         phoneNumber = order.phone_e164,
     ) {
         if (hasFailed || needsDocuments) {
-            StatusPill(t("settingsMore.statusActionNeeded"), PillTone.Warn)
+            ActionNeededPill()
             Spacer(Modifier.height(6.dp))
         }
         ReadOnlyLine(
             when {
-                // The carrier's own sentence, shown as it is.
-                hasFailed -> order.last_error?.takeIf { it.isNotBlank() }
+                hasFailed -> explainTextingFailure(order.last_error, locale)?.let { "${it.what} ${it.fix}" }
                     ?: t("settingsMore.hostedStateFailedFallback")
                 needsDocuments -> t("settingsMore.hostedStateActionRequired")
                 order.status == TextEnablementStatus.PENDING -> t("settingsMore.hostedStatePending")

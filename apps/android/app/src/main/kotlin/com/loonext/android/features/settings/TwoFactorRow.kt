@@ -6,7 +6,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,12 +34,14 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.features.compose.NoteAmber
 import com.loonext.android.ui.common.ConfirmDialog
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.SkeletonBlock
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
@@ -92,9 +99,7 @@ internal fun TwoFactorRow(
     ) { scope.repo.mfa() }
 
     when (val current = state) {
-        is LoadState.Loading -> SettingRow(t("settingsMore.twoFactorTitle")) {
-            SkeletonBlock(width = 180.dp, height = 12.dp, modifier = Modifier.padding(vertical = 8.dp))
-        }
+        is LoadState.Loading -> ItemRow(t("settingsMore.twoFactorTitle"))
 
         is LoadState.Failed -> SettingRow(t("settingsMore.twoFactorTitle")) {
             LoadError(
@@ -119,6 +124,7 @@ private fun TwoFactorBody(
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var choosing by remember { mutableStateOf(false) }
     var confirmingOff by remember { mutableStateOf(false) }
     // Offered only once this domain has authorised the app: see PasskeyEnrolment.kt.
     var passkeysAvailable by remember { mutableStateOf(false) }
@@ -149,6 +155,7 @@ private fun TwoFactorBody(
                     AppStrings.translate(locale, "settingsMore.tfaFactorName"),
                 )
                 val totp = enrolled["totp"] as? JsonObject
+                choosing = false
                 step = EnrolStep.Verify(
                     factorId = enrolled["id"]!!.toString().trim('"'),
                     secret = totp?.get("secret")?.toString()?.trim('"').orEmpty(),
@@ -201,6 +208,7 @@ private fun TwoFactorBody(
                         )
                         scope.graph.sessionStore.save(next.toSession())
                         val issued = scope.repo.issueRecoveryCodes()
+                        choosing = false
                         step = EnrolStep.Codes(issued.codes)
                         haptics.confirm()
                     }
@@ -218,7 +226,9 @@ private fun TwoFactorBody(
         actionError = null
         coroutines.launch {
             try {
-                step = EnrolStep.Codes(scope.repo.issueRecoveryCodes().codes)
+                val issued = scope.repo.issueRecoveryCodes()
+                choosing = false
+                step = EnrolStep.Codes(issued.codes)
             } catch (cause: Exception) {
                 fail(cause)
             } finally {
@@ -227,45 +237,78 @@ private fun TwoFactorBody(
         }
     }
 
-    SettingRow(
-        label = t("settingsMore.twoFactorTitle"),
-        hint = t(if (mfa.enrolled) mfaSummaryKey(factorTypes) else "account.twoFactorHint"),
-    ) {
-        if (mfa.enrolled) {
-            RecoveryCodesLeft(mfa.recovery_codes_remaining)
-        } else if (passkeysAvailable) {
-            ReadOnlyLine(t("account.passkeyHint"), Modifier.padding(top = 2.dp))
-        }
-        ButtonFlow(Modifier.padding(top = 4.dp)) {
-            if (passkeysAvailable && (!mfa.enrolled || FACTOR_PASSKEY in missing)) {
-                SecondaryButton(onClick = ::beginPasskey, enabled = !busy, compact = true) {
-                    Text(t(if (mfa.enrolled) "settingsMore.tfaAddPasskey" else "settingsMore.tfaUsePasskey"))
-                }
+    val title = t("settingsMore.twoFactorTitle")
+    val noCodesLeft = mfa.enrolled && mfa.recovery_codes_remaining == 0
+    ItemRow(
+        title = title,
+        // With none left, a lost phone locks its owner out, so the row says it.
+        detail = if (noCodesLeft) plain(t("settingsMore.noRecoveryCodesLeft")) else null,
+        state = if (noCodesLeft) {
+            {
+                Icon(
+                    Icons.Outlined.WarningAmber,
+                    contentDescription = null,
+                    tint = NoteAmber.ink(),
+                    modifier = Modifier.size(IconSize.Default),
+                )
             }
-            if (!mfa.enrolled || FACTOR_AUTHENTICATOR in missing) {
-                SecondaryButton(onClick = ::beginAuthenticator, enabled = !busy, compact = true) {
-                    Text(t("settingsMore.tfaAddAuthenticator"))
-                }
-            }
+        } else {
+            null
+        },
+        value = t(if (mfa.enrolled) "account.on" else "account.off"),
+        onOpen = {
+            actionError = null
+            choosing = true
+        },
+    )
+    // Somebody may close the sheet before the setup they started there fails.
+    if (!choosing && step is EnrolStep.Idle && !confirmingOff) {
+        InlineError(actionError, Modifier.announcesChanges())
+    }
+
+    if (choosing) {
+        val what = t(if (mfa.enrolled) mfaSummaryKey(factorTypes) else "account.twoFactorHint")
+        SettingSheet(title, plain(what), onDismiss = { choosing = false }) {
             if (mfa.enrolled) {
-                SecondaryButton(onClick = ::newRecoveryCodes, enabled = !busy, compact = true) {
-                    Text(t("settingsMore.newRecoveryCodes"))
+                if (passkeysAvailable && FACTOR_PASSKEY in missing) {
+                    ItemRow(t("settingsMore.tfaAddPasskey"), enabled = !busy, onOpen = ::beginPasskey)
+                    RowDivider()
                 }
-                SecondaryButton(
-                    onClick = {
+                if (FACTOR_AUTHENTICATOR in missing) {
+                    ItemRow(t("settingsMore.tfaAddAuthenticator"), enabled = !busy, onOpen = ::beginAuthenticator)
+                    RowDivider()
+                }
+                ItemRow(
+                    t("settingsMore.newRecoveryCodes"),
+                    detail = plain(codesLeft(mfa.recovery_codes_remaining)),
+                    enabled = !busy,
+                    onOpen = ::newRecoveryCodes,
+                )
+                RowDivider()
+                ItemRow(
+                    t("settingsMore.turnOff"),
+                    enabled = !busy,
+                    onOpen = {
                         actionError = null
+                        choosing = false
                         confirmingOff = true
                     },
-                    enabled = !busy,
-                    color = MaterialTheme.colorScheme.error,
-                    compact = true,
-                ) { Text(t("settingsMore.turnOff")) }
+                )
+            } else {
+                // The passkey leads where this phone can use one.
+                if (passkeysAvailable) {
+                    ItemRow(
+                        t("settingsMore.tfaUsePasskey"),
+                        detail = plain(t("account.passkeyHint")),
+                        enabled = !busy,
+                        onOpen = ::beginPasskey,
+                    )
+                    RowDivider()
+                }
+                ItemRow(t("settingsMore.tfaUseAuthenticator"), enabled = !busy, onOpen = ::beginAuthenticator)
             }
+            InlineError(actionError, Modifier.announcesChanges())
         }
-        InlineError(
-            actionError.takeIf { step is EnrolStep.Idle && !confirmingOff },
-            Modifier.announcesChanges(),
-        )
     }
 
     when (val current = step) {
@@ -403,19 +446,11 @@ private fun TwoFactorBody(
     }
 }
 
-/** With none left, a lost phone locks its owner out, so that is said in amber. */
 @Composable
-private fun RecoveryCodesLeft(count: Int) {
-    Text(
-        when (count) {
-            0 -> t("settingsMore.noRecoveryCodesLeft")
-            1 -> t("settingsMore.oneRecoveryCodeLeft")
-            else -> t("settingsMore.recoveryCodesLeft", "count" to "$count")
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = if (count == 0) NoteAmber.ink() else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 2.dp),
-    )
+private fun codesLeft(count: Int): String = when (count) {
+    0 -> t("settingsMore.noRecoveryCodesLeft")
+    1 -> t("settingsMore.oneRecoveryCodeLeft")
+    else -> t("settingsMore.recoveryCodesLeft", "count" to "$count")
 }
 
 /** These codes are shown once, so this closes only after they are copied. */

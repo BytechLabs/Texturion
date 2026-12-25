@@ -1,12 +1,18 @@
 "use client";
 
+import { isRegistrationNeed, NEEDS_YOU_ANCHOR } from "@/components/registration/needs-you";
 import { AddNumberCard } from "@/components/settings/add-number-card";
 import { LeadSourcesCard } from "@/components/settings/lead-sources-card";
 import { MyAccessCard } from "@/components/settings/my-access-card";
-import { NumberCard } from "@/components/settings/number-card";
+import { needsNumberChoice, NumberRow } from "@/components/settings/number-row";
 import { numberHoldState } from "@/components/settings/number-hold";
-import { numbersWithCard } from "@/components/settings/number-list";
-import { PortSection } from "@/components/settings/port-section";
+import {
+  bannerNumberFirst,
+  isTransferOpen,
+  numbersWithCard,
+  portNeedsSomebody,
+} from "@/components/settings/number-list";
+import { PortRow } from "@/components/settings/port-row";
 import {
   isRegistrationUnfinished,
   RegistrationSection,
@@ -91,6 +97,27 @@ function Numbers({
   const canEdit = roleHasCapability(role, "settings.manage");
   const inUse = all.filter((number) => number.status !== "released");
   const isUnfinished = isRegistrationUnfinished(company, registration.data);
+  const needs = company.needs_you;
+  const isRegistrationStuck = isRegistrationNeed(needs);
+  // A number nobody has picked yet goes above the ones that work.
+  const rows = numbersWithCard(inUse).toSorted(
+    (a, b) => Number(needsNumberChoice(b)) - Number(needsNumberChoice(a)),
+  );
+  const ports = usePortRequests();
+  const transfers = bannerNumberFirst(ports.data?.data ?? [], needs).filter((port) =>
+    isTransferOpen(port, inUse),
+  );
+  const transferRows = (isStuck: boolean) =>
+    transfers
+      .filter((port) => portNeedsSomebody(port) === isStuck)
+      .map((port) => {
+        const isNamedByBanner = port.phone_e164 === needs?.number;
+        return (
+          <li key={port.id} id={isNamedByBanner ? NEEDS_YOU_ANCHOR : undefined}>
+            <PortRow port={port} isNamedByBanner={isNamedByBanner} />
+          </li>
+        );
+      });
   /**
    * #523: why any suspended number here is suspended.
    *
@@ -112,30 +139,41 @@ function Numbers({
           {t("appShell.numbersNoneYet")}
         </p>
       )}
-      {numbersWithCard(inUse).map((number) => (
-        <NumberCard
-          key={number.id}
-          number={number}
-          hold={numberHoldState({
-            status: number.status,
-            numberId: number.id,
-            subscriptionActive: isActive,
-            held: held.data,
-          })}
-          // #523: half of the release rule (`mayReleaseNumber`): a held number
-          // may be given up, but not while the problem is the payment rather
-          // than the plan.
-          subscriptionActive={isActive}
-          offersOwnSettings={
-            inUse.length > 1 || (number.has_own_settings ?? true)
-          }
-        />
-      ))}
-      <PortSection country={company.country} numbers={inUse} />
+      {isRegistrationStuck && <RegistrationSection company={company} />}
+      {/* What waits for somebody comes before the numbers that work. */}
+      <TextEnableSection needs={needs} waitsForSomebody />
+      {rows.length + transfers.length > 0 && (
+        <ul className="divide-y divide-border-subtle rounded-lg border bg-card px-5 sm:px-6">
+          {transferRows(true)}
+          {rows.map((number) => (
+            <li key={number.id}>
+              <NumberRow
+                number={number}
+                hold={numberHoldState({
+                  status: number.status,
+                  numberId: number.id,
+                  subscriptionStatus: company.subscription_status,
+                  held: held.data,
+                })}
+                // #523: half of the release rule (`mayReleaseNumber`): a held number
+                // may be given up, but not while the problem is the payment rather
+                // than the plan.
+                subscriptionActive={isActive}
+                offersOwnSettings={
+                  inUse.length > 1 || (number.has_own_settings ?? true)
+                }
+                isOnlyNumber={inUse.filter(({ status }) => status === "active").length === 1}
+              />
+            </li>
+          ))}
+          {transferRows(false)}
+        </ul>
+      )}
+      {ports.isError && <LoadError onRetry={() => void ports.refetch()} />}
       <TextEnableSection />
       {/* Directly under the numbers while it is what stops them texting, and
           out of the way once it is done. */}
-      {isUnfinished && <RegistrationSection company={company} />}
+      {isUnfinished && !isRegistrationStuck && <RegistrationSection company={company} />}
       {/* #286: what this member cannot reach, and why. Renders nothing for
           anyone who reaches everything. */}
       <MyAccessCard />
@@ -144,11 +182,8 @@ function Numbers({
       )}
       {/* #232: gated on the capability the API gates the key with. */}
       {canEdit && <WebsiteWidgetCard appOrigin={widgetOrigin()} />}
-      <LeadSourcesCard
-        numbers={inUse.filter((number) => number.status === "active")}
-        canEdit={canEdit}
-      />
-      {!isUnfinished && <RegistrationSection company={company} />}
+      {canEdit && <LeadSourcesCard />}
+      {!isUnfinished && !isRegistrationStuck && <RegistrationSection company={company} />}
     </div>
   );
 }

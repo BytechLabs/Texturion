@@ -8,6 +8,7 @@ object CalendarFeedStrings : AppStrings.Section {
     override val en = mapOf(
         "calendarFeed.sectionTitle" to "Calendar",
         "calendarFeed.sectionDescription" to "See your tasks in the calendar you already use.",
+        "calendarFeed.linkTitle" to "Calendar link",
         "calendarFeed.linkBroken" to "This link did not work (error {status}). Get a new link and try again.",
         "calendarFeed.linkUnreachable" to "Could not reach this link to check it. Check your connection, then try again.",
         "calendarFeed.linkCheckAgain" to "Check again",
@@ -66,6 +67,7 @@ object CalendarFeedStrings : AppStrings.Section {
     override val frCA = mapOf(
         "calendarFeed.sectionTitle" to "Calendrier",
         "calendarFeed.sectionDescription" to "Voyez vos tâches dans le calendrier que vous utilisez déjà.",
+        "calendarFeed.linkTitle" to "Lien de calendrier",
         "calendarFeed.linkBroken" to "Ce lien ne fonctionne pas (erreur {status}). Obtenez un nouveau lien et réessayez.",
         "calendarFeed.linkUnreachable" to "Impossible de joindre ce lien pour le vérifier. Vérifiez votre connexion, puis réessayez.",
         "calendarFeed.linkCheckAgain" to "Vérifier à nouveau",

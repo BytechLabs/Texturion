@@ -13,6 +13,7 @@ func needsDocuments(_ order: TextEnablementOrder) -> Bool {
 struct TextEnableCard: View {
     let scope: SettingsScope
     let order: TextEnablementOrder
+    var anchor: String?
     let onChanged: @MainActor () -> Void
 
     @State private var busy = false
@@ -43,11 +44,12 @@ struct TextEnableCard: View {
     var body: some View {
         SettingsCard(
             title: formatPhone(order.phone_e164),
+            anchor: anchor,
             description: t("settingsMore.hostedAdding"),
             phoneNumber: order.phone_e164
         ) {
             if hasFailed || needsDocuments(order) {
-                StatusPill(label: t("settingsMore.statusActionNeeded"), tone: .warn)
+                ActionNeededPill()
                     .padding(.bottom, 6)
             }
             ReadOnlyLine(stateLine)
@@ -104,11 +106,8 @@ struct TextEnableCard: View {
 
     private var stateLine: String {
         if hasFailed {
-            // The carrier's own sentence, shown as it is.
-            guard let reason = order.last_error, !reason.isBlank else {
-                return t("settingsMore.hostedStateFailedFallback")
-            }
-            return reason
+            return explainTextingFailure(order.last_error, locale: appLocale).map { "\($0.what) \($0.fix)" }
+                ?? t("settingsMore.hostedStateFailedFallback")
         }
         if needsDocuments(order) { return t("settingsMore.hostedStateActionRequired") }
         return t(

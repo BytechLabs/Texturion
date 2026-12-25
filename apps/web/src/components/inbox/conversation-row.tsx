@@ -31,6 +31,7 @@ import type { MessagePreview } from "@/lib/inbox/message-preview";
 import { inboxHref } from "@/lib/inbox/thread-href";
 import { trackThreadLinkFocus, useInboxFocus } from "@/lib/inbox/navigation-focus";
 import { RecordContextMenu } from "@/components/ui/record-menu";
+import { PICKED_ROW_CLASS } from "@/components/ui/selection-bar";
 import { CopyablePhoneNumber, phoneCopyOnHover } from "@/components/ui/copyable-phone-number";
 import { Timestamp } from "@/components/ui/timestamp";
 import { cn } from "@/lib/utils";
@@ -99,17 +100,22 @@ function ConversationRowView({
   compact = false,
   conversation,
   active,
+  picked = false,
   cursor = false,
   spamView,
   listQuery = "",
+  onPick,
 }: {
   compact?: boolean;
   conversation: ConversationListItem;
   active: boolean;
+  picked?: boolean;
   /** #694: the keyboard cursor (j/k) is on this row. */
   cursor?: boolean;
   spamView: boolean;
   listQuery?: string;
+  /** Set while picking, when a press anywhere on the row picks it. */
+  onPick?: (id: string) => void;
 }) {
   const t = useT();
   const focus = useInboxFocus();
@@ -201,12 +207,20 @@ function ConversationRowView({
     <>
     <RecordContextMenu actions={actions}>
     <div
+      // On the way down, so neither the link nor the copy button inside acts.
+      onClickCapture={(event) => {
+        if (!onPick || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onPick(conversation.id);
+      }}
       className={cn(
         "relative flex min-h-11 items-start gap-3 rounded-app-card border px-3 transition-colors duration-150 ease-out",
         compact ? "py-2" : "py-3",
         active
           ? "border-app-tint-line bg-app-tint"
           : "border-transparent hover:border-app-line-soft hover:bg-app-hover",
+        picked && !active && PICKED_ROW_CLASS,
         cursor && "ring-2 ring-ring",
       )}
     >
@@ -215,6 +229,8 @@ function ConversationRowView({
         aria-hidden
         className={cn(
           "grid shrink-0 place-items-center rounded-xl text-[13px] font-semibold text-app-olive-deep",
+          // The list draws its checkbox in this place.
+          "group-hover/list:invisible group-data-[picking=true]/list:invisible group-has-[[role=checkbox]:focus-visible]/list:invisible",
           compact ? "size-8" : "size-10",
           avatarColorClass(conversation.contact_id || name),
         )}

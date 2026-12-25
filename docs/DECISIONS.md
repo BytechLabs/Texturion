@@ -11373,3 +11373,15 @@ A connected calendar showed a task's due date and nothing of the days somebody w
 **People.** Everybody named with `@` gets the task. "Send Mike and Jose to ..." gives it to them without the `@`, when both are teammates and the words after them say they are going somewhere. "Send Mike the invoice" does not. A name anywhere else stays a word, since it is often the customer's.
 
 **What it will not guess.** "2h" on its own is how long something takes, so it is a time only after "à" or beside a date. "At 12 Oak St" is an address. A shortened French weekday is left alone: "sam" is a person and "mar" is March. "12/11" is two different days depending on who wrote it.
+
+## D239 - a row has no buttons, and pressing it opens what it can do (amends D96, D211)
+
+Settings filled up one button at a time. Each feature put its action on the row or card it was about, so a list of nine devices had nine "Sign out" buttons and a stuck transfer took the whole screen above the numbers.
+
+- **One shared row on every app, `ItemRow`, with no place for a button.** It has an icon, a title, a line about it, one figure and one state sign. Pressing it opens the actions. A row with nothing to open has no arrow.
+- **Numbers are one list.** Bought, transferred and on their way, the stuck ones first with "Action needed". A transfer's steps, reasons and papers open from its row. This replaces one card each (D211).
+- **Where a number's customers come from is set on the number**, with everything else about it. The page keeps one row for the list of places itself, and no longer shows the numbers twice.
+- **A carrier's code is never shown.** A reason we know is said in our words, a sentence from the carrier is shown as it came, and a bare code we don't know gets one plain sentence and a way to ask us. D96 showed the code, and nobody outside a phone company could act on it.
+- **Sign-ins that read the same are one row**, with how many there are. Signing that row out ends all of them.
+- **The form for a refused transfer shows only what was refused.** The rest is behind one line, and is sent as it was.
+- **The bar for picked rows is always one row**: leave, how many, one main action, and a menu with the rest. Delete is always in the menu. While somebody picks, the header's own buttons step aside.

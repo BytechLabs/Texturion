@@ -94,7 +94,7 @@ describe("deriveTextEnableUiState — one honest status per state", () => {
     expect(ui.canResubmit).toBe(false);
   });
 
-  it("failed: the carrier's reason verbatim + resubmit + re-upload window", () => {
+  it("failed: plain words + resubmit + re-upload window", () => {
     const ui = deriveTextEnableUiState(
       order({
         status: "failed",
@@ -103,7 +103,7 @@ describe("deriveTextEnableUiState — one honest status per state", () => {
         last_error: "The bill on file is older than 30 days.",
       }),
     );
-    expect(ui.statusLine).toBe("The bill on file is older than 30 days.");
+    expect(ui.statusLine).toBe(t("settingsMore.hostedStateFailedFallback"));
     expect(ui.tone).toBe("warning");
     expect(ui.canResubmit).toBe(true);
     expect(ui.showDocumentsForm).toBe(true);
@@ -137,13 +137,12 @@ describe("deriveTextEnableUiState — one honest status per state", () => {
     );
   });
 
-  it("failed keeps the raw carrier reason visible verbatim (API last_error contract)", () => {
-    // The API persists the owner-facing copy WITH the raw Telnyx status —
-    // rendered untouched, never summarized away.
+  it("failed says what the carrier's status means, never the status", () => {
     const lastError =
       "Carrier rejected the hosted-messaging order (Telnyx status: carrier_rejected)";
     const ui = deriveTextEnableUiState(order({ status: "failed", last_error: lastError }));
-    expect(ui.statusLine).toBe(lastError);
+    expect(ui.statusLine).toContain(t("domain.rejectTextingDocumentsFix"));
+    expect(ui.statusLine).not.toContain("carrier_rejected");
     expect(ui.tone).toBe("warning");
   });
 });

@@ -66,6 +66,8 @@ data class RecordAction(
     val note: Boolean = false,
     /** Non-empty means choosing it opens these choices. */
     val submenu: List<RecordSubAction> = emptyList(),
+    /** What the label's one gap says, such as the 12 of "Select all 12". */
+    val count: Int? = null,
 )
 
 /** The actions this viewer may take, in group order (stable within a group). */

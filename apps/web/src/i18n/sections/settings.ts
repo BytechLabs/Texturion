@@ -356,6 +356,7 @@ export const settingsEn = {
   deviceUnknown: "Unrecognised device",
   deviceThisOne: "This device",
   deviceLastActive: "Last active {when}",
+  deviceSignIns: "{count} sign-ins, last active {when}",
 
   /* "We can't reach this address" (#386). */
   emailUnreachable: "We can't email you at {email}",
@@ -491,7 +492,8 @@ export const settingsEn = {
 
   /* Where customers come from (#301). */
   leadSourcesTitle: "Where customers come from",
-  leadSourcesDescription: "Put a source on a number and its calls and texts are counted for you.",
+  numberSourceTitle: "Where its customers come from",
+  numberSourceNote: "Its calls and texts are counted for you.",
   leadSourcesEmpty: "Add the places you advertise to see how many customers each one brings.",
   leadSourceNotTracked: "Not tracked",
   leadSourceTruck: "Truck",
@@ -938,6 +940,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   deviceUnknown: "Appareil non reconnu",
   deviceThisOne: "Cet appareil",
   deviceLastActive: "Dernière activité {when}",
+  deviceSignIns: "{count} connexions, dernière activité {when}",
 
   emailUnreachable: "Nous ne pouvons pas vous écrire à {email}",
   emailBouncing:
@@ -1075,8 +1078,8 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "répondu. Pendant les heures d'ouverture seulement.",
 
   leadSourcesTitle: "D'où viennent les clients",
-  leadSourcesDescription:
-    "Attribuez une source à un numéro : ses appels et ses textos sont comptés pour vous.",
+  numberSourceTitle: "D'où viennent ses clients",
+  numberSourceNote: "Ses appels et ses textos sont comptés pour vous.",
   leadSourcesEmpty:
     "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
   leadSourceNotTracked: "Non suivi",

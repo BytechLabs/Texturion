@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,13 +55,10 @@ class BulkSelectionTest {
     }
 
     @Test
-    fun `the label never invents a total`() {
-        assertEquals("1 selected", selectLoaded(listOf("a")).label())
-        assertEquals("3 selected", selectLoaded(loaded).label())
-        // The honest phrasing: no digits at all, because we do not know the number.
-        val filterLabel = BulkSelection.Filter.label()
-        assertEquals("All matching this filter", filterLabel)
-        assertFalse(filterLabel.any { it.isDigit() })
+    fun `a whole filter has no count, because nobody knows it`() {
+        assertEquals(1, selectLoaded(listOf("a")).count)
+        assertEquals(3, selectLoaded(loaded).count)
+        assertNull(BulkSelection.Filter.count)
     }
 
     @Test

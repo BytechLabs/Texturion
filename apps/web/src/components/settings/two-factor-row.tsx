@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Download } from "lucide-react";
+import { Check, Copy, Download, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ItemRow } from "@/components/ui/item-row";
 import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,7 +25,6 @@ import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useIssueRecoveryCodes, useMfa } from "@/lib/api/mfa";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
-import { cn } from "@/lib/utils";
 
 /**
  * #314 — two-factor authentication, on Settings → Account beside the password.
@@ -95,9 +95,11 @@ export function TwoFactorRow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [confirmOff, setConfirmOff] = useState(false);
 
   function showCodes(codes: string[]) {
+    setChoosing(false);
     onCodesOpenChange?.(true);
     setStep({ kind: "codes", codes });
   }
@@ -114,6 +116,7 @@ export function TwoFactorRow({
         }),
       });
       if (enrolError || !data) throw enrolError ?? new Error("enrol failed");
+      setChoosing(false);
       setStep({
         kind: "scan",
         factorId: data.id,
@@ -243,6 +246,12 @@ export function TwoFactorRow({
     }
   }
 
+  function closeScan() {
+    setStep({ kind: "idle" });
+    setCode("");
+    setError(null);
+  }
+
   async function verify(factorId: string) {
     setBusy(true);
     setError(null);
@@ -312,9 +321,9 @@ export function TwoFactorRow({
 
   if (mfa.isPending) {
     return (
-      <SettingRow id="two-factor" label={label}>
-        <Skeleton className="h-8 w-64 max-w-full" />
-      </SettingRow>
+      <div id="two-factor">
+        <ItemRow title={label} value={<Skeleton className="h-4 w-8" />} />
+      </div>
     );
   }
   if (!mfa.data) {
@@ -335,112 +344,137 @@ export function TwoFactorRow({
     typeof window !== "undefined" &&
     typeof window.PublicKeyCredential === "function";
 
-  const setupHint = passkeysAvailable
-    ? `${t("account.twoFactorHint")} ${t("account.passkeyHint")}`
-    : t("account.twoFactorHint");
+  const problem = error && step.kind === "idle" && (
+    <p role="alert" className="text-sm text-destructive">{error}</p>
+  );
 
   return (
     <>
-      <SettingRow
-        id="two-factor"
-        label={label}
-        hint={enrolled ? t(mfaSummaryKey(factorTypes)) : setupHint}
-      >
-        {enrolled && (
-          <p
-            className={cn(
-              "text-sm",
-              codesLeft > 0 ? "text-muted-foreground" : "text-app-amber-ink",
+      {isOnlyTask && !enrolled ? (
+        <SettingRow
+          label={label}
+          hint={
+            passkeysAvailable
+              ? `${t("account.twoFactorHint")} ${t("account.passkeyHint")}`
+              : t("account.twoFactorHint")
+          }
+        >
+          <div className="flex flex-wrap gap-2">
+            {passkeysAvailable && (
+              <Button disabled={busy} onClick={() => { void beginPasskey(); }}>
+                {t("settingsMore.tfaUsePasskey")}
+              </Button>
             )}
-          >
-            {codesLeft > 0
-              ? t(
-                  codesLeft === 1
-                    ? "settingsMore.tfaCodesLeftOne"
-                    : "settingsMore.tfaCodesLeftMany",
-                  { count: codesLeft },
-                )
-              : t("settingsMore.tfaNoCodesLeft")}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
+            <Button
+              variant={passkeysAvailable ? "outline" : "default"}
+              disabled={busy}
+              onClick={() => { void beginEnrolment(); }}
+            >
+              {t("settingsMore.tfaUseAuthenticator")}
+            </Button>
+          </div>
+          {problem}
+        </SettingRow>
+      ) : (
+        <div id="two-factor">
+          <ItemRow
+            title={label}
+            detail={enrolled && codesLeft === 0 && t("settingsMore.tfaNoCodesLeft")}
+            state={
+              enrolled && codesLeft === 0 && (
+                <TriangleAlert
+                  className="size-4 text-app-amber-ink"
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
+              )
+            }
+            value={t(enrolled ? "account.on" : "account.off")}
+            onOpen={() => {
+              setError(null);
+              setChoosing(true);
+            }}
+          />
+          {/* Somebody may close the dialog before the setup they started there fails. */}
+          {!choosing && problem}
+        </div>
+      )}
+
+      {/* Step 1: what can be done, which closes before the next step opens. */}
+      <Dialog open={choosing} onOpenChange={setChoosing}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{label}</DialogTitle>
+            <DialogDescription>
+              {t(enrolled ? mfaSummaryKey(factorTypes) : "account.twoFactorHint")}
+            </DialogDescription>
+          </DialogHeader>
           {enrolled ? (
-            <>
+            <div className="divide-y divide-border-subtle">
               {/* #473: only the kind that is missing is offered. */}
               {missing.includes("webauthn") && passkeysAvailable && (
-                <Button
-                  variant="outline"
-                  size="sm"
+                <ItemRow
+                  title={t("settingsMore.tfaAddPasskey")}
                   disabled={busy}
-                  onClick={() => { void beginPasskey(); }}
-                >
-                  {t("settingsMore.tfaAddPasskey")}
-                </Button>
+                  onOpen={() => { void beginPasskey(); }}
+                />
               )}
               {missing.includes("totp") && (
-                <Button
-                  variant="outline"
-                  size="sm"
+                <ItemRow
+                  title={t("settingsMore.tfaAddAuthenticator")}
                   disabled={busy}
-                  onClick={() => { void beginEnrolment(); }}
-                >
-                  {t("settingsMore.tfaAddAuthenticator")}
-                </Button>
+                  onOpen={() => { void beginEnrolment(); }}
+                />
               )}
-              <Button
-                variant="outline"
-                size="sm"
+              <ItemRow
+                title={t("settingsMore.tfaNewCodes")}
+                detail={
+                  codesLeft > 0
+                    ? t(
+                        codesLeft === 1
+                          ? "settingsMore.tfaCodesLeftOne"
+                          : "settingsMore.tfaCodesLeftMany",
+                        { count: codesLeft },
+                      )
+                    : t("settingsMore.tfaNoCodesLeft")
+                }
                 disabled={issueCodes.isPending}
-                onClick={() => { void regenerate(); }}
-              >
-                {t("settingsMore.tfaNewCodes")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-destructive hover:text-destructive"
-                onClick={() => setConfirmOff(true)}
-              >
-                {t("settingsMore.offRampTurnOff")}
-              </Button>
-            </>
+                onOpen={() => { void regenerate(); }}
+              />
+              <ItemRow
+                title={t("settingsMore.offRampTurnOff")}
+                onOpen={() => {
+                  setChoosing(false);
+                  setConfirmOff(true);
+                }}
+              />
+            </div>
           ) : (
-            <>
+            <div className="divide-y divide-border-subtle">
               {passkeysAvailable && (
-                <Button
-                  variant={isOnlyTask ? "default" : "outline"}
-                  size="sm"
+                <ItemRow
+                  title={t("settingsMore.tfaUsePasskey")}
+                  detail={t("account.passkeyHint")}
                   disabled={busy}
-                  onClick={() => { void beginPasskey(); }}
-                >
-                  {t("settingsMore.tfaUsePasskey")}
-                </Button>
+                  onOpen={() => { void beginPasskey(); }}
+                />
               )}
-              <Button
-                variant={isOnlyTask && !passkeysAvailable ? "default" : "outline"}
-                size="sm"
+              <ItemRow
+                title={t("settingsMore.tfaUseAuthenticator")}
                 disabled={busy}
-                onClick={() => { void beginEnrolment(); }}
-              >
-                {t("settingsMore.tfaUseAuthenticator")}
-              </Button>
-            </>
+                onOpen={() => { void beginEnrolment(); }}
+              />
+            </div>
           )}
-        </div>
-        {error && step.kind === "idle" && (
-          <p role="alert" className="text-sm text-destructive">{error}</p>
-        )}
-      </SettingRow>
+          {problem}
+        </DialogContent>
+      </Dialog>
 
       {/* Step 2: scan and prove it works. */}
       <Dialog
         open={step.kind === "scan"}
         onOpenChange={(open) => {
-          if (!open) {
-            setStep({ kind: "idle" });
-            setCode("");
-            setError(null);
-          }
+          if (!open) closeScan();
         }}
       >
         <DialogContent>
@@ -476,7 +510,6 @@ export function TwoFactorRow({
                     id="mfa-code"
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    placeholder="123456"
                     maxLength={7}
                     value={code}
                     onChange={(event) => setCode(event.target.value)}
@@ -488,7 +521,7 @@ export function TwoFactorRow({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setStep({ kind: "idle" })}
+                  onClick={closeScan}
                 >
                   {t("common.cancel")}
                 </Button>

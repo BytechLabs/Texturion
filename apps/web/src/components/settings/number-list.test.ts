@@ -7,9 +7,12 @@ import type {
 } from "@/lib/api/types";
 
 import {
+  bannerNumberFirst,
   isLandlineOrderOpen,
   isTransferOpen,
+  landlineNeedsSomebody,
   numbersWithCard,
+  portNeedsSomebody,
 } from "./number-list";
 
 const LINE = "+14165550142";
@@ -119,5 +122,33 @@ describe(isLandlineOrderOpen, () => {
       ["pending", "in-progress", "failed", "completed", "cancelled"] as const
     ).filter((status) => isLandlineOrderOpen({ status } as TextEnablement));
     expect(open).toEqual(["pending", "in-progress", "failed"]);
+  });
+});
+
+describe("what waits for somebody here", () => {
+  it("is a transfer turned down, unfinished, or missing its campaign", () => {
+    expect(portNeedsSomebody(transfer({ status: "exception" }))).toBe(true);
+    expect(portNeedsSomebody(transfer({ status: "draft" }))).toBe(true);
+    expect(portNeedsSomebody(transfer({ assignment_blocked: true }))).toBe(true);
+    expect(portNeedsSomebody(transfer({ status: "submitted" }))).toBe(false);
+  });
+
+  it("is a landline that failed or still lacks a document", () => {
+    const order = (over: Partial<TextEnablement>) =>
+      ({ status: "pending", has_loa: true, has_bill: true, ...over }) as TextEnablement;
+    expect(landlineNeedsSomebody(order({ status: "failed" }))).toBe(true);
+    expect(landlineNeedsSomebody(order({ status: "action-required" }))).toBe(true);
+    expect(landlineNeedsSomebody(order({ has_bill: false }))).toBe(true);
+    expect(landlineNeedsSomebody(order({}))).toBe(false);
+    expect(landlineNeedsSomebody(order({ status: "in-progress", has_loa: false }))).toBe(false);
+  });
+
+  it("starts with the number the banner names", () => {
+    const [first, second] = [{ phone_e164: LINE }, { phone_e164: "+14165550143" }];
+    expect(bannerNumberFirst([first, second], { kind: "transfer_rejected", number: second.phone_e164 })).toEqual([
+      second,
+      first,
+    ]);
+    expect(bannerNumberFirst([first, second], null)).toEqual([first, second]);
   });
 });

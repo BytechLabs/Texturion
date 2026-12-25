@@ -1732,7 +1732,7 @@ struct TemplatePickerSheet: View {
                                             Text(template.name)
                                                 .font(.golos(13.5, weight: .bold))
                                                 .foregroundStyle(BrandColor.ink)
-                                            Text(template.body)
+                                            Text(MergeFields.nameMergeFields(template.body, locale: appLocale))
                                                 .font(.golos(12))
                                                 .foregroundStyle(BrandColor.muted600)
                                                 .lineLimit(2)

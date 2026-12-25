@@ -196,9 +196,7 @@ enum DomainStrings {
             "domain.rejectRegContactFix":
                 "Give a business email and phone number that reach a person and are "
                 + "not auto-replied.",
-            "domain.rejectPortAccountWhat":
-                "The account number does not match the one your current provider has "
-                + "on file.",
+            "domain.rejectPortAccountWhat": "Your current provider has a different account number.",
             "domain.rejectPortAccountFix":
                 "Copy it from a recent bill from that provider; it is usually not "
                 + "the phone number itself.",
@@ -206,33 +204,36 @@ enum DomainStrings {
             "domain.rejectPortPinFix":
                 "Ask your current provider for a port-out PIN; most will only give "
                 + "it to the account holder, and it often expires within a few days.",
-            "domain.rejectPortAuthWhat":
-                "The person named on the request is not authorised on the account.",
+            "domain.rejectPortAuthWhat": "The authorized person isn't on the account.",
             "domain.rejectPortAuthFix":
                 "Use the name of the person your current provider has as the account "
                 + "holder, spelled the same way.",
-            "domain.rejectPortEntityWhat":
-                "The account holder name does not match your current provider's "
-                + "records.",
+            "domain.rejectPortEntityWhat": "Your current provider has a different account holder name.",
             "domain.rejectPortEntityFix":
                 "Use the name exactly as it appears on the bill, including any Ltd, "
                 + "Inc or LLC.",
-            "domain.rejectPortAddressWhat":
-                "The service address does not match the one your current provider has "
-                + "on file.",
+            "domain.rejectPortAddressWhat": "Your current provider has a different service address.",
             "domain.rejectPortAddressFix":
                 "Use the address on the bill for this number, even if the business has "
                 + "since moved.",
-            "domain.rejectPortPendingWhat":
-                "Your current provider has another change in progress on this number.",
+            "domain.rejectPortPendingWhat": "Your current provider has another change in progress.",
             "domain.rejectPortPendingFix":
                 "Ask them to cancel or finish it, then tell us and we will resubmit.",
-            "domain.rejectPortInactiveWhat":
-                "Your current provider says this number is not active on the account "
-                + "we asked about.",
+            "domain.rejectPortInactiveWhat": "Your current provider says this number isn't active.",
             "domain.rejectPortInactiveFix":
                 "Check the number is still in service and on the account you gave us; "
                 + "a number already cancelled cannot be moved.",
+            "domain.rejectPortDateWhat": "Your current provider turned down the date.",
+            "domain.rejectPortDateFix": "Send it again, and write to us if it comes back a second time.",
+            "domain.rejectPortBillFix":
+                "Use one from the last 30 days that shows this number and your service address.",
+            "domain.rejectPortBillWhat": "Your current provider turned down the bill.",
+            "domain.rejectPortLoaFix": "Sign a new one, with the names spelled as they are on your bill.",
+            "domain.rejectPortLoaWhat": "Your current provider turned down the authorization.",
+            "domain.rejectTextingCarrierWhat": "This number's carrier doesn't let texting be added to it.",
+            "domain.rejectTextingCarrierFix": "Text from a Loonext number instead, or move this one to Loonext.",
+            "domain.rejectTextingDocumentsWhat": "This number's carrier turned down the request.",
+            "domain.rejectTextingDocumentsFix": "Check that the letter is signed and matches the bill, then send both again.",
             "domain.resubmitWaitRegistration":
                 "Most resubmissions are decided within a business day or two.",
             "domain.resubmitWaitPort":
@@ -679,9 +680,7 @@ enum DomainStrings {
             "domain.rejectRegContactFix":
                 "Donnez un courriel et un numéro de téléphone d'entreprise qui "
                 + "joignent une personne et qui ne répondent pas automatiquement.",
-            "domain.rejectPortAccountWhat":
-                "Le numéro de compte ne correspond pas à celui que votre fournisseur "
-                + "actuel a au dossier.",
+            "domain.rejectPortAccountWhat": "Votre fournisseur actuel a un autre numéro de compte.",
             "domain.rejectPortAccountFix":
                 "Copiez-le sur une facture récente de ce fournisseur ; ce n'est "
                 + "habituellement pas le numéro de téléphone lui-même.",
@@ -690,36 +689,38 @@ enum DomainStrings {
                 "Demandez un NIP de transfert à votre fournisseur actuel ; la plupart "
                 + "ne le donnent qu'au titulaire du compte, et il expire souvent en "
                 + "quelques jours.",
-            "domain.rejectPortAuthWhat":
-                "La personne nommée sur la demande n'est pas autorisée sur le compte.",
+            "domain.rejectPortAuthWhat": "La personne autorisée n'est pas au compte.",
             "domain.rejectPortAuthFix":
                 "Utilisez le nom de la personne que votre fournisseur actuel a comme "
                 + "titulaire du compte, écrit de la même façon.",
-            "domain.rejectPortEntityWhat":
-                "Le nom du titulaire du compte ne correspond pas aux dossiers de "
-                + "votre fournisseur actuel.",
+            "domain.rejectPortEntityWhat": "Votre fournisseur actuel a un autre nom de titulaire.",
             "domain.rejectPortEntityFix":
                 "Utilisez le nom exactement tel qu'il apparaît sur la facture, y "
                 + "compris tout Ltd, Inc ou LLC.",
-            "domain.rejectPortAddressWhat":
-                "L'adresse de service ne correspond pas à celle que votre fournisseur "
-                + "actuel a au dossier.",
+            "domain.rejectPortAddressWhat": "Votre fournisseur actuel a une autre adresse de service.",
             "domain.rejectPortAddressFix":
                 "Utilisez l'adresse figurant sur la facture de cette ligne, même si "
                 + "l'entreprise a déménagé depuis.",
-            "domain.rejectPortPendingWhat":
-                "Votre fournisseur actuel a un autre changement en cours sur cette "
-                + "ligne.",
+            "domain.rejectPortPendingWhat": "Votre fournisseur actuel a un autre changement en cours.",
             "domain.rejectPortPendingFix":
                 "Demandez-lui de l'annuler ou de le terminer, puis dites-le-nous et "
                 + "nous renverrons la demande.",
-            "domain.rejectPortInactiveWhat":
-                "Votre fournisseur actuel indique que ce numéro n'est pas actif sur "
-                + "le compte que nous avons cité.",
+            "domain.rejectPortInactiveWhat": "Votre fournisseur actuel dit que ce numéro n'est pas actif.",
             "domain.rejectPortInactiveFix":
                 "Vérifiez que le numéro est encore en service et rattaché au compte "
                 + "que vous nous avez donné ; un numéro déjà résilié ne peut pas être "
                 + "transféré.",
+            "domain.rejectPortDateWhat": "Votre fournisseur actuel a refusé la date.",
+            "domain.rejectPortDateFix": "Renvoyez la demande, et écrivez-nous si elle revient une deuxième fois.",
+            "domain.rejectPortBillFix":
+                "Prenez-en une des 30 derniers jours qui montre ce numéro et votre adresse de service.",
+            "domain.rejectPortBillWhat": "Votre fournisseur actuel a refusé la facture.",
+            "domain.rejectPortLoaFix": "Signez-en une nouvelle, avec les noms écrits comme sur votre facture.",
+            "domain.rejectPortLoaWhat": "Votre fournisseur actuel a refusé l'autorisation.",
+            "domain.rejectTextingCarrierWhat": "Le fournisseur de ce numéro ne permet pas d'y ajouter les textos.",
+            "domain.rejectTextingCarrierFix": "Textez plutôt d'un numéro Loonext, ou transférez celui-ci chez Loonext.",
+            "domain.rejectTextingDocumentsWhat": "Le fournisseur de ce numéro a refusé la demande.",
+            "domain.rejectTextingDocumentsFix": "Vérifiez que la lettre est signée et correspond à la facture, puis renvoyez les deux.",
             "domain.resubmitWaitRegistration":
                 "La plupart des renvois sont tranchés en un ou deux jours ouvrables.",
             "domain.resubmitWaitPort":

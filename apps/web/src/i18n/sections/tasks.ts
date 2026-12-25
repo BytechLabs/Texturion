@@ -147,9 +147,8 @@ export const tasksEn = {
   // -------------------------------------------------------------------------
   // The selection bar over the list (#478).
   // -------------------------------------------------------------------------
-  bulkMore: "More",
   selectTasks: "Select tasks",
-  selectedCount: "{count} selected",
+  bulkMarkDone: "Mark done",
   selectAll: "Select all {count}",
   bulkMarkedDoneOne: "Marked {count} task done",
   bulkMarkedDoneMany: "Marked {count} tasks done",
@@ -650,9 +649,8 @@ export const tasksFr: Translated<typeof tasksEn> = {
   // -------------------------------------------------------------------------
   // La barre de sélection.
   // -------------------------------------------------------------------------
-  bulkMore: "Plus",
   selectTasks: "Sélectionner des tâches",
-  selectedCount: "Sélection : {count}",
+  bulkMarkDone: "Terminer",
   selectAll: "Tout sélectionner ({count})",
   bulkMarkedDoneOne: "{count} tâche terminée",
   bulkMarkedDoneMany: "{count} tâches terminées",

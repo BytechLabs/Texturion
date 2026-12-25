@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE } from "@loonext/shared";
+import { DEFAULT_LOCALE, explainTextingFailure } from "@loonext/shared";
 
 import { makeTranslate } from '@/i18n/translate';
 import type { Translate } from '@/i18n/translate';
@@ -21,21 +21,20 @@ const EN = makeTranslate(DEFAULT_LOCALE);
  * Honest states only: a hosted-SMS order is carrier-reviewed for a few
  * business days and there is NO real progress signal between 'pending' and
  * 'completed' — so the card shows one plain status sentence per state, never
- * an invented percentage or a fake stepper. A 'failed' order carries the
- * carrier's real reason in last_error (the raw Telnyx status included) and is
- * rendered verbatim; while under review (pending / action-required /
+ * an invented percentage or a fake stepper. A 'failed' order says
+ * why and what to do; while under review (pending / action-required /
  * in-progress) the optional number-ownership verification step applies
  * (`canVerify` — POST /:id/verification-codes + /verify).
  */
 
-/** The failed banner: the carrier's reason plainly, or a calm fallback. */
+/** Why it failed and what to do. What the order recorded is for us, never shown. */
 export function textEnableFailedLine(
   lastError: string | null,
   t: Translate = EN,
 ): string {
-  const reason = lastError?.trim();
-  return reason && reason.length > 0
-    ? reason
+  const known = explainTextingFailure(lastError);
+  return known
+    ? `${t(known.whatKey)} ${t(known.fixKey)}`
     : t("settingsMore.hostedStateFailedFallback");
 }
 

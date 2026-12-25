@@ -157,10 +157,10 @@ private val PORT = listOf(
         listOf("pin", "passcode", "password", "security code"),
         "domain.rejectPortPinWhat",
         "domain.rejectPortPinFix",
-        "account_number",
+        "pin_passcode",
     ),
     CatalogueEntry(
-        listOf("authorized person", "auth person", "signature", "loa", "letter of auth"),
+        listOf("authorized person", "auth person"),
         "domain.rejectPortAuthWhat",
         "domain.rejectPortAuthFix",
         "auth_person_name",
@@ -172,15 +172,35 @@ private val PORT = listOf(
         "entity_name",
     ),
     CatalogueEntry(
-        listOf("address", "service address", "street", "zip", "postal", "locality"),
+        listOf("address", "service address", "street", "zip", "postal", "locality", "location"),
         "domain.rejectPortAddressWhat",
         "domain.rejectPortAddressFix",
         "service_street",
+    ),
+    // The two documents come after the details written on them: "address does not match the
+    // bill" is about the address.
+    CatalogueEntry(
+        listOf("loa", "letter of auth", "letter of authorization", "signature"),
+        "domain.rejectPortLoaWhat",
+        "domain.rejectPortLoaFix",
+        "loa",
+    ),
+    CatalogueEntry(
+        listOf("invoice", "bill"),
+        "domain.rejectPortBillWhat",
+        "domain.rejectPortBillFix",
+        "invoice",
     ),
     CatalogueEntry(
         listOf("pending order", "in progress", "another port"),
         "domain.rejectPortPendingWhat",
         "domain.rejectPortPendingFix",
+        null,
+    ),
+    CatalogueEntry(
+        listOf("foc"),
+        "domain.rejectPortDateWhat",
+        "domain.rejectPortDateFix",
         null,
     ),
     CatalogueEntry(
@@ -191,31 +211,28 @@ private val PORT = listOf(
     ),
 )
 
-/**
- * Translate a carrier rejection, or return null when we do not recognise it.
- *
- * Null is the honest answer and the UI depends on it: it then shows the
- * carrier's own words plus an offer of help, rather than a generic sentence
- * that hides the only concrete thing the customer was given.
- *
- * #228: [locale] is last and defaulted, so `ParityVectorsTest` and
- * `PortRejectionWiringTest` keep pinning the ROUTING in English while the
- * rejection notice can pass the reader's language. Nothing about which entry
- * matches depends on it — the matching is done against the carrier's own coded
- * reason, which arrives in one language whoever is reading.
- */
-fun explainRejection(
-    domain: RejectionDomain,
+/** Why texting could not be added to a landline that stays with its own carrier. */
+private val TEXTING = listOf(
+    CatalogueEntry(
+        listOf("ineligible carrier"),
+        "domain.rejectTextingCarrierWhat",
+        "domain.rejectTextingCarrierFix",
+        null,
+    ),
+    CatalogueEntry(
+        listOf("compliance review", "carrier rejected"),
+        "domain.rejectTextingDocumentsWhat",
+        "domain.rejectTextingDocumentsFix",
+        null,
+    ),
+)
+
+private fun guidanceFor(
+    catalogue: List<CatalogueEntry>,
     reason: String?,
-    locale: String? = null,
+    locale: String?,
 ): RejectionGuidance? {
-    val text = reason?.trim().orEmpty()
-    if (text.isEmpty()) return null
-    val normalised = normalise(text)
-    val catalogue = when (domain) {
-        RejectionDomain.REGISTRATION -> REGISTRATION
-        RejectionDomain.PORT -> PORT
-    }
+    val normalised = normalise(reason.orEmpty())
     val entry = catalogue.firstOrNull { candidate ->
         candidate.match.any { normalised.contains(" $it ") }
     } ?: return null
@@ -223,6 +240,51 @@ fun explainRejection(
         AppStrings.translate(locale, entry.whatKey),
         AppStrings.translate(locale, entry.fixKey),
         entry.field,
+    )
+}
+
+/**
+ * Translate one carrier objection, or return null when we do not recognise it.
+ * [locale] only chooses the words. The matching is done against the carrier's
+ * own reason, which arrives in one language whoever is reading.
+ */
+fun explainRejection(
+    domain: RejectionDomain,
+    reason: String?,
+    locale: String? = null,
+): RejectionGuidance? {
+    val catalogue = when (domain) {
+        RejectionDomain.REGISTRATION -> REGISTRATION
+        RejectionDomain.PORT -> PORT
+    }
+    return guidanceFor(catalogue, reason, locale)
+}
+
+/** The same for a landline order that failed. Null leaves the caller its own plain line. */
+fun explainTextingFailure(reason: String?, locale: String? = null): RejectionGuidance? =
+    guidanceFor(TEXTING, reason, locale)
+
+data class RejectionReading(
+    /** Everything we can explain. The first one with a field is where to send them. */
+    val known: List<RejectionGuidance>,
+    /** What is left of the carrier's own words, or null when that is only codes. */
+    val said: String?,
+)
+
+/** A code has no spaces in it, or gives itself away with an underscore or a bracket. */
+private fun readsAsWords(part: String): Boolean = ' ' in part && part.none { it in "_{}[]" }
+
+/**
+ * Everything a rejection says, ready to show. The API joins several objections
+ * with a semicolon, and fixing only the first one buys another refusal.
+ */
+fun readRejection(domain: RejectionDomain, reason: String?, locale: String? = null): RejectionReading {
+    val explained = reason.orEmpty().split(';').map(String::trim)
+        .map { it to explainRejection(domain, it, locale) }
+    val said = explained.filter { (part, guidance) -> guidance == null && readsAsWords(part) }
+    return RejectionReading(
+        known = explained.mapNotNull { it.second }.distinctBy { it.what },
+        said = said.joinToString("; ") { it.first }.ifEmpty { null },
     )
 }
 

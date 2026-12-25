@@ -4,11 +4,13 @@ import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { landlineNeedsSomebody } from "@/components/settings/number-list";
 import { FileField } from "@/components/settings/port-documents-form";
 import {
   deriveTextEnableUiState,
   validateHostedDocument,
 } from "@/components/settings/text-enable-state";
+import { ActionNeededBadge } from "@/components/settings/warn-badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -316,7 +318,14 @@ function CancelTextEnableDialog({ order }: { order: TextEnablement }) {
   );
 }
 
-export function TextEnableCard({ order }: { order: TextEnablement }) {
+export function TextEnableCard({
+  order,
+  anchor,
+}: {
+  order: TextEnablement;
+  /** What a link from the banner scrolls to. */
+  anchor?: string;
+}) {
   const t = useT();
   const { role } = useActiveCompany();
   const resubmit = useResubmitTextEnablement(order.id);
@@ -360,7 +369,7 @@ export function TextEnableCard({ order }: { order: TextEnablement }) {
   }
 
   return (
-    <div className="rounded-lg border bg-card px-5 py-5 sm:px-6">
+    <div id={anchor} className="rounded-lg border bg-card px-5 py-5 sm:px-6">
       {/* Heading: the number + a one-line state summary (no jargon). */}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <p className="text-xl font-medium tabular-nums">
@@ -369,6 +378,7 @@ export function TextEnableCard({ order }: { order: TextEnablement }) {
         <span className="text-[13px] text-muted-foreground">
           {t("settingsMore.hostedAdding")}
         </span>
+        {landlineNeedsSomebody(order) && <ActionNeededBadge />}
       </div>
       {startedLine ? (
         <p className="mt-1 text-[13px] text-muted-foreground">{startedLine}</p>
@@ -383,7 +393,6 @@ export function TextEnableCard({ order }: { order: TextEnablement }) {
               strokeWidth={1.75}
               aria-hidden
             />
-            {/* last_error is carrier-authored — break long tokens at 375px. */}
             <span className="min-w-0 break-words">{ui.statusLine}</span>
           </div>
         ) : (

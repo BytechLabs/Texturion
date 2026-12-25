@@ -408,6 +408,7 @@ private let settingsDevicesEn: [String: String] = [
     "settings.devicesShowAll": "Show all {count}",
     "settings.devicesThisDevice": "This device",
     "settings.devicesLastActive": "Last active {when}",
+    "settings.deviceSignIns": "{count} sign-ins, last active {when}",
     "settings.devicesSignOut": "Sign out",
     "settings.devicesSignedOutThatOne": "Signed that device out.",
     "settings.devicesSignOutEverywhere": "Sign out everywhere else",
@@ -423,12 +424,10 @@ private let settingsDevicesEn: [String: String] = [
     "settings.devicesSignedOutOne": "Signed out 1 device.",
     "settings.devicesSignedOutMany": "Signed out {count} devices.",
     "settings.devicesCrewTitle": "Your team's devices",
-    "settings.devicesCrewNoneSignedIn": "Nobody else is signed in.",
     "settings.devicesCrewCount": "{count} devices, last active {when}",
     "settings.devicesCrewCountOne": "{count} device, last active {when}",
     "settings.devicesCrewMemberFallback": "A teammate",
     "settings.devicesSignMemberOutTitle": "Sign {name} out?",
-    "settings.devicesSignMemberOutAria": "Sign out {name}",
     "settings.devicesSignMemberOutBody":
         "They are signed out on every device and stop getting your customers' messages. "
         + "They stay on the team and can sign back in.",
@@ -447,6 +446,7 @@ private let settingsDevicesFr: [String: String] = [
     "settings.devicesShowAll": "Afficher les {count}",
     "settings.devicesThisDevice": "Cet appareil",
     "settings.devicesLastActive": "Dernière activité {when}",
+    "settings.deviceSignIns": "{count} connexions, dernière activité {when}",
     "settings.devicesSignOut": "Déconnecter",
     "settings.devicesSignedOutThatOne": "Cet appareil a été déconnecté.",
     "settings.devicesSignOutEverywhere": "Déconnecter partout ailleurs",
@@ -462,12 +462,10 @@ private let settingsDevicesFr: [String: String] = [
     "settings.devicesSignedOutOne": "1 appareil déconnecté.",
     "settings.devicesSignedOutMany": "{count} appareils déconnectés.",
     "settings.devicesCrewTitle": "Les appareils de votre équipe",
-    "settings.devicesCrewNoneSignedIn": "Personne d'autre n'est connecté.",
     "settings.devicesCrewCount": "{count} appareils, dernière activité {when}",
     "settings.devicesCrewCountOne": "{count} appareil, dernière activité {when}",
     "settings.devicesCrewMemberFallback": "Un coéquipier",
     "settings.devicesSignMemberOutTitle": "Déconnecter {name} ?",
-    "settings.devicesSignMemberOutAria": "Déconnecter {name}",
     "settings.devicesSignMemberOutBody":
         "Cette personne est déconnectée de tous ses appareils et ne reçoit plus les "
         + "messages de vos clients. Elle reste dans l'équipe et peut se reconnecter.",
@@ -764,14 +762,12 @@ private let settingsCallingFr: [String: String] = [
 /// change.
 private let settingsHeldEn: [String: String] = [
     "settings.heldThisNumber": "This number",
-    "settings.heldOnHold": "On hold",
     "settings.heldGetInTouch": "Get in touch",
     "settings.heldBringBackPriced": "Bring it back for {price}",
 ]
 
 private let settingsHeldFr: [String: String] = [
     "settings.heldThisNumber": "Ce numéro",
-    "settings.heldOnHold": "En attente",
     "settings.heldGetInTouch": "Nous joindre",
     "settings.heldBringBackPriced": "Le réactiver pour {price}",
 ]
@@ -1261,7 +1257,6 @@ private let settingsCoreEn: [String: String] = [
     "settings.heldLead":
         "Your plan covers {allowance} numbers, and you have more than that.",
     "settings.heldLeadOne": "Your plan covers 1 number, and you have more than that.",
-    "settings.heldNoteLead": "This number is on hold.",
     "settings.heldRouteAlsoPro":
         "Or move to Pro from the plan card above: that brings back "
             + "everything that fits, with no extra number to buy.",
@@ -1280,11 +1275,6 @@ private let settingsCoreEn: [String: String] = [
     "settings.heldRouteResumeOne":
         "Your plan is paused, so nothing can be added to it yet. Resume it "
             + "from the plan card above, then you can bring it back.",
-    "settings.heldTailFacts":
-        "Texts and calls still reach it, but you can't send or answer from "
-            + "it.",
-    "settings.heldTailWhereMember": "Your account owner can bring it back from Billing.",
-    "settings.heldTailWhereOwner": "Settings › Billing says why, and how to bring it back.",
     "settings.heldTitleMany": "{count} of your numbers are on hold",
     "settings.heldTitleOne": "One of your numbers is on hold",
     "settings.keywordAlphanumeric":
@@ -1533,7 +1523,7 @@ private let settingsCoreEn: [String: String] = [
         "Your texts go out at any hour. Automatic texts still wait for the "
         + "customer's morning.",
     "settingsMore.nightTextTitle": "Ask before texting at night",
-    "settingsMore.noTimezoneMatch": "No timezone matches \"{query}\".",
+    "settingsMore.noTimezoneMatch": "No time zone matches \"{query}\".",
     "settingsMore.off": "Off",
     "settingsMore.oneTimesIncluded": "1x included",
     "settingsMore.ownershipAskedToTakeOver":
@@ -1726,7 +1716,6 @@ private let settingsCoreFr: [String: String] = [
         "Votre forfait couvre {allowance} numéros, et vous en avez plus "
             + "que cela.",
     "settings.heldLeadOne": "Votre forfait couvre 1 numéro, et vous en avez plus que cela.",
-    "settings.heldNoteLead": "Ce numéro est en attente.",
     "settings.heldRouteAlsoPro":
         "Ou passez à Pro depuis la carte du forfait ci-dessus : cela "
             + "ramène tout ce qui entre, sans numéro supplémentaire à acheter.",
@@ -1747,13 +1736,6 @@ private let settingsCoreFr: [String: String] = [
         "Votre forfait est en pause : rien ne peut encore y être ajouté. "
             + "Reprenez-le depuis la carte du forfait ci-dessus, puis vous "
             + "pourrez le ramener.",
-    "settings.heldTailFacts":
-        "Les textos et les appels s'y rendent toujours, mais vous ne "
-            + "pouvez pas envoyer ni répondre à partir de lui.",
-    "settings.heldTailWhereMember":
-        "Le propriétaire du compte peut le ramener depuis Facturation.",
-    "settings.heldTailWhereOwner":
-        "Paramètres › Facturation explique pourquoi, et comment le ramener.",
     "settings.heldTitleMany": "{count} de vos numéros sont en attente",
     "settings.heldTitleOne": "Un de vos numéros est en attente",
     "settings.keywordAlphanumeric":
@@ -2135,7 +2117,8 @@ private let settingsCoreFr: [String: String] = [
 
 private let settingsLeadSourcesEn: [String: String] = [
     "settings.leadSourcesTitle": "Where customers come from",
-    "settings.leadSourcesDescription": "Put a source on a number and its calls and texts are counted for you.",
+    "settings.numberSourceTitle": "Where its customers come from",
+    "settings.numberSourceNote": "Its calls and texts are counted for you.",
     "settings.leadSourcesEmpty": "Add the places you advertise to see how many customers each one brings.",
     "settings.leadSourceNotTracked": "Not tracked",
     "settings.leadSourceTruck": "Truck",
@@ -2154,7 +2137,8 @@ private let settingsLeadSourcesEn: [String: String] = [
 
 private let settingsLeadSourcesFr: [String: String] = [
     "settings.leadSourcesTitle": "D'où viennent les clients",
-    "settings.leadSourcesDescription": "Attribuez une source à un numéro : ses appels et ses textos sont comptés pour vous.",
+    "settings.numberSourceTitle": "D'où viennent ses clients",
+    "settings.numberSourceNote": "Ses appels et ses textos sont comptés pour vous.",
     "settings.leadSourcesEmpty": "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
     "settings.leadSourceNotTracked": "Non suivi",
     "settings.leadSourceTruck": "Camion",
@@ -2173,6 +2157,7 @@ private let settingsLeadSourcesFr: [String: String] = [
 
 private let settingsSignInEn: [String: String] = [
     "settings.emailRelayNote": "Apple made this address and forwards it to your own email.",
+    "settings.emailConfirmBoth": "We'll ask you to confirm from both your old and new inbox.",
     "settings.passwordReauthSent": "For your security, enter the code we just emailed you.",
     "settings.passwordSet": "Password set.",
     "settings.signInGoogleOrApple": "Google or Apple",
@@ -2180,6 +2165,8 @@ private let settingsSignInEn: [String: String] = [
 
 private let settingsSignInFr: [String: String] = [
     "settings.emailRelayNote": "Apple a créé cette adresse et la transfère à votre propre courriel.",
+    "settings.emailConfirmBoth":
+        "Nous vous demanderons de confirmer à partir de vos deux boîtes de réception, l'ancienne et la nouvelle.",
     "settings.passwordReauthSent": "Par sécurité, entrez le code que nous venons de vous envoyer.",
     "settings.passwordSet": "Mot de passe défini.",
     "settings.signInGoogleOrApple": "Google ou Apple",

@@ -41,26 +41,13 @@ enum MergeFields {
         var jobTime: String?
     }
 
-    /// #274 — one variable the template editor offers.
-    ///
-    /// #228: `hintKey` is a CATALOGUE KEY, not a sentence — the same shape
-    /// Android's `MergeFields.VARIABLES` uses, and for the same reason. This
-    /// list is a `let` read from a template editor and from the composer's
-    /// preview, neither of which is a place a reader's language is in scope, so
-    /// the sentence is resolved where it is rendered.
+    /// #274 — one variable the template editor offers. `nameKey` is the catalogue key of its
+    /// name. The token itself is never translated: the server matches on it.
     struct Variable: Identifiable {
         let token: String
-        let label: String
-        let hintKey: String
+        let nameKey: String
 
         var id: String { token }
-
-        /// The hint in ENGLISH, for a call site that has no reader in hand yet.
-        ///
-        /// Kept so the template editor compiles and reads exactly as it did
-        /// before this key existed. A screen that has the reader's language
-        /// should translate `hintKey` itself rather than read this.
-        var hint: String { AppStrings.translate(nil, hintKey) }
     }
 
     /// #274 — the tokens the editor offers, in order. MIRROR of
@@ -70,14 +57,36 @@ enum MergeFields {
     /// drift: a token offered on the phone and not the laptop means a template
     /// somebody writes here and then cannot maintain there.
     static let variables: [Variable] = [
-        Variable(token: "first_name", label: "First name", hintKey: "thread.mergeFirstName"),
-        Variable(token: "address", label: "Address", hintKey: "thread.mergeAddress"),
-        Variable(token: "job_day", label: "Day", hintKey: "thread.mergeJobDay"),
-        Variable(token: "job_time", label: "Time", hintKey: "thread.mergeJobTime"),
-        Variable(token: "my_name", label: "My name", hintKey: "thread.mergeMyName"),
-        Variable(token: "business_name", label: "Business", hintKey: "thread.mergeBusinessName"),
-        Variable(token: "our_number", label: "Our number", hintKey: "thread.mergeOurNumber"),
+        Variable(token: "first_name", nameKey: "thread.mergeFirstName"),
+        Variable(token: "address", nameKey: "thread.mergeAddress"),
+        Variable(token: "job_day", nameKey: "thread.mergeJobDay"),
+        Variable(token: "job_time", nameKey: "thread.mergeJobTime"),
+        Variable(token: "my_name", nameKey: "thread.mergeMyName"),
+        Variable(token: "business_name", nameKey: "thread.mergeBusinessName"),
+        Variable(token: "our_number", nameKey: "thread.mergeOurNumber"),
     ]
+
+    /// A template as a list shows it: "Hi [first name], ..." for "Hi {first_name}, ...".
+    /// A token nobody supports stays as it was typed, since it needs fixing. MIRROR of
+    /// nameMergeFields in packages/shared.
+    static func nameMergeFields(_ text: String, locale: String?) -> String {
+        guard text.contains("{"), let pattern = tokenPattern() else { return text }
+        let ns = text as NSString
+        var result = ""
+        var cursor = 0
+        for match in pattern.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            result += ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
+            let token = ns.substring(with: match.range(at: 1)).lowercased()
+            if let variable = variables.first(where: { $0.token == token }) {
+                let name = AppStrings.translate(locale, variable.nameKey)
+                result += "[\(name.prefix(1).lowercased())\(name.dropFirst())]"
+            } else {
+                result += ns.substring(with: match.range)
+            }
+            cursor = match.range.location + match.range.length
+        }
+        return result + ns.substring(from: cursor)
+    }
 
     /// #274 — stand-in values so a preview SHOWS each token working. MIRROR of
     /// MERGE_FIELD_SAMPLES in packages/shared.

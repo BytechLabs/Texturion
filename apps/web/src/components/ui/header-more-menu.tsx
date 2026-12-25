@@ -18,9 +18,12 @@ import { cn } from "@/lib/utils";
 export function HeaderMoreMenu({
   children,
   className,
+  onCloseAutoFocus,
 }: {
   children: React.ReactNode;
   className?: string;
+  /** For an item that hides this menu's button, which can't take the focus back. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const t = useT();
   return (
@@ -35,7 +38,7 @@ export function HeaderMoreMenu({
           <MoreHorizontal strokeWidth={1.75} aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-56" onCloseAutoFocus={onCloseAutoFocus}>
         {children}
       </DropdownMenuContent>
     </DropdownMenu>

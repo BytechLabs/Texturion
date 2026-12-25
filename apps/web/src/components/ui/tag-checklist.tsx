@@ -5,15 +5,11 @@ import type { TagSelectionState } from '@loonext/shared';
 import { Tag as TagIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
   DropdownMenuCheckboxItem,
-  DropdownMenuContent,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
 export interface ChecklistTag {
@@ -23,7 +19,8 @@ export interface ChecklistTag {
 
 /**
  * #713: one control for a tag or label across a selection, in place of an
- * "add" list and a "remove" list. The menu stays open so several change in a row.
+ * "add" list and a "remove" list. It is a menu's items, or a submenu of them, and
+ * the menu stays open so several change in a row.
  *
  * A filter selection's rows are not loaded, so every row starts mixed; each
  * change is remembered here until the selection changes, which is what lets a
@@ -33,24 +30,21 @@ export interface ChecklistTag {
  * selection's current state is the starting point).
  */
 export function TagChecklist({
-  label,
+  submenuLabel,
   tags,
   itemTagIds,
   selectionKey,
   emptyLabel,
-  disabled,
-  asSubmenu = false,
   onToggle,
 }: {
-  label: string;
+  /** Names a submenu that holds the items. Without it they sit straight in the menu. */
+  submenuLabel?: string;
   tags: readonly ChecklistTag[];
   /** Each selected item's tag ids; null when the selection is a filter. */
   itemTagIds: readonly (readonly string[])[] | null;
   /** Changes whenever the selection does, clearing remembered changes. */
   selectionKey: string;
   emptyLabel?: string;
-  disabled?: boolean;
-  asSubmenu?: boolean;
   onToggle: (tag: ChecklistTag, action: "add" | "remove") => void;
 }) {
   const [changed, setChanged] = useState<Record<string, TagSelectionState>>({});
@@ -85,29 +79,14 @@ export function TagChecklist({
       })
     );
 
-  const icon = <TagIcon className="size-3.5" strokeWidth={1.75} aria-hidden />;
-  if (asSubmenu) {
-    return (
-      <DropdownMenuSub>
-        <DropdownMenuSubTrigger disabled={disabled}>
-          {icon}
-          {label}
-        </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent className="max-h-72 overflow-y-auto">{rows}</DropdownMenuSubContent>
-      </DropdownMenuSub>
-    );
-  }
+  if (!submenuLabel) return rows;
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" disabled={disabled}>
-          {icon}
-          {label}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-72 overflow-y-auto">
-        {rows}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <TagIcon className="size-3.5" strokeWidth={1.75} aria-hidden />
+        {submenuLabel}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="max-h-72 overflow-y-auto">{rows}</DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }

@@ -38,8 +38,8 @@ struct MainActionButton: View {
 }
 
 extension View {
-    /// The tab's main action, bottom-trailing. `isVisible` is for the one case
-    /// where it yields: the inbox hides it while global search is showing.
+    /// The tab's main action, bottom-trailing. `isVisible` is for when it
+    /// yields: while the inbox's search is showing, and while rows are being picked.
     func mainAction(
         systemImage: String,
         label: String,

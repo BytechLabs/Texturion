@@ -30,35 +30,36 @@ function inviteErrorCopy(
 ): {
   title: string;
   body: string;
-  wrongEmail: boolean;
+  /** What to do next, as the one button. */
+  next: "switchAccount" | "openApp" | "retry";
 } {
   if (error instanceof ApiError) {
     if (error.code === "forbidden") {
       return {
         title: t("onboarding.inviteWrongEmailTitle"),
         body: t("onboarding.inviteWrongEmailBody"),
-        wrongEmail: true,
+        next: "switchAccount",
       };
     }
     if (error.code === "conflict") {
       return {
         title: t("onboarding.inviteConflictTitle"),
         body: error.message,
-        wrongEmail: false,
+        next: "openApp",
       };
     }
     if (error.code === "not_found") {
       return {
         title: t("onboarding.inviteNotFoundTitle"),
         body: t("onboarding.inviteNotFoundBody"),
-        wrongEmail: false,
+        next: "openApp",
       };
     }
   }
   return {
     title: t("onboarding.inviteErrorTitle"),
     body: t("onboarding.inviteErrorBody"),
-    wrongEmail: false,
+    next: "retry",
   };
 }
 
@@ -214,7 +215,7 @@ export default function InviteAcceptPage() {
       return (
         <div className="space-y-4">
           <h1 className="text-2xl font-semibold tracking-tight">
-            {t("onboarding.invitedTitle")}
+            {t("onboarding.linkExpiredTitle")}
           </h1>
           <p className="text-sm text-muted-foreground">
             {t("onboarding.inviteLinkExpiredBody")}
@@ -222,9 +223,12 @@ export default function InviteAcceptPage() {
           <Button asChild className="w-full">
             <Link href={emailCode}>{t("onboarding.inviteEmailCode")}</Link>
           </Button>
-          <Button asChild variant="outline" className="w-full">
-            <Link href={login}>{t("onboarding.loginToAccept")}</Link>
-          </Button>
+          <Link
+            href={login}
+            className="flex min-h-11 items-center justify-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {t("onboarding.loginToAccept")}
+          </Link>
         </div>
       );
     }
@@ -332,13 +336,25 @@ export default function InviteAcceptPage() {
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
         <p className="text-sm text-muted-foreground">{copy.body}</p>
-        {copy.wrongEmail ? (
+        {copy.next === "switchAccount" && (
           <Button onClick={() => void signOutAndLogin()} className="w-full">
             {t("onboarding.loginDifferentEmail")}
           </Button>
-        ) : (
-          <Button asChild variant="outline" className="w-full">
-            <Link href="/login">{t("onboarding.backToLogin")}</Link>
+        )}
+        {copy.next === "openApp" && (
+          <Button asChild className="w-full">
+            <Link href="/for-you">{t("onboarding.openLoonext")}</Link>
+          </Button>
+        )}
+        {copy.next === "retry" && (
+          <Button
+            className="w-full"
+            onClick={() => {
+              attempted.current = false;
+              acceptInvite.current();
+            }}
+          >
+            {t("common.retry")}
           </Button>
         )}
       </div>

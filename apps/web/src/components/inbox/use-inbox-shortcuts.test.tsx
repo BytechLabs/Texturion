@@ -33,13 +33,14 @@ const ROWS = ["c-1", "c-2", "c-3"].map((id, index) => ({
 const runBulkOn = vi.fn();
 const scrollToIndex = vi.fn();
 
-function Harness({ listQuery }: { listQuery?: string }) {
+function Harness({ listQuery, onPick }: { listQuery?: string; onPick?: (id: string) => void }) {
   const { cursorId, overlays } = useInboxShortcuts({
     rows: ROWS,
     activeConversationId: null,
     listQuery,
     scrollToIndex,
     runBulkOn,
+    onPick,
   });
   return (
     <div>
@@ -82,6 +83,15 @@ describe("inbox shortcuts", () => {
       ["c-2"],
       { action: "set_status", target_status: "closed" },
     );
+  });
+
+  it("Enter picks the row while picking", () => {
+    const onPick = vi.fn();
+    render(<Harness onPick={onPick} />);
+    fireEvent.keyDown(document.body, { key: "j" });
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    expect(onPick).toHaveBeenCalledExactlyOnceWith("c-1");
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("no shortcut fires inside an input, the composer, or editable text", () => {

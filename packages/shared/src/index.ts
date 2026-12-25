@@ -132,13 +132,14 @@ export {
   hasMergeFields,
   hasServerOnlyTokens,
   mergeFieldsNeeded,
+  nameMergeFields,
   SERVER_ONLY_TOKENS,
   SERVER_ONLY_TOKENS_NOTE,
   MERGE_FIELD_SAMPLES,
   MERGE_FIELD_TOKENS,
   MERGE_FIELD_VARIABLES,
+  type MergeFieldNameKey,
   type MergeFieldToken,
-  type MergeFieldVariable,
   type MergeFieldValues,
 } from "./merge-fields";
 
@@ -553,7 +554,9 @@ export type { MissedCallerTotals, ResponseBaselineProgress } from "./response-ti
 // than two inventions of the same idea.
 export {
   explainRejection,
+  explainTextingFailure,
   needsHumanHelp,
+  readRejection,
   REJECTIONS_BEFORE_HELP,
   RESUBMISSION_WAIT_KEY,
 } from "./rejection-guidance";
@@ -561,6 +564,7 @@ export type {
   RejectionDomain,
   RejectionGuidance,
   RejectionMessageKey,
+  RejectionReading,
 } from "./rejection-guidance";
 
 // #613 — which https paths the native apps may take from the browser. Served
@@ -1043,10 +1047,9 @@ export {
 } from "./locale";
 
 export {
-  PORT_PRE_CUTOVER_CHECKLIST,
-  PORT_PRE_CUTOVER_STATUSES,
-  isBeforePortCutover,
-  type PortPreCutoverItem,
+  PORT_DATED_ADVICE,
+  PORT_DATED_STATUSES,
+  isPortDated,
 } from "./porting";
 
 

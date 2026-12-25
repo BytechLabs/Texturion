@@ -17,6 +17,8 @@ enum ConfirmTone {
 struct ConfirmSheet<Extra: View>: View {
     let title: String
     let message: String
+    /// What VoiceOver says in place of `message`, when it holds a compact time.
+    var messageSpoken: String?
     let confirmLabel: String
     var destructive: Bool = false
     var pending: Bool = false
@@ -36,6 +38,7 @@ struct ConfirmSheet<Extra: View>: View {
     init(
         title: String,
         message: String,
+        messageSpoken: String? = nil,
         confirmLabel: String,
         destructive: Bool = false,
         pending: Bool = false,
@@ -48,6 +51,7 @@ struct ConfirmSheet<Extra: View>: View {
     ) {
         self.title = title
         self.message = message
+        self.messageSpoken = messageSpoken
         self.confirmLabel = confirmLabel
         self.destructive = destructive
         self.pending = pending
@@ -72,6 +76,7 @@ struct ConfirmSheet<Extra: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(message)
+                        .accessibilityLabel(messageSpoken ?? message)
                         .font(.golos(16))
                         .padding(.top, 8)
                     extra()
@@ -107,6 +112,7 @@ extension ConfirmSheet where Extra == EmptyView {
     init(
         title: String,
         message: String,
+        messageSpoken: String? = nil,
         confirmLabel: String,
         destructive: Bool = false,
         pending: Bool = false,
@@ -119,6 +125,7 @@ extension ConfirmSheet where Extra == EmptyView {
         self.init(
             title: title,
             message: message,
+            messageSpoken: messageSpoken,
             confirmLabel: confirmLabel,
             destructive: destructive,
             pending: pending,

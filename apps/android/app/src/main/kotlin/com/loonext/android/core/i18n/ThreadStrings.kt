@@ -602,16 +602,14 @@ object ThreadStrings : AppStrings.Section {
         "thread.fileSizeLimit" to "Files can be up to 25 MB each.",
 
         // --- Merge fields (#274) ------------------------------------------------
-        // `MergeFields.VARIABLES` carries these as KEYS rather than sentences:
-        // the list is a mirror of packages/shared, read from a template editor
-        // and from the composer's preview, and neither read is composable.
-        "thread.mergeFirstName" to "The customer's first name",
-        "thread.mergeAddress" to "The address on their contact",
-        "thread.mergeJobDay" to "The day of their next booked visit",
-        "thread.mergeJobTime" to "The time of it",
-        "thread.mergeMyName" to "Your first name",
-        "thread.mergeBusinessName" to "Your business name",
-        "thread.mergeOurNumber" to "The number they reply to",
+        // What each blank in a template is called.
+        "thread.mergeFirstName" to "First name",
+        "thread.mergeAddress" to "Address",
+        "thread.mergeJobDay" to "Day",
+        "thread.mergeJobTime" to "Time",
+        "thread.mergeMyName" to "My name",
+        "thread.mergeBusinessName" to "Business",
+        "thread.mergeOurNumber" to "Our number",
         "thread.serverOnlyTokensNote" to "The day and time fill in when you send.",
 
         // --- What the two multipart doors throw (D19 / #507) --------------------
@@ -671,8 +669,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.theirTimeSet" to "It's about {time} where they are.",
         "thread.theirTimeAreaCode" to "It's about {time} where they are, going by their area code.",
         "thread.theirTimeUnknown" to
-            "It's about {time} at your business. We don't know their timezone.",
-        "thread.setTheirTimezone" to "Set their timezone",
+            "It's about {time} at your business. We don't know their time zone.",
+        "thread.setTheirTimezone" to "Set their time zone",
 
         // --- The durable outbox (#234) ------------------------------------------
         "thread.outboxStale" to
@@ -1435,13 +1433,13 @@ object ThreadStrings : AppStrings.Section {
         "thread.fileSizeLimit" to "Les fichiers peuvent atteindre 25 Mo chacun.",
 
         // --- Merge fields ---------------------------------------------------------
-        "thread.mergeFirstName" to "Le prénom du client",
-        "thread.mergeAddress" to "L'adresse inscrite à sa fiche de contact",
-        "thread.mergeJobDay" to "Le jour de sa prochaine visite prévue",
-        "thread.mergeJobTime" to "L'heure de celle-ci",
-        "thread.mergeMyName" to "Votre prénom",
-        "thread.mergeBusinessName" to "Le nom de votre entreprise",
-        "thread.mergeOurNumber" to "Le numéro auquel il répond",
+        "thread.mergeFirstName" to "Prénom",
+        "thread.mergeAddress" to "Adresse",
+        "thread.mergeJobDay" to "Jour",
+        "thread.mergeJobTime" to "Heure",
+        "thread.mergeMyName" to "Mon prénom",
+        "thread.mergeBusinessName" to "Entreprise",
+        "thread.mergeOurNumber" to "Notre numéro",
         "thread.serverOnlyTokensNote" to
             "Le jour et l'heure se remplissent à l'envoi.",
 

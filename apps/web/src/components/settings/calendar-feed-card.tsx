@@ -6,7 +6,15 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ItemRow } from "@/components/ui/item-row";
 import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,7 +29,9 @@ import { checkFeedLink } from "@/lib/calendar/check-feed-link";
 import type { FeedLinkCheck } from "@/lib/calendar/check-feed-link";
 import { formatTimestamp } from "@/lib/format/time";
 
-/** Your tasks as a calendar other apps can follow (#245). */
+type View = "link" | "rotate" | "revoke";
+
+/** Your tasks as a calendar other apps can follow (#245): one row that opens the link. */
 export function CalendarFeedCard() {
   const t = useT();
   const status = useCalendarFeed();
@@ -29,59 +39,86 @@ export function CalendarFeedCard() {
   const revoke = useRevokeCalendarFeed();
   /** The server keeps only a hash, so this is the one time the link can be shown. */
   const [url, setUrl] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"rotate" | "revoke" | null>(null);
+  const [view, setView] = useState<View | null>(null);
 
   const onError = () => toast.error(t("calendarFeed.failed"));
+  const showOrClose = (which: View) => (open: boolean) => setView(open ? which : null);
 
   function createLink() {
     create.mutate(undefined, {
       onSuccess: (feed) => {
-        setAsking(null);
         setUrl(feed.url);
+        setView("link");
       },
       onError,
     });
   }
 
-  if (url) return <NewCalendarLink url={url} />;
-  if (status.isLoading) return <Skeleton className="h-9 w-48" />;
+  function turnOff() {
+    revoke.mutate(undefined, {
+      onSuccess: () => {
+        setUrl(null);
+        setView(null);
+      },
+      onError,
+    });
+  }
+
   if (status.isError) {
     return <LoadError variant="inline" onRetry={() => void status.refetch()} />;
   }
-  if (!status.data?.active) {
+  if (!status.data) {
     return (
-      <Button variant="outline" disabled={create.isPending} onClick={createLink}>
-        {t("calendarFeed.create")}
-      </Button>
+      <ItemRow title={t("calendarFeed.linkTitle")} value={<Skeleton className="h-4 w-8" />} />
     );
   }
 
+  const isOn = url !== null || status.data.active;
+
+  let description = t("calendarFeed.sectionDescription");
+  if (url) {
+    description = t("calendarFeed.linkPrivate");
+  } else if (status.data.active) {
+    description = status.data.last_read_at
+      ? t("calendarFeed.lastRead", {
+          when: formatTimestamp(status.data.last_read_at, { style: "long", t }),
+        })
+      : t("calendarFeed.neverRead");
+  }
+
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        {status.data.last_read_at
-          ? t("calendarFeed.lastRead", {
-              when: formatTimestamp(status.data.last_read_at, { style: "long", t }),
-            })
-          : t("calendarFeed.neverRead")}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={() => setAsking("rotate")}>
-          {t("calendarFeed.rotate")}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-destructive hover:text-destructive"
-          onClick={() => setAsking("revoke")}
-        >
-          {t("calendarFeed.revoke")}
-        </Button>
-      </div>
+    <>
+      <ItemRow
+        title={t("calendarFeed.linkTitle")}
+        value={t(isOn ? "account.on" : "account.off")}
+        onOpen={() => setView("link")}
+      />
+
+      <Dialog open={view === "link"} onOpenChange={showOrClose("link")}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("calendarFeed.linkTitle")}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
+          {url && <NewCalendarLink url={url} />}
+          {isOn ? (
+            <div className="divide-y divide-border-subtle">
+              {!url && (
+                <ItemRow title={t("calendarFeed.rotate")} onOpen={() => setView("rotate")} />
+              )}
+              <ItemRow title={t("calendarFeed.revoke")} onOpen={() => setView("revoke")} />
+            </div>
+          ) : (
+            <Button className="justify-self-start" disabled={create.isPending} onClick={createLink}>
+              {t("calendarFeed.create")}
+            </Button>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
-        open={asking === "rotate"}
-        onOpenChange={(open) => setAsking(open ? "rotate" : null)}
+        open={view === "rotate"}
+        onOpenChange={showOrClose("rotate")}
         tone="default"
         title={t("calendarFeed.rotateTitle")}
         description={t("calendarFeed.rotateBody")}
@@ -90,17 +127,15 @@ export function CalendarFeedCard() {
         onConfirm={createLink}
       />
       <ConfirmDialog
-        open={asking === "revoke"}
-        onOpenChange={(open) => setAsking(open ? "revoke" : null)}
+        open={view === "revoke"}
+        onOpenChange={showOrClose("revoke")}
         title={t("calendarFeed.revokeTitle")}
         description={t("calendarFeed.revokeBody")}
         confirmLabel={t("calendarFeed.revoke")}
         pending={revoke.isPending}
-        onConfirm={() =>
-          revoke.mutate(undefined, { onSuccess: () => setAsking(null), onError })
-        }
+        onConfirm={turnOff}
       />
-    </div>
+    </>
   );
 }
 
@@ -152,7 +187,6 @@ function NewCalendarLink({ url }: { url: string }) {
             {copied ? t("calendarFeed.copied") : t("calendarFeed.copy")}
           </Button>
         </div>
-        <p className="text-sm text-muted-foreground">{t("calendarFeed.linkPrivate")}</p>
         <LinkTrouble url={url} />
       </div>
     </div>

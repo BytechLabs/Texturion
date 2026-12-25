@@ -37,7 +37,7 @@ class OneFilledPrimaryGuardTest {
             },
         ),
         roster = listOf(
-            GuardException("features/settings/PortCards.kt", perFunction, 2, "Submit and Fix-and-resubmit belong to different port statuses, and the dialog's Check and Start are two steps of one dialog."),
+            GuardException("features/settings/PortCards.kt", perFunction, 1, "Check and Create are two steps of one dialog."),
             GuardException("features/settings/RegistrationForm.kt", perFunction, 1, "Edit details is what shows before the form opens; Save is what shows after. They never share the screen."),
             GuardException("features/settings/GreetingRecorderControls.kt", perFunction, 2, "Stop and Save are two states of one recorder, and Call me is in the dialog over it."),
             GuardException("features/compose/SendLater.kt", perFunction, 1, "The date and the time are two steps of one picker."),
@@ -67,7 +67,9 @@ class OneFilledPrimaryGuardTest {
                 "features/compose/Composer.kt",
                 "features/settings/BillingSection.kt",
                 "features/settings/CloseWorkspaceCard.kt",
+                "features/settings/GreetingRecorderControls.kt",
                 "features/settings/UsageSection.kt",
+                "features/setup/InvitedStep.kt",
                 "features/setup/PlanStep.kt",
             ),
             linked.sorted(),

@@ -72,8 +72,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.numberHoursIntro" to
             "The after-hours reply on this number follows this clock. " +
             "Leave it alone and it follows your workspace.",
-        "settingsMore.timezone" to "Timezone",
-        "settingsMore.chooseTimezone" to "Choose a timezone",
+        "settingsMore.timezone" to "Time zone",
+        "settingsMore.chooseTimezone" to "Choose a time zone",
         "settingsMore.roleLabel" to "Role",
         "settingsMore.openHours" to "Open hours",
         "settingsMore.numberIdentityTitle" to "How this number answers",
@@ -152,6 +152,13 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.release" to "Release",
         "settingsMore.statusSettingUp" to "Setting up",
         "settingsMore.statusOnHold" to "On hold",
+        "settingsMore.numberHoldAllowance" to "Your plan covers fewer numbers than you have.",
+        "settingsMore.numberHoldPastDue" to "The last payment didn't go through.",
+        "settingsMore.numberHoldCanceled" to "The subscription is canceled.",
+        "settingsMore.numberHoldStillGets" to
+            "This number still gets texts and calls, but you can't send or answer from it.",
+        "settingsMore.numberHoldAskOwner" to "Ask an owner or admin to bring it back.",
+        "settingsMore.numberHoldSeeHow" to "See how to bring it back",
         "settingsMore.statusActionNeeded" to "Action needed",
         "settingsMore.statusFailed" to "Couldn't set up",
         "settingsMore.releaseTitle" to "Release {number}?",
@@ -293,21 +300,26 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.streetAddress" to "Street address",
         "settingsMore.city" to "City",
         "settingsMore.bringNumber" to "Bring your existing number",
-        "settingsMore.portTransferring" to "Transferring to Loonext",
         "settingsMore.portSwitchDateUnknown" to "your switch-over date",
         "settingsMore.portStepSubmittedLabel" to "Transfer requested",
         "settingsMore.portStepDateConfirmedLabel" to "Switch-over date confirmed",
         "settingsMore.portStepNumberSwitchedLabel" to "Number switched",
         "settingsMore.portStepTextingLiveLabel" to "Texting live",
+        "settingsMore.portRowAssignmentBlocked" to "Your old texting provider still holds it",
+        "settingsMore.portRowReady" to "Ready to submit",
+        "settingsMore.portRowDocuments" to "Add your authorization and a recent bill",
+        "settingsMore.portRowProblems" to "{count} things to fix",
+        "settingsMore.portRowDate" to "{date}",
+        "settingsMore.portRowWaiting" to "Waiting for your current carrier",
+        "settingsMore.portRowTexting" to "Turning on texting",
+        "settingsMore.portMoving" to "Moving",
         "settingsMore.portStepDone" to ", done",
         "settingsMore.portStepUpcoming" to ", upcoming",
         "settingsMore.portStateSubmitted" to
             "Transfer in progress. We've sent the request to your current carrier. They usually " +
             "respond within a couple of business days. Your number still works on your old " +
             "carrier for now.",
-        "settingsMore.portStateFocConfirmed" to
-            "Locked in. Your number switches to Loonext on {date}. Nothing works differently " +
-            "until then. We'll email you when it switches.",
+        "settingsMore.portStateFocConfirmed" to "Your number moves to Loonext on {date}. We'll email you when it does.",
         "settingsMore.portStateNumberSwitched" to
             "Your number moved to Loonext. We're turning on texting now, usually about 10 " +
             "minutes, occasionally a business day or two. We'll email you the moment it's ready.",
@@ -321,7 +333,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "carrier campaign, then we'll finish connecting it. We'll retry automatically once " +
             "they do.",
         "settingsMore.portStateDocumentsPending" to
-            "Almost there. Upload your signed authorization (LOA) and a recent bill, then submit " +
+            "Almost there. Upload your signed authorization and a recent bill, then submit " +
             "the transfer to your carrier.",
         "settingsMore.portOwnerSubmits" to
             "An owner or admin uploads the documents and submits the transfer.",
@@ -332,6 +344,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.submitting" to "Submitting…",
         "settingsMore.submitTransfer" to "Submit transfer",
         "settingsMore.fixResubmit" to "Fix and resubmit",
+        "settingsMore.portFixAccountOnFile" to "On file, leave blank to keep it",
+        "settingsMore.portOtherDetails" to "Other details",
         "settingsMore.cancelTransfer" to "Cancel transfer",
         "settingsMore.cancelTransferTitle" to "Cancel this transfer?",
         "settingsMore.cancelTransferBody" to
@@ -339,27 +353,21 @@ object SettingsMoreStrings : AppStrings.Section {
             "there. You can start a new transfer any time.",
         "settingsMore.keepItGoing" to "Keep it going",
         "settingsMore.transferCancelled" to "Transfer cancelled.",
-        "settingsMore.beforeSwitch" to "Before your number switches",
         // The order is the copy here: cancelling early is the one mistake that
         // can genuinely lose the number, so it stays first in both languages.
-        "settingsMore.cutoverKeepOld" to "Keep your old service active.",
-        "settingsMore.cutoverKeepOldDetail" to
-            "Cancelling before the transfer finishes can release the number back to " +
-            "the carrier, and that is the one way to genuinely lose it.",
-        "settingsMore.cutoverExport" to "Export your message history.",
-        "settingsMore.cutoverExportDetail" to
-            "The number moves, your old conversations do not.",
-        "settingsMore.cutoverTellCrew" to "Tell the crew the switch date.",
-        "settingsMore.cutoverTellCrewDetail" to
-            "From that morning, calls and texts arrive in this inbox instead of the " +
-            "old one.",
-        "settingsMore.cutoverTextsTrail" to "Expect texting to trail calls.",
-        "settingsMore.cutoverTextsTrailDetail" to
-            "Voice and texting can finish on different clocks, so texts may take an " +
-            "extra day. We will tell you when both are live.",
+        "settingsMore.cutoverKeepOld" to
+            "Keep your old service until your number moves. Cancelling it early can lose you the number.",
+        "settingsMore.cutoverTextsTrail" to "Texts may take an extra day.",
         "settingsMore.loaUploaded" to "Signed authorization uploaded.",
-        "settingsMore.billUploaded" to "Carrier bill uploaded.",
-        "settingsMore.portDocsNote" to "PDF, PNG, or JPEG, up to 10 MB each.",
+        "settingsMore.portDocsNote" to "PDF, PNG, or JPEG, up to 10 MB.",
+        "settingsMore.portDocLoaLabel" to "Signed authorization",
+        "settingsMore.portDocInvoiceLabel" to "Recent bill",
+        "settingsMore.portDocOnFile" to "On file",
+        "settingsMore.portDocNoFile" to "No file chosen",
+        "settingsMore.portDocReplace" to "Replace",
+        "settingsMore.portDocChoose" to "Choose",
+        "settingsMore.portDocReplaceAria" to "Replace file: {label}",
+        "settingsMore.portDocChooseAria" to "Choose file: {label}",
         "settingsMore.portDocCaTemplate" to "Download the Canadian authorization template",
         "settingsMore.replaceLoa" to "Replace authorization",
         "settingsMore.uploadLoa" to "Upload authorization",
@@ -387,9 +395,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "Transfer created. Upload the two documents to submit it.",
         "settingsMore.creating" to "Creating…",
         "settingsMore.createTransfer" to "Create the transfer",
-        "settingsMore.reenterSecrets" to
-            "The account number and PIN are never shown back for security. " +
-            "Re-enter them.",
         "settingsMore.transferResubmitted" to "Transfer resubmitted.",
         "settingsMore.resubmitting" to "Resubmitting…",
         "settingsMore.resubmit" to "Resubmit",
@@ -397,14 +402,8 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- A carrier or registry refusal -----------------------------------
         // The refusal ITSELF stays the carrier's own words; only our framing
         // around it is here.
-        "settingsMore.subjectTransfer" to "transfer",
-        "settingsMore.subjectRegistration" to "registration",
-        "settingsMore.rejectionUnknownWhat" to
-            "The carrier turned down this {subject} and did not say why in a way " +
-            "we can translate.",
-        "settingsMore.rejectionUnknownFix" to
-            "Check the details below against your official registration paperwork, " +
-            "and reply to us if nothing looks wrong.",
+        "settingsMore.rejectionUnknownWhat" to "The carrier turned this down without a clear reason.",
+        "settingsMore.rejectionUnknownFix" to "Check your details against your paperwork, and write to us if nothing looks wrong.",
         "settingsMore.carrierSaid" to "The carrier said: {reason}",
         "settingsMore.takeMeToIt" to "Take me to it",
         "settingsMore.getHelp" to "Get help from us",
@@ -591,7 +590,7 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- The settings index ----------------------------------------------
         "settingsMore.sectionWorkspace" to "Workspace",
-        "settingsMore.sectionWorkspaceBlurb" to "Name, business identification, timezone",
+        "settingsMore.sectionWorkspaceBlurb" to "Name, business identification, time zone",
         "settingsMore.sectionHours" to "Business hours",
         "settingsMore.sectionHoursBlurb" to "When you're open, days off, who's on call",
         "settingsMore.sectionCalling" to "Calling",
@@ -658,7 +657,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.searchPlaceholder" to "Search settings",
         "settingsMore.searchClear" to "Clear search",
         "settingsMore.searchEmpty" to "No setting matches \"{query}\".",
-        "settingsMore.searchPath" to "{group} › {section}",
         "settingsMore.groupWorkspace" to "Business",
         "settingsMore.groupMessages" to "Messages",
         "settingsMore.groupPhone" to "Calls and numbers",
@@ -690,11 +688,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tagsDesc" to
             "What the crew has been tagging, and how often. The " +
             "quiet ones at the bottom are usually duplicates of something above.",
-        "settingsMore.describe" to "Describe",
-        "settingsMore.edit" to "Edit",
         "settingsMore.merge" to "Merge",
         "settingsMore.merging" to "Merging…",
-        "settingsMore.tagDescribePlaceholder" to "What does this one mean?",
+        "settingsMore.tagDescriptionLabel" to "What does this one mean?",
         // "never used" reads as a verdict; "0 threads" reads as a loading state.
         "settingsMore.tagNeverUsed" to "never used",
         "settingsMore.tagOneThread" to "1 conversation",
@@ -709,17 +705,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.mergeDirection" to
             "{uses} moves to \"{target}\". \"{tag}\" stops existing.",
         "settingsMore.mergedInto" to "Merged into \"{target}\".",
-        "settingsMore.tagLockTitle" to "Who can create tags",
-        "settingsMore.tagLockDesc" to
-            "Anyone on the crew can add a tag by default. Lock it once " +
-            "your list is the list.",
         "settingsMore.tagLockLabel" to "Only owners and admins can create tags",
-        "settingsMore.tagLockSupporting" to
-            "Everyone can still use every tag you already have. This only " +
-            "stops new ones being invented mid-job.",
-        "settingsMore.tagLockedNote" to
-            "A tech who needs a category you do not have will leave the conversation " +
-            "untagged rather than ask. Check the list below now and then.",
+        "settingsMore.tagLockSupporting" to "Everyone can still use the tags you have.",
 
         // -- The team --------------------------------------------------------
         "settingsMore.members" to "Members",
@@ -791,18 +778,14 @@ object SettingsMoreStrings : AppStrings.Section {
         // The merge-field chips are `MergeFields.VARIABLES`', in the composer.
         "settingsMore.templatesIntro" to
             "Replies you type all the time, saved once. Tap Templates in the composer " +
-            "to insert one. Anyone on the crew can add or change them.",
+            "to insert one.",
         "settingsMore.savedReplies" to "Saved replies",
         "settingsMore.noTemplatesYet" to
             "No templates yet. Save a reply you send often, then insert " +
             "it from Templates in the composer.",
-        "settingsMore.createFirstTemplate" to "Create your first template",
         "settingsMore.newTemplate" to "New template",
         "settingsMore.editTemplate" to "Edit template",
         "settingsMore.createTemplate" to "Create template",
-        "settingsMore.savedReply" to "Saved reply",
-        "settingsMore.updatedJustNow" to "Updated just now",
-        "settingsMore.updatedAgo" to "Updated {ago}",
         "settingsMore.updatedOn" to "Updated {when}",
         "settingsMore.updatedBy" to "{line} by {editor}",
         "settingsMore.templateName" to "Name",
@@ -810,11 +793,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.templateMessage" to "Message",
         "settingsMore.templateMessageSample" to
             "On our way. See you in about 20 minutes.",
-        "settingsMore.templateCounter" to "{used}/{max}, ",
-        "settingsMore.oneSegmentPerSend" to "1 segment per send",
-        "settingsMore.segmentsPerSend" to "{count} segments per send",
         "settingsMore.templateCategory" to "Category (optional)",
-        "settingsMore.templateCategorySample" to "Quoting",
         "settingsMore.variablesTapToInsert" to "Variables: tap to insert",
         "settingsMore.previewFor" to "Preview for {name}",
         "settingsMore.templateCreated" to "Template created.",
@@ -850,7 +829,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Waiting on carrier review, typically a few business days. Calls keep working with " +
             "your current carrier the whole time.",
         "settingsMore.hostedStateActionRequired" to
-            "The carrier needs your signed authorization (LOA) and a recent bill before it can " +
+            "The carrier needs your signed authorization and a recent bill before it can " +
             "continue.",
         "settingsMore.hostedStateInProgress" to
             "Your documents are with the carrier for review. Nothing to do; texting turns on " +
@@ -896,6 +875,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tfaAddPasskey" to "Add a passkey",
         "settingsMore.tfaAddAuthenticator" to "Add an authenticator app",
         "settingsMore.tfaUsePasskey" to "Use a passkey",
+        "settingsMore.tfaUseAuthenticator" to "Use an authenticator app",
         "settingsMore.tfaPasskeyFactorName" to "Passkey on Android",
         "settingsMore.tfaPasskeyFailed" to
             "Couldn't add a passkey. Try again, or use an authenticator app.",
@@ -1106,7 +1086,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.micUnavailable" to
             "The microphone is not available. Close any call and try again.",
         "settingsMore.micRefused" to
-            "Allow the microphone in Settings and try again, or record by phone.",
+            "Allow the microphone in Settings and try again.",
         "settingsMore.nothingRecorded" to
             "Nothing was recorded. Try holding the phone closer.",
         "settingsMore.greetingSaved" to "Callers now hear your recording.",
@@ -1163,7 +1143,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.contactLabel" to "Contact",
         "settingsMore.timezoneDesc" to
             "It's {time} now. Your business hours and reports use this time.",
-        "settingsMore.noTimezoneMatch" to "No timezone matches \"{query}\".",
+        "settingsMore.noTimezoneMatch" to "No time zone matches \"{query}\".",
         "settingsMore.signFirstText" to "Sign your first text",
         "settingsMore.newCustomerTitle" to "Texting a new customer",
         "settingsMore.signFirstTextSupporting" to
@@ -1399,6 +1379,15 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.release" to "Libérer",
         "settingsMore.statusSettingUp" to "Configuration en cours",
         "settingsMore.statusOnHold" to "En attente",
+        "settingsMore.numberHoldAllowance" to "Votre forfait couvre moins de numéros que vous en avez.",
+        "settingsMore.numberHoldPastDue" to "Le dernier paiement n'a pas été accepté.",
+        "settingsMore.numberHoldCanceled" to "L'abonnement est annulé.",
+        "settingsMore.numberHoldStillGets" to
+            "Ce numéro reçoit encore les textos et les appels, mais vous ne pouvez " +
+            "pas envoyer ni répondre.",
+        "settingsMore.numberHoldAskOwner" to
+            "Demandez à un propriétaire ou à un administrateur de le récupérer.",
+        "settingsMore.numberHoldSeeHow" to "Voir comment le récupérer",
         "settingsMore.statusActionNeeded" to "Action requise",
         "settingsMore.statusFailed" to "Configuration impossible",
         "settingsMore.releaseTitle" to "Libérer {number} ?",
@@ -1546,12 +1535,19 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.streetAddress" to "Adresse",
         "settingsMore.city" to "Ville",
         "settingsMore.bringNumber" to "Amener votre numéro actuel",
-        "settingsMore.portTransferring" to "Transfert vers Loonext en cours",
         "settingsMore.portSwitchDateUnknown" to "votre date de basculement",
         "settingsMore.portStepSubmittedLabel" to "Transfert demandé",
         "settingsMore.portStepDateConfirmedLabel" to "Date de basculement confirmée",
         "settingsMore.portStepNumberSwitchedLabel" to "Numéro basculé",
         "settingsMore.portStepTextingLiveLabel" to "Textos en service",
+        "settingsMore.portRowAssignmentBlocked" to "Votre ancien fournisseur de textos le retient encore",
+        "settingsMore.portRowReady" to "Prêt à envoyer",
+        "settingsMore.portRowDocuments" to "Ajoutez votre autorisation et une facture récente",
+        "settingsMore.portRowProblems" to "{count} choses à corriger",
+        "settingsMore.portRowDate" to "Le {date}",
+        "settingsMore.portRowWaiting" to "Réponse attendue de votre fournisseur actuel",
+        "settingsMore.portRowTexting" to "Activation des textos",
+        "settingsMore.portMoving" to "En transfert",
         "settingsMore.portStepDone" to ", terminé",
         "settingsMore.portStepUpcoming" to ", à venir",
         "settingsMore.portStateSubmitted" to
@@ -1559,8 +1555,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "répond habituellement en deux jours ouvrables. Votre numéro fonctionne encore chez " +
             "votre ancien fournisseur pour l'instant.",
         "settingsMore.portStateFocConfirmed" to
-            "C'est confirmé. Votre numéro passe à Loonext le {date}. Rien ne change d'ici là. " +
-            "Nous vous écrirons au moment du basculement.",
+            "Votre numéro passe à Loonext le {date}. Nous vous écrirons à ce moment-là.",
         "settingsMore.portStateNumberSwitched" to
             "Votre numéro est passé à Loonext. Nous activons les textos, généralement en une " +
             "dizaine de minutes, parfois en un ou deux jours ouvrables. Nous vous écrirons dès " +
@@ -1575,7 +1570,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "{number} de sa campagne, puis nous terminerons le raccordement. Nous réessaierons " +
             "automatiquement dès que ce sera fait.",
         "settingsMore.portStateDocumentsPending" to
-            "Presque terminé. Téléversez votre autorisation signée (LOA) et une facture récente, " +
+            "Presque terminé. Téléversez votre autorisation signée et une facture récente, " +
             "puis envoyez le transfert à votre fournisseur.",
         "settingsMore.portOwnerSubmits" to
             "Un propriétaire ou un administrateur téléverse les documents et envoie le transfert.",
@@ -1588,6 +1583,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.submitting" to "Envoi en cours…",
         "settingsMore.submitTransfer" to "Soumettre le transfert",
         "settingsMore.fixResubmit" to "Corriger et soumettre de nouveau",
+        "settingsMore.portFixAccountOnFile" to "Au dossier, laissez vide pour le conserver",
+        "settingsMore.portOtherDetails" to "Autres renseignements",
         "settingsMore.cancelTransfer" to "Annuler le transfert",
         "settingsMore.cancelTransferTitle" to "Annuler ce transfert ?",
         "settingsMore.cancelTransferBody" to
@@ -1595,27 +1592,19 @@ object SettingsMoreStrings : AppStrings.Section {
             "Vous pouvez démarrer un nouveau transfert à tout moment.",
         "settingsMore.keepItGoing" to "Poursuivre",
         "settingsMore.transferCancelled" to "Transfert annulé.",
-        "settingsMore.beforeSwitch" to "Avant la bascule de votre numéro",
-        "settingsMore.cutoverKeepOld" to "Gardez votre ancien service actif.",
-        "settingsMore.cutoverKeepOldDetail" to
-            "Annuler avant la fin du transfert peut rendre le numéro au " +
-            "fournisseur, et c'est la seule façon de le perdre pour de bon.",
-        "settingsMore.cutoverExport" to "Exportez votre historique de messages.",
-        "settingsMore.cutoverExportDetail" to
-            "Le numéro change de main, pas vos anciennes conversations.",
-        "settingsMore.cutoverTellCrew" to "Dites la date de bascule à l'équipe.",
-        "settingsMore.cutoverTellCrewDetail" to
-            "À partir de ce matin-là, les appels et les textos arrivent dans cette " +
-            "boîte de réception plutôt que dans l'ancienne.",
-        "settingsMore.cutoverTextsTrail" to
-            "Les textos peuvent suivre les appels avec du retard.",
-        "settingsMore.cutoverTextsTrailDetail" to
-            "La voix et les textos peuvent se terminer à des moments différents : " +
-            "les textos peuvent prendre une journée de plus. Nous vous dirons " +
-            "quand les deux seront actifs.",
+        "settingsMore.cutoverKeepOld" to
+            "Gardez votre ancien service jusqu'au transfert. L'annuler avant peut vous faire perdre le numéro.",
+        "settingsMore.cutoverTextsTrail" to "Les textos peuvent prendre une journée de plus.",
         "settingsMore.loaUploaded" to "Autorisation signée téléversée.",
-        "settingsMore.billUploaded" to "Facture du fournisseur téléversée.",
-        "settingsMore.portDocsNote" to "PDF, PNG ou JPEG, 10 Mo au maximum chacun.",
+        "settingsMore.portDocsNote" to "PDF, PNG ou JPEG, 10 Mo au maximum.",
+        "settingsMore.portDocLoaLabel" to "Autorisation signée",
+        "settingsMore.portDocInvoiceLabel" to "Facture récente",
+        "settingsMore.portDocOnFile" to "Au dossier",
+        "settingsMore.portDocNoFile" to "Aucun fichier choisi",
+        "settingsMore.portDocReplace" to "Remplacer",
+        "settingsMore.portDocChoose" to "Choisir",
+        "settingsMore.portDocReplaceAria" to "Remplacer le fichier : {label}",
+        "settingsMore.portDocChooseAria" to "Choisir un fichier : {label}",
         "settingsMore.portDocCaTemplate" to "Télécharger le modèle d'autorisation canadien",
         "settingsMore.replaceLoa" to "Remplacer l'autorisation",
         "settingsMore.uploadLoa" to "Téléverser l'autorisation",
@@ -1646,22 +1635,13 @@ object SettingsMoreStrings : AppStrings.Section {
             "Transfert créé. Téléversez les deux documents pour le soumettre.",
         "settingsMore.creating" to "Création…",
         "settingsMore.createTransfer" to "Créer le transfert",
-        "settingsMore.reenterSecrets" to
-            "Le numéro de compte et le NIP ne sont jamais réaffichés, par sécurité. " +
-            "Entrez-les de nouveau.",
         "settingsMore.transferResubmitted" to "Transfert soumis de nouveau.",
         "settingsMore.resubmitting" to "Nouvelle soumission…",
         "settingsMore.resubmit" to "Soumettre de nouveau",
 
         // -- A carrier or registry refusal -----------------------------------
-        "settingsMore.subjectTransfer" to "transfert",
-        "settingsMore.subjectRegistration" to "inscription",
-        "settingsMore.rejectionUnknownWhat" to
-            "Le fournisseur a refusé ce {subject} sans en donner la raison d'une " +
-            "façon que nous pouvons traduire.",
-        "settingsMore.rejectionUnknownFix" to
-            "Comparez les renseignements ci-dessous avec vos documents officiels " +
-            "d'entreprise, et répondez-nous si tout semble correct.",
+        "settingsMore.rejectionUnknownWhat" to "Le fournisseur a refusé la demande sans raison claire.",
+        "settingsMore.rejectionUnknownFix" to "Comparez vos renseignements à vos documents, et écrivez-nous si tout semble correct.",
         "settingsMore.carrierSaid" to "Le fournisseur a dit : {reason}",
         "settingsMore.takeMeToIt" to "M'y amener",
         "settingsMore.getHelp" to "Obtenir de l'aide",
@@ -1929,7 +1909,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.searchPlaceholder" to "Rechercher dans les paramètres",
         "settingsMore.searchClear" to "Effacer la recherche",
         "settingsMore.searchEmpty" to "Aucun paramètre ne correspond à « {query} ».",
-        "settingsMore.searchPath" to "{group} › {section}",
         "settingsMore.groupWorkspace" to "Entreprise",
         "settingsMore.groupMessages" to "Messages",
         "settingsMore.groupPhone" to "Appels et numéros",
@@ -1964,11 +1943,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tagsDesc" to
             "Ce que l'équipe étiquette, et à quelle fréquence. Celles qui " +
             "traînent en bas sont souvent des doublons de quelque chose plus haut.",
-        "settingsMore.describe" to "Décrire",
-        "settingsMore.edit" to "Modifier",
         "settingsMore.merge" to "Fusionner",
         "settingsMore.merging" to "Fusion…",
-        "settingsMore.tagDescribePlaceholder" to "Qu'est-ce que celle-ci veut dire ?",
+        "settingsMore.tagDescriptionLabel" to "Qu'est-ce que celle-ci veut dire ?",
         "settingsMore.tagNeverUsed" to "jamais utilisée",
         "settingsMore.tagOneThread" to "1 conversation",
         "settingsMore.tagThreads" to "{count} conversations",
@@ -1981,19 +1958,10 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.mergeDirection" to
             "{uses} passe à « {target} ». « {tag} » cesse d'exister.",
         "settingsMore.mergedInto" to "Fusionnée avec « {target} ».",
-        "settingsMore.tagLockTitle" to "Qui peut créer des étiquettes",
-        "settingsMore.tagLockDesc" to
-            "Par défaut, toute l'équipe peut ajouter une étiquette. Verrouillez " +
-            "une fois que votre liste est la bonne.",
         "settingsMore.tagLockLabel" to
             "Seuls les propriétaires et les admins peuvent créer des étiquettes",
         "settingsMore.tagLockSupporting" to
-            "Tout le monde peut encore utiliser les étiquettes existantes. Cela " +
-            "empêche seulement d'en inventer de nouvelles en plein travail.",
-        "settingsMore.tagLockedNote" to
-            "Un technicien qui a besoin d'une catégorie que vous n'avez pas " +
-            "laissera la conversation sans étiquette plutôt que de demander. " +
-            "Revoyez la liste ci-dessous de temps en temps.",
+            "Tout le monde peut encore utiliser les étiquettes existantes.",
 
         // -- The team --------------------------------------------------------
         "settingsMore.members" to "Membres",
@@ -2071,31 +2039,22 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- Saved replies ---------------------------------------------------
         "settingsMore.templatesIntro" to
             "Les réponses que vous tapez tout le temps, enregistrées une fois. " +
-            "Touchez Modèles dans le composeur pour en insérer une. Toute " +
-            "l'équipe peut en ajouter ou les modifier.",
+            "Touchez Modèles dans le composeur pour en insérer une.",
         "settingsMore.savedReplies" to "Réponses enregistrées",
         "settingsMore.noTemplatesYet" to
             "Aucun modèle pour l'instant. Enregistrez une réponse que vous envoyez " +
             "souvent, puis insérez-la depuis Modèles dans le composeur.",
-        "settingsMore.createFirstTemplate" to "Créer votre premier modèle",
         "settingsMore.newTemplate" to "Nouveau modèle",
         "settingsMore.editTemplate" to "Modifier le modèle",
         "settingsMore.createTemplate" to "Créer le modèle",
-        "settingsMore.savedReply" to "Réponse enregistrée",
-        "settingsMore.updatedJustNow" to "Mis à jour à l'instant",
-        "settingsMore.updatedAgo" to "Mis à jour {ago}",
-        "settingsMore.updatedOn" to "Mis à jour le {when}",
+        "settingsMore.updatedOn" to "Mis à jour {when}",
         "settingsMore.updatedBy" to "{line} par {editor}",
         "settingsMore.templateName" to "Nom",
         "settingsMore.templateNameSample" to "En route",
         "settingsMore.templateMessage" to "Message",
         "settingsMore.templateMessageSample" to
             "Nous sommes en route. On arrive dans une vingtaine de minutes.",
-        "settingsMore.templateCounter" to "{used}/{max}, ",
-        "settingsMore.oneSegmentPerSend" to "1 segment par envoi",
-        "settingsMore.segmentsPerSend" to "{count} segments par envoi",
         "settingsMore.templateCategory" to "Catégorie (facultatif)",
-        "settingsMore.templateCategorySample" to "Soumissions",
         "settingsMore.variablesTapToInsert" to "Variables : touchez pour insérer",
         "settingsMore.previewFor" to "Aperçu pour {name}",
         "settingsMore.templateCreated" to "Modèle créé.",
@@ -2131,7 +2090,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "appels continuent de fonctionner avec votre fournisseur actuel pendant tout ce " +
             "temps.",
         "settingsMore.hostedStateActionRequired" to
-            "Le fournisseur a besoin de votre autorisation signée (LOA) et d'une facture récente " +
+            "Le fournisseur a besoin de votre autorisation signée et d'une facture récente " +
             "avant de pouvoir continuer.",
         "settingsMore.hostedStateInProgress" to
             "Vos documents sont chez le fournisseur pour examen. Rien à faire ; les textos " +
@@ -2180,6 +2139,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tfaAddAuthenticator" to
             "Ajouter une application d'authentification",
         "settingsMore.tfaUsePasskey" to "Utiliser une clé d'accès",
+        "settingsMore.tfaUseAuthenticator" to "Utiliser une application d'authentification",
         "settingsMore.tfaPasskeyFactorName" to "Clé d'accès sur Android",
         "settingsMore.tfaPasskeyFailed" to
             "Impossible d'ajouter une clé d'accès. Réessayez, ou utilisez une " +
@@ -2409,7 +2369,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.micUnavailable" to
             "Le microphone n'est pas disponible. Terminez tout appel et réessayez.",
         "settingsMore.micRefused" to
-            "Autorisez le microphone dans les Paramètres et réessayez, ou enregistrez par téléphone.",
+            "Autorisez le microphone dans les Paramètres et réessayez.",
         "settingsMore.nothingRecorded" to
             "Rien n'a été enregistré. Essayez de tenir le téléphone plus près.",
         "settingsMore.greetingSaved" to "Vos appelants entendent maintenant votre enregistrement.",

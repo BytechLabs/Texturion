@@ -556,12 +556,19 @@ struct SettingsRepository: Sendable {
         try await api.get("/v1/sessions")
     }
 
-    /// Sign one device out.
-    func revokeMySession(sessionId: String) async throws -> SessionRevokeResult {
-        try await api.post(
-            "/v1/sessions/revoke",
-            body: JSONValue.object(["session_id": .string(sessionId)])
-        )
+    /// Sign one device out, which may be several sign-ins.
+    func revokeMySessions(_ sessionIds: [String]) async throws {
+        for id in sessionIds {
+            do {
+                let _: SessionRevokeResult = try await api.post(
+                    "/v1/sessions/revoke",
+                    body: JSONValue.object(["session_id": .string(id)])
+                )
+            } catch let error as ApiError where error.code == ApiErrorCode.notFound {
+                // Already gone is what was asked for.
+                continue
+            }
+        }
     }
 
     /// Sign out everywhere EXCEPT this phone. There is deliberately no "and

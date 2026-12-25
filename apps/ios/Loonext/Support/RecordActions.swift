@@ -52,6 +52,8 @@ struct RecordAction: Identifiable, Equatable, Sendable {
     var note: Bool = false
     /// Non-empty means choosing it opens these choices.
     var submenu: [RecordSubAction] = []
+    /// What the label's one gap says, such as the 12 of "Select all 12".
+    var count: Int?
 }
 
 extension Array where Element == RecordAction {

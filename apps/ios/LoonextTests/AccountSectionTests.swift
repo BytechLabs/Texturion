@@ -20,11 +20,14 @@ final class AccountSectionTests: XCTestCase {
     }
 
     func testThePasswordFormInBothThemes() async throws {
-        try await signingIn("account password form", openForm: .password, mfa: noSecondStep)
+        try await keepPictures("account password form", height: 420) { server in
+            AccountPasswordSheet(scope: scope(server, role: MemberRole.member), onDismiss: {})
+                .background(BrandColor.canvas)
+        }
     }
 
     func testTwoFactorTurnedOnInBothThemes() async throws {
-        try await signingIn("account two factor on", openForm: nil, mfa: authenticatorOn)
+        try await signingIn("account two factor on", mfa: authenticatorOn)
     }
 
     // MARK: - Profile
@@ -86,7 +89,7 @@ final class AccountSectionTests: XCTestCase {
 
     // MARK: - Deleting the account
 
-    func testAnOwnerIsToldWhatToDoFirstInsteadOfAButton() throws {
+    func testAnOwnerIsToldWhatToDoFirst() throws {
         XCTAssertEqual(ownedWorkspaceNames(person(role: MemberRole.member)), [])
         XCTAssertEqual(ownedWorkspaceNames(person(role: MemberRole.owner)), ["Harbour Painting"])
         XCTAssertEqual(
@@ -98,15 +101,17 @@ final class AccountSectionTests: XCTestCase {
                 .hasPrefix("Harbour Painting et Birch Decks vous appartiennent.")
         )
 
+        // One row for everybody, and what it opens depends on what they own.
         let row = try rowSource()
+        XCTAssertEqual(row.components(separatedBy: "asking = true").count - 1, 1)
         let withoutWorkspaces = try XCTUnwrap(row.range(of: "if owned.isEmpty {"))
         let withWorkspaces = try XCTUnwrap(
             row.range(of: "} else {", range: withoutWorkspaces.upperBound ..< row.endIndex)
         )
         XCTAssertTrue(
-            row[withoutWorkspaces.upperBound ..< withWorkspaces.lowerBound].contains("asking = true")
+            row[withoutWorkspaces.upperBound ..< withWorkspaces.lowerBound].contains("DeleteAccountSheet(")
         )
-        XCTAssertFalse(row[withWorkspaces.upperBound...].contains("asking = true"))
+        XCTAssertTrue(row[withWorkspaces.upperBound...].contains("ownerFirst(owned)"))
     }
 
     func testTheWordToTypeIsInTheReadersLanguage() {
@@ -196,12 +201,12 @@ final class AccountSectionTests: XCTestCase {
         }
     }
 
-    private func signingIn(_ name: String, openForm: SignInForm?, mfa: String) async throws {
+    private func signingIn(_ name: String, mfa: String) async throws {
         try await keepPictures(
             name, height: 640, answers: ["GET /v1/mfa": mfa], until: "GET /v1/mfa"
         ) { server in
             VStack(spacing: 0) {
-                SigningInCard(scope: scope(server, role: MemberRole.member), openForm: openForm)
+                SigningInCard(scope: scope(server, role: MemberRole.member))
                 Spacer()
             }
             .padding(.vertical, 10)

@@ -18,7 +18,10 @@ import androidx.compose.material.icons.outlined.Inbox
 import com.loonext.android.ui.common.EmptyState
 import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.MAIN_ACTION_SIZE
+import com.loonext.android.ui.common.PickedMark
+import com.loonext.android.ui.common.pickedRowColor
 import com.loonext.android.ui.common.SelectionBar
+import com.loonext.android.ui.common.SelectionMainAction
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.SearchField
@@ -36,6 +39,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -201,15 +205,14 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.loonext.android.features.compose.MergeFields
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import com.loonext.android.ui.common.asToggleButton
-import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.cappedAtLargeText
 import com.loonext.android.ui.common.selectableRow
+import com.loonext.android.ui.common.stepsAside
 
 // #280: internal rather than file-private so SavedViews.kt can translate a
 // stored view into a tab selection. Same module, same package.
@@ -347,7 +350,11 @@ private data class InboxNotice(
 private const val UNASSIGNED_CHOICE = "unassigned"
 
 /** The selection menu's Tags row; the conversation's own actions have no such id. */
-private const val TAGS_ACTION = "tags"
+private object BulkMenu {
+    const val SELECT_LOADED = "select-loaded"
+    const val SELECT_MATCHING = "select-matching"
+    const val TAGS = "tags"
+}
 
 @Stable
 private class InboxController(
@@ -1362,7 +1369,8 @@ private class InboxController(
                 allowedActions = row.allowed_actions,
                 hasMembers = people.isNotEmpty(),
                 surface = ConversationSurface(
-                    canOpen = true,
+                    // Pressing the row already opens it.
+                    canOpen = false,
                     hasGallery = false,
                     hasCatchUp = false,
                     hasNewTask = false,
@@ -1392,7 +1400,6 @@ private class InboxController(
         row: ConversationListItem,
         actionId: String,
         subId: String?,
-        onOpen: (String) -> Unit,
     ) {
         clearSelection()
         fun call(block: suspend () -> Unit) {
@@ -1406,7 +1413,6 @@ private class InboxController(
             }
         }
         when (actionId) {
-            ConversationActionId.OPEN -> onOpen(row.id)
             ConversationActionId.MARK_READ, ConversationActionId.MARK_UNREAD -> toggleRead(row)
             ConversationActionId.CLOSE, ConversationActionId.REOPEN -> toggleStatus(row)
             ConversationActionId.ASSIGN -> call {
@@ -1604,6 +1610,7 @@ private fun InboxList(
         }
     }
 
+    val isPicking = !searchOpen && controller.state is LoadState.Ready && !controller.selection.isEmpty()
     var barHeight by remember { mutableStateOf(0.dp) }
     Box(modifier.fillMaxSize()) {
         if (searchOpen) {
@@ -1640,6 +1647,7 @@ private fun InboxList(
                     unreadCount = controller.pinnedRows.count { it.unread } +
                         controller.rows.count { it.unread },
                     compact = compact,
+                    isPicking = isPicking,
                     onSearch = { searchOpen = true },
                     onDisplayChange = { value -> scope.launch { graph.prefs.setInboxCompact(value) } },
                 )
@@ -1745,17 +1753,13 @@ private fun InboxList(
             )
         }
 
-        if (!searchOpen && controller.state is LoadState.Ready && !controller.selection.isEmpty()) {
-            SelectionBar(onHeight = { barHeight = it }, Modifier.padding(horizontal = 18.dp)) {
-                BulkSelectionBar(
-                    controller = controller,
-                    viewer = RecordViewer.of(me.memberships.firstOrNull { it.company_id == companyId }?.role),
-                    onOpen = { id ->
-                        controller.markLocallyRead(id)
-                        onOpen(id)
-                    },
-                )
-            }
+        if (isPicking) {
+            BulkSelectionBar(
+                controller = controller,
+                viewer = RecordViewer.of(me.memberships.firstOrNull { it.company_id == companyId }?.role),
+                onHeight = { barHeight = it },
+                modifier = Modifier.padding(horizontal = 18.dp),
+            )
         }
         AppSnackbarHost(
             snackbar,
@@ -1798,6 +1802,7 @@ private fun InboxScheduledLink(scheduledCount: Int, onClick: () -> Unit) {
 private fun InboxHeader(
     unreadCount: Int,
     compact: Boolean,
+    isPicking: Boolean,
     onSearch: () -> Unit,
     onDisplayChange: (Boolean) -> Unit,
 ) {
@@ -1821,22 +1826,24 @@ private fun InboxHeader(
             }
         }
         Spacer(Modifier.width(8.dp))
-        PaperIconButton(
-            icon = Icons.Outlined.Search,
-            contentDescription = t("inbox.searchAria"),
-            onClick = onSearch,
-        )
-        Spacer(Modifier.width(6.dp))
-        SelectField(
-            options = listOf(
-                SelectOption(false, t("inbox.displayPreview")),
-                SelectOption(true, t("inbox.displayCompact")),
-            ),
-            selected = compact,
-            onSelect = onDisplayChange,
-            label = t("inbox.displayOptions"),
-            triggerIcon = Icons.Outlined.ViewStream,
-        )
+        Row(Modifier.stepsAside(isPicking), verticalAlignment = Alignment.CenterVertically) {
+            PaperIconButton(
+                icon = Icons.Outlined.Search,
+                contentDescription = t("inbox.searchAria"),
+                onClick = onSearch,
+            )
+            Spacer(Modifier.width(6.dp))
+            SelectField(
+                options = listOf(
+                    SelectOption(false, t("inbox.displayPreview")),
+                    SelectOption(true, t("inbox.displayCompact")),
+                ),
+                selected = compact,
+                onSelect = onDisplayChange,
+                label = t("inbox.displayOptions"),
+                triggerIcon = Icons.Outlined.ViewStream,
+            )
+        }
     }
 }
 
@@ -1936,7 +1943,6 @@ internal fun GroupedRow(
     onClick: (() -> Unit)? = null,
     /** #275: long-press enters selection mode. Null on rows that cannot be selected. */
     onLongClick: (() -> Unit)? = null,
-    /** #275: Material's selection treatment — a tinted card, not a checkbox column. */
     selected: Boolean = false,
     /** True while any row is selected: only then does a row say whether it is one of them. */
     selecting: Boolean = false,
@@ -1953,10 +1959,7 @@ internal fun GroupedRow(
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(
-                if (selected) MaterialTheme.colorScheme.secondaryContainer
-                else MaterialTheme.colorScheme.surface,
-            )
+            .background(pickedRowColor(selected))
             .selectableRow(selecting, selected)
             .let {
                 when {
@@ -2043,7 +2046,8 @@ private fun ConversationListPane(
                     first = index == 0,
                     last = index == controller.pinnedRows.lastIndex,
                     // Realtime arrivals fade in; re-sorts glide instead of jump.
-                    modifier = Modifier.animateItem().then(conversationRowActions(row, controller)),
+                    modifier = Modifier.animateItem()
+                        .then(if (selecting) Modifier else conversationRowActions(row, controller)),
                     onClick = {
                         if (selecting) controller.toggleSelected(row.id) else onOpen(row.id)
                     },
@@ -2051,7 +2055,14 @@ private fun ConversationListPane(
                     selected = controller.selection.isRowSelected(row.id),
                     selecting = selecting,
                 ) {
-                    SwipeableConversationRow(row, controller, assigneeName(row), outboxStatuses[row.id], compact) {
+                    SwipeableConversationRow(
+                        row,
+                        controller,
+                        assigneeName(row),
+                        outboxStatuses[row.id],
+                        compact,
+                        isPicked = controller.selection.isRowSelected(row.id).takeIf { selecting },
+                    ) {
                         if (selecting) controller.toggleSelected(row.id) else onOpen(row.id)
                     }
                 }
@@ -2067,7 +2078,8 @@ private fun ConversationListPane(
             GroupedRow(
                 first = index == 0,
                 last = index == controller.rows.lastIndex,
-                modifier = Modifier.animateItem().then(conversationRowActions(row, controller)),
+                modifier = Modifier.animateItem()
+                    .then(if (selecting) Modifier else conversationRowActions(row, controller)),
                 // #275: in selection mode a tap toggles rather than opens. That is
                 // the Android convention and it is also the only workable one — a
                 // long-press to start and then taps to continue, rather than
@@ -2079,7 +2091,14 @@ private fun ConversationListPane(
                 selected = controller.selection.isRowSelected(row.id),
                 selecting = selecting,
             ) {
-                SwipeableConversationRow(row, controller, assigneeName(row), outboxStatuses[row.id], compact) {
+                SwipeableConversationRow(
+                    row,
+                    controller,
+                    assigneeName(row),
+                    outboxStatuses[row.id],
+                    compact,
+                    isPicked = controller.selection.isRowSelected(row.id).takeIf { selecting },
+                ) {
                     if (selecting) controller.toggleSelected(row.id) else onOpen(row.id)
                 }
             }
@@ -2159,12 +2178,14 @@ private fun SwipeableConversationRow(
     assigneeName: String?,
     outboxBlocked: Boolean?,
     compact: Boolean,
+    isPicked: Boolean?,
     onClick: () -> Unit,
 ) {
     val haptics = rememberHaptics()
     val closed = row.status == ConversationStatus.CLOSED
+    val isPicking = isPicked != null
     SwipeActionRow(
-        startAction = SwipeAction(
+        startAction = if (isPicking) null else SwipeAction(
             icon = if (row.unread) {
                 Icons.Outlined.MarkEmailRead
             } else {
@@ -2178,7 +2199,7 @@ private fun SwipeableConversationRow(
                 controller.toggleRead(row)
             },
         ),
-        endAction = if (row.statusToggleAllowed()) {
+        endAction = if (!isPicking && row.statusToggleAllowed()) {
             SwipeAction(
                 icon = if (closed) Icons.AutoMirrored.Outlined.Undo else Icons.Outlined.Check,
                 label = if (closed) t("inbox.swipeReopen") else t("inbox.swipeClose"),
@@ -2192,7 +2213,7 @@ private fun SwipeableConversationRow(
         } else {
             null
         },
-    ) { ConversationRow(row, assigneeName, outboxBlocked, compact, onClick) }
+    ) { ConversationRow(row, assigneeName, outboxBlocked, compact, isPicked, onClick) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -2202,6 +2223,8 @@ private fun ConversationRow(
     assigneeName: String?,
     outboxBlocked: Boolean? = null,
     compact: Boolean = false,
+    /** Null outside of picking, when the row opens the conversation. */
+    isPicked: Boolean? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val name = row.contact.name ?: formatPhone(row.contact.phone_e164)
@@ -2225,17 +2248,13 @@ private fun ConversationRow(
     ) {
         // 42dp squircle avatar; unread = coral dot ringed in paper (spec 20).
         Box {
-            // #569: was a hand-rolled 42dp box with the glyph pinned at a literal
-            // 12.5.sp. Two wide initials stopped fitting at large OS text and, with
-            // wrapping still on, Compose broke the pair mid-word and clipped the
-            // second letter. The shared component bounds the glyph and refuses to
-            // wrap; the literal keeps this pixel-identical at the default setting.
-            InitialsAvatar(
-                name = name,
-                size = if (compact) 32.dp else 40.dp,
-                shape = RoundedCornerShape(15.dp),
-                glyph = 12.5.sp,
-            )
+            // The shared avatar holds two wide initials on one line at large text sizes.
+            val size = if (compact) 32.dp else 40.dp
+            if (isPicked == null) {
+                InitialsAvatar(name = name, size = size, shape = RoundedCornerShape(15.dp), glyph = 12.5.sp)
+            } else {
+                PickedMark(isPicked, size)
+            }
             if (row.unread) {
                 Box(
                     Modifier
@@ -3219,187 +3238,133 @@ private fun SearchContactRow(
 }
 
 /**
- * #275 — the selection bar, shown only while something is selected.
- *
- * DESIGN NOTES, matching the web twin's reasoning rather than its pixels.
- *
- * *The count is never invented.* In filter mode the label reads "All matching this
- * filter" with no number in it, because the client does not know the number — the
- * server counts the set when it runs the action. A confident "340 selected" that
- * acts on the paged rows is the trap #275 names, and `BulkSelection.label()` owns
- * that rule for both clients.
- *
- * *Progressive disclosure.* Long-press one row, then "Select all N loaded", then —
- * only if more pages exist — "Select all matching this filter". Each step says
- * what it will do.
- *
- * *Three actions, then a menu.* Mark read, Close and Spam are the ones #275's own
- * scenarios name (back from a week off; a robotext blast). Assign, Tags and Delete live
- * behind the overflow. A row of six icons on a phone is a menu that forgot to collapse.
- *
- * There is no send action here and nothing to add one to: bulk management only.
+ * What can be done to the picked conversations. "Select all" says what it will do: the loaded rows
+ * first, then everything the filter matches, and never one that quietly means either.
  */
 @Composable
-private fun BulkSelectionBar(
+private fun BoxScope.BulkSelectionBar(
     controller: InboxController,
     viewer: RecordViewer,
-    onOpen: (String) -> Unit,
+    onHeight: (Dp) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val selection = controller.selection
     val loadedIds = controller.rows.map { it.id }
-    val running = controller.bulkRunning
-    val locale = LocalAppLocale.current
-    var menuOpen by remember { mutableStateOf(false) }
+    val single = (selection as? BulkSelection.Ids)?.ids?.singleOrNull()?.let(controller::rowById)
     var choosingTags by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
+    val selectActions = listOf(
+        RecordAction(
+            BulkMenu.SELECT_LOADED, "inbox.bulkSelectAllLoaded", ActionGroup.PRIMARY,
+            allowed = selection is BulkSelection.Ids && loadedIds.any { it !in selection.ids },
+            count = loadedIds.size,
+        ),
+        RecordAction(
+            BulkMenu.SELECT_MATCHING, "inbox.bulkSelectAllMatching", ActionGroup.PRIMARY,
+            allowed = selection.canEscalate(loadedIds, hasMore = controller.hasMorePages),
+        ),
+    )
     val tagsAction = RecordAction(
-        TAGS_ACTION, "contactsTasks.labels", ActionGroup.STATE,
+        BulkMenu.TAGS, "contactsTasks.labels", ActionGroup.STATE,
         allowed = viewer.canWrite && controller.allTags.isNotEmpty(),
     )
-    val showSelectLoaded = selection is BulkSelection.Ids &&
-        loadedIds.isNotEmpty() &&
-        !loadedIds.all { it in selection.ids }
+    // One conversation picked has its own menu, the same list its thread has.
+    val actions = if (single != null) {
+        controller.actionsFor(single, viewer) + tagsAction
+    } else {
+        listOf(
+            RecordAction(ConversationActionId.MARK_READ, "inbox.bulkMarkRead", ActionGroup.STATE),
+            RecordAction(
+                ConversationActionId.ASSIGN, "recordMenu.assign", ActionGroup.STATE,
+                allowed = viewer.canWrite && controller.members.isNotEmpty(),
+                submenu = controller.assignChoices(),
+            ),
+            tagsAction,
+            RecordAction(ConversationActionId.SPAM, "inbox.bulkSpam", ActionGroup.DANGER),
+            RecordAction(
+                ConversationActionId.DELETE, "common.delete", ActionGroup.DANGER,
+                allowed = viewer.canDelete && selection is BulkSelection.Ids,
+                destructive = true,
+            ),
+        )
+    } + selectActions
+    // A closed conversation on its own can only be reopened.
+    val reopen = actions.firstOrNull { it.id == ConversationActionId.REOPEN && it.allowed }
 
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-                onClick = { controller.clearSelection() },
-                enabled = !running,
-            ) {
-                Icon(
-                    Icons.Outlined.Close,
-                    contentDescription = t("inbox.bulkClearSelectionAria"),
-                )
-            }
-            Text(
-                selection.label(locale),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                // The selection count is spoken as it changes.
-                modifier = Modifier.announcesChanges(),
+    fun runForMany(actionId: String, subId: String?) {
+        when (actionId) {
+            ConversationActionId.MARK_READ -> controller.runBulk(
+                action = "mark_read",
+                one = "inbox.bulkMarkedReadOne",
+                many = "inbox.bulkMarkedReadMany",
             )
-            Spacer(Modifier.weight(1f))
-            if (running) LoadingIndicator()
-            Box {
-                // #712: with ONE conversation picked, this is that conversation's own
-                // menu, the same action list the thread's sheet draws. Long-press here
-                // is what selects, so the menu is reached from the selection bar.
-                val single = (selection as? BulkSelection.Ids)?.ids?.singleOrNull()
-                    ?.let(controller::rowById)
-                IconButton(onClick = { menuOpen = true }, enabled = !running) {
-                    Icon(
-                        Icons.Outlined.MoreVert,
-                        contentDescription = if (single != null) {
-                            t(
-                                "recordMenu.moreActionsFor",
-                                "name" to (
-                                    single.contact.name?.ifBlank { null }
-                                        ?: formatPhone(single.contact.phone_e164)
-                                    ),
-                            )
-                        } else {
-                            t("inbox.bulkMoreAria")
-                        },
-                    )
+            ConversationActionId.SPAM -> controller.runBulk(
+                action = "set_spam",
+                one = "inbox.bulkMarkedSpamOne",
+                many = "inbox.bulkMarkedSpamMany",
+                targetSpam = true,
+            )
+            ConversationActionId.DELETE -> confirmingDelete = true
+            ConversationActionId.ASSIGN -> if (subId == UNASSIGNED_CHOICE) {
+                controller.runBulk(
+                    action = "assign",
+                    one = "inbox.bulkUnassignedOne",
+                    many = "inbox.bulkUnassignedMany",
+                    unassign = true,
+                )
+            } else {
+                controller.runBulk(
+                    action = "assign",
+                    one = "inbox.bulkAssignedOne",
+                    many = "inbox.bulkAssignedMany",
+                    targetUserId = subId,
+                )
+            }
+        }
+    }
+
+    SelectionBar(
+        count = selection.count,
+        onLeave = controller::clearSelection,
+        onHeight = onHeight,
+        modifier = modifier,
+        main = if (single != null && reopen != null) {
+            SelectionMainAction(t(reopen.labelKey), Icons.AutoMirrored.Outlined.Undo) {
+                controller.runRowAction(single, reopen.id, null)
+            }
+        } else {
+            SelectionMainAction(t("inbox.bulkClose"), Icons.Outlined.Check) {
+                controller.runBulk(
+                    action = "set_status",
+                    one = "inbox.bulkClosedOne",
+                    many = "inbox.bulkClosedMany",
+                    targetStatus = ConversationStatus.CLOSED,
+                )
+            }
+        },
+        isBusy = controller.bulkRunning,
+        menuLabel = single?.let {
+            t(
+                "recordMenu.moreActionsFor",
+                "name" to (it.contact.name?.ifBlank { null } ?: formatPhone(it.contact.phone_e164)),
+            )
+        },
+    ) { isOpen, onDismiss ->
+        RecordMenu(
+            expanded = isOpen,
+            onDismiss = onDismiss,
+            // What the bar's own button does is not said twice.
+            actions = actions.filterNot { it.id == ConversationActionId.CLOSE || it.id == ConversationActionId.REOPEN },
+            onSelect = { actionId, subId ->
+                when {
+                    actionId == BulkMenu.SELECT_LOADED -> controller.selectAllLoaded()
+                    actionId == BulkMenu.SELECT_MATCHING -> controller.selectAllMatchingFilter()
+                    actionId == BulkMenu.TAGS -> choosingTags = true
+                    single != null -> controller.runRowAction(single, actionId, subId)
+                    else -> runForMany(actionId, subId)
                 }
-                RecordMenu(
-                    expanded = menuOpen,
-                    onDismiss = { menuOpen = false },
-                    actions = if (single != null) {
-                        controller.actionsFor(single, viewer) + tagsAction
-                    } else {
-                        listOf(
-                            RecordAction(
-                                ConversationActionId.ASSIGN, "recordMenu.assign", ActionGroup.STATE,
-                                allowed = viewer.canWrite && controller.members.isNotEmpty(),
-                                submenu = controller.assignChoices(),
-                            ),
-                            tagsAction,
-                            RecordAction(
-                                ConversationActionId.DELETE, "common.delete", ActionGroup.DANGER,
-                                allowed = viewer.canDelete && selection is BulkSelection.Ids,
-                                destructive = true,
-                            ),
-                        )
-                    },
-                    onSelect = { actionId, subId ->
-                        when {
-                            actionId == TAGS_ACTION -> choosingTags = true
-                            single != null -> controller.runRowAction(single, actionId, subId, onOpen)
-                            actionId == ConversationActionId.DELETE -> confirmingDelete = true
-                            subId == UNASSIGNED_CHOICE -> controller.runBulk(
-                                action = "assign",
-                                one = "inbox.bulkUnassignedOne",
-                                many = "inbox.bulkUnassignedMany",
-                                unassign = true,
-                            )
-                            else -> controller.runBulk(
-                                action = "assign",
-                                one = "inbox.bulkAssignedOne",
-                                many = "inbox.bulkAssignedMany",
-                                targetUserId = subId,
-                            )
-                        }
-                    },
-                )
-            }
-        }
-
-        // The escalation ladder: the page first, then the filter. Never one
-        // "select all" that quietly means whichever of the two it feels like.
-        if (showSelectLoaded) {
-            SecondaryButton(
-                onClick = { controller.selectAllLoaded() },
-                enabled = !running,
-                compact = true,
-            ) {
-                Text(
-                    t("inbox.bulkSelectAllLoaded", "count" to loadedIds.size.toString()),
-                )
-            }
-        }
-        if (selection.canEscalate(loadedIds, hasMore = controller.hasMorePages)) {
-            SecondaryButton(
-                onClick = { controller.selectAllMatchingFilter() },
-                enabled = !running,
-                compact = true,
-            ) { Text(t("inbox.bulkSelectAllMatching")) }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(
-                onClick = {
-                    controller.runBulk(
-                        "mark_read",
-                        "inbox.bulkMarkedReadOne",
-                        "inbox.bulkMarkedReadMany",
-                    )
-                },
-                enabled = !running,
-            ) { Text(t("inbox.bulkMarkRead")) }
-            SecondaryButton(
-                onClick = {
-                    controller.runBulk(
-                        action = "set_status",
-                        one = "inbox.bulkClosedOne",
-                        many = "inbox.bulkClosedMany",
-                        targetStatus = ConversationStatus.CLOSED,
-                    )
-                },
-                enabled = !running,
-            ) { Text(t("inbox.bulkClose")) }
-            SecondaryButton(
-                onClick = {
-                    controller.runBulk(
-                        action = "set_spam",
-                        one = "inbox.bulkMarkedSpamOne",
-                        many = "inbox.bulkMarkedSpamMany",
-                        targetSpam = true,
-                    )
-                },
-                enabled = !running,
-            ) { Text(t("inbox.bulkSpam")) }
-        }
+            },
+        )
     }
 
     if (choosingTags) {
@@ -3671,6 +3636,7 @@ internal fun InboxAuditBody(rows: List<ConversationListItem>, views: ListViews? 
         InboxHeader(
             unreadCount = rows.count { it.unread },
             compact = compact,
+            isPicking = false,
             onSearch = {},
             onDisplayChange = { compact = it },
         )

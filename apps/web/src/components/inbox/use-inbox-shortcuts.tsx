@@ -46,12 +46,15 @@ export function useInboxShortcuts({
   listQuery = "",
   scrollToIndex,
   runBulkOn,
+  onPick,
 }: {
   rows: ConversationListItem[];
   activeConversationId: string | null;
   listQuery?: string;
   scrollToIndex: (index: number) => void;
   runBulkOn: (ids: string[], body: Omit<BulkConversationsBody, "ids" | "filter">) => void;
+  /** Set while picking, when opening a row picks it instead. */
+  onPick?: (id: string) => void;
 }): {
   cursorId: string | null;
   announcement: string;
@@ -79,6 +82,7 @@ export function useInboxShortcuts({
     listQuery,
     scrollToIndex,
     runBulkOn,
+    onPick,
     t,
   });
   useEffect(() => {
@@ -89,6 +93,7 @@ export function useInboxShortcuts({
       listQuery,
       scrollToIndex,
       runBulkOn,
+      onPick,
       t,
     };
   });
@@ -103,6 +108,7 @@ export function useInboxShortcuts({
         listQuery: activeListQuery,
         scrollToIndex: scrollToRow,
         runBulkOn: runSelectionAction,
+        onPick: pick,
         t: translate,
       } = latest.current;
       const current = cursor ?? active;
@@ -141,6 +147,10 @@ export function useInboxShortcuts({
       if (!row) return;
       switch (action) {
         case "open": {
+          if (pick) {
+            pick(row.id);
+            return;
+          }
           if (row.id !== active) queueThreadHeading(focus, row.id);
           router.push(inboxHref({ conversationId: row.id, listQuery: activeListQuery }));
           return;
