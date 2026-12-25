@@ -155,6 +155,8 @@ revoke all on function public.api_schedule_message(uuid, uuid, uuid, text, times
 grant execute on function public.api_schedule_message(uuid, uuid, uuid, text, timestamptz, text, text, timestamptz, jsonb) to service_role;
 grant execute on function public.api_schedule_message(uuid, uuid, uuid, text, timestamptz, text, text, timestamptz, text, boolean, jsonb) to service_role;
 
+-- The migration before this one leaves a helper of the same name in the session.
+drop function if exists pg_temp.reword(regprocedure, text, text);
 create function pg_temp.reword(p_function regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare v_source text := pg_get_functiondef(p_function);
 begin
@@ -256,3 +258,5 @@ $old$,
             where s.company_id = p_company_id and s.conversation_id = c.id
               and s.status in ('pending', 'held')) end)
 $new$);
+
+drop function pg_temp.reword(regprocedure, text, text);
