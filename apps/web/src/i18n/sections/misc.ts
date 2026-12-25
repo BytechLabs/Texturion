@@ -357,8 +357,8 @@ export const miscFr: Translated<typeof miscEn> = {
   aiVoicemailIntakeSends: "la transcription du message vocal, pour en extraire le problème décrit par l'appelant et l'adresse qu'il a donnée",
   aiCallWrapupLabel: "Comptes rendus d'appel",
   aiCallWrapupSends: "la dictée du membre de l'équipe après la fin de l'appel, pour la mettre par écrit sous forme de note. Jamais l'appel lui-même et jamais la voix du client",
-  aiThreadSummaryLabel: "Récapitulatifs de conversation",
-  aiThreadSummarySends: "jusqu'aux 40 messages les plus récents de cette conversation, pour rédiger un court récapitulatif à l'intention d'un membre de l'équipe qui ne l'a pas lue. Les notes internes ne sont jamais incluses",
+  aiThreadSummaryLabel: "Résumés de conversation",
+  aiThreadSummarySends: "jusqu'aux 40 messages les plus récents de cette conversation, pour rédiger un court résumé à l'intention d'un membre de l'équipe qui ne l'a pas lue. Les notes internes ne sont jamais incluses",
   photoLinkUnavailableTitle: "Ce lien n'est pas disponible",
   photoLinkUnavailableDetail:
     "Il a peut-être expiré. Demandez-en un nouveau à la personne qui vous l'a envoyé.",
@@ -517,18 +517,18 @@ export const miscFr: Translated<typeof miscEn> = {
   ownershipOfferedOut:
     "La propriété de cet espace de travail a été offerte à un coéquipier.",
   ownershipClaimedByBackup:
-    "Le propriétaire suppléant a demandé à reprendre cet espace de travail.",
+    "Le propriétaire de relève a demandé à reprendre cet espace de travail.",
   ownershipStopThis: "Arrêter cela",
   ownershipSettled: "Rien ne change de mains",
   ownershipYouOwnIt:
     "Vous êtes propriétaire de cet espace de travail. Si vous ne pouvez plus " +
-    "y accéder un jour, un propriétaire suppléant est la seule personne qui " +
+    "y accéder un jour, un propriétaire de relève est la seule personne qui " +
     "peut demander à reprendre. Nommez-en un avant d'en avoir besoin.",
   ownershipUnchanged:
     "Cet espace de travail a le propriétaire qu'il a toujours eu. Si cela " +
     "doit changer un jour, les personnes concernées le trouveront ici.",
   ownershipManageSuccession: "Gérer la succession",
-  ownershipNameBackup: "Nommer un propriétaire suppléant",
+  ownershipNameBackup: "Nommer un propriétaire de relève",
   ownershipForYou: "Ceci est pour vous",
   ownershipAcceptAction: "Accepter la propriété",
   ownershipCompleteAction: "Terminer la reprise",

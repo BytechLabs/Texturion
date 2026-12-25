@@ -89,7 +89,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
     ["Membres", "équipe", "rôles", "administrateurs", "retirer un membre", "permissions", "personnel"]),
   entry("team", "ownership",
     ["Ownership", "owner", "backup owner", "transfer ownership", "hand over", "succession"],
-    ["Propriété", "propriétaire", "propriétaire suppléant", "transférer la propriété", "céder", "succession"]),
+    ["Propriété", "propriétaire", "propriétaire de relève", "transférer la propriété", "céder", "succession"]),
   entry("team", "require-two-factor",
     ["Require two-factor for everyone", "2fa", "mfa", "security", "two step", "authenticator"],
     ["Exiger la double authentification", "2fa", "mfa", "sécurité", "deux étapes"]),

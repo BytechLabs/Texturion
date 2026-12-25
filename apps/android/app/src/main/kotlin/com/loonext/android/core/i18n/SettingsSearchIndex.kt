@@ -62,7 +62,7 @@ internal val SETTINGS_INDEX: List<SettingsIndexEntry> = listOf(
         listOf("Membres", "équipe", "rôles", "administrateurs", "retirer un membre", "permissions", "personnel")),
     SettingsIndexEntry("team", "ownership", null,
         listOf("Ownership", "owner", "backup owner", "transfer ownership", "hand over", "succession"),
-        listOf("Propriété", "propriétaire", "propriétaire suppléant", "transférer la propriété", "céder", "succession")),
+        listOf("Propriété", "propriétaire", "propriétaire de relève", "transférer la propriété", "céder", "succession")),
     SettingsIndexEntry("team", "require-two-factor", null,
         listOf("Require two-factor for everyone", "2fa", "mfa", "security", "two step", "authenticator"),
         listOf("Exiger la double authentification", "2fa", "mfa", "sécurité", "deux étapes")),
