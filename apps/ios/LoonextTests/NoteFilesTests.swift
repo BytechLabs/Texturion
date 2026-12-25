@@ -83,7 +83,6 @@ final class NoteFilesTests: XCTestCase {
                     files: [added, texted],
                     mutations: TaskMutations(api: graph.api),
                     companyId: "c1",
-                    onDelete: { _ in },
                     onError: { _ in }
                 )
                 Spacer()
