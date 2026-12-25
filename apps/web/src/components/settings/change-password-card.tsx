@@ -56,7 +56,7 @@ type Values = z.infer<ReturnType<typeof makeSchema>>;
  * Changes the password, or adds one for somebody who only signs in with Google or Apple.
  *
  * Supabase asks for a fresh proof when the session is older than 24 hours. The update is
- * tried first; if it asks, a six-digit code is emailed and the same change is sent again
+ * tried first; if it asks, a code is emailed and the same change is sent again
  * with it.
  */
 export function ChangePasswordCard({
@@ -70,6 +70,7 @@ export function ChangePasswordCard({
   const queryClient = useQueryClient();
   // Once true, the nonce field is shown and required (stale-session path).
   const [reauthRequested, setReauthRequested] = useState(false);
+  const [sendingCode, setSendingCode] = useState(false);
 
   const schema = useMemo(() => makeSchema(t), [t]);
   const form = useForm<Values>({
@@ -100,18 +101,10 @@ export function ChangePasswordCard({
       }
       if (needsReauth(error)) {
         // Stale session (>24h): trigger the nonce email, reveal the field.
-        const { error: reauthError } = await supabase.auth.reauthenticate();
-        if (reauthError) {
-          form.setError("root", { message: authErrorMessage(reauthError) });
-          return;
-        }
-        setReauthRequested(true);
-        form.setError("root", {
-          message: t("settings.passwordReauthSent"),
-        });
+        await emailCode();
         return;
       }
-      form.setError("password", { message: authErrorMessage(error) });
+      form.setError("password", { message: authErrorMessage(error, t) });
       return;
     }
 
@@ -120,11 +113,32 @@ export function ChangePasswordCard({
       password: values.password,
       nonce: plan.nonce,
     });
+    if (error?.code === "same_password") {
+      // Supabase spent the code on this attempt, so the next one asks for another.
+      form.setValue("nonce", "");
+      setReauthRequested(false);
+    }
     if (error) {
-      form.setError("nonce", { message: authErrorMessage(error) });
+      const isAboutPassword = error.code === "same_password" || error.code === "weak_password";
+      form.setError(isAboutPassword ? "password" : "nonce", {
+        message: authErrorMessage(error, t),
+      });
       return;
     }
     finishSuccess();
+  }
+
+  async function emailCode() {
+    setSendingCode(true);
+    form.clearErrors();
+    const { error } = await getSupabaseBrowser().auth.reauthenticate();
+    setSendingCode(false);
+    if (error) {
+      form.setError("root", { message: authErrorMessage(error, t) });
+      return;
+    }
+    form.setValue("nonce", "");
+    setReauthRequested(true);
   }
 
   function finishSuccess() {
@@ -198,12 +212,12 @@ export function ChangePasswordCard({
                     <Input
                       inputMode="numeric"
                       autoComplete="one-time-code"
-                      placeholder="123456"
+                      placeholder="12345678"
                       {...field}
                     />
                   </FormControl>
                   <FormDescription>
-                    {t("settings.passwordCodeHelp")}
+                    {t("settings.passwordReauthSent")}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -215,9 +229,21 @@ export function ChangePasswordCard({
               {form.formState.errors.root.message}
             </p>
           )}
-          <Button type="submit" disabled={form.formState.isSubmitting}>
-            {form.formState.isSubmitting ? t("common.saving") : cta}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={form.formState.isSubmitting || sendingCode}>
+              {form.formState.isSubmitting ? t("common.saving") : cta}
+            </Button>
+            {reauthRequested && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={form.formState.isSubmitting || sendingCode}
+                onClick={() => void emailCode()}
+              >
+                {t(sendingCode ? "onboarding.sending" : "onboarding.codeResend")}
+              </Button>
+            )}
+          </div>
         </form>
       </Form>
     </SettingsCard>

@@ -34,6 +34,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       // Supabase gives new invitees a generated password during verification.
       if (type === "invite") verified.searchParams.set("setup", "password");
       destination.href = verified.href;
+    } else if (type === "invite") {
+      const invitation = new URL(target, origin);
+      invitation.searchParams.set("link", "expired");
+      destination.href = invitation.href;
     }
   }
 

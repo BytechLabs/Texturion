@@ -69,7 +69,7 @@ describe("GiveUpAccessDialog (#538)", () => {
     open("member");
     expect(screen.getByText(/You'll lose access to/)).toBeInstanceOf(Element);
     expect(screen.getByText(/change it back/)).toBeInstanceOf(Element);
-    expect(screen.getByText(/only an owner can/)).toBeInstanceOf(Element);
+    expect(screen.getByText(/Only an owner can/)).toBeInstanceOf(Element);
   });
 
   it("says things in what they DO, not in permission names", () => {

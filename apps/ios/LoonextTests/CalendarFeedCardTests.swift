@@ -316,7 +316,7 @@ final class CalendarFeedCardTests: XCTestCase {
         // thrown away the only thing that makes the second press worth having.
         let confirm = try XCTUnwrap(AppStrings.en["calendarFeed.revokeConfirm"])
         XCTAssertTrue(
-            confirm.contains("my calendar stops updating"),
+            confirm.contains("stop updating my calendar"),
             "the second press must say what breaks: \(confirm)"
         )
         XCTAssertFalse(confirm.contains("?"), "it is a consequence, not a question: \(confirm)")

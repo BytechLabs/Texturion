@@ -244,14 +244,14 @@ export function afterHoursDefaultGreeting(
   if (locale === "fr-CA") {
     return (
       `Vous avez joint ${companyName}. Nous sommes fermés en ce moment${ 
-      when ? ` — de retour ${when}` : "" 
+      when ? `, de retour ${when}` : "" 
       }. Laissez un message après le signal, ou raccrochez et écrivez-nous à ` +
       `ce numéro, et nous vous reviendrons.`
     );
   }
   return (
     `You've reached ${companyName}. We're closed right now${ 
-    when ? ` — we're back ${when}` : "" 
+    when ? `, we're back ${when}` : "" 
     }. Please leave a message after the beep, or hang up and text us at this ` +
     `number, and we'll get back to you.`
   );

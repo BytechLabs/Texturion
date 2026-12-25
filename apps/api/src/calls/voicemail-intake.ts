@@ -96,7 +96,7 @@ export const VOICEMAIL_INTAKE_FEATURE_SPEC: AiFeatureSpec = {
   cap: VOICEMAIL_INTAKE_MONTHLY_CAP,
   unitCostCents: AI_UNIT_COST_CENTS.voicemail_intake,
   stops:
-    "new voicemails are still recorded, transcribed and readable — just not " +
+    "new voicemails are still recorded, transcribed and readable, just not " +
     "broken out into what and where.",
   timeoutMs: VOICEMAIL_INTAKE_TIMEOUT_MS,
   enabled: (settings) => settings.voicemail_intake,

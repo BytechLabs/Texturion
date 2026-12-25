@@ -2211,7 +2211,7 @@ describe("plan-builder modules (#12)", () => {
     expect(responseBody).toEqual({
       error: {
         code: "conflict",
-        message: expect.stringContaining("resubscribe"),
+        message: expect.stringContaining("Resubscribe"),
         message_key: "apiRefusals.billingResubscribeForAddOns",
       },
     });

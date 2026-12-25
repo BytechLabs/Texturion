@@ -1036,7 +1036,7 @@ export async function ensurePrepaidDiscount(
         percent_off: 100,
         duration: "repeating",
         duration_in_months: months,
-        name: `Prepaid year — ${months} month${months === 1 ? "" : "s"} remaining`,
+        name: `Prepaid year, ${months} month${months === 1 ? "" : "s"} remaining`,
       });
     }
 
