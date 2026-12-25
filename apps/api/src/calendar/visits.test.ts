@@ -163,7 +163,7 @@ describe("booked visits in a connected calendar (D218)", () => {
   it("writes an all-day event again from the start", async () => {
     const { store, provider } = await run([{ ...WRITTEN, action: "check" }], {
       getEvent: vi.fn(async () =>
-        remote({ inbound: { kind: "all_day" } as CalendarRemoteEvent["inbound"] }),
+        remote({ inbound: { kind: "all_day" } }),
       ),
     });
     expect(provider.deleteEvent).toHaveBeenCalled();
