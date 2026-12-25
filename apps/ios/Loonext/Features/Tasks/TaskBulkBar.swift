@@ -99,10 +99,7 @@ struct TaskBulkBar: View {
                         .buttonStyle(.secondary)
                         .controlSize(.large)
                 }
-                Menu(text("contactsTasks.bulkMore")) { moreActions }
-                    .menuStyle(.button)
-                    .buttonStyle(.secondary)
-                    .controlSize(.large)
+                moreMenu
             }
             .disabled(selected.isEmpty || saving)
         }
@@ -133,6 +130,13 @@ struct TaskBulkBar: View {
                 .frame(minHeight: 44)
         }
         .disabled(saving)
+    }
+
+    private var moreMenu: some View {
+        Menu(text("contactsTasks.bulkMore")) { moreActions }
+            .menuStyle(.button)
+            .buttonStyle(.secondary)
+            .controlSize(.large)
     }
 
     @ViewBuilder

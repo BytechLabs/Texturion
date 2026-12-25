@@ -13,8 +13,12 @@ extension View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(BrandColor.cream, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .shadow(color: BrandColor.inkFixed.opacity(0.18), radius: 12, x: 0, y: 4)
+                    // The shadow is the bar's own. On the whole view, every button would cast one too.
+                    .background {
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(BrandColor.cream)
+                            .shadow(color: BrandColor.inkFixed.opacity(0.18), radius: 12, x: 0, y: 4)
+                    }
                     .padding(.horizontal, 18)
                     .padding(.vertical, 8)
                     // No slivers of rows between the bar and what is under it.
@@ -23,6 +27,7 @@ extension View {
                             Color.clear
                             BrandColor.canvas
                         }
+                        .ignoresSafeArea(edges: .bottom)
                     }
                     // Read before the list, which can be long.
                     .accessibilityElement(children: .contain)
