@@ -56,9 +56,8 @@ test("takes no visible change only with a reason", () => {
 });
 
 test("the reviewer asks as many questions as the check counts", () => {
-  const asked = read(".claude/skills/design-review/reviewer.md")
-    .split("## Then answer ten questions")[1]
-    .split("\n## ")[0];
+  const [, after] = read(".claude/skills/design-review/reviewer.md").split("## Then answer ten questions");
+  const [asked] = after.split("\n## ");
   assert.equal([...asked.matchAll(/^\d+\. /gm)].length, QUESTIONS);
   assert.equal(reviewSection("nothing"), null);
 });
