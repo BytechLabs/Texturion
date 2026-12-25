@@ -32,6 +32,7 @@ import { billingRecipients } from "../billing/recipients";
 import { getDb } from "../db";
 import { renderEmailHtml } from "../email/html";
 import { sendEmail } from "../email/resend";
+import { pushNumberNotice } from "../notifications/number-notice";
 import { opsNotice } from '../observability/capture';
 import type { OpsNotice } from '../observability/capture';
 import type { Env } from "../env";
@@ -250,6 +251,13 @@ async function handleOneNumber(
   // the number, or it is gone. A rejected port is our problem, not theirs.
   const tellCustomer = ACTIONABLE.has(notice.status) || notice.status === "ported";
   if (!companyId || !tellCustomer) return;
+
+  // First, because the hours before a number leaves are the only ones anybody can use to stop it.
+  await pushNumberNotice(env, db, {
+    companyId,
+    kind: notice.status === "ported" ? "numberLeft" : "numberLeaving",
+    number: phone,
+  });
 
   const to = await billingRecipients(env, companyId, db, "numbers.manage");
   if (to.length === 0) return;

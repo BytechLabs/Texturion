@@ -39,7 +39,7 @@ struct WhileYouWait: View {
         // Only while the wait is genuinely on the carriers. A workspace we are
         // waiting ON gets nothing here — pointing it at setup work would point
         // away from the thing actually blocking it.
-        if company != nil, isWaitingOnRegistration(brand: brand, campaign: campaign) {
+        if let company, company.needs_you == nil, isWaitingOnRegistration(brand: brand, campaign: campaign) {
             let progress = registrationProgress(
                 brand: brand, campaign: campaign, locale: appLocale
             )

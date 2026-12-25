@@ -229,12 +229,11 @@ describe("#245 two-way calendar settings", () => {
     setView();
     renderCard();
 
-    const disclosure = screen.getByText(/creates calendar events/i);
-    expect(disclosure.textContent).toMatch(/schedule changes/i);
-    expect(disclosure.textContent).toMatch(/linked events/i);
-    expect(disclosure.textContent).toMatch(/never imports unrelated events/i);
+    const disclosure = screen.getByText(/due date in either place/i);
+    expect(disclosure.textContent).toMatch(/move booked visits in Planner/i);
+    expect(disclosure.textContent).toMatch(/never imports other events/i);
     expect(disclosure.textContent).toMatch(/never.*invites customers/i);
-    expect(disclosure.textContent).toMatch(/revokes.*read-only calendar feed/i);
+    expect(disclosure.textContent).toMatch(/turns off your read-only link/i);
 
     for (const name of ["Connect Google Calendar", "Connect Microsoft 365"]) {
       const button = screen.getByRole("button", { name });
@@ -491,11 +490,11 @@ describe("#245 two-way calendar settings", () => {
     setView([], { google: true, microsoft: false });
     renderCard("fr-CA");
 
-    const disclosure = screen.getByText(/crée des événements de calendrier/i);
-    expect(disclosure.textContent).toMatch(/événements liés/i);
-    expect(disclosure.textContent).toMatch(/n'importe jamais les événements sans lien/i);
+    const disclosure = screen.getByText(/l'échéance d'une tâche d'un côté ou de l'autre/i);
+    expect(disclosure.textContent).toMatch(/visites réservées dans le Planificateur/i);
+    expect(disclosure.textContent).toMatch(/n'importe jamais d'autres événements/i);
     expect(disclosure.textContent).toMatch(/n'invite jamais de clients/i);
-    expect(disclosure.textContent).toMatch(/révoque.*lecture seule/i);
+    expect(disclosure.textContent).toMatch(/désactive.*lecture seule/i);
     expect(
       screen.getByRole("button", { name: "Connecter Google Agenda" }),
     ).toBeInstanceOf(Element);

@@ -1006,7 +1006,7 @@ enum ThreadStrings {
             "thread.muteForever": "Jusqu'à ce que je les réactive",
             "thread.unmute": "Réactiver les notifications",
             "thread.mutedBadge": "En sourdine",
-            "thread.mutedToast": "En sourdine. Les @mentions et les affectations vous parviennent toujours.",
+            "thread.mutedToast": "En sourdine. Les @mentions et les assignations vous parviennent toujours.",
             "thread.unmutedToast": "Notifications réactivées pour cette conversation",
             "thread.follow": "Suivre la conversation",
             "thread.followedToast": "Vous suivez cette conversation. Vous serez averti de chaque nouveau message.",
@@ -1137,7 +1137,7 @@ enum ThreadStrings {
             "thread.summaryReading": "Lecture de la conversation…",
             "thread.summaryReady": "Le résumé de Lou",
             "thread.summaryOffer": "Faites-moi un résumé",
-            "thread.catchUpHint": "Rattraper cette conversation ?",
+            "thread.catchUpHint": "Résumer cette conversation ?",
             "thread.catchUpRecap": "Résumé",
             "thread.notNow": "Pas maintenant",
             "thread.summaryOfferAria": "Faites-moi un résumé de cette conversation",
@@ -1509,7 +1509,7 @@ enum ThreadStrings {
             "thread.makeTaskFromCall": "Créer une tâche à partir de cet appel",
             "thread.callTaskTitle": "Faire un suivi avec {name}",
             "thread.markedAsSpam": "Marquée comme pourriel.",
-            "thread.markedAsNotSpam": "Marquée comme non pourriel. Elle reste fermée.",
+            "thread.markedAsNotSpam": "N'est plus marquée comme pourriel. Elle reste fermée.",
             "thread.spamCleared": "Merci. Nous ne signalerons plus celui-ci.",
             "thread.snoozeWhenAt": "à {time}",
             "thread.snoozeWhenTomorrow": "demain, {time}",
@@ -1545,8 +1545,8 @@ enum ThreadStrings {
                 "{by} a envoyé pendant les heures de silence de ce client",
             "thread.sysAppointmentConfirmed": "Le client a confirmé le rendez-vous",
             "thread.sysJobRated": "Le client a noté le travail {score} sur 5",
-            "thread.sysSpamMarked": "{by} a marqué ceci comme pourriel",
-            "thread.sysSpamUnmarked": "{by} a marqué ceci comme non pourriel",
+            "thread.sysSpamMarked": "{by} a marqué cette conversation comme pourriel",
+            "thread.sysSpamUnmarked": "{by} a retiré la marque de pourriel",
             "thread.sysMessageDone": "{by} a marqué un message comme fait",
             "thread.sysMessageUndone": "{by} a rouvert un message",
             "thread.sysTaskCreated": "{by} a créé une tâche",
@@ -1613,10 +1613,10 @@ enum ThreadStrings {
                 "Lou a lu cette conversation. Touchez une ligne pour voir le "
                 + "message d'où elle vient.",
             "domain.catchUpDisabled":
-                "Les rattrapages sont désactivés pour cet espace de travail. "
+                "Les résumés sont désactivés pour cet espace de travail. "
                 + "Paramètres, Lou permet de les réactiver.",
             "domain.catchUpRateLimited":
-                "Cela fait beaucoup de rattrapages d'un coup. Réessayez dans un "
+                "Cela fait beaucoup de résumés d'un coup. Réessayez dans un "
                 + "moment.",
             "thread.somethingWentWrongStatus": "Une erreur s'est produite ({status}).",
             "thread.summaryOfferMessages": "{count} messages",
@@ -1624,12 +1624,12 @@ enum ThreadStrings {
             "thread.summaryOfferQuietDays": "silencieuse depuis {count} jours",
             "thread.summarySpam":
                 "Cette conversation est marquée comme pourriel, alors Lou la saute. "
-                + "Retirez la marque pour demander un rattrapage.",
+                + "Retirez la marque pour demander un résumé.",
             "thread.summaryTooShort":
                 "Il n'y a pas grand-chose ici encore. Lire la conversation est "
-                + "plus rapide qu'un rattrapage.",
+                + "plus rapide qu'un résumé.",
             "thread.summaryOverCap":
-                "Les rattrapages de ce mois-ci sont épuisés. Ils reprennent le mois "
+                "Les résumés de ce mois-ci sont épuisés. Ils reprennent le mois "
                 + "prochain. Lisez la conversation.",
             "thread.summaryUnreachable":
                 "Impossible de joindre Lou pour l'instant. Réessayez, ou lisez la "
@@ -1638,7 +1638,7 @@ enum ThreadStrings {
                 "Rien de ce que Lou a écrit ne concordait avec la conversation, "
                 + "alors il n'a rien dit. Lisez la conversation.",
             "thread.summaryForbidden":
-                "Votre rôle ne permet pas de demander un rattrapage. Ils puisent "
+                "Votre rôle ne permet pas de demander un résumé. Ils puisent "
                 + "dans le budget d'IA partagé de l'espace de travail. Un "
                 + "propriétaire ou un administrateur peut modifier cela, et la "
                 + "conversation est entièrement ici.",
@@ -1648,10 +1648,10 @@ enum ThreadStrings {
                 "Impossible de joindre Loonext. Vérifiez votre connexion, puis "
                 + "réessayez.",
             "thread.summaryPaused":
-                "Les rattrapages sont en pause pour le moment. Réessayez sous peu, "
+                "Les résumés sont en pause pour le moment. Réessayez sous peu, "
                 + "ou lisez la conversation.",
             "thread.summaryNone":
-                "Aucun rattrapage cette fois-ci. Réessayez, ou lisez la "
+                "Aucun résumé cette fois-ci. Réessayez, ou lisez la "
                 + "conversation.",
             "thread.summaryStopNotice":
                 "Ce contact a texté STOP. Rien ne peut lui être envoyé, peu importe "
