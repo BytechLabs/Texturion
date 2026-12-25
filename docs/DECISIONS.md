@@ -10445,7 +10445,7 @@ probe `messages`.
 
 **Filters, sort, views.** The task list takes `contact_id` (the task's own link or any of the customer's conversations), `created_by` (`me` or a user), `source=text|call|none`, `has_attachments` (the D28 union as a column) and `has_references` (referenced from somewhere the caller may see), on top of the due range, and sorts by due, created, updated or priority. The bulk route takes the same filter names through the same code, so "select all matching" still means what the list showed. Saved task views hold them on the existing `saved_views` schema (surface `tasks`), plus `group`, a view-only key for how the board groups its columns (status, assignee or priority) that no list request carries. "Mine" is stored as the saver's own id because the tasks allow-list has no assigned-to-me key; Today and This week chips are not stored because they mean another window tomorrow. The current filters are already in the web URL, so sharing a view is sharing the link. Grouped by assignee or priority, the board is sections of cards: a card is not dragged between people, since that would be a reassignment.
 
-**Quick add.** One line (`Fix furnace @rehman tomorrow 9am #urgent`) is parsed by `packages/shared/src/quick-add.ts` and ported to Kotlin and Swift against shared vectors. It takes one teammate, a date and time in the typing member's zone, a priority word and workspace labels; anything it is not sure of stays in the title, and a preview shows what was understood before anything is saved. Dates and times are read in English.
+**Quick add.** One line (`Fix furnace @rehman tomorrow 9am #urgent`) is parsed by `packages/shared/src/quick-add.ts` and ported to Kotlin and Swift against shared vectors. It takes one teammate, a date and time in the typing member's zone, a priority word and workspace labels; anything it is not sure of stays in the title, and a preview shows what was understood before anything is saved. Dates and times are read in English and French (D217).
 
 **Not built.** No reference chip inside a task's address or title. Bulk actions do not edit links. Today and This week are not saved in a view. The board does not drag between assignee or priority columns.
 
@@ -11363,3 +11363,13 @@ A connected calendar showed a task's due date and nothing of the days somebody w
 - **Visits only go out.** Moving one can text the customer (D210), and a slipped finger in a calendar app is not a reason to. An event dragged to another time goes back to the booked one within minutes.
 - **An event its person deletes stays deleted** until the visit itself changes, and an event they add guests to is left alone.
 - **Finishing a task clears the visits still to come.** The ones already done stay, so last week still reads as it happened.
+
+## D222 - a task's title is read in French too, and nothing in it is cut in half (amends D156)
+
+**Decision.** The New task title is read in English and French at once, whatever language the app is in, because a crew in Quebec types both. The rules are at the top of `packages/shared/src/quick-add.ts`, with ports in Kotlin and Swift and the same vectors for all three.
+
+**A task has one date.** "Tuesday to Thursday" is due on the last day, since that is when it is late, and the words stay in the title, since the field cannot hold them. "9am to 11am" is due at the first time and stays too. Booking the days in Planner was not chosen: a booking can text the customer (D210), and a title is too thin to send a text on.
+
+**People.** Everybody named with `@` gets the task. "Send Mike and Jose to ..." gives it to them without the `@`, when both are teammates and the words after them say they are going somewhere. "Send Mike the invoice" does not. A name anywhere else stays a word, since it is often the customer's.
+
+**What it will not guess.** "2h" on its own is how long something takes, so it is a time only after "à" or beside a date. "At 12 Oak St" is an address. A shortened French weekday is left alone: "sam" is a person and "mar" is March. "12/11" is two different days depending on who wrote it.
