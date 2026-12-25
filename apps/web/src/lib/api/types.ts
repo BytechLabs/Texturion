@@ -190,7 +190,12 @@ export type ConversationEventType =
   | "payment_paid"
   | "payment_cancelled"
   | "payment_refunded"
-  | "payment_disputed";
+  | "payment_disputed"
+  | "quote_sent"
+  | "quote_accepted"
+  | "quote_declined"
+  | "quote_withdrawn"
+  | "quote_acceptance_reverted";
 
 /** SPEC §7 list envelope — cursor-based only, opaque cursor. */
 export interface Page<T> {

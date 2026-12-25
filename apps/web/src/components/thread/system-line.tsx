@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { doneEventSentence } from "./done";
 import { eventTarget } from "./event-target";
 import { paymentEventLine } from "./payment-line";
+import { quoteEventLine } from "./quote-line";
 
 /**
  * English, for a caller with no provider around it — the unit tests here and
@@ -215,6 +216,13 @@ export function eventSentence(
     case "payment_refunded":
     case "payment_disputed": {
       return paymentEventLine(event, event.type, by, t, locale);
+    }
+    case "quote_sent":
+    case "quote_accepted":
+    case "quote_declined":
+    case "quote_withdrawn":
+    case "quote_acceptance_reverted": {
+      return quoteEventLine(event, event.type, by, t, locale);
     }
     // FEATURE-GAPS voice wave: the computed-missed call + its auto text-back,
     // in the crew's plain language (the message itself renders just below).

@@ -111,6 +111,12 @@ data class Quote(
     val created_at: String? = null,
     /** #722: what this member may do to the quote now (send); null from an older API. */
     val allowed_actions: List<String>? = null,
+    /** D221: when the customer was last texted a reminder. */
+    val reminded_at: String? = null,
+    /** Who it is for. */
+    val contact: QuoteContact? = null,
+    /** The task an accepted quote became. */
+    val task: QuoteTask? = null,
 ) {
     fun shownStatus(nowMillis: Long): String =
         Quotes.effectiveStatus(status, expires_at, nowMillis)
@@ -125,6 +131,13 @@ data class Quote(
 }
 
 @Serializable
+data class QuoteContact(val name: String? = null, val phone_e164: String? = null)
+
+/** [booked] once the work has a day, or is done. */
+@Serializable
+data class QuoteTask(val id: String, val booked: Boolean = false)
+
+@Serializable
 data class QuotePage(val data: List<Quote> = emptyList(), val total: Int? = null)
 
 /** The create body, typed rather than a map: kotlinx cannot serialise Any. */
@@ -134,6 +147,7 @@ private data class CreateQuoteBody(
     val amount_cents: Int,
     val description: String,
     val expires_at: String,
+    val replaces_quote_id: String? = null,
 )
 
 @Serializable
@@ -186,6 +200,8 @@ class QuotesRepository(private val api: ApiClient) {
         amountCents: Int,
         description: String,
         expiresAt: String,
+        /** The quote this one stands in for, withdrawn once this one is sent. */
+        replaces: String? = null,
     ): Quote = api.post(
         "/v1/quotes",
         body = CreateQuoteBody(
@@ -193,9 +209,14 @@ class QuotesRepository(private val api: ApiClient) {
             amount_cents = amountCents,
             description = description,
             expires_at = expiresAt,
+            replaces_quote_id = replaces,
         ),
         companyId = companyId,
     )
+
+    /** D221: text the customer again about a quote they have not answered. */
+    suspend fun remind(companyId: String, quoteId: String): Quote =
+        api.post("/v1/quotes/$quoteId/remind", companyId = companyId)
 
     suspend fun send(companyId: String, quoteId: String): SentQuote =
         api.post("/v1/quotes/$quoteId/send", companyId = companyId)

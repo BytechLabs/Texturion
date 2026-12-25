@@ -20,9 +20,17 @@ const asked: { amountCents: number; description: string }[] = [];
 vi.mock("@/lib/api/quotes", () => ({
   useQuotes: () => ({ data: { data: rows } }),
   useCreateQuote: () => ({ mutate: vi.fn(), isPending: false }),
-  useSendQuote: () => ({ mutate: vi.fn(), isPending: false, variables: undefined }),
+  useSendQuote: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null }),
+  useRemindAboutQuote: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null }),
   useQuoteDecision: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
   useChangeQuoteDraft: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
+}));
+
+vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: { billing_currency: "usd" } }) }));
+
+let canCharge = true;
+vi.mock("@/lib/api/payments", () => ({
+  usePayoutAccount: () => ({ data: { charges_enabled: canCharge } }),
 }));
 
 const quote = (over: Partial<Quote>): Quote =>
@@ -67,6 +75,13 @@ describe("#287 accepted → pay now", () => {
   it("offers to take payment on an accepted quote", () => {
     rows = [quote({})];
     expect(render()).toContain("Ask for payment");
+  });
+
+  it("does not offer it while the workspace can't take money", () => {
+    rows = [quote({})];
+    canCharge = false;
+    expect(render()).not.toContain("Ask for payment");
+    canCharge = true;
   });
 
   it("does not offer it on a quote nobody has answered", () => {

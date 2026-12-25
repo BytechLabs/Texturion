@@ -11328,3 +11328,15 @@ A rejected US registration, a stopped one, a missing code or a stuck transfer wa
 - All three apps show it at the top of every page with one button to the place it is fixed. The rest of the crew isn't asked to do what they can't.
 - A stopped registration reads as stopped, not as in review. We take it up with the carriers, so nobody is told to send it again.
 - The waiting card steps aside while something waits on the reader.
+
+## D221 - a quote is followed through to booked and paid (amends D75)
+
+A sent quote could only be withdrawn. Nobody could remind the customer or send a new price, a "no" told nobody, and a "yes" led nowhere. The list of open quotes showed six amounts without names, and "Chase" only hid the row.
+
+- **"Send a reminder"** texts the customer the quote again. It is there while the quote is open and 20 hours have passed since it was sent or last reminded.
+- **"Change" writes another version**, and the first one is withdrawn when the new one is sent. The customer's old link says there is a newer quote. A quote that was declined, withdrawn or expired has "Quote again".
+- **An accepted quote offers "Book the work"** until its task has a day, and "Ask for payment" when the business can take cards, with the amount and the work filled in.
+- **Writing a quote can send it.** "Send for" the amount is the main button and saving a draft is the other one.
+- A customer's "no" alerts the same people a "yes" does, and the conversation says what happened to each quote.
+- The list of open quotes says who each is for and what for, and shows the rest on request.
+- Withdraw, mark declined and undo are behind one button, because they are rare.

@@ -66,12 +66,16 @@ enum ThreadStrings {
                 "Expired",
             "quotes.outstandingTitle":
                 "Waiting on an answer",
-            "quotes.chase":
-                "Chase",
-            "quotes.chasing":
-                "Chasing",
-            "quotes.chaseNote":
-                "Chase the {amount} quote — {description}",
+            "quotes.showAll": "Show all {count}",
+            "quotes.remind": "Send a reminder",
+            "quotes.reminded": "Reminded",
+            "quotes.change": "Change",
+            "quotes.quoteAgain": "Quote again",
+            "quotes.replaces": "Sending this withdraws the quote they have now.",
+            "quotes.bookWork": "Book the work",
+            "quotes.moreActions": "More for this quote",
+            "quotes.sendQuote": "Send quote",
+            "quotes.askForPayment": "Ask for payment",
             "quotes.newQuote":
                 "New quote",
             "quotes.sendFor":
@@ -87,11 +91,11 @@ enum ThreadStrings {
             "quotes.descriptionLabel":
                 "What the work is",
             "quotes.expiresInDays":
-                "The price holds for {days} days. You can send it as soon as it is saved.",
+                "The price holds for {days} days.",
             "quotes.needAmount":
                 "Put a number in, and make it more than zero.",
             "quotes.needDescription":
-                "Say what the work is. The customer sees this number.",
+                "Say what the work is. The customer sees this.",
             // --- The thread itself ---------------------------------------
             "thread.notFound": "This conversation doesn't exist or was removed.",
             "thread.backToInbox": "Back to inbox",
@@ -724,6 +728,13 @@ enum ThreadStrings {
             "thread.sysPaymentDisputed": "Their bank pulled back {amount}",
             "thread.sysPaymentDisputedGeneric": "Their bank pulled this payment back",
             "thread.sysPaymentWithDescription": "{line} — {description}",
+            "thread.sysQuoteSent": "{by} sent a quote",
+            "thread.sysQuoteAccepted": "They accepted the quote",
+            "thread.sysQuoteDeclined": "They said no to the quote",
+            "thread.sysQuoteDeclinedBy": "{by} marked the quote declined",
+            "thread.sysQuoteWithdrawn": "{by} withdrew the quote",
+            "thread.sysQuoteReopened": "{by} reopened the quote",
+            "thread.sysQuoteDetail": "{line}: {amount}, {description}",
             "thread.sysMediaDownloadFailed": "An attachment could not be downloaded. Ask the sender to resend it.",
             "thread.sysMediaTooLarge":
                 "A file this customer sent was too big to save — ask them to send a "
@@ -869,12 +880,16 @@ enum ThreadStrings {
                 "Expiré",
             "quotes.outstandingTitle":
                 "En attente d'une réponse",
-            "quotes.chase":
-                "Relancer",
-            "quotes.chasing":
-                "Relance prévue",
-            "quotes.chaseNote":
-                "Relancer le devis de {amount} — {description}",
+            "quotes.showAll": "Tout afficher ({count})",
+            "quotes.remind": "Envoyer un rappel",
+            "quotes.reminded": "Rappel envoyé",
+            "quotes.change": "Modifier",
+            "quotes.quoteAgain": "Refaire le devis",
+            "quotes.replaces": "L'envoi de ce devis retire celui que le client a déjà.",
+            "quotes.bookWork": "Planifier le travail",
+            "quotes.moreActions": "Autres actions pour ce devis",
+            "quotes.sendQuote": "Envoyer le devis",
+            "quotes.askForPayment": "Demander le paiement",
             "quotes.newQuote":
                 "Faire un devis",
             "quotes.sendFor":
@@ -890,7 +905,7 @@ enum ThreadStrings {
             "quotes.descriptionLabel":
                 "En quoi consistent les travaux",
             "quotes.expiresInDays":
-                "Le prix tient pendant {days} jours. Vous pouvez l'envoyer dès qu'il est enregistré.",
+                "Le prix tient pendant {days} jours.",
             "quotes.needAmount":
                 "Inscrivez un montant supérieur à zéro.",
             "quotes.needDescription":
@@ -1568,6 +1583,13 @@ enum ThreadStrings {
             "thread.sysPaymentDisputed": "Sa banque a repris {amount}",
             "thread.sysPaymentDisputedGeneric": "Sa banque a repris ce paiement",
             "thread.sysPaymentWithDescription": "{line} — {description}",
+            "thread.sysQuoteSent": "{by} a envoyé un devis",
+            "thread.sysQuoteAccepted": "Le client a accepté le devis",
+            "thread.sysQuoteDeclined": "Le client a refusé le devis",
+            "thread.sysQuoteDeclinedBy": "{by} a marqué le devis comme refusé",
+            "thread.sysQuoteWithdrawn": "{by} a retiré le devis",
+            "thread.sysQuoteReopened": "{by} a rouvert le devis",
+            "thread.sysQuoteDetail": "{line} : {amount}, {description}",
             "thread.sysMediaDownloadFailed": "Impossible de télécharger une pièce jointe. Demandez à la personne de la renvoyer.",
             "thread.sysMediaTooLarge":
                 "Un fichier envoyé par ce client était trop gros pour être conservé "

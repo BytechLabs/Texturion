@@ -49,12 +49,16 @@ object ThreadStrings : AppStrings.Section {
             "Expired",
         "quotes.outstandingTitle" to
             "Waiting on an answer",
-        "quotes.chase" to
-            "Chase",
-        "quotes.chasing" to
-            "Chasing",
-        "quotes.chaseNote" to
-            "Chase the {amount} quote — {description}",
+        "quotes.showAll" to "Show all {count}",
+        "quotes.remind" to "Send a reminder",
+        "quotes.reminded" to "Reminded",
+        "quotes.change" to "Change",
+        "quotes.quoteAgain" to "Quote again",
+        "quotes.replaces" to "Sending this withdraws the quote they have now.",
+        "quotes.bookWork" to "Book the work",
+        "quotes.moreActions" to "More for this quote",
+        "quotes.sendQuote" to "Send quote",
+        "quotes.askForPayment" to "Ask for payment",
         "quotes.newQuote" to
             "New quote",
         "quotes.sendFor" to
@@ -70,11 +74,11 @@ object ThreadStrings : AppStrings.Section {
         "quotes.descriptionLabel" to
             "What the work is",
         "quotes.expiresInDays" to
-            "The price holds for {days} days. You can send it as soon as it is saved.",
+            "The price holds for {days} days.",
         "quotes.needAmount" to
             "Put a number in, and make it more than zero.",
         "quotes.needDescription" to
-            "Say what the work is. The customer sees this number.",
+            "Say what the work is. The customer sees this.",
         // --- The thread itself -------------------------------------------
         "thread.notFound" to "This conversation doesn't exist or was removed.",
         "thread.backToInbox" to "Back to inbox",
@@ -778,6 +782,13 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentDisputed" to "Their bank pulled back {amount}",
         "thread.sysPaymentDisputedGeneric" to "Their bank pulled this payment back",
         "thread.sysPaymentWithDescription" to "{line} — {description}",
+        "thread.sysQuoteSent" to "{by} sent a quote",
+        "thread.sysQuoteAccepted" to "They accepted the quote",
+        "thread.sysQuoteDeclined" to "They said no to the quote",
+        "thread.sysQuoteDeclinedBy" to "{by} marked the quote declined",
+        "thread.sysQuoteWithdrawn" to "{by} withdrew the quote",
+        "thread.sysQuoteReopened" to "{by} reopened the quote",
+        "thread.sysQuoteDetail" to "{line}: {amount}, {description}",
 
         /*
          * #317 — THE SEVEN REFUSAL SENTENCES. LOAD-BEARING FOR THREE CLIENTS.
@@ -852,12 +863,16 @@ object ThreadStrings : AppStrings.Section {
             "Expiré",
         "quotes.outstandingTitle" to
             "En attente d'une réponse",
-        "quotes.chase" to
-            "Relancer",
-        "quotes.chasing" to
-            "Relance prévue",
-        "quotes.chaseNote" to
-            "Relancer le devis de {amount} — {description}",
+        "quotes.showAll" to "Tout afficher ({count})",
+        "quotes.remind" to "Envoyer un rappel",
+        "quotes.reminded" to "Rappel envoyé",
+        "quotes.change" to "Modifier",
+        "quotes.quoteAgain" to "Refaire le devis",
+        "quotes.replaces" to "L'envoi de ce devis retire celui que le client a déjà.",
+        "quotes.bookWork" to "Planifier le travail",
+        "quotes.moreActions" to "Autres actions pour ce devis",
+        "quotes.sendQuote" to "Envoyer le devis",
+        "quotes.askForPayment" to "Demander le paiement",
         "quotes.newQuote" to
             "Faire un devis",
         "quotes.sendFor" to
@@ -873,7 +888,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.descriptionLabel" to
             "En quoi consistent les travaux",
         "quotes.expiresInDays" to
-            "Le prix tient pendant {days} jours. Vous pouvez l'envoyer dès qu'il est enregistré.",
+            "Le prix tient pendant {days} jours.",
         "quotes.needAmount" to
             "Inscrivez un montant supérieur à zéro.",
         "quotes.needDescription" to
@@ -1615,6 +1630,13 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentDisputed" to "Sa banque a repris {amount}",
         "thread.sysPaymentDisputedGeneric" to "Sa banque a repris ce paiement",
         "thread.sysPaymentWithDescription" to "{line} — {description}",
+        "thread.sysQuoteSent" to "{by} a envoyé un devis",
+        "thread.sysQuoteAccepted" to "Le client a accepté le devis",
+        "thread.sysQuoteDeclined" to "Le client a refusé le devis",
+        "thread.sysQuoteDeclinedBy" to "{by} a marqué le devis comme refusé",
+        "thread.sysQuoteWithdrawn" to "{by} a retiré le devis",
+        "thread.sysQuoteReopened" to "{by} a rouvert le devis",
+        "thread.sysQuoteDetail" to "{line} : {amount}, {description}",
 
         // #317 — copied from web's `sysMedia*`, character for character. The
         // parity guard compares the ENGLISH above; these are held to the same

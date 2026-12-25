@@ -668,6 +668,13 @@ export const threadEn = {
    * punctuates an apposition differently can say so.
    */
   sysPaymentWithDescription: "{line} — {description}",
+  sysQuoteSent: "{by} sent a quote",
+  sysQuoteAccepted: "They accepted the quote",
+  sysQuoteDeclined: "They said no to the quote",
+  sysQuoteDeclinedBy: "{by} marked the quote declined",
+  sysQuoteWithdrawn: "{by} withdrew the quote",
+  sysQuoteReopened: "{by} reopened the quote",
+  sysQuoteDetail: "{line}: {amount}, {description}",
   // #317: a file we would not store. Every arm ends in what to DO about it,
   // because that is the only part the crew can act on between jobs.
   /*
@@ -1444,6 +1451,13 @@ export const threadFr: Translated<typeof threadEn> = {
   sysPaymentDisputed: "Sa banque a repris {amount}",
   sysPaymentDisputedGeneric: "Sa banque a repris ce paiement",
   sysPaymentWithDescription: "{line} — {description}",
+  sysQuoteSent: "{by} a envoyé un devis",
+  sysQuoteAccepted: "Le client a accepté le devis",
+  sysQuoteDeclined: "Le client a refusé le devis",
+  sysQuoteDeclinedBy: "{by} a marqué le devis comme refusé",
+  sysQuoteWithdrawn: "{by} a retiré le devis",
+  sysQuoteReopened: "{by} a rouvert le devis",
+  sysQuoteDetail: "{line} : {amount}, {description}",
   sysMediaDownloadFailed: "Impossible de télécharger une pièce jointe. Demandez à la personne de la renvoyer.",
   sysMediaTooLarge:
     "Un fichier envoyé par ce client était trop gros pour être conservé — " +
