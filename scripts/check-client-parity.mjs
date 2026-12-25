@@ -127,6 +127,16 @@ const SURFACES = [
     ios: null,
     iosReason: "block and unblock live in Features/Thread and Features/Contacts, with no folder of their own",
   },
+  {
+    key: "support",
+    // Writing to us. The web keeps the form in its own folder because the thread and settings
+    // both open it.
+    web: "support",
+    android: null,
+    androidReason: "the form is features/settings/SupportMessage.kt, which the thread opens too",
+    ios: null,
+    iosReason: "the form is Features/Settings/SupportMessage.swift, which the thread opens too",
+  },
 
   // ---- deliberate asymmetries, each with its reason -----------------------
   {

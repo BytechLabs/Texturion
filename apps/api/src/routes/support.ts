@@ -28,7 +28,7 @@ const supportSchema = z
   })
   .refine((body) => body.message !== "" || body.about !== undefined, {
     path: ["message"],
-    message: "Write a message first.",
+    error: "Write a message first.",
   });
 
 export const supportRoutes = new Hono<AppEnv>();

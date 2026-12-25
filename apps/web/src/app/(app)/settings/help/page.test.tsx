@@ -42,7 +42,7 @@ describe(HelpPage, () => {
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith("Message sent. We'll reply to dana@crew.test.");
     });
-    const [path, request] = apiFetch.mock.calls[0];
+    const [[path, request]] = apiFetch.mock.calls;
     expect(path).toBe("/v1/support");
     expect(request.body).toMatchObject({ message: "Texts stopped arriving.", platform: "web" });
     expect(request.body.recent_errors[0]).toContain("GET /v1/usage 500");

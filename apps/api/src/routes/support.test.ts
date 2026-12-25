@@ -55,7 +55,7 @@ describe("POST /v1/support", () => {
     expect(mail[0].to).toEqual(["support@loonext.com"]);
     expect(mail[0].reply_to).toBe("dana@crew.test");
     expect(mail[0].subject).toBe("Message from Ace Plumbing");
-    const { text } = mail[0];
+    const [{ text }] = mail;
     expect(text.startsWith("My texts to a customer stopped arriving.")).toBe(true);
     for (const line of [
       "From: Dana Cole <dana@crew.test>, member",

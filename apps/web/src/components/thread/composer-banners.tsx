@@ -8,7 +8,6 @@ import { CallButton } from "@/components/calls/call-button";
 import { ReportProblemButton } from "@/components/support/report-problem-button";
 import { Button } from "@/components/ui/button";
 import { useT } from '@/i18n/provider';
-import type { Translate } from '@/i18n/provider';
 import { ApiError } from "@/lib/api/error";
 import { apiFetch } from "@/lib/api/client";
 import { keys } from "@/lib/api/keys";
