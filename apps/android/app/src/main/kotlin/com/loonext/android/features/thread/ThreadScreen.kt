@@ -79,7 +79,6 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
@@ -130,7 +129,6 @@ import com.loonext.android.BuildConfig
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.AttachmentSummary
-import com.loonext.android.core.diag.RecentErrors
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.ConversationAllowed
 import com.loonext.android.core.model.ConversationStatus
@@ -153,12 +151,10 @@ import com.loonext.android.features.compose.bannerKind
 import com.loonext.android.features.contacts.contactRepeatBadge
 import com.loonext.android.features.settings.openExternal
 import com.loonext.android.ui.common.LocalOpenTrash
-import com.loonext.android.features.settings.supportMailto
+import com.loonext.android.features.settings.SupportMessageSheet
 import com.loonext.android.features.tasks.ReferenceSource
 import com.loonext.android.features.tasks.ReferenceTarget
 import com.loonext.android.features.tasks.rememberReferenceSource
-import com.loonext.android.features.settings.supportSituation
-import com.loonext.android.features.settings.supportSubjectFor
 import com.loonext.android.features.tasks.CallTaskButton
 import com.loonext.android.features.tasks.NewTaskCustomer
 import com.loonext.android.features.tasks.NewTaskSheet
@@ -203,6 +199,7 @@ import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordViewer
 import com.loonext.android.ui.common.conversationActions
 import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LouIcon
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.ResyncOnResume
@@ -1384,6 +1381,7 @@ private fun ThreadLoaded(
         var openingPayment by remember { mutableStateOf(false) }
         var confirmingOptIn by remember { mutableStateOf(false) }
         var raisingCap by remember { mutableStateOf(false) }
+        var reporting by remember { mutableStateOf<String?>(null) }
         val runFix: (BannerFix) -> Unit = { chosen ->
             when (chosen) {
                 BannerFix.RemoveOptOut -> confirmingOptIn = true
@@ -1432,6 +1430,17 @@ private fun ThreadLoaded(
                     controller.refreshGates()
                 },
                 onDismiss = { raisingCap = false },
+            )
+        }
+
+        reporting?.let { kind ->
+            SupportMessageSheet(
+                graph = graph,
+                companyId = companyId,
+                title = t("thread.reportThis"),
+                about = kind,
+                showMessage = onNotice,
+                onDismiss = { reporting = null },
             )
         }
 
@@ -1508,30 +1517,7 @@ private fun ThreadLoaded(
             onOpenAiSettings = { onOpenSettings(SettingsSection.Ai) },
             bannerFix = fix,
             bannerActions = bannerActions,
-            // #253: the honest banner told them exactly what is wrong; without
-            // this it is still a dead end. Reads the recent-failure ring at TAP
-            // time, not at render — the useful errors are the ones that happened
-            // while the person was staring at the banner.
-            onReportBanner = { banner ->
-                val kind = bannerKind(banner)
-                openExternal(
-                    context,
-                    supportMailto(
-                        companyId = companyId,
-                        companyName = controller.company?.name,
-                        plan = controller.company?.plan,
-                        appVersion = BuildConfig.VERSION_NAME,
-                        // #228: the SUBJECT stays English on purpose — it is the
-                        // inbox's index, and one failure reported from Montreal
-                        // and from Calgary has to arrive under one heading. The
-                        // body below is what the person reads, so it takes theirs.
-                        subject = supportSubjectFor(kind),
-                        situation = supportSituation(kind, locale),
-                        recentErrors = RecentErrors.recentLines(),
-                        locale = locale,
-                    ),
-                )
-            },
+            onReportBanner = { reporting = bannerKind(it) },
             onSendText = { body, photos, templateId, templateEdited ->
                 controller.sendText(body, photos, templateId, templateEdited)
             },
@@ -2764,7 +2750,7 @@ private fun ConversationSheetRow(
             },
         )
         ConversationActionId.CATCH_UP -> SheetActionRow(
-            icon = Icons.Outlined.AutoAwesome,
+            icon = LouIcon,
             label = label,
             onClick = { onCatchUp?.invoke() },
         )
