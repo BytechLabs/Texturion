@@ -1087,7 +1087,7 @@ private struct CallRow: View {
                         .padding(.trailing, 15)
                         .padding(.bottom, transcript == nil ? 12 : 4)
                 } else if offerVoicemailIntake {
-                    Button(AppStrings.translate(appLocale, "settings.aiVoicemailIntake")) {
+                    Button(AppStrings.translate(appLocale, "shell.louIntakeName")) {
                         AppRouter.shared.openSettingsSection = .ai
                     }
                     .buttonStyle(.secondary)

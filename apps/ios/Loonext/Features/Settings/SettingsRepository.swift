@@ -285,43 +285,26 @@ struct SettingsRepository: Sendable {
         try await api.get("/v1/company/ai-settings", companyId: companyId)
     }
 
-    /// PATCH /v1/company/ai-settings — admin-only; the server 403s a member.
+    /// PATCH /v1/company/ai-settings, admin-only. The server reads an absent field as "leave it
+    /// alone", so every switch is sent, and the description only when it is what changed.
     func updateAiSettings(
         _ companyId: String,
-        enrichAddress: Bool,
-        enrichDue: Bool,
-        suggestReplies: Bool,
-        transcribeVoicemail: Bool,
-        voicemailIntake: Bool,
-        callWrapup: Bool,
-        summarizeThreads: Bool,
+        _ settings: CompanyAiSettings,
         businessDescription: String? = nil
-    ) async throws -> CompanyAiSettings {
+    ) async throws {
         var body: [String: JSONValue] = [
-            "enrich_task_address": .bool(enrichAddress),
-            "enrich_task_due": .bool(enrichDue),
-            "suggest_replies": .bool(suggestReplies),
-            "transcribe_voicemail": .bool(transcribeVoicemail),
-            // #367: always on the wire. The server reads an ABSENT field as
-            // "leave it alone", so a client that dropped this could turn the
-            // greeting on and never be able to turn it back off.
-            "voicemail_intake": .bool(voicemailIntake),
-            // #507: same argument — absent means "leave it alone", so a save
-            // that dropped this could turn dictation off and never turn it on.
-            // Required rather than defaulted for the same reason: a new call
-            // site has to say what it means to do with it.
-            "call_wrapup": .bool(callWrapup),
-            // #247: same argument a third time. Absent means "leave it alone",
-            // so a save that dropped this could turn catch-ups off and never
-            // turn them back on.
-            "summarize_threads": .bool(summarizeThreads),
+            "enrich_task_address": .bool(settings.enrich_task_address),
+            "enrich_task_due": .bool(settings.enrich_task_due),
+            "suggest_replies": .bool(settings.suggest_replies),
+            "transcribe_voicemail": .bool(settings.transcribe_voicemail),
+            "voicemail_intake": .bool(settings.voicemail_intake),
+            "call_wrapup": .bool(settings.call_wrapup),
+            "summarize_threads": .bool(settings.summarize_threads),
         ]
-        // Omitted leaves whatever is stored; an empty string clears it. A
-        // toggle save must never wipe the description as a side effect.
         if let businessDescription {
             body["business_description"] = .string(businessDescription)
         }
-        return try await api.patch(
+        let _: CompanyAiSettings = try await api.patch(
             "/v1/company/ai-settings",
             body: JSONValue.object(body),
             companyId: companyId

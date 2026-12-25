@@ -30,7 +30,6 @@ final class ListSkeletonPatternGuardTests: XCTestCase {
             PatternException(file: "Features/Thread/AttachmentsGalleryView.swift", rule: "CenteredLoading", reason: "The gallery is a grid of thumbnails, not a list of rows."),
             PatternException(file: "Features/ForYou/ForYouTab.swift", rule: "CenteredLoading", reason: "The For you dashboard of panels, each its own shape, not a list."),
             PatternException(file: "Features/Payments/PaymentsSection.swift", rule: "CenteredLoading", reason: "A settings section that loads one form of toggles and keys."),
-            PatternException(file: "Features/Settings/AiSection.swift", rule: "CenteredLoading", reason: "A settings section that loads one form of toggles."),
             PatternException(file: "Features/Settings/RegistrationView.swift", rule: "CenteredLoading", reason: "The registration form loading what is already saved; a form, not a list."),
             PatternException(file: "Features/Settings/SettingsHome.swift", rule: "CenteredLoading", reason: "The settings home loading the workspace before any section can draw."),
             PatternException(file: "Features/Settings/TagsCard.swift", rule: "CenteredLoading", reason: "A small settings card with a fixed height that loads a handful of chips."),

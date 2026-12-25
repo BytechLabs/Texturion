@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Bell, Building2, ChevronRight, Clock, CreditCard, Gauge, HandCoins, KeyRound, LifeBuoy, MessageSquareDashed, MessageSquareText, MonitorSmartphone, Phone, PhoneMissed, Plug, ScrollText, ShieldCheck, Sparkles, UserRound, Users } from 'lucide-react';
+import { Ban, Bell, Building2, ChevronRight, Clock, CreditCard, Gauge, HandCoins, KeyRound, LifeBuoy, Megaphone, MessageSquareDashed, MessageSquareText, MonitorSmartphone, Phone, PhoneMissed, Plug, ScrollText, ShieldCheck, UserRound, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,6 +11,7 @@ import type { SettingsGroupId, SettingsSectionId } from '@loonext/shared';
 
 import { useT } from '@/i18n/provider';
 import type { MessageKey } from '@/i18n/provider';
+import { LouIcon } from "@/components/ui/lou-icon";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import { useActiveCompany } from "@/lib/company/provider";
 import { shouldShowWhatsNewMarker } from "@/lib/whats-new/seen";
@@ -146,7 +147,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     slug: "ai",
     label: "settingsMore.navAi",
     description: "settingsMore.navAiDesc",
-    icon: Sparkles,
+    icon: LouIcon,
   },
   {
     // #178: the hub never frames usage as a quota — fair use plus the
@@ -239,7 +240,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     slug: "whats-new",
     label: "settingsMore.navWhatsNew",
     description: "settingsMore.navWhatsNewDesc",
-    icon: Sparkles,
+    icon: Megaphone,
   },
   {
     // #243 — where this workspace's own systems get told what happened. Last,

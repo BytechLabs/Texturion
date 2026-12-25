@@ -685,23 +685,16 @@ struct AiUsageDetail: View {
         AppStrings.translate(appLocale, key, vars)
     }
 
-    /// #431: the outcome line, or nil where there is honestly nothing to say.
-    ///
-    /// `$0.label` is the SERVER's word for the outcome and stays untranslated
-    /// here for the reason every client renders `cause.message` verbatim: a
-    /// catalogue entry for it would be a second copy of a vocabulary the API
-    /// owns, and it would go stale the first time the API added a kind.
+    /// Nil rather than zeroes: a skill used 40 times with nothing recorded says nothing about
+    /// how good its work was. The labels come from the server, in the reader's language.
     private func outcomeLine(_ feature: AiFeatureUsage) -> String? {
-        guard feature.enabled else { return nil }
-        if feature.outcomesRecorded > 0 {
-            return feature.outcomes
-                .map { "\($0.count) \($0.label)" }
-                .joined(separator: " · ")
-        }
-        if feature.used > 0 {
-            return t("settingsMore.aiNoOutcomes")
-        }
-        return nil
+        guard feature.enabled, feature.outcomesRecorded > 0 else { return nil }
+        return feature.outcomes.map { "\($0.count) \($0.label)" }.joined(separator: ", ")
+    }
+
+    private func name(_ feature: AiFeatureUsage) -> String {
+        if let skill = louSkills[feature.key] { return t(skill.name) }
+        return feature.label.prefix(1).uppercased() + feature.label.dropFirst()
     }
 
     var body: some View {
@@ -716,13 +709,13 @@ struct AiUsageDetail: View {
                 let nearCap = feature.enabled && pct >= 80
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(feature.label.prefix(1).uppercased() + feature.label.dropFirst())
+                        Text(name(feature))
                         Spacer(minLength: 0)
                         Text(
                             feature.enabled
                                 ? t(
                                     "settingsMore.usedOfCap",
-                                    ["used": "\(feature.used)", "cap": "\(feature.cap)"]
+                                    ["used": groupDigits(feature.used), "cap": groupDigits(feature.cap)]
                                 )
                                 : t("settingsMore.off")
                         )
@@ -747,10 +740,6 @@ struct AiUsageDetail: View {
                             .font(.golos(12))
                             .foregroundStyle(BrandColor.overdueAmber)
                     }
-                    // #431 ask 3: what it bought, under what it cost. An empty
-                    // list is NOT zeroes — a feature used 40 times with nothing
-                    // recorded is an instrumentation gap, and "0 sent as written"
-                    // would report that gap as a verdict on the quality.
                     if let line = outcomeLine(feature) {
                         Text(line)
                             .font(.golos(12))
