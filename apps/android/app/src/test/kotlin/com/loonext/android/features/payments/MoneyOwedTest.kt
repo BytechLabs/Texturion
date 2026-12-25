@@ -34,7 +34,7 @@ import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.foryou.MoneyOwedPanel
 import com.loonext.android.features.tasks.TaskTestServer
-import com.loonext.android.features.thread.MoneyStrip
+import com.loonext.android.features.thread.MoneyLines
 import com.loonext.android.features.thread.threadPayments
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.theme.LoonextTheme
@@ -129,7 +129,7 @@ class MoneyOwedTest {
                 formOpen = open,
                 onFormOpen = { open = it },
             )
-            if (!part.formOpen) MoneyStrip(part.lines)
+            if (!part.formOpen) MoneyLines(part.lines, pressing = null)
             part.panel()
         }
     }
@@ -239,8 +239,7 @@ class MoneyOwedTest {
     @Test
     fun `picture of the thread`() {
         thread(ready = true, rows = wire() + "," + wire("r2", "paid", """"mark_unpaid"""", ""","paid_at":"${java.time.Instant.now()}","paid_by":"cash""""))
-        waitUntil { shows("1 more") }
-        press("1 more")
+        waitUntil { shows("Paid") }
         shoot("owed-thread")
     }
 

@@ -1221,11 +1221,15 @@ internal fun CallRow(
                 sessionId = call.call_session_id,
                 seconds = call.voicemail_seconds ?: 0,
                 transcriptShown = !call.voicemail_transcript.isNullOrBlank(),
+                modifier = Modifier.padding(start = 64.dp, end = 15.dp, bottom = 12.dp),
             )
             // #367: the two lines that answer "do I need to call back", ABOVE
             // the transcript they were read out of. A shortcut printed after the
             // thing it shortens is not one.
-            VoicemailIntakeSummary(call.voicemail_intake)
+            VoicemailIntakeSummary(
+                call.voicemail_intake,
+                Modifier.padding(start = 64.dp, end = 15.dp, bottom = 6.dp),
+            )
             if (onOpenAiSettings != null && call.voicemail_intake.lines().isEmpty()) {
                 SecondaryButton(onClick = onOpenAiSettings, compact = true) { Text(t("shell.louIntakeName")) }
             }
@@ -1302,16 +1306,13 @@ private fun ReasonChip(label: String, onRemove: () -> Unit, modifier: Modifier =
  * The Lou mark plus "From the voicemail" is PORTAL-UX §3.1 — the card names the
  * signal that placed it. The mark says a machine did this, the label says where
  * it read it, and the transcript directly below is what makes both checkable.
- *
- * Indented to the same 64.dp text column the transcript uses, so the whole
- * voicemail block reads as one thing rather than three stacked ones.
  */
 @Composable
-internal fun VoicemailIntakeSummary(intake: VoicemailIntake?) {
+internal fun VoicemailIntakeSummary(intake: VoicemailIntake?, modifier: Modifier = Modifier) {
     val lines = intake.lines(LocalAppLocale.current)
     if (lines.isEmpty()) return
     Column(
-        modifier = Modifier.padding(start = 64.dp, end = 15.dp, bottom = 6.dp),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
         Row(
@@ -1406,6 +1407,7 @@ internal fun VoicemailPlayerRow(
      * below, whose long-press-to-copy would otherwise consume it (#566).
      */
     onRowTap: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     var backfilledTranscript by remember(sessionId) { mutableStateOf<String?>(null) }
     var player by remember(sessionId) { mutableStateOf<MediaPlayer?>(null) }
@@ -1488,7 +1490,7 @@ internal fun VoicemailPlayerRow(
         }
     }
 
-    Column(Modifier.padding(start = 64.dp, end = 15.dp, bottom = 12.dp)) {
+    Column(modifier) {
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainer,

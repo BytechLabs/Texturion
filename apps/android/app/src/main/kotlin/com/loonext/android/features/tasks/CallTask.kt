@@ -61,7 +61,6 @@ fun CallTaskButton(
     voicemailDraft: VoicemailTaskDraft? = null,
     onOpenTask: ((taskId: String) -> Unit)? = null,
 ) {
-    val locale = LocalAppLocale.current
     var open by remember(callId, sessionId) { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = modifier.size(48.dp)) {
         Icon(
@@ -72,12 +71,39 @@ fun CallTaskButton(
         )
     }
     if (open) {
-        NewTaskSheet(
+        CallTaskSheet(
             graph = graph,
             companyId = companyId,
-            start = remember { newTaskFromCall(callerName, conversationId, callId, sessionId, voicemailDraft, locale) },
-            onDismiss = { open = false },
+            conversationId = conversationId,
+            callerName = callerName,
+            callId = callId,
+            sessionId = sessionId,
+            voicemailDraft = voicemailDraft,
             onOpenTask = onOpenTask,
+            onDismiss = { open = false },
         )
     }
+}
+
+/** The new task a call starts, filled in from what was said. */
+@Composable
+internal fun CallTaskSheet(
+    graph: AppGraph,
+    companyId: String,
+    conversationId: String,
+    callerName: String,
+    onDismiss: () -> Unit,
+    callId: String? = null,
+    sessionId: String? = null,
+    voicemailDraft: VoicemailTaskDraft? = null,
+    onOpenTask: ((taskId: String) -> Unit)? = null,
+) {
+    val locale = LocalAppLocale.current
+    NewTaskSheet(
+        graph = graph,
+        companyId = companyId,
+        start = remember { newTaskFromCall(callerName, conversationId, callId, sessionId, voicemailDraft, locale) },
+        onDismiss = onDismiss,
+        onOpenTask = onOpenTask,
+    )
 }

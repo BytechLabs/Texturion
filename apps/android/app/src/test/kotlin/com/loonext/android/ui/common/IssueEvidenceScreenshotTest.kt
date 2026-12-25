@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -29,7 +28,7 @@ import com.loonext.android.features.thread.EditNoteSheet
 import com.loonext.android.features.thread.MessageActionsSheet
 import com.loonext.android.features.thread.PendingBubble
 import com.loonext.android.features.thread.PendingSend
-import com.loonext.android.features.thread.MoneyStrip
+import com.loonext.android.features.thread.MoneyLines
 import com.loonext.android.features.thread.threadQuotes
 import com.loonext.android.features.thread.WaitingNote
 import com.loonext.android.features.settings.BillingCurrency
@@ -55,7 +54,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -246,9 +244,10 @@ class IssueEvidenceScreenshotTest {
         listOf(
             conversation("c1", "Dana Whitcomb", unread = true, snippet = "Can you come by Tuesday morning?"),
             conversation("c2", "Sam Ortiz", unread = true, snippet = "The faucet is leaking again."),
-            conversation("c3", null, unread = false, snippet = "Thanks, payment sent.", closed = true),
+            conversation("c3", null, unread = false, snippet = "You have won a free cruise.", closed = true, phone = "+14155550188"),
             conversation("c4", "Priya Nair", unread = false, snippet = "Sounds good, see you then."),
         ),
+        blockedPhones = setOf("+14155550188"),
         views = ListViews(
             entries = listOf(
                 ViewsMenuEntry(id = "v1", name = "Needs a reply", count = 4, isDefault = true),
@@ -380,9 +379,11 @@ class IssueEvidenceScreenshotTest {
     @Composable
     private fun OwnNote() = MessageActionsSheet(
         message = OWN_NOTE,
+        authorName = "Dana",
+        theirZone = null,
         viewer = RecordViewer(canWrite = true, canDelete = false),
         meUserId = "usr_1",
-        onToggleDone = {}, onTogglePin = {}, onRetry = {}, onMakeTask = {}, onEdit = {}, onAddFiles = {},
+        onToggleDone = {}, onTogglePin = {}, onRetry = {}, onMakeTask = {}, onOpenTask = {}, onEdit = {}, onAddFiles = {},
         onCopied = {}, onDelete = {}, onDismiss = {},
     )
 
@@ -440,7 +441,7 @@ class IssueEvidenceScreenshotTest {
                     onAskForPayment = {},
                 )
                 Column {
-                    if (!part.formOpen) MoneyStrip(part.lines)
+                    if (!part.formOpen) MoneyLines(part.lines, pressing = null)
                     part.panel()
                 }
             }
@@ -1467,42 +1468,11 @@ class IssueEvidenceScreenshotTest {
         } else {
             compose.waitForIdle()
         }
-        val bitmap = captureTag?.let { compose.onNodeWithTag(it).captureToImage().asAndroidBitmap() } ?: captureAll()
+        val bitmap = captureTag?.let { compose.onNodeWithTag(it).captureToImage().asAndroidBitmap() } ?: compose.pictureOfAllWindows()
         val mode = if (dark) "dark" else "light"
         val dir = File("build/screenshots/evidence").apply { mkdirs() }
         File(dir, "$name-$mode.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("$name-$mode drew nothing", drewSomething(bitmap))
-    }
-
-    /**
-     * The activity, with any sheet or menu window drawn over it. `captureToImage` reads the
-     * activity's window for those too, so they are drawn from their own views.
-     */
-    private fun captureAll(): Bitmap {
-        val windows = compose.onAllNodes(isRoot()).fetchSemanticsNodes()
-            .mapNotNull { (it.root as? android.view.View)?.rootView }
-            .distinct()
-        val screen = compose.activity.window.decorView
-        val index = compose.onAllNodes(isRoot()).fetchSemanticsNodes()
-            .indexOfFirst { (it.root as? android.view.View)?.rootView == screen }
-        val image = compose.onAllNodes(isRoot())[index].captureToImage().asAndroidBitmap()
-        val over = windows.filter { it != screen }
-        if (over.isEmpty()) return image
-        // A sheet's window also covers the system bars, which the activity's picture leaves out.
-        val height = maxOf(image.height, over.maxOf { it.height })
-        val base = Bitmap.createBitmap(image.width, height, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(base)
-        canvas.drawBitmap(image.copy(Bitmap.Config.ARGB_8888, false), 0f, 0f, null)
-        compose.runOnUiThread {
-            over.forEach { window ->
-                val at = IntArray(2).also(window::getLocationOnScreen)
-                canvas.save()
-                canvas.translate(at[0].toFloat(), at[1].toFloat())
-                window.draw(canvas)
-                canvas.restore()
-            }
-        }
-        return base
     }
 
     private fun drewSomething(bitmap: Bitmap): Boolean {
@@ -1541,6 +1511,7 @@ class IssueEvidenceScreenshotTest {
         unread: Boolean,
         snippet: String,
         closed: Boolean = false,
+        phone: String = "+14155550134",
     ) = ConversationListItem(
         id = id,
         company_id = "co",
@@ -1551,7 +1522,7 @@ class IssueEvidenceScreenshotTest {
         last_message_at = "2026-07-15T12:00:00Z",
         created_at = "2026-07-14T12:00:00Z",
         updated_at = "2026-07-15T12:00:00Z",
-        contact = ContactSummary(id = "p-$id", name = name, phone_e164 = "+14155550134"),
+        contact = ContactSummary(id = "p-$id", name = name, phone_e164 = phone),
         tags = if (unread) listOf(Tag(id = "t1", name = "Estimate", color = "#66801F")) else emptyList(),
         unread = unread,
         last_message = ConversationSnippet(

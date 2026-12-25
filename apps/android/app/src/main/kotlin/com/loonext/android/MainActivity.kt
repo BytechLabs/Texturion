@@ -1135,6 +1135,7 @@ private fun ReadyShell(
                         onBack = { pop() },
                         onOpenConversation = { push(Overlay.Thread(it)) },
                         onOpenTask = { push(Overlay.Task(it)) },
+                        onOpenCall = { push(Overlay.Call(it)) },
                         onDialPhone = ::openDialer,
                         onTextPhone = { push(Overlay.Compose(prefillContactId = null, prefillPhone = it)) },
                         onOpenSettings = { push(Overlay.Settings(it)) },

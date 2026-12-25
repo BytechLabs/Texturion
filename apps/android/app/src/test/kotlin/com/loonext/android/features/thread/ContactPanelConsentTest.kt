@@ -144,11 +144,10 @@ class ContactPanelConsentTest {
                                 MaterialTheme {
                                     ContactPanelSheet(
                                         graph = graph,
-                                        companyId = WORKSPACE,
                                         controller = controller,
                                         members = roster,
                                         onOpenConversation = null,
-                                        onOpenTask = null,
+                                        onManageTags = {},
                                         onOpenContact = null,
                                         onDismiss = {},
                                     )

@@ -38,9 +38,9 @@ const SURFACES: Record<string, string> = {
   web: join(REPO_ROOT, "apps/web/src/components/thread/on-my-way.ts"),
   android: join(
     REPO_ROOT,
-    "apps/android/app/src/main/kotlin/com/loonext/android/features/compose/Composer.kt",
+    "apps/android/app/src/main/kotlin/com/loonext/android/features/thread/ThreadWork.kt",
   ),
-  ios: join(REPO_ROOT, "apps/ios/Loonext/Features/Compose/Composer.swift"),
+  ios: join(REPO_ROOT, "apps/ios/Loonext/Features/Thread/ThreadWork.swift"),
 };
 
 describe("#520 the on-my-way text reads the same everywhere", () => {

@@ -132,7 +132,7 @@ fun threadQuotes(
     onAskForPayment: ((Quote) -> Unit)?,
     /** Whether a card can pay it, or it can only be written down. */
     canCharge: Boolean = true,
-): MoneyPart {
+): MoneyPart<Quote> {
     val repo = remember(graph) { QuotesRepository(graph.api) }
     var refreshKey by remember { mutableIntStateOf(0) }
     val state = rememberCacheFirst(
@@ -273,7 +273,13 @@ fun threadQuotes(
         )
     }
 
-    return MoneyPart(lines, formOpen = showForm) {
+    return MoneyPart(
+        rows = rows,
+        lines = lines,
+        formOpen = showForm,
+        failed = state is LoadState.Failed,
+        retry = { refreshKey++ },
+    ) {
         decision?.let { pending ->
             val action = pending.action
             ConfirmDialog(
@@ -327,7 +333,7 @@ fun threadQuotes(
             )
         }
 
-        if (showForm) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 8.dp)) {
+        if (showForm) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 8.dp)) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -451,10 +457,12 @@ internal fun quoteLine(
         },
         tone = if (status == QuoteStatus.ACCEPTED) LineTone.GOOD else LineTone.PLAIN,
         title = t("quotes.lineFor", "amount" to money),
-        detail = "${t(state)}, ${quote.description}",
+        // The task it made is in the list under it, with the work and the way to book it.
+        detail = if (toBook == null) "${t(state)}, ${quote.description}" else t(state),
         main = next.firstOrNull()?.let {
             NextStep(if (sending) t("quotes.sending") else it.label, listOf(it), busy = sending)
         },
+        withTask = toBook != null,
         more = next.drop(1) + rest,
     )
 }

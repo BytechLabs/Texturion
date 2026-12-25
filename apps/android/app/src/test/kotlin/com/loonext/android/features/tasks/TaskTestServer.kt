@@ -51,7 +51,7 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
     /** Every read, oldest first: "GET /v1/tasks?q=tap". */
     val asked = CopyOnWriteArrayList<String>()
 
-    /** Answers by "GET /v1/path", over the ones below. */
+    /** Answers by "GET /v1/path", or with its "?query", over the ones below. */
     val answers = ConcurrentHashMap<String, MockResponse>()
 
     /** Refuses writes until it's cleared. */
@@ -110,7 +110,7 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
             if (path.startsWith("/v1/tasks/t1/checklist")) return changeChecklist(request.method, path.substringAfter("checklist").trim('/'), body)
             if (path == "/v1/tasks/t1" && request.method == "PATCH") change(Json.parseToJsonElement(body).jsonObject)
         }
-        answers[route]?.let { return it }
+        (answers["$route$query"] ?: answers[route])?.let { return it }
         return when {
             path == "/v1/me" -> MockResponse(body = """{"user_id":"usr_1","display_name":"Jordan Lee","memberships":[]}""")
             path == "/v1/tasks" && !read -> MockResponse(code = 201, body = "$task")

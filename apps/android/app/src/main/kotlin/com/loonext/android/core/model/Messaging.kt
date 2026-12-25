@@ -343,6 +343,8 @@ data class ConversationDetail(
     val status: String,
     val is_spam: Boolean,
     val assigned_user_id: String? = null,
+    /** When this member last had it open. Null when they never did. */
+    val last_read_at: String? = null,
     val pinned_at: String? = null,
     val pinned_by_user_id: String? = null,
     val last_message_at: String,

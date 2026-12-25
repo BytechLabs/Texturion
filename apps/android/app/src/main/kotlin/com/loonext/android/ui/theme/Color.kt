@@ -69,6 +69,33 @@ object BrandColor {
     /** Warm cream highlight (pinned/starred wells). */
     val Cream = Color(0xFFEFE3CE)
 
+    // ---- The conversation (D241), the same on the website and the iPhone ---
+    /** Behind the texts, a step darker than the paper around it. */
+    val Talk = Color(0xFFE8E8E5)
+
+    /** What the customer said. */
+    val BubbleIn = Color(0xFFD8F5AC)
+
+    /** A note for the crew, and the box while one is written. */
+    val Note = Color(0xFFFDEBB4)
+    val NoteField = Color(0xFFFFFAEA)
+    val NoteInk = Color(0xFF3B2F0A)
+
+    /** Owed or overdue. */
+    val Late = Color(0xFFFDE0CA)
+    val LateInk = Color(0xFF742E04)
+
+    val DarkTalk = Color(0xFF0E0E0E)
+    val DarkBubbleIn = Color(0xFF33451A)
+    val DarkNote = Color(0xFF3D3215)
+    val DarkNoteField = Color(0xFF2A220E)
+    val DarkNoteInk = Color(0xFFF5E8C0)
+    val DarkLate = Color(0xFF4C2811)
+    val DarkLateInk = Color(0xFFFFD4B8)
+
+    /** Today's work, on a dark phone. On a light one it is [Ink]. */
+    val DarkToday = Color(0xFFE6E6E3)
+
     // ---- Dark -----------------------------------------------------------
     val DarkCanvas = Color(0xFF151515)
     val DarkPaper = Color(0xFF212121)

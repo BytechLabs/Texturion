@@ -174,22 +174,22 @@ class TalkBackSemanticsTest {
                 created_at = "2026-07-15T13:54:00Z",
             ),
             authorName = "Dana",
-            doneByName = null,
-            onLongPress = {},
+            onPress = {},
             onRetry = {},
             mintAttachmentUrl = { "" },
             onOpenAttachment = {},
             onSelectPhone = onSelectPhone,
+            showsArrival = true,
         )
     }
 
-    @Test fun `a message and its time and delivery are one stop`() {
+    @Test fun `a message says who sent it, and then whether it arrived`() {
         show { bubble("outbound", "delivered") }
         val stop = compose.onNode(hasText("See you Thursday at 9", substring = true) and hasClickAction())
             .fetchSemanticsNode()
         val spoken = stop.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" | ") { it.text }
-        assertTrue(spoken, spoken.indexOf("See you") < spoken.indexOf("Delivered") && "Delivered" in spoken)
-        assertTrue(spoken, "Dana" in spoken)
+        assertEquals("Dana: | See you Thursday at 9", spoken)
+        compose.onNodeWithText("Delivered").assertExists()
     }
 
     @Test fun `an inbound message starts with its sender`() {

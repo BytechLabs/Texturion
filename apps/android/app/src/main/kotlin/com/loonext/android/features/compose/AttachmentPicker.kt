@@ -8,14 +8,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import com.loonext.android.core.i18n.t
@@ -102,21 +108,29 @@ internal fun AttachmentMenu(
     additionalActions: @Composable ColumnScope.() -> Unit = {},
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
-        DropdownMenuItem(text = { Text(t("thread.takePhoto")) }, enabled = enabled, onClick = {
+        MenuItem("thread.takePhoto", Icons.Outlined.PhotoCamera, enabled) {
             dismiss()
             picker.takePhoto()
-        })
-        DropdownMenuItem(text = { Text(t("thread.photoLibrary")) }, enabled = enabled, onClick = {
+        }
+        MenuItem("thread.photoLibrary", Icons.Outlined.PhotoLibrary, enabled) {
             dismiss()
             picker.pickPhotos()
-        })
-        DropdownMenuItem(text = { Text(t("thread.attachFiles")) }, enabled = enabled, onClick = {
+        }
+        MenuItem("thread.attachFiles", Icons.Outlined.AttachFile, enabled) {
             dismiss()
             picker.pickFiles()
-        })
+        }
         additionalActions()
     }
 }
+
+@Composable
+private fun MenuItem(labelKey: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) = DropdownMenuItem(
+    text = { Text(t(labelKey)) },
+    leadingIcon = { Icon(icon, contentDescription = null) },
+    enabled = enabled,
+    onClick = onClick,
+)
 
 private class TakePhoto : ActivityResultContracts.TakePicture() {
     override fun createIntent(context: Context, input: Uri): Intent =

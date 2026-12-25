@@ -120,11 +120,10 @@ class LeadSourceSaveFailureTest {
                         MaterialTheme {
                             ContactPanelSheet(
                                 graph = graph,
-                                companyId = "c1",
                                 controller = controller,
                                 members = emptyList(),
                                 onOpenConversation = null,
-                                onOpenTask = null,
+                                onManageTags = {},
                                 onOpenContact = null,
                                 onDismiss = {},
                             )

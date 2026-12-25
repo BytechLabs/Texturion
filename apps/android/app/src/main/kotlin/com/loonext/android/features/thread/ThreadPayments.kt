@@ -13,6 +13,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.features.payments.PaymentChanger
+import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentsRepository
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.LoadState
@@ -26,7 +27,7 @@ import kotlinx.coroutines.CancellationException
  * that talks to the API about either.
  *
  * The lines and the ask share a fetch and a refresh, so reads, mutations and
- * refresh live here and what it returns is layout for [MoneyStrip] (D239).
+ * refresh live here and what it returns is layout for [MoneyLines] (D239).
  *
  * ## Two reads, two lifetimes
  *
@@ -83,7 +84,7 @@ fun threadPayments(
     onPrefillUsed: () -> Unit = {},
     /** Whether the workspace can take cards, or null before that is known. */
     onCanCharge: (Boolean?) -> Unit = {},
-): MoneyPart {
+): MoneyPart<PaymentRequest> {
     val repo = remember(graph) { PaymentsRepository(graph.api) }
     val coroutines = rememberCoroutineScope()
     // #228: read in composition and held. Every use below is inside a coroutine
@@ -145,9 +146,7 @@ fun threadPayments(
         refreshKey = requestsRefresh,
     ) { repo.requests(companyId, conversationId) }
 
-    val rows = paymentRowsToShow(
-        (requestsState as? LoadState.Ready)?.value?.payment_requests ?: emptyList(),
-    )
+    val rows = (requestsState as? LoadState.Ready)?.value?.payment_requests ?: emptyList()
 
     val changer = remember(repo, companyId, conversationId, locale) {
         PaymentChanger(
@@ -164,13 +163,13 @@ fun threadPayments(
         )
     }
 
-    // A failed read draws NOTHING rather than an error. This sits above a
-    // composer somebody opened to answer a customer, and a red bar about a
-    // feature they are not using would be the loudest thing on the screen.
     val open = formOpen && canAct && account != null
     return MoneyPart(
-        lines = rows.map { paymentLine(it, changer.takeIf { canAct }) },
+        rows = rows,
+        lines = paymentRowsToShow(rows).map { paymentLine(it, changer.takeIf { canAct }) },
         formOpen = open,
+        failed = requestsState is LoadState.Failed,
+        retry = { requestsRefresh++ },
     ) {
         if (open) {
             AskForPayment(

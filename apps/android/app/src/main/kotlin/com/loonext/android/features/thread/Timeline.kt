@@ -5,50 +5,92 @@ import com.loonext.android.core.model.ConversationEvent
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.payments.PAID_BY_HAND
 import com.loonext.android.features.payments.paidByKey
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import java.time.ZonedDateTime
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import com.loonext.android.features.calls.formatCallDuration
 
-// The note itself shows its files, so a line per file would only repeat it.
-private const val SHOWN_ON_THE_NOTE = "note_attachment_added"
-
-/** What a line is about, when several lines can be about one thing. */
-private fun moneyKey(event: ConversationEvent): String? = when {
-    event.type.startsWith("payment_") -> event.payloadString("payment_request_id")
-    event.type.startsWith("quote_") -> event.payloadString("quote_id")
-    else -> null
-}
-
-/** Nothing has come of it yet. */
+/** Nothing has come of it yet, and the money behind the line under the name says so. */
 private val STILL_OPEN = setOf("payment_requested", "quote_sent")
 
+/** Taking something back leaves the line there was before it. */
+private val TAKES_BACK = setOf("quote_acceptance_reverted", "message_undone", "tag_removed", "spam_unmarked")
+
+/** What a line is about, when several lines can be about one thing. */
+private fun subjectOf(event: ConversationEvent): String? {
+    val type = event.type
+    if (type == "assigned" || type == "status_changed") return type
+    val key = when (type.substringBefore('_')) {
+        "spam" -> return "spam"
+        "payment" -> "payment_request_id"
+        "quote" -> "quote_id"
+        "task" -> "task_id"
+        "tag" -> "tag_id"
+        "message" -> "message_id"
+        else -> return null
+    }
+    return event.payloadString(key)?.let { "$key:$it" }
+}
+
 /**
- * One line per payment and per quote, with the latest thing that happened to it
- * (D239). Marking something paid and taking that back leaves the line it had
- * before. While somebody still owes it or hasn't answered it, the line above the
- * message box says so, and this says nothing. `clusters.ts` and `Timeline.swift`
- * fold the same way.
+ * One line per thing, with the latest that happened to it (D239, D241): each
+ * payment, quote, task, tag and finished text, who has the conversation, and
+ * whether it is open. Something done and taken back leaves no line. While
+ * somebody still owes it or hasn't answered it, the money says so, and this
+ * says nothing. `fold-events.ts` and `Timeline.swift` fold the same way.
  */
-internal fun foldMoney(events: List<ConversationEvent>): List<ConversationEvent> {
+internal fun foldEvents(events: List<ConversationEvent>): List<ConversationEvent> {
     val histories = mutableMapOf<String, MutableList<ConversationEvent>>()
     for (event in events.sortedBy { it.created_at }) {
-        val history = histories.getOrPut(moneyKey(event) ?: continue) { mutableListOf() }
-        val undone = event.payloadBoolean("reopened") || event.type == "quote_acceptance_reverted"
-        if (undone && history.size > 1) history.removeAt(history.lastIndex) else history += event
+        val history = histories.getOrPut(subjectOf(event) ?: continue) { mutableListOf() }
+        val undone = event.payloadBoolean("reopened") || event.type in TAKES_BACK
+        when {
+            // Nobody has it, whoever had it before.
+            event.type == "assigned" && event.payloadString("to") == null -> history.clear()
+            event.type == "task_assigned" && event.payloadString("to_user_id") == null ->
+                history.removeAll { it.type == "task_assigned" }
+            undone && history.isNotEmpty() -> history.removeAt(history.lastIndex)
+            else -> history += event
+        }
     }
-    val shown = histories.values.map { it.last() }.filter { it.type !in STILL_OPEN }.mapTo(mutableSetOf()) { it.id }
-    return events.filter { moneyKey(it) == null || it.id in shown }
+    val shown = histories.values.mapNotNull { it.lastOrNull() }.filter { it.type !in STILL_OPEN }.mapTo(mutableSetOf()) { it.id }
+    return events.filter { subjectOf(it) == null || it.id in shown }
+}
+
+/** What sits among the texts: the calls, and a file of theirs that could not be kept. */
+private val AMONG_THE_TEXTS = setOf("call_completed", "media_refused")
+
+/** The events drawn among the texts. A call that ended in a voicemail is only the voicemail. */
+internal fun eventsAmongTexts(events: List<ConversationEvent>): List<ConversationEvent> {
+    fun kind(event: ConversationEvent) = event.payloadString("kind")
+    fun session(event: ConversationEvent) = event.payloadString("call_session_id")
+    val voicemails = events.filter { kind(it) == "voicemail" }.mapTo(mutableSetOf(), ::session)
+    return events.filter {
+        it.type in AMONG_THE_TEXTS &&
+            !(kind(it) == null && it.payloadString("outcome") == "voicemail" && session(it) in voicemails)
+    }
+}
+
+/** What the conversation already shows, or what says nothing on its own. */
+private val TOLD_ELSEWHERE = setOf("call_completed", "missed_call", "note_attachment_added")
+
+/** What happened in a conversation that nobody said, newest first: behind "What happened" (D241). */
+internal fun whatHappened(events: List<ConversationEvent>): List<ConversationEvent> {
+    val shown = eventsAmongTexts(events).mapTo(mutableSetOf()) { it.id }
+    return foldEvents(events.filter { it.id !in shown && it.type !in TOLD_ELSEWHERE }).sortedByDescending { it.created_at }
 }
 
 internal fun foldTapbacks(messages: List<Message>): Pair<List<Message>, Map<String, String>> {
@@ -70,31 +112,6 @@ internal fun foldTapbacks(messages: List<Message>): Pair<List<Message>, Map<Stri
         folded.add(event.id)
     }
     return messages.filterNot { it.id in folded } to reactions
-}
-
-/**
- * Pure thread-timeline assembly: messages + optimistic pending sends + audit
- * events interleaved newest-first (the LazyColumn renders with
- * `reverseLayout = true`, so index 0 is the bottom of the screen) with day
- * dividers appended after each day's oldest item so they paint ABOVE the day.
- */
-
-/** The in-thread Messages · Notes · Events toggles; the last one can't turn off. */
-data class ThreadFilter(
-    val messages: Boolean = true,
-    val notes: Boolean = true,
-    val events: Boolean = true,
-) {
-    val enabledCount: Int get() = listOf(messages, notes, events).count { it }
-
-    fun toggledMessages(): ThreadFilter =
-        if (messages && enabledCount == 1) this else copy(messages = !messages)
-
-    fun toggledNotes(): ThreadFilter =
-        if (notes && enabledCount == 1) this else copy(notes = !notes)
-
-    fun toggledEvents(): ThreadFilter =
-        if (events && enabledCount == 1) this else copy(events = !events)
 }
 
 /**
@@ -135,39 +152,38 @@ data class PendingSend(
 
 sealed interface TimelineItem {
     val key: String
-    val createdAt: String
 
-    data class MessageItem(val message: Message) : TimelineItem {
+    /** [opensRun] is true on the first of several from one person in a row. */
+    data class MessageItem(val message: Message, val opensRun: Boolean = true) : TimelineItem {
         override val key: String get() = "m:${message.id}"
-        override val createdAt: String get() = message.created_at
     }
 
     data class PendingItem(val pending: PendingSend) : TimelineItem {
         override val key: String get() = "p:${pending.localId}"
-        override val createdAt: String get() = pending.createdAt
     }
 
-    data class EventItem(val event: ConversationEvent) : TimelineItem {
+    /** A call carries the time a heading would have said: one line, not two. */
+    data class EventItem(val event: ConversationEvent, val time: String? = null) : TimelineItem {
         override val key: String get() = "e:${event.id}"
-        override val createdAt: String get() = event.created_at
     }
 
-    data class DayDivider(val label: String, val isoDay: String) : TimelineItem {
-        override val key: String get() = "d:$isoDay"
-        override val createdAt: String get() = isoDay
+    /** When a stretch of talk began: "Today 8:27 AM", so no text needs a time of its own. */
+    data class TimeHeading(val label: String, val firstKey: String) : TimelineItem {
+        override val key: String get() = "t:$firstKey"
     }
 }
 
-private fun matchesFilter(message: Message, filter: ThreadFilter): Boolean =
-    if (message.direction == MessageDirection.NOTE) filter.notes else filter.messages
+/** After this long a new time heading starts. */
+private val TIME_GAP: Duration = Duration.ofHours(1)
+
+/** Texts from one person this close together are one run, and the name is said once. */
+private val RUN_GAP: Duration = Duration.ofMinutes(3)
 
 /**
- * Events older than the oldest loaded message would interleave at the wrong
- * place, so they stay hidden until the message history is at least that deep
- * (the web applies the same rule). Once all messages are loaded, everything
- * shows.
+ * The events to draw among the texts. One older than the oldest loaded text would
+ * sit in the wrong place, so it waits until the texts go back that far.
  */
-fun visibleEvents(
+internal fun visibleEvents(
     events: List<ConversationEvent>,
     oldestLoadedMessageAt: String?,
     allMessagesLoaded: Boolean,
@@ -178,7 +194,7 @@ fun visibleEvents(
      */
     newestLoadedMessageAt: String? = null,
 ): List<ConversationEvent> {
-    val lines = foldMoney(events).filter { it.type != SHOWN_ON_THE_NOTE }
+    val lines = eventsAmongTexts(events)
     val inWindow = when {
         allMessagesLoaded -> lines
         oldestLoadedMessageAt == null -> emptyList()
@@ -188,107 +204,82 @@ fun visibleEvents(
     else inWindow.filter { it.created_at <= newestLoadedMessageAt }
 }
 
+private fun senderOf(message: Message): String = when {
+    message.direction == MessageDirection.INBOUND -> message.direction
+    // An automated text is written in the owner's name; it is still not theirs.
+    message.automated -> "${message.direction}:automation:${message.automation}"
+    else -> "${message.direction}:${message.sent_by_user_id}"
+}
+
+private class Said(val at: Instant, val id: String, val item: TimelineItem)
+
 /**
- * Build the newest-first item list. [messages] and [events] arrive in server
- * DESC order; [pending] rows always render newest (they were typed just now).
+ * What the conversation draws (D241): texts and the crew's notes, the calls where
+ * they happened, and a heading for each new day and each long silence. Newest
+ * first, because the list is drawn from the bottom up. A text still going out was
+ * typed just now, so it is always the newest.
  */
 fun buildTimeline(
     messages: List<Message>,
     events: List<ConversationEvent>,
     pending: List<PendingSend>,
-    filter: ThreadFilter,
     allMessagesLoaded: Boolean,
     zone: ZoneId,
     today: LocalDate,
-    /**
-     * #228: the reader's language, for the day dividers this builds. Defaults to
-     * English so the pure callers — and the tests that pin the divider text —
-     * read exactly as they did; the screen passes `LocalAppLocale.current`.
-     */
+    /** #228: the reader's language, for the headings. Null reads as English. */
     locale: String? = null,
     /** #718: the window ends below the newest message (see [visibleEvents]). */
     awayFromNewest: Boolean = false,
 ): List<TimelineItem> {
-    val oldestMessageAt = messages.lastOrNull()?.created_at
-    val shownEvents =
-        if (filter.events) {
-            visibleEvents(
-                events,
-                oldestMessageAt,
-                allMessagesLoaded,
-                newestLoadedMessageAt = if (awayFromNewest) messages.firstOrNull()?.created_at else null,
-            )
-        } else emptyList()
-    val shownMessages = messages.filter { matchesFilter(it, filter) }
+    val shownEvents = visibleEvents(
+        events,
+        messages.lastOrNull()?.created_at,
+        allMessagesLoaded,
+        newestLoadedMessageAt = if (awayFromNewest) messages.firstOrNull()?.created_at else null,
+    )
+    fun said(at: String, id: String, item: TimelineItem) = parseServerTime(at)?.let { Said(it, id, item) }
+    val arrived = messages.mapNotNull { said(it.created_at, it.id, TimelineItem.MessageItem(it)) } +
+        shownEvents.mapNotNull { said(it.created_at, it.id, TimelineItem.EventItem(it)) }
+    val rows = arrived.sortedWith(compareBy({ it.at }, { it.id })) +
+        pending.sortedBy { it.createdAt }.mapNotNull { said(it.createdAt, it.localId, TimelineItem.PendingItem(it)) }
 
-    // Merge two DESC streams by (created_at, id) DESC.
-    val merged = ArrayList<TimelineItem>(shownMessages.size + shownEvents.size)
-    var mi = 0
-    var ei = 0
-    while (mi < shownMessages.size || ei < shownEvents.size) {
-        val m = shownMessages.getOrNull(mi)
-        val e = shownEvents.getOrNull(ei)
-        val takeMessage = when {
-            m == null -> false
-            e == null -> true
-            m.created_at != e.created_at -> m.created_at > e.created_at
-            else -> m.id >= e.id
+    val out = ArrayList<TimelineItem>(rows.size + 8)
+    var last: Instant? = null
+    var lastSaid: Message? = null
+    for (row in rows) {
+        val at = row.at.atZone(zone)
+        val before = last
+        val starts = before == null || Duration.between(before, row.at) >= TIME_GAP ||
+            before.atZone(zone).toLocalDate() != at.toLocalDate()
+        last = row.at
+        val heading = if (starts) headingLabel(at, today, locale) else null
+        val event = (row.item as? TimelineItem.EventItem)?.event
+        if (event?.type == "call_completed" && event.payloadString("kind") == null) {
+            out += TimelineItem.EventItem(event, heading)
+            lastSaid = null
+            continue
         }
-        if (takeMessage) {
-            merged.add(TimelineItem.MessageItem(m!!))
-            mi++
-        } else {
-            merged.add(TimelineItem.EventItem(e!!))
-            ei++
-        }
+        if (heading != null) out += TimelineItem.TimeHeading(heading, row.item.key)
+        val message = (row.item as? TimelineItem.MessageItem)?.message
+        out += if (message == null) row.item else TimelineItem.MessageItem(message, opensRun = starts || !sameRun(lastSaid, message))
+        lastSaid = message
     }
-
-    // Pending sends sit at the very bottom (newest) — newest pending first.
-    val withPending = ArrayList<TimelineItem>(merged.size + pending.size + 8)
-    pending.sortedByDescending { it.createdAt }.forEach {
-        withPending.add(TimelineItem.PendingItem(it))
-    }
-    withPending.addAll(merged)
-
-    // Day dividers: in a newest-first list a day's divider must come AFTER the
-    // day's oldest item so it renders above the day with reverseLayout.
-    val out = ArrayList<TimelineItem>(withPending.size + 8)
-    var currentDay: LocalDate? = null
-    for (item in withPending) {
-        val day = localDayOf(item.createdAt, zone) ?: continue
-        if (currentDay != null && day != currentDay) {
-            out.add(
-                TimelineItem.DayDivider(
-                    dayLabel(currentDay, today, locale),
-                    currentDay.toString(),
-                ),
-            )
-        }
-        currentDay = day
-        out.add(item)
-    }
-    if (currentDay != null) {
-        out.add(
-            TimelineItem.DayDivider(
-                dayLabel(currentDay, today, locale),
-                currentDay.toString(),
-            ),
-        )
-    }
-    return out
+    return out.asReversed()
 }
 
-fun localDayOf(iso: String, zone: ZoneId): LocalDate? =
-    parseServerTime(iso)?.atZone(zone)?.toLocalDate()
+private fun sameRun(earlier: Message?, message: Message): Boolean {
+    if (earlier == null || senderOf(earlier) != senderOf(message)) return false
+    val from = parseServerTime(earlier.created_at) ?: return false
+    return Duration.between(from, parseServerTime(message.created_at) ?: return false) <= RUN_GAP
+}
 
-private val SAME_YEAR_DAY = DateTimeFormatter.ofPattern("EEE, MMM d")
-private val OTHER_YEAR_DAY = DateTimeFormatter.ofPattern("MMM d, yyyy")
+private fun headingLabel(at: ZonedDateTime, today: LocalDate, locale: String?): String =
+    "${dayLabel(at.toLocalDate(), today, locale)} ${TimestampFormat.clock(at, locale)}"
 
-fun dayLabel(day: LocalDate, today: LocalDate, locale: String? = null): String = when {
-    day == today -> AppStrings.translate(locale, "thread.dayToday")
-    day == today.minusDays(1) -> AppStrings.translate(locale, "thread.dayYesterday")
-    day.year == today.year -> day.format(SAME_YEAR_DAY)
-    else -> day.format(OTHER_YEAR_DAY)
+fun dayLabel(day: LocalDate, today: LocalDate, locale: String? = null): String = when (day) {
+    today -> AppStrings.translate(locale, "thread.dayToday")
+    today.minusDays(1) -> AppStrings.translate(locale, "thread.dayYesterday")
+    else -> TimestampFormat.shortDate(day, locale, includeYear = day.year != today.year)
 }
 
 // ---------------------------------------------------------------------------
@@ -306,14 +297,14 @@ fun dayLabel(day: LocalDate, today: LocalDate, locale: String? = null): String =
  * a null `description` printed "They paid — null". `PaymentRealtime.kt` states
  * the same rule for the realtime frame; this is the timeline's half of it.
  */
-private fun ConversationEvent.payloadString(key: String): String? =
+internal fun ConversationEvent.payloadString(key: String): String? =
     (payload[key] as? JsonPrimitive)?.contentOrNull
 
 private fun ConversationEvent.payloadBoolean(key: String): Boolean =
     (payload[key] as? JsonPrimitive)?.booleanOrNull == true
 
 /**
- * A JSON NUMBER off the payload — `amount_cents` and its refund twin.
+ * A JSON NUMBER off the payload, such as `amount_cents` and its refund twin.
  *
  * `isString` is checked because #270 is exactly this read done carelessly: the
  * server writes these as numbers, and a quoted `"25000"` would be a payload
@@ -322,7 +313,7 @@ private fun ConversationEvent.payloadBoolean(key: String): Boolean =
  * string "null") and anything non-numeric answer null the same way — there is
  * no figure it would be safe to guess.
  */
-private fun ConversationEvent.payloadCents(key: String): Int? =
+internal fun ConversationEvent.payloadInt(key: String): Int? =
     (payload[key] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
 
 /**
@@ -390,6 +381,8 @@ fun eventLine(
     memberNames: Map<String, String>,
     contactName: String,
     locale: String? = null,
+    /** The words of a text that is loaded, so a line about it can quote it. */
+    bodyOf: (messageId: String) -> String? = { null },
 ): String {
     fun say(key: String, vararg vars: Pair<String, String>): String =
         AppStrings.translate(locale, key, vars.toMap())
@@ -450,8 +443,11 @@ fun eventLine(
             say("thread.sysJobRated", "score" to (event.payloadString("score") ?: "?"))
         "spam_marked" -> say("thread.sysSpamMarked", "by" to actor)
         "spam_unmarked" -> say("thread.sysSpamUnmarked", "by" to actor)
-        "message_done" -> say("thread.sysMessageDone", "by" to actor)
-        "message_undone" -> say("thread.sysMessageUndone", "by" to actor)
+        "message_done", "message_undone" -> say(
+            if (event.type == "message_done") "thread.doneMarkedDone" else "thread.doneMarkedNotDone",
+            "by" to actor,
+            "excerpt" to excerptOf(event.payloadString("message_id")?.let(bodyOf), locale),
+        )
         "task_created" -> say("thread.sysTaskCreated", "by" to actor)
         "task_assigned" -> say("thread.sysTaskAssigned", "by" to actor)
         "task_due_set" -> say("thread.sysTaskDueSet", "by" to actor)
@@ -488,6 +484,15 @@ fun eventLine(
         else -> event.type.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
 }
+
+/** The start of a text, in quotes. */
+private fun excerptOf(body: String?, locale: String?): String {
+    val words = body?.trim()?.replace(Regex("""\s+"""), " ") ?: return AppStrings.translate(locale, "thread.doneExcerptMessage")
+    if (words.isEmpty()) return AppStrings.translate(locale, "thread.doneExcerptAttachment")
+    return if (words.length <= EXCERPT_MAX) "\"$words\"" else "\"${words.take(EXCERPT_MAX).trimEnd()}…\""
+}
+
+private const val EXCERPT_MAX = 48
 
 /**
  * #607 A3 — the five timeline types text-to-pay writes, narrated.
@@ -544,7 +549,7 @@ private fun paymentEventLine(
     // workspace is billed in, and a bare "$" at the wrong reader is #522 with a
     // new figure.
     val money = billingCurrencyOrNull(event.payloadString("currency")) ?: BillingCurrency.USD
-    val cents = event.payloadCents("amount_cents")
+    val cents = event.payloadInt("amount_cents")
     val amount = cents?.let { formatMoney(it, money, locale = locale) }
 
     val head = when (event.type) {
@@ -590,7 +595,7 @@ private fun paymentEventLine(
             // crew needs. Falls back to the charge for a payload that recorded
             // no refund figure, which is the shared decision's rule across all
             // three clients.
-            val back = event.payloadCents("amount_refunded_cents")?.takeIf { it > 0 } ?: cents
+            val back = event.payloadInt("amount_refunded_cents")?.takeIf { it > 0 } ?: cents
             if (back != null) {
                 say("thread.sysPaymentRefunded", "amount" to formatMoney(back, money, locale = locale))
             } else {
@@ -647,7 +652,7 @@ private fun quoteLine(event: ConversationEvent, actor: String, locale: String?):
         else -> AppStrings.translate(locale, "thread.sysQuoteReopened", by)
     }
     // Older rows and a reopened quote carry no figure, so the line stands alone.
-    val cents = event.payloadCents("amount_cents") ?: return line
+    val cents = event.payloadInt("amount_cents") ?: return line
     val description = event.payloadString("description") ?: return line
     val money = billingCurrencyOrNull(event.payloadString("currency")) ?: BillingCurrency.USD
     return AppStrings.translate(

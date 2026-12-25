@@ -54,7 +54,7 @@ class QuoteRowTest {
 
     private fun show(quote: Quote, canAct: Boolean = true, canCharge: Boolean = false) = compose.setContent {
         LoonextTheme {
-            MoneyStrip(listOf(quoteLine(
+            MoneyLines(listOf(quoteLine(
                 quote = quote,
                 now = now,
                 canAct = canAct,
@@ -67,33 +67,33 @@ class QuoteRowTest {
                 onDecision = { pressed += it.name },
                 onEdit = {},
                 onDelete = {},
-            )))
+            )), pressing = null)
         }
     }
 
-    private fun more() = compose.onNodeWithContentDescription("More for Quote for $480").performClick()
+    private fun more() = compose.onNodeWithText("Quote for $480").performClick()
 
     @Test
-    fun `one line shows, and the others open from it`() {
+    fun `three lines show with one button, and the others open from under them`() {
         compose.setContent {
             LoonextTheme {
-                MoneyStrip(
-                    listOf("Second" to 4, "First" to 1).map { (title, rank) ->
+                MoneyLines(
+                    listOf("Fourth" to 4, "First" to 1, "Third" to 3, "Second" to 2).map { (title, rank) ->
                         MoneyLine(
                             title, rank, Icons.Outlined.Description, title = title, detail = "",
                             main = NextStep("Go", listOf(LineAction("Go with $title") { pressed += title })),
                         )
                     },
+                    pressing = null,
                 )
             }
         }
-        compose.onNodeWithText("First").assertExists()
-        compose.onNodeWithText("Second").assertDoesNotExist()
+        compose.onNodeWithText("Fourth").assertDoesNotExist()
         compose.onNodeWithText("1 more").performClick()
-        compose.onNodeWithContentDescription("More for Second").performClick()
-        compose.onNodeWithText("Go with Second").performClick()
+        compose.onNodeWithText("Fourth").performClick()
+        compose.onNodeWithText("Go with Fourth").performClick()
         compose.onNodeWithText("Go").performClick()
-        assertEquals(listOf("Second", "First"), pressed)
+        assertEquals(listOf("Fourth", "First"), pressed)
     }
 
     @Test
@@ -109,12 +109,12 @@ class QuoteRowTest {
     }
 
     @Test
-    fun `a yes leads to the booking and the payment`() {
+    fun `a yes leads to the payment here, and its task carries the booking`() {
         show(quote(QuoteStatus.ACCEPTED, task = QuoteTask("t1")), canCharge = true)
-        compose.onNodeWithText("Book the work").performClick()
+        compose.onNodeWithText("Book the work").assertDoesNotExist()
         more()
         compose.onNodeWithText("Ask for payment").performClick()
-        assertEquals(listOf("book t1", "pay"), pressed)
+        assertEquals(listOf("pay"), pressed)
     }
 
     @Test

@@ -203,21 +203,22 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
       onSelect: run.retry,
     },
     {
-      id: "make-task",
-      label: t("thread.makeATask"),
-      icon: ListPlus,
-      group: "primary",
-      // Nothing was delivered, so there is nothing to track either.
-      allowed: input.completable && !input.hasTask,
-      onSelect: run.makeTask,
-    },
-    {
       id: "open-task",
       label: t("thread.openTask"),
       icon: ListChecks,
       group: "primary",
       allowed: input.hasTask,
       onSelect: run.openTask,
+    },
+    {
+      id: "make-task",
+      // One text can ask for two things, and each is a task of its own (D173).
+      label: t(input.hasTask ? "thread.makeAnotherTask" : "thread.makeATask"),
+      icon: ListPlus,
+      group: "primary",
+      // Nothing was delivered, so there is nothing to track either.
+      allowed: input.completable,
+      onSelect: run.makeTask,
     },
     {
       id: "done",

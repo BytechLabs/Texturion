@@ -2,6 +2,7 @@ package com.loonext.android.features.thread
 
 import android.content.Context
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -48,7 +49,6 @@ import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
 import java.util.UUID
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -88,6 +88,8 @@ private data class ThreadSnapshot(
     val eventsCursor: String?,
     val eventsExhausted: Boolean,
     val pinnedMessages: List<Message>,
+    val notes: List<Message>,
+    val tasks: List<Task>?,
     val members: List<Member>,
     val contact: Contact?,
     val company: CompanyView?,
@@ -104,7 +106,7 @@ class ThreadController(
     private val meRepo: MeRepository,
     private val appContext: Context,
     private val cache: StoreCache,
-    private val companyId: String,
+    val companyId: String,
     val conversationId: String,
     private val meUserId: String,
     private val scope: CoroutineScope,
@@ -231,7 +233,6 @@ class ThreadController(
     private var blockedSenderRevision = 0
     var usage by mutableStateOf<Usage?>(null)
         private set
-    var filter by mutableStateOf(ThreadFilter())
     var notice by mutableStateOf<ThreadNotice?>(null)
         private set
 
@@ -249,8 +250,24 @@ class ThreadController(
     var conversationTasks by mutableStateOf<LoadState<List<Task>>?>(null)
         private set
 
+    private var loadedNotes by mutableStateOf<List<Message>>(emptyList())
+
+    /** The crew's notes, newest first, whether or not the texts go back that far. */
+    val notes: List<Message> by derivedStateOf {
+        (messages.filter { it.direction == MessageDirection.NOTE } + loadedNotes)
+            .distinctBy { it.id }
+            .sortedByDescending { it.created_at }
+    }
+
+    /** When this member last had it open before now, so what was new then stays new until they leave. */
+    var seenUntil by mutableStateOf<String?>(null)
+        private set
+    private var opened = false
     private var eventsCursor: String? = null
-    private var eventsExhausted = false
+    var eventsExhausted by mutableStateOf(false)
+        private set
+    var loadingEvents by mutableStateOf(false)
+        private set
     private var started = false
     private var noticeSeq = 0L
     private var convRefreshJob: Job? = null
@@ -324,6 +341,10 @@ class ThreadController(
             return
         }
         conversation = detail
+        if (!opened) {
+            seenUntil = detail.last_read_at
+            opened = true
+        }
         if (seeded) {
             // Merge page 1 instead of trimming — the snapshot may hold pages
             // the user had already scrolled back through.
@@ -342,11 +363,14 @@ class ThreadController(
         }
         persistSnapshot()
 
+        markRead()
         scope.launch { restoreQueued() }
 
         // Secondary loads — quiet failures; they gate niceties, not the thread.
         scope.launch { runCatching { refreshEvents() } }
         scope.launch { runCatching { refreshPinned() } }
+        scope.launch { refreshTasks() }
+        scope.launch { runCatching { refreshNotes() } }
         scope.launch {
             runCatching { members = repo.members(companyId).data }
             persistSnapshot()
@@ -603,6 +627,8 @@ class ThreadController(
         eventsCursor = snapshot.eventsCursor
         eventsExhausted = snapshot.eventsExhausted
         pinnedMessages = snapshot.pinnedMessages
+        loadedNotes = snapshot.notes
+        conversationTasks = snapshot.tasks?.let { LoadState.Ready(it) }
         members = snapshot.members
         contact = snapshot.contact
         company = snapshot.company
@@ -627,6 +653,8 @@ class ThreadController(
                 eventsCursor = eventsCursor,
                 eventsExhausted = eventsExhausted,
                 pinnedMessages = pinnedMessages,
+                notes = loadedNotes,
+                tasks = (conversationTasks as? LoadState.Ready)?.value,
                 members = members,
                 contact = contact,
                 company = company,
@@ -722,6 +750,43 @@ class ThreadController(
         }
     }
 
+    /** An older page of what happened, for its list. */
+    fun loadOlderEvents() {
+        if (eventsExhausted || loadingEvents) return
+        loadingEvents = true
+        scope.launch {
+            try {
+                val page = repo.events(companyId, conversationId, eventsCursor)
+                events = appendPage(events, page.data) { it.id }
+                eventsCursor = page.next_cursor
+                eventsExhausted = page.next_cursor == null
+            } catch (cause: Exception) {
+                notify(cause.userMessageForReader())
+            } finally {
+                loadingEvents = false
+            }
+        }
+    }
+
+    private suspend fun refreshNotes() {
+        loadedNotes = repo.notes(companyId, conversationId).data
+        persistSnapshot()
+    }
+
+    fun retryTasks() {
+        scope.launch { refreshTasks() }
+    }
+
+    private suspend fun refreshTasks() {
+        try {
+            conversationTasks = LoadState.Ready(repo.conversationTasks(companyId, conversationId).data)
+            persistSnapshot()
+        } catch (cause: Exception) {
+            // What was read before is still the best there is to show.
+            if (conversationTasks !is LoadState.Ready) conversationTasks = LoadState.Failed(cause.userMessageForReader())
+        }
+    }
+
     private suspend fun refreshPinned() {
         pinnedMessages = repo.pinnedMessages(companyId, conversationId).data
         persistSnapshot()
@@ -787,6 +852,8 @@ class ThreadController(
             // messages arm above already uses.
             runCatching { refreshEvents() }
             runCatching { refreshPinned() }
+            refreshTasks()
+            runCatching { refreshNotes() }
             refreshGates()
             runCatching { refreshBlocked() }
             if (scheduled.isNotEmpty()) runCatching { refreshScheduled() }
@@ -807,6 +874,7 @@ class ThreadController(
                 scope.launch {
                     runCatching { refreshMessagesFirstPage() }
                     if (direction == MessageDirection.INBOUND) newInboundTick++
+                    if (direction == MessageDirection.NOTE) runCatching { refreshNotes() }
                     if (direction == MessageDirection.INBOUND ||
                         (direction == MessageDirection.OUTBOUND && scheduled.isNotEmpty())
                     ) {
@@ -852,6 +920,7 @@ class ThreadController(
             "task.changed" -> {
                 if (payloadString(event, "conversation_id") != conversationId) return
                 taskChangedTick++
+                scope.launch { refreshTasks() }
                 scope.launch {
                     runCatching {
                         refreshMessagesFirstPage()
@@ -886,6 +955,8 @@ class ThreadController(
     // --- Read receipts -----------------------------------------------------------
 
     fun markRead() {
+        // Reading it first would lose what was new when it was opened.
+        if (!opened) return
         scope.launch { runCatching { repo.markRead(companyId, conversationId) } }
     }
 
@@ -1077,6 +1148,7 @@ class ThreadController(
 
     private fun replaceMessage(updated: Message) {
         messages = messages.map { if (it.id == updated.id) updated else it }
+        loadedNotes = loadedNotes.map { if (it.id == updated.id) updated else it }
         pinnedMessages = pinnedMessages.map { if (it.id == updated.id) updated else it }
         persistSnapshot()
     }
@@ -1100,6 +1172,7 @@ class ThreadController(
         scope.launch {
             try {
                 outboxCoordinator.setTaskDone(companyId, null, message.id, turningOn, conversationId)
+                if (message.has_task) refreshTasks()
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {
                 replaceMessage(message)
@@ -1120,6 +1193,7 @@ class ThreadController(
         offerTrash: Boolean = true,
     ) {
         messages = messages.filterNot { it.id == message.id }
+        loadedNotes = loadedNotes.filterNot { it.id == message.id }
         pinnedMessages = pinnedMessages.filterNot { it.id == message.id }
         persistSnapshot()
         scope.launch {
@@ -1139,6 +1213,7 @@ class ThreadController(
                 ) { restoreMessage(message.id) }
             } catch (cause: Exception) {
                 runCatching { refetchLoadedWindow() }
+                runCatching { refreshNotes() }
                 notify(cause.userMessageForReader())
             }
         }
@@ -1149,6 +1224,7 @@ class ThreadController(
             try {
                 repo.deletion.restoreMessage(companyId, messageId)
                 runCatching { refetchLoadedWindow() }
+                runCatching { refreshNotes() }
                 runCatching { refreshPinned() }
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {
@@ -1201,6 +1277,7 @@ class ThreadController(
 
     /** [task] is null when it was made but the answer couldn't be read, so the text is read again. */
     fun taskMade(message: Message, task: Task?) {
+        retryTasks()
         if (task == null) {
             scope.launch { runCatching { refreshMessagesFirstPage() } }
             return
@@ -1518,14 +1595,6 @@ class ThreadController(
                 }
             }
         }
-        conversationTasks = LoadState.Loading
-        scope.launch {
-            conversationTasks = try {
-                LoadState.Ready(repo.conversationTasks(companyId, conversationId).data)
-            } catch (cause: Exception) {
-                LoadState.Failed(cause.userMessageForReader())
-            }
-        }
     }
 
     /**
@@ -1567,6 +1636,12 @@ class ThreadController(
         scope.launch {
             try {
                 outboxCoordinator.setTaskDone(companyId, task.id, task.message_id, turningOn, conversationId)
+                if (turningOn) {
+                    offerUndo(say("contactsTasks.markedDone")) {
+                        val now = (conversationTasks as? LoadState.Ready)?.value?.firstOrNull { it.id == task.id }
+                        if (now?.done == true) toggleTaskDone(now)
+                    }
+                }
                 runCatching { refreshMessagesFirstPage() }
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {

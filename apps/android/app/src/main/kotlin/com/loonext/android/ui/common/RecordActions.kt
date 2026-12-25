@@ -6,6 +6,7 @@ import com.loonext.android.core.model.allows
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.model.MessageStatus
 import com.loonext.android.core.model.canDeleteRecords
 
 /**
@@ -191,7 +192,7 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
             )
         },
         RecordAction(
-            ConversationActionId.PIN, "recordMenu.pin", ActionGroup.STATE,
+            ConversationActionId.PIN, "thread.pinnedInInbox", ActionGroup.STATE,
             allowed = viewer.canWrite, checked = input.pinned,
         ),
         RecordAction(
@@ -276,6 +277,7 @@ object MessageActionId {
     const val RETRY = "retry"
     const val DONE = "done"
     const val MAKE_TASK = "make-task"
+    const val OPEN_TASK = "open-task"
     const val PIN = "pin"
     const val ADD_FILES = "add-files"
     const val DELETE = "delete"
@@ -288,29 +290,35 @@ fun isOwnNote(message: Message, meUserId: String): Boolean =
 fun messageActions(message: Message, viewer: RecordViewer, meUserId: String): List<RecordAction> {
     val note = message.direction == MessageDirection.NOTE
     val ownNote = viewer.canWrite && isOwnNote(message, meUserId)
+    // Nothing was delivered, so there is nothing to track or to finish.
+    val sent = message.direction != MessageDirection.OUTBOUND ||
+        (message.status != MessageStatus.FAILED && message.status != MessageStatus.QUEUED)
+    val done = message.done_at != null
+    val hasTask = message.promoted_task != null || message.promoted_tasks?.isNotEmpty() == true || message.task != null
     return listOf(
-        RecordAction(
-            MessageActionId.COPY_TEXT, "recordMenu.copyText", ActionGroup.PRIMARY,
-            allowed = message.body.isNotBlank(),
-        ),
-        RecordAction(MessageActionId.EDIT, "recordMenu.editNote", ActionGroup.PRIMARY, allowed = ownNote),
         RecordAction(
             MessageActionId.RETRY, "recordMenu.retry", ActionGroup.PRIMARY,
             allowed = message.retryable,
         ),
+        RecordAction(MessageActionId.OPEN_TASK, "thread.openTask", ActionGroup.PRIMARY, allowed = sent && hasTask),
         RecordAction(
-            MessageActionId.DONE, "recordMenu.done", ActionGroup.STATE,
-            checked = message.done_at != null,
+            // One text can ask for two things, and each is a task of its own (D173).
+            MessageActionId.MAKE_TASK, if (hasTask) "thread.makeAnotherTask" else "recordMenu.makeTask", ActionGroup.PRIMARY,
+            allowed = sent,
         ),
         RecordAction(
-            MessageActionId.MAKE_TASK, "recordMenu.makeTask", ActionGroup.STATE,
-            // A promoted message cannot be promoted twice, and a note is not a customer's ask.
-            allowed = !note,
+            MessageActionId.DONE, if (done) "thread.markNotDone" else "thread.markDone", ActionGroup.PRIMARY,
+            allowed = sent,
         ),
         RecordAction(
-            MessageActionId.PIN, "recordMenu.pin", ActionGroup.STATE,
+            MessageActionId.COPY_TEXT, "recordMenu.copyText", ActionGroup.PRIMARY,
+            allowed = message.body.isNotBlank(),
+        ),
+        RecordAction(
+            MessageActionId.PIN, "thread.pinnedOnTop", ActionGroup.STATE,
             checked = message.pinned_at != null,
         ),
+        RecordAction(MessageActionId.EDIT, "recordMenu.editNote", ActionGroup.ATTACHMENTS, allowed = ownNote),
         RecordAction(
             MessageActionId.ADD_FILES, "recordMenu.addFiles", ActionGroup.ATTACHMENTS,
             allowed = note && viewer.canWrite,

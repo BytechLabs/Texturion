@@ -17,7 +17,6 @@ object RecordMenuStrings : AppStrings.Section {
         "recordMenu.assign" to "Assign to…",
         "recordMenu.close" to "Close conversation",
         "recordMenu.reopen" to "Reopen conversation",
-        "recordMenu.pin" to "Pinned",
         "recordMenu.snooze" to "Hide until…",
         "recordMenu.unsnooze" to "Bring back now",
         "recordMenu.followUp" to "Remind me to chase…",
@@ -29,7 +28,7 @@ object RecordMenuStrings : AppStrings.Section {
         "recordMenu.block" to "Block number",
         "recordMenu.unblock" to "Unblock number",
         "recordMenu.deleteConversation" to "Delete conversation",
-        "recordMenu.optIn" to "Remove opt-out",
+        "recordMenu.optIn" to "Mark opted in again",
         "recordMenu.carrierStop" to
             "This customer texted STOP. Only they can undo it, by texting START to your number.",
         "recordMenu.optOut" to "Opt out of texts",
@@ -71,7 +70,6 @@ object RecordMenuStrings : AppStrings.Section {
         "recordMenu.assign" to "Assigner à…",
         "recordMenu.close" to "Fermer la conversation",
         "recordMenu.reopen" to "Rouvrir la conversation",
-        "recordMenu.pin" to "Épinglé",
         "recordMenu.snooze" to "Masquer jusqu'à…",
         "recordMenu.unsnooze" to "Ramener maintenant",
         "recordMenu.followUp" to "Me rappeler de relancer…",
@@ -83,7 +81,7 @@ object RecordMenuStrings : AppStrings.Section {
         "recordMenu.block" to "Bloquer ce numéro",
         "recordMenu.unblock" to "Débloquer ce numéro",
         "recordMenu.deleteConversation" to "Supprimer la conversation",
-        "recordMenu.optIn" to "Retirer le désabonnement",
+        "recordMenu.optIn" to "Marquer comme réabonné",
         "recordMenu.carrierStop" to
             "Ce client a texté STOP. Lui seul peut annuler cela, en textant START à votre numéro.",
         "recordMenu.optOut" to "Désabonner des textos",

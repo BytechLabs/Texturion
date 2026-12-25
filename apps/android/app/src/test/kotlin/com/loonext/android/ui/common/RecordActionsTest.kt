@@ -7,6 +7,7 @@ import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.model.MessageStatus
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.model.MessageTaskLink
 import com.loonext.android.features.thread.SheetBlock
 import com.loonext.android.features.thread.conversationSheetBlocks
 import org.junit.Assert.assertEquals
@@ -153,42 +154,47 @@ class RecordActionsTest {
         promoted: Boolean = false,
     ) = Message(
         id = "m1", conversation_id = "c1", direction = direction, body = body, status = status,
-        telnyx_message_id = "t1", created_at = "2026-07-15T00:00:00Z", has_task = promoted,
+        telnyx_message_id = "t1", created_at = "2026-07-15T00:00:00Z", promoted_task = if (promoted) MessageTaskLink("t9", "Fix the tap") else null,
     )
 
     @Test
-    fun `a message offers copy, done, make a task and pin, with delete last for owners only`() {
+    fun `a message offers make a task, done, copy and pin, with delete last for owners only`() {
         assertEquals(
-            listOf("copy-text", "done", "make-task", "pin", "delete"),
+            listOf("make-task", "done", "copy-text", "pin", "delete"),
             messageActions(message(), viewer(MemberRole.OWNER), "usr_1").visibleIds(),
         )
         assertEquals(
-            listOf("copy-text", "done", "make-task", "pin"),
+            listOf("make-task", "done", "copy-text", "pin"),
             messageActions(message(), viewer(MemberRole.MEMBER), "usr_1").visibleIds(),
         )
         assertEquals(
-            listOf("copy-text", "done", "make-task", "pin"),
+            listOf("make-task", "done", "copy-text", "pin"),
             messageActions(message(), viewer(MemberRole.READ_ONLY), "usr_1").visibleIds(),
         )
     }
 
     @Test
-    fun `a failed send offers retry, a note cannot be promoted, and an empty body has nothing to copy`() {
+    fun `making a task comes first, and what never arrived can only be sent again`() {
         val failed = message(status = MessageStatus.FAILED).copy(telnyx_message_id = null, error_code = "internal")
-        assertEquals("retry", messageActions(failed, viewer(MemberRole.OWNER), "usr_1").visibleIds()[1])
+        assertEquals(
+            listOf("retry", "copy-text", "pin", "delete"),
+            messageActions(failed, viewer(MemberRole.OWNER), "usr_1").visibleIds(),
+        )
+        assertEquals(listOf("make-task", "done", "copy-text"), messageActions(message(), viewer(MemberRole.OWNER), "usr_1").visibleIds().take(3))
         val note = message(direction = MessageDirection.NOTE, status = null)
         val ids = messageActions(note, viewer(MemberRole.OWNER), "usr_1").visibleIds()
-        assertFalse("make-task" in ids)
+        assertEquals("a note can be a task too", "make-task", ids.first())
         assertTrue(messageActions(note, viewer(MemberRole.OWNER), "usr_1").last().labelKey == "recordMenu.deleteNote")
         assertFalse("copy-text" in messageActions(message(body = " "), viewer(MemberRole.OWNER), "usr_1").visibleIds())
-        assertTrue("make-task" in messageActions(message(promoted = true), viewer(MemberRole.OWNER), "usr_1").visibleIds())
+        val again = messageActions(message(promoted = true), viewer(MemberRole.OWNER), "usr_1").visible().take(2)
+        assertEquals(listOf("thread.openTask", "thread.makeAnotherTask"), again.map { it.labelKey })
     }
 
     @Test
     fun `whoever wrote a note can change it and delete it`() {
         val note = message(direction = MessageDirection.NOTE, status = null).copy(sent_by_user_id = "usr_1")
         fun ids(role: String, me: String) = messageActions(note, viewer(role), me).visibleIds()
-        assertEquals(listOf("copy-text", "edit"), ids(MemberRole.MEMBER, "usr_1").take(2))
+        assertTrue("edit" in ids(MemberRole.MEMBER, "usr_1"))
         assertEquals("delete", ids(MemberRole.MEMBER, "usr_1").last())
         assertFalse(ids(MemberRole.MEMBER, "usr_2").any { it == "edit" || it == "delete" })
         assertFalse("edit" in ids(MemberRole.OWNER, "usr_2"))

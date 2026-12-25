@@ -2,7 +2,6 @@ package com.loonext.android.features.thread
 
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.core.model.AcknowledgeResult
 import com.loonext.android.core.model.BlockedSender
 import com.loonext.android.core.model.MemberThreadState
@@ -461,6 +460,10 @@ class MessagingRepository(private val api: ApiClient) {
         query = mapOf("cursor" to cursor, "limit" to limit.toString()),
         companyId = companyId,
     )
+
+    /** The crew's notes alone, newest first, however far back they are (D241). */
+    suspend fun notes(companyId: String, conversationId: String): Page<Message> =
+        api.get("/v1/conversations/$conversationId/messages", query = mapOf("only" to "notes"), companyId = companyId)
 
     /**
      * #718: the window around [messageId] (newest-first), with a cursor for
