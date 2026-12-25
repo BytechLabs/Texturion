@@ -34,7 +34,7 @@ if [ -f scripts/check-ignored-secrets.sh ]; then
 fi
 
 # 2. Nothing STAGED carries one of the credential shapes this product holds.
-#    Narrow on purpose: these four are the ones that would cost real money or
+#    Narrow on purpose: these are the ones that would cost real money or
 #    real customer data, and a wider net here would get the hook switched off.
 staged=$(git diff --cached --name-only --diff-filter=ACM)
 [ -n "$staged" ] || exit 0
@@ -55,13 +55,13 @@ pre='(^|[^A-Za-z0-9_-])'
 # shellcheck disable=SC2086
 hits=$(git diff --cached -U0 -- $staged \
   | grep -E '^\+' \
-  | grep -Ei "${pre}(sb_secret_[A-Za-z0-9_-]{20,}|KEY[0-9A-F]{24,}|re_[A-Za-z0-9_-]{20,}|rk_live_[A-Za-z0-9]{20,}|sk_live_[A-Za-z0-9]{20,})" \
+  | grep -Ei "${pre}(sb_secret_[A-Za-z0-9_-]{20,}|lnx_[A-Za-z0-9_-]{40,}|KEY[0-9A-F]{24,}|re_[A-Za-z0-9_-]{20,}|rk_live_[A-Za-z0-9]{20,}|sk_live_[A-Za-z0-9]{20,})" \
   | grep -v 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz' \
   || true)
 
 if [ -n "$hits" ]; then
   echo "$hits" | sed 's/\(.\{24\}\).*/\1…/' >&2
-  fail "that looks like a live credential (Supabase secret key, Telnyx, Resend, or a live Stripe key)."
+  fail "that looks like a live credential (Supabase secret key, Loonext API key, Telnyx, Resend, or a live Stripe key)."
 fi
 
 exit 0

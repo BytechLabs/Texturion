@@ -14,15 +14,15 @@
  * it is how a production block in `apps/api/.dev.vars` is found, and on a
  * machine that still holds one it fails by design.
  *
- * WHAT IT READS. Five shapes, each a credential that reaches production on
+ * WHAT IT READS. Six shapes, each a credential that reaches production on
  * its own: a live Stripe secret or restricted key, a Telnyx v2 key (there is
- * one Telnyx account and it is production's), a Supabase secret key, and a
- * Postgres URL with a password for a Supabase pooler or database host. The
- * Supabase CLI's published local key, and obvious placeholders, are not
- * secrets and pass. Each file is read as written and with its JSON and URL
- * escapes undone, UTF-16 is decoded, and any other binary is read for its
- * ASCII runs: transcripts, request logs and Windows "Unicode" files are where
- * pasted keys end up.
+ * one Telnyx account and it is production's), a Supabase secret key, a
+ * customer's Loonext API key, and a Postgres URL with a password for a
+ * Supabase pooler or database host. The Supabase CLI's published local key,
+ * and obvious placeholders, are not secrets and pass. Each file is read as
+ * written and with its JSON and URL escapes undone, UTF-16 is decoded, and any
+ * other binary is read for its ASCII runs: transcripts, request logs and
+ * Windows "Unicode" files are where pasted keys end up.
  *
  * WHAT IT PRINTS. The file and the shape's name, never the text that matched:
  * this output lands in agent transcripts and CI logs, which would otherwise
@@ -43,6 +43,7 @@ export const SHAPES = [
   // The same floor as .gitleaks.toml and the pre-commit hook.
   { name: "telnyx-v2-key", pattern: new RegExp(`${START}KEY[0-9A-F]{24,}(?:_[A-Za-z0-9]+)?`, "g") },
   { name: "supabase-secret-key", pattern: new RegExp(`${START}sb_secret_[A-Za-z0-9_-]{20,}`, "g") },
+  { name: "loonext-api-key", pattern: new RegExp(`${START}lnx_[A-Za-z0-9_-]{40,}`, "g") },
   {
     name: "pooler-url-with-password",
     pattern:

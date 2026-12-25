@@ -40,6 +40,14 @@ regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]*?service_role[A-Za-z0-9_-]*\.
 keywords = ["service_role"]
 
 [[rules]]
+id = "loonext-api-key"
+description = "Loonext API key"
+# A customer's key to their workspace: lnx_ and 43 more characters. The app
+# shows the first twelve to tell keys apart, and those are not a secret.
+regex = '''lnx_[A-Za-z0-9_-]{40,}'''
+keywords = ["lnx_"]
+
+[[rules]]
 id = "telnyx-api-key"
 description = "Telnyx API key"
 # Owns the phone numbers and can send at our expense.
