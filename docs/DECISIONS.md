@@ -11262,3 +11262,16 @@ The texts the product sends by itself were spread over three pages: the missed-c
 - **What US registration holds up is said once, at the top.** The missed-call text and the away reply each said it before.
 - **The note at the end says what never changes and is true of every text above it.** STOP ends all of them, and reminders and the rating question never go out at night. The replies answer a customer who has just written or called, so they go out at any hour.
 - **Business hours keeps the week, closed dates and who is on call.**
+
+## D213 - Team and Devices show people and what can be done about them (amends #163, #236, #332)
+
+Team put when each person joined, the owner's powers and a disabled "Hand it over" ahead of inviting somebody, which is what most people open the page for. Devices listed the whole crew's sign-ins one device at a time. The "Sign out" beside one phone signed that person out of every device they had, and an admin was offered a sign-out for the owner that the server refuses.
+
+- **Team is members, then inviting, then ownership, then two-factor.** A handover that is waiting for an answer moves above all of it, because everybody should see it.
+- **A person's row has their name and their role.** Which numbers they can use and removing them are in its menu, for owners and admins only: the server answers nobody else. People who left are folded away.
+- **An invite needs an email and a role.** A note is one press away. When the seats are used up the form gives way to a sentence that says so and what to do.
+- **An invite that wasn't emailed is not lost.** The phones copy its link right away, and the website offers a button that does. "Expired" is the only badge on an invite, with "Resend" beside it.
+- **The ownership card shows only to somebody who can use it:** an owner with a team, the backup owner, or everybody while the workspace is changing hands. Handing over asks who and says what happens in one dialog.
+- **Your own devices start with the one in your hand** and stop at five until you ask for the rest. A place shows only when it is known, and never the browser's raw text.
+- **Your team's devices are one row per person**, because one press signs that person out everywhere. The owner isn't in an admin's list.
+- **What an app does on this phone only is one card**, on the phones.

@@ -237,15 +237,15 @@
    "anchor": "team-invites",
    "page": null,
    "en": [
-    "Invites",
-    "invite",
+    "Invite a teammate",
+    "invites",
     "add a teammate",
     "add member",
     "invitation"
    ],
    "fr": [
-    "Invitations",
-    "inviter",
+    "Inviter un coéquipier",
+    "invitations",
     "ajouter un coéquipier",
     "ajouter un membre"
    ]
@@ -283,6 +283,7 @@
    "en": [
     "Ownership",
     "owner",
+    "backup owner",
     "transfer ownership",
     "hand over",
     "succession"
@@ -290,6 +291,7 @@
    "fr": [
     "Propriété",
     "propriétaire",
+    "propriétaire suppléant",
     "transférer la propriété",
     "céder",
     "succession"
@@ -1754,14 +1756,14 @@
    "anchor": "crew-devices",
    "page": null,
    "en": [
-    "The crew's devices",
-    "team devices",
+    "Your team's devices",
+    "crew devices",
     "member sessions",
     "lost phone",
     "revoke"
    ],
    "fr": [
-    "Les appareils de l'équipe",
+    "Les appareils de votre équipe",
     "sessions des membres",
     "téléphone perdu",
     "révoquer"

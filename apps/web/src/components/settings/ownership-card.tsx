@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { HandoverConfirmDialog } from "@/components/ownership/handover-confirm-dialog";
 import { SettingsCard } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import {
@@ -21,6 +21,9 @@ import type { Member } from "@/lib/api/types";
 import { formatAbsoluteDateTime } from "@/lib/format/time";
 import { useActionConfirmation } from "@/lib/hooks/use-action-confirmation";
 
+/** The backup owner picker's "no one", which a select cannot hold as null. */
+const NOBODY = "none";
+
 /**
  * #332 — Ownership, on the Team page because that is where somebody already
  * is when they think about who runs this place.
@@ -31,8 +34,12 @@ import { useActionConfirmation } from "@/lib/hooks/use-action-confirmation";
  *      including a plain member who is neither side of it — because the people
  *      best placed to notice a handover that should not be happening are the
  *      colleagues who know the owner is only on holiday.
- *   2. Who owns it, and the backup owner slot (owner only).
- *   3. The two actions: hand it over, or ask to take over.
+ *   2. For an owner with a team: who takes over if they lose access, and
+ *      handing the workspace over.
+ *   3. For the backup owner: asking to take over.
+ *
+ * With none of the three it draws nothing. Who owns the place is already in the
+ * members list above.
  *
  * Everything about who-may-do-what comes from the server as a boolean. The
  * client never works out for itself whether somebody may claim a business.
@@ -40,7 +47,7 @@ import { useActionConfirmation } from "@/lib/hooks/use-action-confirmation";
 export function OwnershipCard({ members }: { members: Member[] }) {
   const t = useT();
   const backupId = useId();
-  const handOverId = useId();
+  const newOwnerId = useId();
   const ownership = useOwnership();
   const act = useOwnershipAction();
   // #581/#7: handing a business over is refused until the server knows who is
@@ -55,15 +62,18 @@ export function OwnershipCard({ members }: { members: Member[] }) {
     members.find((m) => m.id === memberId)?.display_name?.trim() ||
     t("settingsMore.ownershipTeammateFallback");
 
-  if (ownership.isPending) {
-    return <Skeleton className="h-40 w-full rounded-lg" />;
-  }
-  if (ownership.isError || !ownership.data) return null;
   const state = ownership.data;
+  if (!state) return null;
 
   const others = members.filter(
     (m) => m.deactivated_at === null && m.id !== state.owner_member_id,
   );
+  const teammateOptions = others.map((member) => ({
+    value: member.id,
+    label: member.display_name?.trim() || t("settingsMore.ownershipTeammateOption"),
+  }));
+  const isManaging = state.i_am_owner && others.length > 0;
+  if (!state.pending && !isManaging && !state.can_claim) return null;
 
   function run(input: Parameters<typeof act.mutate>[0], done: string) {
     act.mutate(input, {
@@ -109,10 +119,7 @@ export function OwnershipCard({ members }: { members: Member[] }) {
   }
 
   return (
-    <SettingsCard id="ownership"
-      title={t("settingsMore.ownershipTitle")}
-      description={t("settingsMore.ownershipDescription")}
-    >
+    <SettingsCard id="ownership" title={t("settingsMore.ownershipTitle")}>
       <div className="space-y-5">
         {state.pending && (
           <div className="flex gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4">
@@ -192,114 +199,55 @@ export function OwnershipCard({ members }: { members: Member[] }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <span className="text-sm text-muted-foreground">
-            {t("settingsMore.ownershipOwnerLabel")}
-          </span>
-          <span className="text-sm font-medium">
-            {state.i_am_owner
-              ? t("settingsMore.ownershipYou")
-              : nameOf(state.owner_member_id)}
-          </span>
-        </div>
-
-        {state.i_am_owner && (
+        {isManaging && (
           <>
-            <div className="space-y-2 border-t pt-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <label htmlFor={backupId} className="text-sm font-medium">
-                  {t("settingsMore.ownershipBackupOwner")}
-                </label>
-                {state.backup_member_id === null && (
-                  <span className="text-xs text-app-amber-ink">
-                    {t("settingsMore.ownershipNobodyNamed")}
-                  </span>
-                )}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+              <div className="min-w-0 space-y-0.5">
+                <Label htmlFor={backupId}>{t("settingsMore.ownershipBackupOwner")}</Label>
+                <p className="text-sm text-muted-foreground">
+                  {t("settingsMore.ownershipBackupBody")}
+                </p>
               </div>
-              <p className="text-sm text-muted-foreground">
-                {/* Loss aversion, stated once and plainly: this is the
-                    difference between a bad week and a business nobody can
-                    run. */}
-                {t("settingsMore.ownershipBackupBody")}
-              </p>
               <SimpleSelect
                 id={backupId}
-                className="w-full sm:w-72"
-                value={state.backup_member_id ?? "none"}
-                disabled={act.isPending || others.length === 0}
+                className="w-full shrink-0 sm:w-56"
+                value={state.backup_member_id ?? NOBODY}
+                disabled={act.isPending}
                 onValueChange={(value) =>
                   run(
-                    { action: "backup", memberId: value === "none" ? null : value },
-                    value === "none"
+                    { action: "backup", memberId: value === NOBODY ? null : value },
+                    value === NOBODY
                       ? t("settingsMore.ownershipBackupCleared")
                       : t("settingsMore.ownershipBackupSet", {
                           name: nameOf(value),
                         }),
                   )
                 }
-                placeholder={t("settingsMore.ownershipChooseTeammate")}
                 options={[
-                  { value: "none", label: t("settingsMore.ownershipNobody") },
-                  ...others.map((member) => ({
-                    value: member.id,
-                    label:
-                      member.display_name?.trim() ||
-                      t("settingsMore.ownershipTeammateOption"),
-                  })),
+                  { value: NOBODY, label: t("settingsMore.ownershipNobody") },
+                  ...teammateOptions,
                 ]}
               />
-              {others.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  {t("settingsMore.ownershipInviteFirst")}
-                </p>
-              )}
             </div>
-
-            {state.can_offer && others.length > 0 && (
-              <div className="space-y-2 border-t pt-4">
-                <label htmlFor={handOverId} className="block text-sm font-medium">
-                  {t("settingsMore.ownershipHandOverTitle")}
-                </label>
-                <p className="text-sm text-muted-foreground">
-                  {t("settingsMore.ownershipHandOverBody")}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <SimpleSelect
-                    id={handOverId}
-                    className="w-full sm:w-72"
-                    value={offerTo}
-                    disabled={act.isPending}
-                    onValueChange={setOfferTo}
-                    placeholder={t("settingsMore.ownershipChooseTeammate")}
-                    options={others.map((member) => ({
-                      value: member.id,
-                      label:
-                        member.display_name?.trim() ||
-                        t("settingsMore.ownershipTeammateOption"),
-                    }))}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!offerTo || act.isPending}
-                    onClick={() => setConfirming("offer")}
-                  >
-                    {t("settingsMore.ownershipHandItOver")}
-                  </Button>
-                </div>
-              </div>
+            {state.can_offer && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={act.isPending}
+                onClick={() => {
+                  setOfferTo(others.length === 1 ? others[0].id : "");
+                  setConfirming("offer");
+                }}
+              >
+                {t("settingsMore.ownershipHandOverTitle")}
+              </Button>
             )}
           </>
         )}
 
         {state.can_claim && (
-          <div className="space-y-2 border-t pt-4">
-            <span className="text-sm font-medium">
-              {t("settingsMore.ownershipYouAreBackup")}
-            </span>
-            <p className="text-sm text-muted-foreground">
-              {t("settingsMore.ownershipClaimBody")}
-            </p>
+          <div className="space-y-3">
+            <p className="text-sm">{t("settingsMore.ownershipClaimBody")}</p>
             <Button
               type="button"
               variant="outline"
@@ -319,23 +267,22 @@ export function OwnershipCard({ members }: { members: Member[] }) {
         open={confirming !== null}
         onOpenChange={(open) => !open && setConfirming(null)}
         tone="default"
-        title={
-          confirming === "offer"
-            ? t("settingsMore.ownershipOfferDialogTitle", {
-                name: nameOf(offerTo),
-              })
-            : t("settingsMore.ownershipClaimDialogTitle")
-        }
-        description={
-          confirming === "offer"
-            ? t("settingsMore.ownershipOfferDialogBody")
-            : t("settingsMore.ownershipClaimDialogBody")
-        }
-        confirmLabel={
-          confirming === "offer"
-            ? t("settingsMore.ownershipOfferIt")
-            : t("settingsMore.ownershipAskToTakeOver")
-        }
+        title={t(
+          confirming === "claim"
+            ? "settingsMore.ownershipClaimDialogTitle"
+            : "settingsMore.ownershipHandOverTitle",
+        )}
+        description={t(
+          confirming === "claim"
+            ? "settingsMore.ownershipClaimDialogBody"
+            : "settingsMore.ownershipOfferDialogBody",
+        )}
+        confirmLabel={t(
+          confirming === "claim"
+            ? "settingsMore.ownershipAskToTakeOver"
+            : "settingsMore.ownershipOfferIt",
+        )}
+        confirmDisabled={confirming === "offer" && offerTo === ""}
         pending={act.isPending}
         onConfirm={() =>
           confirming === "offer"
@@ -347,7 +294,22 @@ export function OwnershipCard({ members }: { members: Member[] }) {
               )
             : run({ action: "claim" }, t("settingsMore.ownershipClaimSent"))
         }
-      />
+      >
+        {confirming === "offer" && (
+          <div className="space-y-2">
+            <Label htmlFor={newOwnerId}>{t("settingsMore.ownershipNewOwner")}</Label>
+            <SimpleSelect
+              id={newOwnerId}
+              className="w-full"
+              value={offerTo}
+              disabled={act.isPending}
+              onValueChange={setOfferTo}
+              placeholder={t("settingsMore.ownershipChooseTeammate")}
+              options={teammateOptions}
+            />
+          </div>
+        )}
+      </ConfirmDialog>
 
       {/* #581/#7: the proof the server asks for before the business moves. A
           sibling of the dialog above so it stacks over it — the consequences the

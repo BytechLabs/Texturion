@@ -1,7 +1,5 @@
 package com.loonext.android.features.settings
 
-import com.loonext.android.ui.common.PickerOption
-import com.loonext.android.ui.common.SearchablePicker
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.layout.Column
 import com.loonext.android.ui.common.ConfirmDialog
@@ -16,9 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,6 +32,8 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Member
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.SelectField
+import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
@@ -51,8 +48,12 @@ import kotlinx.coroutines.launch
  *      is neither side of it. The colleague who knows the owner is only on
  *      holiday is the alarm, and a takeover nobody was shown is
  *      indistinguishable from a handover.
- *   2. Who owns it, and the backup slot (owner only).
- *   3. The two actions: hand it over, or ask to take over.
+ *   2. For an owner with a team: who takes over if they lose access, and
+ *      handing the workspace over.
+ *   3. For the backup owner: asking to take over.
+ *
+ * With none of the three it draws nothing. Who owns the place is already in the
+ * members list.
  *
  * Every permission is a boolean the SERVER decided. Nothing here works out for
  * itself whether somebody may claim a business.
@@ -66,7 +67,7 @@ fun OwnershipCard(
 ) {
     var busy by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf<String?>(null) }
-    var offerTo by remember { mutableStateOf<Member?>(null) }
+    var offerTo by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var proof by remember { mutableStateOf<HandoverProof?>(null) }
     var codeRejected by remember { mutableStateOf(false) }
@@ -79,6 +80,11 @@ fun OwnershipCard(
     val others = members.filter {
         it.deactivated_at == null && it.id != state.owner_member_id
     }
+    val fallbackName = t("settingsMore.aTeammateCapital")
+    val teammateOptions = others.map { SelectOption<String?>(it.id, it.display_name.ifBlank { fallbackName }) }
+    val isManaging = state.i_am_owner && others.isNotEmpty()
+    if (state.pending == null && !isManaging && !state.can_claim) return
+
     fun nameOf(memberId: String?): String =
         members.firstOrNull { it.id == memberId }?.display_name?.ifBlank { null }
             ?: AppStrings.translate(locale, "settingsMore.aTeammate")
@@ -158,11 +164,7 @@ fun OwnershipCard(
         }
     }
 
-    SettingsCard(
-        anchor = "ownership",
-        title = t("settingsMore.ownershipTitle"),
-        description = t("settingsMore.ownershipDesc"),
-    ) {
+    SettingsCard(anchor = "ownership", title = t("settingsMore.ownershipTitle")) {
         val pending = state.pending
         if (pending != null) {
             PendingHandoverNotice(
@@ -186,56 +188,21 @@ fun OwnershipCard(
                     }
                 },
             )
-            Spacer(Modifier.height(14.dp))
         }
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                t("settingsMore.owner"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                if (state.i_am_owner) {
-                    t("settingsMore.you")
-                } else {
-                    nameOf(state.owner_member_id)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-
-        if (state.i_am_owner) {
-            Spacer(Modifier.height(14.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(Modifier.height(14.dp))
-
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    t("settingsMore.backupOwner"),
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f),
-                )
-                if (state.backup_member_id == null) {
-                    StatusPill(t("settingsMore.nobodyNamed"), PillTone.Warn)
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            // Loss aversion, stated once and plainly: this is the difference
-            // between a bad week and a business nobody can run.
+        if (isManaging) {
+            if (pending != null) Spacer(Modifier.height(16.dp))
+            Text(t("settingsMore.backupOwner"), style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(2.dp))
             ReadOnlyLine(t("settingsMore.backupOwnerExplain"))
             Spacer(Modifier.height(8.dp))
-            if (others.isEmpty()) {
-                ReadOnlyLine(t("settingsMore.inviteBackupFirst"))
-            } else {
-                MemberPicker(
-                    label = members.firstOrNull { it.id == state.backup_member_id }
-                        ?.display_name?.ifBlank { null } ?: t("settingsMore.nobody"),
-                    members = others,
-                    includeNobody = true,
-                    enabled = !busy,
-                ) { picked ->
+            SelectField(
+                options = listOf(SelectOption<String?>(null, t("settingsMore.nobody"))) + teammateOptions,
+                selected = state.backup_member_id,
+                enabled = !busy,
+                label = t("settingsMore.backupOwner"),
+                fillWidth = true,
+                onSelect = { picked ->
                     run(
                         if (picked == null) {
                             AppStrings.translate(locale, "settingsMore.backupCleared")
@@ -243,57 +210,35 @@ fun OwnershipCard(
                             AppStrings.translate(
                                 locale,
                                 "settingsMore.backupSet",
-                                mapOf("name" to nameOf(picked.id)),
+                                mapOf("name" to nameOf(picked)),
                             )
                         },
-                    ) { scope.repo.setBackupOwner(scope.companyId, picked?.id) }
-                }
-            }
-
-            if (state.can_offer && others.isNotEmpty()) {
-                Spacer(Modifier.height(14.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    t("settingsMore.handOverTitle"),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Spacer(Modifier.height(4.dp))
-                ReadOnlyLine(t("settingsMore.handOverNote"))
-                Spacer(Modifier.height(8.dp))
-                MemberPicker(
-                    label = offerTo?.display_name?.ifBlank { null }
-                        ?: t("settingsMore.chooseTeammate"),
-                    members = others,
-                    includeNobody = false,
-                    enabled = !busy,
-                ) { picked -> offerTo = picked }
-                Spacer(Modifier.height(8.dp))
+                    ) { scope.repo.setBackupOwner(scope.companyId, picked) }
+                },
+            )
+            if (state.can_offer) {
+                Spacer(Modifier.height(16.dp))
                 SecondaryButton(
-                    onClick = { confirming = HandoverKind.OFFER },
-                    enabled = !busy && offerTo != null,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(t("settingsMore.handItOver"))
-                }
+                    onClick = {
+                        offerTo = others.singleOrNull()?.id
+                        actionError = null
+                        confirming = HandoverKind.OFFER
+                    },
+                    enabled = !busy,
+                ) { Text(t("settingsMore.handOverTitle")) }
             }
         }
 
         if (state.can_claim) {
-            Spacer(Modifier.height(14.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(Modifier.height(14.dp))
-            Text(
-                t("settingsMore.youAreBackup"),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Spacer(Modifier.height(4.dp))
-            ReadOnlyLine(t("settingsMore.claimExplain"))
+            if (pending != null) Spacer(Modifier.height(16.dp))
+            Text(t("settingsMore.claimExplain"), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             SecondaryButton(
-                onClick = { confirming = HandoverKind.CLAIM },
+                onClick = {
+                    actionError = null
+                    confirming = HandoverKind.CLAIM
+                },
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(t("settingsMore.askTakeOver"))
             }
@@ -305,14 +250,10 @@ fun OwnershipCard(
     // before they press it.
     when (confirming) {
         HandoverKind.OFFER -> ConfirmDialog(
-            title = t(
-                "settingsMore.handToTitle",
-                "name" to (
-                    offerTo?.display_name?.ifBlank { null } ?: t("settingsMore.them")
-                    ),
-            ),
+            title = t("settingsMore.handOverTitle"),
             body = t("settingsMore.handOverBody"),
             confirmLabel = t("settingsMore.offerIt"),
+            confirmEnabled = offerTo != null,
             pending = busy,
             error = actionError,
             onDismiss = { confirming = null },
@@ -324,12 +265,26 @@ fun OwnershipCard(
                         label = AppStrings.translate(
                             locale,
                             "settingsMore.offeredTo",
-                            mapOf("name" to nameOf(target.id)),
+                            mapOf("name" to nameOf(target)),
                         ),
                     ) { code ->
-                        scope.repo.offerOwnership(scope.companyId, target.id, code)
+                        scope.repo.offerOwnership(scope.companyId, target, code)
                     },
                     null,
+                )
+            },
+            extraContent = {
+                Spacer(Modifier.height(16.dp))
+                Text(t("settingsMore.newOwner"), style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                SelectField(
+                    options = teammateOptions,
+                    selected = offerTo,
+                    enabled = !busy,
+                    placeholder = t("settingsMore.chooseTeammate"),
+                    label = t("settingsMore.newOwner"),
+                    fillWidth = true,
+                    onSelect = { offerTo = it },
                 )
             },
         )
@@ -454,27 +409,4 @@ private fun PendingHandoverNotice(
             }
         }
     }
-}
-
-/** A teammate picker. `includeNobody` is how a nomination gets cleared. */
-@Composable
-private fun MemberPicker(
-    label: String,
-    members: List<Member>,
-    includeNobody: Boolean,
-    enabled: Boolean,
-    onPick: (Member?) -> Unit,
-) {
-    val fallbackName = t("settingsMore.aTeammateCapital")
-    val nobody = t("settingsMore.nobody")
-    // "" stands for nobody: a picker value cannot be null and mean "no choice yet".
-    SearchablePicker(
-        options = (if (includeNobody) listOf(PickerOption("", nobody)) else emptyList()) +
-            members.map { PickerOption(it.user_id, it.display_name.ifBlank { fallbackName }) },
-        selected = null,
-        placeholder = label,
-        enabled = enabled,
-        fillWidth = true,
-        onSelect = { value -> onPick(members.firstOrNull { it.user_id == value }) },
-    )
 }

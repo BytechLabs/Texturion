@@ -405,9 +405,7 @@ export const settingsEn = {
   deviceIos: "iPhone or iPad",
   deviceUnknown: "Unrecognised device",
   deviceThisOne: "This device",
-  deviceNoLocation: "Location not available",
   deviceLastActive: "Last active {when}",
-  deviceSignedIn: "signed in {when}",
 
   /* "We can't reach this address" (#386). */
   emailUnreachable: "We can't email you at {email}",
@@ -1047,9 +1045,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   deviceIos: "iPhone ou iPad",
   deviceUnknown: "Appareil non reconnu",
   deviceThisOne: "Cet appareil",
-  deviceNoLocation: "Emplacement non disponible",
   deviceLastActive: "Dernière activité {when}",
-  deviceSignedIn: "connexion {when}",
 
   emailUnreachable: "Nous ne pouvons pas vous écrire à {email}",
   emailBouncing:

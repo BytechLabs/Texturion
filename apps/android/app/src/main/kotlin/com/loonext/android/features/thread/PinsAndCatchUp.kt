@@ -6,7 +6,6 @@ import com.loonext.android.ui.common.IconSize
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +44,7 @@ import com.loonext.android.ui.common.AiOrb
 import com.loonext.android.ui.common.AiOrbState
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 
 /*
  * #716: pins as one collapsed row, and Lou's catch-up as one line above the
@@ -223,7 +223,7 @@ internal fun CatchUpHint(
             .padding(horizontal = 18.dp, vertical = 3.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(
-                if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHigh
+                if (isDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHigh
                 else BrandColor.Cream,
             )
             .padding(start = 14.dp, end = 8.dp),

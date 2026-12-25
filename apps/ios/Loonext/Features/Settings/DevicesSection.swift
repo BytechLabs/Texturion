@@ -11,11 +11,15 @@ import SwiftUI
 /// (everybody wonders), then the crew's (only an owner or admin can act on
 /// that, so only they are shown it).
 
+/// Enough to spot a phone that should not be there; the rest is one press away.
+private let devicesShown = 5
+
 /// Both lists, loaded together so the screen paints once.
 private struct DevicesData {
     let mine: [DeviceSession]
-    /// nil for a plain member — the crew list is admin+.
+    /// nil for a plain member: the team's devices are for owners and admins.
     let crew: [WorkspaceSession]?
+    /// Empty for a plain member.
     let members: [Member]
 }
 
@@ -38,42 +42,43 @@ struct DevicesSectionView: View {
                 LoadError(message: message) { refreshKey += 1 }
                     .frame(height: 200)
             case .ready(let data):
-                // #289/#330: the two settings about THIS phone, above the device
-                // list. They are the ones that change what the app DOES rather
-                // than what is signed in, so they go first — a reader who came
-                // here for one should not scroll past a list of sessions to find
-                // it. The lock leads because it is the one somebody arrives
-                // looking for after handing their phone to a colleague.
-                AppLockCard(scope: scope)
-                DataUseCard(scope: scope)
+                // What this phone itself does comes before the lists of what is
+                // signed in: somebody here for it should not scroll past them.
+                ThisPhoneCard(scope: scope)
                 MyDevicesCard(scope: scope, sessions: data.mine) { refreshKey += 1 }
                 if let crew = data.crew {
-                    CrewDevicesCard(scope: scope, sessions: crew, members: data.members) {
+                    TeamDevicesCard(scope: scope, sessions: crew, members: data.members) {
                         refreshKey += 1
                     }
                 }
             }
         }
-        .task(id: "\(scope.companyId)|\(refreshKey)") {
-            if case .ready = state {} else { state = .loading }
-            do {
-                let mine = try await scope.repo.mySessions().data
-                let crew: [WorkspaceSession]?
-                let members: [Member]
-                if canManage {
-                    crew = try await scope.repo.workspaceSessions(scope.companyId).data
-                    members = try await scope.repo.members(scope.companyId).data
-                } else {
-                    crew = nil
-                    members = []
-                }
-                state = .ready(DevicesData(mine: mine, crew: crew, members: members))
-            } catch {
-                if case .ready = state {
-                    scope.showMessage(error.userMessage)
-                } else {
-                    state = .failed(error.userMessage)
-                }
+        .task(id: "\(scope.companyId)|\(refreshKey)") { await load() }
+    }
+
+    private func load() async {
+        if case .ready = state {} else { state = .loading }
+        let repo = scope.repo
+        let companyId = scope.companyId
+        let isManaging = canManage
+        async let mine = repo.mySessions()
+        async let crew: Page<WorkspaceSession>? = try await isManaging ? repo.workspaceSessions(companyId) : nil
+        async let members: Page<Member>? = try await isManaging ? repo.members(companyId) : nil
+        do {
+            state = .ready(
+                DevicesData(
+                    mine: try await mine.data,
+                    crew: try await crew?.data,
+                    members: try await members?.data ?? []
+                )
+            )
+        } catch is CancellationError {
+            return
+        } catch {
+            if case .ready = state {
+                scope.showMessage(error.userMessage)
+            } else {
+                state = .failed(error.userMessage)
             }
         }
     }
@@ -89,11 +94,15 @@ private struct MyDevicesCard: View {
 
     @State private var busy = false
     @State private var confirmingAll = false
+    @State private var showsAll = false
     @State private var actionError: String?
 
     @Environment(\.appLocale) private var appLocale
 
-    private var ordered: [DeviceSession] { orderMyDevices(sessions) }
+    private var shown: [DeviceSession] {
+        let ordered = orderMyDevices(sessions)
+        return showsAll ? ordered : Array(ordered.prefix(devicesShown))
+    }
     private var others: Int { sessions.filter { !$0.isCurrent }.count }
 
     private func t(_ key: String) -> String {
@@ -101,20 +110,16 @@ private struct MyDevicesCard: View {
     }
 
     var body: some View {
-        SettingsCard(
-            title: t("settings.devicesMineTitle"), anchor: "my-devices",
-            description: t("settings.devicesMineIntro")
-        ) {
+        SettingsCard(title: t("settings.devicesMineTitle"), anchor: "my-devices") {
             VStack(alignment: .leading, spacing: 0) {
-                if ordered.isEmpty {
+                if sessions.isEmpty {
                     ReadOnlyLine(t("settings.devicesNoneSignedIn"))
                 }
-                ForEach(Array(ordered.enumerated()), id: \.element.id) { index, session in
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, session in
                     if index > 0 { Divider() }
                     DeviceRow(
                         client: session.clientKind,
-                        secondary: session.location ?? t("settings.devicesLocationUnknown"),
-                        signedInAt: session.signed_in_at,
+                        location: session.location,
                         lastActiveAt: session.last_active_at,
                         userAgent: session.user_agent,
                         current: session.isCurrent
@@ -132,11 +137,20 @@ private struct MyDevicesCard: View {
                 }
 
                 if others > 0 {
-                    Button(t("settings.devicesSignOutEverywhere")) { confirmingAll = true }
-                        .buttonStyle(.secondary)
-                        .disabled(busy)
-                        .padding(.top, 12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    WrappingRows(spacing: 8) {
+                        if sessions.count > shown.count {
+                            Button(
+                                AppStrings.translate(
+                                    appLocale, "settings.devicesShowAll", ["count": "\(sessions.count)"]
+                                )
+                            ) { showsAll = true }
+                                .buttonStyle(.secondary)
+                        }
+                        Button(t("settings.devicesSignOutEverywhere")) { confirmingAll = true }
+                            .buttonStyle(.secondary)
+                            .disabled(busy)
+                    }
+                    .padding(.top, 12)
                 }
             }
         }
@@ -146,10 +160,8 @@ private struct MyDevicesCard: View {
         .sheet(isPresented: $confirmingAll) {
             ConfirmSheet(
                 title: t("settings.devicesSignOutEverywhereTitle"),
-                // One sentence per count rather than `deviceCountLabel` dropped
-                // into a shared stem: that helper builds its phrase in English
-                // only, so the shared version printed "3 devices" in the middle
-                // of a French warning about somebody's phone.
+                // One sentence per count: French agrees the verb and the noun with
+                // the number.
                 message: others == 1
                     ? t("settings.devicesSignOutEverywhereBodyOne")
                     : AppStrings.translate(
@@ -206,16 +218,16 @@ private struct MyDevicesCard: View {
     }
 }
 
-// MARK: - The crew's devices
+// MARK: - The team's devices
 
 @MainActor
-private struct CrewDevicesCard: View {
+private struct TeamDevicesCard: View {
     let scope: SettingsScope
     let sessions: [WorkspaceSession]
     let members: [Member]
     let onChanged: @MainActor () -> Void
 
-    @State private var target: RevokeTarget?
+    @State private var target: TeammateDevices?
     @State private var busy = false
     @State private var actionError: String?
 
@@ -225,66 +237,27 @@ private struct CrewDevicesCard: View {
         AppStrings.translate(appLocale, key)
     }
 
-    private var nameByMember: [String: String] {
-        let fallback = t("settings.devicesCrewMemberFallback")
-        return Dictionary(uniqueKeysWithValues: members.map {
-            ($0.id, $0.display_name.isEmpty ? fallback : $0.display_name)
-        })
-    }
-
-    private func name(for memberId: String?) -> String {
-        let fallback = t("settings.devicesCrewMemberFallback")
-        guard let memberId else { return fallback }
-        return nameByMember[memberId] ?? fallback
-    }
-
     var body: some View {
-        SettingsCard(
-            title: t("settings.devicesCrewTitle"), anchor: "crew-devices",
-            description: t("settings.devicesCrewIntro")
-        ) {
-            VStack(alignment: .leading, spacing: 0) {
-                if sessions.isEmpty {
-                    ReadOnlyLine(t("settings.devicesCrewNoneSignedIn"))
-                }
-                ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
-                    if index > 0 { Divider() }
-                    let who = name(for: session.member_id)
-                    DeviceRow(
-                        client: session.clientKind,
-                        // The person comes first here: an owner is looking for
-                        // WHOSE phone, then where it is.
-                        secondary: session.location.map { "\(who) · \($0)" } ?? who,
-                        signedInAt: session.signed_in_at,
-                        lastActiveAt: session.last_active_at,
-                        userAgent: nil,
-                        current: false
-                    ) {
-                        if let memberId = session.member_id {
-                            Button(t("settings.devicesSignOut")) {
-                                target = RevokeTarget(memberId: memberId, name: who)
-                            }
-                            .buttonStyle(.secondary)
-                            .controlSize(.small)
-                            .disabled(busy)
-                        }
-                    }
+        let teammates = teammatesToSignOut(members, viewerId: scope.me.user_id)
+        VStack(alignment: .leading, spacing: 0) {
+            if !teammates.isEmpty {
+                SettingsCard(title: t("settings.devicesCrewTitle"), anchor: "crew-devices") {
+                    rows(
+                        devicesByTeammate(
+                            sessions,
+                            teammates: teammates,
+                            fallbackName: t("settings.devicesCrewMemberFallback")
+                        )
+                    )
                 }
             }
         }
         .sheet(item: $target) { current in
-            let count = sessions.filter { $0.member_id == current.memberId }.count
             ConfirmSheet(
                 title: AppStrings.translate(
                     appLocale, "settings.devicesSignMemberOutTitle", ["name": current.name]
                 ),
-                message: count == 1
-                    ? t("settings.devicesSignMemberOutBodyOne")
-                    : AppStrings.translate(
-                        appLocale,
-                        "settings.devicesSignMemberOutBody",
-                        ["count": "\(count)"]
-                    ),
+                message: t("settings.devicesSignMemberOutBody"),
                 confirmLabel: t("settings.devicesSignThemOut"),
                 destructive: true,
                 pending: busy,
@@ -293,6 +266,50 @@ private struct CrewDevicesCard: View {
                 onDismiss: { target = nil }
             )
         }
+    }
+
+    @ViewBuilder
+    private func rows(_ teammates: [TeammateDevices]) -> some View {
+        if teammates.isEmpty {
+            ReadOnlyLine(t("settings.devicesCrewNoneSignedIn"))
+        }
+        ForEach(Array(teammates.enumerated()), id: \.element.id) { index, teammate in
+            if index > 0 { Divider() }
+            row(teammate)
+        }
+    }
+
+    private func row(_ teammate: TeammateDevices) -> some View {
+        let summary = timedText(locale: appLocale) { time in
+            AppStrings.translate(
+                appLocale,
+                teammate.count == 1 ? "settings.devicesCrewCountOne" : "settings.devicesCrewCount",
+                ["count": "\(teammate.count)", "when": time(teammate.lastActiveAt)]
+            )
+        }
+        return HStack(spacing: 12) {
+            InitialsAvatar(name: teammate.name, size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(teammate.name)
+                    .font(.golos(15))
+                    .foregroundStyle(BrandColor.ink)
+                Text(summary.visible)
+                    .spokenAs(summary)
+                    .font(.golos(12))
+                    .foregroundStyle(BrandColor.muted600)
+            }
+            Spacer(minLength: 4)
+            Button(t("settings.devicesSignOut")) { target = teammate }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .disabled(busy)
+                .accessibilityLabel(
+                    AppStrings.translate(
+                        appLocale, "settings.devicesSignMemberOutAria", ["name": teammate.name]
+                    )
+                )
+        }
+        .padding(.vertical, 10)
     }
 
     private func signOutMember(_ memberId: String, who: String) {
@@ -328,26 +345,15 @@ private struct CrewDevicesCard: View {
     }
 }
 
-/// `.sheet(item:)` needs an Identifiable. The name rides along so the sheet's
-/// copy does not have to re-resolve it while the list underneath is being
-/// refetched — the confirmation must keep naming the person it named when the
-/// button was pressed.
-private struct RevokeTarget: Identifiable {
-    let memberId: String
-    let name: String
-    var id: String { memberId }
-}
-
 // MARK: - One row
 
-/// Built for RECOGNITION: the reader is scanning for the one that is not
-/// theirs, so which app and roughly where are the headline. The user agent
-/// shows only when no browser can be named from it.
+/// The person reads down the list looking for the one that is not theirs, so which app
+/// and roughly where come first. A browser is named from its user agent; the string
+/// itself tells nobody anything and never shows.
 @MainActor
 private struct DeviceRow<Action: View>: View {
     let client: String
-    let secondary: String
-    let signedInAt: String
+    let location: String?
     let lastActiveAt: String
     let userAgent: String?
     let current: Bool
@@ -361,16 +367,14 @@ private struct DeviceRow<Action: View>: View {
     // spelled out.
     init(
         client: String,
-        secondary: String,
-        signedInAt: String,
+        location: String?,
         lastActiveAt: String,
         userAgent: String?,
         current: Bool,
         @ViewBuilder action: @escaping () -> Action
     ) {
         self.client = client
-        self.secondary = secondary
-        self.signedInAt = signedInAt
+        self.location = location
         self.lastActiveAt = lastActiveAt
         self.userAgent = userAgent
         self.current = current
@@ -383,51 +387,41 @@ private struct DeviceRow<Action: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(spacing: 12) {
             Image(systemName: deviceClientSymbol(client))
                 .font(.scaled(IconSize.standard))
                 .foregroundStyle(current ? BrandColor.olive : BrandColor.muted600)
                 .frame(width: 22)
-                .padding(.top, 2)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Text(browser ?? deviceClientLabel(client, locale: appLocale))
                         .font(.golos(15))
                         .foregroundStyle(BrandColor.ink)
                     if current {
-                        // Said before anything else about this row: the one
-                        // device nobody should worry about.
                         StatusPill(
                             label: AppStrings.translate(
                                 appLocale, "settings.devicesThisDevice"
                             ),
-                            tone: .positive
+                            tone: .neutral
                         )
                     }
                 }
-                Text(secondary)
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted600)
-                    .lineLimit(1)
-                let activity = timedText(locale: appLocale) { time in
-                    AppStrings.translate(
-                        appLocale,
-                        "settings.devicesLastActive",
-                        [
-                            "lastActive": time(lastActiveAt),
-                            "signedIn": time(signedInAt),
-                        ]
-                    )
-                }
-                Text(activity.visible)
-                .spokenAs(activity)
-                .font(.golos(11))
-                .foregroundStyle(BrandColor.muted600)
-                if let userAgent, browser == nil {
-                    Text(userAgent)
-                        .font(.golos(11))
+                if let location {
+                    Text(location)
+                        .font(.golos(12))
                         .foregroundStyle(BrandColor.muted600)
                         .lineLimit(1)
+                }
+                if !current {
+                    let activity = timedText(locale: appLocale) { time in
+                        AppStrings.translate(
+                            appLocale, "settings.devicesLastActive", ["when": time(lastActiveAt)]
+                        )
+                    }
+                    Text(activity.visible)
+                        .spokenAs(activity)
+                        .font(.golos(12))
+                        .foregroundStyle(BrandColor.muted600)
                 }
             }
             Spacer(minLength: 4)
@@ -437,92 +431,41 @@ private struct DeviceRow<Action: View>: View {
     }
 }
 
-/**
- #289 — "download photos on Wi-Fi only, at minimum".
-
- One switch, and deliberately narrow. #240 made a thread and a gallery fetch a
- bounded preview, so the expensive fetch left is the full-size original behind a
- tap — which means this can wait for Wi-Fi without ever making the app look
- broken on a job site. The supporting line says so, because a setting whose
- blast radius is unclear is one nobody dares turn on.
-
- *Applying: Zen of Clarity — one control, and the sentence that makes it safe to
- touch.*
- */
-/**
- #330 — the lock on this phone, beside the other setting that is about THIS phone
- rather than the workspace.
-
- The device this app runs on is the tech's own: bought by them, carried off-shift,
- and a spare one lives in the truck and gets handed to whoever is covering the
- weekend. Nothing sat between "signed in" and "signed out".
-
- OFF BY DEFAULT, and the toggle refuses where the phone cannot enforce it. A
- switch that flips on a device with no Face ID and no passcode would leave
- somebody believing the phone in their glovebox was protected, which is worse than
- not offering it — so the row says what to do instead.
-
- *Applying: Ethical Friction, in the one place friction belongs — a deliberate
- pause in front of somebody else's customers.*
- */
-private struct AppLockCard: View {
+/// What the app does on this phone only. Each is off until somebody turns it on.
+private struct ThisPhoneCard: View {
     let scope: SettingsScope
 
-    /// Read once per appearance: somebody who leaves to add a passcode comes back
-    /// to a view that has been rebuilt.
+    /// A phone with nothing to unlock it cannot hold the lock, so the switch stays off
+    /// and says what to set up first (#330).
     @State private var canLock = true
 
     @Environment(\.appLocale) private var appLocale
 
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+
     var body: some View {
-        SettingsCard(
-            title: AppStrings.translate(appLocale, "settings.devicesAppLockTitle"),
-            description: AppStrings.translate(appLocale, "settings.devicesThisPhoneOnly")
-        ) {
-            Toggle(isOn: Binding(
-                get: { scope.graph.prefs.appLockEnabled && canLock },
-                set: { scope.graph.prefs.appLockEnabled = $0 }
-            )) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(AppStrings.translate(appLocale, "settings.devicesAppLockLabel"))
-                        .font(.golos(16))
-                    Text(
-                        canLock
-                            ? AppStrings.translate(appLocale, "settings.devicesAppLockHelp")
-                            : AppLock.cannotEnableNote(locale: appLocale)
-                    )
-                    .font(.golos(13))
-                    .foregroundStyle(.secondary)
-                }
+        let prefs = scope.graph.prefs
+        SettingsCard(title: t("settings.devicesThisPhone")) {
+            VStack(alignment: .leading, spacing: 8) {
+                LabeledToggleRow(
+                    label: t("settings.devicesAppLockLabel"),
+                    supporting: canLock
+                        ? t("settings.devicesAppLockHelp")
+                        : AppLock.cannotEnableNote(locale: appLocale),
+                    isOn: prefs.appLockEnabled && canLock,
+                    enabled: canLock,
+                    onChange: { prefs.appLockEnabled = $0 }
+                )
+                LabeledToggleRow(
+                    label: t(MeteredMedia.settingLabel),
+                    supporting: t(MeteredMedia.settingDescription),
+                    isOn: prefs.wifiOnlyOriginals,
+                    onChange: { prefs.wifiOnlyOriginals = $0 }
+                )
             }
-            .disabled(!canLock)
         }
         .onAppear { canLock = deviceCanLock() }
-    }
-}
-
-private struct DataUseCard: View {
-    let scope: SettingsScope
-
-    @Environment(\.appLocale) private var appLocale
-
-    var body: some View {
-        SettingsCard(
-            title: AppStrings.translate(appLocale, "settings.devicesMobileDataTitle"),
-            description: AppStrings.translate(appLocale, "settings.devicesThisPhoneOnly")
-        ) {
-            Toggle(isOn: Binding(
-                get: { scope.graph.prefs.wifiOnlyOriginals },
-                set: { scope.graph.prefs.wifiOnlyOriginals = $0 }
-            )) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(AppStrings.translate(appLocale, MeteredMedia.settingLabel))
-                        .font(.golos(16))
-                    Text(AppStrings.translate(appLocale, MeteredMedia.settingDescription))
-                        .font(.golos(13))
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
     }
 }

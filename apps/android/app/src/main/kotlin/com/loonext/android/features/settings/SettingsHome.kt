@@ -20,7 +20,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -121,6 +120,7 @@ import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.rememberShimmerBrush
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.launch
@@ -482,6 +482,7 @@ fun SettingsHome(
 
                             SettingsSection.Team -> TeamSection(
                                 settingsScope, company, onRefreshCompany = { refreshKey++ },
+                                onOpenPlans = { onOpenSection(SettingsSection.Billing) },
                             )
 
                             SettingsSection.Numbers -> NumbersSection(
@@ -890,7 +891,7 @@ private fun UsageStatusCard(usage: Usage, onOpen: () -> Unit) {
     val captionColor = when (usage.status) {
         UsageStatus.CAPPED -> MaterialTheme.colorScheme.error
         UsageStatus.PACING ->
-            if (isSystemInDarkTheme()) BrandColor.DarkAmber else BrandColor.Amber
+            if (isDarkTheme()) BrandColor.DarkAmber else BrandColor.Amber
 
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }

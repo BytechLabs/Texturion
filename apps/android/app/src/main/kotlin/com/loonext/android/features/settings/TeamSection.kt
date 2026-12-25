@@ -24,6 +24,22 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.key
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.loonext.android.ui.common.ActionGroup
+import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.RecordAction
+import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.visible
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +50,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,8 +79,12 @@ import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.ZoneId
-import com.loonext.android.core.time.TimestampFormat
+
+private const val NUMBERS = "numbers"
+private const val REMOVE = "remove"
+private const val COPY_LINK = "copy-link"
+private const val RESEND = "resend"
+private const val CANCEL_INVITE = "cancel-invite"
 
 /** Everything the team screen shows, loaded together. */
 private data class TeamData(
@@ -75,9 +94,6 @@ private data class TeamData(
     /** #332: who owns it, and any handover in flight. Everyone sees this. */
     val ownership: Ownership,
 )
-
-private fun expiryDate(iso: String): String =
-    TimestampFormat.label(iso, TimestampFormat.Style.LONG).ifEmpty { iso }
 
 private fun isExpired(invite: Invite, now: Instant = Instant.now()): Boolean =
     parseServerTime(invite.expires_at)?.isBefore(now) != false
@@ -133,6 +149,7 @@ private fun RoleField(
     enabled: Boolean,
     label: String,
     onSelect: (String) -> Unit,
+    fillWidth: Boolean = false,
 ) {
     SelectField(
         options = listOf(
@@ -145,6 +162,7 @@ private fun RoleField(
         onSelect = onSelect,
         enabled = enabled,
         label = label,
+        fillWidth = fillWidth,
     )
 }
 
@@ -154,7 +172,12 @@ private fun RoleField(
  * seat formula, and the pending-invite list with the Copy-link fallback.
  */
 @Composable
-fun TeamSection(scope: SettingsScope, company: CompanyView, onRefreshCompany: () -> Unit) {
+fun TeamSection(
+    scope: SettingsScope,
+    company: CompanyView,
+    onRefreshCompany: () -> Unit,
+    onOpenPlans: () -> Unit,
+) {
     val canManage = SettingsRoleGate.canManageTeam(scope.role)
     var refreshKey by remember { mutableIntStateOf(0) }
     // #176 cache-first: members + invites paint instantly from StoreCache
@@ -165,11 +188,12 @@ fun TeamSection(scope: SettingsScope, company: CompanyView, onRefreshCompany: ()
         key = CacheKeys.team(scope.companyId),
         refreshKey = refreshKey,
     ) {
-        TeamData(
-            members = scope.repo.members(scope.companyId).data,
-            invites = if (canManage) scope.repo.invites(scope.companyId).data else null,
-            ownership = scope.repo.ownership(scope.companyId),
-        )
+        coroutineScope {
+            val members = async { scope.repo.members(scope.companyId).data }
+            val invites = async { if (canManage) scope.repo.invites(scope.companyId).data else null }
+            val ownership = async { scope.repo.ownership(scope.companyId) }
+            TeamData(members.await(), invites.await(), ownership.await())
+        }
     }
 
     when (val current = state) {
@@ -182,14 +206,14 @@ fun TeamSection(scope: SettingsScope, company: CompanyView, onRefreshCompany: ()
 
         is LoadState.Ready -> {
             val data = current.value
-            MembersCard(scope, data.members, onChanged = { refreshKey++ })
-            // #332: everybody sees this, including a plain member — a handover
-            // in flight is exactly the thing a colleague is best placed to
-            // notice is wrong.
-            OwnershipCard(scope, data.ownership, data.members, onChanged = { refreshKey++ })
-            if (scope.role == MemberRole.OWNER) {
-                RequireTwoFactorCard(scope, company, onChanged = onRefreshCompany)
+            // Shown to everybody, a plain member included: a colleague is often
+            // the first to notice a handover that is wrong (#332).
+            val ownership = @Composable {
+                OwnershipCard(scope, data.ownership, data.members, onChanged = { refreshKey++ })
             }
+            val isChangingHands = data.ownership.pending != null
+            if (isChangingHands) ownership()
+            MembersCard(scope, data.members, onChanged = { refreshKey++ })
             if (canManage && data.invites != null) {
                 InvitesCard(
                     scope = scope,
@@ -197,11 +221,17 @@ fun TeamSection(scope: SettingsScope, company: CompanyView, onRefreshCompany: ()
                     members = data.members,
                     invites = data.invites,
                     onChanged = { refreshKey++ },
+                    onOpenPlans = onOpenPlans,
                 )
             } else {
-                SettingsCard(title = t("settingsMore.invites"), anchor = "team-invites") {
-                    ReadOnlyLine(t("settingsMore.onlyAdminsInvite"))
-                }
+                ReadOnlyLine(
+                    t("settingsMore.onlyAdminsInvite"),
+                    Modifier.padding(horizontal = 32.dp, vertical = 6.dp),
+                )
+            }
+            if (!isChangingHands) ownership()
+            if (scope.role == MemberRole.OWNER) {
+                RequireTwoFactorCard(scope, company, onChanged = onRefreshCompany)
             }
         }
     }
@@ -212,27 +242,46 @@ private fun MembersCard(scope: SettingsScope, members: List<Member>, onChanged: 
     val active = members.filter { it.deactivated_at == null }
     val removed = members.filter { it.deactivated_at != null }
 
-    SettingsCard(
-        anchor = "team-members",
-        title = t("settingsMore.members"),
-        description = t("settingsMore.membersDesc"),
-    ) {
+    var showsRemoved by remember { mutableStateOf(false) }
+
+    SettingsCard(anchor = "team-members", title = t("settingsMore.members")) {
         active.forEachIndexed { index, member ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             MemberRow(scope, member, active, onChanged)
         }
         if (removed.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            Text(
-                t("settingsMore.removedHeading"),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Spacer(Modifier.height(8.dp))
+            FoldButton(
+                label = t("settingsMore.removedHeading"),
+                isOpen = showsRemoved,
+                onToggle = { showsRemoved = !showsRemoved },
+                compact = true,
             )
-            Column(Modifier.alpha(0.6f)) {
-                removed.forEach { member ->
-                    MemberRow(scope, member, active, onChanged)
-                }
-            }
+            if (showsRemoved) removed.forEach { RemovedMemberRow(it) }
+        }
+    }
+}
+
+/** Somebody who left. Nothing can be done to them from here. */
+@Composable
+private fun RemovedMemberRow(member: Member) {
+    val name = member.display_name.ifBlank { t("settingsMore.teammate") }
+    val deactivatedAt = member.deactivated_at ?: return
+    val removed = timedText { time -> t("settingsMore.removedAgo", "ago" to time(deactivatedAt)) }
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InitialsAvatar(name, size = 36.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                removed.visible,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.spokenAs(removed),
+            )
         }
     }
 }
@@ -317,90 +366,57 @@ private fun MemberRow(scope: SettingsScope, member: Member, active: List<Member>
         )
     }
 
-    // Two lines, because a phone cannot fit a name, the role field and two links
-    // side by side: the name was squeezed to one letter per line. Who and their
-    // role on the first line; the quieter Numbers and Remove links under the
-    // name. *Applying: Zen of Clarity, Relationship Strength.*
+    // The role goes under the name: side by side on a phone, the name was
+    // squeezed to one letter per line.
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.Top,
     ) {
         InitialsAvatar(name, size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (isSelf) t("settingsMore.nameYou", "name" to name) else name,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    val deactivatedAt = member.deactivated_at
-                    val membership = timedText { time ->
-                        if (deactivatedAt != null) {
-                            t("settingsMore.removedAgo", "ago" to time(deactivatedAt))
+            Text(
+                if (isSelf) t("settingsMore.nameYou", "name" to name) else name,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (canChangeRole) {
+                Spacer(Modifier.height(4.dp))
+                RoleField(
+                    role = member.role,
+                    enabled = !busy,
+                    label = t("settingsMore.roleLabel"),
+                    onSelect = { role ->
+                        // #538: a lesser role for your own row takes away the power
+                        // to change it back, so only that change asks first.
+                        if (isSelf && SelfDowngrade.isDowngrade(member.role, role)) {
+                            givingUp = role
                         } else {
-                            t("settingsMore.joinedAgo", "ago" to time(member.created_at))
+                            changeRole(role)
                         }
-                    }
-                    Text(
-                        membership.visible,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.spokenAs(membership),
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                when {
-                    member.role == MemberRole.OWNER ->
-                        StatusPill(t("settingsMore.roleOwner"), PillTone.Positive)
-
-                    canChangeRole -> RoleField(
-                        role = member.role,
-                        enabled = !busy,
-                        label = t("settingsMore.roleLabel"),
-                        onSelect = { role ->
-                            // #538: TAKING POWERS OFF YOURSELF STOPS AND ASKS.
-                            //
-                            // Picking a lesser role for your own row loses the
-                            // ability to change roles in the same tap, which is
-                            // the ability that would let you change it back. The
-                            // menu gave no sign of that, so an afternoon of
-                            // chasing the owner started with two taps.
-                            //
-                            // Only for this person's own row, and only when it
-                            // takes something away: a confirmation that fires on
-                            // everything is one people learn to dismiss.
-                            if (isSelf && SelfDowngrade.isDowngrade(member.role, role)) {
-                                givingUp = role
-                            } else {
-                                changeRole(role)
-                            }
-                        },
-                    )
-
-                    else -> Text(
-                        roleLabel(member.role),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                    },
+                )
+            } else {
+                Text(
+                    roleLabel(member.role),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            if (member.deactivated_at == null || canRemove) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (member.deactivated_at == null) {
-                        SecondaryButton(onClick = { showingAccess = true }, compact = true) {
-                            Text(t("settingsMore.numbersLink"))
-                        }
-                    }
-                    if (canRemove) {
-                        SecondaryButton(onClick = { removing = true }, enabled = !busy, compact = true) {
-                            Text(t("settingsMore.remove"))
-                        }
-                    }
-                }
-            }
+        }
+        // The server tells only owners and admins who reaches which number.
+        if (SettingsRoleGate.canManageTeam(scope.role)) {
+            RowMenu(
+                name = name,
+                enabled = !busy,
+                actions = listOf(
+                    RecordAction(NUMBERS, "settingsMore.numbersLink", ActionGroup.PRIMARY),
+                    RecordAction(
+                        REMOVE, "settingsMore.removeFromTeam", ActionGroup.DANGER,
+                        allowed = canRemove, destructive = true,
+                    ),
+                ),
+                onSelect = { if (it == REMOVE) removing = true else showingAccess = true },
+            )
         }
     }
 
@@ -427,6 +443,7 @@ internal fun InvitesCard(
     members: List<Member>,
     invites: List<Invite>,
     onChanged: () -> Unit,
+    onOpenPlans: () -> Unit,
 ) {
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
@@ -440,9 +457,9 @@ internal fun InvitesCard(
         // #392: the server's number wins. A client copy higher than the API's
         // tells an owner they have room and then the invite is refused.
         servedLimit = company.seat_limit,
-        locale = locale,
     )
     var email by remember { mutableStateOf("") }
+    var isAddingNote by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var role by remember { mutableStateOf(MemberRole.MEMBER) }
     var sending by remember { mutableStateOf(false) }
@@ -450,247 +467,249 @@ internal fun InvitesCard(
 
     val pending = invites.filter { it.accepted_at == null && it.revoked_at == null }
 
-    SettingsCard(title = t("settingsMore.inviteTeammate"), description = seat.line) {
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            enabled = !seat.full && !sending,
-            label = { Text(t("settingsMore.email")) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-        )
-        Spacer(Modifier.height(8.dp))
-        // #521: an owner knows why they are adding THIS person. The joining
-        // orientation a new member already gets can only explain the product;
-        // what their own crew expects of them is the part they would otherwise
-        // have to ask a colleague about on day one.
-        //
-        // Optional in the strict sense: nothing below validates it, nothing
-        // gates the Invite button on it, and an owner who never touches it
-        // sends exactly the invite they sent yesterday.
-        OutlinedTextField(
-            value = note,
-            // The column's CHECK, mirrored, by KEEPING the first 500 characters
-            // rather than refusing the value that carries them. Refusing the
-            // whole value leaves a pasted paragraph as an empty field with
-            // nothing said about why, and makes a held key feel broken.
-            onValueChange = { note = it.take(INVITE_NOTE_MAX) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            enabled = !seat.full && !sending,
-            label = { Text(t("settingsMore.inviteNoteLabel")) },
-            placeholder = { Text(t("settingsMore.inviteNotePlaceholder")) },
-            supportingText = {
-                // When they read it, and that it is one shot. An owner writing
-                // here deserves to know both before they write something they
-                // would not want read aloud: the words are gone the moment the
-                // invite is sent, and no screen in this app can call them back.
-                Text(t("settingsMore.inviteNoteOneShot"))
-            },
-        )
-        Spacer(Modifier.height(8.dp))
-        RoleField(
-            role = role,
-            enabled = !seat.full && !sending,
-            label = t("settingsMore.roleLabel"),
-            onSelect = { role = it },
-        )
-        Text(
-            roleBlurb(role),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        Spacer(Modifier.height(8.dp))
-        Button(
-            modifier = Modifier.align(Alignment.End),
-            onClick = {
-                val trimmed = email.trim()
-                if (!trimmed.contains('@') || trimmed.length < 3) {
-                    formError =
-                        AppStrings.translate(locale, "settingsMore.enterTeammateEmail")
-                    return@Button
-                }
-                sending = true
-                formError = null
-                coroutines.launch {
-                    try {
-                        val invite = scope.repo.createInvite(
-                            scope.companyId, trimmed, role, inviteNoteOrNull(note),
-                        )
-                        email = ""
-                        // Cleared with the email: the next invite is for a
-                        // different person, and re-sending one owner's words
-                        // to a second teammate by accident is worse than
-                        // retyping them.
-                        note = ""
-                        haptics.confirm()
-                        if (invite.email_sent == false) {
-                            scope.showMessage(
-                                AppStrings.translate(
-                                    locale,
-                                    "settingsMore.inviteEmailFailed",
-                                ),
-                            )
-                        } else {
-                            scope.showMessage(
-                                AppStrings.translate(
-                                    locale,
-                                    "settingsMore.inviteSentTo",
-                                    mapOf("email" to trimmed),
-                                ),
-                            )
-                        }
-                        onChanged()
-                    } catch (cause: Exception) {
-                        formError = cause.userMessage(locale)
-                    } finally {
-                        sending = false
+    fun send() {
+        val trimmed = email.trim()
+        if (!trimmed.contains('@') || trimmed.length < 3) {
+            formError = AppStrings.translate(locale, "settingsMore.enterTeammateEmail")
+            return
+        }
+        sending = true
+        formError = null
+        coroutines.launch {
+            try {
+                val invite = scope.repo.createInvite(
+                    scope.companyId, trimmed, role, inviteNoteOrNull(note),
+                )
+                // The note goes with the email: the next invite is for somebody
+                // else, who should not get these words by accident.
+                email = ""
+                note = ""
+                isAddingNote = false
+                haptics.confirm()
+                val notEmailed = invite.email_sent == false
+                if (notEmailed) copyToClipboard(context, inviteClipLabel, inviteLink(invite.id))
+                scope.showMessage(
+                    AppStrings.translate(
+                        locale,
+                        if (notEmailed) "settingsMore.inviteEmailFailed" else "settingsMore.inviteSentTo",
+                        mapOf("email" to trimmed),
+                    ),
+                )
+                onChanged()
+            } catch (cause: Exception) {
+                formError = cause.userMessage(locale)
+            } finally {
+                sending = false
+            }
+        }
+    }
+
+    SettingsCard(title = t("settingsMore.inviteTeammate"), anchor = "team-invites") {
+        if (seat.full) {
+            Text(
+                t(
+                    if (seat.canUpgrade) "settingsMore.seatsFull" else "settingsMore.seatsFullTopPlan",
+                    "limit" to seat.limit.toString(),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (seat.canUpgrade) {
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton(onClick = onOpenPlans) { Text(t("settingsMore.seePlans")) }
+            }
+        } else {
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                enabled = !sending,
+                label = { Text(t("settingsMore.email")) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(t("settingsMore.roleLabel"), style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(4.dp))
+            RoleField(
+                role = role,
+                enabled = !sending,
+                label = t("settingsMore.roleLabel"),
+                fillWidth = true,
+                onSelect = { role = it },
+            )
+            if (isAddingNote) {
+                val noteFocus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { noteFocus.requestFocus() }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = note,
+                    // Keeps the first 500 characters of a long paste rather than
+                    // refusing all of it with nothing said.
+                    onValueChange = { note = it.take(INVITE_NOTE_MAX) },
+                    modifier = Modifier.fillMaxWidth().focusRequester(noteFocus),
+                    minLines = 2,
+                    enabled = !sending,
+                    label = { Text(t("settingsMore.inviteNoteLabel")) },
+                    placeholder = { Text(t("settingsMore.inviteNotePlaceholder")) },
+                    supportingText = { Text(t("settingsMore.inviteNoteOneShot")) },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                if (!isAddingNote) {
+                    SecondaryButton(onClick = { isAddingNote = true }, enabled = !sending) {
+                        Text(t("settingsMore.inviteAddNote"))
                     }
                 }
-            },
-            enabled = !seat.full && !sending && email.isNotBlank(),
-        ) {
-            Text(
-                if (sending) t("settingsMore.inviting") else t("settingsMore.invite"),
-            )
-        }
-        InlineError(formError)
-        if (seat.full) {
-            Spacer(Modifier.height(6.dp))
-            ReadOnlyLine(t("settingsMore.seatsFull"))
+                Button(onClick = ::send, enabled = !sending && email.isNotBlank()) {
+                    Text(t(if (sending) "settingsMore.inviting" else "settingsMore.invite"))
+                }
+            }
+            InlineError(formError)
         }
 
         if (pending.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 t("settingsMore.pendingInvites"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            pending.forEach { invite ->
-                val expired = isExpired(invite)
-                var revoking by remember(invite.id) { mutableStateOf(false) }
-                var resending by remember(invite.id) { mutableStateOf(false) }
-                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Text(invite.email, style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        t(
-                            "settingsMore.invitePending",
-                            "role" to roleLabel(invite.role),
-                            "when" to if (expired) {
-                                t("settingsMore.inviteExpired")
-                            } else {
-                                t(
-                                    "settingsMore.inviteExpires",
-                                    "date" to expiryDate(invite.expires_at),
-                                )
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    // #521: what was said when this went out. Shown, never
-                    // editable: the words are already in somebody's inbox,
-                    // and a row that let an owner rewrite them would be
-                    // rewriting a letter that has been read.
-                    //
-                    // Routed through the same emptiness rule the field
-                    // writes with, so a row cannot draw a pair of quotation
-                    // marks around nothing if a blank one ever reaches it.
-                    val said = inviteNoteOrNull(invite.note)
-                    if (said != null) {
-                        Text(
-                            "“$said”",
-                            style = MaterialTheme.typography.bodySmall,
-                            // `outline` is for hairlines and control edges.
-                            // Against these two canvases it measures about
-                            // 2:1, under the 4.5:1 that 12sp text has to
-                            // clear. This is somebody's sentence, so it
-                            // gets the secondary TEXT role instead.
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
+            pending.forEachIndexed { index, invite ->
+                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                key(invite.id) { InviteRow(scope, invite, onChanged) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InviteRow(scope: SettingsScope, invite: Invite, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val coroutines = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val locale = LocalAppLocale.current
+    val clipLabel = t("settingsMore.inviteLinkClipLabel")
+    val expired = isExpired(invite)
+    val canResend = invite.allowed_actions?.contains("resend") == true
+    var busy by remember { mutableStateOf(false) }
+
+    fun change(doneKey: String, save: suspend () -> Unit) {
+        busy = true
+        coroutines.launch {
+            try {
+                save()
+                scope.showMessage(AppStrings.translate(locale, doneKey))
+                onChanged()
+            } catch (cause: Exception) {
+                scope.showMessage(cause.userMessage(locale))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun resend() {
+        haptics.tap()
+        change("settingsMore.inviteResent") { scope.repo.resendInvite(scope.companyId, invite.id) }
+    }
+
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(invite.email, style = MaterialTheme.typography.bodyMedium)
+                if (expired) StatusPill(t("settingsMore.inviteExpired"), PillTone.Neutral)
+            }
+            Text(
+                roleLabel(invite.role),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // #521: a note cannot be changed once it is sent, so this is the only
+            // place the person who wrote it can read it again.
+            inviteNoteOrNull(invite.note)?.let { note ->
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        if (expired && canResend) {
+            Spacer(Modifier.width(8.dp))
+            SecondaryButton(onClick = ::resend, enabled = !busy, compact = true) {
+                Text(t("settingsMore.resendInvite"))
+            }
+        }
+        RowMenu(
+            name = invite.email,
+            enabled = !busy,
+            actions = listOf(
+                RecordAction(COPY_LINK, "settingsMore.copyLink", ActionGroup.PRIMARY, allowed = !expired),
+                RecordAction(
+                    RESEND, "settingsMore.resendInvite", ActionGroup.PRIMARY,
+                    allowed = canResend && !expired,
+                ),
+                // #722: no cancelling where the server will not take it.
+                RecordAction(
+                    CANCEL_INVITE, "settingsMore.revoke", ActionGroup.DANGER,
+                    allowed = invite.allowed_actions.allows("revoke"), destructive = true,
+                ),
+            ),
+            onSelect = { action ->
+                when (action) {
+                    COPY_LINK -> {
+                        haptics.tap()
+                        copyToClipboard(context, clipLabel, inviteLink(invite.id))
+                        scope.showMessage(AppStrings.translate(locale, "settingsMore.inviteLinkCopied"))
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (invite.allowed_actions?.contains("resend") == true) {
-                            SecondaryButton(
-                                onClick = {
-                                    haptics.tap()
-                                    resending = true
-                                    coroutines.launch {
-                                        try {
-                                            scope.repo.resendInvite(scope.companyId, invite.id)
-                                            scope.showMessage(AppStrings.translate(locale, "settingsMore.inviteResent"))
-                                            onChanged()
-                                        } catch (cause: Exception) {
-                                            scope.showMessage(cause.userMessage(locale))
-                                        } finally {
-                                            resending = false
-                                        }
-                                    }
-                                },
-                                enabled = !resending && !revoking,
-                                compact = true,
-                            ) { Text(t("settingsMore.resendInvite")) }
-                        }
-                        if (!expired) {
-                            SecondaryButton(compact = true, onClick = {
-                                haptics.tap()
-                                copyToClipboard(
-                                    context,
-                                    inviteClipLabel,
-                                    inviteLink(invite.id),
-                                )
-                                scope.showMessage(
-                                    AppStrings.translate(
-                                        locale,
-                                        "settingsMore.inviteLinkCopied",
-                                    ),
-                                )
-                            }) { Text(t("settingsMore.copyLink")) }
-                        }
-                        // #722: no revoke where the server will not take it.
-                        if (invite.allowed_actions.allows("revoke")) SecondaryButton(
-                            compact = true,
-                            onClick = {
-                                haptics.reject()
-                                revoking = true
-                                coroutines.launch {
-                                    try {
-                                        scope.repo.revokeInvite(scope.companyId, invite.id)
-                                        scope.showMessage(
-                                            AppStrings.translate(
-                                                locale,
-                                                "settingsMore.inviteRevoked",
-                                            ),
-                                        )
-                                        onChanged()
-                                    } catch (cause: Exception) {
-                                        scope.showMessage(cause.userMessage(locale))
-                                    } finally {
-                                        revoking = false
-                                    }
-                                }
-                            },
-                            enabled = !revoking && !resending,
-                        ) {
-                            Text(
-                                if (revoking) {
-                                    t("settingsMore.revoking")
-                                } else {
-                                    t("settingsMore.revoke")
-                                },
-                            )
+
+                    RESEND -> resend()
+                    CANCEL_INVITE -> {
+                        haptics.reject()
+                        change("settingsMore.inviteRevoked") {
+                            scope.repo.revokeInvite(scope.companyId, invite.id)
                         }
                     }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
+            },
+        )
+    }
+}
+
+/** The "⋯" at the end of a person's or an invite's row. */
+@Composable
+private fun RowMenu(
+    name: String,
+    enabled: Boolean,
+    actions: List<RecordAction>,
+    onSelect: (String) -> Unit,
+) {
+    var isOpen by remember { mutableStateOf(false) }
+    if (actions.visible().isEmpty()) return
+    Box {
+        IconButton(onClick = { isOpen = true }, enabled = enabled) {
+            Icon(
+                Icons.Outlined.MoreHoriz,
+                contentDescription = t("recordMenu.moreActionsFor", "name" to name),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(IconSize.Default),
+            )
         }
+        RecordMenu(
+            expanded = isOpen,
+            onDismiss = { isOpen = false },
+            actions = actions,
+            onSelect = { action, _ -> onSelect(action) },
+        )
     }
 }
 

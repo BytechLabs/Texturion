@@ -39,7 +39,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -217,6 +216,7 @@ import com.loonext.android.ui.common.Haptics
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -1975,7 +1975,7 @@ private fun ThreadHeader(
                                 Modifier
                                     .size(6.dp)
                                     .background(
-                                        if (isSystemInDarkTheme()) BrandColor.Lime
+                                        if (isDarkTheme()) BrandColor.Lime
                                         else BrandColor.LimeBright,
                                         CircleShape,
                                     ),

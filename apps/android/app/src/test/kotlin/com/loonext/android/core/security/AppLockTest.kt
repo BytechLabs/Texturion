@@ -96,7 +96,7 @@ class AppLockTest {
         assertFalse(AppLock.canEnable(hasBiometric = false, hasDeviceCredential = false))
         assertTrue(AppLock.canEnable(hasBiometric = true, hasDeviceCredential = false))
         assertTrue(AppLock.canEnable(hasBiometric = false, hasDeviceCredential = true))
-        assertTrue(AppLock.CANNOT_ENABLE_NOTE.contains("screen lock"))
+        assertTrue(AppLock.cannotEnableNote("en").contains("screen lock"))
     }
 
     @Test

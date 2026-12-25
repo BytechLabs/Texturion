@@ -1,16 +1,9 @@
 package com.loonext.android.features.settings
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,10 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.semantics.collapse
-import androidx.compose.ui.semantics.expand
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -30,9 +19,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.features.compose.usSendApproved
 import com.loonext.android.features.compose.usTextingOff
-import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.userMessage
@@ -143,24 +130,13 @@ private fun MoreOptions(
     var open by remember(anchor) {
         mutableStateOf(anchor in MORE_ANCHORS || AutoTexts.isAnyHoldingSettingChanged(company))
     }
-    val turn by animateFloatAsState(if (open) 180f else 0f, label = "more-options")
 
-    SecondaryButton(
-        onClick = { open = !open },
-        modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .semantics {
-                if (open) collapse { open = false; true } else expand { open = true; true }
-            },
-    ) {
-        Text(t("domain.autoTextsMore"))
-        Spacer(Modifier.width(6.dp))
-        Icon(
-            Icons.Outlined.ExpandMore,
-            contentDescription = null,
-            modifier = Modifier.size(IconSize.Default).rotate(turn),
-        )
-    }
+    FoldButton(
+        label = t("domain.autoTextsMore"),
+        isOpen = open,
+        onToggle = { open = !open },
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+    )
     if (!open) return
 
     SettingsCard(

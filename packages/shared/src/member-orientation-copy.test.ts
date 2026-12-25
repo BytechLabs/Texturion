@@ -116,12 +116,12 @@ const JOINING_NOTE_COPY = [
  * orientation, so it is checked against those three sources instead.
  */
 const INVITE_NOTE_COPY = [
-  "What to tell them (optional)",
   // NOT "goes in their invite email". For an address with no Loonext account
   // the invite is sent by Supabase Auth from a template this repo does not
   // control and which carries no note, so promising the email is false for the
   // ordinary case. What is always true is that they read it when they join.
-  "They see this once, when they join. You cannot change it after the invite goes out.",
+  "They see it once, when they join.",
+  "Add a note",
 ];
 
 /**

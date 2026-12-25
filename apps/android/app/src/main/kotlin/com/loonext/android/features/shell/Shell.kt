@@ -8,7 +8,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -86,6 +85,7 @@ import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
 
 /**
  * #228: each tab carries the KEY of its name rather than the name.
@@ -308,11 +308,11 @@ fun MainShell(
                     // Both are existing tokens; no new colour was invented for
                     // this.
                     .background(
-                        if (isSystemInDarkTheme()) BrandColor.DarkRaised else BrandColor.Ink,
+                        if (isDarkTheme()) BrandColor.DarkRaised else BrandColor.Ink,
                         CircleShape,
                     )
                     .then(
-                        if (isSystemInDarkTheme()) {
+                        if (isDarkTheme()) {
                             Modifier.border(1.dp, BrandColor.DarkOutline, CircleShape)
                         } else {
                             Modifier
