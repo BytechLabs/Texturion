@@ -85,7 +85,7 @@ export const settingsMoreEn = {
   numberAccessUsers: "Specific people",
   numberAccessUsersHint:
     "Only the people you pick. Admins still text.",
-  numberAccessNoTeammates: "No teammates yet — invite them from Settings › Team.",
+  numberAccessNoTeammates: "No teammates yet. Invite them from Settings › Team.",
   numberAccessLevelAria: "What the picked people can do",
   numberAccessCanText: "Can text",
   numberAccessNoteOnly: "View & notes only",
@@ -105,7 +105,7 @@ export const settingsMoreEn = {
     "We're still setting up your number. This is taking a little longer " +
     "than usual.",
   numberSetupStalled:
-    "Setup is taking longer than expected. Choose a number to finish — you " +
+    "Setup is taking longer than expected. Choose a number to finish. You " +
     "won't be charged again.",
   numberAreaCodeEmpty:
     "Area code {code} is out of new numbers right now. Choose another number " +
@@ -121,7 +121,7 @@ export const settingsMoreEn = {
   /* A carrier is filtering this number (#235) */
   numberHealthTitle: "Messages from this number aren't arriving reliably",
   numberHealthBody:
-    "Carriers sometimes start filtering a number — often one that was reused " +
+    "Carriers sometimes start filtering a number, often one that was reused " +
     "from a previous business. We've been alerted and we're on it; you don't " +
     "need to do anything yet.",
   numberHealthRateUnknown: "Fewer of your texts are getting through than usual.",
@@ -132,15 +132,15 @@ export const settingsMoreEn = {
 
   /* Why a suspended number is suspended (#523) */
   numberHoldOverAllowanceUnknown:
-    "On hold — your plan covers fewer numbers than you have. Texts and calls " +
+    "On hold. Your plan covers fewer numbers than you have. Texts and calls " +
     "still come through and nothing has been given up; you just can't send or " +
     "answer from it.",
   numberHoldOverAllowanceOne:
-    "On hold — your plan covers {count} number and you have more. Texts and " +
+    "On hold. Your plan covers {count} number and you have more. Texts and " +
     "calls still come through and nothing has been given up; you just can't " +
     "send or answer from it.",
   numberHoldOverAllowanceMany:
-    "On hold — your plan covers {count} numbers and you have more. Texts and " +
+    "On hold. Your plan covers {count} numbers and you have more. Texts and " +
     "calls still come through and nothing has been given up; you just can't " +
     "send or answer from it.",
   numberHoldBringBackLink: "See how to bring it back",
@@ -226,7 +226,7 @@ export const settingsMoreEn = {
     "It stops when the number goes back to the phone company. After that we " +
     "can't answer it, and texts to it reach whoever gets it next.",
   offRampPlaceholder:
-    "We've moved to (416) 555-0123 — call or text us there and we'll pick " +
+    "We've moved to (416) 555-0123. Call or text us there and we'll pick " +
     "right up.",
   offRampAria: "Message sent to customers who text your old number",
   offRampNothingSent: "Nothing is sent until you write something here.",
@@ -246,11 +246,11 @@ export const settingsMoreEn = {
   onCallUpcoming: "{name}, {start} to {end}",
 
   /* The paid pause (#277) */
-  pauseOfferHeading: "Pause instead — keep the number for {amount} a month",
+  pauseOfferHeading: "Pause instead. Keep the number for {amount} a month",
   pauseOfferBody:
     "{amount} a month instead of your plan fee. Your number and your whole " +
     "message history stay exactly where they are, and texts your customers " +
-    "send still arrive — you cannot send or take calls until you are back, " +
+    "send still arrive. You cannot send or take calls until you are back, " +
     "and anything you had scheduled waits rather than fails. Nothing expires " +
     "while you are paused, so there is no deadline on the number and nothing " +
     "to set up again. Come back to the same plan whenever the work does.",
@@ -265,7 +265,7 @@ export const settingsMoreEn = {
     "Texting is off. You can't send messages or take calls while your plan is " +
     "paused.",
   pausedNothingLost:
-    "Texts your customers send still arrive, so nothing is lost — and " +
+    "Texts your customers send still arrive, so nothing is lost, and " +
     "anything you had scheduled is waiting rather than failed. Your number " +
     "and your whole message history are exactly where you left them.",
   pausedPayingLead: "You're paying",
@@ -535,11 +535,11 @@ export const settingsMoreEn = {
   releaseBodyPlain:
     "This gives the number up for good. Customers who text it won't reach " +
     "you, and you can't get the same number back. It doesn't change your " +
-    "plan or what you pay — a number is included, so you can set up a new " +
+    "plan or what you pay. A number is included, so you can set up a new " +
     "one here afterward. Type the number to confirm.",
   releaseBodyOverAllowance:
     "This is a number your plan doesn't cover, and releasing it is the other " +
-    "way out of that hold — it ends the hold by giving the number up rather " +
+    "way out of that hold. It ends the hold by giving the number up rather " +
     "than by bringing it back. Customers who text it won't reach you " +
     "afterward, and you can't get the same number back. Your plan stops " +
     "being over its allowance, and what you pay doesn't change. Type the " +
@@ -549,7 +549,7 @@ export const settingsMoreEn = {
     "the number up rather than by bringing it back. Customers who text it " +
     "won't reach you afterward, and you can't get the same number back. What " +
     "you pay doesn't change. We can't tell from here whether your plan has " +
-    "room for a replacement — check Billing before you give this one up. Type " +
+    "room for a replacement. Check Billing before you give this one up. Type " +
     "the number to confirm.",
 
   /* Appointment reminders (#237) */
@@ -690,10 +690,6 @@ export const settingsMoreEn = {
   navPaymentsDesc: "Take a deposit or a final payment over the conversation",
   navNotifications: "Notifications",
   navNotificationsDesc: "Email and push, per person",
-  navProfile: "Profile",
-  navProfileDesc: "Your name, theme, and sign out",
-  navAccount: "Account",
-  navAccountDesc: "Email, password, and sign-in methods",
   navDevices: "Devices",
   navDevicesDesc: "What's signed in, and signing it out",
   navHistory: "Audit log",
@@ -850,7 +846,7 @@ export const settingsMoreEn = {
     "7 business days.",
   usRegRunningTail: "We handle it and email you when it's live.",
   usRegPausedTermMoney:
-    "The {fee} is charged today, and it is charged once ever — not again when " +
+    "The {fee} is charged today, and it is charged once ever, not again when " +
     "you come back.",
   usRegPausedTermWait:
     "Carriers review you while your plan is paused. The pause does not hold " +
@@ -936,7 +932,7 @@ export const settingsMoreEn = {
   tagNeverUsed: "never used",
   tagUsesOne: "{count} conversation",
   tagUsesMany: "{count} conversations",
-  tagLastUsed: " · last {when}",
+  tagLastUsed: ", last {when}",
   tagDescribeAria: "Describe {name}",
   tagEditDescriptionAria: "Edit the description for {name}",
   tagMerge: "Merge",
@@ -1028,11 +1024,8 @@ export const settingsMoreEn = {
 
   /* Two-factor authentication (#314, #473) */
   tfaTitle: "Two-factor authentication",
-  tfaDescription:
-    "A code from your phone, on top of your password. It is what stops a " +
-    "stolen password becoming somebody texting your customers as you.",
-  tfaAuthenticatorFactorName: "Authenticator app · {date}",
-  tfaPasskeyFactorName: "Passkey · {date}",
+  tfaAuthenticatorFactorName: "Authenticator app, {date}",
+  tfaPasskeyFactorName: "Passkey, {date}",
   tfaStartFailed: "Couldn't start setup. Try again.",
   tfaUnexpectedStep: "Unexpected passkey step. Start again.",
   tfaPasskeyFailed:
@@ -1047,25 +1040,15 @@ export const settingsMoreEn = {
   tfaOn: "Two-factor authentication is on.",
   tfaCodesLeftOne: "{count} recovery code left.",
   tfaCodesLeftMany: "{count} recovery codes left.",
-  tfaNoCodesLeft: "No recovery codes left — issue a new set now.",
+  tfaNoCodesLeft: "No recovery codes left. Get a new set now.",
   /* #473 — offered only when the OTHER kind is missing, from inside the
      already-on branch. Both were unreachable before: enrolling one factor
      hid the enrolment block entirely. */
   tfaAddPasskey: "Add a passkey",
   tfaAddAuthenticator: "Add an authenticator app",
   tfaNewCodes: "New recovery codes",
-  tfaPasskeyPitch:
-    "Use your face, fingerprint or screen lock as the second step. Nothing to " +
-    "type and nothing to lose — it stays on this device. We'll give you " +
-    "backup codes for the day the device doesn't.",
   tfaUsePasskey: "Use a passkey",
   tfaUseAuthenticator: "Use an authenticator app",
-  tfaAuthenticatorPitch:
-    "You'll scan a QR code with an authenticator app — Google Authenticator, " +
-    "1Password, whatever you already use — and enter a six-digit code to " +
-    "prove it worked. We'll give you backup codes for the day you lose the " +
-    "phone.",
-  tfaSetUp: "Set up two-factor",
   tfaScanTitle: "Scan this with your authenticator app",
   tfaScanBody: "Then type the six-digit code it shows.",
   tfaQrAlt: "QR code for your authenticator app",
@@ -1074,9 +1057,7 @@ export const settingsMoreEn = {
   tfaTurnItOn: "Turn it on",
   tfaCodesTitle: "Save your recovery codes",
   tfaCodesBody:
-    "This is the only time you will see these. If you lose your phone, one of " +
-    "these codes is how you get back in — without them, getting back into " +
-    "your business number takes us weeks.",
+    "This is the only time you will see these. If you lose your phone, one of these codes gets you back in. Without them, getting back into your business number takes us weeks.",
   tfaCopy: "Copy",
   tfaCopied: "Copied.",
   tfaDownload: "Download",
@@ -1190,7 +1171,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Seulement les personnes que vous choisissez. Les administrateurs peuvent " +
     "toujours texter.",
   numberAccessNoTeammates:
-    "Aucun coéquipier pour l'instant — invitez-les depuis Paramètres › Équipe.",
+    "Aucun coéquipier pour l'instant. Invitez-les depuis Paramètres › Équipe.",
   numberAccessLevelAria: "Ce que les personnes choisies peuvent faire",
   numberAccessCanText: "Peut texter",
   numberAccessNoteOnly: "Consultation et notes seulement",
@@ -1211,7 +1192,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "que d'habitude.",
   numberSetupStalled:
     "La configuration prend plus de temps que prévu. Choisissez un numéro " +
-    "pour terminer — vous ne serez pas facturé de nouveau.",
+    "pour terminer. Vous ne serez pas facturé de nouveau.",
   numberAreaCodeEmpty:
     "L'indicatif régional {code} n'a plus de nouveaux numéros pour l'instant. " +
     "Choisissez un autre numéro pour terminer la configuration.",
@@ -1227,7 +1208,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   numberHealthTitle:
     "Les messages envoyés de ce numéro n'arrivent pas de façon fiable",
   numberHealthBody:
-    "Les fournisseurs se mettent parfois à filtrer un numéro — souvent un " +
+    "Les fournisseurs se mettent parfois à filtrer un numéro, souvent un " +
     "numéro réutilisé d'une entreprise précédente. Nous avons été avertis et " +
     "nous nous en occupons ; vous n'avez rien à faire pour le moment.",
   numberHealthRateUnknown:
@@ -1238,16 +1219,16 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   numberHealthSince: "Depuis le {date}",
 
   numberHoldOverAllowanceUnknown:
-    "En attente — votre forfait couvre moins de numéros que vous en avez. Les " +
+    "En attente. Votre forfait couvre moins de numéros que vous en avez. Les " +
     "textos et les appels entrent toujours et rien n'a été perdu ; vous ne " +
     "pouvez simplement pas envoyer ni répondre à partir de ce numéro.",
   numberHoldOverAllowanceOne:
-    "En attente — votre forfait couvre {count} numéro et vous en avez " +
+    "En attente. Votre forfait couvre {count} numéro et vous en avez " +
     "davantage. Les textos et les appels entrent toujours et rien n'a été " +
     "perdu ; vous ne pouvez simplement pas envoyer ni répondre à partir de ce " +
     "numéro.",
   numberHoldOverAllowanceMany:
-    "En attente — votre forfait couvre {count} numéros et vous en avez " +
+    "En attente. Votre forfait couvre {count} numéros et vous en avez " +
     "davantage. Les textos et les appels entrent toujours et rien n'a été " +
     "perdu ; vous ne pouvez simplement pas envoyer ni répondre à partir de ce " +
     "numéro.",
@@ -1339,7 +1320,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Après cela, nous ne pouvons plus y répondre, et les textos qui y sont " +
     "envoyés se rendent à la personne qui l'obtient ensuite.",
   offRampPlaceholder:
-    "Nous avons déménagé au (416) 555-0123 — appelez-nous ou textez-nous là " +
+    "Nous avons déménagé au (416) 555-0123. Appelez-nous ou textez-nous là " +
     "et nous répondrons tout de suite.",
   offRampAria: "Message envoyé aux clients qui textent votre ancien numéro",
   offRampNothingSent: "Rien n'est envoyé tant que vous n'écrivez rien ici.",
@@ -1358,11 +1339,11 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   onCallUpcoming: "{name}, de {start} à {end}",
 
   pauseOfferHeading:
-    "Faites plutôt une pause — gardez le numéro pour {amount} par mois",
+    "Faites plutôt une pause. Gardez le numéro pour {amount} par mois",
   pauseOfferBody:
     "{amount} par mois au lieu des frais de votre forfait. Votre numéro et " +
     "tout votre historique de messages restent exactement où ils sont, et les " +
-    "textos que vos clients envoient arrivent toujours — vous ne pouvez pas " +
+    "textos que vos clients envoient arrivent toujours. Vous ne pouvez pas " +
     "envoyer ni prendre d'appels avant votre retour, et tout ce que vous aviez " +
     "planifié attend plutôt que d'échouer. Rien n'expire pendant la pause, " +
     "alors il n'y a aucune échéance sur le numéro et rien à reconfigurer. " +
@@ -1380,7 +1361,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "ni prendre d'appels pendant que votre forfait est en pause.",
   pausedNothingLost:
     "Les textos que vos clients envoient arrivent toujours, alors rien n'est " +
-    "perdu — et tout ce que vous aviez planifié attend plutôt que d'échouer. " +
+    "perdu, et tout ce que vous aviez planifié attend plutôt que d'échouer. " +
     "Votre numéro et tout votre historique de messages sont exactement où " +
     "vous les avez laissés.",
   pausedPayingLead: "Vous payez",
@@ -1642,12 +1623,12 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   releaseBodyPlain:
     "Cela abandonne le numéro pour de bon. Les clients qui le textent ne vous " +
     "joindront plus, et vous ne pouvez pas récupérer le même numéro. Cela ne " +
-    "change ni votre forfait ni ce que vous payez — un numéro est inclus, " +
+    "change ni votre forfait ni ce que vous payez. Un numéro est inclus, " +
     "alors vous pouvez en configurer un nouveau ici par la suite. Tapez le " +
     "numéro pour confirmer.",
   releaseBodyOverAllowance:
     "Ce numéro n'est pas couvert par votre forfait, et le libérer est l'autre " +
-    "façon de sortir de cette attente — cela met fin à l'attente en " +
+    "façon de sortir de cette attente. Cela met fin à l'attente en " +
     "abandonnant le numéro plutôt qu'en le rétablissant. Les clients qui le " +
     "textent ne vous joindront plus par la suite, et vous ne pouvez pas " +
     "récupérer le même numéro. Votre forfait cesse de dépasser son allocation, " +
@@ -1658,7 +1639,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "textent ne vous joindront plus par la suite, et vous ne pouvez pas " +
     "récupérer le même numéro. Ce que vous payez ne change pas. Nous ne " +
     "pouvons pas savoir d'ici si votre forfait a de la place pour un " +
-    "remplacement — consultez la facturation avant d'abandonner celui-ci. " +
+    "remplacement. Consultez la facturation avant d'abandonner celui-ci. " +
     "Tapez le numéro pour confirmer.",
 
   discard: "Abandonner",
@@ -1800,10 +1781,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Prenez un acompte ou le paiement final directement dans la conversation",
   navNotifications: "Notifications",
   navNotificationsDesc: "Courriel et notifications poussées, par personne",
-  navProfile: "Profil",
-  navProfileDesc: "Votre nom, votre thème et la déconnexion",
-  navAccount: "Compte",
-  navAccountDesc: "Courriel, mot de passe et méthodes de connexion",
   navDevices: "Appareils",
   navDevicesDesc: "Ce qui est connecté, et comment le déconnecter",
   navHistory: "Journal d'audit",
@@ -1976,7 +1953,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   usRegRunningTail:
     "Nous nous en occupons et vous écrivons quand c'est en service.",
   usRegPausedTermMoney:
-    "Les {fee} sont facturés aujourd'hui, et une seule fois — pas de nouveau " +
+    "Les {fee} sont facturés aujourd'hui, et une seule fois, pas de nouveau " +
     "à votre retour.",
   usRegPausedTermWait:
     "Les fournisseurs vous examinent pendant que votre forfait est en pause. " +
@@ -2067,7 +2044,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tagNeverUsed: "jamais utilisée",
   tagUsesOne: "{count} conversation",
   tagUsesMany: "{count} conversations",
-  tagLastUsed: " · dernière fois {when}",
+  tagLastUsed: ", dernière fois {when}",
   tagDescribeAria: "Décrire {name}",
   tagEditDescriptionAria: "Modifier la description de {name}",
   tagMerge: "Fusionner",
@@ -2171,12 +2148,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "documents et de renvoyer la demande.",
 
   tfaTitle: "Double authentification",
-  tfaDescription:
-    "Un code venant de votre téléphone, en plus de votre mot de passe. C'est " +
-    "ce qui empêche un mot de passe volé de devenir quelqu'un qui texte vos " +
-    "clients en votre nom.",
-  tfaAuthenticatorFactorName: "Application d'authentification · {date}",
-  tfaPasskeyFactorName: "Clé d'accès · {date}",
+  tfaAuthenticatorFactorName: "Application d'authentification, {date}",
+  tfaPasskeyFactorName: "Clé d'accès, {date}",
   tfaStartFailed: "Impossible de lancer la configuration. Réessayez.",
   tfaUnexpectedStep: "Étape de clé d'accès inattendue. Recommencez.",
   tfaPasskeyFailed:
@@ -2195,26 +2168,12 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tfaOn: "La double authentification est activée.",
   tfaCodesLeftOne: "{count} code de récupération restant.",
   tfaCodesLeftMany: "{count} codes de récupération restants.",
-  tfaNoCodesLeft:
-    "Aucun code de récupération restant — émettez-en un nouveau lot " +
-    "maintenant.",
+  tfaNoCodesLeft: "Il ne reste aucun code de récupération. Obtenez-en de nouveaux maintenant.",
   tfaAddPasskey: "Ajouter une clé d'accès",
   tfaAddAuthenticator: "Ajouter une application d'authentification",
   tfaNewCodes: "Nouveaux codes de récupération",
-  tfaPasskeyPitch:
-    "Utilisez votre visage, votre empreinte ou le verrouillage de votre écran " +
-    "comme deuxième étape. Rien à taper et rien à perdre — cela reste sur cet " +
-    "appareil. Nous vous donnerons des codes de secours pour le jour où " +
-    "l'appareil vous fera défaut.",
   tfaUsePasskey: "Utiliser une clé d'accès",
   tfaUseAuthenticator: "Utiliser une application d'authentification",
-  tfaAuthenticatorPitch:
-    "Vous scannerez un code QR avec une application d'authentification — " +
-    "Google Authenticator, 1Password, celle que vous utilisez déjà — et vous " +
-    "entrerez un code à six chiffres pour prouver que ça fonctionne. Nous " +
-    "vous donnerons des codes de secours pour le jour où vous perdrez le " +
-    "téléphone.",
-  tfaSetUp: "Configurer la double authentification",
   tfaScanTitle: "Scannez ceci avec votre application d'authentification",
   tfaScanBody: "Tapez ensuite le code à six chiffres qu'elle affiche.",
   tfaQrAlt: "Code QR pour votre application d'authentification",
@@ -2224,9 +2183,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tfaTurnItOn: "L'activer",
   tfaCodesTitle: "Enregistrez vos codes de récupération",
   tfaCodesBody:
-    "C'est la seule fois où vous les verrez. Si vous perdez votre téléphone, " +
-    "un de ces codes est votre façon de revenir — sans eux, revenir à votre " +
-    "ligne d'entreprise nous prend des semaines.",
+    "C'est la seule fois où vous les verrez. Si vous perdez votre téléphone, un de ces codes vous permet de revenir. Sans eux, il nous faut des semaines pour vous redonner accès à votre numéro d'entreprise.",
   tfaCopy: "Copier",
   tfaCopied: "Copié.",
   tfaDownload: "Télécharger",

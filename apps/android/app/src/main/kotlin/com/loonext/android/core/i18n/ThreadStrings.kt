@@ -54,7 +54,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.chasing" to
             "Chasing",
         "quotes.chaseNote" to
-            "Chase the {amount} quote — {description}",
+            "Chase the {amount} quote: {description}",
         "quotes.newQuote" to
             "New quote",
         "quotes.sendFor" to
@@ -123,7 +123,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.deleteQueuedBody" to
             "It hasn't been sent, and deleting it here is the only copy gone.",
         "thread.keepIt" to "Keep it",
-        "thread.queuedOffline" to "Queued — will send when you're back online",
+        "thread.queuedOffline" to "Queued. Will send when you're back online",
         "thread.outboxQueued" to "Queued",
         "thread.outboxNotSent" to "Not sent",
         "thread.outboxNoticeBody" to "Open the conversation to review your message.",
@@ -155,7 +155,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.add" to "Add",
         "thread.didYouMean" to "Did you mean \"{name}\"?",
         "thread.tagsLocked" to
-            "No tag by that name. Ask an admin to add it — this workspace keeps " +
+            "No tag by that name. Ask an admin to add it. This workspace keeps " +
             "a set list.",
         "thread.noTagsCreate" to "No tags yet. Create the first one above.",
         "thread.noTagsAdmin" to "No tags yet. An admin adds the first one.",
@@ -248,7 +248,7 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Pinned ------------------------------------------------------------
         "thread.pinned" to "Pinned",
-        "thread.pinnedCount" to "Pinned · {count}",
+        "thread.pinnedCount" to "Pinned ({count})",
         "thread.pinnedJump" to "Jump to pinned message",
         "thread.collapse" to "Collapse",
         "thread.expand" to "Expand",
@@ -263,7 +263,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.messageAuthorPrefix" to "{name}:",
         // #725: what stands where a teammate's name would on an automated text.
         "thread.sentAutomatically" to "Sent automatically",
-        "thread.sentAutomaticallyBy" to "Sent automatically · {automation}",
+        "thread.sentAutomaticallyBy" to "Sent automatically: {automation}",
         "thread.automationAwayReply" to "Away reply",
         "thread.automationHelpReply" to "Help reply",
         "thread.automationOffRamp" to "Moved-number reply",
@@ -279,9 +279,10 @@ object ThreadStrings : AppStrings.Section {
         // Spoken, never drawn: a screen reader hears a customer's text arrive and a send fail.
         "thread.announceIncoming" to "New message: {body}",
         "thread.announceFailed" to "Message not delivered. Retry is on the message.",
-        "thread.photoUnavailable" to "Photo unavailable · tap to retry",
+        "thread.photoUnavailable" to "Photo unavailable. Tap to retry.",
         "thread.copyText" to "Copy text",
         "thread.done" to "Done",
+        "thread.doneBy" to "Done by {name}",
         "thread.retrySend" to "Retry send",
 
         // --- Make a task (#214) ------------------------------------------------
@@ -305,8 +306,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.fieldNotes" to "Notes",
         "thread.notesPlaceholder" to
             "Gate code, dog's name, preferred arrival window…",
-        "thread.leadFromLine" to "{name} · the number they called",
-        "thread.leadSaidSo" to "{name} · somebody said so",
+        "thread.leadFromLine" to "{name}, the number they called",
+        "thread.leadSaidSo" to "{name}, somebody said so",
         "thread.leadAsk" to "Not asked yet. Ask them how they heard about you.",
         "thread.addLeadSource" to "Add a source",
         "thread.dontKnow" to "Don't know",
@@ -326,7 +327,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.catchUpRecap" to "Recap",
         "thread.notNow" to "Not now",
         "thread.summaryTruncated" to
-            "The conversation is longer than this — Lou read the most recent part.",
+            "The conversation is longer than this. Lou read the most recent part.",
         "thread.summaryLineAria" to "{text}. Open the message this came from.",
 
         // --- Scheduled strip (#233) ---------------------------------------------
@@ -339,7 +340,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.yourBusiness" to "Your business",
         "thread.askFootnote" to
             "Goes out as a text with a secure payment link. The money lands in " +
-            "your bank account — we take nothing on top.",
+            "your bank account. We take nothing on top.",
 
         // --- Photos & files (#165 / #317) ------------------------------------------
         "thread.photosAndFiles" to "Photos & files",
@@ -392,7 +393,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.attachLimitText" to "You can attach up to {max} files per text.",
         "thread.attachLimitNote" to "Notes can carry up to 10 files.",
         "thread.sendsAs" to "Sends as: ",
-        "thread.mmsSegments" to "MMS · sent in {count} parts",
+        "thread.mmsSegments" to "MMS, sent in {count} parts",
         "thread.sentInOnePart" to "Sent in 1 part",
         "thread.sentInParts" to "Sent in {count} parts",
         "thread.callThemInstead" to "Call them instead",
@@ -420,10 +421,10 @@ object ThreadStrings : AppStrings.Section {
         // --- The dictated wrap-up (#507) ----------------------------------------------
         "thread.holdToDictate" to "Hold to say what the call was about",
         "thread.wrapUpRecording" to
-            "Say what the call was about — {elapsed}. Let go when you're done.",
+            "Say what the call was about: {elapsed}. Let go when you're done.",
         "thread.wrapUpWriting" to "Writing your words down…",
         "thread.wrapUpLost" to
-            "That recording was lost — something else may have taken the " +
+            "That recording was lost. Something else may have taken the " +
             "microphone. Try again, or type the note.",
         "thread.micAllowed" to
             "Microphone allowed. Hold it and say what the call was about.",
@@ -432,8 +433,8 @@ object ThreadStrings : AppStrings.Section {
             "the note instead, or allow it in Settings › Apps › Loonext › " +
             "Permissions.",
         "thread.micStartFailed" to
-            "Couldn't start the microphone. Something else may be using it — " +
-            "type the note instead.",
+            "Couldn't start the microphone. Something else may be using it. " +
+            "Type the note instead.",
 
         // --- Mentions -------------------------------------------------------------------
         "thread.mentionTeammate" to "Mention a teammate",
@@ -454,7 +455,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.noTemplates" to "No saved replies yet. Add them in Settings.",
         "thread.nothingMatches" to "Nothing matches.",
         "thread.templateHint" to
-            "Type / in the composer to open these inline · shared with the crew",
+            "Type / in the composer to open these inline. They are shared with the crew.",
         "thread.searchTemplates" to "Search templates…",
         "thread.insert" to "Insert",
 
@@ -503,7 +504,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.willText" to "Will text {number}",
         "thread.fromNumber" to "From: {number}",
         "thread.fromLabel" to "From",
-        "thread.charactersWithMeter" to "{meter} · {count} characters",
+        "thread.charactersWithMeter" to "{meter}, {count} characters",
         "thread.characters" to "{count} characters",
         "thread.consentAsked" to "This customer asked us to text them.",
         "thread.consentRecorded" to
@@ -621,8 +622,8 @@ object ThreadStrings : AppStrings.Section {
         // `{reassurance}`, `{clock}` and `{source}` are held by core/scheduled
         // and core/time, which are not this section's to translate — the
         // sentence around them is.
-        "thread.sendLaterClock" to "Send later — {clock}",
-        "thread.sendLaterWorkspaceClock" to "Send later — your workspace's time",
+        "thread.sendLaterClock" to "Send later, {clock}",
+        "thread.sendLaterWorkspaceClock" to "Send later, your workspace's time",
         "thread.quietHoursAround" to "That is around {hour} for this customer.",
         "thread.senderClockOwn" to "This is your own time. {reassurance}",
         "thread.senderClockApart" to
@@ -644,8 +645,8 @@ object ThreadStrings : AppStrings.Section {
             "Lou is paused while the subscription is sorted out. An owner can " +
             "fix that in Billing.",
         "thread.wrapUpOverCap" to
-            "This month's dictation is used up. It starts again next month — " +
-            "type the note for now.",
+            "This month's dictation is used up. It starts again next month. " +
+            "Type the note for now.",
         "thread.wrapUpUnreachable" to
             "Couldn't write that down just now. Try again, or type the note.",
         "thread.wrapUpUnusable" to
@@ -654,7 +655,7 @@ object ThreadStrings : AppStrings.Section {
 
         // --- The audio row (#272) -----------------------------------------------
         "thread.audioMessage" to "Audio message",
-        "thread.audioUnavailable" to "Audio unavailable · tap to retry",
+        "thread.audioUnavailable" to "Audio unavailable. Tap to retry.",
 
         // --- Somebody already answered (#408) -----------------------------------
         "thread.duplicateReplyNamed" to "{name} replied {ago}.",
@@ -675,7 +676,7 @@ object ThreadStrings : AppStrings.Section {
 
         // --- The durable outbox (#234) ------------------------------------------
         "thread.outboxStale" to
-            "Queued for over a day. The conversation may have moved on — send " +
+            "Queued for over a day. The conversation may have moved on. Send " +
             "it now, or delete it.",
         "thread.outboxCannotSave" to "Could not save this message to send. Try again.",
         "thread.outboxMediaLost" to
@@ -699,8 +700,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.snoozeWhenDate" to "{date}",
         "thread.snoozeLeadBack" to "Back {when}",
         "thread.snoozeLeadChase" to "Chase {when}",
-        "thread.snoozeLeadSnoozedToast" to "Snoozed — back {when}",
-        "thread.snoozeLeadRemindToast" to "I'll remind you — back {when}",
+        "thread.snoozeLeadSnoozedToast" to "Snoozed, back {when}",
+        "thread.snoozeLeadRemindToast" to "I'll remind you, back {when}",
         "thread.reminderCancelled" to "Reminder cancelled.",
         "thread.backInYourInbox" to "Back in your inbox.",
         "thread.undo" to "Undo",
@@ -777,7 +778,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentRefundedGeneric" to "The money went back to them",
         "thread.sysPaymentDisputed" to "Their bank pulled back {amount}",
         "thread.sysPaymentDisputedGeneric" to "Their bank pulled this payment back",
-        "thread.sysPaymentWithDescription" to "{line} — {description}",
+        "thread.sysPaymentWithDescription" to "{line}: {description}",
 
         /*
          * #317 — THE SEVEN REFUSAL SENTENCES. LOAD-BEARING FOR THREE CLIENTS.
@@ -793,21 +794,21 @@ object ThreadStrings : AppStrings.Section {
          */
         "thread.sysMediaDownloadFailed" to "An attachment could not be downloaded. Ask the sender to resend it.",
         "thread.sysMediaTooLarge" to
-            "A file this customer sent was too big to save — ask them to send a smaller one",
+            "A file this customer sent was too big to save. Ask them to send a smaller one",
         "thread.sysMediaEmpty" to
-            "A file this customer sent arrived empty — ask them to send it again",
+            "A file this customer sent arrived empty. Ask them to send it again",
         "thread.sysMediaTypeMismatch" to
             "A file this customer sent wasn't the kind of file it claimed to be, so it wasn't saved",
         "thread.sysMediaUnsafe" to
-            "A file this customer sent had something unsafe inside it, so it wasn't saved — ask them for a photo or a plain PDF",
+            "A file this customer sent had something unsafe inside it, so it wasn't saved. Ask them for a photo or a plain PDF",
         "thread.sysMediaUnreadable" to
-            "A file this customer sent couldn't be checked, so it wasn't saved — ask them to send it again",
+            "A file this customer sent couldn't be checked, so it wasn't saved. Ask them to send it again",
         "thread.sysMediaTooManyKept" to
-            "This message came with more files than we can save — the first {kept} were kept",
+            "This message came with more files than we can save. The first {kept} were kept",
         "thread.sysMediaTooMany" to
             "This message came with more files than we can save",
         "thread.sysMediaUnsupported" to
-            "A file this customer sent can't be shown here — ask them to send a photo or a PDF",
+            "A file this customer sent can't be shown here. Ask them to send a photo or a PDF",
 
         // #273/#517 — one call event, six honest readings.
         "thread.sysCalledNoAnswer" to "Called, no answer",
@@ -820,7 +821,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysMissedCall" to "Missed call",
         "thread.sysAnsweredBy" to "Call answered by {name}",
         "thread.sysAnswered" to "Call answered",
-        "thread.sysWithDuration" to "{line} · {duration}",
+        "thread.sysWithDuration" to "{line}, {duration}",
     )
 
     override val frCA = mapOf(
@@ -857,7 +858,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.chasing" to
             "Relance prévue",
         "quotes.chaseNote" to
-            "Relancer le devis de {amount} — {description}",
+            "Relancer le devis de {amount} : {description}",
         "quotes.newQuote" to
             "Faire un devis",
         "quotes.sendFor" to
@@ -930,7 +931,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.outboxNotSent" to "Non envoyé",
         "thread.outboxNoticeBody" to "Ouvrez la conversation pour vérifier votre message.",
         "thread.queuedOffline" to
-            "En file d'attente — s'enverra dès votre retour en ligne",
+            "En file d'attente. S'enverra dès votre retour en ligne",
         "thread.sending" to "Envoi…",
         "thread.sent" to "Envoyé",
         "thread.delivered" to "Livré",
@@ -960,7 +961,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.didYouMean" to "Vouliez-vous dire « {name} » ?",
         "thread.tagsLocked" to
             "Aucune étiquette de ce nom. Demandez à un administrateur de " +
-            "l'ajouter — cet espace de travail garde une liste fixe.",
+            "l'ajouter. Cet espace de travail garde une liste fixe.",
         "thread.noTagsCreate" to
             "Aucune étiquette pour l'instant. Créez la première ci-dessus.",
         "thread.noTagsAdmin" to
@@ -1053,7 +1054,7 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Pinned ------------------------------------------------------------
         "thread.pinned" to "Épinglé",
-        "thread.pinnedCount" to "Épinglés · {count}",
+        "thread.pinnedCount" to "Épinglés ({count})",
         "thread.pinnedJump" to "Aller au message épinglé",
         "thread.collapse" to "Réduire",
         "thread.expand" to "Développer",
@@ -1067,7 +1068,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.internalNote" to "Note interne",
         "thread.messageAuthorPrefix" to "{name} :",
         "thread.sentAutomatically" to "Envoyé automatiquement",
-        "thread.sentAutomaticallyBy" to "Envoyé automatiquement · {automation}",
+        "thread.sentAutomaticallyBy" to "Envoyé automatiquement : {automation}",
         "thread.automationAwayReply" to "Réponse d’absence",
         "thread.automationHelpReply" to "Réponse d’aide",
         "thread.automationOffRamp" to "Réponse de numéro changé",
@@ -1082,9 +1083,10 @@ object ThreadStrings : AppStrings.Section {
         "thread.goToMessage" to "aller au message",
         "thread.announceIncoming" to "Nouveau message : {body}",
         "thread.announceFailed" to "Message non livré. Le bouton Réessayer est sur le message.",
-        "thread.photoUnavailable" to "Photo indisponible · touchez pour réessayer",
+        "thread.photoUnavailable" to "Photo indisponible. Touchez pour réessayer.",
         "thread.copyText" to "Copier le texte",
         "thread.done" to "Fait",
+        "thread.doneBy" to "Fait par {name}",
         "thread.retrySend" to "Renvoyer",
 
         // --- Make a task (#214) ------------------------------------------------
@@ -1108,8 +1110,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.fieldNotes" to "Notes",
         "thread.notesPlaceholder" to
             "Code de barrière, nom du chien, heure d'arrivée préférée…",
-        "thread.leadFromLine" to "{name} · la ligne qu'il a appelée",
-        "thread.leadSaidSo" to "{name} · quelqu'un l'a indiqué",
+        "thread.leadFromLine" to "{name}, la ligne qu'il a appelée",
+        "thread.leadSaidSo" to "{name}, quelqu'un l'a indiqué",
         "thread.leadAsk" to "Pas encore demandé. Demandez-lui comment il vous a connu.",
         "thread.addLeadSource" to "Ajouter une source",
         "thread.dontKnow" to "Je ne sais pas",
@@ -1130,7 +1132,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.catchUpRecap" to "Résumé",
         "thread.notNow" to "Pas maintenant",
         "thread.summaryTruncated" to
-            "La conversation est plus longue que ceci — Lou a lu la partie la " +
+            "La conversation est plus longue que ceci. Lou a lu la partie la " +
             "plus récente.",
         "thread.summaryLineAria" to "{text}. Ouvrir le message d'où ceci provient.",
 
@@ -1144,7 +1146,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.yourBusiness" to "Votre entreprise",
         "thread.askFootnote" to
             "Part sous forme de texto avec un lien de paiement sécurisé. " +
-            "L'argent arrive dans votre compte bancaire — nous ne prenons rien " +
+            "L'argent arrive dans votre compte bancaire. Nous ne prenons rien " +
             "de plus.",
 
         // --- Photos & files (#165 / #317) ------------------------------------------
@@ -1203,7 +1205,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.attachLimitNote" to
             "Une note peut porter jusqu'à 10 fichiers.",
         "thread.sendsAs" to "S'envoie ainsi : ",
-        "thread.mmsSegments" to "MMS · envoyé en {count} parties",
+        "thread.mmsSegments" to "MMS, envoyé en {count} parties",
         "thread.sentInOnePart" to "Envoyé en 1 partie",
         "thread.sentInParts" to "Envoyé en {count} parties",
         "thread.callThemInstead" to "Appelez-le plutôt",
@@ -1232,11 +1234,11 @@ object ThreadStrings : AppStrings.Section {
         // --- The dictated wrap-up (#507) ----------------------------------------------
         "thread.holdToDictate" to "Maintenez pour dire de quoi parlait l'appel",
         "thread.wrapUpRecording" to
-            "Dites de quoi parlait l'appel — {elapsed}. Relâchez quand vous " +
+            "Dites de quoi parlait l'appel : {elapsed}. Relâchez quand vous " +
             "avez terminé.",
         "thread.wrapUpWriting" to "Transcription de vos mots…",
         "thread.wrapUpLost" to
-            "Cet enregistrement a été perdu — autre chose a peut-être pris le " +
+            "Cet enregistrement a été perdu. Autre chose a peut-être pris le " +
             "micro. Réessayez, ou tapez la note.",
         "thread.micAllowed" to
             "Micro autorisé. Maintenez-le et dites de quoi parlait l'appel.",
@@ -1245,8 +1247,8 @@ object ThreadStrings : AppStrings.Section {
             "Tapez la note, ou autorisez-le dans Paramètres › Applis › Loonext " +
             "› Autorisations.",
         "thread.micStartFailed" to
-            "Impossible de démarrer le micro. Autre chose l'utilise peut-être — " +
-            "tapez la note.",
+            "Impossible de démarrer le micro. Autre chose l'utilise peut-être. " +
+            "Tapez la note.",
 
         // --- Mentions -------------------------------------------------------------------
         "thread.mentionTeammate" to "Mentionner un collègue",
@@ -1267,7 +1269,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.noTemplates" to "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
         "thread.nothingMatches" to "Aucun résultat.",
         "thread.templateHint" to
-            "Tapez / dans la zone de rédaction pour les ouvrir · partagées avec " +
+            "Tapez / dans la zone de rédaction pour les ouvrir. Ils sont partagés avec " +
             "l'équipe",
         "thread.searchTemplates" to "Rechercher des modèles…",
         "thread.insert" to "Insérer",
@@ -1318,7 +1320,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.willText" to "Textera {number}",
         "thread.fromNumber" to "De : {number}",
         "thread.fromLabel" to "De",
-        "thread.charactersWithMeter" to "{meter} · {count} caractères",
+        "thread.charactersWithMeter" to "{meter}, {count} caractères",
         "thread.characters" to "{count} caractères",
         "thread.consentAsked" to "Ce client nous a demandé de le texter.",
         "thread.consentRecorded" to
@@ -1449,9 +1451,9 @@ object ThreadStrings : AppStrings.Section {
             "Impossible de joindre Loonext. Vérifiez votre connexion.",
 
         // --- Send later: whose clock ------------------------------------------------
-        "thread.sendLaterClock" to "Envoyer plus tard — {clock}",
+        "thread.sendLaterClock" to "Envoyer plus tard, {clock}",
         "thread.sendLaterWorkspaceClock" to
-            "Envoyer plus tard — l'heure de votre espace de travail",
+            "Envoyer plus tard, l'heure de votre espace de travail",
         // Web's `quietHoursAround`, character for character.
         "thread.quietHoursAround" to "Il sera environ {hour} chez ce client.",
         "thread.senderClockOwn" to "Ceci est votre propre heure. {reassurance}",
@@ -1478,8 +1480,8 @@ object ThreadStrings : AppStrings.Section {
             "peut corriger cela dans Facturation.",
         // Web's `wrapUpOverCap`, character for character.
         "thread.wrapUpOverCap" to
-            "La dictée de ce mois-ci est épuisée. Elle reprend le mois prochain — " +
-            "tapez la note pour l'instant.",
+            "La dictée de ce mois-ci est épuisée. Elle reprend le mois prochain. " +
+            "Tapez la note pour l'instant.",
         "thread.wrapUpUnreachable" to
             "Impossible de transcrire cela pour l'instant. Réessayez, ou tapez " +
             "la note.",
@@ -1491,7 +1493,7 @@ object ThreadStrings : AppStrings.Section {
 
         // --- The audio row -----------------------------------------------------------
         "thread.audioMessage" to "Message audio",
-        "thread.audioUnavailable" to "Audio indisponible · touchez pour réessayer",
+        "thread.audioUnavailable" to "Audio indisponible. Touchez pour réessayer.",
 
         // --- Somebody already answered ---------------------------------------------------
         "thread.duplicateReplyNamed" to "{name} a répondu {ago}.",
@@ -1514,7 +1516,7 @@ object ThreadStrings : AppStrings.Section {
         // --- The durable outbox -----------------------------------------------------------
         "thread.outboxStale" to
             "En file d'attente depuis plus d'une journée. La conversation a " +
-            "peut-être évolué — envoyez-le maintenant, ou supprimez-le.",
+            "peut-être évolué. Envoyez-le maintenant, ou supprimez-le.",
         "thread.outboxCannotSave" to "Impossible d’enregistrer ce message pour l’envoyer. Réessayez.",
         "thread.outboxMediaLost" to
             "La photo de ce message n'est plus sur cet appareil. Envoyez le texte " +
@@ -1539,8 +1541,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.snoozeWhenDate" to "le {date}",
         "thread.snoozeLeadBack" to "De retour {when}",
         "thread.snoozeLeadChase" to "Relancer {when}",
-        "thread.snoozeLeadSnoozedToast" to "Reportée — de retour {when}",
-        "thread.snoozeLeadRemindToast" to "Je vous le rappellerai — de retour {when}",
+        "thread.snoozeLeadSnoozedToast" to "Reportée, de retour {when}",
+        "thread.snoozeLeadRemindToast" to "Je vous le rappellerai, de retour {when}",
         "thread.reminderCancelled" to "Rappel annulé.",
         "thread.backInYourInbox" to "De retour dans votre boîte de réception.",
         "thread.undo" to "Annuler",
@@ -1614,7 +1616,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentRefundedGeneric" to "L'argent lui a été remboursé",
         "thread.sysPaymentDisputed" to "Sa banque a repris {amount}",
         "thread.sysPaymentDisputedGeneric" to "Sa banque a repris ce paiement",
-        "thread.sysPaymentWithDescription" to "{line} — {description}",
+        "thread.sysPaymentWithDescription" to "{line} : {description}",
 
         // #317 — copied from web's `sysMedia*`, character for character. The
         // parity guard compares the ENGLISH above; these are held to the same
@@ -1622,28 +1624,28 @@ object ThreadStrings : AppStrings.Section {
         // than an English one is the same defect in a second language.
         "thread.sysMediaDownloadFailed" to "Impossible de télécharger une pièce jointe. Demandez à la personne de la renvoyer.",
         "thread.sysMediaTooLarge" to
-            "Un fichier envoyé par ce client était trop gros pour être conservé — " +
-            "demandez-lui d'en envoyer un plus petit",
+            "Un fichier envoyé par ce client était trop gros pour être conservé. " +
+            "Demandez-lui d'en envoyer un plus petit",
         "thread.sysMediaEmpty" to
-            "Un fichier envoyé par ce client est arrivé vide — demandez-lui de " +
+            "Un fichier envoyé par ce client est arrivé vide. Demandez-lui de " +
             "l'envoyer de nouveau",
         "thread.sysMediaTypeMismatch" to
             "Un fichier envoyé par ce client n'était pas du type qu'il annonçait, " +
             "alors il n'a pas été conservé",
         "thread.sysMediaUnsafe" to
             "Un fichier envoyé par ce client contenait quelque chose de dangereux, " +
-            "alors il n'a pas été conservé — demandez-lui une photo ou un PDF ordinaire",
+            "alors il n'a pas été conservé. Demandez-lui une photo ou un PDF ordinaire",
         "thread.sysMediaUnreadable" to
             "Un fichier envoyé par ce client n'a pas pu être vérifié, alors il n'a " +
-            "pas été conservé — demandez-lui de l'envoyer de nouveau",
+            "pas été conservé. Demandez-lui de l'envoyer de nouveau",
         "thread.sysMediaTooManyKept" to
-            "Ce message contenait plus de fichiers que nous pouvons conserver — les " +
+            "Ce message contenait plus de fichiers que nous pouvons conserver. Les " +
             "{kept} premiers ont été gardés",
         "thread.sysMediaTooMany" to
             "Ce message contenait plus de fichiers que nous pouvons conserver",
         "thread.sysMediaUnsupported" to
-            "Un fichier envoyé par ce client ne peut pas être affiché ici — " +
-            "demandez-lui d'envoyer une photo ou un PDF",
+            "Un fichier envoyé par ce client ne peut pas être affiché ici. " +
+            "Demandez-lui d'envoyer une photo ou un PDF",
 
         // #273/#517 — the call lines, copied from web's `sys*Call*` keys.
         "thread.sysCalledNoAnswer" to "Appel effectué, sans réponse",
@@ -1656,6 +1658,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysMissedCall" to "Appel manqué",
         "thread.sysAnsweredBy" to "Appel répondu par {name}",
         "thread.sysAnswered" to "Appel répondu",
-        "thread.sysWithDuration" to "{line} · {duration}",
+        "thread.sysWithDuration" to "{line}, {duration}",
     )
 }

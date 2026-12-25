@@ -14,7 +14,6 @@
    "payments",
    "history",
    "notifications",
-   "profile",
    "account",
    "devices",
    "help",
@@ -26,7 +25,6 @@
   "member": [
    "team",
    "notifications",
-   "profile",
    "account",
    "devices",
    "help",
@@ -38,6 +36,7 @@
    "id": "workspace:workspace-name",
    "section": "workspace",
    "anchor": "workspace-name",
+   "page": null,
    "en": [
     "Company name",
     "business name",
@@ -62,6 +61,7 @@
    "id": "workspace:business-identification",
    "section": "workspace",
    "anchor": "business-identification",
+   "page": null,
    "en": [
     "Business identification",
     "legal name",
@@ -86,6 +86,7 @@
    "id": "workspace:time-zone",
    "section": "workspace",
    "anchor": "time-zone",
+   "page": null,
    "en": [
     "Time zone",
     "timezone",
@@ -108,6 +109,7 @@
    "id": "workspace:signature",
    "section": "workspace",
    "anchor": "signature",
+   "page": null,
    "en": [
     "Sign your first text",
     "sign your texts",
@@ -127,6 +129,7 @@
    "id": "workspace:night-texting",
    "section": "workspace",
    "anchor": "night-texting",
+   "page": null,
    "en": [
     "Ask before texting at night",
     "texting a new customer",
@@ -149,6 +152,7 @@
    "id": "workspace:language",
    "section": "workspace",
    "anchor": "language",
+   "page": null,
    "en": [
     "Language of automatic texts",
     "language",
@@ -171,6 +175,7 @@
    "id": "workspace:contact-fields",
    "section": "workspace",
    "anchor": "contact-fields",
+   "page": null,
    "en": [
     "Contact fields",
     "custom fields",
@@ -189,6 +194,7 @@
    "id": "workspace:export-data",
    "section": "workspace",
    "anchor": "export-data",
+   "page": null,
    "en": [
     "Export your data",
     "download data",
@@ -208,6 +214,7 @@
    "id": "workspace:close-workspace",
    "section": "workspace",
    "anchor": "close-workspace",
+   "page": null,
    "en": [
     "Close this workspace",
     "delete workspace",
@@ -226,6 +233,7 @@
    "id": "team:team-invites",
    "section": "team",
    "anchor": "team-invites",
+   "page": null,
    "en": [
     "Invite a teammate",
     "invites",
@@ -244,6 +252,7 @@
    "id": "team:team-members",
    "section": "team",
    "anchor": "team-members",
+   "page": null,
    "en": [
     "Members",
     "team",
@@ -268,6 +277,7 @@
    "id": "team:ownership",
    "section": "team",
    "anchor": "ownership",
+   "page": null,
    "en": [
     "Ownership",
     "owner",
@@ -289,6 +299,7 @@
    "id": "team:require-two-factor",
    "section": "team",
    "anchor": "require-two-factor",
+   "page": null,
    "en": [
     "Require two-factor for everyone",
     "2fa",
@@ -309,6 +320,7 @@
    "id": "numbers:numbers-list",
    "section": "numbers",
    "anchor": "numbers-list",
+   "page": null,
    "en": [
     "Your numbers",
     "number hours",
@@ -334,6 +346,7 @@
    "id": "numbers:lead-sources",
    "section": "numbers",
    "anchor": "lead-sources",
+   "page": null,
    "en": [
     "Where customers come from",
     "lead sources",
@@ -354,6 +367,7 @@
    "id": "numbers:my-access",
    "section": "numbers",
    "anchor": "my-access",
+   "page": null,
    "en": [
     "What you can reach",
     "my numbers",
@@ -372,6 +386,7 @@
    "id": "numbers:add-number",
    "section": "numbers",
    "anchor": "add-number",
+   "page": null,
    "en": [
     "Add a number",
     "buy a number",
@@ -391,6 +406,7 @@
    "id": "numbers:port-number",
    "section": "numbers",
    "anchor": "port-number",
+   "page": null,
    "en": [
     "Bring your existing number",
     "port in",
@@ -415,6 +431,7 @@
    "id": "numbers:us-texting",
    "section": "numbers",
    "anchor": "us-texting",
+   "page": null,
    "en": [
     "US texting",
     "canada to us",
@@ -432,6 +449,7 @@
    "id": "numbers:us-registration",
    "section": "numbers",
    "anchor": "us-registration",
+   "page": null,
    "en": [
     "US texting registration",
     "10dlc",
@@ -453,6 +471,7 @@
    "id": "numbers:text-enable",
    "section": "numbers",
    "anchor": "text-enable",
+   "page": null,
    "en": [
     "Add texting to a landline",
     "landline",
@@ -471,6 +490,7 @@
    "id": "numbers:website-widget",
    "section": "numbers",
    "anchor": "website-widget",
+   "page": null,
    "en": [
     "Text us button for your website",
     "website widget",
@@ -705,6 +725,7 @@
    "id": "calling:voicemail",
    "section": "calling",
    "anchor": "voicemail",
+   "page": null,
    "en": [
     "Voicemail",
     "greeting",
@@ -732,6 +753,7 @@
    "id": "calling:call-screening",
    "section": "calling",
    "anchor": "call-screening",
+   "page": null,
    "en": [
     "Call screening",
     "spam calls",
@@ -751,6 +773,7 @@
    "id": "calling:caller-id",
    "section": "calling",
    "anchor": "caller-id",
+   "page": null,
    "en": [
     "Caller ID",
     "cnam",
@@ -769,6 +792,7 @@
    "id": "calling:after-hours-calls",
    "section": "calling",
    "anchor": "after-hours-calls",
+   "page": null,
    "en": [
     "After hours calls",
     "calls at night",
@@ -785,6 +809,7 @@
    "id": "calling:phone-ringing",
    "section": "calling",
    "anchor": "phone-ringing",
+   "page": null,
    "en": [
     "How the phones ring",
     "ring",
@@ -806,6 +831,7 @@
    "id": "templates:templates-list",
    "section": "templates",
    "anchor": "templates-list",
+   "page": null,
    "en": [
     "Templates",
     "quick replies",
@@ -826,6 +852,7 @@
    "id": "templates:tags",
    "section": "templates",
    "anchor": "tags",
+   "page": null,
    "en": [
     "Tags",
     "labels",
@@ -843,6 +870,7 @@
    "id": "templates:tag-lock",
    "section": "templates",
    "anchor": "tag-lock",
+   "page": null,
    "en": [
     "Who can create tags",
     "tag permissions",
@@ -859,6 +887,7 @@
    "id": "ai:ai-business",
    "section": "ai",
    "anchor": "ai-business",
+   "page": null,
    "en": [
     "What your business does",
     "lou",
@@ -883,6 +912,7 @@
    "id": "ai:ai-replies",
    "section": "ai",
    "anchor": "ai-replies",
+   "page": null,
    "en": [
     "Draft a reply",
     "reply drafts",
@@ -901,6 +931,7 @@
    "id": "ai:ai-catchup",
    "section": "ai",
    "anchor": "ai-catchup",
+   "page": null,
    "en": [
     "Catch up on a long conversation",
     "thread summary",
@@ -917,6 +948,7 @@
    "id": "ai:ai-task",
    "section": "ai",
    "anchor": "ai-task",
+   "page": null,
    "en": [
     "Fill in a task",
     "ai tasks",
@@ -937,6 +969,7 @@
    "id": "ai:ai-voicemail",
    "section": "ai",
    "anchor": "ai-voicemail",
+   "page": null,
    "en": [
     "Write out a voicemail",
     "transcribe",
@@ -955,6 +988,7 @@
    "id": "ai:ai-intake",
    "section": "ai",
    "anchor": "ai-intake",
+   "page": null,
    "en": [
     "Pick out what a caller needs",
     "voicemail summary",
@@ -972,6 +1006,7 @@
    "id": "ai:ai-wrapup",
    "section": "ai",
    "anchor": "ai-wrapup",
+   "page": null,
    "en": [
     "Write down your call notes",
     "call summary",
@@ -992,6 +1027,7 @@
    "id": "usage:usage-this-period",
    "section": "usage",
    "anchor": "usage-this-period",
+   "page": null,
    "en": [
     "This period",
     "usage",
@@ -1014,6 +1050,7 @@
    "id": "usage:usage-lou",
    "section": "usage",
    "anchor": "usage-lou",
+   "page": null,
    "en": [
     "Lou this month",
     "lou usage",
@@ -1029,6 +1066,7 @@
    "id": "usage:usage-history",
    "section": "usage",
    "anchor": "usage-history",
+   "page": null,
    "en": [
     "Last 6 months",
     "usage history",
@@ -1047,6 +1085,7 @@
    "id": "usage:usage-counting",
    "section": "usage",
    "anchor": "usage-counting",
+   "page": null,
    "en": [
     "How messages are counted",
     "segments",
@@ -1067,6 +1106,7 @@
    "id": "usage:usage-delivery",
    "section": "usage",
    "anchor": "usage-delivery",
+   "page": null,
    "en": [
     "Are your texts arriving?",
     "delivery",
@@ -1087,6 +1127,7 @@
    "id": "usage:spending-cap",
    "section": "usage",
    "anchor": "spending-cap",
+   "page": null,
    "en": [
     "Spending cap",
     "limit",
@@ -1107,6 +1148,7 @@
    "id": "usage:usage-export",
    "section": "usage",
    "anchor": "usage-export",
+   "page": null,
    "en": [
     "Export usage",
     "usage csv",
@@ -1124,6 +1166,7 @@
    "id": "billing:subscription",
    "section": "billing",
    "anchor": "subscription",
+   "page": null,
    "en": [
     "Subscription",
     "billing",
@@ -1147,6 +1190,7 @@
    "id": "billing:plan",
    "section": "billing",
    "anchor": "plan",
+   "page": null,
    "en": [
     "Plan",
     "pricing",
@@ -1168,6 +1212,7 @@
    "id": "billing:payment-invoices",
    "section": "billing",
    "anchor": "payment-invoices",
+   "page": null,
    "en": [
     "Payment and invoices",
     "billing",
@@ -1194,6 +1239,7 @@
    "id": "billing:cancel-subscription",
    "section": "billing",
    "anchor": "cancel-subscription",
+   "page": null,
    "en": [
     "Cancel",
     "cancel subscription",
@@ -1212,6 +1258,7 @@
    "id": "billing:pause-plan",
    "section": "billing",
    "anchor": "pause-plan",
+   "page": null,
    "en": [
     "Pause your plan",
     "pause",
@@ -1230,6 +1277,7 @@
    "id": "billing:held-numbers",
    "section": "billing",
    "anchor": "held-numbers",
+   "page": null,
    "en": [
     "Held numbers",
     "kept numbers",
@@ -1248,6 +1296,7 @@
    "id": "billing:off-ramp",
    "section": "billing",
    "anchor": "off-ramp",
+   "page": null,
    "en": [
     "Tell your customers where you went",
     "closing",
@@ -1267,6 +1316,7 @@
    "id": "billing:add-ons",
    "section": "billing",
    "anchor": "add-ons",
+   "page": null,
    "en": [
     "Add-ons",
     "modules",
@@ -1287,6 +1337,7 @@
    "id": "billing:prepaid-year",
    "section": "billing",
    "anchor": "prepaid-year",
+   "page": null,
    "en": [
     "Pay for a year",
     "annual",
@@ -1307,6 +1358,7 @@
    "id": "billing:referral",
    "section": "billing",
    "anchor": "referral",
+   "page": null,
    "en": [
     "Refer another business",
     "referral",
@@ -1329,6 +1381,7 @@
    "id": "payments:payments-setup",
    "section": "payments",
    "anchor": "payments-setup",
+   "page": null,
    "en": [
     "Get paid by text",
     "Getting paid",
@@ -1356,6 +1409,7 @@
    "id": "history:audit-log",
    "section": "history",
    "anchor": "audit-log",
+   "page": null,
    "en": [
     "Audit log",
     "history",
@@ -1379,6 +1433,7 @@
    "id": "notifications:notification-types",
    "section": "notifications",
    "anchor": "notification-types",
+   "page": null,
    "en": [
     "How we reach you",
     "notifications",
@@ -1402,6 +1457,7 @@
    "id": "notifications:delivery-modes",
    "section": "notifications",
    "anchor": "delivery-modes",
+   "page": null,
    "en": [
     "When push notifications arrive",
     "delivery mode",
@@ -1423,6 +1479,7 @@
    "id": "notifications:quiet-hours-row",
    "section": "notifications",
    "anchor": "quiet-hours-row",
+   "page": null,
    "en": [
     "Quiet hours",
     "do not disturb",
@@ -1446,6 +1503,7 @@
    "id": "notifications:team-notifications",
    "section": "notifications",
    "anchor": "team-notifications",
+   "page": null,
    "en": [
     "For everyone on your team",
     "lock screen",
@@ -1467,29 +1525,55 @@
    ]
   },
   {
-   "id": "profile:display-name",
-   "section": "profile",
+   "id": "account:display-name",
+   "section": "account",
    "anchor": "display-name",
+   "page": null,
    "en": [
-    "Display name",
+    "Name",
+    "profile",
     "my name",
-    "name",
+    "display name",
     "avatar",
     "photo",
     "picture"
    ],
    "fr": [
-    "Nom affiché",
+    "Nom",
+    "profil",
     "mon nom",
-    "nom",
+    "nom affiché",
     "avatar",
     "photo"
    ]
   },
   {
-   "id": "profile:theme",
-   "section": "profile",
+   "id": "account:your-language",
+   "section": "account",
+   "anchor": "your-language",
+   "page": null,
+   "en": [
+    "Your language",
+    "app language",
+    "french",
+    "english",
+    "français",
+    "translate"
+   ],
+   "fr": [
+    "Votre langue",
+    "langue de l'application",
+    "anglais",
+    "français",
+    "english",
+    "traduire"
+   ]
+  },
+  {
+   "id": "account:theme",
+   "section": "account",
    "anchor": "theme",
+   "page": null,
    "en": [
     "Theme",
     "dark mode",
@@ -1508,9 +1592,10 @@
    ]
   },
   {
-   "id": "profile:shortcuts",
-   "section": "profile",
+   "id": "account:shortcuts",
+   "section": "account",
    "anchor": "shortcuts",
+   "page": null,
    "only": "web",
    "en": [
     "Keyboard shortcuts",
@@ -1527,57 +1612,10 @@
    ]
   },
   {
-   "id": "profile:sign-out",
-   "section": "profile",
-   "anchor": "sign-out",
-   "en": [
-    "Sign out",
-    "log out",
-    "logout",
-    "leave"
-   ],
-   "fr": [
-    "Se déconnecter",
-    "déconnexion",
-    "quitter"
-   ]
-  },
-  {
-   "id": "profile:calendar",
-   "section": "profile",
-   "anchor": "calendar",
-   "en": [
-    "Calendar",
-    "two-way calendar sync",
-    "google calendar",
-    "outlook",
-    "calendar connection",
-    "time zone",
-    "sync tasks",
-    "calendar feed",
-    "ics",
-    "subscribe calendar",
-    "apple calendar",
-    "read only calendar"
-   ],
-   "fr": [
-    "Calendrier",
-    "synchronisation bidirectionnelle du calendrier",
-    "google agenda",
-    "outlook",
-    "connexion au calendrier",
-    "fuseau horaire",
-    "agenda",
-    "flux de calendrier",
-    "ics",
-    "s'abonner au calendrier",
-    "calendrier en lecture seule"
-   ]
-  },
-  {
    "id": "account:change-email",
    "section": "account",
    "anchor": "change-email",
+   "page": null,
    "en": [
     "Email",
     "change email",
@@ -1595,6 +1633,7 @@
    "id": "account:change-password",
    "section": "account",
    "anchor": "change-password",
+   "page": null,
    "en": [
     "Password",
     "change password",
@@ -1623,6 +1662,7 @@
    "id": "account:two-factor",
    "section": "account",
    "anchor": "two-factor",
+   "page": null,
    "en": [
     "Two-factor authentication",
     "2fa",
@@ -1634,7 +1674,8 @@
     "passkey"
    ],
    "fr": [
-    "Authentification à deux facteurs",
+    "Double authentification",
+    "authentification à deux facteurs",
     "2fa",
     "mfa",
     "sécurité",
@@ -1643,17 +1684,66 @@
    ]
   },
   {
+   "id": "account:calendar",
+   "section": "account",
+   "anchor": "calendar",
+   "page": null,
+   "en": [
+    "Calendar",
+    "two-way calendar sync",
+    "google calendar",
+    "outlook",
+    "calendar connection",
+    "sync tasks",
+    "calendar feed",
+    "ics",
+    "subscribe calendar",
+    "apple calendar",
+    "calendar link"
+   ],
+   "fr": [
+    "Calendrier",
+    "synchronisation bidirectionnelle du calendrier",
+    "google agenda",
+    "outlook",
+    "connexion au calendrier",
+    "agenda",
+    "flux de calendrier",
+    "ics",
+    "s'abonner au calendrier",
+    "lien de calendrier"
+   ]
+  },
+  {
+   "id": "account:sign-out",
+   "section": "account",
+   "anchor": "sign-out",
+   "page": null,
+   "en": [
+    "Sign out",
+    "log out",
+    "logout",
+    "leave"
+   ],
+   "fr": [
+    "Se déconnecter",
+    "déconnexion",
+    "quitter"
+   ]
+  },
+  {
    "id": "account:leave-workspace",
    "section": "account",
    "anchor": "leave-workspace",
+   "page": null,
    "en": [
-    "Leave this workspace",
+    "Leave workspace",
     "quit",
     "exit",
     "leave"
    ],
    "fr": [
-    "Quitter cet espace",
+    "Quitter l'espace de travail",
     "partir",
     "quitter"
    ]
@@ -1662,15 +1752,16 @@
    "id": "account:delete-account",
    "section": "account",
    "anchor": "delete-account",
+   "page": null,
    "en": [
-    "Delete your account",
+    "Delete account",
     "remove account",
     "close account",
     "erase me",
     "privacy"
    ],
    "fr": [
-    "Supprimer votre compte",
+    "Supprimer le compte",
     "effacer mon compte",
     "fermer le compte",
     "confidentialité"
@@ -1680,6 +1771,7 @@
    "id": "devices:my-devices",
    "section": "devices",
    "anchor": "my-devices",
+   "page": null,
    "en": [
     "Your devices",
     "sessions",
@@ -1702,6 +1794,7 @@
    "id": "devices:crew-devices",
    "section": "devices",
    "anchor": "crew-devices",
+   "page": null,
    "en": [
     "Your team's devices",
     "crew devices",
@@ -1720,6 +1813,7 @@
    "id": "devices:app-lock",
    "section": "devices",
    "anchor": "app-lock",
+   "page": null,
    "only": "phone",
    "en": [
     "Lock the app",
@@ -1751,6 +1845,7 @@
    "id": "devices:mobile-data",
    "section": "devices",
    "anchor": "mobile-data",
+   "page": null,
    "only": "phone",
    "en": [
     "Full-size photos on Wi-Fi only",
@@ -1776,6 +1871,7 @@
    "id": "help:help-message",
    "section": "help",
    "anchor": "help-message",
+   "page": null,
    "en": [
     "Send us a message",
     "contact",
@@ -1812,6 +1908,7 @@
    "id": "help:help-faq",
    "section": "help",
    "anchor": "help-faq",
+   "page": null,
    "en": [
     "Common questions",
     "faq",
@@ -1832,6 +1929,7 @@
    "id": "whatsNew:whats-new-feed",
    "section": "whatsNew",
    "anchor": "whats-new-feed",
+   "page": null,
    "en": [
     "What's new",
     "changelog",
@@ -1852,6 +1950,7 @@
    "id": "webhooks:webhook-add",
    "section": "webhooks",
    "anchor": "webhook-add",
+   "page": null,
    "en": [
     "Webhooks",
     "integrations",
@@ -1876,6 +1975,7 @@
    "id": "apiKeys:api-key-create",
    "section": "apiKeys",
    "anchor": "api-key-create",
+   "page": null,
    "en": [
     "API keys",
     "api",
@@ -1899,6 +1999,7 @@
    "id": "blockedNumbers:blocked-list",
    "section": "blockedNumbers",
    "anchor": "blocked-list",
+   "page": null,
    "en": [
     "Blocked numbers",
     "block",
@@ -1927,8 +2028,7 @@
     "numbers:numbers-list",
     "hours:business-hours",
     "hours:closed-dates",
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -1940,8 +2040,7 @@
     "numbers:numbers-list",
     "hours:business-hours",
     "hours:closed-dates",
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -1985,9 +2084,9 @@
    "ids": [
     "history:audit-log",
     "workspace:workspace-name",
-    "profile:sign-out",
     "account:change-email",
     "account:change-password",
+    "account:sign-out",
     "devices:my-devices"
    ]
   },
@@ -2062,7 +2161,7 @@
     "workspace:night-texting",
     "calling:after-hours-calls",
     "notifications:quiet-hours-row",
-    "profile:theme"
+    "account:theme"
    ]
   },
   {
@@ -2070,7 +2169,8 @@
    "locale": "en",
    "visible": "all",
    "ids": [
-    "workspace:language"
+    "workspace:language",
+    "account:your-language"
    ]
   },
   {
@@ -2106,8 +2206,7 @@
     "hours:business-hours",
     "hours:closed-dates",
     "payments:payments-setup",
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2119,8 +2218,7 @@
     "numbers:numbers-list",
     "hours:business-hours",
     "hours:closed-dates",
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2144,8 +2242,7 @@
     "numbers:numbers-list",
     "hours:business-hours",
     "hours:closed-dates",
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2157,8 +2254,7 @@
     "numbers:numbers-list",
     "hours:business-hours",
     "hours:closed-dates",
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2184,8 +2280,8 @@
     "account:leave-workspace",
     "calling:after-hours-calls",
     "notifications:quiet-hours-row",
-    "profile:theme",
-    "profile:sign-out"
+    "account:theme",
+    "account:sign-out"
    ]
   },
   {
@@ -2195,6 +2291,7 @@
    "ids": [
     "workspace:language",
     "ai:ai-catchup",
+    "account:your-language",
     "usage:usage-counting"
    ]
   },
@@ -2213,7 +2310,8 @@
    "locale": "fr",
    "visible": "all",
    "ids": [
-    "workspace:language"
+    "workspace:language",
+    "account:your-language"
    ]
   },
   {
@@ -2221,7 +2319,8 @@
    "locale": "fr",
    "visible": "all",
    "ids": [
-    "workspace:language"
+    "workspace:language",
+    "account:your-language"
    ]
   },
   {
@@ -2245,8 +2344,7 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2254,8 +2352,7 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2286,9 +2383,9 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "profile:sign-out",
     "account:change-email",
     "account:change-password",
+    "account:sign-out",
     "devices:my-devices"
    ]
   },
@@ -2343,14 +2440,16 @@
    "visible": "member",
    "ids": [
     "notifications:quiet-hours-row",
-    "profile:theme"
+    "account:theme"
    ]
   },
   {
    "query": "language",
    "locale": "en",
    "visible": "member",
-   "ids": []
+   "ids": [
+    "account:your-language"
+   ]
   },
   {
    "query": "pass",
@@ -2373,8 +2472,7 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2382,8 +2480,7 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2403,8 +2500,7 @@
    "locale": "fr",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2412,8 +2508,7 @@
    "locale": "fr",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "profile:calendar"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2431,15 +2526,17 @@
    "ids": [
     "account:leave-workspace",
     "notifications:quiet-hours-row",
-    "profile:theme",
-    "profile:sign-out"
+    "account:theme",
+    "account:sign-out"
    ]
   },
   {
    "query": "langue",
    "locale": "fr",
    "visible": "member",
-   "ids": []
+   "ids": [
+    "account:your-language"
+   ]
   },
   {
    "query": "facturation",
@@ -2451,13 +2548,17 @@
    "query": "français",
    "locale": "fr",
    "visible": "member",
-   "ids": []
+   "ids": [
+    "account:your-language"
+   ]
   },
   {
    "query": "francais",
    "locale": "fr",
    "visible": "member",
-   "ids": []
+   "ids": [
+    "account:your-language"
+   ]
   },
   {
    "query": "ete",

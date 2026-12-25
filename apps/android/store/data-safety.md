@@ -16,7 +16,7 @@ is when contact import reached both phone apps.
 ## Data deletion
 
 - **Account deletion is available in the app**: Settings → Account → Delete
-  your account.
+  account.
 - **Data deletion URL**: `https://loonext.com/legal/delete-my-data`
   — public, no sign-in, stable path. Renaming it breaks this declaration.
 

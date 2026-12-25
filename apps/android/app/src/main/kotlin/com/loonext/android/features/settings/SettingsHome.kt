@@ -221,14 +221,14 @@ enum class SettingsSection(
         Capability.WORKSPACE_ACCESS,
     ),
     Ai("settingsMore.sectionAi", "settingsMore.sectionAiBlurb"),
-    Profile(
-        "settingsMore.sectionProfile",
-        "settingsMore.sectionProfileBlurb",
+    Account(
+        "account.title",
+        "account.blurb",
         Capability.WORKSPACE_ACCESS,
     ),
 
     /**
-     * #236: what is signed in right now. Directly after Profile & account
+     * #236: what is signed in right now. Directly after Account
      * because they are one question in two halves — how you get in, and what
      * is currently in.
      */
@@ -431,7 +431,7 @@ fun SettingsHome(
                         me = me,
                         role = role,
                         // #330: the truck-phone handover, on the one screen every
-                        // role lands on. Buried in Profile it lost to the fast
+                        // role lands on. Buried in Account it lost to the fast
                         // path, which was to hand the phone over still signed in.
                         onHandOver = onSignOut,
                         unsentCount = {
@@ -521,8 +521,11 @@ fun SettingsHome(
 
                             SettingsSection.Ai -> LouSection(graph, companyId, settingsScope.role)
 
-                            SettingsSection.Profile -> ProfileSection(
-                                settingsScope, workspaceName = company.name, onSignOut = onSignOut,
+                            SettingsSection.Account -> AccountSection(
+                                settingsScope,
+                                workspaceName = company.name,
+                                onSignOut = onSignOut,
+                                onOpenSetting = onOpenSetting,
                             )
 
                             SettingsSection.BlockedNumbers -> BlockedNumbersSection(settingsScope)
@@ -770,7 +773,7 @@ private fun IdentitySummary(name: String, workspace: String, role: String?, modi
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOfNotNull(role?.let { roleLabelIn(locale, it) }, workspace).joinToString(" · "),
+                listOfNotNull(role?.let { roleLabelIn(locale, it) }, workspace).joinToString(", "),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
                 color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.55f),
                 maxLines = 2,
@@ -787,8 +790,8 @@ private fun IdentitySummary(name: String, workspace: String, role: String?, modi
  * ## Evaluation
  *
  * D12's customer is a crew texting from personal handsets, and a spare phone lives in
- * the truck. Handing it to whoever is covering the evening meant Settings, Profile,
- * a scroll and "Sign out on this device" — four steps against a fast path of just
+ * the truck. Handing it to whoever is covering the evening meant Settings, Account,
+ * a scroll and "Sign out" — four steps against a fast path of just
  * passing the phone over still signed in, which attributes every reply to the wrong
  * person and gives them permissions that are not theirs.
  *
@@ -1055,7 +1058,7 @@ private fun iconFor(section: SettingsSection): ImageVector = when (section) {
     SettingsSection.Payments -> Icons.Outlined.ReceiptLong
     SettingsSection.Notifications -> Icons.Outlined.Notifications
     SettingsSection.Ai -> LouIcon
-    SettingsSection.Profile -> Icons.Outlined.Person
+    SettingsSection.Account -> Icons.Outlined.Person
     SettingsSection.BlockedNumbers -> Icons.Outlined.Block
     SettingsSection.Devices -> Icons.Outlined.Devices
     SettingsSection.AuditLog -> Icons.Outlined.History
@@ -1088,7 +1091,7 @@ private fun SectionContainer(anchor: String?, content: @Composable () -> Unit) {
 
 /**
  * #180 responsive proof: the settings hub index laid out at every ratio. The
- * scroll keeps Profile / the version footer reachable on the shortest viewport;
+ * scroll keeps Account / the version footer reachable on the shortest viewport;
  * [contentMaxWidth] mirrors the route host's cap on wide screens.
  */
 @ResponsivePreviews

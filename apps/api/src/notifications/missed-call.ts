@@ -277,7 +277,7 @@ function voicemailPreview(input: VoicemailNotificationInput): string | null {
   const problem = input.intake?.problem?.trim();
   const address = input.intake?.address?.trim();
   const transcript = input.transcript?.trim();
-  if (problem && address) return `${problem} · ${address}`;
+  if (problem && address) return `${problem}, ${address}`;
   if (!transcript) return null;
   return Array.from(transcript).slice(0, 140).join("");
 }

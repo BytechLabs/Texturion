@@ -109,8 +109,8 @@ struct SearchablePickerSheet<Value: Hashable>: View {
     }
 }
 
-/// The closed field for a `SearchablePickerSheet`: a bordered button with the chosen
-/// title and a chevron, drawn like `SelectField`'s menu. It owns when the sheet shows.
+/// The closed field for a `SearchablePickerSheet`: the same shape as
+/// `SelectField`'s. It owns when the sheet shows.
 struct SearchablePicker<Value: Hashable>: View {
     let options: [PickerOption<Value>]
     let selected: Value?
@@ -147,16 +147,7 @@ struct SearchablePicker<Value: Hashable>: View {
         Button {
             open = true
         } label: {
-            HStack(spacing: 6) {
-                Text(shownTitle)
-                    .font(.golos(14))
-                    .lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.scaled(IconSize.small))
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(BrandColor.olive)
-            .frame(minHeight: 44, alignment: .leading)
+            SelectTrigger(text: shownTitle)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)

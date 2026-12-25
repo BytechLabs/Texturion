@@ -1,18 +1,8 @@
 package com.loonext.android.features.settings
 
-import android.view.View
-import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
-import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.ui.node.RootForTest
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getAllSemanticsNodes
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.text.AnnotatedString
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.common.previewMe
@@ -24,10 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowDialog
-import org.robolectric.shadows.ShadowLooper
 
-/** Reads the views itself: the test rule's own finders wait forever on a dialog with a text field in it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w400dp-h900dp")
 class CloseWorkspaceCardTest {
@@ -41,13 +28,14 @@ class CloseWorkspaceCardTest {
     @get:Rule(order = 2)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private val window by lazy { WindowReader(compose) }
     private var closed = 0
 
     @Test
     fun `one press in the dialog closes it`() {
         ask()
-        press("Close workspace")
-        waitUntil("the workspace is closed") { closed == 1 }
+        window.press("Close workspace")
+        window.waitUntil("the workspace is closed") { closed == 1 }
         assertEquals(listOf("DELETE /v1/company"), server.sent.toList())
     }
 
@@ -58,12 +46,12 @@ class CloseWorkspaceCardTest {
             body = """{"error":{"code":"confirmation_code_required","message":"Enter the code."}}""",
         )
         ask()
-        press("Close workspace")
-        waitUntil("the code is asked for") { hasText("Confirm it's you") }
+        window.press("Close workspace")
+        window.waitUntil("the code is asked for") { window.shows("Confirm it's you") }
         server.answers.remove("DELETE /v1/company")
-        type("123456")
-        press("Confirm")
-        waitUntil("the workspace is closed") { closed == 1 }
+        window.type("123456")
+        window.press("Confirm")
+        window.waitUntil("the workspace is closed") { closed == 1 }
         assertEquals(
             listOf(
                 "DELETE /v1/company",
@@ -86,53 +74,6 @@ class CloseWorkspaceCardTest {
         compose.setContent {
             LoonextTheme { Column { CloseWorkspaceCard(scope, "Harbour Painting", onClosed = { closed++ }) } }
         }
-        settle()
-        nodes(compose.activity.window.decorView).single { it.words() == "Close this workspace" && it.isButton() }.press()
-    }
-
-    private fun dialog() = nodes(ShadowDialog.getLatestDialog().window!!.decorView)
-
-    private fun hasText(words: String) = dialog().any { it.words() == words }
-
-    private fun button(words: String) = dialog().single { it.words() == words && it.isButton() }
-
-    private fun press(words: String) = button(words).press()
-
-    private fun type(words: String) {
-        val field = dialog().single { SemanticsActions.SetText in it.config }
-        field.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString(words))
-        settle()
-    }
-
-    private fun SemanticsNode.press() {
-        config[SemanticsActions.OnClick].action!!.invoke()
-        settle()
-    }
-
-    private fun SemanticsNode.words() = config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }
-
-    private fun SemanticsNode.isButton() = SemanticsActions.OnClick in config
-
-    private fun nodes(view: View) = roots(view).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
-
-    private fun roots(view: View): List<RootForTest> {
-        val own = listOfNotNull(view as? RootForTest)
-        val children = (view as? ViewGroup)?.let { group -> (0 until group.childCount).map(group::getChildAt) }.orEmpty()
-        return own + children.flatMap(::roots)
-    }
-
-    private fun settle() {
-        Snapshot.sendApplyNotifications()
-        compose.mainClock.advanceTimeBy(200)
-        ShadowLooper.idleMainLooper()
-    }
-
-    private fun waitUntil(what: String, isTrue: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 30_000
-        while (!isTrue()) {
-            check(System.currentTimeMillis() < deadline) { "Still waiting: $what. Sent: ${server.sent}" }
-            settle()
-            Thread.sleep(10)
-        }
+        window.pressOnPage("Close this workspace")
     }
 }

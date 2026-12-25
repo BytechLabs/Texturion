@@ -3,7 +3,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { useEffect, useRef, useState } from "react";
 
-import { CODE_LENGTH, CodeInput } from "@/components/auth/code-input";
+import { CodeInput } from "@/components/auth/code-input";
 import { Turnstile } from "@/components/auth/turnstile";
 import type { TurnstileHandle } from "@/components/auth/turnstile";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,10 @@ import { publicEnv } from "@/env";
 import { useT } from "@/i18n/provider";
 import { emailCode } from "@/lib/auth/email-code";
 import { authErrorMessage } from "@/lib/auth/messages";
+import { MIN_EMAIL_CODE_LENGTH } from "@/lib/auth/reauth";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
+const EMAIL_CODE_LENGTH = 8;
 const RESEND_COOLDOWN_MS = 60_000;
 
 /** The code we email, typed where it was asked for, so nobody has to open a link. */
@@ -105,9 +107,10 @@ export function EmailCodeStep({
         }}
       >
         <div className="space-y-2">
-          <Label htmlFor="email-code">{t("onboarding.sixDigitCode")}</Label>
+          <Label htmlFor="email-code">{t("onboarding.emailedCodeLabel")}</Label>
           <CodeInput
             id="email-code"
+            length={EMAIL_CODE_LENGTH}
             value={code}
             onValueChange={(digits) => {
               setCode(digits);
@@ -119,7 +122,7 @@ export function EmailCodeStep({
           />
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" className="w-full" disabled={checking || code.length < CODE_LENGTH}>
+        <Button type="submit" className="w-full" disabled={checking || code.length < MIN_EMAIL_CODE_LENGTH}>
           {checking ? t("onboarding.checking") : t("onboarding.continue")}
         </Button>
       </form>

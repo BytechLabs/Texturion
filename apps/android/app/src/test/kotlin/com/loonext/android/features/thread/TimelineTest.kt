@@ -238,7 +238,7 @@ class TimelineTest {
     @Test
     fun `an outbound call speaks from the crew side, with its length`() {
         assertEquals(
-            "You called · 4m 32s",
+            "You called, 4m 32s",
             callLine(mapOf("direction" to "outbound", "outcome" to "answered", "forward_seconds" to "272")),
         )
         assertEquals(
@@ -269,7 +269,7 @@ class TimelineTest {
     @Test
     fun `an inbound call reports its outcome`() {
         assertEquals(
-            "Call answered · 4m 32s",
+            "Call answered, 4m 32s",
             callLine(mapOf("direction" to "inbound", "outcome" to "answered", "forward_seconds" to "272")),
         )
         assertEquals("Call answered", callLine(mapOf("direction" to "inbound", "outcome" to "answered")))
@@ -285,7 +285,7 @@ class TimelineTest {
         val event = callEvent(
             mapOf("direction" to "inbound", "outcome" to "answered", "forward_seconds" to "66"),
         )
-        assertEquals("Appel répondu · 1 min 6 s", eventLine(event, emptyMap(), "Dana", "fr-CA"))
+        assertEquals("Appel répondu, 1 min 6 s", eventLine(event, emptyMap(), "Dana", "fr-CA"))
     }
 
     @Test
@@ -293,7 +293,7 @@ class TimelineTest {
         // Branch order is the point: a voicemail also has outcome=voicemail, so
         // testing outcome first would swallow the message duration.
         assertEquals(
-            "Left a voicemail · 45s",
+            "Left a voicemail, 45s",
             callLine(mapOf("kind" to "voicemail", "outcome" to "voicemail", "voicemail_seconds" to "45")),
         )
         assertEquals(
@@ -331,13 +331,13 @@ class TimelineTest {
     // ---------------------------------------------------------------------
     // #272 — the audio row's caption. Extracted from the composable so the
     // failed wording is asserted rather than assumed, and so it stays
-    // identical to the iOS twin (which had a comma where this has a dot).
+    // identical to the iOS twin.
     // ---------------------------------------------------------------------
 
     @Test
     fun `the audio row says what it is, and says when it cannot play`() {
         assertEquals("Audio message", audioRowCaption(false))
-        assertEquals("Audio unavailable · tap to retry", audioRowCaption(true))
+        assertEquals("Audio unavailable. Tap to retry.", audioRowCaption(true))
     }
 
     @Test

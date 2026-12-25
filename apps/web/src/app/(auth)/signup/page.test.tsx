@@ -54,7 +54,7 @@ async function signUp() {
   });
 }
 
-const codeBox = () => screen.getByLabelText<HTMLInputElement>("Six-digit code");
+const codeBox = () => screen.getByLabelText<HTMLInputElement>("Code from the email");
 
 const type = (code: string) =>
   act(async () => { fireEvent.change(codeBox(), { target: { value: code } }); });
@@ -104,24 +104,39 @@ it("says when a new code could not be sent", async () => {
   expect(screen.getByRole("status").textContent).toMatch(/spam folder/);
 });
 
-it("opens onboarding once the sixth digit is right", async () => {
+it("opens onboarding once the last digit is right", async () => {
   await signUp();
   auth.verifyOtp.mockResolvedValueOnce({ data: { session: null }, error: new AuthApiError("expired", 403, "otp_expired") });
-  await type("12345");
+  await type("123456");
   expect(auth.verifyOtp).not.toHaveBeenCalled();
-  await type("111111");
+  await type("11111111");
   expect(screen.getByRole("alert").textContent).toMatch(/isn't right or has expired/);
   expect(router.replace).not.toHaveBeenCalled();
 
   auth.verifyOtp.mockResolvedValueOnce({ data: { session: { user: {} } }, error: null });
   // As pasted from the email, space and all.
-  await type("123 456");
+  await type("1234 5678");
   expect(auth.verifyOtp).toHaveBeenLastCalledWith({
+    email: "ana@example.test",
+    token: "12345678",
+    type: "signup",
+  });
+  expect(router.replace).toHaveBeenCalledWith("/onboarding");
+});
+
+it("sends a six-digit code from an earlier email when asked to", async () => {
+  await signUp();
+  const press = screen.getByRole<HTMLButtonElement>("button", { name: "Continue" });
+  await type("12345");
+  expect(press.disabled).toBe(true);
+  await type("123456");
+  auth.verifyOtp.mockResolvedValueOnce({ data: { session: { user: {} } }, error: null });
+  await act(async () => { fireEvent.click(press); });
+  expect(auth.verifyOtp).toHaveBeenCalledExactlyOnceWith({
     email: "ana@example.test",
     token: "123456",
     type: "signup",
   });
-  expect(router.replace).toHaveBeenCalledWith("/onboarding");
 });
 
 it("says at once that the email already has an account", async () => {

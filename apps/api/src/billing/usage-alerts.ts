@@ -185,14 +185,14 @@ function storageAbuseCopy(
 Storage on Loonext is free and nothing is paused, so this is ` +
       `just a heads-up: ${company.name} is now storing about ${used} of ` +
       `files and pictures, which is a lot more than a typical crew. If ` +
-      `that's simply how you work, great — carry on and ignore this. If it ` +
+      `that's simply how you work, great. Carry on and ignore this. If it ` +
       `looks surprising, your files are listed under each conversation and ` +
       `you can tidy up any time.
 
 Our fair use policy asks only that ` +
       `storage stays about one business keeping its own customer ` +
       `conversations. If we ever need anything from you, a human will ` +
-      `email you personally — nothing automatic will ever block or delete ` +
+      `email you personally. Nothing automatic will ever block or delete ` +
       `your files.
 
 See usage: ${usageUrl}
@@ -621,7 +621,7 @@ export async function runUsageAlertsJob(
             subject: `${company.name}: unusual call volume`,
             text:
               `${company.name} has placed ${dials} calls this period.\n\n` +
-              `Calling still works. This is a heads-up, not a limit — you can ` +
+              `Calling still works. This is a heads-up, not a limit. You can ` +
               `keep calling as normal.\n\nIf that number looks wrong, something ` +
               `may be dialling on its own. Get in touch and we'll look at it ` +
               `with you.`,
@@ -678,8 +678,8 @@ export async function runUsageAlertsJob(
           } : {
             subject: `A note about the texts coming in to ${company.name}`,
             text:
-              `Hi,\n\nNothing is blocked and nothing is charged for this — ` +
-              `incoming texts are free on every plan, and they always will ` +
+              `Hi,\n\nNothing is blocked and nothing is charged for this. ` +
+              `Incoming texts are free on every plan, and they always will ` +
               `be. This is just a heads-up that ${company.name} has received ` +
               `about ${inbound.toLocaleString()} incoming messages this ` +
               `billing period, which is well above what a typical crew sees.` +

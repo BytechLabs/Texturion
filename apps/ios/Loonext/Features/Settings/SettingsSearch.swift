@@ -117,9 +117,6 @@ func phoneSection(of entry: SettingsIndexEntry) -> SettingsSection? {
     switch entry.section {
     case "hours":
         return entry.page == "automatic-texts" ? .automaticTexts : .hours
-    // Sign-in, password, two-factor and account deletion live under Profile here.
-    case "account":
-        return .profile
     default:
         return SettingsSection.allCases.first { $0.sharedId == entry.section }
     }
@@ -143,8 +140,7 @@ func searchPhoneSettings(
     visible: [SettingsSection]
 ) -> [PhoneSettingResult] {
     searchSettings(query, locale: locale) { shared in
-        (shared == "account" && visible.contains(.profile))
-            || visible.contains { $0.sharedId == shared }
+        visible.contains { $0.sharedId == shared }
     }.compactMap { result in
         guard let section = phoneSection(of: result.entry), visible.contains(section) else {
             return nil

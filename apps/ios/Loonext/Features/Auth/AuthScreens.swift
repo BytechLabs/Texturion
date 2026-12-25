@@ -2,7 +2,9 @@ import AuthenticationServices
 import Observation
 import SwiftUI
 
-private let emailCodeLength = 6
+private let emailCodeLength = 8
+/// Codes emailed before they had eight digits.
+private let minEmailCodeLength = 6
 let minPasswordLength = 8
 
 /// One password-path attempt, kept whole so the SAME call can be retried
@@ -400,7 +402,7 @@ struct AuthColumn<Content: View>: View {
 
 /// The brand wordmark (#206, brand/README.md): 'Loonext' in Golos SemiBold
 /// with the SECOND o in the accent — olive on light, lime on dark (that's
-/// BrandColor.olive's adaptive pair). Always exactly the second o, always
+/// BrandColor.accentMark's adaptive pair). Always exactly the second o, always
 /// text spans, never an image.
 private struct Wordmark: View {
     /// #228: the product's own name, which is the same word in every language.
@@ -415,7 +417,7 @@ private struct Wordmark: View {
     var body: some View {
         (
             Text("Lo").foregroundStyle(BrandColor.ink)
-                + Text("o").foregroundStyle(BrandColor.olive)
+                + Text("o").foregroundStyle(BrandColor.accentMark)
                 + Text("next").foregroundStyle(BrandColor.ink)
         )
         .font(.golos(32, weight: .semibold))
@@ -747,7 +749,7 @@ private struct CodeForm: View {
                 )
             )
             AuthField(
-                AppStrings.translate(appLocale, "shell.mfaSixDigitLabel"),
+                AppStrings.translate(appLocale, "shell.authEmailedCodeLabel"),
                 text: $code,
                 kind: .code,
                 focus: $focus
@@ -760,7 +762,7 @@ private struct CodeForm: View {
                     appLocale,
                     model.busy ? "shell.mfaChecking" : "shell.mfaContinue"
                 ),
-                enabled: !model.busy && code.count == emailCodeLength,
+                enabled: !model.busy && code.count >= minEmailCodeLength,
                 action: submit
             )
             Text(

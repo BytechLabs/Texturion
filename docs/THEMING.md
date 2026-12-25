@@ -207,7 +207,8 @@ is the brand, and greying them would cost meaning to buy consistency.
 | Role | Web | Android | iOS |
 |---|---|---|---|
 | Accent as **text** | `--app-olive-strong` `#1a1a1a` | `BrandColor.Olive` `#666666` | `BrandColor.olive` `#666666` |
-| Accent as **decoration** (3:1) | `--app-olive` `#777777` | *(same token)* | *(same token)* |
+| Accent as **text**, dark | `--app-olive-strong` `#bdee6b` | `BrandColor.DarkOlive` `#cacaca` | `BrandColor.olive` `#cacaca` |
+| Accent as **decoration** (3:1) | `--app-olive` `#777777` | `accentMark()` `#666666`, dark `#a3e635` | `BrandColor.accentMark` `#666666`, dark `#a3e635` |
 | Empty checkbox, radio, switch (3:1) | `--control` `#777777` | *(platform control)* | *(platform control)* |
 | Brand **fill** | `--fr-brand` `#84cc16` + `--fr-on-brand` | `Lime` + `OnLimeChip` | `lime` + `onLime` |
 | Secondary text, dark | `--app-muted` `#cacaca` | `DarkMuted500` `#979797` | `muted700` `#979797` |
@@ -217,17 +218,16 @@ The token NAMES still say "olive" and "fr". They are historical; renaming them
 is a mechanical change across ~40 files and is deliberately not bundled with a
 value change, so that this repaint stayed reviewable as one thing.
 
-**The one real divergence:** web splits the accent into a decorative rung
-(`#777777`, 3:1) and a textual rung (`#1a1a1a`, 4.5:1). Both phones use a single
-`olive` for both jobs, so it has to satisfy the stricter one — `#666666` is the
-grey of the same luminance as the `#586E1B` it replaces, which is why that bar
-did not move. Giving the phones the same two-token split is a follow-up; until
-then they hold one token to the higher bar, which is the safe direction to be
-wrong in.
+**Every client splits the accent in two.** One rung is for shapes and one for
+text, icons and links. On the phones the shape rung is `accentMark`: switches,
+sliders, progress bars, rings, bars, small dots and the wordmark's second o. It
+is lime in dark mode. The text rung is `olive` (Android's `secondary` role), a
+grey in both themes. Until this split, `olive` did both jobs, so in dark mode
+the phones wrote links, counts and icons in lime.
 
 `ThemeContrastTest.kt` asserts the Android values equal iOS's, so the two phones
-cannot drift apart silently. The web/phone difference above is the one that is
-allowed, and only because it is stated here.
+cannot drift apart silently. The web differs in the values above,
+and only because it is stated here.
 
 ---
 

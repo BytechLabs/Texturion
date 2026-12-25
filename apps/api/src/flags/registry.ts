@@ -88,7 +88,7 @@ export const FEATURE_FLAGS = {
   "kill:calls": {
     what:
       "Stops new calls being placed or accepted. A call already in progress is " +
-      "never dropped — the customer on the other end did nothing wrong.",
+      "never dropped. The customer on the other end did nothing wrong.",
     default: true,
     kind: "kill-switch",
     owner: "founder",

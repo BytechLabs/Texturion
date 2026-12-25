@@ -69,16 +69,17 @@ enum ShellStrings {
             "shell.authLegalUsePolicy": "Acceptable Use Policy",
             "shell.authLegalUsePolicyPage": "https://loonext.com/legal/aup",
             "shell.authCheckEmailTitle": "Check your email",
-            "shell.authCodeSentTo": "We sent a six-digit code to {email}.",
+            "shell.authCodeSentTo": "We sent a code to {email}.",
             "shell.authResetCodeSentTo":
-                "If an account exists for {email}, we sent it a six-digit code.",
+                "If an account exists for {email}, we sent it a code.",
             "shell.authCodeCheckSpam": "No email yet? Check your spam folder.",
+            "shell.authEmailedCodeLabel": "Code from the email",
             "shell.authCodeResend": "Send a new code",
             "shell.authCodeResendIn": "Send a new code in {seconds} s",
             "shell.authCodeResent": "We sent a new code. Only the newest one works.",
             "shell.authUseAnotherEmail": "Use a different email",
             "shell.authResetTitle": "Reset your password",
-            "shell.authResetSub": "We'll email you a six-digit code.",
+            "shell.authResetSub": "We'll email you a code.",
             "shell.authSendCode": "Send code",
             "shell.authSending": "Sending…",
             "shell.authNewPasswordTitle": "Choose a new password",
@@ -96,7 +97,8 @@ enum ShellStrings {
             "shell.authNewPasswordFailed": "Couldn't save your password. Try again shortly.",
             "shell.authErrInvalidCredentials": "That email or password isn't right. Try again.",
             "shell.authErrEmailTaken": "You already have an account with this email. Sign in instead.",
-            "shell.authErrWeakPassword": "That password is too easy to guess. Use at least 8 characters.",
+            "shell.authErrWeakPassword": "That password is easy to guess or has leaked online. Choose a different one with at least 8 characters.",
+            "shell.authErrSamePassword": "That's already your password. Pick a new one.",
             "shell.authErrCodeRefused":
                 "That code isn't right or has expired. Check it, or send a new one.",
             "shell.authErrTooManyAttempts": "Too many attempts. Wait a minute and try again.",
@@ -229,7 +231,7 @@ enum ShellStrings {
             "shell.youUnread": "You, {count} unread notifications",
 
             // ── The You sheet ─────────────────────────────────────────────────
-            "shell.identityLine": "{name} · {role}",
+            "shell.identityLine": "{name}, {role}",
             "shell.theme": "Theme",
             "shell.notifications": "Notifications",
             "shell.settings": "Settings",
@@ -272,7 +274,7 @@ enum ShellStrings {
             "shell.updateBlockAction": "Update Loonext",
             "shell.updateVersion": "You are on {version}",
             "shell.updateUnknownVersion": "an unknown version",
-            "shell.updateMinimum": " · {version} or newer is required",
+            "shell.updateMinimum": ", {version} or newer is required",
 
             // ── Handing this phone to the next person (#330) ────────────────
             "shell.handOverAction": "Hand this phone to someone else",
@@ -331,18 +333,6 @@ enum ShellStrings {
             "shell.primerBody":
                 "We can notify you about new texts, missed calls and tasks assigned "
                 + "to you. You can change this in Settings.",
-
-            // ── Settings › Profile: the language THIS person reads (#228) ─────
-            "shell.languageTitle": "Your language",
-            "shell.languageDescription":
-                "The language this app is drawn in for you. Everyone on the crew "
-                + "picks their own, so changing it here changes nothing for anybody else.",
-            "shell.languageSameAsPhone": "Same as my phone",
-            "shell.languageFollowingDevice": "Right now that is {language}.",
-            "shell.languageNotCustomers":
-                "This is not the language your customers are texted in. That one "
-                + "belongs to the workspace, under Workspace.",
-            "shell.languageSaved": "Language updated.",
 
             /*
              * ── When calling itself refuses (#136…) ──────────────────────────
@@ -541,17 +531,18 @@ enum ShellStrings {
             "shell.authLegalUsePolicy": "Politique d'utilisation acceptable",
             "shell.authLegalUsePolicyPage": "https://loonext.com/fr/utilisation-acceptable",
             "shell.authCheckEmailTitle": "Vérifiez vos courriels",
-            "shell.authCodeSentTo": "Nous avons envoyé un code à six chiffres à {email}.",
+            "shell.authCodeSentTo": "Nous avons envoyé un code à {email}.",
             "shell.authResetCodeSentTo":
-                "Si un compte existe pour {email}, nous lui avons envoyé un code à six chiffres.",
+                "Si un compte existe pour {email}, nous lui avons envoyé un code.",
             "shell.authCodeCheckSpam": "Rien reçu ? Vérifiez vos courriels indésirables.",
+            "shell.authEmailedCodeLabel": "Code reçu par courriel",
             "shell.authCodeResend": "Envoyer un nouveau code",
             "shell.authCodeResendIn": "Envoyer un nouveau code dans {seconds} s",
             "shell.authCodeResent":
                 "Nous avons envoyé un nouveau code. Seul le plus récent fonctionne.",
             "shell.authUseAnotherEmail": "Utiliser un autre courriel",
             "shell.authResetTitle": "Réinitialisez votre mot de passe",
-            "shell.authResetSub": "Nous vous enverrons un code à six chiffres par courriel.",
+            "shell.authResetSub": "Nous vous enverrons un code par courriel.",
             "shell.authSendCode": "Envoyer le code",
             "shell.authSending": "Envoi…",
             "shell.authNewPasswordTitle": "Choisissez un nouveau mot de passe",
@@ -568,7 +559,8 @@ enum ShellStrings {
             "shell.authErrEmailTaken":
                 "Vous avez déjà un compte avec ce courriel. Connectez-vous plutôt.",
             "shell.authErrWeakPassword":
-                "Ce mot de passe est trop facile à deviner. Utilisez au moins 8 caractères.",
+                "Ce mot de passe est facile à deviner ou a fuité en ligne. Choisissez-en un autre d'au moins 8 caractères.",
+            "shell.authErrSamePassword": "C'est déjà votre mot de passe. Choisissez-en un nouveau.",
             "shell.authErrCodeRefused":
                 "Ce code n'est pas le bon ou a expiré. Vérifiez-le ou envoyez-en un nouveau.",
             "shell.authErrTooManyAttempts": "Trop de tentatives. Attendez une minute et réessayez.",
@@ -687,7 +679,7 @@ enum ShellStrings {
             "shell.you": "Vous",
             "shell.youUnread": "Vous, {count} notifications non lues",
 
-            "shell.identityLine": "{name} · {role}",
+            "shell.identityLine": "{name}, {role}",
             "shell.theme": "Thème",
             "shell.notifications": "Notifications",
             "shell.settings": "Paramètres",
@@ -730,7 +722,7 @@ enum ShellStrings {
             "shell.updateBlockAction": "Mettre à jour Loonext",
             "shell.updateVersion": "Vous utilisez {version}",
             "shell.updateUnknownVersion": "une version inconnue",
-            "shell.updateMinimum": " · {version} ou plus récente est requise",
+            "shell.updateMinimum": ", {version} ou plus récente est requise",
 
             "shell.handOverAction": "Confier ce téléphone à quelqu'un d'autre",
             "shell.handOverTitle": "Confier ce téléphone ?",
@@ -777,18 +769,6 @@ enum ShellStrings {
                 "Nous pouvons vous aviser des nouveaux textos, des appels manqués et "
                 + "des tâches qui vous sont assignées. Vous pouvez changer cela dans "
                 + "les paramètres.",
-
-            "shell.languageTitle": "Votre langue",
-            "shell.languageDescription":
-                "La langue dans laquelle cette application vous est présentée. Chaque "
-                + "membre de l'équipe choisit la sienne, alors la changer ici ne change "
-                + "rien pour les autres.",
-            "shell.languageSameAsPhone": "Comme mon téléphone",
-            "shell.languageFollowingDevice": "En ce moment, c'est {language}.",
-            "shell.languageNotCustomers":
-                "Ce n'est pas la langue des textos envoyés à vos clients. Celle-là "
-                + "appartient à l'espace de travail, sous Espace de travail.",
-            "shell.languageSaved": "Langue mise à jour.",
 
             // ── When calling itself refuses ───────────────────────────────────
             "shell.ringing": "Sonnerie…",

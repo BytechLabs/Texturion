@@ -96,7 +96,7 @@ object CommonStrings : AppStrings.Section {
         "telephony.temporarilyUnavailable" to
             "Calling is temporarily unavailable.",
         "telephony.connectFailed" to "Couldn't connect the call.",
-        "telephony.answerFailed" to "Couldn't answer — try again.",
+        "telephony.answerFailed" to "Couldn't answer. Try again.",
         "telephony.interruptedByCrash" to
             "A call was interrupted when the app closed unexpectedly.",
         "telephony.callInProgress" to "Call in progress",
@@ -183,7 +183,7 @@ object CommonStrings : AppStrings.Section {
         "telephony.temporarilyUnavailable" to
             "Les appels sont temporairement indisponibles.",
         "telephony.connectFailed" to "Impossible de connecter l'appel.",
-        "telephony.answerFailed" to "Impossible de répondre — réessayez.",
+        "telephony.answerFailed" to "Impossible de répondre. Réessayez.",
         "telephony.interruptedByCrash" to
             "Un appel a été interrompu lorsque l'application s'est fermée de façon inattendue.",
         "telephony.callInProgress" to "Appel en cours",

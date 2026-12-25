@@ -243,7 +243,7 @@ const ROSTER: readonly { file: string; call: string; reason: string }[] = [
     reason: '"Started {date}" ("Commencé le {date}"): a calendar day.',
   },
   {
-    file: "components/settings/two-factor-card.tsx",
+    file: "components/settings/two-factor-row.tsx",
     call: "toLocaleDateString(",
     reason: "The date goes into the name stored on a new factor, which is text the user keeps, not a label drawn on a screen.",
   },

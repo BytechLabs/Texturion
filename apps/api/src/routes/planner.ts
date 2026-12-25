@@ -9,9 +9,11 @@ import { getEnv } from "../env";
 import { reportHandledFailure } from "../observability/capture";
 import { tellBooked, upcomingBookings } from "../tasks/booking-alerts";
 import { syncRemindersAfterWrite } from "../tasks/follow-ups";
-import { bookingChanges, ownShifts, plannerWeek, undoBookings } from "../tasks/planner";
+import { dayMove, joinedPlans } from "../tasks/move-day";
+import { bookingChanges, ownShifts, plannerWeek, savedWarning, undoBookings } from "../tasks/planner";
 import { visitTexts } from "../tasks/visit-texts";
 import { executionCtxOf, parseJsonBody, parseWith, unwrap } from "./core/http";
+import type { StoredPlan } from "../tasks/dispatch";
 import { date, localTime, PUBLISH_ISSUES, range, readPlan, refusal } from "./dispatch";
 
 /** Long enough for Undo in the app (5 seconds) to land before anybody is told. */
@@ -54,6 +56,13 @@ interface SavedBookings {
   stopped_texts?: string[];
 }
 
+const moveRequest = z.object({
+  from: date,
+  to: date.optional(),
+  person: id.optional(),
+  give_to: id.optional(),
+}).refine((ask) => !ask.give_to || (ask.person && ask.person !== ask.give_to));
+
 const openHours = z.object({ open: localTime, close: localTime }).nullable().optional();
 const hoursRequest = range.extend({
   assignee_id: id,
@@ -63,11 +72,37 @@ const hoursRequest = range.extend({
   }).nullable(),
 });
 
+/** Bookings a request names outside the days it asks for, so moving one keeps what it holds and Undo can put it back. */
+async function bookingsElsewhere(db: ReturnType<typeof getDb>, companyId: string, plan: StoredPlan, ids: string[]): Promise<StoredPlan["blocks"]> {
+  const here = new Set(plan.blocks.map((block) => block.id));
+  const missing = [...new Set(ids)].filter((bookingId) => !here.has(bookingId));
+  if (missing.length === 0) return [];
+  const rows = unwrap<Omit<StoredPlan["blocks"][number], "visit" | "address_confirmed">[]>(
+    await db.from("task_schedule_blocks").select("id,task_id,assignee_id,starts_at,ends_at,locked")
+      .eq("company_id", companyId).in("id", missing),
+    "bookings in other weeks",
+  );
+  const open = new Set(plan.tasks.map((task) => task.id));
+  return rows.filter((row) => open.has(row.task_id)).map((row) => ({ ...row, visit: false, address_confirmed: false }));
+}
+
 export const plannerRoutes = new Hono<AppEnv>();
 
 plannerRoutes.get("/planner", requireCapability("conversations.read"), async (c) => {
   const plan = await readPlan(c, parseWith(range, c.req.query()));
   return c.json(plannerWeek(plan, Date.now()));
+});
+
+/** Where a day's visits would land on another day or with another person. Saving it is a plain save of its answer. */
+plannerRoutes.get("/planner/move", requireCapability("conversations.note"), async (c) => {
+  const { from, to, person, give_to: giveTo } = parseWith(moveRequest, c.req.query());
+  const now = Date.now();
+  const day = await readPlan(c, { day: from, days: 1 });
+  const { today } = plannerWeek(day, now);
+  if (from < today || (to && to < today)) throw refusal("hours");
+  if ([person, giveTo].some((asked) => asked && !day.members.some((member) => member.id === asked))) throw refusal("not_found");
+  const plan = joinedPlans(day, await readPlan(c, { day: to ?? from, days: 14 }));
+  return c.json(dayMove(plan, { from, to, person, giveTo }, now));
 });
 
 plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), async (c) => {
@@ -76,7 +111,15 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   const env = getEnv(c.env);
   const db = getDb(env);
   // A finished task leaves the plan with its last booking, and Undo brings it back.
-  const plan = await readPlan(c, { ...body, task: body.task ?? body.save[0]?.task_id });
+  const planned = await readPlan(c, { ...body, task: body.task ?? body.save[0]?.task_id });
+  const listed = new Set(planned.tasks.map((task) => task.id));
+  // Only so many tasks are read with a week, so any other one named here is read by itself.
+  const others = await Promise.all([...new Set(body.save.map((entry) => entry.task_id))].filter((task) => !listed.has(task))
+    .map((task) => readPlan(c, { day: body.day, days: 1, task })));
+  const tasks = [...planned.tasks, ...others.flatMap((other) => other.tasks.filter((task) => !listed.has(task.id)))];
+  const elsewhere = await bookingsElsewhere(db, companyId, { ...planned, tasks },
+    [...body.save.flatMap((entry) => entry.id ?? []), ...body.remove]);
+  const plan = { ...planned, tasks, blocks: [...planned.blocks, ...elsewhere] };
   const known = new Set(plan.tasks.map((task) => task.id));
   if (body.save.some((entry) => !known.has(entry.task_id))) throw refusal("not_found");
   const changes = bookingChanges(plan, body.save, body.remove);
@@ -112,10 +155,18 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   if (ctx) ctx.waitUntil(new Promise((resolve) => { setTimeout(resolve, ALERT_DELAY_MS); }).then(tell).catch(report));
   else await tell().catch(report);
 
+  // Several customers at once were offered as one choice, so there is no single text to edit.
+  const isOneTask = taskIds.length === 1;
+  const shown = new Set(plan.days.map((day) => day.date));
+  const [later] = body.save.map((entry) => entry.date).filter((day) => !shown.has(day)).toSorted();
+  const [week, laterWeek] = await Promise.all([body, later && { ...body, day: later }]
+    .map(async (days) => days ? [plannerWeek(await readPlan(c, days), Date.now())] : []));
+  const saved = new Set(changes.map((change) => change.id));
   return c.json({
-    week: plannerWeek(await readPlan(c, body), Date.now()),
-    correction: correction ?? null,
-    text: text ?? null,
+    week: week[0],
+    warning: savedWarning(saved, [...week, ...laterWeek]),
+    correction: (isOneTask && correction) || null,
+    text: (isOneTask && text) || null,
     undo: {
       ...undoBookings(plan, changes),
       assignees: taskIds.map((task_id) => ({

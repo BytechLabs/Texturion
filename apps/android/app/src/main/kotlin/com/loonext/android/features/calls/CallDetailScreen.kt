@@ -127,7 +127,7 @@ private fun CallDetailBody(
                 Column {
                     linked.forEach { task ->
                         SecondaryButton(onClick = { onOpenTask(task.id) }, compact = true) {
-                            Text(task.title + " · " + t(if (task.done) "contactsTasks.tabDone" else "contactsTasks.tabOpen"))
+                            Text(task.title + ", " + t(if (task.done) "contactsTasks.tabDone" else "contactsTasks.tabOpen"))
                         }
                     }
                 }
@@ -139,7 +139,7 @@ private fun CallDetailBody(
                 meta = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            t(callOutcomeLineKey(call)) + " · ",
+                            t(callOutcomeLineKey(call)) + ", ",
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

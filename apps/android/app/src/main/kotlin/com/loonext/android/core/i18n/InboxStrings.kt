@@ -87,7 +87,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.swipeClose" to "Close",
         "inbox.rowStateUnread" to "Unread",
         "inbox.rowStateRead" to "Read",
-        "inbox.rowPreviewNote" to "Note · {body}",
+        "inbox.rowPreviewNote" to "Note, {body}",
         "inbox.rowPreviewYou" to "You: {body}",
         "inbox.rowNotDelivered" to "Not delivered",
         // Not a sentence, but it is on screen and a language that counts
@@ -151,7 +151,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.searchIdle" to "Search your texts, tasks, and contacts.",
         "inbox.searchNoMatches" to "Nothing matches \"{query}\".",
         "inbox.searchHeadingConversations" to "Conversations",
-        "inbox.searchNotePrefix" to "Note · ",
+        "inbox.searchNotePrefix" to "Note, ",
         "inbox.searchLoadingMore" to "Loading…",
         "inbox.searchMoreResults" to "More results",
         "inbox.searchHeadingTasks" to "Tasks",
@@ -263,7 +263,7 @@ object InboxStrings : AppStrings.Section {
             "Open a conversation and reply. It goes out from the business number, and the whole crew can see it.",
         "inbox.startedMemberNoteLabel" to "Leave a note for the crew",
         "inbox.startedMemberNoteHint" to
-            "Switch the composer to Note. Notes stay inside the app — the customer never sees them.",
+            "Switch the composer to Note. Notes stay inside the app. The customer never sees them.",
         "inbox.startedMemberDoneLabel" to "Mark something done",
         "inbox.startedMemberDoneHint" to
             "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",
@@ -335,7 +335,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouHiddenQueue" to "{panel}: {count} waiting, not on your page",
         "inbox.forYouShowPanel" to "Put it back",
         "inbox.forYouLayoutSaveFailed" to
-            "We couldn't save that — it's back the way it was. Try again in a moment.",
+            "We couldn't save that. It's back the way it was. Try again in a moment.",
         "inbox.forYouPanelNoteFollowUps" to "Quotes and conversations you asked to be reminded about.",
         "inbox.forYouPanelNoteUnassigned" to "New conversations and tasks nobody has claimed.",
         "inbox.forYouPanelNoteWaiting" to "Your conversations where the customer spoke last.",
@@ -344,21 +344,21 @@ object InboxStrings : AppStrings.Section {
 
         // --- Where the customers came from (#301) -------------------------------------
         "inbox.leadSourcesTitle" to "Where your customers come from",
-        "inbox.leadSourcesBreakdown" to "New customers {new} · Returning customers {returning} · Your outreach {outreach}",
+        "inbox.leadSourcesBreakdown" to "New customers: {new}. Returning customers: {returning}. Your outreach: {outreach}.",
         "inbox.leadSourcesNoneSetUp" to
             "Add the places you advertise to see how many customers each one brings.",
         // #540: the door out of the paragraph above. Web has always had it;
         // both phones printed the instruction and offered no way to follow it.
         "inbox.leadSourcesSetOneUp" to "Set one up",
         "inbox.leadSourcesLeading" to
-            "Most of the work you can account for came from {name} — " +
+            "Most of the work you can account for came from {name}, " +
             "{count} of {total}.",
         "inbox.leadSourcesMore" to "{count} more",
         "inbox.leadSourcesWebsite" to "Your website",
         "inbox.leadSourcesWebsiteInline" to "your website",
         "inbox.leadSourcesUnknown" to "Don't know",
-        "inbox.leadSourcesFooterOne" to "Last 30 days · {count} conversation",
-        "inbox.leadSourcesFooterMany" to "Last 30 days · {count} conversations",
+        "inbox.leadSourcesFooterOne" to "Last 30 days, {count} conversation",
+        "inbox.leadSourcesFooterMany" to "Last 30 days, {count} conversations",
 
         // --- The quote pipeline (#354) --------------------------------------------------
         "inbox.pipelineTitle" to "Quotes",
@@ -397,7 +397,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.responseArcDown" to "Down from {previous} when you started",
         "inbox.responseArcUp" to "Up from {previous} when you started",
         "inbox.responseBaselineCollecting" to "Gathering a baseline. {answered} of {required} leads answered.",
-        "inbox.responseMissedCallers" to "Missed callers {total} · Reached {reached} · Waiting for a reply {unreached}",
+        "inbox.responseMissedCallers" to "Missed callers: {total}. Reached: {reached}. Waiting for a reply: {unreached}.",
         "inbox.responseNoArcTooNew" to
             "Your starting point lands once you have been here a fortnight",
         "inbox.responseNoArcNoLeads" to
@@ -410,8 +410,8 @@ object InboxStrings : AppStrings.Section {
         "inbox.responseSlowest" to "Slowest 10% of answers",
         "inbox.responseDuringHours" to "During hours ({count})",
         "inbox.responseAfterHours" to "After hours ({count})",
-        "inbox.responseByNumber" to "{number} · {count} unanswered",
-        "inbox.responseByMember" to "{name} · {count} answered",
+        "inbox.responseByNumber" to "{number}, {count} unanswered",
+        "inbox.responseByMember" to "{name}, {count} answered",
         "inbox.responseMemberFallback" to "Member",
         "inbox.responseSplitTruncated" to
             "The hours split covers your most recent {limit} " +
@@ -428,7 +428,7 @@ object InboxStrings : AppStrings.Section {
             "Nobody has answered yet. Most people do not, which is why one answer " +
             "is worth reading rather than counting.",
         "inbox.satisfactionGapTooFew" to
-            "Too few answers to average yet — {answered} of {minimum}",
+            "Too few answers to average yet, {answered} of {minimum}",
         "inbox.satisfactionRingAria" to "{score} out of 5, from {count} answers",
         "inbox.satisfactionOutOfFive" to "out of 5, from {count} answers",
         "inbox.satisfactionArcUp" to "Up from {previous} in the prior {days} days",
@@ -444,12 +444,12 @@ object InboxStrings : AppStrings.Section {
         "inbox.satisfactionByMemberOff" to
             "Per-person scores are off. In a small crew a bad week is " +
             "noise, so this stays a coaching signal rather than a " +
-            "scoreboard — turn it on in Settings.",
+            "scoreboard. Turn it on in Settings.",
         "inbox.satisfactionMemberFallback" to "Member",
         "inbox.satisfactionPoorOne" to "1 task needed a call back",
         "inbox.satisfactionPoorMany" to "{count} tasks needed a call back",
         "inbox.satisfactionOpenJob" to "Open task",
-        "inbox.satisfactionByMember" to "{name} · {count} answered",
+        "inbox.satisfactionByMember" to "{name}, {count} answered",
         "inbox.satisfactionMemberTooFew" to "Too few answers to average yet",
         "inbox.satisfactionTruncated" to "Showing the most recent {count} ratings.",
 
@@ -515,7 +515,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.swipeClose" to "Fermer",
         "inbox.rowStateUnread" to "Non lue",
         "inbox.rowStateRead" to "Lue",
-        "inbox.rowPreviewNote" to "Note · {body}",
+        "inbox.rowPreviewNote" to "Note, {body}",
         "inbox.rowPreviewYou" to "Vous : {body}",
         "inbox.rowNotDelivered" to "Non livré",
         "inbox.tagOverflow" to "+{count}",
@@ -577,7 +577,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.searchIdle" to "Recherchez vos textos, vos tâches et vos contacts.",
         "inbox.searchNoMatches" to "Aucun résultat pour « {query} ».",
         "inbox.searchHeadingConversations" to "Conversations",
-        "inbox.searchNotePrefix" to "Note · ",
+        "inbox.searchNotePrefix" to "Note, ",
         "inbox.searchLoadingMore" to "Chargement…",
         "inbox.searchMoreResults" to "Plus de résultats",
         "inbox.searchHeadingTasks" to "Tâches",
@@ -685,7 +685,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.startedMemberNoteLabel" to "Laisser une note à l'équipe",
         "inbox.startedMemberNoteHint" to
             "Basculez le champ de rédaction en mode Note. Les notes restent dans " +
-            "l'application — le client ne les voit jamais.",
+            "l'application. Le client ne les voit jamais.",
         "inbox.startedMemberDoneLabel" to "Marquer quelque chose comme fait",
         "inbox.startedMemberDoneHint" to
             "Cochez un message une fois qu'il est réglé, pour que le reste de " +
@@ -759,7 +759,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouHiddenQueue" to "{panel} : {count} en attente, absent de votre page",
         "inbox.forYouShowPanel" to "Le remettre",
         "inbox.forYouLayoutSaveFailed" to
-            "Impossible d'enregistrer — tout est revenu comme avant. Réessayez dans un moment.",
+            "Impossible d'enregistrer. Tout est revenu comme avant. Réessayez dans un moment.",
         "inbox.forYouPanelNoteFollowUps" to "Les soumissions et conversations à relancer que vous avez demandées.",
         "inbox.forYouPanelNoteUnassigned" to "Les nouvelles conversations et tâches que personne n’a prises.",
         "inbox.forYouPanelNoteWaiting" to "Vos conversations où le client a parlé en dernier.",
@@ -768,19 +768,19 @@ object InboxStrings : AppStrings.Section {
 
         // --- Where the customers came from -------------------------------------------------------
         "inbox.leadSourcesTitle" to "D'où viennent vos clients",
-        "inbox.leadSourcesBreakdown" to "Nouveaux clients {new} · Clients de retour {returning} · Vos prises de contact {outreach}",
+        "inbox.leadSourcesBreakdown" to "Nouveaux clients : {new}. Clients de retour : {returning}. Vos prises de contact : {outreach}.",
         "inbox.leadSourcesNoneSetUp" to
             "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
         "inbox.leadSourcesSetOneUp" to "En configurer une",
         "inbox.leadSourcesLeading" to
-            "La majorité du travail que vous pouvez attribuer vient de {name} — " +
+            "La majorité du travail que vous pouvez attribuer vient de {name}, " +
             "{count} sur {total}.",
         "inbox.leadSourcesMore" to "{count} de plus",
         "inbox.leadSourcesWebsite" to "Votre site web",
         "inbox.leadSourcesWebsiteInline" to "votre site web",
         "inbox.leadSourcesUnknown" to "Inconnue",
-        "inbox.leadSourcesFooterOne" to "30 derniers jours · {count} conversation",
-        "inbox.leadSourcesFooterMany" to "30 derniers jours · {count} conversations",
+        "inbox.leadSourcesFooterOne" to "30 derniers jours, {count} conversation",
+        "inbox.leadSourcesFooterMany" to "30 derniers jours, {count} conversations",
 
         // --- The quote pipeline ---------------------------------------------------------------------
         "inbox.pipelineTitle" to "Devis",
@@ -817,7 +817,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.responseArcDown" to "En baisse depuis {previous} à vos débuts",
         "inbox.responseArcUp" to "En hausse depuis {previous} à vos débuts",
         "inbox.responseBaselineCollecting" to "Collecte des données de référence. {answered} demandes sur {required} ont reçu une réponse.",
-        "inbox.responseMissedCallers" to "Appels manqués de {total} personnes · {reached} jointes · {unreached} sans réponse",
+        "inbox.responseMissedCallers" to "Appels manqués de {total} personnes, {reached} jointes, {unreached} sans réponse",
         "inbox.responseNoArcTooNew" to
             "Votre point de départ sera établi après deux semaines ici",
         "inbox.responseNoArcNoLeads" to
@@ -831,8 +831,8 @@ object InboxStrings : AppStrings.Section {
         "inbox.responseSlowest" to "Les 10 % de réponses les plus lentes",
         "inbox.responseDuringHours" to "Pendant les heures ({count})",
         "inbox.responseAfterHours" to "Hors des heures ({count})",
-        "inbox.responseByNumber" to "{number} · {count} sans réponse",
-        "inbox.responseByMember" to "{name} · {count} avec réponse",
+        "inbox.responseByNumber" to "{number}, {count} sans réponse",
+        "inbox.responseByMember" to "{name}, {count} avec réponse",
         "inbox.responseMemberFallback" to "Membre",
         "inbox.responseSplitTruncated" to
             "La répartition par heures couvre vos {limit} clients potentiels les " +
@@ -849,7 +849,7 @@ object InboxStrings : AppStrings.Section {
             "c'est pourquoi une seule réponse vaut la peine d'être lue plutôt que " +
             "comptée.",
         "inbox.satisfactionGapTooFew" to
-            "Trop peu de réponses pour faire une moyenne — {answered} sur {minimum}",
+            "Trop peu de réponses pour faire une moyenne, {answered} sur {minimum}",
         "inbox.satisfactionRingAria" to "{score} sur 5, à partir de {count} réponses",
         "inbox.satisfactionOutOfFive" to "sur 5, à partir de {count} réponses",
         "inbox.satisfactionArcUp" to "En hausse par rapport à {previous} au cours des {days} jours précédents",
@@ -866,13 +866,13 @@ object InboxStrings : AppStrings.Section {
         "inbox.satisfactionByMemberOff" to
             "Les scores par personne sont désactivés. Dans une petite équipe, une " +
             "mauvaise semaine n'est que du bruit ; cela reste donc un signal " +
-            "d'accompagnement plutôt qu'un tableau de classement — activez-les " +
+            "d'accompagnement plutôt qu'un tableau de classement. Activez-les " +
             "dans les paramètres.",
         "inbox.satisfactionMemberFallback" to "Membre",
         "inbox.satisfactionPoorOne" to "1 tâche a nécessité un rappel",
         "inbox.satisfactionPoorMany" to "{count} tâches ont nécessité un rappel",
         "inbox.satisfactionOpenJob" to "Ouvrir la tâche",
-        "inbox.satisfactionByMember" to "{name} · {count} avec réponse",
+        "inbox.satisfactionByMember" to "{name}, {count} avec réponse",
         "inbox.satisfactionMemberTooFew" to "Trop peu de réponses pour faire une moyenne",
         "inbox.satisfactionTruncated" to
             "Affichage des {count} évaluations les plus récentes.",

@@ -213,6 +213,7 @@ import com.loonext.android.ui.common.Haptics
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.accentMark
 import com.loonext.android.ui.theme.isDarkTheme
 import java.time.LocalDate
 import java.time.ZoneId
@@ -1249,7 +1250,7 @@ private fun ThreadLoaded(
                         .size(6.dp)
                         .clip(CircleShape)
                         .background(
-                            if (viewers.any { it.typing }) MaterialTheme.colorScheme.secondary
+                            if (viewers.any { it.typing }) accentMark()
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                 )
@@ -1938,21 +1939,21 @@ private fun ThreadHeader(
                             // caller's header is what it always was.
                             if (repeatBadge != null) {
                                 append(repeatBadge)
-                                append(" · ")
+                                append(", ")
                             }
                             append(statusLabel(detail.status, locale))
-                            append(" · ")
+                            append(", ")
                             append(assigneeName ?: phoneLabel)
                             if (controller.threadOptedOut == true) {
-                                append(" · ")
+                                append(", ")
                                 append(optedOutWord)
                             }
                             if (controller.blockedSender != null) {
-                                append(" · ")
+                                append(", ")
                                 append(blockedWord)
                             }
                             if (detail.muted) {
-                                append(" · ")
+                                append(", ")
                                 append(mutedWord)
                             }
                         }
