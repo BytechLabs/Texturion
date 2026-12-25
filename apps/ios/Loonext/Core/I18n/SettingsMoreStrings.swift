@@ -665,6 +665,9 @@ private let settingsMoreRegistrationEn: [String: String] = [
     "settingsMore.regDraftLine": "Not sent yet",
     "settingsMore.regWaitsForBusiness": "Carriers read these once your business is approved",
     "settingsMore.regInReview": "In review",
+    "settingsMore.regSuspended": "Stopped by the carriers",
+    "settingsMore.regSuspendedDetail": "We're sorting it out with them, and we'll tell you when your US texts are back. Canadian texts and calls still work.",
+    "settingsMore.regSuspendedReason": "What they told us: {reason}",
     "settingsMore.regApprovedOn": "Approved {date}. You can text US customers.",
     "settingsMore.regLive": "US texting is live.",
     "settingsMore.regDeactivated":
@@ -703,6 +706,9 @@ private let settingsMoreRegistrationFr: [String: String] = [
     "settingsMore.regWaitsForBusiness":
         "Les opérateurs les lisent une fois votre entreprise approuvée",
     "settingsMore.regInReview": "En révision",
+    "settingsMore.regSuspended": "Arrêtée par les fournisseurs",
+    "settingsMore.regSuspendedDetail": "Nous nous en occupons avec eux et vous avertirons du retour de vos textos vers les États-Unis. Les textos canadiens et les appels fonctionnent toujours.",
+    "settingsMore.regSuspendedReason": "Leur explication : {reason}",
     "settingsMore.regApprovedOn": "Approuvée le {date}. Vous pouvez texter vos clients américains.",
     "settingsMore.regLive": "Les textos américains sont en service.",
     "settingsMore.regDeactivated":

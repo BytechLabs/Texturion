@@ -129,6 +129,13 @@ struct RegistrationSteps: View {
                     submissionCount: rejected.submission_count,
                     onGoToField: { focusField = $0 }
                 )
+            } else if let campaign = registration.campaign, campaign.status == RegistrationStatus.suspended {
+                ReadOnlyLine(text("settingsMore.regSuspendedDetail"))
+                    .padding(.top, 8)
+                if let reason = campaign.rejection_reason {
+                    ReadOnlyLine(AppStrings.translate(appLocale, "settingsMore.regSuspendedReason", ["reason": reason]))
+                        .padding(.top, 6)
+                }
             } else if registration.campaign?.deactivated_at != nil {
                 ReadOnlyLine(text("settingsMore.regDeactivated"))
                     .padding(.top, 8)
@@ -215,6 +222,8 @@ private struct RegistrationRow: View {
             case RegistrationStatus.rejected:
                 return AppStrings.translate(appLocale, "settingsMore.regRejected")
                     + ago("settingsMore.agoSuffix", detail.rejected_at)
+            case RegistrationStatus.suspended:
+                return AppStrings.translate(appLocale, "settingsMore.regSuspended")
             case RegistrationStatus.submitted, RegistrationStatus.pending:
                 return AppStrings.translate(appLocale, "settingsMore.regInReview")
                     + ago("settingsMore.submittedSuffix", detail.submitted_at)

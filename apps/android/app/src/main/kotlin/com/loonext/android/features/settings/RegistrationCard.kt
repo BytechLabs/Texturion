@@ -137,6 +137,11 @@ internal fun RegistrationSteps(
             submissionCount = rejected.submission_count,
             onGoToField = { focusField = it },
         )
+    } else if (campaign?.status == RegistrationStatus.SUSPENDED) {
+        ReadOnlyLine(t("settingsMore.regSuspendedDetail"), Modifier.padding(top = 8.dp))
+        campaign.rejection_reason?.let {
+            ReadOnlyLine(t("settingsMore.regSuspendedReason", "reason" to it), Modifier.padding(top = 6.dp))
+        }
     } else if (campaign?.deactivated_at != null) {
         ReadOnlyLine(t("settingsMore.regDeactivated"), Modifier.padding(top = 8.dp))
     }
@@ -436,6 +441,7 @@ private fun RegistrationRow(label: String, detail: RegistrationDetail?, draftLin
             null -> t("settingsMore.regNotStarted")
             RegistrationStatus.APPROVED -> t("settingsMore.regApproved") + ago("settingsMore.agoSuffix", detail.approved_at)
             RegistrationStatus.REJECTED -> t("settingsMore.regRejected") + ago("settingsMore.agoSuffix", detail.rejected_at)
+            RegistrationStatus.SUSPENDED -> t("settingsMore.regSuspended")
             RegistrationStatus.SUBMITTED, RegistrationStatus.PENDING ->
                 t("settingsMore.regInReview") + ago("settingsMore.submittedSuffix", detail.submitted_at)
             else -> draftLine

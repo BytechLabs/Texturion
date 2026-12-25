@@ -436,6 +436,7 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
         ? campaign
         : null);
   const deactivated = campaign?.deactivated_at !== null && campaign !== null;
+  const suspended = !rejectedRow && campaign?.status === "suspended";
   const isDraft =
     !rejectedRow &&
     (brand?.status === "draft" || campaign?.status === "draft");
@@ -445,7 +446,7 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
     (brand.status === "submitted" || brand.status === "pending");
 
   const submittedAt = brand?.submitted_at ?? campaign?.submitted_at ?? null;
-  const inReview = !rejectedRow && !isDraft && submittedAt !== null;
+  const inReview = !rejectedRow && !suspended && !isDraft && submittedAt !== null;
 
   const steps: { state: StepState; label: string; detail?: string | null }[] = [
     {
@@ -474,17 +475,29 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
       description={t("settingsMore.regSectionDescription")}
     >
       <div className="space-y-4">
-        <ol className="pt-1">
-          {steps.map((step, index) => (
-            <Step
-              key={step.label}
-              state={step.state}
-              label={step.label}
-              detail={step.detail}
-              last={index === steps.length - 1}
-            />
-          ))}
-        </ol>
+        {suspended ? (
+          <div className="space-y-1 rounded-md bg-warning/10 px-3 py-2 text-sm">
+            <p className="font-medium">{t("settingsMore.regSuspended")}</p>
+            <p>{t("settingsMore.regSuspendedDetail")}</p>
+            {campaign.rejection_reason && (
+              <p className="break-words">
+                {t("settingsMore.regSuspendedReason", { reason: campaign.rejection_reason })}
+              </p>
+            )}
+          </div>
+        ) : (
+          <ol className="pt-1">
+            {steps.map((step, index) => (
+              <Step
+                key={step.label}
+                state={step.state}
+                label={step.label}
+                detail={step.detail}
+                last={index === steps.length - 1}
+              />
+            ))}
+          </ol>
+        )}
 
         {inReview && !otpOutstanding && (
           <p className="rounded-md bg-warning/10 px-3 py-2 text-sm">

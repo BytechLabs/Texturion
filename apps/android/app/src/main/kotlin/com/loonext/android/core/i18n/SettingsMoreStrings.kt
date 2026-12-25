@@ -462,6 +462,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approved",
         "settingsMore.regRejected" to "Rejected",
         "settingsMore.regInReview" to "In review",
+        "settingsMore.regSuspended" to "Stopped by the carriers",
+        "settingsMore.regSuspendedDetail" to "We're sorting it out with them, and we'll tell you when your US texts are back. Canadian texts and calls still work.",
+        "settingsMore.regSuspendedReason" to "What they told us: {reason}",
         "settingsMore.regApprovedOn" to "Approved {date}. You can text US customers.",
         "settingsMore.regLive" to "US texting is live.",
         "settingsMore.regDeactivated" to
@@ -1752,6 +1755,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approuvé",
         "settingsMore.regRejected" to "Refusé",
         "settingsMore.regInReview" to "En révision",
+        "settingsMore.regSuspended" to "Arrêtée par les fournisseurs",
+        "settingsMore.regSuspendedDetail" to "Nous nous en occupons avec eux et vous avertirons du retour de vos textos vers les États-Unis. Les textos canadiens et les appels fonctionnent toujours.",
+        "settingsMore.regSuspendedReason" to "Leur explication : {reason}",
         "settingsMore.regApprovedOn" to
             "Approuvée le {date}. Vous pouvez texter vos clients américains.",
         "settingsMore.regLive" to "Les textos américains sont en service.",

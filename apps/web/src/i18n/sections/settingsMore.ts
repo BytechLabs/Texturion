@@ -829,6 +829,9 @@ export const settingsMoreEn = {
   regStepLive: "US texting on",
   regLive: "US texting is live.",
   regApprovedOn: "Approved {date}. You can text US customers.",
+  regSuspended: "Stopped by the carriers",
+  regSuspendedDetail: "We're sorting it out with them, and we'll tell you when your US texts are back. Canadian texts and calls still work.",
+  regSuspendedReason: "What they told us: {reason}",
   regInReview:
     "US texting activates in ~3 to 7 business days (carrier approval). " +
     "Calling, receiving texts, and texting Canadian numbers already work.",
@@ -1954,6 +1957,9 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   regLive: "Les textos américains sont en service.",
   regApprovedOn:
     "Approuvée le {date}. Vous pouvez texter vos clients américains.",
+  regSuspended: "Arrêtée par les fournisseurs",
+  regSuspendedDetail: "Nous nous en occupons avec eux et vous avertirons du retour de vos textos vers les États-Unis. Les textos canadiens et les appels fonctionnent toujours.",
+  regSuspendedReason: "Leur explication : {reason}",
   regInReview:
     "Les textos américains s'activent dans environ 3 à 7 jours ouvrables " +
     "(approbation des fournisseurs). Les appels, la réception de textos et " +
