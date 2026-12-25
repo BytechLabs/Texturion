@@ -9,9 +9,10 @@ final class QuoteCustomerTests: XCTestCase {
     func testItNamesTheCustomerAndNoConversation() async throws {
         let server = AnsweringServer(["POST /v1/quotes": #"{"id":"q1","conversation_id":"c9"}"#])
         let api = QuotesApi(api: AppGraph(sessionStore: signedInStore(), transport: server).api)
+        let until = Date().addingTimeInterval(14 * 86_400).ISO8601Format()
         let quote = try await api.create(
             companyId: "c1", contactId: "k1", amountCents: 125_000,
-            description: "Porch steps", expiresAt: "2027-01-08T12:00:00Z"
+            description: "Porch steps", expiresAt: until
         )
         XCTAssertEqual(quote.conversation_id, "c9")
         let sent = await server.sent
@@ -19,7 +20,7 @@ final class QuoteCustomerTests: XCTestCase {
             "contact_id": .string("k1"),
             "amount_cents": .number(125_000),
             "description": .string("Porch steps"),
-            "expires_at": .string("2027-01-08T12:00:00Z"),
+            "expires_at": .string(until),
         ]))
     }
 
