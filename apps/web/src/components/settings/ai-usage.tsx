@@ -1,3 +1,4 @@
+import { LOU_SKILLS } from "@/components/settings/lou-skills";
 import { useT } from "@/i18n/provider";
 import type { AiFeatureUsage } from "@/lib/api/types";
 
@@ -33,6 +34,8 @@ export function AiUsage({ features }: { features: AiFeatureUsage[] }) {
   return (
     <ul className="space-y-3">
       {features.map((feature) => {
+        const skill = LOU_SKILLS[feature.key];
+        const label = skill ? t(skill.name) : feature.label;
         const pct =
           feature.cap > 0
             ? Math.min(100, Math.round((feature.used / feature.cap) * 100))
@@ -44,7 +47,7 @@ export function AiUsage({ features }: { features: AiFeatureUsage[] }) {
           <li key={feature.key}>
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-sm text-foreground first-letter:uppercase">
-                {feature.label}
+                {label}
               </span>
               <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">
                 {feature.enabled
@@ -61,11 +64,11 @@ export function AiUsage({ features }: { features: AiFeatureUsage[] }) {
               aria-label={
                 feature.enabled
                   ? t("settings.aiUsageBarAria", {
-                      label: feature.label,
+                      label,
                       used: feature.used,
                       cap: feature.cap,
                     })
-                  : t("settings.aiUsageBarAriaOff", { label: feature.label })
+                  : t("settings.aiUsageBarAriaOff", { label })
               }
             >
               <div
@@ -82,26 +85,15 @@ export function AiUsage({ features }: { features: AiFeatureUsage[] }) {
                 {t("settings.aiUsageNearCap")}
               </p>
             )}
-            {/* An empty list is NOT three zeroes. A feature used 40 times with
-                nothing recorded is an instrumentation gap, and "0 sent as
-                written" would report that gap as a verdict on the quality. */}
-            {feature.enabled && feature.outcomesRecorded > 0 ? (
-              <p className="mt-1 text-[12px] text-muted-foreground">
-                {feature.outcomes.map((outcome, index) => (
-                  <span key={outcome.label}>
-                    {index > 0 && <span aria-hidden> · </span>}
-                    <span className="tabular-nums">
-                      {outcome.count.toLocaleString(t.locale)}
-                    </span>{" "}
-                    {outcome.label}
-                  </span>
-                ))}
+            {/* Left out rather than shown as zeroes: a skill used 40 times with
+                nothing recorded says nothing about how good its work was. */}
+            {feature.enabled && feature.outcomesRecorded > 0 && (
+              <p className="mt-1 text-[12px] tabular-nums text-muted-foreground">
+                {feature.outcomes
+                  .map(({ count, label: outcome }) => `${count.toLocaleString(t.locale)} ${outcome}`)
+                  .join(", ")}
               </p>
-            ) : (feature.enabled && feature.used > 0 ? (
-              <p className="mt-1 text-[12px] text-muted-foreground">
-                {t("settings.aiUsageNoOutcomes")}
-              </p>
-            ) : null)}
+            )}
           </li>
         );
       })}

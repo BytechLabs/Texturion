@@ -11298,3 +11298,15 @@ Team put when each person joined, the owner's powers and a disabled "Hand it ove
 - **Your own devices start with the one in your hand** and stop at five until you ask for the rest. A place shows only when it is known, and never the browser's raw text.
 - **Your team's devices are one row per person**, because one press signs that person out everywhere. The owner isn't in an admin's list.
 - **What an app does on this phone only is one card**, on the phones.
+
+## D214 - everything about Lou is one page (amends D89, D117)
+
+Lou does six things, and they were described in four places under different names: cards on the Lou page, switches on its Settings tab, the same switches again under Settings, and a list on Usage. The Lou page's Activity tab was a second list of voicemails, empty for most people, of what Calls already shows. Asking for a caller's request to be picked out of a voicemail did nothing while writing voicemails out was off, and nothing said so.
+
+- **One list, one name each.** A row says where to find it and what comes out, beside its own switch. The Lou page and Settings, Lou draw the same list, and Usage uses the same names.
+- **What the business does comes first**, because Lou's replies are only as good as that sentence. It saves as it is typed.
+- **A switch that needs another turns it on.** Picking out what a caller needs reads the written voicemail, so turning it on turns that on, and it shows as off while voicemails are not written out. Its own choice is kept for when they are again.
+- **A task's address and due date are one switch.** Both are filled in for the person to check, and nobody wants one without the other.
+- **The monthly limit shows from 80% on**, on the row it belongs to. Below that it is a number nobody can act on.
+- **A member sees the same list with the switches locked** and one line that says who can change them.
+- **Lou's mark is a ring of dots** in every menu and button.
