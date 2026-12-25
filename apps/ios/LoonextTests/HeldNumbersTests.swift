@@ -346,7 +346,7 @@ final class HeldNumbersTests: XCTestCase {
             copy.kept,
             "A number on hold hasn't been given up. We're still holding it, texts "
                 + "and calls still reach it, and nothing in its history has been "
-                + "touched — you just can't send or answer from it while it's on hold."
+                + "touched. You just can't send or answer from it while it's on hold."
         )
         XCTAssertFalse(copy.kept.contains("released"))
         // The paid route is the button on the row and is NOT restated in prose:
