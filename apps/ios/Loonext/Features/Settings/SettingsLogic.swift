@@ -2058,8 +2058,7 @@ private func seasonalCancellationOffer(
 
 /// The missing-feature answer: the route to a human, and what it promises.
 ///
-/// Both sentences are read from the support constants rather than restated, for
-/// the reason that module gives: a response time typed into three clients
+/// Both sentences are the Help page's own rather than restated: a response time typed into three clients
 /// separately is a promise somebody made without knowing they were making it.
 /// Same words the help screen shows, so the offer cannot promise something the
 /// help screen does not.
@@ -2067,15 +2066,15 @@ private func missingFeatureCancellationOffer(locale: String? = nil) -> Cancellat
     CancellationOffer(
         reason: "missing_feature",
         heading: AppStrings.translate(locale, "settings.offerMissingHeading"),
-        // `supportResponseTime` and `supportFixPromise` are the SHARED support
-        // constants and stay where they are: `HelpSection` pins them word for
-        // word against the other clients, so this sentence must not fork them.
-        // Interpolated rather than concatenated so the two halves can sit in
-        // whatever order French wants them.
+        // Filled in rather than joined, so the two halves can sit in whatever order
+        // French wants them.
         body: AppStrings.translate(
             locale,
             "settings.offerMissingBody",
-            ["when": supportResponseTime, "promise": supportFixPromise]
+            [
+                "when": AppStrings.translate(locale, "settings.helpResponseTime"),
+                "promise": AppStrings.translate(locale, "settings.helpFixPromise"),
+            ]
         ),
         action: .openHelp,
         actionLabel: AppStrings.translate(locale, "settings.offerGetHelp")
