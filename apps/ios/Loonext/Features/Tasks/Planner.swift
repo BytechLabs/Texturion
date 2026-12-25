@@ -16,6 +16,7 @@ struct Planner: View {
     /// The weeks with a save on its way, so a refresh can't undo what's shown.
     @State private var saving: [String] = []
     @State private var form: BookingStart?
+    @State private var moving: MovingDay?
     @State private var hoursFor: PlannerPerson?
     @State private var offeredInitialTask = false
     @State private var correction: BookingCorrectionNotice?
@@ -69,10 +70,7 @@ struct Planner: View {
                     dayStrip
                 }
                 if let shown {
-                    Text(dayName(date).capitalizedFirst)
-                        .font(.golos(17, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
-                        .accessibilityAddTraits(.isHeader)
+                    dayHeading(shown)
                     nobodySection(shown)
                     ForEach(shown.people) { person in personSection(person, in: shown) }
                     toBookSection(shown)
@@ -118,6 +116,14 @@ struct Planner: View {
                     onRemove: remove,
                     onOpenTask: openTask
                 )
+            }
+        }
+        .sheet(item: $moving) { day in
+            if let week {
+                MoveDaySheet(week: week, date: day.id, loadWeek: loadWeek, loadMove: loadMove) { change, message in
+                    moving = nil
+                    save(change, in: week.days[0], message: message)
+                }
             }
         }
         .sheet(item: $correction, onDismiss: showWaitingNotice) { notice in
@@ -216,6 +222,22 @@ struct Planner: View {
         .accessibilityAddTraits(chosen ? [.isSelected] : [])
     }
 
+    private func dayHeading(_ week: PlannerWeek) -> some View {
+        HStack {
+            Text(dayName(date).capitalizedFirst)
+                .font(.golos(17, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            if canBook, !week.movable(on: date).isEmpty {
+                Button(text("contactsTasks.planMoveDay")) { moving = MovingDay(id: date) }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
     // MARK: - People
 
     /// The visits of the day that nobody is going to yet.
@@ -294,15 +316,7 @@ struct Planner: View {
                     .strikethrough(task.done)
                     .multilineTextAlignment(.leading)
                 if let warning = booking.warning?.text(locale: appLocale) {
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.scaled(IconSize.small))
-                            .foregroundStyle(BrandColor.overdueAmber)
-                            .accessibilityHidden(true)
-                        Text(warning)
-                            .font(.golos(13))
-                            .multilineTextAlignment(.leading)
-                    }
+                    PlannerWarningRow(text: warning)
                 }
             }
             .foregroundStyle(BrandColor.ink)
@@ -375,6 +389,10 @@ struct Planner: View {
         try await graph.api.get(
             "/v1/planner", query: PlannerWeek.query(day: day, task: initialTask), companyId: companyId
         )
+    }
+
+    private func loadMove(_ ask: DayMoveAsk) async throws -> DayMove {
+        try await graph.api.get("/v1/planner/move", query: ask.query, companyId: companyId)
     }
 
     private func load() async {

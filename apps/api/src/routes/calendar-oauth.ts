@@ -92,7 +92,7 @@ function settingsRedirect(
     | "replacement_requires_disconnect"
     | "disconnect_in_progress",
 ): string {
-  return `${env.APP_ORIGIN}/settings/profile?calendar=${outcome}`;
+  return `${env.APP_ORIGIN}/settings/account?calendar=${outcome}`;
 }
 
 async function providerMetadata<T>(

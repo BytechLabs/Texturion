@@ -458,22 +458,26 @@ private fun ThisPhoneCard(scope: SettingsScope) {
     val canLock = remember(context) { deviceCanLock(context) }
 
     SettingsCard(title = t("settings.devicesThisPhone")) {
-        LabeledSwitchRow(
-            label = t("settings.devicesAppLockLabel"),
-            supporting = if (canLock) {
-                t("settings.devicesAppLockHelp")
-            } else {
-                AppLock.cannotEnableNote(locale)
-            },
-            checked = isLockOn && canLock,
-            enabled = canLock,
-            onCheckedChange = { next -> coroutines.launch { prefs.setAppLockEnabled(next) } },
-        )
-        LabeledSwitchRow(
-            label = MeteredMedia.settingLabel(locale),
-            supporting = MeteredMedia.settingDescription(locale),
-            checked = isWifiOnly,
-            onCheckedChange = { next -> coroutines.launch { prefs.setWifiOnlyOriginals(next) } },
-        )
+        SettingsRowAnchor(anchor = "app-lock") {
+            LabeledSwitchRow(
+                label = t("settings.devicesAppLockLabel"),
+                supporting = if (canLock) {
+                    t("settings.devicesAppLockHelp")
+                } else {
+                    AppLock.cannotEnableNote(locale)
+                },
+                checked = isLockOn && canLock,
+                enabled = canLock,
+                onCheckedChange = { next -> coroutines.launch { prefs.setAppLockEnabled(next) } },
+            )
+        }
+        SettingsRowAnchor(anchor = "mobile-data") {
+            LabeledSwitchRow(
+                label = MeteredMedia.settingLabel(locale),
+                supporting = MeteredMedia.settingDescription(locale),
+                checked = isWifiOnly,
+                onCheckedChange = { next -> coroutines.launch { prefs.setWifiOnlyOriginals(next) } },
+            )
+        }
     }
 }

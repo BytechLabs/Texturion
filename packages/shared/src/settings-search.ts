@@ -1,6 +1,9 @@
 import type { Locale } from "./locale";
 import type { SettingsSectionId } from "./settings-visibility";
 
+/** The website, or the iPhone and Android apps. */
+export type SettingsClient = "web" | "phone";
+
 /**
  * #719: every setting, findable by what a person would type.
  *
@@ -17,6 +20,8 @@ export interface SettingsIndexEntry {
   anchor: string;
   /** The slug of the page when the section has more than one. */
   page?: string;
+  /** The clients that have this setting, when it is not all of them. */
+  only?: SettingsClient;
   en: readonly string[];
   fr: readonly string[];
 }
@@ -38,6 +43,11 @@ function entry(
     fr: words["fr-CA"],
     ...(page ? { page } : {}),
   };
+}
+
+/** A setting that only the website, or only the phone apps, have. */
+function only(client: SettingsClient, row: SettingsIndexEntry): SettingsIndexEntry {
+  return { ...row, only: client };
 }
 
 export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
@@ -287,24 +297,19 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
     ["For everyone on your team", "lock screen", "message preview", "hide message text", "privacy", "whole crew", "unanswered", "escalate"],
     ["Pour toute votre équipe", "écran verrouillé", "aperçu du message", "masquer le texte", "confidentialité", "toute l'équipe", "sans réponse"]),
 
-  // Profile
-  entry("profile", "display-name",
-    ["Display name", "my name", "name", "avatar", "photo", "picture"],
-    ["Nom affiché", "mon nom", "nom", "avatar", "photo"]),
-  entry("profile", "theme",
+  // Account
+  entry("account", "display-name",
+    ["Name", "profile", "my name", "display name", "avatar", "photo", "picture"],
+    ["Nom", "profil", "mon nom", "nom affiché", "avatar", "photo"]),
+  entry("account", "your-language",
+    ["Your language", "app language", "french", "english", "français", "translate"],
+    ["Votre langue", "langue de l'application", "anglais", "français", "english", "traduire"]),
+  entry("account", "theme",
     ["Theme", "dark mode", "light mode", "appearance", "colors", "night mode"],
     ["Thème", "mode sombre", "mode clair", "apparence", "couleurs", "mode nuit"]),
-  entry("profile", "shortcuts",
+  only("web", entry("account", "shortcuts",
     ["Keyboard shortcuts", "hotkeys", "keys", "command palette", "shortcut"],
-    ["Raccourcis clavier", "touches", "palette de commandes", "raccourci"]),
-  entry("profile", "sign-out",
-    ["Sign out", "log out", "logout", "leave"],
-    ["Se déconnecter", "déconnexion", "quitter"]),
-  entry("profile", "calendar",
-    ["Calendar", "two-way calendar sync", "google calendar", "outlook", "calendar connection", "time zone", "sync tasks", "calendar feed", "ics", "subscribe calendar", "apple calendar", "read only calendar"],
-    ["Calendrier", "synchronisation bidirectionnelle du calendrier", "google agenda", "outlook", "connexion au calendrier", "fuseau horaire", "agenda", "flux de calendrier", "ics", "s'abonner au calendrier", "calendrier en lecture seule"]),
-
-  // Account
+    ["Raccourcis clavier", "touches", "palette de commandes", "raccourci"])),
   entry("account", "change-email",
     ["Email", "change email", "email address", "login email"],
     ["Courriel", "changer le courriel", "adresse courriel", "adresse e-mail"]),
@@ -313,13 +318,19 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
     ["Mot de passe", "changer le mot de passe", "réinitialiser", "oublié", "méthodes de connexion", "connexion", "comptes liés", "comptes connectés"]),
   entry("account", "two-factor",
     ["Two-factor authentication", "2fa", "mfa", "authenticator", "security", "recovery codes", "totp", "passkey"],
-    ["Authentification à deux facteurs", "2fa", "mfa", "sécurité", "codes de récupération", "clé d'accès"]),
+    ["Double authentification", "authentification à deux facteurs", "2fa", "mfa", "sécurité", "codes de récupération", "clé d'accès"]),
+  entry("account", "calendar",
+    ["Calendar", "two-way calendar sync", "google calendar", "outlook", "calendar connection", "sync tasks", "calendar feed", "ics", "subscribe calendar", "apple calendar", "calendar link"],
+    ["Calendrier", "synchronisation bidirectionnelle du calendrier", "google agenda", "outlook", "connexion au calendrier", "agenda", "flux de calendrier", "ics", "s'abonner au calendrier", "lien de calendrier"]),
+  entry("account", "sign-out",
+    ["Sign out", "log out", "logout", "leave"],
+    ["Se déconnecter", "déconnexion", "quitter"]),
   entry("account", "leave-workspace",
-    ["Leave this workspace", "quit", "exit", "leave"],
-    ["Quitter cet espace", "partir", "quitter"]),
+    ["Leave workspace", "quit", "exit", "leave"],
+    ["Quitter l'espace de travail", "partir", "quitter"]),
   entry("account", "delete-account",
-    ["Delete your account", "remove account", "close account", "erase me", "privacy"],
-    ["Supprimer votre compte", "effacer mon compte", "fermer le compte", "confidentialité"]),
+    ["Delete account", "remove account", "close account", "erase me", "privacy"],
+    ["Supprimer le compte", "effacer mon compte", "fermer le compte", "confidentialité"]),
 
   // Devices
   entry("devices", "my-devices",
@@ -328,6 +339,12 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   entry("devices", "crew-devices",
     ["Your team's devices", "crew devices", "member sessions", "lost phone", "revoke"],
     ["Les appareils de votre équipe", "sessions des membres", "téléphone perdu", "révoquer"]),
+  only("phone", entry("devices", "app-lock",
+    ["Lock the app", "app lock", "face id", "touch id", "fingerprint", "biometrics", "passcode", "pin", "unlock", "security"],
+    ["Verrouiller l'application", "verrou", "verrouillage", "face id", "touch id", "empreinte", "biométrie", "code", "nip", "déverrouiller", "sécurité"])),
+  only("phone", entry("devices", "mobile-data",
+    ["Full-size photos on Wi-Fi only", "mobile data", "cellular", "data usage", "data saver", "wifi", "roaming", "photo quality"],
+    ["Photos en pleine résolution sur Wi-Fi seulement", "données mobiles", "données cellulaires", "forfait de données", "wifi", "itinérance", "qualité des photos"])),
 
   // Help
   entry("help", "help-message",
@@ -414,18 +431,20 @@ function phraseMatches(query: string, phrase: string): boolean {
 
 /**
  * The settings that match `query`, label matches first, then synonyms, each
- * group in index order. Only sections `canSee` allows are searched.
+ * group in index order. Only sections `canSee` allows are searched, and only
+ * the settings this client has.
  */
 export function searchSettings(
   query: string,
   locale: SettingsSearchLocale,
   canSee: (section: SettingsSectionId) => boolean,
+  client: SettingsClient = "web",
 ): SettingsSearchResult[] {
   const q = normalizeSettingsQuery(query);
   if (!q) return [];
   const results: SettingsSearchResult[] = [];
   for (const item of SETTINGS_INDEX) {
-    if (!canSee(item.section)) continue;
+    if (!canSee(item.section) || (item.only && item.only !== client)) continue;
     const words = locale === "fr" ? item.fr : item.en;
     const [label] = words;
     if (label === undefined) continue;

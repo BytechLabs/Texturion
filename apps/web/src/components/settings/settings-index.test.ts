@@ -100,7 +100,9 @@ describe(`#719 settings index against the pages (${cards.length} cards found, ${
   });
 
   it("SI-1: every index entry's anchor is an id on a settings page or component", () => {
-    const missing = SETTINGS_INDEX.filter((entry) => !ids.has(entry.anchor)).map((e) => e.id);
+    const missing = SETTINGS_INDEX.filter(
+      (entry) => entry.only !== "phone" && !ids.has(entry.anchor),
+    ).map((e) => e.id);
     expect(missing).toEqual([]);
   });
 

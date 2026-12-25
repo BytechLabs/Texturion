@@ -93,7 +93,7 @@ class NewPasswordScreenTest {
         show()
         type("a-long-password")
         compose.onNodeWithText("Save password").performClick()
-        waitFor("That password is too easy to guess. Use at least 8 characters.")
+        waitFor("That password is easy to guess or has leaked online. Choose a different one with at least 8 characters.")
         waitFor("Save password")
         assertFalse(done)
     }

@@ -74,10 +74,10 @@ const IDENTITY_SCOPE = [
   "components/auth/",
   "app/onboarding/",
   "components/settings/registration-fix-form.tsx",
-  "components/settings/change-password-card.tsx",
-  "components/settings/change-email-card.tsx",
-  "components/settings/two-factor-card.tsx",
-  "app/(app)/settings/profile/page.tsx",
+  "components/settings/password-row.tsx",
+  "components/settings/email-row.tsx",
+  "components/settings/two-factor-row.tsx",
+  "components/settings/profile-card.tsx",
   "app/(app)/settings/workspace/page.tsx",
 ];
 
@@ -86,8 +86,8 @@ const SIGN_IN_SCOPE = [
   "app/(auth)/",
   "components/auth/",
   "components/ui/password-input.tsx",
-  "components/settings/change-password-card.tsx",
-  "components/settings/two-factor-card.tsx",
+  "components/settings/password-row.tsx",
+  "components/settings/two-factor-row.tsx",
 ];
 
 const inScope = (rel: string, scope: readonly string[]): boolean =>
@@ -238,8 +238,8 @@ describe("#238 WCAG 2.2 criteria beyond the named three", () => {
     // what lets a phone offer the code from the message it just received.
     for (const rel of [
       "components/auth/code-input.tsx",
-      "components/settings/change-password-card.tsx",
-      "components/settings/two-factor-card.tsx",
+      "components/settings/password-row.tsx",
+      "components/settings/two-factor-row.tsx",
     ]) {
       expect(code(rel), rel).toContain("one-time-code");
     }

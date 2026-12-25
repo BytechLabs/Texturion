@@ -11,6 +11,8 @@ import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
+const AUTHENTICATOR_CODE_LENGTH = 6;
+
 type Mode = "code" | "recovery";
 
 /**
@@ -143,6 +145,7 @@ export function MfaChallenge({
         {mode === "code" ? (
           <CodeInput
             label={t("onboarding.sixDigitCode")}
+            length={AUTHENTICATOR_CODE_LENGTH}
             value={value}
             onValueChange={(digits) => {
               setValue(digits);

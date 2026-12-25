@@ -55,11 +55,12 @@ object AuthStrings : AppStrings.Section {
         // One screen for signing up, for signing in before that was finished,
         // and for a forgotten password.
         "auth.codeTitle" to "Check your email",
-        "auth.codeSentTo" to "We sent a six-digit code to {email}.",
+        "auth.codeSentTo" to "We sent a code to {email}.",
         "auth.resetCodeSentTo" to
-            "If an account exists for {email}, we sent it a six-digit code.",
+            "If an account exists for {email}, we sent it a code.",
         "auth.checking" to "Checking…",
         "auth.codeCheckSpam" to "No email yet? Check your spam folder.",
+        "auth.emailedCodeLabel" to "Code from the email",
         "auth.codeResend" to "Send a new code",
         "auth.codeResendIn" to "Send a new code in {seconds} s",
         "auth.codeResent" to "We sent a new code. Only the newest one works.",
@@ -67,7 +68,7 @@ object AuthStrings : AppStrings.Section {
 
         // ── Password reset ───────────────────────────────────────────────────
         "auth.resetTitle" to "Reset your password",
-        "auth.resetBody" to "We'll email you a six-digit code.",
+        "auth.resetBody" to "We'll email you a code.",
         "auth.sendCode" to "Send code",
         "auth.sending" to "Sending…",
         "auth.newPasswordTitle" to "Choose a new password",
@@ -84,7 +85,8 @@ object AuthStrings : AppStrings.Section {
         "auth.newPasswordFailed" to "Couldn't save your password. Try again shortly.",
         "auth.errInvalidCredentials" to "That email or password isn't right. Try again.",
         "auth.errEmailTaken" to "You already have an account with this email. Sign in instead.",
-        "auth.errWeakPassword" to "That password is too easy to guess. Use at least 8 characters.",
+        "auth.errWeakPassword" to "That password is easy to guess or has leaked online. Choose a different one with at least 8 characters.",
+        "auth.errSamePassword" to "That's already your password. Pick a new one.",
         "auth.errCodeRefused" to
             "That code isn't right or has expired. Check it, or send a new one.",
         "auth.errTooManyAttempts" to "Too many attempts. Wait a minute and try again.",
@@ -165,11 +167,12 @@ object AuthStrings : AppStrings.Section {
 
         // ── The code from the email ──────────────────────────────────────────
         "auth.codeTitle" to "Vérifiez vos courriels",
-        "auth.codeSentTo" to "Nous avons envoyé un code à six chiffres à {email}.",
+        "auth.codeSentTo" to "Nous avons envoyé un code à {email}.",
         "auth.resetCodeSentTo" to
-            "Si un compte existe pour {email}, nous lui avons envoyé un code à six chiffres.",
+            "Si un compte existe pour {email}, nous lui avons envoyé un code.",
         "auth.checking" to "Vérification…",
         "auth.codeCheckSpam" to "Rien reçu ? Vérifiez vos courriels indésirables.",
+        "auth.emailedCodeLabel" to "Code reçu par courriel",
         "auth.codeResend" to "Envoyer un nouveau code",
         "auth.codeResendIn" to "Envoyer un nouveau code dans {seconds} s",
         "auth.codeResent" to "Nous avons envoyé un nouveau code. Seul le plus récent fonctionne.",
@@ -177,7 +180,7 @@ object AuthStrings : AppStrings.Section {
 
         // ── Password reset ───────────────────────────────────────────────────
         "auth.resetTitle" to "Réinitialisez votre mot de passe",
-        "auth.resetBody" to "Nous vous enverrons un code à six chiffres par courriel.",
+        "auth.resetBody" to "Nous vous enverrons un code par courriel.",
         "auth.sendCode" to "Envoyer le code",
         "auth.sending" to "Envoi…",
         "auth.newPasswordTitle" to "Choisissez un nouveau mot de passe",
@@ -194,7 +197,8 @@ object AuthStrings : AppStrings.Section {
         "auth.errInvalidCredentials" to "Ce courriel ou ce mot de passe n'est pas le bon. Réessayez.",
         "auth.errEmailTaken" to "Vous avez déjà un compte avec ce courriel. Connectez-vous plutôt.",
         "auth.errWeakPassword" to
-            "Ce mot de passe est trop facile à deviner. Utilisez au moins 8 caractères.",
+            "Ce mot de passe est facile à deviner ou a fuité en ligne. Choisissez-en un autre d'au moins 8 caractères.",
+        "auth.errSamePassword" to "C'est déjà votre mot de passe. Choisissez-en un nouveau.",
         "auth.errCodeRefused" to
             "Ce code n'est pas le bon ou a expiré. Vérifiez-le ou envoyez-en un nouveau.",
         "auth.errTooManyAttempts" to "Trop de tentatives. Attendez une minute et réessayez.",
