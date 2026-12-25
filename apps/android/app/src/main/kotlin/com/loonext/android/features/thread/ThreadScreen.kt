@@ -404,7 +404,7 @@ fun ThreadScreen(
                         repo = repo,
                         cache = graph.storeCache,
                         companyId = companyId,
-                        conversationId = conversationId,
+                        galleryScope = GalleryScope.conversation(conversationId),
                         contactName = controller.conversation?.let { detail ->
                             detail.contact.name ?: formatPhone(detail.contact.phone_e164)
                         }.orEmpty(),

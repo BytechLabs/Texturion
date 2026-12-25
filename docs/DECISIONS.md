@@ -11467,3 +11467,11 @@ A price could only be written inside a conversation. Somebody back from a visit 
 - **The server picks the conversation**: the newest open one this person may text in, then the newest closed one. A customer with none gets one, on the number a first text would go out from. Starting it says they agreed to be texted, as writing them a first text does.
 - Sending lands in that conversation, where the answer shows up. A price that was saved but could not be texted lands there too, with the reason, and its Send button is waiting.
 - A customer who said stop is not offered a quote, and the server refuses to start a conversation for one.
+
+## D232 - a customer's files are all of their files
+
+The Files tab on a customer read one conversation. Photos from an earlier, closed conversation, from another of the business's numbers, or on a task made without a conversation were not there, and nothing said so. The phones listed photos by their file type and opened them in the browser.
+
+- **Files shows everything the customer has with the business**: every conversation this person may see, and the tasks that belong to none, newest first.
+- **Photos are pictures.** The six newest, then the five newest other files, and "See all photos and files" when there is more. That opens the same gallery a conversation has.
+- A photo or video opens inside the app, and can be saved or reported from there, on all three clients.

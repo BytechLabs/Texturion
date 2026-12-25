@@ -625,11 +625,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
             onChange={selectTab}
           />
         )}
-        <ContactHistory
-          contact={contact}
-          pane={paneOf(tab)}
-          conversationId={existingConversation?.id ?? null}
-        />
+        <ContactHistory contact={contact} pane={paneOf(tab)} />
       </div>
 
       {menuDialogs}

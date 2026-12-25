@@ -850,7 +850,7 @@ private struct ThreadBody: View {
                 AttachmentsGalleryView(
                     repo: controller.repo,
                     companyId: detail.company_id,
-                    conversationId: controller.conversationId,
+                    galleryScope: .conversation(controller.conversationId),
                     contactName: contactName,
                     onBack: { galleryOpen = false }
                 )

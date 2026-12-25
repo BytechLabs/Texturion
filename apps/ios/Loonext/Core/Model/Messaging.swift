@@ -623,7 +623,7 @@ struct Attachment: Codable, Sendable {
     let created_at: String
 }
 
-/// One item from GET /v1/conversations/:id/attachments (gallery).
+/// One item from GET /v1/conversations/:id/attachments or /v1/contacts/:id/attachments.
 struct GalleryItem: Codable, Sendable {
     let id: String
     let source: String

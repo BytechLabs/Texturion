@@ -65,7 +65,8 @@ object CacheKeys {
     fun call(companyId: String, sessionId: String) = "call/$companyId/$sessionId"
     fun voicemail(companyId: String) = "voicemail/$companyId"
     fun thread(companyId: String, conversationId: String) = "thread/$companyId/$conversationId"
-    fun gallery(companyId: String, conversationId: String) = "gallery/$companyId/$conversationId"
+    /** By conversation, or by contact for all of a customer's. */
+    fun gallery(companyId: String, scopeId: String) = "gallery/$companyId/$scopeId"
     fun notifications(companyId: String) = "notifications/$companyId"
     fun task(companyId: String, taskId: String) = "task/$companyId/$taskId"
     fun settingsHome(companyId: String) = "settingsHome/$companyId"

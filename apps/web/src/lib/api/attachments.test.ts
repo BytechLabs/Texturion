@@ -675,10 +675,10 @@ describe("useAttachmentUrl: cached for the URL's own lifetime", () => {
     const { queryClient, wrapper } = harness();
     apiFetch.mockImplementation(async () => ({ data: [], next_cursor: null }));
 
-    const first = renderHook(() => useAttachmentGallery("conv-3"), { wrapper });
+    const first = renderHook(() => useAttachmentGallery({ conversationId: "conv-3" }), { wrapper });
     await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
     first.unmount();
-    const again = renderHook(() => useAttachmentGallery("conv-3"), { wrapper });
+    const again = renderHook(() => useAttachmentGallery({ conversationId: "conv-3" }), { wrapper });
     await new Promise((resolve) => { setTimeout(resolve, 40); });
 
     expect(again.result.current.isSuccess).toBe(true);

@@ -10,9 +10,9 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.ConfirmDialog
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +38,6 @@ import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
@@ -79,9 +78,9 @@ import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 
 /**
- * "Photos & files" (#165): the conversation gallery over
- * GET /v1/conversations/:id/attachments — MMS photos + note/task files in one
- * newest-first stream, split by an Images | Files toggle. Cache-first (#176):
+ * "Photos & files" (#165): the gallery of a conversation, or of everything a
+ * customer has: MMS photos + note/task files in one newest-first stream, split
+ * by an Images | Files toggle. Cache-first (#176):
  * a revisit paints the last snapshot instantly while page 1 revalidates
  * silently — that refetch is also the per-view signed-URL mint (item URLs are
  * short-lived, so fresh head rows replace stale ones as they land). Files open
@@ -92,50 +91,25 @@ internal fun AttachmentsGalleryScreen(
     repo: MessagingRepository,
     cache: StoreCache,
     companyId: String,
-    conversationId: String,
+    galleryScope: GalleryScope,
     contactName: String,
     onBack: () -> Unit,
     onNotice: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // Read in composition, used from a plain function and a coroutine below —
-    // neither of which is a place a @Composable lookup can go.
-    val noAppForFile = t("thread.noAppForFile")
-    val reportFailed = t("thread.reportFileFailed")
-    // #228: same reason — the paging failure below is reported from a coroutine
-    // and read on this screen.
+    // #228: the paging failure below is reported from a coroutine and read on
+    // this screen, and neither is a place a @Composable lookup can go.
     val locale = LocalAppLocale.current
 
-    var viewing by remember(conversationId) { mutableStateOf<GalleryItem?>(null) }
     var view by remember { mutableStateOf(GalleryView.Images) }
-    var loadingMore by remember(conversationId) { mutableStateOf(false) }
-    var refreshKey by remember(conversationId) { mutableIntStateOf(0) }
-    // #317: the file the crew member is about to report, and whether the call
-    // is in flight. Null means no dialog.
-    var reporting by remember(conversationId) { mutableStateOf<GalleryItem?>(null) }
-    var reportInFlight by remember(conversationId) { mutableStateOf(false) }
+    var loadingMore by remember(galleryScope) { mutableStateOf(false) }
+    var refreshKey by remember(galleryScope) { mutableIntStateOf(0) }
 
-    val cacheKey = CacheKeys.gallery(companyId, conversationId)
-    val state = rememberCacheFirst(
-        cache = cache,
-        key = cacheKey,
-        refreshKey = refreshKey,
-    ) {
-        // Fresh page 1, keeping any older pages the user had already loaded so
-        // scroll-back survives the return trip (and their resume cursor too).
-        val page = repo.gallery(companyId, conversationId)
-        val freshIds = page.data.mapTo(HashSet()) { it.id }
-        val prior = cache.flowOf<GallerySnapshot>(cacheKey).value
-        val older = prior?.items?.filter { it.id !in freshIds }.orEmpty()
-        GallerySnapshot(
-            items = page.data + older,
-            nextCursor = if (older.isEmpty() || prior == null) page.next_cursor
-            else prior.nextCursor,
-        )
-    }
+    val cacheKey = CacheKeys.gallery(companyId, galleryScope.id)
+    val state = rememberGallery(repo, cache, companyId, galleryScope, refreshKey)
+    val actions = rememberGalleryActions(repo, companyId, onNotice, onReported = { refreshKey++ })
 
     fun loadMore() {
         val current = (state as? LoadState.Ready)?.value ?: return
@@ -144,7 +118,7 @@ internal fun AttachmentsGalleryScreen(
         loadingMore = true
         scope.launch {
             try {
-                val page = repo.gallery(companyId, conversationId, cursor)
+                val page = repo.gallery(companyId, galleryScope, cursor)
                 val latest = cache.flowOf<GallerySnapshot>(cacheKey).value ?: current
                 val seen = latest.items.mapTo(HashSet()) { it.id }
                 cache.put(
@@ -162,30 +136,6 @@ internal fun AttachmentsGalleryScreen(
         }
     }
 
-    fun openAttachment(item: GalleryItem) {
-        if (isGalleryImage(item) || mmsKindOf(item.content_type) == MmsKind.Video) {
-            viewing = item
-            return
-        }
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, item.url.toUri()))
-        } catch (_: Exception) {
-            onNotice(noAppForFile)
-        }
-    }
-
-    viewing?.let { item ->
-        val type = item.content_type ?: "image/jpeg"
-        AttachmentViewer(
-            label = item.file_name ?: t(if (isGalleryImage(item)) "thread.photo" else "thread.mmsKindVideo"),
-            contentType = type,
-            fileName = item.file_name ?: attachmentFileName(type),
-            preview = item.url.takeIf { isGalleryImage(item) },
-            mintOriginal = { repo.attachmentUrl(companyId, item.id, "original").url },
-            onClose = { viewing = null },
-        )
-    }
-
     Column(modifier.fillMaxSize()) {
         Row(
             Modifier
@@ -196,7 +146,7 @@ internal fun AttachmentsGalleryScreen(
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = t("thread.backToConversation"),
+                    contentDescription = t("common.back"),
                 )
             }
             Column(Modifier.weight(1f)) {
@@ -258,8 +208,8 @@ internal fun AttachmentsGalleryScreen(
                         nextCursor = nextCursor,
                         loadingMore = loadingMore,
                         onLoadMore = ::loadMore,
-                        onOpen = ::openAttachment,
-                        onReport = { reporting = it },
+                        onOpen = actions.open,
+                        onReport = actions.report,
                     )
                 } else {
                     FilesList(
@@ -267,16 +217,69 @@ internal fun AttachmentsGalleryScreen(
                         nextCursor = nextCursor,
                         loadingMore = loadingMore,
                         onLoadMore = ::loadMore,
-                        onOpen = ::openAttachment,
-                        onReport = { reporting = it },
-                        mintOriginal = { repo.attachmentUrl(companyId, it.id, "original").url },
+                        onOpen = actions.open,
+                        onReport = actions.report,
+                        mintOriginal = actions.mintOriginal,
                     )
                 }
             }
         }
     }
+}
 
-    // #317 — reporting affects EVERYONE, so it asks first.
+/** What a photo or file in a gallery can do. */
+internal class GalleryActions(
+    val open: (GalleryItem) -> Unit,
+    val report: (GalleryItem) -> Unit,
+    val mintOriginal: suspend (GalleryItem) -> String,
+)
+
+/** Opening, saving and reporting an item, with the viewer and the question they need. */
+@Composable
+internal fun rememberGalleryActions(
+    repo: MessagingRepository,
+    companyId: String,
+    onNotice: (String) -> Unit,
+    onReported: () -> Unit,
+): GalleryActions {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // Read in composition, used from a plain function and a coroutine below,
+    // neither of which is a place a @Composable lookup can go.
+    val locale = LocalAppLocale.current
+    val noAppForFile = t("thread.noAppForFile")
+    val reportFailed = t("thread.reportFileFailed")
+    var viewing by remember { mutableStateOf<GalleryItem?>(null) }
+    // #317: the file the crew member is about to report, and whether the call
+    // is in flight. Null means no dialog.
+    var reporting by remember { mutableStateOf<GalleryItem?>(null) }
+    var reportInFlight by remember { mutableStateOf(false) }
+
+    fun open(item: GalleryItem) {
+        if (isGalleryImage(item) || mmsKindOf(item.content_type) == MmsKind.Video) {
+            viewing = item
+            return
+        }
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, item.url.toUri()))
+        } catch (_: Exception) {
+            onNotice(noAppForFile)
+        }
+    }
+
+    viewing?.let { item ->
+        val type = item.content_type ?: "image/jpeg"
+        AttachmentViewer(
+            label = galleryItemLabel(item, locale),
+            contentType = type,
+            fileName = item.file_name ?: attachmentFileName(type),
+            preview = item.url.takeIf { isGalleryImage(item) },
+            mintOriginal = { repo.attachmentUrl(companyId, item.id, "original").url },
+            onClose = { viewing = null },
+        )
+    }
+
+    // #317: reporting affects EVERYONE, so it asks first.
     //
     // One beat, not a form. An accidental tap that pulls a customer's photo out
     // of the whole crew's view is worth confirming; anything longer and the
@@ -285,12 +288,8 @@ internal fun AttachmentsGalleryScreen(
     reporting?.let { target ->
         ConfirmDialog(
             title = t("thread.reportFileTitle"),
-            body = t(
-                        "thread.reportFileBody",
-                        "name" to galleryFileName(target),
-                    ),
-            confirmLabel = if (reportInFlight) t("thread.reporting")
-                        else t("thread.reportFile"),
+            body = t("thread.reportFileBody", "name" to galleryItemLabel(target, locale)),
+            confirmLabel = if (reportInFlight) t("thread.reporting") else t("thread.reportFile"),
             onConfirm = {
                 reportInFlight = true
                 scope.launch {
@@ -298,34 +297,58 @@ internal fun AttachmentsGalleryScreen(
                         .onSuccess {
                             reportInFlight = false
                             reporting = null
-                            refreshKey++
+                            onReported()
                         }
                         .onFailure {
                             reportInFlight = false
                             reporting = null
-                            Toast.makeText(
-                                context,
-                                reportFailed,
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            onNotice(reportFailed)
                         }
                 }
             },
-            onDismiss = {
-                reporting = null
-            },
+            onDismiss = { reporting = null },
             confirmEnabled = !reportInFlight,
+        )
+    }
+
+    return GalleryActions(
+        open = ::open,
+        report = { reporting = it },
+        mintOriginal = { repo.attachmentUrl(companyId, it.id, "original").url },
+    )
+}
+
+/** A gallery's newest page over whatever was loaded before, from the cache first. */
+@Composable
+internal fun rememberGallery(
+    repo: MessagingRepository,
+    cache: StoreCache,
+    companyId: String,
+    galleryScope: GalleryScope,
+    refreshKey: Int,
+): LoadState<GallerySnapshot> {
+    val cacheKey = CacheKeys.gallery(companyId, galleryScope.id)
+    return rememberCacheFirst(cache = cache, key = cacheKey, refreshKey = refreshKey) {
+        // Fresh page 1, keeping any older pages the user had already loaded so
+        // scroll-back survives the return trip (and their resume cursor too).
+        val page = repo.gallery(companyId, galleryScope)
+        val freshIds = page.data.mapTo(HashSet()) { it.id }
+        val prior = cache.flowOf<GallerySnapshot>(cacheKey).value
+        val older = prior?.items?.filter { it.id !in freshIds }.orEmpty()
+        GallerySnapshot(
+            items = page.data + older,
+            nextCursor = if (older.isEmpty() || prior == null) page.next_cursor
+            else prior.nextCursor,
         )
     }
 }
 
 /** Cached gallery state (#176): accumulated pages + the resume cursor. */
-private data class GallerySnapshot(
+internal data class GallerySnapshot(
     val items: List<GalleryItem>,
     val nextCursor: String?,
 )
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ImagesGrid(
     items: List<GalleryItem>,
@@ -346,21 +369,7 @@ private fun ImagesGrid(
         modifier = Modifier.fillMaxSize(),
     ) {
         items(items, key = { it.id }) { item ->
-            AsyncImage(
-                model = item.url,
-                contentDescription = item.file_name ?: t("thread.photo"),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    // #317: a thumbnail has no room for a menu, and long-press
-                    // is what a phone user already reaches for on one.
-                    .combinedClickable(
-                        onClick = { onOpen(item) },
-                        onLongClick = { onReport(item) },
-                        onLongClickLabel = t("thread.reportPhotoAction"),
-                    ),
-            )
+            GalleryPhoto(item, onOpen, onReport)
         }
         if (nextCursor != null) {
             item(key = "load-more", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(3) }) {
@@ -382,76 +391,115 @@ private fun FilesList(
 ) {
     LazyColumn(Modifier.fillMaxSize()) {
         items(items, key = { it.id }) { item ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpen(item) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val video = mmsKindOf(item.content_type) == MmsKind.Video
-                Icon(
-                    if (video) Icons.Outlined.PlayArrow else Icons.AutoMirrored.Filled.InsertDriveFile,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(IconSize.Large),
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        item.file_name ?: if (video) t("thread.mmsKindVideo") else galleryFileName(item),
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val meta = timedText { time ->
-                        listOfNotNull(
-                            gallerySizeLabel(item.size_bytes),
-                            time(item.created_at).takeIf { it.isNotEmpty() },
-                        ).joinToString(", ")
-                    }
-                    Text(
-                        meta.visible,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.spokenAs(meta),
-                    )
-                }
-                if (!video) {
-                    val type = item.content_type.orEmpty()
-                    AttachmentSaveButton(
-                        type,
-                        item.file_name ?: attachmentFileName(type),
-                        mintOriginal = { mintOriginal(item) },
-                    )
-                }
-                var menuOpen by rememberSaveable(item.id) { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(
-                            Icons.Default.MoreVert,
-                            contentDescription = t(
-                                "thread.fileActions",
-                                "name" to galleryFileName(item),
-                            ),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(t("thread.reportThisFile")) },
-                            onClick = {
-                                menuOpen = false
-                                onReport(item)
-                            },
-                        )
-                    }
-                }
-            }
+            GalleryFileRow(item, onOpen, onReport, mintOriginal)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         if (nextCursor != null) {
             item(key = "load-more") { LoadMoreRow(loadingMore, onLoadMore) }
+        }
+    }
+}
+
+/** One photo, square. A tap opens it, a long press reports it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun GalleryPhoto(
+    item: GalleryItem,
+    onOpen: (GalleryItem) -> Unit,
+    onReport: (GalleryItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AsyncImage(
+        model = item.url,
+        contentDescription = galleryItemLabel(item, LocalAppLocale.current),
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            // #317: a thumbnail has no room for a menu, and long-press
+            // is what a phone user already reaches for on one.
+            .combinedClickable(
+                onClick = { onOpen(item) },
+                onLongClick = { onReport(item) },
+                onLongClickLabel = t("thread.reportPhotoAction"),
+            ),
+    )
+}
+
+/** One file or video: what it is, how big, when, and its save and report. */
+@Composable
+internal fun GalleryFileRow(
+    item: GalleryItem,
+    onOpen: (GalleryItem) -> Unit,
+    onReport: (GalleryItem) -> Unit,
+    mintOriginal: suspend (GalleryItem) -> String,
+) {
+    val label = galleryItemLabel(item, LocalAppLocale.current)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onOpen(item) }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val video = mmsKindOf(item.content_type) == MmsKind.Video
+        Icon(
+            if (video) Icons.Outlined.PlayArrow else Icons.AutoMirrored.Filled.InsertDriveFile,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(IconSize.Large),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val meta = timedText { time ->
+                listOfNotNull(
+                    gallerySizeLabel(item.size_bytes),
+                    time(item.created_at).takeIf { it.isNotEmpty() },
+                ).joinToString(", ")
+            }
+            Text(
+                meta.visible,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.spokenAs(meta),
+            )
+        }
+        if (!video) {
+            val type = item.content_type.orEmpty()
+            AttachmentSaveButton(
+                type,
+                item.file_name ?: attachmentFileName(type),
+                mintOriginal = { mintOriginal(item) },
+            )
+        }
+        var menuOpen by rememberSaveable(item.id) { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(
+                    Icons.Default.MoreVert,
+                    contentDescription = t(
+                        "thread.fileActions",
+                        "name" to label,
+                    ),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(t("thread.reportThisFile")) },
+                    onClick = {
+                        menuOpen = false
+                        onReport(item)
+                    },
+                )
+            }
         }
     }
 }

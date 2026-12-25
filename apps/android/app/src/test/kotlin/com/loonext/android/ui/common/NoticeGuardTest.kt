@@ -38,10 +38,6 @@ class NoticeGuardTest {
                 "the action is 'Load' on a data-saver prompt: neither an Undo nor an Open",
             ),
             GuardException(
-                "features/thread/AttachmentsGalleryScreen.kt", toastRule, 1,
-                "a plain failure report from a full-screen viewer that has no snackbar host",
-            ),
-            GuardException(
                 "ui/common/VoicemailTranscript.kt", toastRule, 1,
                 "'copied' feedback from a long press inside a row, no host in reach",
             ),

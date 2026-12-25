@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { makeTranslate } from "@/i18n/translate";
 import type { GalleryItem } from "@/lib/api/types";
 
 import {
@@ -10,6 +11,8 @@ import {
   itemsForTab,
   sourceLabel,
 } from "./gallery-grouping";
+
+const t = makeTranslate("en");
 
 function item(partial: Partial<GalleryItem>): GalleryItem {
   return {
@@ -39,9 +42,9 @@ describe(itemsForTab, () => {
 
 describe(sourceLabel, () => {
   it("maps the canonical source enum to display tags", () => {
-    expect(sourceLabel("mms")).toBe("Message");
-    expect(sourceLabel("note")).toBe("Note");
-    expect(sourceLabel("task")).toBe("Task");
+    expect(sourceLabel("mms", t)).toBe("Text");
+    expect(sourceLabel("note", t)).toBe("Note");
+    expect(sourceLabel("task", t)).toBe("Task");
   });
 });
 
@@ -99,11 +102,12 @@ describe(formatBytes, () => {
 });
 
 describe(fileLabel, () => {
-  it("prefers the stored name, else derives from the content type", () => {
-    expect(fileLabel(item({ file_name: "quote.pdf" }))).toBe("quote.pdf");
-    expect(fileLabel(item({ file_name: null, content_type: "application/pdf" }))).toBe(
+  it("prefers the stored name, else says what it is", () => {
+    expect(fileLabel(item({ file_name: "quote.pdf" }), t)).toBe("quote.pdf");
+    expect(fileLabel(item({ file_name: null, kind: "file", content_type: "application/pdf" }), t)).toBe(
       "PDF file",
     );
-    expect(fileLabel(item({ file_name: null, content_type: null }))).toBe("File");
+    expect(fileLabel(item({ file_name: null, content_type: "image/jpeg" }), t)).toBe("Photo");
+    expect(fileLabel(item({ file_name: null, kind: "file", content_type: null }), t)).toBe("File");
   });
 });

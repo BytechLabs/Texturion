@@ -1,50 +1,80 @@
 import SwiftUI
 
-/// #740: the photos and files shared with this contact, from their thread's gallery.
-/// First rows only, with "Show all" for the rest; a tap opens the file in whatever app
-/// handles it. A contact with no thread has none. The Android twin is
+private let contactPhotosPerRow = 3
+private let contactPhotoCap = 2 * contactPhotosPerRow
+
+/// #740: the customer's newest photos and files, from every conversation and task
+/// they have. The gallery, one press away, holds the rest. The Android twin is
 /// `ContactFilesSection.kt`.
 @MainActor
 struct ContactFilesSection: View {
-    let graph: AppGraph
     let companyId: String
-    let conversationId: String?
+    let contactId: String
+    let contactName: String
 
-    @State private var state: LoadState<[GalleryItem]> = .loading
-    @State private var showAll = false
+    private let repo: MessagingRepository
+
+    @State private var state: LoadState<Page<GalleryItem>> = .loading
     @State private var refreshKey = 0
+    @State private var viewing: GalleryItem?
+    @State private var reporting: GalleryItem?
+    @State private var galleryOpen = false
 
-    @Environment(\.openURL) private var openURL
     @Environment(\.appLocale) private var appLocale
 
+    init(graph: AppGraph, companyId: String, contactId: String, contactName: String) {
+        self.companyId = companyId
+        self.contactId = contactId
+        self.contactName = contactName
+        repo = MessagingRepository(api: graph.api)
+    }
+
     var body: some View {
-        content
-            // Signed URLs expire, so every visit reads a fresh page rather than a cache.
-            .task(id: "\(conversationId ?? "")|\(refreshKey)") { await load() }
+        // The gallery covers the outer view and an opened photo the inner one: one
+        // view can hold only one of them.
+        VStack(spacing: 0) {
+            content
+                .galleryItems(
+                    repo: repo,
+                    companyId: companyId,
+                    viewing: $viewing,
+                    reporting: $reporting,
+                    onReported: { refreshKey += 1 },
+                    onNotice: { AppRouter.shared.say($0) }
+                )
+        }
+        .frame(maxWidth: .infinity)
+        // Signed URLs expire, so every visit reads a fresh page rather than a cache.
+        .task(id: "\(contactId)|\(refreshKey)") { await load() }
+        .fullScreenCover(isPresented: $galleryOpen, onDismiss: { refreshKey += 1 }) {
+            AttachmentsGalleryView(
+                repo: repo,
+                companyId: companyId,
+                galleryScope: .contact(contactId),
+                contactName: contactName,
+                onBack: { galleryOpen = false }
+            )
+        }
     }
 
     @ViewBuilder
     private var content: some View {
-        if conversationId == nil {
-            empty
-        } else {
-            switch state {
-            case .loading:
-                HStack {
-                    Spacer()
-                    ProgressView().controlSize(.small)
-                    Spacer()
-                }
-                .padding(.vertical, 12)
-            case .failed(let message):
-                LoadError(message: message, variant: .inline) { refreshKey += 1 }
-                    .padding(.horizontal, 6)
-            case .ready(let items):
-                if items.isEmpty {
-                    empty
-                } else {
-                    list(items)
-                }
+        switch state {
+        case .loading:
+            HStack {
+                Spacer()
+                ProgressView().controlSize(.small)
+                Spacer()
+            }
+            .padding(.vertical, 12)
+        case .failed(let message):
+            LoadError(message: message, variant: .inline) { refreshKey += 1 }
+                .padding(.horizontal, 6)
+        case .ready(let page):
+            if page.data.isEmpty {
+                empty
+            } else {
+                newest(page)
             }
         }
     }
@@ -58,61 +88,62 @@ struct ContactFilesSection: View {
         )
     }
 
-    private func list(_ items: [GalleryItem]) -> some View {
-        let shown = cappedContactRows(items, showAll: showAll)
-        return VStack(alignment: .leading, spacing: 6) {
-            PaperCard {
-                ForEach(shown, id: \.id) { item in
-                    row(item)
-                    if item.id != shown.last?.id {
-                        RowDivider()
-                    }
+    private func newest(_ page: Page<GalleryItem>) -> some View {
+        let photos = Array(galleryItemsFor(.images, page.data).prefix(contactPhotoCap))
+        let files = cappedContactRows(galleryItemsFor(.files, page.data), showAll: false)
+        let more = page.next_cursor != nil || photos.count + files.count < page.data.count
+        return VStack(alignment: .leading, spacing: 12) {
+            if !photos.isEmpty { photoGrid(photos) }
+            if !files.isEmpty { fileList(files) }
+            if more {
+                Button(AppStrings.translate(appLocale, "contactsTasks.seeAllFiles")) {
+                    galleryOpen = true
                 }
-            }
-            if shown.count < items.count {
-                Button(
-                    AppStrings.translate(
-                        appLocale,
-                        "contactsTasks.showAll",
-                        ["count": String(items.count)]
-                    )
-                ) { showAll = true }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, 6)
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .frame(minHeight: 44)
             }
         }
     }
 
-    private func row(_ item: GalleryItem) -> some View {
-        Button {
-            if let url = URL(string: item.url) { openURL(url) }
-        } label: {
-            HStack(spacing: 11) {
-                Image(systemName: isGalleryImage(item) ? "photo" : "doc")
-                    .font(.scaled(IconSize.standard))
-                    .foregroundStyle(BrandColor.muted500)
-                    .accessibilityHidden(true)
-                Text(galleryFileName(item))
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.ink)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
+    private func photoGrid(_ photos: [GalleryItem]) -> some View {
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: contactPhotosPerRow),
+            spacing: 4
+        ) {
+            ForEach(photos, id: \.id) { item in
+                GalleryPhotoTile(item: item, onOpen: { viewing = item }, onReport: { reporting = item })
             }
-            .padding(.horizontal, 15)
-            .frame(minHeight: 48)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+    }
+
+    private func fileList(_ files: [GalleryItem]) -> some View {
+        PaperCard {
+            ForEach(files, id: \.id) { item in
+                fileRow(item)
+                if item.id != files.last?.id {
+                    RowDivider()
+                }
+            }
+        }
+    }
+
+    private func fileRow(_ item: GalleryItem) -> some View {
+        GalleryFileRow(
+            item: item,
+            repo: repo,
+            companyId: companyId,
+            onView: { viewing = item },
+            onReport: { reporting = item },
+            onNotice: { AppRouter.shared.say($0) }
+        )
+        .padding(.horizontal, 15)
+        .frame(minHeight: 48)
     }
 
     private func load() async {
-        guard let conversationId else { return }
         do {
-            let page = try await MessagingRepository(api: graph.api)
-                .gallery(companyId: companyId, conversationId: conversationId)
-            state = .ready(page.data)
+            state = .ready(try await repo.gallery(companyId: companyId, scope: .contact(contactId)))
         } catch {
             if case .ready = state {
                 // Keep the stale list on a quiet refetch failure.

@@ -64,6 +64,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +87,9 @@ import com.loonext.android.features.quotes.QuoteCustomerSheet
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.TimezoneSelect
 import com.loonext.android.features.settings.billingCurrencyOrNull
+import com.loonext.android.features.tasks.TaskNotice
+import com.loonext.android.features.thread.AttachmentsGalleryScreen
+import com.loonext.android.features.thread.GalleryScope
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.ContactActionId
 import com.loonext.android.ui.common.ContactActionsInput
@@ -218,6 +222,8 @@ internal fun ContactDetailScreen(
     var refreshKey by remember(contactId) { mutableIntStateOf(0) }
     var erasure by remember(contactId) { mutableStateOf<CustomerErasure?>(null) }
     var showErasure by remember(contactId) { mutableStateOf(false) }
+    var galleryOpen by rememberSaveable(contactId) { mutableStateOf(false) }
+    val pageState = rememberSaveableStateHolder()
 
     // #176 cache-first: a reopened contact paints instantly from StoreCache
     // while the fetch revalidates silently; the loading state can only ever
@@ -278,71 +284,90 @@ internal fun ContactDetailScreen(
             .onSuccess { conversation = it }
     }
 
-    Column(modifier.fillMaxSize()) {
-        // Paper-circle back button · centered muted crumb · balancing spacer.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PaperIconButton(
-                icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                onClick = onBack,
-                contentDescription = t("contactsTasks.backToContacts"),
-            )
-            Text(
-                t("contactsTasks.contactHeading"),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.size(44.dp))
-        }
+    val customer = (state as? LoadState.Ready)?.value
+    if (galleryOpen && customer != null) {
+        AttachmentsGalleryScreen(
+            repo = remember(graph) { MessagingRepository(graph.api) },
+            cache = graph.storeCache,
+            companyId = companyId,
+            galleryScope = GalleryScope.contact(contactId),
+            contactName = customer.name ?: formatPhone(customer.phone_e164),
+            onBack = { galleryOpen = false },
+            onNotice = { graph.taskNotices.tryEmit(TaskNotice(it)) },
+            modifier = modifier,
+        )
+        return
+    }
 
-        val receipt = erasure?.takeIf { it.state == "erasing" || (notFound && it.state == "erased") }
-        if (receipt != null) {
-            CustomerErasureReceipt(receipt)
-        } else when (val current = state) {
-            is LoadState.Loading -> ContactDetailSkeleton()
-            is LoadState.Failed ->
-                if (notFound) {
-                    Text(
-                        t("contactsTasks.contactGone"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp),
-                    )
-                } else {
-                    LoadError(current.message, onRetry = { refreshKey++ })
-                }
+    // Kept while the gallery is open, so back is the tab and place they left.
+    pageState.SaveableStateProvider("contact") {
+        Column(modifier.fillMaxSize()) {
+            // Paper-circle back button · centered muted crumb · balancing spacer.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PaperIconButton(
+                    icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                    onClick = onBack,
+                    contentDescription = t("contactsTasks.backToContacts"),
+                )
+                Text(
+                    t("contactsTasks.contactHeading"),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.size(44.dp))
+            }
 
-            is LoadState.Ready -> ContactDetailBody(
-                graph = graph,
-                mutations = mutations,
-                companyId = companyId,
-                callerIdName = callerIdName,
-                canUnmerge = canUnmerge,
-                canDelete = canDelete,
-                canBlock = canBlock,
-                role = role,
-                companyLocale = liveCompanyLocale,
-                currency = currency,
-                contact = current.value,
-                members = members,
-                conversation = conversation,
-                onChanged = { refreshKey++ },
-                onDeleted = onContactDeleted,
-                onErase = { showErasure = true },
-                onOpenConversation = onOpenConversation,
-                onComposeNew = onComposeNew,
-                onComposeNumber = onComposeNumber,
-                onOpenTask = onOpenTask,
-            )
+            val receipt = erasure?.takeIf { it.state == "erasing" || (notFound && it.state == "erased") }
+            if (receipt != null) {
+                CustomerErasureReceipt(receipt)
+            } else when (val current = state) {
+                is LoadState.Loading -> ContactDetailSkeleton()
+                is LoadState.Failed ->
+                    if (notFound) {
+                        Text(
+                            t("contactsTasks.contactGone"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(24.dp),
+                        )
+                    } else {
+                        LoadError(current.message, onRetry = { refreshKey++ })
+                    }
+
+                is LoadState.Ready -> ContactDetailBody(
+                    graph = graph,
+                    mutations = mutations,
+                    companyId = companyId,
+                    callerIdName = callerIdName,
+                    canUnmerge = canUnmerge,
+                    canDelete = canDelete,
+                    canBlock = canBlock,
+                    role = role,
+                    companyLocale = liveCompanyLocale,
+                    currency = currency,
+                    contact = current.value,
+                    members = members,
+                    conversation = conversation,
+                    onChanged = { refreshKey++ },
+                    onDeleted = onContactDeleted,
+                    onErase = { showErasure = true },
+                    onOpenConversation = onOpenConversation,
+                    onComposeNew = onComposeNew,
+                    onComposeNumber = onComposeNumber,
+                    onOpenTask = onOpenTask,
+                    onSeeAllFiles = { galleryOpen = true },
+                )
+            }
         }
     }
     if (showErasure) {
@@ -377,6 +402,7 @@ private fun ContactDetailBody(
     onComposeNew: ((String) -> Unit)?,
     onComposeNumber: ((String, String) -> Unit)?,
     onOpenTask: ((String) -> Unit)?,
+    onSeeAllFiles: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -1212,7 +1238,8 @@ private fun ContactDetailBody(
             ContactFilesSection(
                 graph = graph,
                 companyId = companyId,
-                conversationId = conversation?.id,
+                contactId = contact.id,
+                onSeeAll = onSeeAllFiles,
             )
         }
 

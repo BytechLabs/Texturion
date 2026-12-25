@@ -358,13 +358,12 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Photos & files (#165 / #317) ------------------------------------------
         "thread.photosAndFiles" to "Photos & files",
-        "thread.backToConversation" to "Back to conversation",
         "thread.galleryImages" to "Images",
         "thread.galleryFiles" to "Files",
         "thread.noPhotosLoaded" to "No photos loaded yet.",
-        "thread.noPhotosYet" to "No photos in this conversation yet.",
+        "thread.noPhotosYet" to "No photos yet",
         "thread.noFilesLoaded" to "No files loaded yet.",
-        "thread.noFilesYet" to "No files in this conversation yet.",
+        "thread.noFilesYet" to "No files yet",
         "thread.loadMore" to "Load more",
         "thread.noAppForFile" to "No app on this device can open that file.",
         "thread.fileActions" to "Actions for {name}",
@@ -1184,13 +1183,12 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Photos & files (#165 / #317) ------------------------------------------
         "thread.photosAndFiles" to "Photos et fichiers",
-        "thread.backToConversation" to "Retour à la conversation",
         "thread.galleryImages" to "Images",
         "thread.galleryFiles" to "Fichiers",
         "thread.noPhotosLoaded" to "Aucune photo chargée pour l'instant.",
-        "thread.noPhotosYet" to "Aucune photo dans cette conversation.",
+        "thread.noPhotosYet" to "Aucune photo pour l'instant",
         "thread.noFilesLoaded" to "Aucun fichier chargé pour l'instant.",
-        "thread.noFilesYet" to "Aucun fichier dans cette conversation.",
+        "thread.noFilesYet" to "Aucun fichier pour l'instant",
         "thread.loadMore" to "Charger plus",
         "thread.noAppForFile" to
             "Aucune application sur cet appareil ne peut ouvrir ce fichier.",

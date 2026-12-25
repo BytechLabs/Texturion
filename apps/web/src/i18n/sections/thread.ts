@@ -87,6 +87,7 @@ export const threadEn = {
   // The coarse media kinds a non-image MMS chip is labelled with (#189).
   mediaImage: "Image",
   mediaAudio: "Audio",
+  mediaPhoto: "Photo",
   mediaVideo: "Video",
   mediaContactCard: "Contact card",
   mediaCalendarInvite: "Calendar invite",
@@ -97,15 +98,18 @@ export const threadEn = {
 
   // --- The attachments gallery (attachments-gallery.tsx) --------------------
   attachments: "Attachments",
-  galleryDescription: "Photos and files shared in the conversation with {name}.",
+  galleryDescription: "Photos and files from {name}.",
   tabImages: "Images",
   tabFiles: "Files",
   galleryLoadFailed: "We couldn't load the attachments.",
   loadMore: "Load more",
   loadingMore: "Loading…",
-  noPhotosYet: "No photos shared in this conversation yet.",
-  noFilesYet: "No files shared in this conversation yet.",
-  openGalleryPhotoAria: "Open {source} photo from {when}",
+  noPhotosYet: "No photos yet",
+  noFilesYet: "No files yet",
+  openGalleryPhotoAria: "Open photo from {when}",
+  gallerySourceText: "Text",
+  gallerySourceNote: "Note",
+  fileOfType: "{type} file",
   viewAllAttachmentsAria: "View all attachments ({count})",
 
   // --- One message bubble (message-bubble.tsx) ------------------------------
@@ -912,6 +916,7 @@ export const threadFr: Translated<typeof threadEn> = {
 
   mediaImage: "Image",
   mediaAudio: "Audio",
+  mediaPhoto: "Photo",
   mediaVideo: "Vidéo",
   mediaContactCard: "Fiche de contact",
   mediaCalendarInvite: "Invitation au calendrier",
@@ -923,15 +928,18 @@ export const threadFr: Translated<typeof threadEn> = {
   // --- The attachments gallery ---------------------------------------------
   attachments: "Pièces jointes",
   galleryDescription:
-    "Photos et fichiers partagés dans la conversation avec {name}.",
+    "Photos et fichiers de {name}.",
   tabImages: "Images",
   tabFiles: "Fichiers",
   galleryLoadFailed: "Impossible de charger les pièces jointes.",
   loadMore: "Afficher plus",
   loadingMore: "Chargement…",
-  noPhotosYet: "Aucune photo partagée dans cette conversation pour l'instant.",
-  noFilesYet: "Aucun fichier partagé dans cette conversation pour l'instant.",
-  openGalleryPhotoAria: "Ouvrir la photo {source} du {when}",
+  noPhotosYet: "Aucune photo pour l'instant",
+  noFilesYet: "Aucun fichier pour l'instant",
+  openGalleryPhotoAria: "Ouvrir la photo du {when}",
+  gallerySourceText: "Texto",
+  gallerySourceNote: "Note",
+  fileOfType: "Fichier {type}",
   viewAllAttachmentsAria: "Voir toutes les pièces jointes ({count})",
 
   // --- One message bubble ---------------------------------------------------

@@ -33,10 +33,30 @@ func galleryItemsFor(_ view: GalleryViewMode, _ items: [GalleryItem]) -> [Galler
     }
 }
 
-/// A file row's display name — MMS attachments have no file_name on record.
-func galleryFileName(_ item: GalleryItem) -> String {
+/// Whose photos and files: one conversation's, or everything a customer has.
+struct GalleryScope: Hashable, Sendable {
+    let owner: String
+    let id: String
+
+    static func conversation(_ id: String) -> GalleryScope {
+        GalleryScope(owner: "conversations", id: id)
+    }
+
+    static func contact(_ id: String) -> GalleryScope {
+        GalleryScope(owner: "contacts", id: id)
+    }
+}
+
+func isGalleryVideo(_ item: GalleryItem) -> Bool {
+    MediaKind.of(item.content_type) == .video
+}
+
+/// What an item is called: its file name, or what it is when a text gave it none.
+func galleryItemLabel(_ item: GalleryItem, _ locale: String?) -> String {
     if let name = item.file_name, !name.isBlank { return name }
-    return item.source == "mms" ? "Text-message attachment" : "Attachment"
+    if isGalleryImage(item) { return AppStrings.translate(locale, "thread.photo") }
+    if isGalleryVideo(item) { return AppStrings.translate(locale, "thread.videoAttachment") }
+    return AppStrings.translate(locale, "thread.fileAttachment")
 }
 
 /// "312 B" / "48 KB" / "2.4 MB" — nil when the size wasn't recorded.
@@ -50,16 +70,15 @@ func gallerySizeLabel(_ sizeBytes: Int?) -> String? {
 
 // MARK: - Screen
 
-/// "Photos & files": the conversation gallery over
-/// GET /v1/conversations/:id/attachments — MMS photos + note/task files in one
-/// newest-first stream, split by an Images | Files toggle. Every visit
-/// refetches, which is the per-view signed-URL mint (item URLs are short-lived
-/// by design and never cached). Items open externally via the system opener.
+/// "Photos & files": the gallery of a conversation, or of everything a customer
+/// has. MMS photos + note/task files in one newest-first stream, split by an
+/// Images | Files toggle. Every visit refetches, which is the per-view
+/// signed-URL mint (item URLs are short-lived by design and never cached). Items open externally via the system opener.
 @MainActor
 struct AttachmentsGalleryView: View {
     let repo: MessagingRepository
     let companyId: String
-    let conversationId: String
+    let galleryScope: GalleryScope
     let contactName: String
     let onBack: @MainActor () -> Void
 
@@ -73,11 +92,8 @@ struct AttachmentsGalleryView: View {
     // thread's notice channel would be invisible beneath the cover.
     @State private var noticeText: String?
     @State private var noticeDismissTask: Task<Void, Never>?
-    /// #317: the file the crew member is about to report. Nil means no dialog.
     @State private var reporting: GalleryItem?
-    @State private var reportInFlight = false
 
-    @Environment(\.openURL) private var openURL
     @Environment(\.appLocale) private var appLocale
 
     private var viewOptions: [SegmentedOption<GalleryViewMode>] {
@@ -111,45 +127,20 @@ struct AttachmentsGalleryView: View {
             }
         }
         .background(BrandColor.canvas.ignoresSafeArea())
-        .fullScreenCover(isPresented: Binding(
-            get: { viewing != nil }, set: { if !$0 { viewing = nil } }
-        )) {
-            if let item = viewing {
-                AttachmentViewer(
-                    label: mediaLabel(item),
-                    contentType: item.content_type ?? "image/jpeg",
-                    fileName: item.file_name,
-                    preview: isGalleryImage(item) ? URL(string: item.url) : nil,
-                    mintOriginal: { try await mintOriginal(item) }
-                )
-            }
-        }
-        // #317 — reporting affects EVERYONE, so it asks first.
-        //
-        // One beat, not a form. An accidental long-press that pulls a
-        // customer's photo out of the whole crew's view is worth confirming;
-        // anything longer and the person hesitates, and hesitating is how
-        // somebody opens the file instead of flagging it.
-        .confirmDialog(
-            AppStrings.translate(appLocale, "thread.reportFileTitle"),
-            item: $reporting,
-            message: { file in
-                AppStrings.translate(
-                    appLocale,
-                    "thread.reportFileBody",
-                    ["name": galleryFileName(file)]
-                )
-            },
-            confirmLabel: AppStrings.translate(appLocale, "thread.reportFile")
-        ) { _ in
-            confirmReport()
-        }
-        .task(id: "\(conversationId)|\(refreshKey)") {
+        .galleryItems(
+            repo: repo,
+            companyId: companyId,
+            viewing: $viewing,
+            reporting: $reporting,
+            onReported: { refreshKey += 1 },
+            onNotice: { notify($0) }
+        )
+        .task(id: "\(galleryScope.id)|\(refreshKey)") {
             if case .ready = state {} else { state = .loading }
             do {
                 let page = try await repo.gallery(
                     companyId: companyId,
-                    conversationId: conversationId
+                    scope: galleryScope
                 )
                 nextCursor = page.next_cursor
                 state = .ready(page.data)
@@ -168,7 +159,7 @@ struct AttachmentsGalleryView: View {
                     .frame(width: 36, height: 36)
             }
             .accessibilityLabel(
-                AppStrings.translate(appLocale, "thread.backToConversation")
+                AppStrings.translate(appLocale, "common.back")
             )
             VStack(alignment: .leading, spacing: 1) {
                 Text(AppStrings.translate(appLocale, "thread.photosAndFiles"))
@@ -234,32 +225,7 @@ struct AttachmentsGalleryView: View {
                 spacing: 4
             ) {
                 ForEach(items, id: \.id) { item in
-                    Button {
-                        open(item)
-                    } label: {
-                        BrandColor.avatarTint
-                            .overlay(
-                                AsyncImage(url: URL(string: item.url)) { phase in
-                                    switch phase {
-                                    case .success(let image):
-                                        image.resizable().aspectRatio(contentMode: .fill)
-                                    case .failure:
-                                        Image(systemName: "photo")
-                                            .foregroundStyle(.secondary)
-                                    default:
-                                        ProgressView()
-                                    }
-                                }
-                            )
-                            .aspectRatio(1, contentMode: .fit)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(
-                        item.file_name
-                            ?? AppStrings.translate(appLocale, "thread.photo")
-                    )
-                    .contextMenu { reportButton(item) }
+                    GalleryPhotoTile(item: item, onOpen: { viewing = item }, onReport: { reporting = item })
                 }
             }
             .padding(.horizontal, 12)
@@ -273,42 +239,15 @@ struct AttachmentsGalleryView: View {
     private func filesList(_ items: [GalleryItem]) -> some View {
         List {
             ForEach(items, id: \.id) { item in
-                HStack(spacing: 0) {
-                    Button {
-                        open(item)
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: isVideo(item) ? "play" : "doc")
-                                .foregroundStyle(BrandColor.muted500)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(mediaLabel(item))
-                                    .font(.golos(13.5, weight: .semibold))
-                                    .foregroundStyle(BrandColor.ink)
-                                    .lineLimit(1)
-                                let meta = timedText(locale: appLocale) { time in
-                                    [gallerySizeLabel(item.size_bytes), time(item.created_at)]
-                                        .compactMap { $0 }
-                                        .filter { !$0.isEmpty }
-                                        .joined(separator: ", ")
-                                }
-                                Text(meta.visible)
-                                .spokenAs(meta)
-                                .font(.golos(11))
-                                .foregroundStyle(BrandColor.muted500)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    Spacer()
-                    if !isVideo(item) {
-                        AttachmentSaveButton(
-                            fileName: item.file_name ?? attachmentFileName(item.content_type ?? ""),
-                            mintOriginal: { try await mintOriginal(item) }
-                        )
-                    }
-                }
+                GalleryFileRow(
+                    item: item,
+                    repo: repo,
+                    companyId: companyId,
+                    onView: { viewing = item },
+                    onReport: { reporting = item },
+                    onNotice: { notify($0) }
+                )
                 .listRowBackground(BrandColor.canvas)
-                .contextMenu { reportButton(item) }
             }
             if nextCursor != nil {
                 loadMoreRow
@@ -318,24 +257,6 @@ struct AttachmentsGalleryView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-    }
-
-    /// #317 — the one secondary action a gallery item has.
-    ///
-    /// `.contextMenu` on both arms rather than a trailing control on one: a
-    /// thumbnail has no room for a button, long-press is what a phone user
-    /// already reaches for, and using the same modifier in both places means
-    /// the photo and the file behave identically.
-    @ViewBuilder
-    private func reportButton(_ item: GalleryItem) -> some View {
-        Button(role: .destructive) {
-            reporting = item
-        } label: {
-            Label(
-                AppStrings.translate(appLocale, "thread.reportThisFile"),
-                systemImage: "exclamationmark.shield"
-            )
-        }
     }
 
     private var loadMoreRow: some View {
@@ -355,32 +276,6 @@ struct AttachmentsGalleryView: View {
         .padding(.vertical, 8)
     }
 
-    private func confirmReport() {
-        guard let target = reporting, !reportInFlight else { return }
-        reportInFlight = true
-        // Same shape as loadMore() right below: a bare Task, mutating state
-        // after the await. Matching it rather than inventing a variant keeps
-        // this view's concurrency story one story.
-        Task {
-            do {
-                _ = try await repo.reportAttachment(
-                    companyId: companyId,
-                    attachmentId: target.id
-                )
-                reporting = nil
-                // The point of reporting is that the file leaves everyone's
-                // view, so the gallery reloads rather than keeping the thumbnail.
-                refreshKey += 1
-            } catch {
-                reporting = nil
-                notify(
-                    AppStrings.translate(appLocale, "thread.reportFileFailed")
-                )
-            }
-            reportInFlight = false
-        }
-    }
-
     private func loadMore() {
         guard let cursor = nextCursor, !loadingMore else { return }
         loadingMore = true
@@ -388,7 +283,7 @@ struct AttachmentsGalleryView: View {
             do {
                 let page = try await repo.gallery(
                     companyId: companyId,
-                    conversationId: conversationId,
+                    scope: galleryScope,
                     cursor: cursor
                 )
                 nextCursor = page.next_cursor
@@ -402,33 +297,6 @@ struct AttachmentsGalleryView: View {
         }
     }
 
-    private func isVideo(_ item: GalleryItem) -> Bool {
-        MediaKind.of(item.content_type) == .video
-    }
-
-    private func mediaLabel(_ item: GalleryItem) -> String {
-        if let name = item.file_name, !name.isBlank { return name }
-        if isGalleryImage(item) { return AppStrings.translate(appLocale, "thread.photo") }
-        if isVideo(item) { return AppStrings.translate(appLocale, "thread.videoAttachment") }
-        return galleryFileName(item)
-    }
-
-    private func mintOriginal(_ item: GalleryItem) async throws -> String {
-        try await repo.attachmentUrl(companyId: companyId, attachmentId: item.id, variant: "original").url
-    }
-
-    private func open(_ item: GalleryItem) {
-        if isGalleryImage(item) || isVideo(item) {
-            viewing = item
-            return
-        }
-        guard let url = URL(string: item.url) else {
-            notify(AppStrings.translate(appLocale, "thread.fileCantOpen"))
-            return
-        }
-        openURL(url)
-    }
-
     private func notify(_ text: String) {
         noticeText = text
         noticeDismissTask?.cancel()
@@ -436,6 +304,232 @@ struct AttachmentsGalleryView: View {
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { noticeText = nil }
         }
+    }
+}
+
+// MARK: - One item, wherever it is listed
+
+/// One photo, square. A tap opens it, a long press offers to report it.
+@MainActor
+struct GalleryPhotoTile: View {
+    let item: GalleryItem
+    let onOpen: @MainActor () -> Void
+    let onReport: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        Button(action: onOpen) {
+            BrandColor.avatarTint
+                .overlay(picture)
+                .aspectRatio(1, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(galleryItemLabel(item, appLocale))
+        .contextMenu { GalleryReportButton(onReport: onReport) }
+    }
+
+    private var picture: some View {
+        AsyncImage(url: URL(string: item.url)) { phase in
+            switch phase {
+            case .success(let image):
+                image.resizable().aspectRatio(contentMode: .fill)
+            case .failure:
+                Image(systemName: "photo")
+                    .foregroundStyle(.secondary)
+            default:
+                ProgressView()
+            }
+        }
+    }
+}
+
+/// One file or video: what it is, how big, when, and a way to save it.
+@MainActor
+struct GalleryFileRow: View {
+    let item: GalleryItem
+    let repo: MessagingRepository
+    let companyId: String
+    /// Plays a video. A file opens in whatever app handles it.
+    let onView: @MainActor () -> Void
+    let onReport: @MainActor () -> Void
+    let onNotice: @MainActor (String) -> Void
+
+    @Environment(\.openURL) private var openURL
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button {
+                open()
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: isGalleryVideo(item) ? "play" : "doc")
+                        .foregroundStyle(BrandColor.muted500)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(galleryItemLabel(item, appLocale))
+                            .font(.golos(13.5, weight: .semibold))
+                            .foregroundStyle(BrandColor.ink)
+                            .lineLimit(1)
+                        sizeAndTime
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if !isGalleryVideo(item) {
+                AttachmentSaveButton(
+                    fileName: item.file_name ?? attachmentFileName(item.content_type ?? ""),
+                    mintOriginal: {
+                        try await repo.attachmentUrl(
+                            companyId: companyId, attachmentId: item.id, variant: "original"
+                        ).url
+                    }
+                )
+            }
+        }
+        .contextMenu { GalleryReportButton(onReport: onReport) }
+    }
+
+    private var sizeAndTime: some View {
+        let meta = timedText(locale: appLocale) { time in
+            [gallerySizeLabel(item.size_bytes), time(item.created_at)]
+                .compactMap { $0 }
+                .filter { !$0.isEmpty }
+                .joined(separator: ", ")
+        }
+        return Text(meta.visible)
+            .spokenAs(meta)
+            .font(.golos(11))
+            .foregroundStyle(BrandColor.muted500)
+    }
+
+    private func open() {
+        if isGalleryVideo(item) {
+            onView()
+            return
+        }
+        guard let url = URL(string: item.url) else {
+            onNotice(AppStrings.translate(appLocale, "thread.fileCantOpen"))
+            return
+        }
+        openURL(url)
+    }
+}
+
+/// #317: the one secondary action a gallery item has. A thumbnail has no room for
+/// a button and long-press is what a phone user already reaches for, so the photo
+/// and the file behave identically.
+private struct GalleryReportButton: View {
+    let onReport: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        Button(role: .destructive, action: onReport) {
+            Label(
+                AppStrings.translate(appLocale, "thread.reportThisFile"),
+                systemImage: "exclamationmark.shield"
+            )
+        }
+    }
+}
+
+/// The viewer and the report question behind a list of gallery items.
+private struct GalleryItemsModifier: ViewModifier {
+    let repo: MessagingRepository
+    let companyId: String
+    @Binding var viewing: GalleryItem?
+    @Binding var reporting: GalleryItem?
+    let onReported: @MainActor () -> Void
+    let onNotice: @MainActor (String) -> Void
+
+    @State private var reportInFlight = false
+    @Environment(\.appLocale) private var appLocale
+
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(isPresented: Binding(
+                get: { viewing != nil }, set: { if !$0 { viewing = nil } }
+            )) {
+                if let item = viewing { viewer(item) }
+            }
+            // #317: reporting affects EVERYONE, so it asks first.
+            //
+            // One beat, not a form. An accidental long-press that pulls a
+            // customer's photo out of the whole crew's view is worth confirming;
+            // anything longer and the person hesitates, and hesitating is how
+            // somebody opens the file instead of flagging it.
+            .confirmDialog(
+                AppStrings.translate(appLocale, "thread.reportFileTitle"),
+                item: $reporting,
+                message: { file in
+                    AppStrings.translate(
+                        appLocale,
+                        "thread.reportFileBody",
+                        ["name": galleryItemLabel(file, appLocale)]
+                    )
+                },
+                confirmLabel: AppStrings.translate(appLocale, "thread.reportFile")
+            ) { file in
+                report(file)
+            }
+    }
+
+    private func viewer(_ item: GalleryItem) -> some View {
+        AttachmentViewer(
+            label: galleryItemLabel(item, appLocale),
+            contentType: item.content_type ?? "image/jpeg",
+            fileName: item.file_name,
+            preview: isGalleryImage(item) ? URL(string: item.url) : nil,
+            mintOriginal: {
+                try await repo.attachmentUrl(
+                    companyId: companyId, attachmentId: item.id, variant: "original"
+                ).url
+            }
+        )
+    }
+
+    private func report(_ item: GalleryItem) {
+        guard !reportInFlight else { return }
+        reportInFlight = true
+        Task {
+            do {
+                _ = try await repo.reportAttachment(companyId: companyId, attachmentId: item.id)
+                // The point of reporting is that the file leaves everyone's
+                // view, so the list reloads rather than keeping the thumbnail.
+                onReported()
+            } catch {
+                onNotice(AppStrings.translate(appLocale, "thread.reportFileFailed"))
+            }
+            reportInFlight = false
+        }
+    }
+}
+
+extension View {
+    /// Opens and reports the gallery items this view lists.
+    func galleryItems(
+        repo: MessagingRepository,
+        companyId: String,
+        viewing: Binding<GalleryItem?>,
+        reporting: Binding<GalleryItem?>,
+        onReported: @escaping @MainActor () -> Void,
+        onNotice: @escaping @MainActor (String) -> Void
+    ) -> some View {
+        modifier(
+            GalleryItemsModifier(
+                repo: repo,
+                companyId: companyId,
+                viewing: viewing,
+                reporting: reporting,
+                onReported: onReported,
+                onNotice: onNotice
+            )
+        )
     }
 }
 
@@ -470,7 +564,7 @@ struct AttachmentsGalleryView: View {
                 Image(systemName: "doc")
                     .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(galleryFileName(item))
+                    Text(galleryItemLabel(item, nil))
                         .font(.golos(16))
                     Text(gallerySizeLabel(item.size_bytes) ?? "")
                         .font(.golos(12))

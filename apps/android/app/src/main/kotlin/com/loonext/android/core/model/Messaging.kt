@@ -664,7 +664,7 @@ data class Attachment(
     val created_at: String,
 )
 
-/** One item from GET /v1/conversations/:id/attachments (gallery). */
+/** One item from GET /v1/conversations/:id/attachments or /v1/contacts/:id/attachments. */
 @Serializable
 data class GalleryItem(
     val id: String,

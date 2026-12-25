@@ -130,9 +130,9 @@ export const keys = {
       [companyId, "conversations", "pinned-messages", conversationId] as const,
     events: (companyId: string, conversationId: string) =>
       [companyId, "conversations", "events", conversationId] as const,
-    /** The attachments gallery — union of message + note + task media (§5.2). */
-    attachments: (companyId: string, conversationId: string) =>
-      [companyId, "conversations", "attachments", conversationId] as const,
+    /** The attachments gallery of a conversation or a customer, by that id (§5.2). */
+    attachments: (companyId: string, scopeId: string) =>
+      [companyId, "conversations", "attachments", scopeId] as const,
   },
 
   /** Root for every message thread in the company. */

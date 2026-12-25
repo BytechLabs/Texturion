@@ -1057,18 +1057,18 @@ struct MessagingRepository: Sendable {
         try await api.delete("/v1/attachments/\(attachmentId)", companyId: companyId)
     }
 
-    /// The conversation gallery (D21): MMS + note/task attachments merged,
+    /// The gallery of a conversation or a customer (D21): MMS + note/task attachments merged,
     /// newest first, cursor-paged. Every item carries a freshly-minted
     /// short-lived signed URL — fetched per view, NEVER cached (each visit to
     /// the gallery refetches, which is the per-view mint).
     func gallery(
         companyId: String,
-        conversationId: String,
+        scope: GalleryScope,
         cursor: String? = nil,
         limit: Int = 50
     ) async throws -> Page<GalleryItem> {
         try await api.get(
-            "/v1/conversations/\(conversationId)/attachments",
+            "/v1/\(scope.owner)/\(scope.id)/attachments",
             query: ["cursor": cursor, "limit": String(limit)],
             companyId: companyId
         )

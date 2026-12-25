@@ -522,7 +522,8 @@ struct ContactDetailView: View {
                     ContactFilesSection(
                         graph: graph,
                         companyId: companyId,
-                        conversationId: conversationId
+                        contactId: contact.id,
+                        contactName: shownName(contact)
                     )
                 }
             }
