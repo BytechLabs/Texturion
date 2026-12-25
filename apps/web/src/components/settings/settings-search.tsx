@@ -119,29 +119,36 @@ export function focusSettingsAnchor(anchor: string): () => void {
 }
 
 /**
- * Lives in the settings shell, which stays mounted across settings pages: it
- * answers a search result being opened, and a URL that arrives with `#anchor`.
+ * Calls `run` for a URL that arrives with `#anchor` and for each search result
+ * opened after it. Returns a function that stops it.
  */
+export function onSettingsAnchor(run: (anchor: string) => void): () => void {
+  const fromHash = () => {
+    const hash = window.location.hash.slice(1);
+    if (hash) run(decodeURIComponent(hash));
+  };
+  const onEvent = (event: Event) => run((event as CustomEvent<string>).detail);
+  fromHash();
+  window.addEventListener(SETTINGS_ANCHOR_EVENT, onEvent);
+  window.addEventListener("hashchange", fromHash);
+  return () => {
+    window.removeEventListener(SETTINGS_ANCHOR_EVENT, onEvent);
+    window.removeEventListener("hashchange", fromHash);
+  };
+}
+
+/** Lives in the settings shell, which stays mounted across settings pages. */
 export function SettingsAnchorFocus() {
   const pathname = usePathname();
   useEffect(() => {
     let stop: (() => void) | undefined;
-    const run = (anchor: string) => {
+    const unsubscribe = onSettingsAnchor((anchor) => {
       stop?.();
       stop = focusSettingsAnchor(anchor);
-    };
-    const fromHash = () => {
-      const hash = window.location.hash.slice(1);
-      if (hash) run(decodeURIComponent(hash));
-    };
-    const onEvent = (event: Event) => run((event as CustomEvent<string>).detail);
-    fromHash();
-    window.addEventListener(SETTINGS_ANCHOR_EVENT, onEvent);
-    window.addEventListener("hashchange", fromHash);
+    });
     return () => {
       stop?.();
-      window.removeEventListener(SETTINGS_ANCHOR_EVENT, onEvent);
-      window.removeEventListener("hashchange", fromHash);
+      unsubscribe();
     };
   // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a route change can replace the anchor with the same hash.
   }, [pathname]);

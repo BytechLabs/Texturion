@@ -105,20 +105,16 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     icon: Phone,
   },
   {
-    // FEATURE-GAPS Step 1 — after-hours away reply.
     id: "hours",
-    slug: "away-reply",
+    slug: "business-hours",
+    formerSlugs: ["away-reply"],
     label: "settingsMore.navHours",
-    // #237: "reminders" is in the LABEL, not only the description. This section
-    // is where the appointment-reminder rules live, and a flagship feature
-    // findable only by opening a row called "Business hours" is not findable.
     description: "settingsMore.navHoursDesc",
     icon: Clock,
   },
   {
-    // #689 — how the texts we send for the workspace behave. Beside Away reply
-    // because both answer "what do we text on the crew's behalf". It reuses the
-    // "hours" section id, so it is gated exactly as Away reply is (settings.manage).
+    // #689 — every text we send for the workspace. It reuses the "hours"
+    // section id, so both are gated the same way (settings.manage).
     id: "hours",
     slug: "automatic-texts",
     label: "settingsMore.navAutoTexts",
@@ -126,8 +122,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     icon: MessageSquareDashed,
   },
   {
-    // D43 Calls v2 — the whole calling surface (text-back, voicemail,
-    // screening, caller ID). The slug stays 'missed-calls' so old links keep
+    // D43 Calls v2 — voicemail, how the phones ring, screening, caller ID. The slug stays 'missed-calls' so old links keep
     // working.
     id: "calling",
     slug: "missed-calls",

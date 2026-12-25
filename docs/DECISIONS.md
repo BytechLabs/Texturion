@@ -11250,3 +11250,15 @@ Somebody opening Settings > Numbers saw three ways to get another number, a regi
 - **A badge is for a number that isn't working.** There is none for active, bought or transferred.
 - **A landline is taken off texting, not released.** Its calls never left the other carrier.
 - **Registration is one line once it is approved**, at the end of the page.
+
+## D212 - every automatic text is on one page (amends D158)
+
+The texts the product sends by itself were spread over three pages: the missed-call text under Calling, the away reply, the emergency reply and the reminders under Business hours, and the rating question under Automatic texts, which showed its timing and never what it says. Automatic texts opened on eleven settings about waiting and expiring. On one screen some messages saved as they were typed and others needed a button.
+
+- **One card for each text, in the order an owner meets them:** missed calls, away reply, emergency texts, appointment reminders, rating question. A card shows the words that go out, the rating question's included.
+- **When a text waits, and for how long, is under "More options".** It is folded away while every value there is the default, and open once one is changed or a search asks for it.
+- **A picker's list says which choice is the default.** There is no caption under each control.
+- **Every message saves as it is typed.** Reminders keep a button, because saving them moves reminders that are already planned.
+- **What US registration holds up is said once, at the top.** The missed-call text and the away reply each said it before.
+- **The note at the end says what never changes and is true of every text above it.** STOP ends all of them, and reminders and the rating question never go out at night. The replies answer a customer who has just written or called, so they go out at any hour.
+- **Business hours keeps the week, closed dates and who is on call.**

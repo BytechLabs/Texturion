@@ -150,7 +150,8 @@ export function validateHostedDocument(
  * True when the company holds numbers and every live one is hosted — i.e.
  * every call still rings the owner's existing carrier, so missed-call
  * text-back has nothing to observe. Drives the one quiet caveat line on
- * Settings → Missed calls. Released rows don't count either way.
+ * Settings → Calling and on the missed-call text. Released rows don't count
+ * either way.
  */
 export function onlyHostedNumbers(
   numbers: readonly PhoneNumberSummary[],

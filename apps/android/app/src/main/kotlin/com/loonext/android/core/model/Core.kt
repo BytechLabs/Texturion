@@ -644,7 +644,7 @@ data class CompanyView(
     /**
      * Automatic texts (#689). An absent key decodes to the server's default,
      * never false/0: a Worker that predates a field must not read as "off".
-     * The same defaults are stated on screen by [AutoTexts].
+     * [AutoTexts] marks the same defaults in its pickers.
      */
     val hold_scheduled_on_reply: Boolean = true,
     val hold_reminders_on_reply: Boolean = true,

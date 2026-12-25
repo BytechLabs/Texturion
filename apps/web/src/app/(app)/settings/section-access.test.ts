@@ -293,6 +293,7 @@ describe("path resolution", () => {
     // the id is the contract the phones share. Matching on the wrong one is
     // how a rename silently un-gates a page.
     expect(settingsSectionForPath("/settings/missed-calls")?.id).toBe("calling");
+    expect(settingsSectionForPath("/settings/business-hours")?.id).toBe("hours");
     expect(settingsSectionForPath("/settings/away-reply")?.id).toBe("hours");
     expect(settingsSectionForPath("/settings/automatic-texts")?.id).toBe("hours");
     expect(settingsSectionForPath("/settings/whats-new")?.id).toBe("whatsNew");

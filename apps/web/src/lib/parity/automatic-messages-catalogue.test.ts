@@ -42,6 +42,7 @@ describe.each(CLIENTS)("automatic messages on $client", ({ paths, separator }) =
       awayDefault: copy.awayReply,
       emergencyDefault: copy.emergencyAck,
       emergencySafetyLine: copy.emergencySafetyLine,
+      ratingAskDefault: copy.ratingAsk,
     };
     const different = Object.entries(defaults)
       .filter(([key, text]) => !source.includes(`"settings.${key}"${separator} "${text}"`))

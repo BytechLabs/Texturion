@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// An automatic message with its own save button, shown once the words differ.
+/// An automatic message that saves as it is typed.
 ///
 /// `content` is anything to say about the message as it is being typed.
 @MainActor
@@ -9,20 +9,20 @@ struct AutoMessageForm<Content: View>: View {
     let settingKey: String
     let label: String
     let hint: String
-    /// The owner's own words, or nil while the default goes out.
-    let saved: String?
     let defaultText: String
-    let saveLabel: String
-    let savedNotice: String
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
     let content: (String) -> Content
 
     @State private var text: String
-    @State private var saving = false
+    @State private var autosave: DebouncedTextSave
+    /// Nil until something is typed, then whether it went through.
+    @State private var isSaved: Bool?
     @State private var error: String?
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.scenePhase) private var scenePhase
 
+    /// `saved` is the owner's own words, or nil while the default goes out.
     init(
         scope: SettingsScope,
         settingKey: String,
@@ -30,8 +30,6 @@ struct AutoMessageForm<Content: View>: View {
         hint: String,
         saved: String?,
         defaultText: String,
-        saveLabel: String,
-        savedNotice: String,
         onCompanyUpdated: @escaping @MainActor (CompanyView) -> Void,
         @ViewBuilder content: @escaping (String) -> Content
     ) {
@@ -39,19 +37,16 @@ struct AutoMessageForm<Content: View>: View {
         self.settingKey = settingKey
         self.label = label
         self.hint = hint
-        self.saved = saved
         self.defaultText = defaultText
-        self.saveLabel = saveLabel
-        self.savedNotice = savedNotice
         self.onCompanyUpdated = onCompanyUpdated
         self.content = content
         _text = State(initialValue: saved ?? defaultText)
+        _autosave = State(initialValue: DebouncedTextSave(saved ?? ""))
     }
 
-    private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-    private var custom: String? { customMessage(text, defaultText: defaultText) }
-    private var isChanged: Bool {
-        custom != customMessage(saved ?? "", defaultText: defaultText)
+    private var status: String? {
+        guard let isSaved else { return nil }
+        return AppStrings.translate(appLocale, isSaved ? "common.saved" : "common.saving")
     }
 
     var body: some View {
@@ -60,37 +55,47 @@ struct AutoMessageForm<Content: View>: View {
             .padding(.top, 12)
         AutoMessageField(
             label: label,
-            text: $text,
+            text: Binding(
+                get: { text },
+                set: { next in
+                    text = next
+                    isSaved = nil
+                    // Saved as "" while the default is in effect, whatever the box shows.
+                    autosave.schedule(
+                        customMessage(next, defaultText: defaultText) ?? "",
+                        save: persist
+                    )
+                }
+            ),
             defaultText: defaultText,
             maxLength: 1000,
-            enabled: canEdit && !saving,
-            hint: hint
+            enabled: SettingsRoleGate.canEditWorkspace(scope.role),
+            hint: hint,
+            status: status
         )
-        content(custom ?? defaultText)
-        InlineError(error)
-        if canEdit, isChanged {
-            Button(
-                saving ? AppStrings.translate(appLocale, "common.saving") : saveLabel
-            ) { save() }
-                .buttonStyle(.filled)
-                .disabled(saving)
-                .padding(.top, 10)
+        .onDisappear { autosave.flush() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { autosave.flush() }
         }
+        InlineError(error)
+        content(customMessage(text, defaultText: defaultText) ?? defaultText)
     }
 
-    private func save() {
-        error = nil
-        saving = true
-        let patch = JSONValue.object([settingKey: custom.map(JSONValue.string) ?? .null])
-        Task {
-            do {
-                let updated = try await scope.repo.updateCompany(scope.companyId, patch: patch)
-                onCompanyUpdated(updated)
-                scope.showMessage(savedNotice)
-            } catch {
-                self.error = error.userMessage
-            }
-            saving = false
+    private func persist(_ words: String) async -> Bool {
+        isSaved = false
+        do {
+            let updated = try await scope.repo.updateCompany(
+                scope.companyId,
+                patch: .object([settingKey: words.isEmpty ? .null : .string(words)])
+            )
+            error = nil
+            isSaved = true
+            onCompanyUpdated(updated)
+            return true
+        } catch {
+            isSaved = nil
+            self.error = error.userMessage
+            return false
         }
     }
 }

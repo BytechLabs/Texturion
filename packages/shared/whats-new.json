@@ -181,14 +181,14 @@
     {
       "id": "fasterHoursAndMessages",
       "date": "2026-12-23",
-      "href": "/settings/away-reply",
+      "href": "/settings/automatic-texts",
       "en": {
         "title": "Set your hours and automatic messages in minutes",
-        "body": "Start business hours from a usual week, pick days off on a calendar, and edit your automatic messages instead of retyping them."
+        "body": "Start business hours from a usual week, pick days off on a calendar, and find every automatic text on one page. It saves as you type."
       },
       "fr": {
         "title": "Vos heures et messages automatiques en minutes",
-        "body": "Partez d’une semaine type pour vos heures d’ouverture, choisissez vos jours de fermeture au calendrier et modifiez vos messages automatiques sans les réécrire."
+        "body": "Partez d’une semaine type pour vos heures d’ouverture, choisissez vos jours de fermeture au calendrier et retrouvez tous vos textos automatiques sur une seule page. Tout s’enregistre à mesure que vous tapez."
       }
     },
     {

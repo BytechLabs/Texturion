@@ -12,6 +12,21 @@ export function customMessage(draft: string, defaultText: string): string | null
   return text === "" || text === defaultText.trim() ? null : text;
 }
 
+/** The message as it arrives. */
+export function MessagePreview({ label, text }: { label: string; text: string }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <div
+        aria-live="polite"
+        className="rounded-md border border-border-subtle bg-accent/40 px-3 py-2.5 text-sm whitespace-pre-wrap"
+      >
+        {text}
+      </div>
+    </div>
+  );
+}
+
 /**
  * An automatic message, edited in place. The box starts with the words that go
  * out today, so changing one of them does not mean retyping the rest, and a box
@@ -75,15 +90,7 @@ export function AutoMessageField({
         ) : null}
       </div>
       {sent && sent.text !== value.trim() ? (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground">{sent.label}</p>
-          <div
-            aria-live="polite"
-            className="rounded-md border border-border-subtle bg-accent/40 px-3 py-2.5 text-sm whitespace-pre-wrap"
-          >
-            {sent.text}
-          </div>
-        </div>
+        <MessagePreview label={sent.label} text={sent.text} />
       ) : null}
     </div>
   );

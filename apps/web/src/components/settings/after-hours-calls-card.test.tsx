@@ -71,7 +71,7 @@ describe("#278 after-hours calling", () => {
     render(<AfterHoursCallsCard company={company({ business_hours: {} })} canEdit />);
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.getByRole("link", { name: "Set business hours" }).getAttribute("href")).toBe(
-      "/settings/away-reply#business-hours",
+      "/settings/business-hours",
     );
   });
 

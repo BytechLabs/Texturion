@@ -1,54 +1,96 @@
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+/**
+ * @vitest-environment happy-dom
+ */
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CompanyView } from "@/lib/api/types";
 import { AutomaticTextsGroups } from "./automatic-texts-groups";
+import { announceSettingsAnchor } from "./settings-search";
 
+const { save } = vi.hoisted(() => ({ save: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/settings/automatic-texts",
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock("@/lib/api/companies", () => ({
-  useUpdateCompany: () => ({ isPending: false, mutate: vi.fn() }),
+  useUpdateCompany: () => ({ isPending: false, mutate: save }),
 }));
 
+const MORE = { name: "More options" };
+const HOLDS = "If the customer replies first";
+const WAITS = "How long texts wait";
 
-function render(company: Partial<CompanyView>, canEdit = true): string {
-  return renderToStaticMarkup(
-    <AutomaticTextsGroups company={company as CompanyView} canEdit={canEdit} />,
+function open(company: Partial<CompanyView> = {}, canEdit = true) {
+  return render(
+    <AutomaticTextsGroups
+      company={{ name: "Ace Plumbing", ...company } as CompanyView}
+      canEdit={canEdit}
+    />,
   );
 }
 
-describe(AutomaticTextsGroups, () => {
-  it("shows three groups with every default stated", () => {
-    const html = render({});
-    expect(html).toContain("If the customer replies first");
-    expect(html).toContain("Rating question after a task");
-    expect(html).toContain("How long things wait");
-    expect(html).toContain("Default: 4 hours");
-    expect(html).toContain("Default: 1 day");
-    expect(html).toContain("Default: on");
-    expect(html).toContain("On: it waits for you.");
-    expect(html).toContain("STOP");
+beforeEach(() => save.mockReset());
+afterEach(cleanup);
+
+describe("the rating question", () => {
+  it("shows the text a customer gets, with the business named", () => {
+    open();
+    expect(screen.queryByText(/Thanks for having Ace Plumbing out/)).not.toBeNull();
   });
 
-  it("shows an older server's missing keys as the defaults, not as off", () => {
-    const html = render({});
-    expect(html).not.toContain("Off: it goes out anyway.");
-    expect(html).toContain('aria-checked="true"');
-    expect(html).not.toContain('aria-checked="false"');
+  it("puts its timing away while it is off", () => {
+    open({ rating_ask_enabled: false });
+    expect(screen.queryByLabelText("Wait before asking")).toBeNull();
+    expect(screen.queryByText(/Thanks for having/)).toBeNull();
   });
 
-  it("shows a switched-off setting as off", () => {
-    const html = render({ hold_rating_ask_on_reply: false });
-    expect(html).toContain("Off: it goes out anyway.");
+  it("saves the one setting that changed", () => {
+    open();
+    fireEvent.click(screen.getByRole("switch", { name: "Ask how it went" }));
+    expect(save.mock.calls[0][0]).toEqual({ rating_ask_enabled: false });
+  });
+});
+
+describe("more options", () => {
+  it("stay folded away while everything there is at its default", () => {
+    open();
+    expect(screen.queryByText(HOLDS)).toBeNull();
+    fireEvent.click(screen.getByRole("button", MORE));
+    expect(screen.queryByText(HOLDS)).not.toBeNull();
+    expect(screen.queryByText(WAITS)).not.toBeNull();
   });
 
-  it("includes a current value that is not in the fixed list", () => {
-    const html = render({ reminder_expiry_hours: 3 });
-    expect(html).toContain(">3 hours<");
+  it("are open once somebody has changed one of them", () => {
+    open({ hold_rating_ask_on_reply: false });
+    const holding = screen.getByRole("switch", { name: "Hold the rating question" });
+    expect(holding.getAttribute("aria-checked")).toBe("false");
   });
 
-  it("disables every control for someone who cannot edit", () => {
-    const html = render({}, false);
-    expect(html).toContain("Only owners and admins can change these settings.");
-    expect(html).not.toMatch(/<select(?![^>]*disabled)/);
-    expect(html).not.toMatch(/<button(?![^>]*disabled)/);
+  it("open when a search result asks for a card inside them", () => {
+    open();
+    act(() => announceSettingsAnchor("auto-text-wait"));
+    expect(screen.queryByText(WAITS)).not.toBeNull();
+  });
+
+  it("stay folded away for a search result that is not in them", () => {
+    open();
+    act(() => announceSettingsAnchor("away-reply"));
+    expect(screen.queryByText(WAITS)).toBeNull();
+  });
+
+  it("read an older server's missing settings as on", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", MORE));
+    for (const control of screen.getAllByRole("switch")) {
+      expect(control.getAttribute("aria-checked")).toBe("true");
+    }
+  });
+
+  it("can't be changed by someone who may only look", () => {
+    open({ reminder_expiry_hours: 3 }, false);
+    for (const control of screen.getAllByRole("switch")) {
+      expect((control as HTMLButtonElement).disabled).toBe(true);
+    }
   });
 });

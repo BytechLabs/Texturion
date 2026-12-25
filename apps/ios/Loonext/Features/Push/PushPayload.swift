@@ -299,8 +299,9 @@ func pushSettingsSection(_ slug: String?) -> SettingsSection? {
     case "ai": .ai
     case "whats-new": .whatsNew
     case "profile", "account": .profile
-    case "away-reply": .hours
-    case "automatic-texts": .automaticTexts
+    case "business-hours": .hours
+    // The away reply had a page of its own before it joined the automatic texts.
+    case "automatic-texts", "away-reply": .automaticTexts
     case "missed-calls": .calling
     default: nil
     }

@@ -2,10 +2,9 @@
  * @vitest-environment happy-dom
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render as mount } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CompanyView } from "@/lib/api/types";
 import CallingSettingsPage from "./page";
 import type * as VoicemailGreetings from "@/lib/api/voicemail-greetings";
@@ -30,11 +29,8 @@ function queryOf<T>(shape: QueryShape, data: T) {
 
 // #134/D42: calling is included on every plan — enabled_modules carries no
 // 'voice' anymore, and the page must render its cards regardless.
-// Mutable so #192 tests can flip the text-back state per render.
 const company = {
   name: "Ace Plumbing",
-  mctb_enabled: false,
-  mctb_message: null,
   voicemail_greeting: null,
   call_screening: "flag",
   cnam_display_name: null,
@@ -45,51 +41,12 @@ const company = {
   cnam_submitted_at: null,
   numbers: [],
   enabled_modules: [],
-  // A live US workspace: the text-back reaches everyone, so the reach note
-  // stays out of the way of every test that is not about it.
-  country: "US",
-  us_texting_enabled: true,
-  registration: {
-    brand: null,
-    campaign: { status: "approved", deactivated_at: null },
-  },
 } as unknown as CompanyView;
 
-/** The workspace's reach: which destinations its texts can arrive at. */
-function setReach(
-  country: "US" | "CA",
-  usTextingEnabled: boolean,
-  campaignApproved: boolean,
-) {
-  company.country = country;
-  company.us_texting_enabled = usTextingEnabled;
-  company.registration = {
-    brand: null,
-    campaign: campaignApproved
-      ? { status: "approved", deactivated_at: null }
-      : null,
-  } as unknown as CompanyView["registration"];
-}
-
-function setTextBack(enabled: boolean, message: string | null) {
-  company.mctb_enabled = enabled;
-  company.mctb_message = message;
-}
-
-const { patchCompany } = vi.hoisted(() => ({ patchCompany: vi.fn() }));
-
-vi.mock("@/lib/api/companies", async () => {
-  const { useMutation } = await import("@tanstack/react-query");
-  return {
-    useCompany: () => queryOf(state.company, company),
-    // A real mutation: a new object on every render and every state change,
-    // which is what turned the old autosave's unmount flush into a PATCH loop.
-    useUpdateCompany: () =>
-      useMutation({
-        mutationFn: (patch: Record<string, unknown>) => patchCompany(patch),
-      }),
-  };
-});
+vi.mock("@/lib/api/companies", () => ({
+  useCompany: () => queryOf(state.company, company),
+  useUpdateCompany: () => ({ isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() }),
+}));
 vi.mock("@/lib/company/provider", () => ({
   useActiveCompany: () => ({ role: "owner" }),
 }));
@@ -144,13 +101,12 @@ describe("/settings/missed-calls — what the page waits for", () => {
 
 /**
  * D43: cell forwarding is DELETED — no forward card, no cell card, no
- * verification flow. The page is the browser-calling surface: text-back,
- * voicemail greeting, call screening, caller ID.
+ * verification flow. The page is the browser-calling surface: voicemail
+ * greeting, call screening, caller ID.
  */
 describe("/settings/missed-calls — D43 Calling surface", () => {
-  it("renders the four calling cards", () => {
+  it("renders the calling cards", () => {
     const html = render();
-    expect(html).toContain("Missed calls");
     expect(html).toContain("Voicemail");
     expect(html).toContain("Call screening");
     expect(html).toContain("Caller ID");
@@ -176,163 +132,5 @@ describe("/settings/missed-calls — D43 Calling surface", () => {
     expect(html).toContain("Ring with a warning");
     expect(html).toContain("Send to voicemail");
     expect(html).toContain("flagged by mistake can still leave a message");
-  });
-});
-
-/**
- * #192 founder contract: the toggle decides IF the text-back fires; a product
- * default always exists server-side; the owner's text overrides only when
- * non-blank. No Save button anywhere on the card (autosave), and the message
- * input exists only while the toggle is on.
- */
-describe("/settings/missed-calls — #192 text-back settings contract", () => {
-  it("toggle OFF hides the message input, preview, and any Save button", () => {
-    setTextBack(false, null);
-    const html = render();
-    expect(html).toContain("Text back missed calls");
-    expect(html).not.toContain("Your text-back message");
-    expect(html).not.toContain("What the caller gets");
-    expect(html).not.toContain("Save text-back");
-  });
-
-  it("toggle ON with no custom text: the input holds the default, and the preview fills it in", () => {
-    setTextBack(true, null);
-    const html = render();
-    expect(html).toContain("Your text-back message");
-    expect(html).toMatch(/>\s*Sorry we missed your call! This is \{business_name\}/);
-    expect(html).toContain("This is Ace Plumbing.");
-    expect(html).toContain("Saves as you type");
-  });
-
-  it("toggle ON with custom text: input carries the owner's message and the preview merges it", () => {
-    setTextBack(true, "You reached {business_name}. Text us your street address.");
-    const html = render();
-    expect(html).toContain("You reached Ace Plumbing. Text us your street address.");
-  });
-
-  it("has NO Save button in the enabled state either (autosave only)", () => {
-    setTextBack(true, null);
-    const html = render();
-    expect(html).not.toContain("Save text-back");
-  });
-});
-
-describe("/settings/missed-calls — the text-back message autosave, mounted", () => {
-  function messagePatches(): unknown[] {
-    return patchCompany.mock.calls
-      .map(([patch]) => patch as Record<string, unknown>)
-      .filter((patch) => "mctb_message" in patch);
-  }
-
-  function typeMessage(text: string) {
-    const view = mount(withClient(<CallingSettingsPage />));
-    const field = view.container.querySelector("#mctb-message");
-    if (!field) throw new Error("the text-back message field is not on screen");
-    fireEvent.change(field, { target: { value: text } });
-    return view;
-  }
-
-  async function wait(ms: number) {
-    await act(() => vi.advanceTimersByTimeAsync(ms));
-  }
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    patchCompany.mockReset();
-    patchCompany.mockImplementation(async (patch: Record<string, unknown>) => patch);
-    setTextBack(true, null);
-  });
-
-  afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-    setTextBack(false, null);
-  });
-
-  it("sends one PATCH for the typed message while the page stays open", async () => {
-    typeMessage("Back in five");
-    await wait(800);
-    await wait(5000);
-    expect(messagePatches()).toEqual([{ mctb_message: "Back in five" }]);
-  });
-
-  it("starts a French workspace from the French words its callers get", () => {
-    company.locale = "fr-CA";
-    const view = mount(withClient(<CallingSettingsPage />));
-    company.locale = "en";
-    expect(view.container.querySelector("#mctb-message")?.textContent).toContain(
-      "nous avons manque votre appel",
-    );
-  });
-
-  it("keeps the default as the default when the box is opened, cleared and left", async () => {
-    const view = typeMessage("");
-    const field = view.container.querySelector<HTMLTextAreaElement>("#mctb-message");
-    if (!field) throw new Error("the text-back message field is not on screen");
-    fireEvent.blur(field);
-    await wait(5000);
-    expect(field.value).toContain("Sorry we missed your call!");
-    expect(messagePatches()).toEqual([]);
-  });
-
-  it("goes back to the default when an owner clears their own words", async () => {
-    setTextBack(true, "Back in five");
-    typeMessage("");
-    await wait(800);
-    expect(messagePatches()).toEqual([{ mctb_message: null }]);
-  });
-
-  it("sends the last edit once when you leave inside the debounce window", async () => {
-    const view = typeMessage("On a job, text me");
-    await wait(300);
-    view.unmount();
-    await wait(0);
-    expect(messagePatches()).toEqual([{ mctb_message: "On a job, text me" }]);
-    await wait(5000);
-    expect(messagePatches()).toEqual([{ mctb_message: "On a job, text me" }]);
-  });
-});
-
-/**
- * #193 contract: the caller ID defaults to the company name and the card
- * shows the server-resolved EFFECTIVE value; changing it is an explicit
- * Change action (no always-editable field), and a fresh submission surfaces
- * the honest carrier-propagation note.
- */
-describe("/settings/missed-calls — the text-back's reach", () => {
-  afterEach(() => setReach("US", true, true));
-
-  it("says US callers get nothing while registration is pending", () => {
-    // The send gates refuse a US destination until the campaign is approved,
-    // and the text-back is skipped without a trace when they do. A switch that
-    // reads ON while nobody is texted back is the first week of every US
-    // workspace.
-    setTextBack(true, null);
-    setReach("US", true, false);
-
-    expect(render()).toContain(
-      "get this text until your registration is approved",
-    );
-  });
-
-  it("says nothing once the campaign is approved", () => {
-    setTextBack(true, null);
-    setReach("US", true, true);
-
-    expect(render()).not.toContain("get this text until");
-  });
-
-  it("names the add-on for a workspace that never turned US texting on", () => {
-    setTextBack(true, null);
-    setReach("CA", false, false);
-
-    expect(render()).toContain("on for this workspace");
-  });
-
-  it("stays quiet while the text-back itself is off", () => {
-    setTextBack(false, null);
-    setReach("US", true, false);
-
-    expect(render()).not.toContain("get this text until");
   });
 });

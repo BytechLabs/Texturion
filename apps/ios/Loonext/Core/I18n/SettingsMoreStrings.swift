@@ -1275,14 +1275,13 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.sectionBilling": "Billing",
     "settingsMore.sectionBillingBlurb": "Plan, payment, and invoices",
     "settingsMore.sectionCalling": "Calling",
-    "settingsMore.sectionCallingBlurb":
-        "Missed-call text-back, voicemail, screening, caller ID",
+    "settingsMore.sectionCallingBlurb": "Voicemail, how phones ring, screening, caller ID",
     "settingsMore.sectionDevices": "Signed-in devices",
     "settingsMore.sectionDevicesBlurb": "Every browser and phone with access right now",
     "settingsMore.sectionHelp": "Help",
     "settingsMore.sectionHelpBlurb": "Get in touch when something isn't right",
-    "settingsMore.sectionHours": "Business hours & away reply",
-    "settingsMore.sectionHoursBlurb": "When you're open, and what after-hours texters hear",
+    "settingsMore.sectionHours": "Business hours",
+    "settingsMore.sectionHoursBlurb": "When you're open, days off, who's on call",
     "settingsMore.sectionNotifications": "Notifications",
     "settingsMore.sectionNotificationsBlurb": "Email and push for new conversations",
     "settingsMore.sectionNumbers": "Numbers",
@@ -1363,17 +1362,14 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.sectionBilling": "Facturation",
     "settingsMore.sectionBillingBlurb": "Forfait, paiement et factures",
     "settingsMore.sectionCalling": "Appels",
-    "settingsMore.sectionCallingBlurb":
-        "Texto d'appel manqué, boîte vocale, filtrage, afficheur",
+    "settingsMore.sectionCallingBlurb": "Boîte vocale, sonnerie, filtrage, afficheur",
     "settingsMore.sectionDevices": "Appareils connectés",
     "settingsMore.sectionDevicesBlurb":
         "Chaque navigateur et téléphone qui a accès en ce moment",
     "settingsMore.sectionHelp": "Aide",
     "settingsMore.sectionHelpBlurb": "Écrivez-nous quand quelque chose ne va pas",
-    "settingsMore.sectionHours": "Heures d'ouverture et réponse d'absence",
-    "settingsMore.sectionHoursBlurb":
-        "Quand vous êtes ouvert, et ce qu'entendent ceux qui écrivent hors "
-        + "des heures",
+    "settingsMore.sectionHours": "Heures d'ouverture",
+    "settingsMore.sectionHoursBlurb": "Quand vous êtes ouvert, vos congés, qui est de garde",
     "settingsMore.sectionNotifications": "Notifications",
     "settingsMore.sectionNotificationsBlurb":
         "Courriel et notifications poussées pour les nouvelles "

@@ -103,13 +103,13 @@ final class SettingsSearchParityTests: XCTestCase {
             searchPhoneSettings("away reply", locale: "en", visible: owner)
                 .first { $0.entry.anchor == "away-reply" }
         )
-        XCTAssertEqual(away.section, .hours)
+        XCTAssertEqual(away.section, .automaticTexts)
         XCTAssertEqual(away.group, .messages)
-        let rating = try XCTUnwrap(
-            searchPhoneSettings("rating", locale: "en", visible: owner)
-                .first { $0.entry.anchor == "auto-text-rating" }
+        let hours = try XCTUnwrap(
+            searchPhoneSettings("opening hours", locale: "en", visible: owner)
+                .first { $0.entry.anchor == "business-hours" }
         )
-        XCTAssertEqual(rating.section, .automaticTexts)
+        XCTAssertEqual(hours.section, .hours)
     }
 
     /// An entry pointing at nothing: every `anchor: "…"` a settings card carries

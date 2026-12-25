@@ -274,6 +274,30 @@ fun openExternal(context: Context, url: String) {
  */
 enum class NoteTone { Neutral, Warn }
 
+/** A quiet message-bubble preview: exactly what the customer receives. */
+@Composable
+fun PreviewBubble(label: String, text: String, modifier: Modifier = Modifier) {
+    Column(modifier.padding(top = 10.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                    RoundedCornerShape(12.dp),
+                )
+                .padding(12.dp),
+        )
+    }
+}
+
 /**
  * A quiet line under a switch, for a feature that is ON but cannot reach every
  * customer yet. Says which destinations it will not reach and why, so a switch

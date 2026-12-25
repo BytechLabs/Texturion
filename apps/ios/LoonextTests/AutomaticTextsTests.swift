@@ -128,41 +128,28 @@ final class AutomaticTextsTests: XCTestCase {
         }
     }
 
-    // MARK: captions
-
-    func testEveryDefaultIsStatedInTheControlsOwnCaption() {
-        XCTAssertEqual(AutomaticTexts.defaultCaption(AutoTextFlag.holdScheduled, locale: en), "Default: on")
+    func testTheListMarksTheDefaultAndNothingElse() {
+        XCTAssertEqual(AutomaticTexts.label(.ratingDelay, value: 4, locale: en), "4 hours (default)")
+        XCTAssertEqual(AutomaticTexts.label(.ratingDelay, value: 8, locale: en), "8 hours")
         XCTAssertEqual(
-            AutomaticTexts.defaultCaption(AutoTextFlag.holdScheduled, locale: fr),
-            "Par défaut : activé"
-        )
-        XCTAssertEqual(
-            AutomaticTexts.defaultCaption(AutoTextNumber.ratingDelay, locale: en),
-            "Default: 4 hours"
-        )
-        XCTAssertEqual(
-            AutomaticTexts.defaultCaption(AutoTextNumber.autoReplyCooldown, locale: en),
-            "Default: 3 hours"
-        )
-        XCTAssertEqual(
-            AutomaticTexts.defaultCaption(AutoTextNumber.ratingCooldown, locale: fr),
-            "Par défaut : 30 jours"
+            AutomaticTexts.label(.autoReplyCooldown, value: 180, locale: fr),
+            "3 heures (par défaut)"
         )
     }
 
-    func testOnlyTheHoldSwitchesExplainTheirPosition() {
-        XCTAssertEqual(
-            AutomaticTexts.positionCaption(.holdReminders, isOn: true, locale: en),
-            "On: it waits for you."
-        )
-        XCTAssertEqual(
-            AutomaticTexts.positionCaption(.holdReminders, isOn: false, locale: en),
-            "Off: it goes out anyway."
-        )
-        XCTAssertNil(AutomaticTexts.positionCaption(.ratingEnabled, isOn: true, locale: en))
-        XCTAssertNil(
-            AutomaticTexts.positionCaption(.holdUnverifiedCalendar, isOn: true, locale: en)
-        )
+    // MARK: more options
+
+    func testOnlyASettingBehindMoreOptionsOpensIt() throws {
+        XCTAssertFalse(AutomaticTexts.isAnyHoldingSettingChanged(try company()))
+        XCTAssertFalse(AutomaticTexts.isAnyHoldingSettingChanged(
+            try company(#","rating_ask_enabled":false,"rating_ask_delay_hours":8"#)
+        ))
+        XCTAssertTrue(AutomaticTexts.isAnyHoldingSettingChanged(
+            try company(#","hold_reminders_unverified_calendar":false"#)
+        ))
+        XCTAssertTrue(AutomaticTexts.isAnyHoldingSettingChanged(
+            try company(#","reminder_expiry_hours":6"#)
+        ))
     }
 
     // MARK: PATCH bodies

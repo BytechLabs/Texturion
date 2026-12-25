@@ -99,7 +99,7 @@ describe("WhileYouWait", () => {
     for (const label of [
       "Bring your customers in",
       "Invite your crew",
-      "Set your hours and greeting",
+      "Set your business hours",
     ]) {
       expect(html).toContain(label);
     }
@@ -130,7 +130,7 @@ describe("WhileYouWait setup steps (#515)", () => {
     // workspace lands on into a pair of walls.
     expect(html).toContain("Bring your customers in");
     expect(html).not.toContain("Invite your crew");
-    expect(html).not.toContain("Set your hours");
+    expect(html).not.toContain("Set your business hours");
   });
 
   it("still offers an owner all three", () => {
@@ -140,6 +140,6 @@ describe("WhileYouWait setup steps (#515)", () => {
     // The positive control: without it, the assertions above would pass on a
     // card that had stopped rendering steps at all.
     expect(html).toContain("Invite your crew");
-    expect(html).toContain("Set your hours");
+    expect(html).toContain("Set your business hours");
   });
 });

@@ -36,36 +36,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.loonext.android.features.compose.usSendApproved
-import com.loonext.android.features.compose.usTextingOff
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.NumberStatus
-import com.loonext.android.ui.common.rememberDebouncedTextSave
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-
-/**
- * The default missed-call text-back, which the message box starts from.
- *
- * THE CATALOGUE ENTRY IS THE SENT MESSAGE, not a description of it. Both
- * languages are copied character for character out of
- * `packages/shared/src/locale.ts` (`EN_COPY.missedCallTextBack` /
- * `FR_CA_COPY.missedCallTextBack`), which is what the SERVER actually puts on
- * the wire — so the French reads without accents and inside GSM-7, exactly as
- * the text a customer receives does. A prettier French here would be a preview
- * of a message this product never sends, which is worse than no preview.
- *
- * `{business_name}` is a merge field the send path fills in, not a catalogue
- * token: an unknown token survives interpolation untouched, which is why the
- * box can show it and the preview can substitute it.
- */
-private const val MCTB_DEFAULT_KEY = "settings.textBackDefault"
 
 /** Call-screening values PATCH /v1/company accepts. */
 private object CallScreening {
@@ -75,13 +55,13 @@ private object CallScreening {
 }
 
 /** All live numbers are text-enabled landlines — in-app calling won't apply. */
-private fun onlyHostedNumbers(company: CompanyView): Boolean {
+internal fun onlyHostedNumbers(company: CompanyView): Boolean {
     val live = company.numbers.filter { it.status != NumberStatus.RELEASED }
     return live.isNotEmpty() && live.all { it.source == "hosted" }
 }
 
 /**
- * Calling (#157): missed-call text-back, voicemail greeting, carrier call
+ * Calling (#157): voicemail greeting, how the phones ring, carrier call
  * screening, and caller ID — the D36..D43 voice surface, role-gated to O/A.
  */
 @Composable
@@ -120,7 +100,6 @@ fun CallingSection(
         onCompanyUpdated(scope.repo.company(scope.companyId))
     }
 
-    TextBackCard(scope, company, onCompanyUpdated)
     VoicemailCard(scope, company, recordings, ::reloadGreetings, onCompanyUpdated)
     // #278: how they ring first, then the exception — "this is how a call
     // reaches you… except after hours" reads in that order.
@@ -132,143 +111,6 @@ fun CallingSection(
     AfterHoursCard(scope, company, recordings, ::reloadGreetings, onCompanyUpdated, onOpenHours)
     ScreeningCard(scope, company, onCompanyUpdated)
     CallerIdCard(scope, company, onCompanyUpdated)
-}
-
-@Composable
-private fun TextBackCard(
-    scope: SettingsScope,
-    company: CompanyView,
-    onCompanyUpdated: (CompanyView) -> Unit,
-) {
-    val canEdit = SettingsRoleGate.canEditWorkspace(scope.role)
-    // #228: every save on this card reports its failure from a coroutine, where
-    // there is no composition left to read the reader's language out of.
-    val locale = LocalAppLocale.current
-    var enabled by remember(company.mctb_enabled) { mutableStateOf(company.mctb_enabled) }
-    val defaultText = defaultMessage(
-        company.locale,
-        MCTB_DEFAULT_KEY,
-        company.mctb_message,
-        company.mctb_effective_message,
-    )
-    var message by remember(scope.companyId) {
-        mutableStateOf(company.mctb_message ?: defaultText)
-    }
-    var error by remember { mutableStateOf<String?>(null) }
-    // #192 autosave: null = idle, false = saving, true = saved.
-    var savedState by remember { mutableStateOf<Boolean?>(null) }
-    val coroutines = rememberCoroutineScope()
-
-    // The server sends this with NO contact name (a missed call is usually a
-    // brand-new caller) — the preview drops {first_name} exactly as the wire does.
-    val preview = applyMergeFields(
-        text = customMessage(message, defaultText) ?: defaultText,
-        contactName = null,
-        businessName = company.name,
-    )
-
-    // Saved as "" while the default is in effect, whatever the box shows.
-    val autosave = rememberDebouncedTextSave(
-        scope.companyId,
-        scope.graph.appScope,
-        company.mctb_message.orEmpty(),
-    ) { value ->
-        savedState = false
-        try {
-            val body = buildJsonObject {
-                if (value.isEmpty()) put("mctb_message", JsonNull)
-                else put("mctb_message", value)
-            }
-            val updated = scope.repo.updateCompany(scope.companyId, body)
-            error = null
-            savedState = true
-            onCompanyUpdated(updated)
-            true
-        } catch (cause: Exception) {
-            savedState = null
-            error = cause.userMessage(locale)
-            false
-        }
-    }
-    LaunchedEffect(company.mctb_message, autosave) {
-        val serverValue = company.mctb_message.orEmpty()
-        val accepted = autosave.acceptServerValue(serverValue)
-        // A box the owner has just cleared stays clear until they leave it.
-        if (accepted && serverValue != customMessage(message, defaultText).orEmpty()) {
-            message = serverValue.ifEmpty { defaultText }
-        }
-    }
-
-    SettingsCard(
-        anchor = "missed-call-text-back",
-        title = t("settings.textBackTitle"),
-    ) {
-        LabeledSwitchRow(
-            label = t("settings.textBackSwitch"),
-            supporting = t("settings.textBackSwitchHelp"),
-            checked = enabled,
-            onCheckedChange = { next ->
-                // The toggle alone decides WHETHER the text-back fires; a
-                // blank message means the default ships. Flip is optimistic,
-                // reverted with the cause if the PATCH fails.
-                if (!next) autosave.flush()
-                enabled = next
-                error = null
-                coroutines.launch {
-                    try {
-                        val body = buildJsonObject { put("mctb_enabled", next) }
-                        onCompanyUpdated(scope.repo.updateCompany(scope.companyId, body))
-                    } catch (cause: Exception) {
-                        enabled = !next
-                        error = cause.userMessage(locale)
-                    }
-                }
-            },
-            enabled = canEdit,
-        )
-        // The send gates refuse a US destination until the campaign is
-        // approved, and the text-back is skipped without a trace when they do.
-        // A caller who is never texted back is the whole point of the feature.
-        if (enabled && !usSendApproved(company)) {
-            ReachNote(
-                if (usTextingOff(company)) {
-                    t("settings.textBackUsTextingOff")
-                } else {
-                    t("settings.textBackUsPending")
-                },
-            )
-        }
-        if (enabled) {
-            if (canEdit) {
-                AutoMessageField(
-                    value = message,
-                    defaultText = defaultText,
-                    maxLength = 1000,
-                    enabled = true,
-                    onChange = {
-                        message = it
-                        savedState = null
-                        autosave.schedule(customMessage(it, defaultText).orEmpty())
-                    },
-                    hint = t("settings.textBackHint"),
-                    status = when (savedState) {
-                        false -> t("common.saving")
-                        true -> t("common.saved")
-                        null -> null
-                    },
-                    onLeave = autosave::flush,
-                )
-            }
-            if (!canEdit || preview != message.trim()) {
-                PreviewBubble(label = t("settings.textBackPreviewLabel"), text = preview)
-            }
-        }
-        InlineError(error)
-        if (!canEdit) {
-            Spacer(Modifier.height(4.dp))
-            ReadOnlyLine(t("settings.textBackReadOnly"))
-        }
-    }
 }
 
 @Composable

@@ -624,12 +624,10 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- The settings index ----------------------------------------------
         "settingsMore.sectionWorkspace" to "Workspace",
         "settingsMore.sectionWorkspaceBlurb" to "Name, business identification, timezone",
-        "settingsMore.sectionHours" to "Business hours & away reply",
-        "settingsMore.sectionHoursBlurb" to
-            "When you're open, and what after-hours texters hear",
+        "settingsMore.sectionHours" to "Business hours",
+        "settingsMore.sectionHoursBlurb" to "When you're open, days off, who's on call",
         "settingsMore.sectionCalling" to "Calling",
-        "settingsMore.sectionCallingBlurb" to
-            "Missed-call text-back, voicemail, screening, caller ID",
+        "settingsMore.sectionCallingBlurb" to "Voicemail, how phones ring, screening, caller ID",
         "settingsMore.sectionTemplates" to "Templates & tags",
         "settingsMore.sectionTemplatesBlurb" to
             "Saved replies, and the tags you file conversations under",
@@ -1951,12 +1949,10 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionWorkspace" to "Espace de travail",
         "settingsMore.sectionWorkspaceBlurb" to
             "Nom, identification de l'entreprise, fuseau horaire",
-        "settingsMore.sectionHours" to "Heures d'ouverture et réponse d'absence",
-        "settingsMore.sectionHoursBlurb" to
-            "Quand vous êtes ouvert, et ce qu'entendent ceux qui écrivent hors des heures",
+        "settingsMore.sectionHours" to "Heures d'ouverture",
+        "settingsMore.sectionHoursBlurb" to "Quand vous êtes ouvert, vos congés, qui est de garde",
         "settingsMore.sectionCalling" to "Appels",
-        "settingsMore.sectionCallingBlurb" to
-            "Texto d'appel manqué, boîte vocale, filtrage, afficheur",
+        "settingsMore.sectionCallingBlurb" to "Boîte vocale, sonnerie, filtrage, afficheur",
         "settingsMore.sectionTemplates" to "Modèles et étiquettes",
         "settingsMore.sectionTemplatesBlurb" to
             "Réponses enregistrées, et les étiquettes qui classent vos conversations",

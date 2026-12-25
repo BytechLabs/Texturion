@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,6 +28,8 @@ import com.loonext.android.core.model.HoursException
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.model.NumberStatus
+import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.auth.Session
@@ -51,7 +54,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The cards under "Business hours & away reply": what saves, when, and what stays hidden. */
+/** The cards on Business hours and Automatic texts: what saves, when, and what stays hidden. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class HoursCardsTest {
@@ -62,6 +65,7 @@ class HoursCardsTest {
     private lateinit var server: MockWebServer
     private lateinit var graph: AppGraph
     private val patches = CopyOnWriteArrayList<String>()
+    private var hoursOpened = 0
     private var company by mutableStateOf(
         CompanyView(
             id = "c1",
@@ -133,7 +137,9 @@ class HoursCardsTest {
 
     private fun render(
         role: String = MemberRole.OWNER,
-        card: @Composable (SettingsScope) -> Unit = { HoursSection(it, company) { next -> company = next } },
+        card: @Composable (SettingsScope) -> Unit = {
+            AwayReplyCard(it, company, { next -> company = next }, onOpenHours = { hoursOpened += 1 })
+        },
     ) {
         val scope = SettingsScope(
             graph = graph,
@@ -195,16 +201,89 @@ class HoursCardsTest {
     }
 
     @Test
-    fun `the away message can be saved only once its words change`() {
+    fun `the away message saves as it is typed`() {
         company = company.copy(away_enabled = true, away_message = "Back at eight. In an emergency, reply URGENT.")
         render()
-        assertEquals(0, count(en("settings.awaySaveAction")))
 
         compose.onNodeWithText(company.away_message!!).performScrollTo()
             .performTextReplacement("Back at nine. In an emergency, reply URGENT.")
-        press(en("settings.awaySaveAction"))
 
         awaitPatch("""{"away_message":"Back at nine. In an emergency, reply URGENT."}""")
+        awaitUntil("the word Saved") {
+            compose.onAllNodesWithText(en("common.saved"), substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `the last words typed are saved when the screen is left at once`() {
+        var isOpen by mutableStateOf(true)
+        company = company.copy(mctb_enabled = true, mctb_message = "Call you back soon.")
+        render { if (isOpen) MissedCallTextCard(it, company) { next -> company = next } }
+
+        compose.onNodeWithText("Call you back soon.").performScrollTo()
+            .performTextReplacement("Text us your address.")
+        isOpen = false
+
+        awaitPatch("""{"mctb_message":"Text us your address."}""")
+    }
+
+    @Test
+    fun `a switch pressed just before leaving is still saved`() {
+        var isOpen by mutableStateOf(true)
+        render { if (isOpen) MissedCallTextCard(it, company) { next -> company = next } }
+
+        press(en("settings.textBackSwitch"))
+        isOpen = false
+
+        awaitPatch("""{"mctb_enabled":true}""")
+        awaitUntil("the reply") { company.mctb_enabled }
+    }
+
+    @Test
+    fun `an away reply with no hours leads to the hours`() {
+        company = company.copy(away_enabled = true)
+        render()
+        press(en("settings.afterHoursSetHours"))
+        assertEquals(1, hoursOpened)
+    }
+
+    @Test
+    fun `a landline whose calls ring another carrier says no text-back is sent`() {
+        company = company.copy(
+            numbers = listOf(
+                PhoneNumberSummary(
+                    id = "n1",
+                    status = NumberStatus.ACTIVE,
+                    country = "CA",
+                    created_at = "2026-01-01T00:00:00Z",
+                    source = "hosted",
+                ),
+            ),
+        )
+        render { MissedCallTextCard(it, company) { next -> company = next } }
+        assertEquals(1, count(en("settings.callingHostedOnly")))
+    }
+
+    @Test
+    fun `how texts wait stays folded away until it is asked for`() {
+        render { AutomaticTextsSection(it, company, { next -> company = next }, onOpenHours = {}) }
+        assertEquals(0, count(en("domain.autoTextsWaitTitle")))
+
+        press(en("domain.autoTextsMore"))
+
+        press(en("domain.autoTextsHoldRating"))
+        awaitPatch("""{"hold_rating_ask_on_reply":false}""")
+        assertEquals(1, count(en("domain.autoTextsWaitTitle")))
+    }
+
+    @Test
+    fun `how texts wait is open for a search result inside it`() {
+        render {
+            CompositionLocalProvider(LocalSettingsAnchor provides "auto-text-wait") {
+                AutomaticTextsSection(it, company, { next -> company = next }, onOpenHours = {})
+            }
+        }
+        assertEquals(1, count(en("domain.autoTextsWaitTitle")))
     }
 
     @Test

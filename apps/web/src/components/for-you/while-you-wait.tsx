@@ -116,7 +116,7 @@ export function WhileYouWait() {
         )}
         <SettingsLink section="hours">
           <SetupStep
-            href="/settings/hours"
+            href="/settings/business-hours"
             label={t("inbox.whileWaitHours")}
           />
         </SettingsLink>

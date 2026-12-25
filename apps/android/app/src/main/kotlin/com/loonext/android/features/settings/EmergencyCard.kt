@@ -104,15 +104,9 @@ fun EmergencyCard(
                         company.emergency_message,
                         company.emergency_effective_message.removeSuffix(" $safetyLine"),
                     ),
-                    saveLabel = t("settings.emergencySaveAction"),
-                    savedNotice = t("settings.emergencySaved"),
                     onCompanyUpdated = onCompanyUpdated,
                 )
             }
-        }
-        if (!SettingsRoleGate.canEditWorkspace(scope.role)) {
-            Spacer(Modifier.height(4.dp))
-            ReadOnlyLine(t("settings.emergencyReadOnly"))
         }
     }
 }

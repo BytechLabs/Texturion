@@ -512,7 +512,7 @@
    "id": "hours:business-hours",
    "section": "hours",
    "anchor": "business-hours",
-   "page": "away-reply",
+   "page": "business-hours",
    "en": [
     "Business hours",
     "hours",
@@ -532,31 +532,10 @@
    ]
   },
   {
-   "id": "hours:away-reply",
-   "section": "hours",
-   "anchor": "away-reply",
-   "page": "away-reply",
-   "en": [
-    "Away reply",
-    "auto reply",
-    "after hours reply",
-    "out of office",
-    "vacation",
-    "autoresponder"
-   ],
-   "fr": [
-    "Réponse d'absence",
-    "réponse automatique",
-    "hors des heures",
-    "vacances",
-    "absence"
-   ]
-  },
-  {
    "id": "hours:closed-dates",
    "section": "hours",
    "anchor": "closed-dates",
-   "page": "away-reply",
+   "page": "business-hours",
    "en": [
     "Closed dates",
     "holidays",
@@ -576,10 +555,73 @@
    ]
   },
   {
+   "id": "hours:on-call",
+   "section": "hours",
+   "anchor": "on-call",
+   "page": "business-hours",
+   "en": [
+    "On call",
+    "after hours calls",
+    "tonight",
+    "who is on call",
+    "rotation",
+    "duty"
+   ],
+   "fr": [
+    "De garde",
+    "garde",
+    "ce soir",
+    "qui est de garde",
+    "rotation"
+   ]
+  },
+  {
+   "id": "hours:missed-call-text-back",
+   "section": "hours",
+   "anchor": "missed-call-text-back",
+   "page": "automatic-texts",
+   "en": [
+    "Text back missed calls",
+    "missed call",
+    "text back",
+    "automatic texts",
+    "auto text",
+    "mctb"
+   ],
+   "fr": [
+    "Texter après les appels manqués",
+    "appel manqué",
+    "texto de rappel",
+    "textos automatiques",
+    "rappeler"
+   ]
+  },
+  {
+   "id": "hours:away-reply",
+   "section": "hours",
+   "anchor": "away-reply",
+   "page": "automatic-texts",
+   "en": [
+    "Away reply",
+    "auto reply",
+    "after hours reply",
+    "out of office",
+    "vacation",
+    "autoresponder"
+   ],
+   "fr": [
+    "Réponse d'absence",
+    "réponse automatique",
+    "hors des heures",
+    "vacances",
+    "absence"
+   ]
+  },
+  {
    "id": "hours:emergency-words",
    "section": "hours",
    "anchor": "emergency-words",
-   "page": "away-reply",
+   "page": "automatic-texts",
    "en": [
     "Emergency texts",
     "emergency words",
@@ -600,31 +642,10 @@
    ]
   },
   {
-   "id": "hours:on-call",
-   "section": "hours",
-   "anchor": "on-call",
-   "page": "away-reply",
-   "en": [
-    "On call",
-    "after hours calls",
-    "tonight",
-    "who is on call",
-    "rotation",
-    "duty"
-   ],
-   "fr": [
-    "De garde",
-    "garde",
-    "ce soir",
-    "qui est de garde",
-    "rotation"
-   ]
-  },
-  {
    "id": "hours:appointment-reminders",
    "section": "hours",
    "anchor": "appointment-reminders",
-   "page": "away-reply",
+   "page": "automatic-texts",
    "en": [
     "Appointment reminders",
     "reminders",
@@ -637,24 +658,6 @@
     "rappels",
     "confirmer un rendez-vous",
     "réservation"
-   ]
-  },
-  {
-   "id": "hours:auto-text-reply",
-   "section": "hours",
-   "anchor": "auto-text-reply",
-   "page": "automatic-texts",
-   "en": [
-    "If the customer replies first",
-    "automatic texts",
-    "auto text",
-    "first reply",
-    "auto reply"
-   ],
-   "fr": [
-    "Si le client répond en premier",
-    "textos automatiques",
-    "première réponse"
    ]
   },
   {
@@ -673,7 +676,7 @@
     "survey"
    ],
    "fr": [
-    "Question de notation après une tâche",
+    "Question de satisfaction après une tâche",
     "après un travail",
     "demande d'avis",
     "note",
@@ -684,41 +687,38 @@
    ]
   },
   {
+   "id": "hours:auto-text-reply",
+   "section": "hours",
+   "anchor": "auto-text-reply",
+   "page": "automatic-texts",
+   "en": [
+    "If the customer replies first",
+    "hold a text",
+    "first reply"
+   ],
+   "fr": [
+    "Si le client répond avant",
+    "retenir un texto",
+    "première réponse"
+   ]
+  },
+  {
    "id": "hours:auto-text-wait",
    "section": "hours",
    "anchor": "auto-text-wait",
    "page": "automatic-texts",
    "en": [
-    "How long things wait",
+    "How long texts wait",
     "delay",
     "wait time",
     "timing",
     "follow up delay"
    ],
    "fr": [
-    "Combien de temps les choses attendent",
+    "Combien de temps les textos attendent",
     "délai",
     "temps d'attente",
     "relance"
-   ]
-  },
-  {
-   "id": "calling:missed-call-text-back",
-   "section": "calling",
-   "anchor": "missed-call-text-back",
-   "page": null,
-   "en": [
-    "Text back missed calls",
-    "missed call",
-    "text back",
-    "auto text missed",
-    "mctb"
-   ],
-   "fr": [
-    "Texter après les appels manqués",
-    "appel manqué",
-    "texto de rappel",
-    "rappeler"
    ]
   },
   {
@@ -2006,8 +2006,8 @@
     "workspace:time-zone",
     "workspace:night-texting",
     "numbers:numbers-list",
-    "hours:away-reply",
     "hours:on-call",
+    "hours:away-reply",
     "help:help-expect"
    ]
   },

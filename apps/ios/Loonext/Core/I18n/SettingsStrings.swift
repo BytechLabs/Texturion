@@ -671,10 +671,6 @@ private let settingsEmergencyEn: [String: String] = [
         "Flagged as urgent - the whole team has been alerted now. Do not wait on "
         + "us.",
     "settings.emergencySafetyLineNote": "\"{line}\" is always added at the end.",
-    "settings.emergencySaveAction": "Save emergency reply",
-    "settings.emergencySaved": "Emergency reply saved.",
-    "settings.emergencyReadOnly":
-        "Only owners and admins can change emergency settings.",
 ]
 
 private let settingsEmergencyFr: [String: String] = [
@@ -699,11 +695,6 @@ private let settingsEmergencyFr: [String: String] = [
         "Signale comme urgent - toute l'equipe vient d'etre alertee. Ne restez "
         + "pas sans nouvelles.",
     "settings.emergencySafetyLineNote": "« {line} » est toujours ajouté à la fin.",
-    "settings.emergencySaveAction": "Enregistrer la réponse d'urgence",
-    "settings.emergencySaved": "Réponse d'urgence enregistrée.",
-    "settings.emergencyReadOnly":
-        "Seuls les propriétaires et les administrateurs peuvent modifier les "
-        + "réglages d'urgence.",
 ]
 
 // ---------------------------------------------------------------------------
@@ -839,7 +830,7 @@ private let settingsDevicesFr: [String: String] = [
 ]
 
 // ---------------------------------------------------------------------------
-// Settings → business hours and away reply (#157, #414, #453, #460)
+// Settings → business hours, and the away and emergency replies (#157, #414, #453, #460)
 // ---------------------------------------------------------------------------
 
 /// `{first_name}` and `{business_name}` inside `settings.awayHint` are MERGE
@@ -863,22 +854,15 @@ private let settingsHoursEn: [String: String] = [
     "settings.awayTitle": "Away reply",
     "settings.awayEnable": "Text customers back when you're closed",
     "settings.awayMessageLabel": "Your away message",
-    "settings.awayUsTextingOff":
-        "Customers with US numbers won't get this reply: US texting isn't on for "
-        + "this workspace. Canadian numbers get it now.",
-    "settings.awayUsPending":
-        "Customers with US numbers won't get this reply until your registration is "
-        + "approved. Canadian numbers get it now.",
     "settings.awayNoHours": "No business hours are set, so this reply only goes out on dates you've marked closed.",
     "settings.awayHint": "{first_name} and {business_name} fill in automatically.",
     "settings.awayDefault":
         "Thanks for texting us. We're out of the office right now and will reply "
         + "first thing. If this is an emergency, reply URGENT and we'll call you.",
+    "settings.ratingAskDefault":
+        "Thanks for having {business_name} out. How did it go? Reply with a number from 1 to 5 - 5 is great.",
     "settings.autoMessageClear": "Clear the box to go back to the default.",
     "settings.awayPreviewLabel": "Preview",
-    "settings.awaySaveAction": "Save away reply",
-    "settings.awaySaved": "Away reply saved.",
-    "settings.awayReadOnly": "Only owners and admins can change the away reply.",
 ]
 
 private let settingsHoursFr: [String: String] = [
@@ -903,27 +887,16 @@ private let settingsHoursFr: [String: String] = [
     "settings.awayTitle": "Réponse d'absence",
     "settings.awayEnable": "Répondre aux clients par texto quand vous êtes fermé",
     "settings.awayMessageLabel": "Votre message d'absence",
-    "settings.awayUsTextingOff":
-        "Les clients avec un numéro américain ne recevront pas cette réponse : les "
-        + "textos vers les États-Unis ne sont pas activés pour cet espace de travail. "
-        + "Les numéros canadiens la reçoivent dès maintenant.",
-    "settings.awayUsPending":
-        "Les clients avec un numéro américain ne recevront pas cette réponse tant "
-        + "que votre inscription n'est pas approuvée. Les numéros canadiens la "
-        + "reçoivent dès maintenant.",
     "settings.awayNoHours": "Aucune heure d'ouverture n'est définie : cette réponse ne part donc que les jours que vous avez marqués comme fermés.",
     "settings.awayHint": "{first_name} et {business_name} se remplissent automatiquement.",
     "settings.awayDefault":
         "Merci de nous avoir ecrit. Nous sommes absents pour le moment et nous "
         + "repondrons des notre retour. En cas d'urgence, repondez URGENT et nous "
         + "vous appellerons.",
+    "settings.ratingAskDefault":
+        "Merci d'avoir fait appel a {business_name}. Comment cela s'est-il passe? Repondez avec un chiffre de 1 a 5 - 5 est excellent.",
     "settings.autoMessageClear": "Videz le champ pour revenir au texte par défaut.",
     "settings.awayPreviewLabel": "Aperçu",
-    "settings.awaySaveAction": "Enregistrer la réponse d'absence",
-    "settings.awaySaved": "Réponse d'absence enregistrée.",
-    "settings.awayReadOnly":
-        "Seuls les propriétaires et les administrateurs peuvent modifier la réponse "
-        + "d'absence.",
 ]
 
 // ---------------------------------------------------------------------------
@@ -951,16 +924,9 @@ private let settingsCallingEn: [String: String] = [
     "settings.textBackSwitchHelp":
         "When nobody answers, we text the caller so they can reply instead of calling "
         + "someone else.",
-    "settings.textBackUsTextingOff":
-        "Callers with US numbers won't get this text: US texting isn't on for this "
-        + "workspace. Canadian callers get it now.",
-    "settings.textBackUsPending":
-        "Callers with US numbers won't get this text until your registration is "
-        + "approved. Canadian callers get it now.",
+    "settings.textBackMessageLabel": "Your text-back message",
     "settings.textBackHint": "{business_name} fills in automatically.",
     "settings.textBackPreviewLabel": "What the caller receives",
-    "settings.textBackReadOnly":
-        "Only owners and admins can change the missed-call text-back.",
 
     "settings.voicemailTitle": "Voicemail",
     "settings.voicemailIntro":
@@ -1047,19 +1013,9 @@ private let settingsCallingFr: [String: String] = [
     "settings.textBackSwitchHelp":
         "Quand personne ne répond, nous textons l'appelant pour qu'il réponde au lieu "
         + "d'appeler ailleurs.",
-    "settings.textBackUsTextingOff":
-        "Les appelants avec un numéro américain ne recevront pas ce texto : les "
-        + "textos vers les États-Unis ne sont pas activés pour cet espace de travail. "
-        + "Les appelants canadiens le reçoivent dès maintenant.",
-    "settings.textBackUsPending":
-        "Les appelants avec un numéro américain ne recevront pas ce texto tant que "
-        + "votre inscription n'est pas approuvée. Les appelants canadiens le reçoivent "
-        + "dès maintenant.",
+    "settings.textBackMessageLabel": "Votre texto de rappel",
     "settings.textBackHint": "{business_name} se remplit automatiquement.",
     "settings.textBackPreviewLabel": "Ce que l'appelant reçoit",
-    "settings.textBackReadOnly":
-        "Seuls les propriétaires et les administrateurs peuvent modifier la réponse "
-        + "aux appels manqués.",
 
     "settings.voicemailTitle": "Messagerie vocale",
     "settings.voicemailIntro":

@@ -73,8 +73,6 @@ export function EmergencyCard({
                         saved={company.emergency_message}
                         defaultText={copy.emergencyAck}
                         canEdit={canEdit}
-                        saveLabel={t("settings.emergencySave")}
-                        savedNotice={t("settings.emergencySaved")}
                       />
                     )
                   }

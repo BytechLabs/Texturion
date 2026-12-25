@@ -9,10 +9,11 @@ import { SETTINGS_SECTIONS } from "@/components/settings/settings-nav";
 import {
   AUTOMATIC_TEXT_CHOICES,
   AUTOMATIC_TEXT_LABEL_KEYS,
-  automaticTextDefaultCaption,
+  automaticTextChoiceLabel,
   automaticTextPatch,
   choicesWithCurrent,
   formatAutomaticTextDuration,
+  isAnyHoldingSettingChanged,
   readAutomaticTextSettings,
 } from "./automatic-texts";
 
@@ -128,20 +129,37 @@ describe(formatAutomaticTextDuration, () => {
   });
 });
 
-describe(automaticTextDefaultCaption, () => {
-  it("states the default beside every control", () => {
-    expect(automaticTextDefaultCaption(en, "hold_scheduled_on_reply")).toBe(
-      "Default: on",
+describe(automaticTextChoiceLabel, () => {
+  it("marks the default in the list, and nothing else", () => {
+    expect(automaticTextChoiceLabel(en, "rating_ask_delay_hours", 4)).toBe(
+      "4 hours (default)",
     );
-    expect(automaticTextDefaultCaption(en, "rating_ask_delay_hours")).toBe(
-      "Default: 4 hours",
+    expect(automaticTextChoiceLabel(en, "rating_ask_delay_hours", 8)).toBe(
+      "8 hours",
     );
-    expect(automaticTextDefaultCaption(fr, "hold_scheduled_on_reply")).toBe(
-      "Par défaut : activé",
+    expect(automaticTextChoiceLabel(fr, "reminder_expiry_hours", 2)).toBe(
+      "2 heures (par défaut)",
     );
-    expect(automaticTextDefaultCaption(fr, "reminder_expiry_hours")).toBe(
-      "Par défaut : 2 heures",
-    );
+  });
+});
+
+describe(isAnyHoldingSettingChanged, () => {
+  it("looks only at the settings behind More options", () => {
+    expect(isAnyHoldingSettingChanged(AUTOMATIC_TEXT_DEFAULTS)).toBe(false);
+    expect(
+      isAnyHoldingSettingChanged({
+        ...AUTOMATIC_TEXT_DEFAULTS,
+        rating_ask_enabled: false,
+        rating_ask_delay_hours: 8,
+        rating_ask_cooldown_days: 60,
+      }),
+    ).toBe(false);
+    expect(
+      isAnyHoldingSettingChanged({
+        ...AUTOMATIC_TEXT_DEFAULTS,
+        reminder_expiry_hours: 6,
+      }),
+    ).toBe(true);
   });
 });
 

@@ -460,7 +460,7 @@ object InboxStrings : AppStrings.Section {
             "miss. None of that waits on the carriers.",
         "inbox.whileWaitContacts" to "Bring your customers in",
         "inbox.whileWaitInvite" to "Invite your crew",
-        "inbox.whileWaitHours" to "Set your hours and greeting",
+        "inbox.whileWaitHours" to "Set your business hours",
     )
 
     override val frCA = mapOf(
@@ -885,6 +885,6 @@ object InboxStrings : AppStrings.Section {
             "opérateurs.",
         "inbox.whileWaitContacts" to "Importer vos clients",
         "inbox.whileWaitInvite" to "Inviter votre équipe",
-        "inbox.whileWaitHours" to "Définir vos heures et votre message d'accueil",
+        "inbox.whileWaitHours" to "Définir vos heures d'ouverture",
     )
 }

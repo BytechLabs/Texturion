@@ -1,130 +1,149 @@
 import SwiftUI
 
-/// #689 — "Automatic texts": how the texts we send for you behave.
+/// The cards behind "More options", which open it when a search asks for one.
+private let moreAnchors: Set<String> = ["auto-text-reply", "auto-text-wait"]
+
+/// Every text the product sends by itself, one card for each (#689).
 ///
-/// Design notes, and the principles behind them:
-///
-/// - **Smart defaults, stated.** Every control shows its current value and
-///   names its own default in a caption, so nobody has to guess what
-///   "unchanged" means. *Applying: Smart Defaults.*
-/// - **Chunking.** Three groups of three or four rows: what happens when the
-///   customer replies first, the rating question, and how long things wait.
-///   Tight spacing inside a group, wide between groups. *Applying: Chunking &
-///   Relationship Strength.*
-/// - **No free-text numbers.** Each integer is chosen from a short fixed list
-///   (plus the saved value when it is not on the list), so there is nothing to
-///   mistype and no range to explain. *Applying: Zen of Clarity.*
-/// - **Saves per control**, like the switches in Notifications: there is no
-///   text to get wrong, so a Save button would be ceremony. A failed save shows
-///   the usual inline error and the control keeps the saved value.
-///
-/// Admin-only, gated by `SettingsSection.needs`, and every control also asks
-/// `SettingsRoleGate.canEditWorkspace`. Same sentences as web and Android.
+/// Numbers are picked from a short list, never typed, and the list says which
+/// one is the default. Each control saves on its own, and a refused change
+/// keeps the saved value.
 @MainActor
 struct AutomaticTextsSectionView: View {
     let scope: SettingsScope
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
+    let onOpenHours: @MainActor () -> Void
+
+    /// Starts folded away, unless a value in there has been changed.
+    @State private var isMoreOpen: Bool
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.settingsAnchor) private var settingsAnchor
+
+    init(
+        scope: SettingsScope,
+        company: CompanyView,
+        onCompanyUpdated: @escaping @MainActor (CompanyView) -> Void,
+        onOpenHours: @escaping @MainActor () -> Void
+    ) {
+        self.scope = scope
+        self.company = company
+        self.onCompanyUpdated = onCompanyUpdated
+        self.onOpenHours = onOpenHours
+        _isMoreOpen = State(initialValue: AutomaticTexts.isAnyHoldingSettingChanged(company))
+    }
 
     private func t(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
     }
 
     var body: some View {
-        Text(t("domain.autoTextsIntro"))
-            .font(.golos(12))
-            .foregroundStyle(BrandColor.muted600)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 6)
-
-        replyGroup
-        Spacer().frame(height: 14)
-        ratingGroup
-        Spacer().frame(height: 14)
-        waitGroup
-
-        Text(t("domain.autoTextsFixedRules"))
-            .font(.golos(11.5))
-            .foregroundStyle(BrandColor.muted500)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
-            .padding(.bottom, 10)
-    }
-
-    private var replyGroup: some View {
-        SettingsCard(
-            title: t("domain.autoTextsHoldTitle"), anchor: "auto-text-reply",
-            description: t("domain.autoTextsHoldIntro")
-        ) {
-            VStack(alignment: .leading, spacing: 10) {
-                AutoTextSwitchRow(
-                    flag: .holdScheduled, scope: scope, company: company,
-                    onCompanyUpdated: onCompanyUpdated
+        // A text to a US number is dropped without a trace until US texting is
+        // approved, so the page has to say so.
+        if !usSendApproved(company) {
+            ReachNote(
+                text: t(
+                    usTextingOff(company) ? "domain.autoTextsUsOff" : "domain.autoTextsUsPending"
                 )
-                AutoTextSwitchRow(
-                    flag: .holdReminders, scope: scope, company: company,
-                    onCompanyUpdated: onCompanyUpdated
-                )
-                AutoTextSwitchRow(
-                    flag: .holdRating, scope: scope, company: company,
-                    onCompanyUpdated: onCompanyUpdated
-                )
-                AutoTextSwitchRow(
-                    flag: .holdUnverifiedCalendar, scope: scope, company: company,
-                    onCompanyUpdated: onCompanyUpdated
-                )
-            }
+            )
+            .padding(.horizontal, 16)
         }
+        MissedCallTextCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
+        AwayReplyCard(
+            scope: scope, company: company,
+            onCompanyUpdated: onCompanyUpdated, onOpenHours: onOpenHours
+        )
+        // #460: under the away reply, whose words tell a customer what to text.
+        EmergencyCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
+        ReminderRulesCard(scope: scope)
+        ratingCard
+        moreOptions
+        VStack(alignment: .leading, spacing: 6) {
+            if !SettingsRoleGate.canEditWorkspace(scope.role) {
+                ReadOnlyLine(t("domain.autoTextsReadOnly"))
+            }
+            ReadOnlyLine(t("domain.autoTextsFixedRules"))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
     }
 
-    private var ratingGroup: some View {
+    /// The question a customer gets once their task is done.
+    private var ratingCard: some View {
         SettingsCard(title: t("domain.autoTextsRatingTitle"), anchor: "auto-text-rating") {
             VStack(alignment: .leading, spacing: 10) {
-                AutoTextSwitchRow(
-                    flag: .ratingEnabled, scope: scope, company: company,
-                    onCompanyUpdated: onCompanyUpdated
-                )
-                AutoTextPickerRow(
-                    number: .ratingDelay, scope: scope, company: company,
-                    onCompanyUpdated: onCompanyUpdated
-                )
-                AutoTextPickerRow(
-                    number: .ratingExpiry, scope: scope, company: company,
-                    onCompanyUpdated: onCompanyUpdated
-                )
-                AutoTextPickerRow(
-                    number: .ratingCooldown, scope: scope, company: company,
-                    onCompanyUpdated: onCompanyUpdated
-                )
+                switchRow(.ratingEnabled)
+                if company.rating_ask_enabled {
+                    PreviewBubble(
+                        label: t("domain.autoTextsRatingPreview"),
+                        text: applyMergeFields(
+                            AppStrings.translate(company.locale, "settings.ratingAskDefault"),
+                            contactName: nil,
+                            businessName: company.name
+                        )
+                    )
+                    pickerRows(AutoTextNumber.rating)
+                }
             }
         }
     }
 
-    private var waitGroup: some View {
-        SettingsCard(title: t("domain.autoTextsWaitTitle"), anchor: "auto-text-wait") {
-            VStack(alignment: .leading, spacing: 10) {
-                AutoTextPickerRow(
-                    number: .scheduledExpiry, scope: scope, company: company,
-                    onCompanyUpdated: onCompanyUpdated
-                )
-                AutoTextPickerRow(
-                    number: .reminderExpiry, scope: scope, company: company,
-                    onCompanyUpdated: onCompanyUpdated
-                )
-                AutoTextPickerRow(
-                    number: .autoReplyCooldown, scope: scope, company: company,
-                    onCompanyUpdated: onCompanyUpdated
-                )
+    /// When a text waits for somebody, and for how long.
+    @ViewBuilder
+    private var moreOptions: some View {
+        Button { isMoreOpen.toggle() } label: {
+            HStack(spacing: 6) {
+                Text(t("domain.autoTextsMore"))
+                Image(systemName: "chevron.down")
+                    .font(.scaled(IconSize.small))
+                    .rotationEffect(.degrees(isMoreOpen ? 180 : 0))
+                    .accessibilityHidden(true)
             }
+        }
+        .buttonStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .onAppear {
+            if let settingsAnchor, moreAnchors.contains(settingsAnchor) { isMoreOpen = true }
+        }
+
+        if isMoreOpen {
+            SettingsCard(
+                title: t("domain.autoTextsHoldTitle"), anchor: "auto-text-reply",
+                description: t("domain.autoTextsHoldIntro")
+            ) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(AutoTextFlag.onReply, id: \.self) { switchRow($0) }
+                }
+            }
+            SettingsCard(title: t("domain.autoTextsWaitTitle"), anchor: "auto-text-wait") {
+                VStack(alignment: .leading, spacing: 10) {
+                    pickerRows(AutoTextNumber.waits)
+                    switchRow(.holdUnverifiedCalendar)
+                }
+            }
+        }
+    }
+
+    private func switchRow(_ flag: AutoTextFlag) -> some View {
+        AutoTextSwitchRow(
+            flag: flag, scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
+        )
+    }
+
+    private func pickerRows(_ numbers: [AutoTextNumber]) -> some View {
+        ForEach(numbers, id: \.self) { number in
+            AutoTextPickerRow(
+                number: number, scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
+            )
         }
     }
 }
 
-/// One on/off setting: the title, what the position means, and the default.
+/// One on/off setting, saved the moment it is switched.
 @MainActor
 private struct AutoTextSwitchRow: View {
     let flag: AutoTextFlag
@@ -139,23 +158,10 @@ private struct AutoTextSwitchRow: View {
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
 
-    private var supporting: String {
-        let isOn = flag.value(in: company)
-        var lines: [String] = []
-        if let noteKey = flag.noteKey {
-            lines.append(AppStrings.translate(appLocale, noteKey))
-        }
-        if let position = AutomaticTexts.positionCaption(flag, isOn: isOn, locale: appLocale) {
-            lines.append(position)
-        }
-        lines.append(AutomaticTexts.defaultCaption(flag, locale: appLocale))
-        return lines.joined(separator: "\n")
-    }
-
     var body: some View {
         LabeledToggleRow(
             label: AppStrings.translate(appLocale, flag.titleKey),
-            supporting: supporting,
+            supporting: flag.noteKey.map { AppStrings.translate(appLocale, $0) },
             isOn: flag.value(in: company),
             enabled: canEdit && !saving
         ) { save($0) }
@@ -180,8 +186,7 @@ private struct AutoTextSwitchRow: View {
     }
 }
 
-/// One integer setting, picked from a fixed list. The control shows the saved
-/// value; the default is named beneath it.
+/// One integer setting, picked from a fixed list that says which choice is the default.
 @MainActor
 private struct AutoTextPickerRow: View {
     let number: AutoTextNumber
@@ -199,7 +204,6 @@ private struct AutoTextPickerRow: View {
     var body: some View {
         let current = number.value(in: company)
         let title = AppStrings.translate(appLocale, number.titleKey)
-        let defaultCaption = AutomaticTexts.defaultCaption(number, locale: appLocale)
 
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
@@ -217,10 +221,6 @@ private struct AutoTextPickerRow: View {
                 enabled: canEdit && !saving,
                 onSelect: { save($0) }
             )
-            .accessibilityHint(defaultCaption)
-            Text(defaultCaption)
-                .font(.golos(11.5))
-                .foregroundStyle(BrandColor.muted500)
             InlineError(error)
         }
     }
