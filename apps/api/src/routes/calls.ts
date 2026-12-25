@@ -914,7 +914,7 @@ async function authorizeOutboundCall(
       c,
       "workspace_paused",
       "Your plan is paused, so calls are not going out. Your number is being " +
-        "held — resume your plan in billing and calling starts again straight away.",
+        "held. Resume your plan in billing and calling starts again straight away.",
     );
   }
   // #144: reserve committed minutes for the company's already-live outbound

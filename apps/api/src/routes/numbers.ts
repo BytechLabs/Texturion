@@ -430,7 +430,7 @@ numbersRoutes.post("/provision", requireCapability("numbers.manage"), async (c) 
       c,
       "workspace_paused",
       "Your plan is paused, so you can't add a number right now. The numbers " +
-        "you already have are being held — resume your plan in billing and " +
+        "you already have are being held. Resume your plan in billing and " +
         "you can add another straight away.",
     );
   }

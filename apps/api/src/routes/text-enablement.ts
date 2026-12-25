@@ -651,7 +651,7 @@ textEnablementRoutes.post("/:id/resubmit", requireCapability("numbers.manage"), 
     return errorResponse(
       c,
       "conflict",
-      "This order has been resubmitted too many times — cancel it and start again, or contact support.",
+      "This order has been resubmitted too many times. Cancel it and start again, or contact support.",
       { key: "apiRefusals.textEnablementResubmitLimit" },
     );
   }

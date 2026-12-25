@@ -102,7 +102,7 @@ const MEMBER_COPY = [
   "Leave a note for the crew",
   // The em dash is deliberate and load-bearing to this test: it is the exact
   // character that drifted to a comma during the first port.
-  "Switch the composer to Note. Notes stay inside the app — the customer never sees them.",
+  "Switch the composer to Note. Notes stay inside the app. The customer never sees them.",
   "Mark something done",
   "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",
 ];

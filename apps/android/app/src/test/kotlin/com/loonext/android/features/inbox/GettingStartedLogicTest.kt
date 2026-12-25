@@ -170,7 +170,7 @@ class GettingStartedLogicTest {
         // The one worth learning deliberately rather than by accident: getting
         // it wrong means a customer received something meant for a colleague.
         val note = memberSteps(MemberFirsts(), locale).first { it.key == "note" }
-        assertTrue(note.hint!!.contains("the customer never sees them"))
+        assertTrue(note.hint!!.contains("The customer never sees them"))
     }
 
     @Test
