@@ -393,13 +393,8 @@ fun ComposerBannerCard(
 }
 
 /**
- * #253 — the stable key for a banner, so one failure reported from three
- * platforms lands in the support inbox under one name.
- *
- * Mirrors the shared `ComposerBanner` kind strings exactly (web's discriminant,
- * `supportSituation`'s keys). A key invented here would make the pattern that
- * matters most — five reports of the same carrier suspension in one morning —
- * invisible.
+ * The name a report about this notice reaches us under. The three apps use the same names, so
+ * one failure reported from all of them stays under one subject.
  */
 fun bannerKind(banner: ComposerBanner): String = when (banner) {
     is ComposerBanner.OptedOut -> "opted_out"

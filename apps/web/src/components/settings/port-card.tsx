@@ -23,7 +23,6 @@ import { RejectionNotice } from "@/components/settings/rejection-notice";
 import { Button } from "@/components/ui/button";
 import { sayWith, useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
-import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import {
   useCancelPortRequest,
@@ -198,8 +197,7 @@ export function PortCard({
   country: Country;
 }) {
   const t = useT();
-  const { role, companyId, membership } = useActiveCompany();
-  const company = useCompany().data;
+  const { role } = useActiveCompany();
   const submit = useSubmitPortRequest(port.id);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // The fix form below, so the rejection notice can focus the flagged field
@@ -260,11 +258,6 @@ export function PortCard({
         reason={port.rejection_reason}
         submissionCount={port.submission_count}
         formRef={fixFormRef}
-        company={{
-          id: companyId,
-          name: company?.name ?? membership.name,
-          plan: company?.plan ?? null,
-        }}
       />
     );
   } else if (ui.exception === "voice") {

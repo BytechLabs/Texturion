@@ -1788,65 +1788,40 @@
    ]
   },
   {
-   "id": "help:help-email",
+   "id": "help:help-message",
    "section": "help",
-   "anchor": "help-email",
+   "anchor": "help-message",
    "page": null,
    "en": [
-    "Email us",
+    "Send us a message",
     "contact",
     "support",
     "help",
     "contact us",
+    "email us",
     "talk to a human",
-    "customer service"
+    "customer service",
+    "report a problem",
+    "feedback",
+    "suggestion",
+    "idea",
+    "feature request",
+    "response time"
    ],
    "fr": [
-    "Écrivez-nous",
+    "Envoyez-nous un message",
     "contact",
     "soutien",
     "aide",
     "nous joindre",
-    "service à la clientèle"
-   ]
-  },
-  {
-   "id": "help:help-no-mail",
-   "section": "help",
-   "anchor": "help-no-mail",
-   "page": null,
-   "en": [
-    "If that button doesn't open anything",
-    "mail app",
-    "copy email",
-    "email address for support"
-   ],
-   "fr": [
-    "Si ce bouton n'ouvre rien",
-    "application de courriel",
-    "copier l'adresse"
-   ]
-  },
-  {
-   "id": "help:help-idea",
-   "section": "help",
-   "anchor": "help-idea",
-   "page": null,
-   "en": [
-    "Got an idea?",
-    "feature request",
-    "suggest",
-    "suggestion",
-    "feedback",
-    "idea"
-   ],
-   "fr": [
-    "Une idée ?",
-    "demande de fonctionnalité",
-    "suggérer",
-    "suggestion",
+    "écrivez-nous",
+    "service à la clientèle",
+    "signaler un problème",
     "commentaires",
-    "idée"
+    "suggestion",
+    "idée",
+    "demande de fonctionnalité",
+    "temps de réponse"
    ]
   },
   {
@@ -1862,29 +1837,12 @@
     "answers"
    ],
    "fr": [
-    "Questions courantes",
+    "Questions fréquentes",
+    "questions courantes",
     "faq",
     "questions",
     "comment faire",
     "réponses"
-   ]
-  },
-  {
-   "id": "help:help-expect",
-   "section": "help",
-   "anchor": "help-expect",
-   "page": null,
-   "en": [
-    "What to expect",
-    "response time",
-    "how fast",
-    "support hours"
-   ],
-   "fr": [
-    "À quoi s'attendre",
-    "temps de réponse",
-    "rapidité",
-    "heures du soutien"
    ]
   },
   {
@@ -2027,8 +1985,7 @@
     "workspace:night-texting",
     "numbers:numbers-list",
     "hours:on-call",
-    "hours:away-reply",
-    "help:help-expect"
+    "hours:away-reply"
    ]
   },
   {
@@ -2235,8 +2192,7 @@
     "workspace:time-zone",
     "workspace:night-texting",
     "numbers:numbers-list",
-    "hours:away-reply",
-    "help:help-expect"
+    "hours:away-reply"
    ]
   },
   {
@@ -2333,8 +2289,7 @@
    "locale": "en",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "help:help-expect"
+    "notifications:quiet-hours-row"
    ]
   },
   {
@@ -2485,8 +2440,7 @@
    "locale": "fr",
    "visible": "member",
    "ids": [
-    "notifications:quiet-hours-row",
-    "help:help-expect"
+    "notifications:quiet-hours-row"
    ]
   },
   {

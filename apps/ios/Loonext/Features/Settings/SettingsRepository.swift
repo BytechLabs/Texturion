@@ -55,6 +55,19 @@ struct SettingsRepository: Sendable {
         try await api.post("/v1/company/widget-key/rotate", companyId: companyId)
     }
 
+    /// Writes to us, and answers with the address our reply goes to.
+    func sendSupportMessage(_ companyId: String, message: String, about: String?) async throws -> String {
+        var body: [String: JSONValue] = [
+            "message": .string(message),
+            "platform": .string("ios"),
+            "recent_errors": .array(DiagnosticsLog.recentLines().map(JSONValue.string)),
+        ]
+        if let about { body["about"] = .string(about) }
+        if let version = AppVersion.current { body["app_version"] = .string(version) }
+        let receipt: SupportReceipt = try await api.post("/v1/support", body: body, companyId: companyId)
+        return receipt.reply_to
+    }
+
     // MARK: - #237 appointment reminders
 
     /// The workspace's reminder rules, plus the two it would get if it asked.
