@@ -1,11 +1,13 @@
 package com.loonext.android.features.tasks
 
 import android.content.Intent
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,36 +17,52 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.jobs.WorkPhase
 import com.loonext.android.core.jobs.groupJobPhotos
 import com.loonext.android.core.model.AttachmentSummary
 import com.loonext.android.core.model.TaskAttachmentItem
 import com.loonext.android.core.model.TaskDetail
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.thread.AttachmentFileChip
 import com.loonext.android.features.thread.AttachmentViewer
 import com.loonext.android.features.thread.DeleteFileDialog
 import com.loonext.android.features.thread.attachmentFileName
-import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** The photos and files on a task, by the visit each arrived on. */
+private const val PHOTOS_ACROSS = 3
+private val PHOTO_GAP = 6.dp
+
+/**
+ * The photos of a task as small squares, with Before or After on them, then its other
+ * files. Who took a photo and what can be done with it is asked once it is open.
+ */
 @Composable
 internal fun TaskFiles(
     task: TaskDetail,
@@ -58,66 +76,48 @@ internal fun TaskFiles(
     modifier: Modifier = Modifier,
 ) {
     if (task.attachments.isEmpty()) return
+    var deleting by remember { mutableStateOf<AttachmentSummary?>(null) }
+    // What a customer texted stays, as part of the conversation.
+    fun askToDelete(item: TaskAttachmentItem): (() -> Unit)? =
+        if (canWrite && item.source != "mms") ({ deleting = item.summary() }) else null
+
     Column(modifier.fillMaxWidth()) {
         TaskSectionHeading(t("contactsTasks.attachments"), Modifier.padding(horizontal = TASK_SIDE))
-        groupJobPhotos(task.attachments).forEach { group ->
-            val noteId = group.noteId
-            val canLabel = canWrite && noteId != null && group.items.any { it.kind == "image" }
-            Box(Modifier.padding(horizontal = TASK_SIDE)) {
-                PhotoGroupHeader(
-                    phase = group.workPhase,
-                    at = group.at,
-                    addedByUserId = group.addedByUserId,
-                    fromCustomer = noteId == null,
-                    nameOf = nameOf,
-                    onLabel = if (canLabel) ({ editor.labelPhotos(checkNotNull(noteId), it) }) else null,
-                )
+        // Oldest visit first, so the before sits ahead of the after.
+        val listed = groupJobPhotos(task.attachments).flatMap { visit -> visit.items.map { it to visit } }
+        val (photos, files) = listed.partition { (item, _) -> item.kind == "image" }
+        Column(
+            Modifier.padding(horizontal = TASK_SIDE).padding(bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(PHOTO_GAP),
+        ) {
+            photos.chunked(PHOTOS_ACROSS).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(PHOTO_GAP)) {
+                    row.forEach { (item, visit) ->
+                        key(item.id) {
+                            val noteId = visit.noteId
+                            val taker = if (noteId == null) t("contactsTasks.photosFromCustomer") else nameOf(visit.addedByUserId) ?: t("contactsTasks.photosFromCrew")
+                            AttachmentCell(
+                                item,
+                                mutations,
+                                companyId,
+                                onDelete = askToDelete(item),
+                                onError = editor::report,
+                                modifier = Modifier.weight(1f).aspectRatio(1f),
+                                about = taker + ", " + TimestampFormat.label(visit.at, TimestampFormat.Style.LONG, LocalAppLocale.current),
+                                phase = visit.workPhase,
+                                onLabel = if (canWrite && noteId != null) ({ editor.labelPhotos(noteId, it) }) else null,
+                            )
+                        }
+                    }
+                    repeat(PHOTOS_ACROSS - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
-            AttachmentRow(
-                group.items,
-                mutations,
-                companyId,
-                if (canWrite) onDeleted else null,
-                editor::report,
-                contentPadding = PaddingValues(horizontal = TASK_SIDE),
-                modifier = Modifier.padding(bottom = 10.dp),
-            )
+            files.forEach { (item, _) ->
+                key(item.id) { AttachmentCell(item, mutations, companyId, askToDelete(item), editor::report, Modifier.widthIn(max = 260.dp)) }
+            }
         }
         if (task.allowed_actions?.contains("share_photos") == true) {
             ShareJobPhotos(task, editor, Modifier.padding(horizontal = TASK_SIDE))
-        }
-    }
-}
-
-@Composable
-internal fun AttachmentRow(
-    items: List<TaskAttachmentItem>,
-    mutations: TaskMutations,
-    companyId: String,
-    /** Null when these files can't be deleted from here. */
-    onDeleted: (() -> Unit)?,
-    onError: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(),
-) {
-    var deleting by remember { mutableStateOf<AttachmentSummary?>(null) }
-    LazyRow(
-        modifier,
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(items, key = { it.id }) { item ->
-            val file = item.summary()
-            // What a customer texted stays, as part of the conversation.
-            val canDelete = onDeleted != null && item.source != "mms"
-            AttachmentCell(
-                file = file,
-                isPhoto = item.kind == "image",
-                mutations = mutations,
-                companyId = companyId,
-                onDelete = if (canDelete) ({ deleting = file }) else null,
-                onError = onError,
-            )
         }
     }
     deleting?.let { file ->
@@ -126,31 +126,60 @@ internal fun AttachmentRow(
             delete = { mutations.deleteAttachment(companyId, it) },
             onDeleted = {
                 deleting = null
-                onDeleted?.invoke()
+                onDeleted()
             },
             onDismiss = { deleting = null },
         )
     }
 }
 
+/** The files on something written about the task that the task doesn't show itself. */
+@Composable
+internal fun AttachmentRow(
+    items: List<TaskAttachmentItem>,
+    mutations: TaskMutations,
+    companyId: String,
+    onError: (String) -> Unit,
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(items, key = { it.id }) { item ->
+            val isPhoto = item.kind == "image"
+            AttachmentCell(
+                item,
+                mutations,
+                companyId,
+                onDelete = null,
+                onError = onError,
+                modifier = if (isPhoto) Modifier.size(96.dp) else Modifier.widthIn(max = 260.dp),
+            )
+        }
+    }
+}
+
 /** One photo or file. Its link is short-lived, so it is asked for each time and never kept. */
 @Composable
 private fun AttachmentCell(
-    file: AttachmentSummary,
-    isPhoto: Boolean,
+    item: TaskAttachmentItem,
     mutations: TaskMutations,
     companyId: String,
     onDelete: (() -> Unit)?,
     onError: (String) -> Unit,
+    modifier: Modifier,
+    /** Who took it and when, said over the open photo. */
+    about: String? = null,
+    phase: String? = null,
+    /** Null when it can't be labelled: the customer sent it, or this member only reads. */
+    onLabel: ((String?) -> Unit)? = null,
 ) {
+    val file = item.summary()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val locale = LocalAppLocale.current
     // #240: a file that is opened or saved is the file itself, not the small picture shown here.
     val original: suspend () -> String = { mutations.attachmentUrl(companyId, file.id, "original").url }
 
-    if (isPhoto) {
-        PhotoCell(file, { mutations.attachmentUrl(companyId, file.id).url }, original, onDelete, onError)
+    if (item.kind == "image") {
+        PhotoCell(file, { mutations.attachmentUrl(companyId, file.id).url }, original, onDelete, modifier, about, phase, onLabel)
         return
     }
     AttachmentFileChip(
@@ -169,7 +198,7 @@ private fun AttachmentCell(
         },
         mintOriginal = original,
         onDelete = onDelete,
-        modifier = Modifier.widthIn(max = 260.dp),
+        modifier = modifier,
     )
 }
 
@@ -179,53 +208,93 @@ private fun PhotoCell(
     preview: suspend () -> String,
     original: suspend () -> String,
     onDelete: (() -> Unit)?,
-    onError: (String) -> Unit,
+    modifier: Modifier,
+    about: String?,
+    phase: String?,
+    onLabel: ((String?) -> Unit)?,
 ) {
     val locale = LocalAppLocale.current
-    val label = file.file_name ?: t("contactsTasks.photo")
+    val label = phase?.let { WorkPhase.label(it, locale) }
+    val name = listOfNotNull(t("contactsTasks.photo"), label, about).joinToString(", ")
     var url by remember(file.id) { mutableStateOf<String?>(null) }
     var failed by remember(file.id) { mutableStateOf(false) }
+    var attempt by remember(file.id) { mutableIntStateOf(0) }
     var open by remember(file.id) { mutableStateOf(false) }
-    LaunchedEffect(file.id) {
+    LaunchedEffect(file.id, attempt) {
+        failed = false
         try {
             url = preview()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (cause: Exception) {
+        } catch (_: Exception) {
             failed = true
-            onError(cause.userMessage(locale))
         }
     }
     Surface(
+        onClick = { if (failed) attempt++ else open = true },
+        enabled = failed || url != null,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.size(96.dp),
+        modifier = modifier.semantics {
+            role = Role.Button
+            contentDescription = name
+        },
     ) {
-        when {
-            url != null -> AsyncImage(
+        Box(Modifier.fillMaxSize()) {
+            AsyncImage(
                 model = url,
-                contentDescription = label,
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(role = Role.Button, onClick = { open = true }),
+                onError = { failed = url != null },
+                modifier = Modifier.fillMaxSize(),
             )
-
-            failed -> LoadError(t("contactsTasks.couldntLoad"))
-
-            else -> Box(Modifier.fillMaxSize())
+            if (failed) {
+                Text(
+                    t("thread.mediaRetry"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center).padding(4.dp),
+                )
+            }
+            if (label != null) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(4.dp)
+                        .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.extraSmall)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
         }
     }
     if (open) {
         AttachmentViewer(
-            label = label,
+            label = about ?: name,
             contentType = file.content_type,
             fileName = attachmentFileName(file),
             preview = url,
             mintOriginal = original,
+            choices = onLabel?.let { { PhaseChoices(phase, it) } },
             onDelete = onDelete,
             onClose = { open = false },
         )
+    }
+}
+
+@Composable
+private fun PhaseChoices(phase: String?, onLabel: (String?) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        WorkPhase.ALL.forEach { option ->
+            ChoiceChip(
+                label = WorkPhase.label(option, LocalAppLocale.current),
+                chosen = phase == option,
+                onClick = { onLabel(option.takeIf { it != phase }) },
+            )
+        }
     }
 }
 

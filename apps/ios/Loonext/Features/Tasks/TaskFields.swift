@@ -71,9 +71,9 @@ struct TaskFieldChoices {
 
 let taskAddressMax = 200
 
-/// The five things every task is asked for are always here; the rest is a small button until
-/// it's used. New task and the task itself both draw this, so a task looks the same before
-/// and after it exists.
+/// Only what a task says is a row. What it doesn't say yet is a few buttons for the next
+/// thing to do, with the rest behind "More". New task and the task itself both draw this, so
+/// a task looks the same before and after it exists.
 struct TaskFields: View {
     let values: TaskFieldValues
     let actions: TaskFieldActions
@@ -86,7 +86,11 @@ struct TaskFields: View {
         var id: String { rawValue }
     }
 
+    /// Typed where it stands, so choosing it from "More" brings its row out.
+    private enum Typed { case address, notes }
+
     @State private var sheet: Sheet?
+    @State private var typing: Typed?
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
@@ -94,8 +98,8 @@ struct TaskFields: View {
             when
             if showsPeople { people }
             customer
-            address
-            notes
+            if !values.address.isEmpty || typing == .address { address }
+            if !values.notes.isEmpty || typing == .notes { notes }
             extras
             offers
         }
@@ -110,18 +114,17 @@ struct TaskFields: View {
         formatWhen(when, now: Date(), underHeading: false, locale: appLocale)
     }
 
-    /// A row that opens something. `isOffer` greys what isn't there yet.
+    /// A row that opens something.
     private func pressable(
         _ icon: String,
         _ title: String,
         spoken: String? = nil,
-        isOffer: Bool = false,
         color: Color = BrandColor.ink,
         action: @escaping @MainActor () -> Void
     ) -> some View {
         Button(action: action) {
             TaskRow(icon: icon) {
-                Text(title).foregroundStyle(isOffer ? BrandColor.muted600 : color)
+                Text(title).foregroundStyle(color)
             }
         }
         .buttonStyle(.plain)
@@ -134,13 +137,11 @@ struct TaskFields: View {
 
     @ViewBuilder
     private var when: some View {
-        if let openPlanner = actions.openPlanner {
+        if let booked = values.booked, let openPlanner = actions.openPlanner {
             TaskRowWithActions {
                 pressable(
                     "calendar.badge.clock",
-                    values.booked.map { text("contactsTasks.bookedWhen", ["when": words($0)]) }
-                        ?? text("contactsTasks.bookTime"),
-                    isOffer: !isBooked,
+                    text("contactsTasks.bookedWhen", ["when": words(booked)]),
                     action: openPlanner
                 )
             } actions: {
@@ -148,18 +149,16 @@ struct TaskFields: View {
                     Button(text("contactsTasks.bookAgain"), action: bookAgain)
                         .buttonStyle(.secondary)
                         .controlSize(.small)
-                } else if isBooked {
+                } else {
                     dateMarks
                 }
             }
         }
-        if values.due != nil || !isBooked {
+        if let due = values.due {
             TaskRowWithActions {
                 pressable(
                     "calendar",
-                    values.due.map { text("contactsTasks.dueWhen", ["when": words($0.when)]) }
-                        ?? text("contactsTasks.addDueDate"),
-                    isOffer: values.due == nil,
+                    text("contactsTasks.dueWhen", ["when": words(due.when)]),
                     color: values.isOverdue ? BrandColor.overdueAmber : BrandColor.ink
                 ) { sheet = .due }
             } actions: {
@@ -182,19 +181,21 @@ struct TaskFields: View {
     // MARK: - Who
 
     /// Off in a one-person business, where every task is theirs.
-    private var showsPeople: Bool {
+    private var hasCrew: Bool {
         let active = choices.members.filter { $0.deactivated_at == nil }
-        return active.isEmpty || active.count > 1 || values.people.count > 1
+        return active.isEmpty || active.count > 1
+    }
+
+    private var showsPeople: Bool {
+        values.people.count > 1 || (hasCrew && !values.people.isEmpty)
     }
 
     private var people: some View {
         let names = taskAssigneeSummary(values.people, meUserId: choices.meUserId, locale: appLocale)
-        let isEmpty = values.people.isEmpty
         return pressable(
             "person.2",
-            isEmpty ? text("contactsTasks.assignSomeone") : names,
-            spoken: isEmpty ? nil : text("contactsTasks.assignees") + ", " + names,
-            isOffer: isEmpty
+            names,
+            spoken: text("contactsTasks.assignees") + ", " + names
         ) { sheet = .people }
     }
 
@@ -213,8 +214,6 @@ struct TaskFields: View {
                     TaskRowIconButton(title: text("contactsTasks.removeCustomer"), icon: "xmark") { setCustomer(nil) }
                 }
             }
-        } else if actions.setCustomer != nil {
-            pressable("person", text("contactsTasks.addCustomer"), isOffer: true) { sheet = .customer }
         }
         if let reminder = values.reminder, let setReminder = actions.setReminder {
             Toggle(isOn: Binding(get: { reminder.isOn }, set: { setReminder($0) })) {
@@ -256,6 +255,7 @@ struct TaskFields: View {
                         offer: text("contactsTasks.addAddress"),
                         limit: taskAddressMax,
                         savesWhileTyping: isForm,
+                        startsFocused: typing == .address,
                         onSave: actions.setAddress
                     )
                     .textInputAutocapitalization(.words)
@@ -284,6 +284,7 @@ struct TaskFields: View {
                 limit: taskDescriptionMax,
                 isMultiline: true,
                 savesWhileTyping: isForm,
+                startsFocused: typing == .notes,
                 references: choices.searchReferences,
                 onSave: actions.setNotes
             )
@@ -325,26 +326,63 @@ struct TaskFields: View {
 
     private var offers: some View {
         WrappingRows(spacing: 8) {
-            if values.due == nil, isBooked {
-                Button { sheet = .due } label: {
-                    TaskAddLabel(title: text("contactsTasks.dueDate"), icon: "calendar")
+            if !isBooked, let openPlanner = actions.openPlanner {
+                Button(action: openPlanner) {
+                    TaskAddLabel(title: text("contactsTasks.bookTime"), icon: "calendar.badge.clock")
                 }
             }
-            if !values.priority.isFlagged {
-                priorityMenu { TaskAddLabel(title: text("contactsTasks.priority"), icon: "flag") }
+            if offersDue {
+                Button { sheet = .due } label: {
+                    TaskAddLabel(title: text("contactsTasks.addDueDate"), icon: "calendar")
+                }
+            }
+            if hasCrew, values.people.isEmpty {
+                Button { sheet = .people } label: {
+                    TaskAddLabel(title: text("contactsTasks.assignSomeone"), icon: "person.2")
+                }
             }
             if values.repeatRule == nil {
                 repeatMenu { TaskAddLabel(title: text("contactsTasks.repeat"), icon: "repeat") }
             }
-            if values.labels.isEmpty {
-                Button { sheet = .tag } label: {
-                    TaskAddLabel(title: text("contactsTasks.label"), icon: "tag")
-                }
+            if hasMore {
+                Menu { more } label: { TaskAddLabel(title: text("contactsTasks.addMore"), icon: "plus") }
             }
         }
         .menuStyle(.button)
         .buttonStyle(.secondary)
         .controlSize(.small)
+    }
+
+    /// A task that isn't made yet has no visit to book, so the day it's due comes first.
+    private var offersDue: Bool { isForm && values.due == nil }
+
+    private var hasMore: Bool {
+        let isComplete = !values.address.isEmpty && !values.notes.isEmpty && !values.labels.isEmpty
+        let hasCustomer = values.customer != nil || actions.setCustomer == nil
+        return !(isComplete && hasCustomer && values.due != nil && values.priority.isFlagged)
+    }
+
+    /// What few tasks need, out of the way until it's asked for.
+    @ViewBuilder
+    private var more: some View {
+        if values.due == nil, !offersDue {
+            Button(text("contactsTasks.addDueDate"), systemImage: "calendar") { sheet = .due }
+        }
+        if values.customer == nil, actions.setCustomer != nil {
+            Button(text("contactsTasks.addCustomer"), systemImage: "person") { sheet = .customer }
+        }
+        if values.address.isEmpty {
+            Button(text("contactsTasks.addAddress"), systemImage: "mappin.and.ellipse") { typing = .address }
+        }
+        if values.notes.isEmpty {
+            Button(text("contactsTasks.addNotes"), systemImage: "text.alignleft") { typing = .notes }
+        }
+        if !values.priority.isFlagged {
+            priorityMenu { Label(text("contactsTasks.priority"), systemImage: "flag") }
+        }
+        if values.labels.isEmpty {
+            Button(text("contactsTasks.label"), systemImage: "tag") { sheet = .tag }
+        }
     }
 
     private func priorityMenu<Shown: View>(@ViewBuilder label: () -> Shown) -> some View {

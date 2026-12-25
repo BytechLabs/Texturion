@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -96,6 +97,12 @@ class TaskDetailTest {
 
     private fun press(text: String) = compose.onNode(hasText(text) and hasClickAction()).performClick()
 
+    /** What few tasks need is behind "More". */
+    private fun add(detail: String) {
+        press("More")
+        press(detail)
+    }
+
     private fun menu(action: String) {
         compose.onNodeWithContentDescription("Task actions").performClick()
         press(action)
@@ -108,15 +115,15 @@ class TaskDetailTest {
     // What is shown
 
     @Test
-    fun `an empty task offers each thing once, with nothing to save`() {
+    fun `an empty task offers what comes next, and the rest behind More`() {
         show()
-        for (offer in listOf("Book a time", "Add a due date", "Assign someone", "Add a customer", "Priority", "Repeat", "Tag")) {
+        for (offer in listOf("Book a time", "Assign someone", "Repeat", "More")) {
             compose.onAllNodes(hasText(offer) and hasClickAction()).assertCountEquals(1)
         }
-        field("Address").assertTextContains("")
-        compose.onNodeWithText("Add an address").assertExists()
-        compose.onNodeWithText("Add notes").assertExists()
-        for (absent in listOf("Save", "Normal", "Directions")) assertTrue(absent, !shows(absent))
+        val rest = listOf("Add a due date", "Add a customer", "Add an address", "Add notes", "Priority", "Tag")
+        for (hidden in rest + listOf("Save", "Normal", "Directions")) assertTrue(hidden, !shows(hidden))
+        press("More")
+        for (offer in rest) compose.onAllNodes(hasText(offer) and hasClickAction()).assertCountEquals(1)
     }
 
     @Test
@@ -132,7 +139,9 @@ class TaskDetailTest {
             compose.onNodeWithText(value).assertExists()
         }
         field("Address").assertTextContains("14 Birch Lane, Napa")
-        for (button in listOf("Priority", "Repeat", "Tag")) assertTrue(button, !shows(button))
+        assertTrue(!shows("Repeat"))
+        press("More")
+        for (offer in listOf("Priority", "Tag", "Add an address")) assertTrue(offer, !shows(offer))
     }
 
     @Test
@@ -140,7 +149,7 @@ class TaskDetailTest {
         show(""""scheduled_at":"${ZonedDateTime.now().plusDays(1).withHour(9).withMinute(0).toInstant()}"""")
         compose.onNodeWithText("Booked tomorrow 9", substring = true).assertExists()
         assertTrue(!shows("Add a due date"))
-        compose.onAllNodes(hasText("Due date") and hasClickAction()).assertCountEquals(1)
+        assertTrue(!shows("Book a time"))
     }
 
     @Test
@@ -176,6 +185,7 @@ class TaskDetailTest {
     @Test
     fun `an address is saved in its parts when you leave it`() {
         show()
+        add("Add an address")
         field("Address").performTextInput("14 Birch Lane, Napa, CA 94559")
         assertTrue(server.sent.isEmpty())
         field("Address").performImeAction()
@@ -201,6 +211,7 @@ class TaskDetailTest {
     fun `typed text stays when the save fails, and leaving the field tries again`() {
         show()
         refuseWrites()
+        add("Add an address")
         field("Address").performTextInput("14 Birch Lane")
         field("Address").performImeAction()
         waitForSent()
@@ -218,17 +229,16 @@ class TaskDetailTest {
     fun `a pick that can't be saved goes back`() {
         show()
         refuseWrites()
-        press("Priority")
+        add("Priority")
         press("High")
         waitForSent()
-        waitUntil { shows("Priority") }
-        assertTrue(!shows("High"))
+        waitUntil { !shows("High") }
     }
 
     @Test
     fun `a due date is one press and can be taken off again`() {
         show()
-        press("Add a due date")
+        add("Add a due date")
         press("Today")
         waitForSent()
         waitForText("Due today")
@@ -243,14 +253,16 @@ class TaskDetailTest {
 
     @Test
     fun `a repeating task asks which ones, and giving up changes nothing`() {
-        show(""""due_on":"2027-01-04","repeat":{"kind":"schedule","unit":"week","every":1,"weekdays":[1]}""")
+        show(""""due_on":"2027-01-04","addr_street":"14 Birch Lane","repeat":{"kind":"schedule","unit":"week","every":1,"weekdays":[1]}""")
+        add("Add notes")
         field("Notes").performTextInput("Bring the ladder")
         field("Address").performClick()
         waitForText("Repeating task")
         press("Cancel")
-        field("Notes").assertTextContains("")
+        waitUntil { !shows("Bring the ladder") }
         assertTrue(server.sent.isEmpty())
 
+        add("Add notes")
         field("Notes").performTextInput("Bring the ladder")
         field("Address").performClick()
         waitForText("Repeating task")
@@ -422,8 +434,10 @@ class TaskDetailTest {
             {"id":"f2","source":"mms","kind":"image","created_at":"2026-12-19T15:00:00Z"}
         ],"allowed_actions":["share_photos"]""",
         *fields,
-        waitFor = "Before",
+        waitFor = "Photos and files",
     )
+
+    private val crewPhoto = hasContentDescription("Added by the crew", substring = true)
 
     @Test
     fun `the customer gets their photos in one press, and the link can be turned off`() {
@@ -432,6 +446,7 @@ class TaskDetailTest {
         press("Text the photos to Maria")
         waitForText("The photo link works until ${TimestampFormat.calendarDate(opensUntil)}.")
         waitForText("Photos sent.")
+        compose.onNodeWithContentDescription("More ways to share").performClick()
         press("Stop sharing")
         waitUntil { !shows("The photo link works until ${TimestampFormat.calendarDate(opensUntil)}.") }
         assertEquals(
@@ -458,16 +473,20 @@ class TaskDetailTest {
         refuseWrites()
         press("Text the photos to the customer")
         waitForText("It could not be saved.")
-        assertTrue(!shows("Stop sharing"))
+        assertTrue(compose.onAllNodesWithText("The photo link works", substring = true).fetchSemanticsNodes().isEmpty())
     }
 
     @Test
-    fun `only the crew's photos are before or after, and a second press takes it back`() {
+    fun `an open photo says before or after, and a second press takes it back`() {
+        server.answer("GET /v1/attachments/f1/url", """{"url":"https://x.test/f1.jpg","expires_at":"$opensUntil"}""")
+        server.answer("GET /v1/attachments/f2/url", """{"url":"https://x.test/f2.jpg","expires_at":"$opensUntil"}""")
         showPhotos()
-        compose.onAllNodesWithText("Before").assertCountEquals(1)
-        press("Before")
+        for (file in listOf("jpg", "Before", "After")) assertTrue(file, !shows(file))
+        waitUntil { compose.onAllNodes(crewPhoto and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(crewPhoto).performClick()
+        compose.onNode(hasText("Before") and hasClickAction() and !crewPhoto).performClick()
         waitForSent()
-        press("Before")
+        compose.onNode(hasText("Before") and hasClickAction() and !crewPhoto).performClick()
         waitForSent(2)
         assertEquals(
             listOf(
@@ -476,5 +495,16 @@ class TaskDetailTest {
             ),
             server.sent.toList(),
         )
+    }
+
+    @Test
+    fun `a photo that didn't load is asked for again when it's pressed`() {
+        showPhotos()
+        waitForText("Didn't load. Retry")
+        server.answer("GET /v1/attachments/f1/url", """{"url":"https://x.test/f1.jpg","expires_at":"$opensUntil"}""")
+        fun asks() = server.asked.count { "/v1/attachments/f1/url" in it }
+        val before = asks()
+        compose.onNode(crewPhoto).performClick()
+        waitUntil { asks() > before }
     }
 }
