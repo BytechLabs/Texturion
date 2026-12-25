@@ -84,7 +84,7 @@ class AppGraph(
      * Getting the destination wrong is a hard lockout: an owner reads a correct code off
      * their authenticator and is told it did not work, every time.
      */
-    private val supabaseUrl: String = BuildConfig.SUPABASE_URL,
+    val supabaseUrl: String = BuildConfig.SUPABASE_URL,
     private val apiUrl: String = BuildConfig.API_URL,
     sessionPreferences: DataStore<Preferences>? = null,
 ) {

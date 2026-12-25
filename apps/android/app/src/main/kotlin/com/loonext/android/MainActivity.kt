@@ -309,9 +309,8 @@ fun settingsSectionFor(slug: String?): SettingsSection? = when (slug?.trim()) {
     "help" -> SettingsSection.Help
     "ai" -> SettingsSection.Ai
     "whats-new" -> SettingsSection.WhatsNew
-    // Two web routes, one Android section: "Profile & account" is a single
-    // screen here, so both land on it rather than one of them landing nowhere.
-    "profile", "account" -> SettingsSection.Profile
+    // Account was called Profile, and older links still say so.
+    "account", "profile" -> SettingsSection.Account
     "business-hours" -> SettingsSection.Hours
     // The away reply had a page of its own before it joined the automatic texts.
     "automatic-texts", "away-reply" -> SettingsSection.AutomaticTexts
@@ -969,7 +968,7 @@ private fun ReadyShell(
                 onOpenAccountSheet = { sheetOpen = true },
                 topNotice = {
                     TwoFactorDeadlineBanner(hydratedMe.company) {
-                        push(Overlay.Settings(SettingsSection.Profile))
+                        push(Overlay.Settings(SettingsSection.Account))
                     }
                     val setupStep = hydratedMe.company?.registration?.completion_step
                     RegistrationSetupBanner(setupStep, role) { push(Overlay.Registration) }
@@ -1317,7 +1316,7 @@ private fun ReadyShell(
                                 }
                                 if (!hasInbox && section == SettingsSection.Billing) {
                                     TwoFactorDeadlineBanner(hydratedMe.company) {
-                                        section = SettingsSection.Profile
+                                        section = SettingsSection.Account
                                     }
                                 }
                                 SettingsHome(

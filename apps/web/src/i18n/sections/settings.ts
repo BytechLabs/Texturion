@@ -336,38 +336,6 @@ export const settingsEn = {
   contactFieldsSaveFailed: "That could not be saved. Try again.",
 
   /* Deleting your own account (#346). */
-  deleteAccountTitle: "Delete your account",
-  deleteAccountDescription:
-    "Removes you from Loonext entirely. This cannot be undone.",
-  deleteAccountAction: "Delete my account",
-  deleteAccountOwnerLead: "You own",
-  deleteAccountOwnerTail:
-    ". A workspace cannot be left without an owner, so hand it to someone else " +
-    "or close it first. Then you can delete your account.",
-  deleteAccountOwnerWhere:
-    "Closing a workspace is on its Workspace settings page.",
-  deleteAccountSignedOut:
-    "You are signed out everywhere and cannot sign back in. Your name comes " +
-    "off the app, and notifications stop.",
-  deleteAccountLeaveLead: "You leave",
-  deleteAccountLeaveOne: "your workspace",
-  deleteAccountLeaveMany: "all {count} of your workspaces",
-  deleteAccountLeaveHandoff:
-    ", and anything you are still working on goes back to the crew so nothing " +
-    "is lost.",
-  deleteAccountRecordStays:
-    "Texts you sent to customers, tasks you logged and notes you wrote stay " +
-    "with the business. They have to. That record is theirs, and some of it " +
-    "we are required by law to keep. They will no longer carry your name.",
-  deleteAccountEmailNote:
-    "We email you a confirmation before your address is removed. It is the " +
-    "last thing you will get from us, and it is worth keeping.",
-  deleteAccountConfirmTitle: "Delete your account?",
-  deleteAccountConfirmDescription:
-    "You will be signed out everywhere and will not be able to sign back in. " +
-    "Your work stays with the business, without your name on it. Nobody can " +
-    "undo this.",
-  deleteAccountKeep: "Keep my account",
   deleteAccountDeleting: "Deleting…",
   deleteAccountDone: "Your account is deleted.",
   deleteAccountFailed: "Couldn't delete your account. Try again in a moment.",
@@ -541,10 +509,6 @@ export const settingsEn = {
   leadSourceSaveFailed: "That could not be saved.",
 
   /* Leaving a workspace yourself (#406). */
-  leaveWorkspaceTitle: "Leave this workspace",
-  leaveWorkspaceDescription:
-    "End your own access to {name}. Your open work goes back to the team.",
-  leaveWorkspaceAction: "Leave workspace",
   leaveWorkspaceConfirmTitle: "Leave {name}?",
   leaveWorkspaceConfirmDescription:
     "Your access ends now, on every device. Messages you sent stay, and " +
@@ -580,31 +544,20 @@ export const settingsEn = {
   myAccessUnnamedNumber: "A number",
 
   /* Changing the email on the account (D18 §1.5). */
-  emailCardTitle: "Email",
   emailRelayNote: "Apple made this address and forwards it to your own email.",
-  emailSignedInAs: "You're signed in as {email}.",
-  emailAddOne: "Add an email to your account.",
   emailChangeSent:
     "We've emailed both your old and new address. Confirm from each to finish " +
     "the change.",
-  emailChangeAnother: "Change a different address",
   emailNewLabel: "New email",
   emailConfirmBoth: "We'll ask you to confirm from both your old and new inbox.",
   emailSending: "Sending…",
-  emailChangeAction: "Change email",
   emailInvalid: "Enter a valid email address.",
   emailAlreadyYours: "That's already your email address.",
 
   /* Setting or changing the password (D18 §1.6, §1.8). */
-  passwordSetAction: "Set a password",
-  passwordChangeAction: "Change password",
-  passwordOnlyAccounts: "You sign in with {accounts}. A password gives you another way in.",
-  passwordAlsoAccounts: "You can also sign in with {accounts}.",
   passwordNewLabel: "New password",
-  passwordConfirmLabel: "Confirm password",
   passwordCodeLabel: "Confirmation code",
   passwordTooShort: "Use at least 8 characters.",
-  passwordMismatch: "The passwords don't match.",
   passwordNonceRequired: "Enter the code from your email.",
   passwordReauthSent:
     "For your security, enter the code we just emailed you.",
@@ -963,42 +916,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   contactFieldsSaved: "Enregistré. Ces champs s'affichent pour chaque client.",
   contactFieldsSaveFailed: "Impossible d'enregistrer. Réessayez.",
 
-  deleteAccountTitle: "Supprimer votre compte",
-  deleteAccountDescription:
-    "Vous retire complètement de Loonext. C'est irréversible.",
-  deleteAccountAction: "Supprimer mon compte",
-  deleteAccountOwnerLead: "Vous êtes propriétaire de",
-  deleteAccountOwnerTail:
-    ". Un espace de travail ne peut pas rester sans propriétaire : confiez-le " +
-    "à quelqu'un d'autre ou fermez-le d'abord, puis vous pourrez supprimer " +
-    "votre compte.",
-  deleteAccountOwnerWhere:
-    "La fermeture d'un espace de travail se fait dans ses paramètres " +
-    "d'espace de travail.",
-  deleteAccountSignedOut:
-    "Vous êtes déconnecté partout et ne pouvez plus vous reconnecter. Votre " +
-    "nom disparaît de l'application, et les notifications s'arrêtent.",
-  deleteAccountLeaveLead: "Vous quittez",
-  deleteAccountLeaveOne: "votre espace de travail",
-  deleteAccountLeaveMany: "vos {count} espaces de travail",
-  deleteAccountLeaveHandoff:
-    ", et tout ce sur quoi vous travaillez encore retourne à l'équipe pour que " +
-    "rien ne se perde.",
-  deleteAccountRecordStays:
-    "Les textos que vous avez envoyés aux clients, les tâches que vous avez " +
-    "consignées et les notes que vous avez écrites restent à l'entreprise. " +
-    "C'est obligatoire. Ce registre lui appartient, et la loi nous oblige à " +
-    "en conserver une partie. Votre nom n'y figurera plus.",
-  deleteAccountEmailNote:
-    "Nous vous envoyons une confirmation par courriel avant de retirer votre " +
-    "adresse. C'est la dernière chose que vous recevrez de nous, et elle vaut " +
-    "la peine d'être gardée.",
-  deleteAccountConfirmTitle: "Supprimer votre compte ?",
-  deleteAccountConfirmDescription:
-    "Vous serez déconnecté partout et ne pourrez plus vous reconnecter. Votre " +
-    "travail reste à l'entreprise, sans votre nom dessus. Personne ne peut " +
-    "revenir en arrière.",
-  deleteAccountKeep: "Garder mon compte",
   deleteAccountDeleting: "Suppression…",
   deleteAccountDone: "Votre compte est supprimé.",
   deleteAccountFailed:
@@ -1174,11 +1091,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   leadSourceAddFailed: "Impossible d'ajouter cela.",
   leadSourceSaveFailed: "Impossible d'enregistrer cela.",
 
-  leaveWorkspaceTitle: "Quitter cet espace de travail",
-  leaveWorkspaceDescription:
-    "Mettez fin à votre accès à {name}. Votre travail en cours retourne à " +
-    "l'équipe.",
-  leaveWorkspaceAction: "Quitter l'espace de travail",
   leaveWorkspaceConfirmTitle: "Quitter {name} ?",
   leaveWorkspaceConfirmDescription:
     "Votre accès prend fin maintenant, sur tous vos appareils. Les textos " +
@@ -1215,33 +1127,21 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "vous. Voici lesquels, et ce qui l'a décidé.",
   myAccessUnnamedNumber: "Un numéro",
 
-  emailCardTitle: "Courriel",
   emailRelayNote: "Apple a créé cette adresse et la transfère à votre propre courriel.",
-  emailSignedInAs: "Vous êtes connecté en tant que {email}.",
-  emailAddOne: "Ajoutez un courriel à votre compte.",
   emailChangeSent:
     "Nous avons écrit à votre ancienne et à votre nouvelle adresse. Confirmez " +
     "à partir de chacune pour terminer le changement.",
-  emailChangeAnother: "Changer pour une autre adresse",
   emailNewLabel: "Nouveau courriel",
   emailConfirmBoth:
     "Nous vous demanderons de confirmer à partir de vos deux boîtes de " +
     "réception, l'ancienne et la nouvelle.",
   emailSending: "Envoi…",
-  emailChangeAction: "Changer le courriel",
   emailInvalid: "Entrez une adresse courriel valide.",
   emailAlreadyYours: "C'est déjà votre adresse courriel.",
 
-  passwordSetAction: "Définir un mot de passe",
-  passwordChangeAction: "Changer le mot de passe",
-  passwordOnlyAccounts:
-    "Vous vous connectez avec {accounts}. Un mot de passe vous donne une autre façon d'entrer.",
-  passwordAlsoAccounts: "Vous pouvez aussi vous connecter avec {accounts}.",
   passwordNewLabel: "Nouveau mot de passe",
-  passwordConfirmLabel: "Confirmer le mot de passe",
   passwordCodeLabel: "Code de confirmation",
   passwordTooShort: "Utilisez au moins 8 caractères.",
-  passwordMismatch: "Les mots de passe ne correspondent pas.",
   passwordNonceRequired:
     "Entrez le code reçu par courriel.",
   passwordReauthSent:
