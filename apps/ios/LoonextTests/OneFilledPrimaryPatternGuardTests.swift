@@ -26,7 +26,6 @@ final class OneFilledPrimaryPatternGuardTests: XCTestCase {
     }
 
     private static let allowed: [Allowed] = [
-        Allowed(file: "Features/Onboarding/MemberOrientation.swift", extra: 1, reason: "Start working and Next are the last step and every other step of one sheet."),
         Allowed(file: "Features/Settings/BillingSection.swift", extra: 1, reason: "Resubscribe (a cancelled plan) and Resume (a paused plan) are different states of the plan card."),
         Allowed(file: "Features/Settings/CalendarFeedCard.swift", extra: 1, reason: "Create (no feed yet) and Done (the link is showing) are two states of one card."),
         Allowed(file: "Features/Settings/PortCards.swift", extra: 2, reason: "Submit and Fix-and-resubmit belong to different port statuses, and the sheet's Check and Start are two steps of one sheet."),

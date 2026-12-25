@@ -21,9 +21,9 @@ import UserNotifications
 /**
  The system prompt, and whether there is any point offering it.
 
- Both callers — the standalone primer below and the joining orientation's last
- screen — hold one of these rather than reaching for UNUserNotificationCenter
- themselves, so "already answered" is read in exactly one place.
+ Both callers — the standalone primer below and the joining orientation — hold
+ one of these rather than reaching for UNUserNotificationCenter themselves, so
+ "already answered" is read in exactly one place.
  */
 @MainActor
 @Observable
@@ -68,8 +68,7 @@ final class NotificationAsk {
  The standalone version, for everybody the joining orientation is not for — the
  owner who just finished setup, and anybody already here when this shipped.
 
- One screen rather than four: they are not new to the workspace, only to this
- question. It names what the alerts are and what they are not, because "allow
+ They are not new to the workspace, only to this question. It names what the alerts are and what they are not, because "allow
  notifications?" with no object is a question about spam.
  */
 struct NotificationPrimerSheet: View {

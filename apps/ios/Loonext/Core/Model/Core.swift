@@ -300,8 +300,8 @@ struct MemberFirsts: Codable, Sendable {
     /// Defaults to TRUE, not false. Every other field here defaults to "not
     /// done yet", which is the harmless answer for a checklist row; the
     /// harmless answer for a FLOW is "already seen". A server one release
-    /// behind that omits the key must not walk somebody through four screens
-    /// they have been past for a month.
+    /// behind that omits the key must not welcome somebody who has been here
+    /// for a month.
     @Default<DefaultTrue> var oriented: Bool
 }
 

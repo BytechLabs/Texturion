@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * #286 — the joining orientation says the same thing on all three clients.
  *
  * Web owns the wording. Android and iOS hand-port it, and a hand-port is
- * exactly where this drifts: three wordings of the same four screens is the
+ * exactly where this drifts: three wordings of the same screen is the
  * failure #376 and #392 describe, and #476 already had to fix it once for the
  * first-run checklist.
  *
@@ -15,8 +15,8 @@ import { describe, expect, it } from "vitest";
  * so it is enforced here, by reading all three sources. Same technique as
  * `first-run-copy.test.ts`.
  *
- * Adding or rewording a screen means editing the list below, which is the
- * point: the copy moves in one commit or it does not move.
+ * Rewording it means editing the list below, which is the point: the copy moves
+ * in one commit or it does not move.
  */
 
 const REPO = join(import.meta.dirname, "..", "..", "..");
@@ -82,18 +82,12 @@ const primers = Object.fromEntries(
   }),
 ) as Record<keyof typeof PRIMERS, string>;
 
-/** The four screens, titles and bodies, in order. */
 const ORIENTATION_COPY = [
-  "One inbox, the whole crew",
-  "Every text your customers send lands here, and everyone on the crew can see it. Nothing sits unanswered in one person's phone.",
-  "You answer as the business",
-  "Your replies go out from the workspace's number, so customers never get your personal one. If a number isn't shared with you, Settings tells you which and why.",
-  "Notes stay inside",
-  // The em dash is load-bearing to this test for the same reason it was in
-  // #476: it is the exact character that drifted to a comma during that port.
-  "Switch the composer to Note and only the crew sees it — the customer never does. Mention a teammate in one and it lands on their For you.",
-  "You choose when we buzz you",
-  "You're joining a workspace that already has traffic. Turn on notifications for the work meant for you, and change them any time in Settings.",
+  "Welcome to {workspace}",
+  "Your crew shares one inbox for every text and call.",
+  "Customers see the business number, not yours.",
+  "Notes are for the crew. Customers never see them.",
+  "We can notify you about the texts, calls and tasks meant for you.",
 ];
 
 /**
@@ -163,13 +157,13 @@ const TEAM_SOURCES = {
   ],
 } as const;
 
-/** The buttons. A skip labelled three different ways is three flows. */
-const ACTIONS = ["Skip", "Next", "Turn on notifications", "Not now"];
+/** The buttons. */
+const ACTIONS = ["Start working", "Turn on notifications", "Not now"];
 
 /** The standalone primer, which only the two phones have an OS prompt for. */
 const PRIMER_COPY = [
-  "Want a nudge when work comes in?",
-  "We'll buzz you for new customer texts, missed calls and the work assigned to you — nothing else. You can change what reaches you, and when, in Settings.",
+  "Know when a customer texts or calls",
+  "We can notify you about new texts, missed calls and tasks assigned to you. You can change this in Settings.",
 ];
 
 describe("#286 the joining orientation reads the same on every client", () => {
@@ -224,45 +218,6 @@ describe("#286 the joining orientation reads the same on every client", () => {
       expect(missing).toEqual([]);
     },
   );
-
-  it("ends on the notification ask, on every client", () => {
-    /*
-     * THE SCREEN FILE'S KEY ORDER, not the catalogue's byte order.
-     *
-     * This compared `indexOf("You choose when we buzz you")` against
-     * `indexOf("One inbox, the whole crew")` inside `sources`, which is the
-     * screen concatenated with its catalogue. Since #228 neither sentence
-     * appears in any screen — all three hold keys — so both indexes landed in
-     * the catalogue half, and the assertion measured where two entries sit in a
-     * shell catalogue holding hundreds of unrelated strings.
-     *
-     * That is not the order anybody is shown. Reordering Android's SCREENS list
-     * to put the ask first — the exact cold-ask regression the comment names —
-     * passed on all three clients. And it would have FAILED for somebody merely
-     * re-sorting two catalogue lines, which changes nothing a person sees:
-     * wrong in both directions at once.
-     *
-     * Every client lists its screens as keys, in order, in the screen file. So
-     * that is what is read — `screens`, not `sources`.
-     */
-    for (const [client, path] of Object.entries(CLIENTS)) {
-      const screen = read(path);
-      const inbox = screen.indexOf("orientationInboxTitle");
-      const ask = screen.indexOf("orientationNotificationsTitle");
-
-      // Neither key found means the screen was renamed and this stopped
-      // checking anything — the failure mode of every indexOf assertion.
-      expect(inbox, `${client} no longer names orientationInboxTitle`).toBeGreaterThan(-1);
-      expect(ask, `${client} no longer names orientationNotificationsTitle`).toBeGreaterThan(-1);
-
-      expect(
-        ask,
-        `${client} asks for notifications before it has given a reason. ` +
-          `"Requested with context, not cold" is three screens of reason and ` +
-          `then one ask; this client puts the ask first.`,
-      ).toBeGreaterThan(inbox);
-    }
-  });
 });
 
 describe("#286 the standalone primer reads the same on both phones", () => {

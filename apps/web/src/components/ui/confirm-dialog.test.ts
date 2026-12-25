@@ -43,6 +43,8 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/contacts/new-contact-dialog.tsx": "form: a new contact",
   "components/contacts/phone-picker-dialog.tsx": "picker: one of a contact's numbers",
   "components/contacts/vcard-import-dialog.tsx": "multi-step vCard import",
+  "components/onboarding/member-orientation.tsx":
+    "welcome: a new teammate reads it, and nothing is being confirmed",
   "components/ownership/handover-confirm-dialog.tsx":
     "code entry: the footer belongs to a verification-code form",
   "components/saved-views/saved-views-menu.tsx": "form: a view's name and sharing",

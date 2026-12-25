@@ -33,12 +33,7 @@ export {
   type SettingsSearchResult,
 } from "./settings-search";
 
-export {
-  ORIENTATION_STEPS,
-  orientationProgress,
-  shouldShowOrientation,
-  type OrientationStep,
-} from "./member-orientation";
+export { shouldShowOrientation } from "./member-orientation";
 
 export {
   handoverPromptCancelLabel,

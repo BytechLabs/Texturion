@@ -17,8 +17,8 @@ import com.loonext.android.core.model.MemberRole
  *
  * [oriented] is the server's answer for THIS membership (api_member_firsts), so
  * a skip on a phone is a skip on the laptop too. Null means the read has not
- * landed: show nothing rather than flashing four screens at somebody who has
- * been here for months.
+ * landed: show nothing rather than flashing it at somebody who has been here
+ * for months.
  *
  * The audience is the one #405 already drew for the first-run checklist —
  * somebody who answers customers and does not run the workspace. Not a filtered
@@ -26,9 +26,8 @@ import com.loonext.android.core.model.MemberRole
  * owner walked a five-step wizard and chose this product, and the member was
  * told to use it.
  *
- * Deliberately NOT shown to a read-only observer or a bookkeeper. Every screen
- * of it is about answering customers, which neither of them does; four screens
- * explaining a job that is not yours is worse than no screens.
+ * Deliberately NOT shown to a read-only observer or a bookkeeper. It is about
+ * answering customers, which neither of them does.
  */
 fun shouldShowOrientation(role: String?, oriented: Boolean?): Boolean {
     if (oriented != false) return false
@@ -38,21 +37,7 @@ fun shouldShowOrientation(role: String?, oriented: Boolean?): Boolean {
 }
 
 /**
- * How far along the bar reads, 0..1 — never zero.
- *
- * Somebody on screen one has already done something: they accepted an invite,
- * signed in and opened the app. A bar that starts empty says otherwise and
- * makes four screens feel like a form.
- *
- * *Applying: Goal Gradient Effect.*
- */
-fun orientationProgress(index: Int, total: Int = ORIENTATION_SCREEN_COUNT): Float {
-    val clamped = index.coerceIn(0, total - 1)
-    return (clamped + 1).toFloat() / total
-}
-
-/**
- * #521: the joining note as the first screen should carry it, or null when
+ * #521: the joining note as the screen should carry it, or null when
  * there is nothing to carry.
  *
  * `{ note: null }` is the ordinary answer, not a failure: every membership

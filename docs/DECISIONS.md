@@ -11207,3 +11207,13 @@ Every small heading in the app was set in 10 or 11 point capitals with wide spac
 - **Nothing is stored in capitals**, in either language. A keyword that a customer texts is the exception.
 - **Android's text no longer carries Material's extra letter spacing.** It was set for Roboto, and made Golos looser there than on the iPhone and the website.
 - **The marketing site keeps its own type scale.**
+
+## D208 - a new teammate is welcomed by one screen (amends #286)
+
+Somebody invited to a crew got a tour of four screens before they could answer a customer: a title and a paragraph each, a progress bar, Skip and Next. Most of it explained things the app shows by itself, and what the person who invited them had written was gone after the first screen. The website and both phones now show one screen, once.
+
+- **It says what differs from texting off your own phone, one line each:** the crew shares one inbox, customers see the business number, and notes are only for the crew. Anything else belongs next to the thing it explains.
+- **What the inviter wrote comes first**, quoted and signed.
+- **It carries the offer to turn on notifications**, with "Not now" beside it. Where that is already answered there is one button, "Start working".
+- **"Not now" is an answer.** The separate notification question doesn't follow it, on that launch or a later one.
+- **A line is added only by removing one.** Three facts are what somebody reads on their first morning.

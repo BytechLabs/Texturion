@@ -26,9 +26,8 @@ final class MemberOrientationTests: XCTestCase {
     }
 
     func testShowsNothingWhileTheAnswerIsStillInFlight() {
-        // nil is "we have not asked yet". Flashing four screens at somebody who
-        // has been here for months, then taking them away, is worse than the
-        // wait.
+        // nil is "we have not asked yet". Flashing it at somebody who has been
+        // here for months is worse than the wait.
         XCTAssertFalse(shouldShowOrientation(MemberRole.member, nil))
     }
 
@@ -39,8 +38,7 @@ final class MemberOrientationTests: XCTestCase {
 
     func testDoesNotOrientARoleThatDoesNotAnswerCustomers() {
         // #315: a read-only observer and a bookkeeper are not lesser members —
-        // they are different sets. Every screen of this flow is about answering
-        // customers.
+        // they are different sets, and this is about answering customers.
         XCTAssertFalse(shouldShowOrientation(MemberRole.readOnly, false))
         XCTAssertFalse(shouldShowOrientation(MemberRole.bookkeeper, false))
     }
@@ -51,38 +49,12 @@ final class MemberOrientationTests: XCTestCase {
         XCTAssertFalse(shouldShowOrientation("", false))
     }
 
-    func testTheBarNeverStartsAtZero() {
-        // Somebody on screen one accepted an invite, signed in and opened the
-        // app. *Applying: Goal Gradient Effect.*
-        XCTAssertGreaterThan(orientationProgress(0), 0)
-        XCTAssertEqual(orientationProgress(0), 0.25, accuracy: 0.0001)
-    }
-
-    func testTheBarFillsAsTheyGoAndIsFullOnTheLastScreen() {
-        let values = (0..<orientationScreenCount).map { orientationProgress($0) }
-        XCTAssertEqual(values, values.sorted())
-        XCTAssertEqual(values.last ?? 0, 1, accuracy: 0.0001)
-    }
-
-    func testTheBarHoldsForAnIndexOutsideTheFlow() {
-        XCTAssertEqual(orientationProgress(-3), 0.25, accuracy: 0.0001)
-        XCTAssertEqual(orientationProgress(99), 1, accuracy: 0.0001)
-    }
-
-    func testTheFlowStaysShort() {
-        // "Short" is the Acceptance word, and four is the number the issue
-        // scoped. A flow that grows past that is a tutorial, which is the thing
-        // being replaced.
-        XCTAssertEqual(orientationScreenCount, 4)
-        XCTAssertEqual(orientationScreens.count, 4)
-    }
-
     /// #286: `oriented` defaults to TRUE when the key is missing, unlike every
     /// other field on this payload.
     ///
     /// The harmless answer for a checklist row is "not done yet"; the harmless
     /// answer for a FLOW is "already seen". A server one release behind must
-    /// not walk somebody through four screens they have been past for a month.
+    /// not welcome somebody who has been here for a month.
     func testAMissingOrientedKeyMeansAlreadySeen() throws {
         let json = Data(#"{"replied":true,"noted":false,"marked_done":false}"#.utf8)
         let firsts = try JSONDecoder().decode(MemberFirsts.self, from: json)
@@ -161,11 +133,16 @@ final class MemberOrientationTests: XCTestCase {
         }
     }
 
-    func testANoteDoesNotAddAScreen() {
-        // It rides on the first screen, before the product's copy, rather than
-        // becoming a fifth one. Four is the number the flow was scoped to, and
-        // a note is not a step somebody completes.
-        XCTAssertEqual(orientationScreenCount, 4)
-        XCTAssertEqual(orientationProgress(0), 0.25, accuracy: 0.0001)
+    /// Pictures of the welcome, for a pull request or a design review.
+    @MainActor
+    func testPictures() async throws {
+        let ask = NotificationAsk()
+        await ask.refresh()
+        let note = JoiningNote(note: "You're on the Harris house with Mike this week. Ask him for the keys.", from: "Dave")
+        for (name, joining) in [("welcome", nil), ("welcome with a note", note)] {
+            try await keepPictures(name, height: 460) { _ in
+                MemberOrientationSheet(workspace: "Harbour Painting", joining: joining, ask: ask) {}
+            }
+        }
     }
 }

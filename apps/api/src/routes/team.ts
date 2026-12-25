@@ -1285,9 +1285,9 @@ teamRoutes.post("/invites/accept", async (c) => {
  * #521 — deliver the inviter's note to somebody the orientation will not show
  * it to.
  *
- * The note reaches a new member on the joining orientation's first screen. That
+ * The note reaches a new member on the joining orientation. That
  * orientation is deliberately NOT shown to anybody holding `settings.manage`:
- * `shouldShowOrientation` in `packages/shared` argues that its four screens are
+ * `shouldShowOrientation` in `packages/shared` argues that it is
  * about answering customers, and that somebody who runs the workspace was not
  * "told to use it" the way a tech was. That reasoning is sound and this does
  * not weaken it.

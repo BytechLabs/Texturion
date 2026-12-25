@@ -3,10 +3,10 @@
  */
 // Aliased: `render()` below is this file's own static-markup helper, and the
 // two are not interchangeable: one returns a string, one mounts a tree.
-import { cleanup, fireEvent, render as mount, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render as mount, screen, waitFor } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemberOrientation, NotificationStep } from "./member-orientation";
+import { MemberOrientation } from "./member-orientation";
 
 /**
  * #286 — "An invited member sees a short, skippable, member-specific
@@ -17,9 +17,8 @@ import { MemberOrientation, NotificationStep } from "./member-orientation";
  * before the answer has landed, open for the owner who walked the setup
  * wizard, or trigger a browser permission prompt on mount.
  *
- * #521 adds a fifth: the joining note is the owner's words, so it appears once
- * and only where it was put, and its absence, the ordinary case for almost
- * every membership, leaves the four screens exactly as they were.
+ * #521 adds a fifth: the joining note is the owner's words, and its absence, the
+ * ordinary case for almost every membership, leaves no trace.
  */
 
 const state: {
@@ -55,7 +54,10 @@ const subscribe = vi.fn(async () => {});
 const noteAsked = vi.fn();
 
 vi.mock("@/lib/company/provider", () => ({
-  useActiveCompany: () => ({ role: state.role }),
+  useActiveCompany: () => ({
+    role: state.role,
+    membership: { name: "Harbour Painting" },
+  }),
   useCompanyId: () => "c_1",
 }));
 vi.mock("@/lib/api/me-company", () => ({
@@ -87,10 +89,8 @@ vi.mock("@/components/ui/dialog", () => ({
   DialogContent: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
   ),
+  DialogFooter: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   DialogTitle: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
-  DialogDescription: ({ children }: { children: React.ReactNode }) => (
-    <p>{children}</p>
-  ),
 }));
 
 
@@ -119,12 +119,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("who it opens for", () => {
-  it("opens for a new member, on the first screen", () => {
+  it("opens for a new member and says it all at once", () => {
     const html = render();
-    expect(html).toContain("One inbox, the whole crew");
-    // Skippable from the very first screen, per the Acceptance line. A flow
-    // you must finish to escape is a wall, and this one guards nothing.
-    expect(html).toContain("Skip");
+    expect(html).toContain("Welcome to Harbour Painting");
+    expect(html).toContain("Customers see the business number, not yours.");
+    expect(html).toContain("Notes are for the crew. Customers never see them.");
   });
 
   it("stays shut for somebody who has already been through it", () => {
@@ -133,8 +132,7 @@ describe("who it opens for", () => {
   });
 
   it("stays shut while the answer is in flight", () => {
-    // Flashing four screens at somebody who has been here for months, then
-    // taking them away, is worse than the wait.
+    // Flashing it at somebody who has been here for months is worse than the wait.
     state.firsts = undefined;
     expect(render()).toBe("");
   });
@@ -163,6 +161,7 @@ describe("who it opens for", () => {
  * `toContain` on the raw markup would then fail on a note that renders
  * perfectly well.
  */
+const FIRST_FACT = "Your crew shares one inbox for every text and call.";
 const NOTE =
   "Cover the Riverside jobs this month. Anything from the Ellis account comes to me first.";
 
@@ -171,11 +170,8 @@ describe("the joining note", () => {
     state.joining = { data: { note: NOTE, from: "Dana" }, isPending: false };
     const html = render();
     expect(html).toContain(NOTE);
-    // The order is the whole point. The four screens explain the product; this
-    // is the only thing on screen that explains the job.
-    expect(html.indexOf(NOTE)).toBeLessThan(
-      html.indexOf("One inbox, the whole crew"),
-    );
+    // The rest explains the product. This is the only part that explains the job.
+    expect(html.indexOf(NOTE)).toBeLessThan(html.indexOf(FIRST_FACT));
     // The construction the invite mail signs the same note with, and above the
     // quote rather than under it, so nobody reads a person's words as ours.
     expect(html).toContain("Dana says");
@@ -198,7 +194,7 @@ describe("the joining note", () => {
     // The ordinary case, by a wide margin: every membership older than the
     // field, every owner who made their own workspace, every plain invite.
     const html = render();
-    expect(html).toContain("One inbox, the whole crew");
+    expect(html).toContain(FIRST_FACT);
     expect(html).not.toContain("<blockquote");
     expect(html).not.toContain("<figure");
   });
@@ -209,7 +205,7 @@ describe("the joining note", () => {
     // retrying would otherwise hold the whole flow shut for as long as it took.
     state.joining = { data: undefined, isPending: true };
     const html = render();
-    expect(html).toContain("One inbox, the whole crew");
+    expect(html).toContain(FIRST_FACT);
     expect(html).not.toContain("<blockquote");
   });
 
@@ -217,18 +213,7 @@ describe("the joining note", () => {
     // Losing the note is a shame; losing the orientation over it would be a
     // bug.
     state.joining = { data: undefined, isPending: false };
-    expect(render()).toContain("One inbox, the whole crew");
-  });
-
-  it("shows it once, on the first screen only", () => {
-    state.joining = { data: { note: NOTE, from: "Dana" }, isPending: false };
-    mount(<MemberOrientation />);
-    expect(screen.getByText(NOTE)).toBeInstanceOf(Element);
-
-    fireEvent.click(screen.getByText("Next"));
-
-    expect(screen.getByText("You answer as the business")).toBeInstanceOf(Element);
-    expect(screen.queryByText(NOTE)).toBeNull();
+    expect(render()).toContain(FIRST_FACT);
   });
 
   it("is not asked for at all for a role that could never see it", () => {
@@ -260,13 +245,12 @@ describe("the browser prompt", () => {
     expect(subscribe).not.toHaveBeenCalled();
   });
 
-  it("is offered on the last screen, with the reason above it", () => {
-    // Rendered directly, because the step lives in component state and the
-    // point of the assertion is the BRANCH: an ask that only ever appears
-    // after three screens explaining what it is for.
-    const html = renderToStaticMarkup(<NotificationStep onDone={() => {}} />);
-    expect(html).toContain("Turn on notifications");
-    expect(html).toContain("Not now");
+  it("follows the button, and closes whatever they answer", async () => {
+    mount(<MemberOrientation />);
+    fireEvent.click(screen.getByRole("button", { name: "Turn on notifications" }));
+    expect(subscribe).toHaveBeenCalledOnce();
+    await waitFor(() => expect(marked).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 
   it("is not offered where it cannot or should not be asked", () => {
@@ -279,8 +263,9 @@ describe("the browser prompt", () => {
       { ...state.push, subscribed: true },
     ]) {
       state.push = push;
-      const html = renderToStaticMarkup(<NotificationStep onDone={() => {}} />);
+      const html = render();
       expect(html, JSON.stringify(push)).not.toContain("Turn on notifications");
+      expect(html, JSON.stringify(push)).not.toContain("We can notify you");
       expect(html, JSON.stringify(push)).toContain("Start working");
     }
   });
@@ -289,8 +274,16 @@ describe("the browser prompt", () => {
 describe("marking it done", () => {
   it("records nothing until they act", () => {
     // Rendering is not consent. If a mount counted as "oriented", a member
-    // whose app crashed on the first screen would never see it again.
+    // whose app crashed on it would never see it again.
     render();
     expect(marked).not.toHaveBeenCalled();
+  });
+
+  it("records a \"Not now\" and closes", () => {
+    mount(<MemberOrientation />);
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(marked).toHaveBeenCalledOnce();
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 });

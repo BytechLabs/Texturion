@@ -92,7 +92,7 @@ export default function AppLayout({
               <PhoneLineProvider>
                 <AppShell>{children}</AppShell>
               </PhoneLineProvider>
-              {/* #286: the four screens a new tech gets on their first sign-in.
+              {/* #286: what a new tech gets on their first sign-in.
                   Mounted on the shell rather than a route because it belongs to
                   the SESSION, not to wherever the landing gate happened to put
                   them; silent for everybody who has already been through it.

@@ -1,6 +1,7 @@
 package com.loonext.android.features.onboarding
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,13 +47,13 @@ import androidx.compose.ui.semantics.semantics
  * The system prompt, and whether there is any point offering it.
  *
  * Owns the launcher, which must be created during composition. Both callers —
- * the standalone primer below and the joining orientation's last screen — hold
- * one of these rather than reaching for the permission API themselves, so
+ * the standalone primer below and the joining orientation — hold one of these rather than reaching for the permission API themselves, so
  * "asked before" is recorded in exactly one place.
  */
 class NotificationAsk internal constructor(
     /** Android 13+, not already granted, and never asked on this install. */
     val askable: Boolean,
+    private val context: Context,
     private val launch: () -> Unit,
 ) {
     /**
@@ -62,8 +63,18 @@ class NotificationAsk internal constructor(
      */
     fun ask() {
         if (!askable) return
+        // Recorded BEFORE the prompt, so a process death mid-dialog cannot
+        // produce a second one. The settings notifications card reads the
+        // same flag to tell "not asked yet" from "denied → blocked".
+        PushPrefs.setPermissionRequested(context)
         launch()
     }
+
+    /**
+     * A deliberate "no". Asking somebody who said no on every launch is how an
+     * app gets uninstalled; the settings card is the way back.
+     */
+    fun decline() = PushPrefs.setPermissionRequested(context)
 }
 
 @Composable
@@ -87,11 +98,7 @@ fun rememberNotificationAsk(): NotificationAsk {
     }
 
     return remember(askable) {
-        NotificationAsk(askable) {
-            // Recorded BEFORE the prompt, so a process death mid-dialog cannot
-            // produce a second one. The settings notifications card reads the
-            // same flag to tell "not asked yet" from "denied → blocked".
-            PushPrefs.setPermissionRequested(context)
+        NotificationAsk(askable, context) {
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -102,19 +109,17 @@ fun rememberNotificationAsk(): NotificationAsk {
  * the owner who just finished setup, and anybody already here when this
  * shipped.
  *
- * One screen rather than four: they are not new to the workspace, only to this
- * question. It says what the alerts are and what they are not, because "allow
- * notifications?" with no object is a question about spam.
+ * They are not new to the workspace, only to this question. It says what the
+ * alerts are and what they are not, because "allow notifications?" with no
+ * object is a question about spam.
  *
- * @param suppressed true while the joining orientation is on screen — that flow
- *   ends on the same ask with three screens of context in front of it, and two
- *   dialogs about the same permission is the cold ask again with extra steps.
+ * @param suppressed true while the joining orientation is on screen and for the
+ *   rest of that launch: it carries the same ask.
  */
 @Composable
 fun NotificationPrimer(suppressed: Boolean = false) {
     val ask = rememberNotificationAsk()
     var dismissed by remember { mutableStateOf(false) }
-    val context = LocalContext.current
 
     if (suppressed || dismissed || !ask.askable) return
 
@@ -141,10 +146,7 @@ fun NotificationPrimer(suppressed: Boolean = false) {
         },
         dismissButton = {
             SecondaryButton(onClick = {
-                // A deliberate "no" DOES spend the flag: asking somebody who
-                // said no on every launch is how an app gets uninstalled. The
-                // settings card is the way back.
-                PushPrefs.setPermissionRequested(context)
+                ask.decline()
                 dismissed = true
             }) {
                 Text(t("shell.notificationsNotNow"))

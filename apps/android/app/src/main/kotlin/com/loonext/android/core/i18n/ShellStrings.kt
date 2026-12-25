@@ -21,7 +21,7 @@ package com.loonext.android.core.i18n
  * Where web has already translated the same sentence, its French is copied
  * character for character rather than written again — `apps/web/src/i18n/
  * sections/shell.ts` for the nav and the account sheet, and `.../onboarding.ts`
- * for the four orientation screens. Two clients each having a go at "Sign out"
+ * for the welcome. Two clients each having a go at "Sign out"
  * is how a product ends up with two names for one button.
  *
  * Product names (Loonext, Stripe, Telnyx, Lou), the platform's own name
@@ -138,48 +138,25 @@ object ShellStrings : AppStrings.Section {
         /*
          * ── The joining member's orientation (#286/#521) ──────────────────────
          *
-         * These four screens are ALSO on web and iOS, and
-         * `packages/shared/src/member-orientation-copy.test.ts` reads all three
-         * sources so the ports cannot drift. That guard reads THIS file for the
-         * Android half — the words moved here, so the guard followed them, the
-         * same way it followed web's into `i18n/sections/onboarding.ts`.
-         *
-         * The order of the four is load-bearing too: the guard asserts the
-         * notification screen comes after the inbox one, because "requested with
-         * context, not cold" is three screens of reason and then the ask.
+         * The website and the other phone say the same words, held together by
+         * `packages/shared/src/member-orientation-copy.test.ts`.
          */
-        "shell.orientationInboxTitle" to "One inbox, the whole crew",
-        "shell.orientationInboxBody" to
-            "Every text your customers send lands here, and everyone on the crew " +
-            "can see it. Nothing sits unanswered in one person's phone.",
-        "shell.orientationNumberTitle" to "You answer as the business",
-        "shell.orientationNumberBody" to
-            "Your replies go out from the workspace's number, so customers never " +
-            "get your personal one. If a number isn't shared with you, " +
-            "Settings tells you which and why.",
-        "shell.orientationNotesTitle" to "Notes stay inside",
-        "shell.orientationNotesBody" to
-            "Switch the composer to Note and only the crew sees it — the customer " +
-            "never does. Mention a teammate in one and it lands on their For you.",
-        "shell.orientationNotificationsTitle" to "You choose when we buzz you",
-        "shell.orientationNotificationsBody" to
-            "You're joining a workspace that already has traffic. Turn on " +
-            "notifications for the work meant for you, and change them any " +
-            "time in Settings.",
+        "shell.orientationTitle" to "Welcome to {workspace}",
+        "shell.orientationInbox" to "Your crew shares one inbox for every text and call.",
+        "shell.orientationNumber" to "Customers see the business number, not yours.",
+        "shell.orientationNotes" to "Notes are for the crew. Customers never see them.",
+        "shell.orientationNotifications" to "We can notify you about the texts, calls and tasks meant for you.",
         "shell.orientationSays" to "{name} says",
         "shell.orientationTheySaid" to "They said",
-        "shell.orientationSkip" to "Skip",
-        "shell.orientationNext" to "Next",
         "shell.orientationStartWorking" to "Start working",
 
         // ── The notification ask, standalone and at the end of the flow ───────
         "shell.notificationsTurnOn" to "Turn on notifications",
         "shell.notificationsNotNow" to "Not now",
-        "shell.primerTitle" to "Want a nudge when work comes in?",
+        "shell.primerTitle" to "Know when a customer texts or calls",
         "shell.primerBody" to
-            "We'll buzz you for new customer texts, missed calls and the " +
-            "work assigned to you — nothing else. You can change what " +
-            "reaches you, and when, in Settings.",
+            "We can notify you about new texts, missed calls and tasks assigned to " +
+            "you. You can change this in Settings.",
 
         // ── Settings › Profile: the language THIS person reads (#228) ─────────
         "shell.languageTitle" to "Your language",
@@ -459,41 +436,23 @@ object ShellStrings : AppStrings.Section {
         "shell.lockPromptSubtitle" to
             "Les conversations de vos clients sont sur ce téléphone",
 
-        "shell.orientationInboxTitle" to "Une boîte de réception, toute l'équipe",
-        "shell.orientationInboxBody" to
-            "Chaque texto que vos clients envoient arrive ici, et toute l'équipe " +
-            "peut le voir. Rien ne reste sans réponse dans le téléphone d'une " +
-            "seule personne.",
-        "shell.orientationNumberTitle" to "Vous répondez au nom de l'entreprise",
-        "shell.orientationNumberBody" to
-            "Vos réponses partent du numéro de l'espace de travail, alors les " +
-            "clients n'obtiennent jamais votre numéro personnel. Si un numéro " +
-            "n'est pas partagé avec vous, les paramètres vous disent lequel et " +
-            "pourquoi.",
-        "shell.orientationNotesTitle" to "Les notes restent à l'interne",
-        "shell.orientationNotesBody" to
-            "Basculez le rédacteur en mode Note et seule l'équipe la voit — " +
-            "jamais le client. Mentionnez un coéquipier dans une note et elle " +
-            "arrive dans son Pour vous.",
-        "shell.orientationNotificationsTitle" to
-            "Vous choisissez quand nous vous avertissons",
-        "shell.orientationNotificationsBody" to
-            "Vous joignez un espace de travail qui a déjà du trafic. Activez les " +
-            "notifications pour le travail qui vous est destiné, et modifiez-les " +
-            "quand vous voulez dans les paramètres.",
+        "shell.orientationTitle" to "Bienvenue chez {workspace}",
+        "shell.orientationInbox" to "Votre équipe partage une seule boîte de réception pour les textos et les appels.",
+        "shell.orientationNumber" to "Les clients voient le numéro de l'entreprise, pas le vôtre.",
+        "shell.orientationNotes" to "Les notes sont pour l'équipe. Les clients ne les voient jamais.",
+        "shell.orientationNotifications" to
+            "Nous pouvons vous aviser des textos, des appels et des tâches qui vous concernent.",
         "shell.orientationSays" to "{name} dit",
         "shell.orientationTheySaid" to "On a écrit",
-        "shell.orientationSkip" to "Passer",
-        "shell.orientationNext" to "Suivant",
         "shell.orientationStartWorking" to "Commencer à travailler",
 
         "shell.notificationsTurnOn" to "Activer les notifications",
         "shell.notificationsNotNow" to "Pas maintenant",
-        "shell.primerTitle" to "Voulez-vous être averti quand du travail arrive ?",
+        "shell.primerTitle" to "Sachez quand un client vous écrit ou vous appelle",
         "shell.primerBody" to
-            "Nous vous avertirons pour les nouveaux textos de clients, les appels " +
-            "manqués et le travail qui vous est attribué — rien d'autre. Vous " +
-            "pouvez changer ce qui vous parvient, et quand, dans les paramètres.",
+            "Nous pouvons vous aviser des nouveaux textos, des appels manqués et des " +
+            "tâches qui vous sont assignées. Vous pouvez changer cela dans les " +
+            "paramètres.",
 
         "shell.languageTitle" to "Votre langue",
         "shell.languageDescription" to

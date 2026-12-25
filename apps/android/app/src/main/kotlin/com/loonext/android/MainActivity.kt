@@ -933,15 +933,17 @@ private fun ReadyShell(
     ResyncOnResume(companyId) { countsKey++ }
 
     // Roles without conversation access use Settings as their root.
-    val role = hydratedMe.memberships.firstOrNull { it.company_id == companyId }?.role
+    val membership = hydratedMe.memberships.firstOrNull { it.company_id == companyId }
+    val role = membership?.role
     val hasInbox = MemberRole.canReadConversations(role)
 
     // #286: has this member been through the joining orientation. Null until
-    // the read lands, which is what keeps four screens from flashing at
+    // the read lands, which is what keeps it from flashing at
     // somebody who has been here for months. Asked only of roles the flow
     // could ever be for, so nobody else pays a round trip on app start; a
     // failure leaves it null, i.e. shows nothing.
     var oriented by remember(companyId) { mutableStateOf<Boolean?>(null) }
+    var wasWelcomed by remember { mutableStateOf(false) }
     LaunchedEffect(companyId, role) {
         if (shouldShowOrientation(role, false)) {
             oriented = runCatching { graph.meRepo.firsts(companyId).oriented }.getOrNull()
@@ -1038,26 +1040,29 @@ private fun ReadyShell(
                 )
             }
 
-            // #286: the four screens a new tech gets on their first sign-in,
-            // mounted on the shell because they belong to the SESSION rather
-            // than to whichever tab happens to be selected. Silent for
-            // everybody who has already been through it.
+            // #286: what a new tech gets on their first sign-in, mounted on the
+            // shell because it belongs to the SESSION rather than to whichever
+            // tab happens to be selected. Silent for everybody else.
             MemberOrientation(
                 graph = graph,
                 companyId = companyId,
+                workspace = membership?.name.orEmpty(),
                 role = role,
                 oriented = oriented,
                 // Marked locally too, so closing it cannot re-open it on the
                 // next recomposition while the write is still in flight.
-                onFinished = { oriented = true },
+                onFinished = {
+                    oriented = true
+                    wasWelcomed = true
+                },
             )
             // #286: and for everybody the orientation is not for — the owner
             // who just finished setup, anybody already here when it shipped.
             // One screen saying what we will buzz about, then the real prompt.
-            // Suppressed while the orientation is up: that flow ends on the
-            // same ask with three screens of reason in front of it, and two
-            // dialogs about one permission is the cold ask with extra steps.
-            NotificationPrimer(suppressed = shouldShowOrientation(role, oriented) || routeStack.isNotEmpty())
+            // Not after the orientation either: that carries the same ask.
+            NotificationPrimer(
+                suppressed = wasWelcomed || shouldShowOrientation(role, oriented) || routeStack.isNotEmpty(),
+            )
 
             // The persistent call chip (renders nothing while idle). Mounting it is
             // what makes this member ring-eligible while the app is open (#155).
