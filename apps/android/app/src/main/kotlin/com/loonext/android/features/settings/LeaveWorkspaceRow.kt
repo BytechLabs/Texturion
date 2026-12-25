@@ -1,9 +1,5 @@
 package com.loonext.android.features.settings
 
-import com.loonext.android.ui.common.ConfirmDialog
-import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.LinkButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,27 +9,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 
-/**
- * #406 — leaving a workspace yourself.
- *
- * Every membership action was something done TO a member and never BY one, so a
- * tech who quit on Friday still had the customer list on Monday: the app kept
- * working until the owner remembered to open settings. The person with the
- * strongest reason to sever the connection was the only one who could not.
- *
- * The phone is where this actually happens — the person leaving is a field
- * tech, not somebody at a desk.
- *
- * Deliberately not dressed as destruction: nothing is deleted, everything they
- * sent stays attributed to them, and the workspace carries on. It still
- * confirms, because one tap in a truck should not end somebody's access.
- */
+/** Leaving a workspace yourself, without waiting for an admin to remove you. */
 @Composable
-fun LeaveWorkspaceCard(
+internal fun LeaveWorkspaceRow(
     scope: SettingsScope,
     workspaceName: String,
     onLeft: () -> Unit,
@@ -42,26 +25,29 @@ fun LeaveWorkspaceCard(
     var leaving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
-    // #228: the failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
 
-    SettingsCard(
-        anchor = "leave-workspace",
-        title = t("settings.leaveTitle"),
-        description = t("settings.leaveIntro", "workspace" to workspaceName),
-    ) {
-        SecondaryButton(onClick = { confirming = true }, enabled = !leaving) {
-            Text(t("settings.leaveAction"))
-        }
-        InlineError(error)
-    }
+    SettingRow(
+        label = workspaceName,
+        hint = t("account.leaveHint"),
+        control = {
+            SecondaryButton(
+                onClick = {
+                    error = null
+                    confirming = true
+                },
+                compact = true,
+            ) { Text(t("account.leaveWorkspace")) }
+        },
+    )
 
     if (confirming) {
         ConfirmDialog(
             title = t("settings.leaveConfirmTitle", "workspace" to workspaceName),
             body = t("settings.leaveConfirmBody"),
-            confirmLabel = t("settings.leaveAction"),
+            confirmLabel = t("account.leaveWorkspace"),
             pending = leaving,
+            error = error,
             dismissLabel = t("settings.leaveStay"),
             onDismiss = { confirming = false },
             onConfirm = {
@@ -74,7 +60,6 @@ fun LeaveWorkspaceCard(
                         onLeft()
                     } catch (cause: Exception) {
                         error = cause.userMessage(locale)
-                        confirming = false
                     } finally {
                         leaving = false
                     }

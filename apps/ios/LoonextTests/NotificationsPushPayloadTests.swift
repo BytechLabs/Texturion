@@ -453,7 +453,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
         XCTAssertFalse(cases.isEmpty, "Missing push-routes.json")
         let sections: [String: SettingsSection] = [
             "billing": .billing, "notifications": .notifications, "numbers": .numbers,
-            "profile": .profile, "usage": .usage,
+            "profile": .account, "account": .account, "usage": .usage,
         ]
         for vector in cases {
             let expected: PushRoute
@@ -564,7 +564,12 @@ final class NotificationsPushPayloadTests: XCTestCase {
         )
         XCTAssertEqual(
             parsePushRoute(url: "/settings/account"),
-            .settings(section: .profile)
+            .settings(section: .account)
+        )
+        // Notifications sent before the page was renamed still carry this address.
+        XCTAssertEqual(
+            parsePushRoute(url: "/settings/profile"),
+            .settings(section: .account)
         )
         XCTAssertEqual(
             parsePushRoute(url: "/settings/newer-section"),
