@@ -151,7 +151,7 @@ describe("a closed workspace", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Reopen Harbour Painting" }));
 
     fireEvent.click(await screen.findByRole("button", { name: "Back" }));
-    expect(await screen.findByRole("button", { name: "Reopen Harbour Painting" })).toBeTruthy();
+    await screen.findByRole("button", { name: "Reopen Harbour Painting" });
     expect(replace).not.toHaveBeenCalled();
   });
 
