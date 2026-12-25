@@ -190,7 +190,7 @@ private struct ManageViewsSheet: View {
             .navigationTitle(AppStrings.translate(appLocale, "inbox.viewsManage"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                SheetDismissAction(placement: .confirmationAction) {
                     Button(AppStrings.translate(appLocale, "common.close")) { dismiss() }
                 }
             }

@@ -95,7 +95,7 @@ struct SendLaterSheet: View {
             .navigationTitle(t("thread.sendLater"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(t("common.cancel")) { dismiss() }
                 }
             }
@@ -176,10 +176,10 @@ struct SendLaterPicker: View {
             .navigationTitle(t("thread.sendLater"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                SheetDismissAction {
                     Button(t("common.cancel")) { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                SheetMainAction {
                     Button(t("thread.schedule")) {
                         dismiss()
                         // #539: resolved against whichever clock is selected. The

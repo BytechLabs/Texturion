@@ -98,7 +98,7 @@ struct ScheduledSheet: View {
             .navigationTitle(AppStrings.translate(appLocale, "inbox.scheduledTitle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                SheetDismissAction(placement: .confirmationAction) {
                     Button(AppStrings.translate(appLocale, "inbox.done")) { dismiss() }
                 }
             }

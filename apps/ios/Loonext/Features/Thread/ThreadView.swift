@@ -317,7 +317,7 @@ private struct ThreadBody: View {
             .navigationTitle(AppStrings.translate(appLocale, "shell.numberLabel"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                SheetDismissAction(placement: .confirmationAction) {
                     Button(AppStrings.translate(appLocale, "common.close")) { messagePhone = nil }
                 }
             }
