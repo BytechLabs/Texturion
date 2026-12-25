@@ -53,30 +53,32 @@ struct DevicesSectionView: View {
                 }
             }
         }
-        .task(id: "\(scope.companyId)|\(refreshKey)") {
-            if case .ready = state {} else { state = .loading }
-            let repo = scope.repo
-            let companyId = scope.companyId
-            let isManaging = canManage
-            async let mine = repo.mySessions()
-            async let crew: Page<WorkspaceSession>? = try await isManaging ? repo.workspaceSessions(companyId) : nil
-            async let members: Page<Member>? = try await isManaging ? repo.members(companyId) : nil
-            do {
-                state = .ready(
-                    DevicesData(
-                        mine: try await mine.data,
-                        crew: try await crew?.data,
-                        members: try await members?.data ?? []
-                    )
+        .task(id: "\(scope.companyId)|\(refreshKey)") { await load() }
+    }
+
+    private func load() async {
+        if case .ready = state {} else { state = .loading }
+        let repo = scope.repo
+        let companyId = scope.companyId
+        let isManaging = canManage
+        async let mine = repo.mySessions()
+        async let crew: Page<WorkspaceSession>? = try await isManaging ? repo.workspaceSessions(companyId) : nil
+        async let members: Page<Member>? = try await isManaging ? repo.members(companyId) : nil
+        do {
+            state = .ready(
+                DevicesData(
+                    mine: try await mine.data,
+                    crew: try await crew?.data,
+                    members: try await members?.data ?? []
                 )
-            } catch is CancellationError {
-                return
-            } catch {
-                if case .ready = state {
-                    scope.showMessage(error.userMessage)
-                } else {
-                    state = .failed(error.userMessage)
-                }
+            )
+        } catch is CancellationError {
+            return
+        } catch {
+            if case .ready = state {
+                scope.showMessage(error.userMessage)
+            } else {
+                state = .failed(error.userMessage)
             }
         }
     }

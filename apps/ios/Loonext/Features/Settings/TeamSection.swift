@@ -139,30 +139,32 @@ struct TeamSectionView: View {
                 }
             }
         }
-        .task(id: "\(scope.companyId)|\(refreshKey)") {
-            if case .ready = state {} else { state = .loading }
-            let repo = scope.repo
-            let companyId = scope.companyId
-            let isManaging = canManage
-            async let members = repo.members(companyId)
-            async let invites: Page<Invite>? = try await isManaging ? repo.invites(companyId) : nil
-            async let ownership = repo.ownership(companyId)
-            do {
-                state = .ready(
-                    TeamData(
-                        members: try await members.data,
-                        invites: try await invites?.data,
-                        ownership: try await ownership
-                    )
+        .task(id: "\(scope.companyId)|\(refreshKey)") { await load() }
+    }
+
+    private func load() async {
+        if case .ready = state {} else { state = .loading }
+        let repo = scope.repo
+        let companyId = scope.companyId
+        let isManaging = canManage
+        async let members = repo.members(companyId)
+        async let invites: Page<Invite>? = try await isManaging ? repo.invites(companyId) : nil
+        async let ownership = repo.ownership(companyId)
+        do {
+            state = .ready(
+                TeamData(
+                    members: try await members.data,
+                    invites: try await invites?.data,
+                    ownership: try await ownership
                 )
-            } catch is CancellationError {
-                return
-            } catch {
-                if case .ready = state {
-                    scope.showMessage(error.userMessage)
-                } else {
-                    state = .failed(error.userMessage)
-                }
+            )
+        } catch is CancellationError {
+            return
+        } catch {
+            if case .ready = state {
+                scope.showMessage(error.userMessage)
+            } else {
+                state = .failed(error.userMessage)
             }
         }
     }
