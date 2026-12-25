@@ -24,6 +24,8 @@ import { unwrap, unwrapOptional } from "./core/http";
 
 export const calendarRoutes = new Hono<AppEnv>();
 
+const OWN_CHECK_MS = 15_000;
+
 /** The URL a member pastes into their calendar app. */
 function feedUrl(origin: string, token: string): string {
   return `${origin}/calendar/${token}/schedule.ics`;
@@ -117,10 +119,15 @@ calendarRoutes.get(
 
     const [row] = rows;
     if (!row) return c.json({ active: false });
+    // The apps open a new link once themselves, to notice one that doesn't work. That is not the
+    // person's calendar, which can't have the link this soon.
+    const isOurOwnCheck =
+      row.last_read_at !== null &&
+      Date.parse(row.last_read_at) - Date.parse(row.created_at) < OWN_CHECK_MS;
     return c.json({
       active: true,
       created_at: row.created_at,
-      last_read_at: row.last_read_at,
+      last_read_at: isOurOwnCheck ? null : row.last_read_at,
     });
   },
 );

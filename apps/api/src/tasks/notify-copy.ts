@@ -24,6 +24,8 @@ interface TaskNotifyCopy {
   /** `more` counts the bookings after the first. */
   bookedTitle(when: string, more: number): string;
   notBookedTitle: string;
+  /** Bookings on several tasks changed at once. */
+  scheduleChangedTitle: string;
   /** Overdue alert title when the task title is withheld. */
   overdueWithheldTitle: string;
 }
@@ -39,6 +41,7 @@ const EN: TaskNotifyCopy = {
   mentionedTitle: (actor) => `${actor} mentioned you on a task`,
   bookedTitle: (when, more) => `You're booked ${when}${more > 0 ? ` and ${more} more ${more === 1 ? "time" : "times"}` : ""}`,
   notBookedTitle: "You're no longer booked",
+  scheduleChangedTitle: "Your schedule changed",
   overdueWithheldTitle: "A task is overdue",
 };
 
@@ -53,6 +56,7 @@ const FR_CA: TaskNotifyCopy = {
   mentionedTitle: (actor) => `${actor} vous a mentionné sur une tâche`,
   bookedTitle: (when, more) => `Vous êtes à l'horaire ${when}${more > 0 ? ` et ${more} autre${more === 1 ? "" : "s"} fois` : ""}`,
   notBookedTitle: "Vous n'êtes plus à l'horaire",
+  scheduleChangedTitle: "Votre horaire a changé",
   overdueWithheldTitle: "Une tâche est en retard",
 };
 

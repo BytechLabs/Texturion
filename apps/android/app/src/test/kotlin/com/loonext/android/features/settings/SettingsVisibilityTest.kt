@@ -19,7 +19,7 @@ class SettingsVisibilityTest {
 
     private val personal = setOf(
         SettingsSection.Notifications,
-        SettingsSection.Profile,
+        SettingsSection.Account,
         SettingsSection.Devices,
         SettingsSection.Help,
         // #321: everybody paying for the product is entitled to know it got
