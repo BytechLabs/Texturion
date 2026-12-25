@@ -305,4 +305,17 @@ final class PlannerDataTests: XCTestCase {
         ) else { return XCTFail("The hours are not an object") }
         XCTAssertEqual(own["hours"], .object(["mon": .object(["open": .string("07:00"), "close": .string("15:00")])]))
     }
+
+    func testMovingADayTellsItsCustomersOrTurnsTheirTextsOff() {
+        let move = DayMove(to: "2026-12-29", visits: [], save: [], remove: ["b1"], texts: ["t1"])
+        XCTAssertEqual(move.change(textsCustomers: true), BookingChange(remove: ["b1"], texts: ["t1"]))
+        XCTAssertEqual(
+            move.change(textsCustomers: false),
+            BookingChange(remove: ["b1"], reminders: [ReminderChoice(task_id: "t1", on: false)])
+        )
+        XCTAssertEqual(
+            DayMoveAsk(from: "2026-12-28", person: "sam", giveTo: "mia").query.compactMapValues { $0 },
+            ["from": "2026-12-28", "person": "sam", "give_to": "mia"]
+        )
+    }
 }

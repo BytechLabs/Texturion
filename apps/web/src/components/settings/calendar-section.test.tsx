@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MemberRole } from "@loonext/shared";
 import { LocaleProvider } from "@/i18n/provider";
@@ -8,9 +8,13 @@ import { CalendarSection } from "./calendar-section";
 
 const mocks = vi.hoisted(() => ({
   role: "owner" as MemberRole,
-  connections: [] as { id: string; provider: string; status: string }[],
+  canConnect: false,
   feedActive: false,
+  feedFailed: false,
   createUrl: "https://api.example.com/calendar/tok/schedule.ics",
+  created: vi.fn(),
+  revoke: vi.fn(),
+  retry: vi.fn(),
   check: vi.fn(),
 }));
 
@@ -21,17 +25,9 @@ vi.mock("@/lib/company/provider", () => ({
 vi.mock("@/lib/api/calendar", () => ({
   useCalendarConnections: vi.fn(() => ({
     data: {
-      connections: mocks.connections.map((c) => ({
-        account_label: "maria@example.com",
-        calendar_label: "Field crew",
-        last_verified_at: null,
-        last_sync_at: null,
-        last_error_key: null,
-        conflict_count: 0,
-        ...c,
-      })),
+      connections: [],
       disclosures: [],
-      configured: { google: true, microsoft: true },
+      configured: { google: mocks.canConnect, microsoft: mocks.canConnect },
     },
     isLoading: false,
     isError: false,
@@ -48,15 +44,19 @@ vi.mock("@/lib/api/calendar", () => ({
   }),
   useResolveCalendarAttention: () => ({ isPending: false, mutate: vi.fn() }),
   useCalendarFeed: vi.fn(() => ({
-    data: { active: mocks.feedActive, last_read_at: null },
+    data: mocks.feedFailed ? undefined : { active: mocks.feedActive, last_read_at: null },
     isLoading: false,
+    isError: mocks.feedFailed,
+    refetch: mocks.retry,
   })),
   useCreateCalendarFeed: () => ({
     isPending: false,
-    mutate: (_: unknown, o: { onSuccess: (d: { url: string }) => void }) =>
-      o.onSuccess({ url: mocks.createUrl }),
+    mutate: (_: unknown, options: { onSuccess: (feed: { url: string }) => void }) => {
+      mocks.created();
+      options.onSuccess({ url: mocks.createUrl });
+    },
   }),
-  useRevokeCalendarFeed: () => ({ isPending: false, mutate: vi.fn() }),
+  useRevokeCalendarFeed: () => ({ isPending: false, mutate: mocks.revoke }),
 }));
 
 vi.mock("@/lib/calendar/check-feed-link", () => ({
@@ -64,8 +64,6 @@ vi.mock("@/lib/calendar/check-feed-link", () => ({
 }));
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-
-
 
 function renderSection(locale: "en" | "fr-CA" = "en") {
   return render(
@@ -75,19 +73,24 @@ function renderSection(locale: "en" | "fr-CA" = "en") {
   );
 }
 
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
 beforeEach(() => {
   mocks.role = "owner";
+  mocks.canConnect = false;
+  mocks.feedActive = false;
+  mocks.feedFailed = false;
   vi.mocked(useCalendarConnections).mockClear();
   vi.mocked(useCalendarFeed).mockClear();
-  mocks.connections = [];
-  mocks.feedActive = false;
-  mocks.check.mockReset();
-  mocks.check.mockResolvedValue({ state: "working" });
+  mocks.created.mockReset();
+  mocks.revoke.mockReset();
+  mocks.retry.mockReset();
+  mocks.check.mockReset().mockResolvedValue({ state: "working" });
 });
 afterEach(cleanup);
 
 describe("#744 the one Calendar section", () => {
-  it("hides both setup options and starts no calendar reads for a bookkeeper", () => {
+  it("shows nothing and starts no calendar reads for a bookkeeper", () => {
     mocks.role = "bookkeeper";
     const { container } = renderSection();
     expect(container.querySelector("#calendar")).toBeNull();
@@ -95,70 +98,96 @@ describe("#744 the one Calendar section", () => {
     expect(useCalendarFeed).not.toHaveBeenCalled();
   });
 
-  it("offers both ways up front, each with what it does", () => {
+  it("offers one button where no calendar can be connected", () => {
     renderSection();
-    expect(screen.getAllByRole("heading", { name: "Calendar" })).toHaveLength(1);
-    expect(
-      screen.getByRole("heading", { name: "Connect Google or Microsoft (two-way)" }),
-    ).toBeInstanceOf(Element);
-    expect(
-      screen.getByRole("heading", {
-        name: "Subscribe from any calendar app (read-only)",
-      }),
-    ).toBeInstanceOf(Element);
-    expect(screen.getByRole("button", { name: "Connect Google Calendar" })).toBeInstanceOf(Element);
-    expect(screen.getByRole("button", { name: "Set up my calendar" })).toBeInstanceOf(Element);
-    expect(document.querySelector("details")).toBeNull();
-    expect(document.querySelectorAll("section#calendar")).toHaveLength(1);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Set up my calendar",
+    ]);
   });
 
-  it("folds the subscription link under an alternative while a calendar is connected", () => {
-    mocks.connections = [{ id: "c1", provider: "google", status: "active" }];
+  it("offers the link as a second choice where a calendar can be connected", () => {
+    mocks.canConnect = true;
     renderSection();
-    const details = document.querySelector("details");
-    expect(details).not.toBeNull();
-    expect(details?.hasAttribute("open")).toBe(false);
-    expect(screen.getByText("Or subscribe read-only")).toBeInstanceOf(Element);
-    expect(
-      screen.queryByRole("heading", {
-        name: "Subscribe from any calendar app (read-only)",
-      }),
-    ).toBeNull();
+    expect(screen.getByRole("button", { name: "Connect Google Calendar" })).toBeInstanceOf(Element);
+    expect(screen.queryByRole("button", { name: "Set up my calendar" })).toBeNull();
+    press("Use a calendar link instead");
+    expect(screen.getByRole("button", { name: "Set up my calendar" })).toBeInstanceOf(Element);
+  });
+
+  it("keeps a link already in use in view where a calendar can be connected", () => {
+    mocks.canConnect = true;
+    mocks.feedActive = true;
+    renderSection();
+    expect(screen.queryByRole("button", { name: "Use a calendar link instead" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Turn it off" })).toBeInstanceOf(Element);
+  });
+
+  it("says the status couldn't load instead of offering to set it up again", () => {
+    mocks.feedFailed = true;
+    renderSection();
+    expect(screen.queryByRole("button", { name: "Set up my calendar" })).toBeNull();
+    press("Try again");
+    expect(mocks.retry).toHaveBeenCalledOnce();
   });
 
   it("speaks French", () => {
     renderSection("fr-CA");
     expect(screen.getByRole("heading", { name: "Calendrier" })).toBeInstanceOf(Element);
-    expect(
-      screen.getByRole("heading", { name: "Connecter Google ou Microsoft (bidirectionnel)" }),
-    ).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Configurer mon calendrier" })).toBeInstanceOf(Element);
   });
 });
 
-describe("#744 the link check", () => {
-  it("fetches the new link and says Working", async () => {
+describe("a new calendar link", () => {
+  it("can be added to Google with one press", async () => {
     renderSection();
-    fireEvent.click(screen.getByRole("button", { name: "Set up my calendar" }));
-    await waitFor(() => expect(screen.getByText("Working")).toBeInstanceOf(Element));
-    expect(mocks.check).toHaveBeenCalledWith(mocks.createUrl);
+    press("Set up my calendar");
+    await waitFor(() => expect(mocks.check).toHaveBeenCalledWith(mocks.createUrl));
+    expect(screen.getByRole("link", { name: "Add to Google Calendar" }).getAttribute("href")).toContain(
+      encodeURIComponent("webcal://api.example.com/calendar/tok/schedule.ics"),
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("Link for other calendar apps").value).toBe(
+      mocks.createUrl,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("shows a clear error, and lets the person check again", async () => {
+  it("asks first when it would stop the one in use", () => {
+    mocks.feedActive = true;
+    renderSection();
+    press("Get a new link");
+    expect(mocks.created).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Get a new link" }),
+    );
+    expect(mocks.created).toHaveBeenCalledOnce();
+  });
+
+  it("says when it doesn't answer, and can be checked again", async () => {
     mocks.check.mockResolvedValueOnce({ state: "error", status: 404 });
     renderSection();
-    fireEvent.click(screen.getByRole("button", { name: "Set up my calendar" }));
-    await waitFor(() => expect(screen.getByText(/did not work \(error 404\)/)).toBeInstanceOf(Element));
-    expect(screen.queryByText("Working")).toBeNull();
+    press("Set up my calendar");
+    await waitFor(() => expect(screen.queryByText(/error 404/)).not.toBeNull());
 
-    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-    await waitFor(() => expect(screen.getByText("Working")).toBeInstanceOf(Element));
+    press("Check again");
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     expect(mocks.check).toHaveBeenCalledTimes(2);
   });
 
-  it("says so when the link cannot be reached at all", async () => {
+  it("says when it can't be reached at all", async () => {
     mocks.check.mockResolvedValueOnce({ state: "unreachable" });
     renderSection();
-    fireEvent.click(screen.getByRole("button", { name: "Set up my calendar" }));
-    await waitFor(() => expect(screen.getByText(/Could not reach this link/)).toBeInstanceOf(Element));
+    press("Set up my calendar");
+    await waitFor(() => expect(screen.queryByText(/Could not reach this link/)).not.toBeNull());
+  });
+});
+
+describe("turning the calendar off", () => {
+  it("asks first", () => {
+    mocks.feedActive = true;
+    renderSection();
+    press("Turn it off");
+    expect(mocks.revoke).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Turn it off" }));
+    expect(mocks.revoke).toHaveBeenCalledOnce();
   });
 });

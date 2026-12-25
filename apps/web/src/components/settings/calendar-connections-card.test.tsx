@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -203,7 +204,7 @@ const DST_GAP = /does not exist because daylight saving time starts/i;
 const DST_FOLD = /happens twice because daylight saving time ends/i;
 
 beforeEach(() => {
-  window.history.replaceState({}, "", "/settings/profile");
+  window.history.replaceState({}, "", "/settings/account");
   mocks.authorize.mockReset();
   mocks.disconnect.mockReset();
   mocks.finish.mockReset();
@@ -255,21 +256,20 @@ describe("#245 two-way calendar settings", () => {
         onError: expect.any(Function),
       }),
     );
-    expect(
-      screen.getByRole<HTMLButtonElement>("button", {
-        name: "Connect Microsoft 365",
-      }).disabled,
-    ).toBe(true);
-    const unavailable = screen.getByText(/Microsoft 365 is not available/i);
-    expect(unavailable).toBeInstanceOf(Element);
-    expect(unavailable.className).not.toContain("sr-only");
+    expect(screen.queryByText(/Microsoft/)).toBeNull();
+  });
+
+  it("shows nothing where neither calendar can be connected", () => {
+    setView([], { google: false, microsoft: false });
+    const { container } = renderCard();
+    expect(container.textContent).toBe("");
   });
 
   it("announces a successful OAuth return and removes only its one-time result", async () => {
     window.history.replaceState(
       {},
       "",
-      "/settings/profile?calendar=connected&tab=personal#calendar",
+      "/settings/account?calendar=connected&tab=personal#calendar",
     );
     setView();
     renderCard("fr-CA");
@@ -283,7 +283,7 @@ describe("#245 two-way calendar settings", () => {
 
   describe("coming back from the provider", () => {
     const RETURN =
-      "/settings/profile?calendar=finish&tab=personal#calendar_provider=google&calendar_state=state-1&calendar_code=code%2F1";
+      "/settings/account?calendar=finish&tab=personal#calendar_provider=google&calendar_state=state-1&calendar_code=code%2F1";
 
     it("finishes as the person signed in here, and clears the address first", () => {
       window.history.replaceState({}, "", RETURN);
@@ -321,7 +321,7 @@ describe("#245 two-way calendar settings", () => {
 
     it.each([
       ["the server refuses it", RETURN],
-      ["the address is incomplete", "/settings/profile?calendar=finish"],
+      ["the address is incomplete", "/settings/account?calendar=finish"],
     ])("says to try again when %s", (_why, address) => {
       window.history.replaceState({}, "", address);
       mocks.finish.mockImplementation((_input, options) => options.onError());
@@ -344,7 +344,7 @@ describe("#245 two-way calendar settings", () => {
   });
 
   it("announces a failed OAuth return and removes the one-time result", async () => {
-    window.history.replaceState({}, "", "/settings/profile?calendar=failed");
+    window.history.replaceState({}, "", "/settings/account?calendar=failed");
     setView();
     renderCard();
 
@@ -360,7 +360,7 @@ describe("#245 two-way calendar settings", () => {
     window.history.replaceState(
       {},
       "",
-      "/settings/profile?calendar=replacement_requires_disconnect&tab=personal",
+      "/settings/account?calendar=replacement_requires_disconnect&tab=personal",
     );
     setView();
     renderCard();
@@ -377,7 +377,7 @@ describe("#245 two-way calendar settings", () => {
     window.history.replaceState(
       {},
       "",
-      "/settings/profile?calendar=disconnect_in_progress&tab=personal",
+      "/settings/account?calendar=disconnect_in_progress&tab=personal",
     );
     setView();
     renderCard();
@@ -390,21 +390,19 @@ describe("#245 two-way calendar settings", () => {
     expect(window.location.search).toBe("?tab=personal");
   });
 
-  it("shows connection health, verification, sync, conflicts, and a guarded disconnect", () => {
+  it("shows the account, the last sync and conflicts, and asks before disconnecting", () => {
     setView([connection({ conflict_count: 2 })]);
     renderCard();
 
-    expect(screen.getByText("Connected")).toBeInstanceOf(Element);
     expect(screen.getByText("maria@example.com")).toBeInstanceOf(Element);
     expect(screen.getByText("Calendar: Field crew")).toBeInstanceOf(Element);
-    expect(screen.getByText(/Last verified/)).toBeInstanceOf(Element);
     expect(screen.getByText(/Last synced/)).toBeInstanceOf(Element);
     expect(screen.getByText(/2 scheduling conflicts/i)).toBeInstanceOf(Element);
 
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(mocks.disconnect).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole("button", { name: "Disconnect and stop syncing" }),
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Disconnect" }),
     );
     expect(mocks.disconnect).toHaveBeenCalledWith(
       "calendar-1",
@@ -427,7 +425,6 @@ describe("#245 two-way calendar settings", () => {
     renderCard();
 
     expect(screen.getByText("Reconnect required")).toBeInstanceOf(Element);
-    expect(screen.getByText("Not verified yet")).toBeInstanceOf(Element);
     expect(screen.getByText("Not synced yet")).toBeInstanceOf(Element);
     expect(screen.getByRole("status").textContent).toMatch(/could not verify/i);
 

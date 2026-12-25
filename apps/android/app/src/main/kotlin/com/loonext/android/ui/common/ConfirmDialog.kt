@@ -71,7 +71,7 @@ fun ConfirmDialog(
                     modifier = if (bodySpoken == null) Modifier else Modifier.semantics { contentDescription = bodySpoken },
                 )
                 extraContent?.invoke(this)
-                InlineError(error)
+                InlineError(error, Modifier.announcesChanges())
             }
         },
         confirmButton = {

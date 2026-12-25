@@ -100,8 +100,8 @@ checkbox you can just tap again is noise on a small screen.
 | Delete a task | confirm | confirm with notes or files | confirm with notes or files | `task-detail-panel.tsx`, `TaskDetailScreen.kt`, `TaskDetailView.swift` |
 | Delete a contact | confirm | confirm | confirm | `contacts/[id]/page.tsx`, `ContactDetailScreen.kt`, `ContactDetailView.swift` |
 | Delete a template | confirm | confirm | confirm | `settings/templates/page.tsx`, `TemplatesSection.{kt,swift}` |
-| Leave the workspace | confirm | confirm | confirm | `leave-workspace-card.tsx`, `LeaveWorkspaceCard.{kt,swift}` |
-| Delete your account | confirm | confirm | confirm | `delete-account-card.tsx`, `DeleteAccountCard.{kt,swift}` |
+| Leave the workspace | confirm | confirm | confirm | `leave-workspace-row.tsx`, `LeaveWorkspaceRow.{kt,swift}` |
+| Delete your account | confirm | confirm | confirm | `delete-account-row.tsx`, `DeleteAccountRow.{kt,swift}` |
 | Release a number | confirm | confirm | confirm | `number-card.tsx`, `NumbersSection.{kt,swift}` |
 | Remove a crew member | confirm | confirm | confirm | `settings/team/page.tsx`, `RemoveMemberDialog.kt`, `RemoveMemberSheet.swift` |
 | Close the workspace | confirm | confirm | confirm | `close-workspace-card.tsx`, `CloseWorkspaceCard.{kt,swift}` |
