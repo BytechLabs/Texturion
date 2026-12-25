@@ -96,6 +96,8 @@ class ThemeContrastTest {
         assertReadable(theme, s.onSurface, "onSurface", s.surface, "surface", aa)
         assertReadable(theme, s.onError, "onError", s.error, "error", aa)
         assertReadable(theme, s.onErrorContainer, "onErrorContainer", s.errorContainer, "errorContainer", aa)
+        assertReadable(theme, s.inverseOnSurface, "inverseOnSurface", s.inverseSurface, "inverseSurface", aa)
+        assertReadable(theme, s.inversePrimary, "inversePrimary", s.inverseSurface, "inverseSurface", aa)
 
         // `onSurfaceVariant` is the secondary-text role, and it lands on EVERY
         // container level, not just surfaceVariant. Checking only the obvious
@@ -125,6 +127,17 @@ class ThemeContrastTest {
 
     @Test
     fun `every role pair is readable in dark`() = assertScheme("dark", DarkColors)
+
+    /** Left unset, Material fills these with violet, and every notice was drawn with them. */
+    @Test
+    fun `a notice is drawn in greys`() {
+        for (s in listOf(LightColors, DarkColors)) {
+            for (color in listOf(s.inverseSurface, s.inverseOnSurface, s.inversePrimary)) {
+                assertEquals("$color", color.red, color.green)
+                assertEquals("$color", color.green, color.blue)
+            }
+        }
+    }
 
     @Test
     fun `the error container is an error colour, not the lime chip`() {
