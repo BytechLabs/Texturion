@@ -158,42 +158,32 @@ enum InboxStrings {
             "inbox.bulkSpam": "Spam",
             /*
              * What a bulk action REPORTS BACK, in the shape web already uses
-             * (`i18n/sections/inbox.ts`: `bulkResultApplied` and friends), keys
-             * and English copied from there.
-             *
-             * The verb and the noun are interpolated rather than concatenated
-             * so a translator can put them where the sentence needs them —
-             * which is also why the two failure lines are separate keys: the
-             * agreement moves more than a word in French.
+             * (`i18n/sections/inbox.ts`: `bulkClosedOne` and friends), keys
+             * and English copied from there. One and many are whole sentences,
+             * because French changes more than a word.
              */
-            "inbox.bulkResultApplied": "{verb} {count} {thing}",
+            "inbox.bulkMarkedReadOne": "Marked {count} conversation as read",
+            "inbox.bulkMarkedReadMany": "Marked {count} conversations as read",
+            "inbox.bulkClosedOne": "Closed {count} conversation",
+            "inbox.bulkClosedMany": "Closed {count} conversations",
+            "inbox.bulkMarkedSpamOne": "Marked {count} conversation as spam",
+            "inbox.bulkMarkedSpamMany": "Marked {count} conversations as spam",
+            "inbox.bulkAssignedOne": "Assigned {count} conversation",
+            "inbox.bulkAssignedMany": "Assigned {count} conversations",
+            "inbox.bulkUnassignedOne": "Unassigned {count} conversation",
+            "inbox.bulkUnassignedMany": "Unassigned {count} conversations",
+            "inbox.bulkTaggedOne": "Tagged {count} conversation",
+            "inbox.bulkTaggedMany": "Tagged {count} conversations",
+            "inbox.bulkUntaggedOne": "Removed the tag from {count} conversation",
+            "inbox.bulkUntaggedMany": "Removed the tag from {count} conversations",
+            "inbox.bulkDeletedOne": "Deleted {count} conversation",
+            "inbox.bulkDeletedMany": "Deleted {count} conversations",
             "inbox.bulkResultCapped":
                 ". {count} more matched than one go can handle, so run it again",
             "inbox.bulkResultFailedOne":
                 ". {count} couldn't be reached and was left alone",
             "inbox.bulkResultFailedMany":
                 ". {count} couldn't be reached and were left alone",
-            "inbox.bulkNounOne": "conversation",
-            "inbox.bulkNounMany": "conversations",
-            // The verbs that fill `{verb}` above. Named like web's
-            // `tasks.bulkVerb…` set, which is the only client that had already
-            // lifted them out of the component.
-            "inbox.bulkVerbMarkedReadOne": "Marked read",
-            "inbox.bulkVerbMarkedReadMany": "Marked read",
-            "inbox.bulkVerbClosedOne": "Closed",
-            "inbox.bulkVerbClosedMany": "Closed",
-            "inbox.bulkVerbMarkedSpamOne": "Marked as spam",
-            "inbox.bulkVerbMarkedSpamMany": "Marked as spam",
-            "inbox.bulkVerbAssignedOne": "Assigned",
-            "inbox.bulkVerbAssignedMany": "Assigned",
-            "inbox.bulkVerbUnassignedOne": "Unassigned",
-            "inbox.bulkVerbUnassignedMany": "Unassigned",
-            "inbox.bulkVerbTaggedOne": "Tagged",
-            "inbox.bulkVerbTaggedMany": "Tagged",
-            "inbox.bulkVerbUntaggedOne": "Removed the tag from",
-            "inbox.bulkVerbUntaggedMany": "Removed the tag from",
-            "inbox.bulkVerbDeletedOne": "Deleted",
-            "inbox.bulkVerbDeletedMany": "Deleted",
             "inbox.bulkDeleteTitle": "Delete {count} conversations?",
             "inbox.bulkDeleteBody":
                 "Their messages, calls and tasks go to the Trash for 30 days, and "
@@ -641,7 +631,22 @@ enum InboxStrings {
             "inbox.bulkMarkRead": "Marquer comme lues",
             "inbox.bulkClose": "Fermer",
             "inbox.bulkSpam": "Indésirable",
-            "inbox.bulkResultApplied": "{verb} {count} {thing}",
+            "inbox.bulkMarkedReadOne": "{count} conversation marquée comme lue",
+            "inbox.bulkMarkedReadMany": "{count} conversations marquées comme lues",
+            "inbox.bulkClosedOne": "{count} conversation fermée",
+            "inbox.bulkClosedMany": "{count} conversations fermées",
+            "inbox.bulkMarkedSpamOne": "{count} conversation marquée comme indésirable",
+            "inbox.bulkMarkedSpamMany": "{count} conversations marquées comme indésirables",
+            "inbox.bulkAssignedOne": "{count} conversation assignée",
+            "inbox.bulkAssignedMany": "{count} conversations assignées",
+            "inbox.bulkUnassignedOne": "{count} conversation désassignée",
+            "inbox.bulkUnassignedMany": "{count} conversations désassignées",
+            "inbox.bulkTaggedOne": "{count} conversation étiquetée",
+            "inbox.bulkTaggedMany": "{count} conversations étiquetées",
+            "inbox.bulkUntaggedOne": "Étiquette retirée de {count} conversation",
+            "inbox.bulkUntaggedMany": "Étiquette retirée de {count} conversations",
+            "inbox.bulkDeletedOne": "{count} conversation supprimée",
+            "inbox.bulkDeletedMany": "{count} conversations supprimées",
             "inbox.bulkResultCapped":
                 ". {count} de plus correspondent que ce qu'une seule passe peut "
                 + "traiter ; relancez l'action",
@@ -649,24 +654,6 @@ enum InboxStrings {
                 ". {count} n'a pas pu être atteinte et a été laissée telle quelle",
             "inbox.bulkResultFailedMany":
                 ". {count} n'ont pas pu être atteintes et ont été laissées telles quelles",
-            "inbox.bulkNounOne": "conversation",
-            "inbox.bulkNounMany": "conversations",
-            "inbox.bulkVerbMarkedReadOne": "Marquée comme lue",
-            "inbox.bulkVerbMarkedReadMany": "Marquées comme lues",
-            "inbox.bulkVerbClosedOne": "Fermée",
-            "inbox.bulkVerbClosedMany": "Fermées",
-            "inbox.bulkVerbMarkedSpamOne": "Marquée comme indésirable",
-            "inbox.bulkVerbMarkedSpamMany": "Marquées comme indésirables",
-            "inbox.bulkVerbAssignedOne": "Assignée",
-            "inbox.bulkVerbAssignedMany": "Assignées",
-            "inbox.bulkVerbUnassignedOne": "Désassignée",
-            "inbox.bulkVerbUnassignedMany": "Désassignées",
-            "inbox.bulkVerbTaggedOne": "Étiquetée",
-            "inbox.bulkVerbTaggedMany": "Étiquetées",
-            "inbox.bulkVerbUntaggedOne": "Étiquette retirée de",
-            "inbox.bulkVerbUntaggedMany": "Étiquette retirée de",
-            "inbox.bulkVerbDeletedOne": "Supprimée",
-            "inbox.bulkVerbDeletedMany": "Supprimées",
             "inbox.bulkDeleteTitle": "Supprimer {count} conversations?",
             "inbox.bulkDeleteBody":
                 "Leurs messages, appels et tâches vont à la corbeille pendant 30 jours, "

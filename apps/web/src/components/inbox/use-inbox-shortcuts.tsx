@@ -51,11 +51,7 @@ export function useInboxShortcuts({
   activeConversationId: string | null;
   listQuery?: string;
   scrollToIndex: (index: number) => void;
-  runBulkOn: (
-    ids: string[],
-    body: Omit<BulkConversationsBody, "ids" | "filter">,
-    verb: string,
-  ) => void;
+  runBulkOn: (ids: string[], body: Omit<BulkConversationsBody, "ids" | "filter">) => void;
 }): {
   cursorId: string | null;
   announcement: string;
@@ -156,7 +152,7 @@ export function useInboxShortcuts({
         }
         case "close": {
           const next = list[index + 1] ?? list[index - 1];
-          runSelectionAction([row.id], { action: "set_status", target_status: "closed" }, translate("inbox.shortcutClosed"));
+          runSelectionAction([row.id], { action: "set_status", target_status: "closed" });
           setCursorId(next?.id ?? null);
           return;
         }
@@ -229,7 +225,6 @@ export function useInboxShortcuts({
             runBulkOn(
               [picker.id],
               { action: "assign", target_user_id: userId === UNASSIGN ? null : userId },
-              t("inbox.shortcutAssign"),
             )
           }
         />
@@ -242,7 +237,7 @@ export function useInboxShortcuts({
           options={(tags.data?.data ?? []).map((tag) => ({ id: tag.id, label: tag.name }))}
           onClose={close}
           onPick={(tagId) =>
-            runBulkOn([picker.id], { action: "add_tag", target_tag_id: tagId }, t("inbox.shortcutTag"))
+            runBulkOn([picker.id], { action: "add_tag", target_tag_id: tagId })
           }
         />
       );
