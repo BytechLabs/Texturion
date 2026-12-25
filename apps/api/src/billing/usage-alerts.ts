@@ -8,7 +8,7 @@ import { sendBillingEmailGroups, sendLedgered, usageAlertLedger } from "./send-l
 import { billingRecipientsByLocale } from "./recipients";
 import { UNIT_COST_CENTS } from "./costs";
 import { EGRESS_ALLOWANCE_BYTES } from "../attachments/egress";
-import { dialCeilings, INBOUND_ABUSE_TIERS_SEGMENTS, PLAN_INCLUDED_SEGMENTS, PLAN_VOICE_MINUTES, STORAGE_ABUSE_TIERS_GB, voiceSpendingCapSeconds } from './plans';
+import { dialCeilings, INBOUND_ABUSE_TIERS_SEGMENTS, PLAN_FILE_STORAGE_GB, PLAN_INCLUDED_SEGMENTS, PLAN_VOICE_MINUTES, STORAGE_ABUSE_TIERS_GB, voiceSpendingCapSeconds } from './plans';
 import type { PlanId } from './plans';
 import { getDb } from "../db";
 import type { Env } from "../env";
@@ -158,8 +158,9 @@ function segmentAlertCopy(
 
 /**
  * #121 storage-abuse copy (replaces the retired budget alerts): storage is
- * free and NOTHING blocks — this is a friendly heads-up to the customer that
- * their stored bytes crossed an unusual absolute tier. Tone matters: the
+ * free, and only a crew's own uploads stop, at PLAN_FILE_STORAGE_GB. This is a
+ * friendly heads-up to the customer that their stored bytes crossed an unusual
+ * absolute tier. Tone matters: the
  * customer email must never read as a warning shot; it is "all good, here's
  * what we noticed, reply if this is just how you work."
  */
@@ -170,11 +171,12 @@ function storageAbuseCopy(
   locale: Locale,
 ): { subject: string; text: string } {
   const used = formatGb(usedBytes, locale);
+  const ceiling = PLAN_FILE_STORAGE_GB[company.plan];
   const usageUrl = `${env.APP_ORIGIN}/settings/usage`;
   if (locale === "fr-CA") {
     return {
       subject: `À propos du stockage de ${company.name}`,
-      text: `Bonjour,\n\nLe stockage sur Loonext est gratuit et reste disponible. ${company.name} stocke maintenant environ ${used} de fichiers et de photos, ce qui dépasse l’utilisation habituelle d’une équipe. Si c’est normal pour votre entreprise, vous n’avez rien à faire. Vous trouverez vos fichiers dans vos conversations et pouvez les trier en tout temps.\n\nNotre politique d’utilisation raisonnable prévoit que le stockage serve aux conversations d’une seule entreprise avec sa clientèle. Si nous avons besoin de vous joindre, une personne de notre équipe vous écrira. Vos fichiers ne seront ni bloqués ni supprimés automatiquement.\n\nConsulter votre utilisation : ${usageUrl}\n\nLoonext`,
+      text: `Bonjour,\n\nLe stockage sur Loonext est gratuit. ${company.name} stocke maintenant environ ${used} de fichiers et de photos, ce qui dépasse l’utilisation habituelle d’une équipe. Si c’est normal pour votre entreprise, vous n’avez rien à faire. Vous trouverez vos fichiers dans vos conversations et pouvez les trier en tout temps.\n\nNotre politique d’utilisation raisonnable prévoit que le stockage serve aux conversations d’une seule entreprise avec sa clientèle. Si nous avons besoin de vous joindre, une personne de notre équipe vous écrira. Rien n’est supprimé automatiquement. Les fichiers ajoutés par votre équipe peuvent occuper jusqu’à ${ceiling} Go avec votre forfait. Répondez à ce courriel s’il vous faut plus de place.\n\nConsulter votre utilisation : ${usageUrl}\n\nLoonext`,
     };
   }
   return {
@@ -182,7 +184,7 @@ function storageAbuseCopy(
     text:
       `Hi,
 
-Storage on Loonext is free and nothing is paused, so this is ` +
+Storage on Loonext is free, so this is ` +
       `just a heads-up: ${company.name} is now storing about ${used} of ` +
       `files and pictures, which is a lot more than a typical crew. If ` +
       `that's simply how you work, great — carry on and ignore this. If it ` +
@@ -192,8 +194,9 @@ Storage on Loonext is free and nothing is paused, so this is ` +
 Our fair use policy asks only that ` +
       `storage stays about one business keeping its own customer ` +
       `conversations. If we ever need anything from you, a human will ` +
-      `email you personally — nothing automatic will ever block or delete ` +
-      `your files.
+      `email you personally, and nothing is ever deleted automatically. The ` +
+      `files your crew adds can fill up to ${ceiling} GB on your plan. Reply ` +
+      `to this email if you need more room.
 
 See usage: ${usageUrl}
 

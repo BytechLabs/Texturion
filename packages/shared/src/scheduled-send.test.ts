@@ -164,6 +164,7 @@ describe("#233 what we tell somebody when it did not send", () => {
     expect(scheduledReasonRecovers("service_unavailable")).toBe(true);
     expect(scheduledReasonRecovers("calendar_unverified")).toBe(true);
     expect(scheduledReasonRecovers("customer_replied")).toBe(true);
+    expect(scheduledReasonRecovers("author_lost_access")).toBe(true);
   });
 
   it("offers no remedy for the one that has none", () => {

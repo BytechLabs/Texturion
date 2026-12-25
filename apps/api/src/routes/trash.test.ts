@@ -264,6 +264,40 @@ describe("#691 trash, restore, delete forever", () => {
     });
   });
 
+  it("lists files only for an app that asks for them", async () => {
+    const sb = world("admin", {
+      api_list_trash: (args) =>
+        args.p_include_files
+          ? [{
+              kind: "file",
+              id: MESSAGE_ID,
+              deleted_at: "2026-12-28T10:00:00Z",
+              deleted_by_user_id: null,
+              purge_after: "2027-01-27T10:00:00Z",
+              file_name: "roof.jpg",
+              contact_name: "Sam",
+            }]
+          : [],
+    });
+    await expect((await call(sb, "GET", "/trash")).json()).resolves.toEqual({ data: [], next_cursor: null });
+    await expect((await call(sb, "GET", "/trash?include=files")).json()).resolves.toMatchObject({
+      data: [{ kind: "file", file: { file_name: "roof.jpg", contact_name: "Sam" } }],
+    });
+  });
+
+  it("restores a file and deletes one forever", async () => {
+    const sb = world("admin", {
+      api_restore_trash: () => ({ outcome: "restored" }),
+      api_trash_object_paths: () => [{ bucket: "attachments", path: "a/roof.jpg" }],
+      api_purge_trash_item: () => ({ outcome: "purged", company_id: COMPANY_ID }),
+    });
+    const res = await call(sb, "POST", "/trash/restore", { kind: "file", id: MESSAGE_ID });
+    expect(res.status).toBe(200);
+    expect(sb.find("POST", "/rest/v1/rpc/api_restore_trash")[0].body).toMatchObject({ p_kind: "file" });
+    expect((await call(sb, "DELETE", `/trash/file/${MESSAGE_ID}`)).status).toBe(204);
+    expect(sb.find("DELETE", /^\/storage\/v1\/object\/attachments/)).toHaveLength(1);
+  });
+
   it("restores, and says so when the conversation is still in the trash", async () => {
     let outcome = "restored";
     const sb = world("admin", { api_restore_trash: () => ({ outcome }) });

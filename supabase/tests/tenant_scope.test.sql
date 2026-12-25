@@ -29,7 +29,7 @@ begin;
 do $$
 declare
   known text[] := array[
-    'attachments', 'audit_log', 'billing_disputes', 'blocked_senders',
+    'attachments', 'audit_log', 'billing_disputes', 'blocked_senders', 'bulk_contact_notices',
     'call_member_legs',
     'call_records', 'calls', 'cancellation_reasons',
     'company_ai_settings', 'company_ai_usage',

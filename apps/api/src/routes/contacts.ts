@@ -1779,21 +1779,15 @@ contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async
     contact_id: string;
     conversation_tags: { tags: { name: string } | null }[];
   }
-  const { hiddenNumberIds } = await resolveNumberAccess(db, {
-    companyId,
-    userId: c.get("userId"),
-    role: c.get("role"),
-  });
   const exportContactIds = rows.map((row) => row.id);
   for (let i = 0; i < exportContactIds.length; i += IMPORT_CHUNK) {
     const chunk = exportContactIds.slice(i, i + IMPORT_CHUNK);
-    let tagQuery = db
+    const tagQuery = db
       .from("conversations")
       .select("contact_id,conversation_tags(tags(name))")
       .eq("company_id", companyId)
       .is("deleted_at", null)
       .in("contact_id", chunk);
-    if (hiddenNumberIds?.length) tagQuery = tagQuery.or(onVisibleLines(hiddenNumberIds));
     const joins = unwrap<unknown>(await tagQuery, "contacts export tags") as TagJoinRow[];
     for (const join of joins) {
       const set = tagsByContact.get(join.contact_id) ?? new Set<string>();
@@ -2192,7 +2186,7 @@ contactsRoutes.get("/contacts/:id", requireCapability("conversations.read"), asy
     mergedRows,
     actorNames,
     clock,
-    relationship,
+    { access, relationship },
   ] = await Promise.all([
     // #291: the addresses ride the detail rather than a second endpoint. A
     // contact panel that had to ask twice would paint the record and then the
@@ -2252,13 +2246,14 @@ contactsRoutes.get("/contacts/:id", requireCapability("conversations.read"), asy
       companyId,
       userId: c.get("userId"),
       role: c.get("role"),
-    }).then((access) =>
-      contactRelationship(db, {
+    }).then(async (numbers) => ({
+      access: numbers,
+      relationship: await contactRelationship(db, {
         companyId,
         contactId: id,
-        hiddenNumberIds: access.hiddenNumberIds,
+        hiddenNumberIds: numbers.hiddenNumberIds,
       }),
-    ),
+    })),
   ]);
   const addresses = unwrap<Record<string, unknown>[]>(addressesRes, "contact addresses");
   const phones = unwrap<{ id: string; phone_e164: string; label: string | null; created_at: string }[]>(phonesRes, "contact phones");
@@ -2293,6 +2288,8 @@ contactsRoutes.get("/contacts/:id", requireCapability("conversations.read"), asy
     // in here: 'stop_keyword' is a carrier-level block the customer created and
     // only the customer can clear. Null when they are not opted out.
     opt_out_source: (optOuts[0]?.source as string | undefined) ?? null,
+    // Whether this caller may allow texts again, so the app shows the button only then.
+    can_opt_in: optOuts.length > 0 && (await mayAllowTexts(db, companyId, id, access)),
     // #410: the relationship, summarised. Absent history reads as a
     // first-time caller, which is what it is.
     conversation_count: relationship.conversation_count,
@@ -3378,6 +3375,35 @@ contactsRoutes.post(
  * Allowing texts again needs a line the caller may text this customer from: one they
  * already have a conversation on, or any line when there is no conversation yet.
  */
+async function mayAllowTexts(
+  db: SupabaseClient,
+  companyId: string,
+  contactId: string,
+  access: Awaited<ReturnType<typeof resolveNumberAccess>>,
+): Promise<boolean> {
+  if (!access.nonTextNumberIds?.length) return true;
+  let lines = unwrap<{ phone_number_id: string | null }[]>(
+    await db
+      .from("conversations")
+      .select("phone_number_id")
+      .eq("company_id", companyId)
+      .eq("contact_id", contactId)
+      .is("deleted_at", null),
+    "contact lines lookup",
+  );
+  if (lines.length === 0) {
+    lines = unwrap<{ id: string }[]>(
+      await db
+        .from("phone_numbers")
+        .select("id")
+        .eq("company_id", companyId)
+        .eq("status", "active"),
+      "active lines lookup",
+    ).map((line) => ({ phone_number_id: line.id }));
+  }
+  return lines.some((line) => access.levelFor(line.phone_number_id) === "text");
+}
+
 async function revokeOptOut(c: Context<AppEnv>) {
   const id = pathUuid(c, "id");
   const companyId = c.get("companyId");
@@ -3387,29 +3413,8 @@ async function revokeOptOut(c: Context<AppEnv>) {
     userId: c.get("userId"),
     role: c.get("role"),
   });
-  if (access.nonTextNumberIds?.length) {
-    let lines = unwrap<{ phone_number_id: string | null }[]>(
-      await db
-        .from("conversations")
-        .select("phone_number_id")
-        .eq("company_id", companyId)
-        .eq("contact_id", id)
-        .is("deleted_at", null),
-      "contact lines lookup",
-    );
-    if (lines.length === 0) {
-      lines = unwrap<{ id: string }[]>(
-        await db
-          .from("phone_numbers")
-          .select("id")
-          .eq("company_id", companyId)
-          .eq("status", "active"),
-        "active lines lookup",
-      ).map((line) => ({ phone_number_id: line.id }));
-    }
-    if (!lines.some((line) => access.levelFor(line.phone_number_id) === "text")) {
-      throw new ApiError("forbidden", NOTE_ONLY_MESSAGE);
-    }
+  if (!(await mayAllowTexts(db, companyId, id, access))) {
+    throw new ApiError("forbidden", NOTE_ONLY_MESSAGE);
   }
   return changeManualOptOut(c, db, { type: "contact", id }, false);
 }

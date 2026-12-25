@@ -215,7 +215,8 @@
         "We cannot text this number any more, so this was not sent.",
         "The send window passed before this could go, so it was not sent. A late message is usually worse than none.",
         "The workspace was closed before this was due to send.",
-        "That task is no longer booked, so this reminder was not sent."
+        "That task is no longer booked, so this reminder was not sent.",
+        "The person who scheduled this can no longer text from this number. Change the time to send it yourself."
       ]
     },
     "prohibited-categories.ts": {

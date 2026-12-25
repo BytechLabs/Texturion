@@ -391,8 +391,21 @@ describe("GET /v1/conversations (cursor + filter composition)", () => {
     expect(bad.status).toBe(422);
   });
 
+  it("a conversation in the Trash has no pinned messages to show", async () => {
+    const sb = memberStub();
+    sb.on("GET", "/rest/v1/conversations", () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}/pinned`, {
+      companyId: COMPANY_ID,
+    });
+    expect(res.status).toBe(404);
+    expect(sb.find("GET", "/rest/v1/conversations")[0].url.searchParams.get("deleted_at")).toBe("is.null");
+    expect(sb.find("GET", "/rest/v1/messages")).toHaveLength(0);
+  });
+
   it("#13: GET /conversations/:id/pinned returns the conversation's pinned messages", async () => {
     const sb = memberStub();
+    sb.on("GET", "/rest/v1/conversations", () => [{ id: CONV_ID, phone_number_id: null }]);
     // Attachments ride the embedded message_attachments join (same as the
     // thread list), not a separate lookup.
     sb.on("GET", "/rest/v1/messages", () => [
@@ -1658,6 +1671,25 @@ it("marks the thread opted out through the conversation-scoped write", async () 
     p_contact_id: null,
     p_enabled: true,
   });
+});
+
+it("lets a note-only member record an opt-out, and only a member who can text undo it", async () => {
+  const line = "99999999-8888-4777-8666-555555555555";
+  const path = "/rest/v1/rpc/api_change_manual_opt_out";
+  for (const [method, status] of [["POST", 201], ["DELETE", 403]] as const) {
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("POST", "/rest/v1/rpc/member_number_levels", () => [{ phone_number_id: line, level: "note" }]);
+    sb.on("GET", "/rest/v1/conversations", () => [conversationRow({ phone_number_id: line })]);
+    sb.on("POST", path, () => ({ outcome: "changed", opt_out: { source: "manual", phone_e164: "+16135551000" } }));
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}/opt-out`, {
+      method,
+      companyId: COMPANY_ID,
+    });
+    expect(res.status, method).toBe(status);
+    expect(sb.find("POST", path)).toHaveLength(status === 201 ? 1 : 0);
+  }
 });
 
 describe("GET /v1/conversations/:id/events", () => {
