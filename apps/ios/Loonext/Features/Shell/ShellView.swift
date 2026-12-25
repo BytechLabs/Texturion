@@ -1142,7 +1142,7 @@ struct PhoneLineMenu: View {
         }
         for line in lines {
             let number = formatPhone(line.number_e164)
-            let title = line.label.flatMap { $0.isBlank ? nil : "\($0) · \(number)" } ?? number
+            let title = line.label.flatMap { $0.isBlank ? nil : "\($0), \(number)" } ?? number
             choices.append(SelectOption(line.id, title: title, copyValue: allowCopy ? line.number_e164 : nil))
         }
         return choices
@@ -1152,7 +1152,7 @@ struct PhoneLineMenu: View {
         if !lines.isEmpty {
             SelectField(
                 options: options, selected: selected?.id,
-                label: AppStrings.translate(appLocale, labelKey), usesMenu: true, onSelect: onSelect
+                label: AppStrings.translate(appLocale, labelKey), onSelect: onSelect
             )
         }
     }

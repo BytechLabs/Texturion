@@ -458,7 +458,7 @@ function RecentCallRow({ call }: { call: Call }) {
         </span>
         {/* #566: the same unbounded label as the /calls row, on a card that is
             narrower still. `callOutcomeLabel` renders "Answered by
-            <display_name> · 4m 32s" and display_name is capped at 80 characters
+            <display_name>, 4m 32s" and display_name is capped at 80 characters
             (routes/me.ts), so it wrapped here too. This row has no screening chip
             to displace, so the only symptom was a card that grew — which is why
             nobody reported it, and why it would have drifted back out of step
@@ -586,7 +586,7 @@ export function ForYouView() {
     { value: ALL_PHONE_LINES, label: allLinesLabel },
     ...lines.map(({ id, name, number }) => ({
       value: id,
-      label: name === number ? number : `${name} · ${number}`,
+      label: name === number ? number : `${name}, ${number}`,
     })),
   ];
   const lineValue = selectedLineId ?? ALL_PHONE_LINES;

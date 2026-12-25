@@ -297,7 +297,7 @@ final class ContactImportConsentTests: XCTestCase {
              "consent_refused": 7, "consent_refusals": []}
             """
         )
-        XCTAssertEqual(result.volumeSummary, "400 imported · 0 updated · 1 skipped")
+        XCTAssertEqual(result.volumeSummary, "400 imported, 0 updated, 1 skipped")
         // 7 appears in none of the three volume figures, so its absence here is
         // the refused count's absence and nothing else.
         XCTAssertFalse(result.volumeSummary.contains("7"), "got \(result.volumeSummary)")

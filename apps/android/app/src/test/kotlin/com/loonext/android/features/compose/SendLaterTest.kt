@@ -157,10 +157,10 @@ class SendLaterTest {
 
         val visible = sendAtOf(row, "fr-CA")
         val spoken = sendAtSpokenOf(row, "fr-CA")
-        assertTrue(visible, visible.contains("à leur heure · ") && visible.endsWith("à la vôtre"))
+        assertTrue(visible, visible.contains("à leur heure, ") && visible.endsWith("à la vôtre"))
         assertTrue(spoken, spoken.contains("à leur heure, ce qui fait ") && spoken.endsWith("à la vôtre"))
         val english = sendAtOf(row, "en")
-        assertTrue(english, english.contains("their time · ") && english.endsWith("yours"))
+        assertTrue(english, english.contains("their time, ") && english.endsWith("yours"))
     }
 
     @Test

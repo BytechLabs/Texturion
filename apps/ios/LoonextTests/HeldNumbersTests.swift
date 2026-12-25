@@ -548,7 +548,7 @@ final class HeldNumbersTests: XCTestCase {
         XCTAssertTrue(lines.joined(separator: "\n").contains("struct HeldNumbersCard"))
         // And the walk still fires on money when money is there.
         XCTAssertTrue(typesAPrice("Text(\"An extra number is $5/mo\")"))
-        XCTAssertFalse(typesAPrice("Button(\"Bring it back · \\(price)\") { }"))
+        XCTAssertFalse(typesAPrice("Button(\"Bring it back, \\(price)\") { }"))
     }
 
     private func cardSource() throws -> [String] {

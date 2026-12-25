@@ -125,7 +125,7 @@ export function OnCallCard({ canEdit }: { canEdit: boolean }) {
         </p>
         {canEdit ? (
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             disabled={end.isPending}
             onClick={() => end.mutate(live.id)}

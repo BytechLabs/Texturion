@@ -145,7 +145,7 @@ describe(notifyVoicemail, () => {
   const intake = { problem: "No heat", address: "42 Elm St", callback: null, name: null };
 
   it.each([
-    { includeContent: true, locale: "en", title: "Voicemail from Dana Smith", body: "No heat · 42 Elm St" },
+    { includeContent: true, locale: "en", title: "Voicemail from Dana Smith", body: "No heat, 42 Elm St" },
     { includeContent: false, locale: "fr-CA", title: "Message vocal de Dana Smith", body: "Ouvrez la conversation pour l’écouter." },
   ])("uses the $locale preview for the member already on call", async ({ includeContent, locale, title, body }) => {
     const { sb, routes } = buildWorld({ members, openAlertUserId: onCall, includeContent });
@@ -204,7 +204,7 @@ describe(notifyVoicemail, () => {
   });
 
   it.each([
-    [null, "Voicemail · 35 s"],
+    [null, "Voicemail, 35 s"],
     ["🧰".repeat(141), "🧰".repeat(140)],
   ])("falls back to the transcript or duration", async (transcript, body) => {
     const { sb, routes } = buildWorld();
