@@ -11,8 +11,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
@@ -52,6 +55,8 @@ fun RejectionNotice(
     reason: String?,
     submissionCount: Int?,
     onGoToField: (String) -> Unit,
+    /** Null inside a dialog: the card behind it already offers our help. */
+    helpScope: SettingsScope? = null,
 ) {
     // #228: both the guidance and the wait are plain functions with a defaulted
     // locale — they read the English table unless somebody names a language, and
@@ -66,7 +71,17 @@ fun RejectionNotice(
     } else {
         t("settingsMore.subjectRegistration")
     }
-    val uriHandler = LocalUriHandler.current
+    var isAskingUs by remember { mutableStateOf(false) }
+    if (isAskingUs && helpScope != null) {
+        SupportMessageSheet(
+            graph = helpScope.graph,
+            companyId = helpScope.companyId,
+            title = t("settingsMore.getHelp"),
+            about = if (domain == RejectionDomain.PORT) "port_rejected" else "registration_rejected",
+            showMessage = helpScope.showMessage,
+            onDismiss = { isAskingUs = false },
+        )
+    }
 
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
@@ -101,7 +116,7 @@ fun RejectionNotice(
                 modifier = Modifier.padding(top = 6.dp),
             )
             val field = guidance?.field
-            if (field != null || stuck) {
+            if (field != null || (stuck && helpScope != null)) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.padding(top = 2.dp),
@@ -111,29 +126,13 @@ fun RejectionNotice(
                             Text(t("settingsMore.takeMeToIt"))
                         }
                     }
-                    if (stuck) {
+                    if (stuck && helpScope != null) {
                         // Offered ALONGSIDE the form, not instead of it —
                         // somebody who now knows what to change should not wait
                         // for a reply before changing it.
-                        SecondaryButton(
-                            compact = true,
-                            onClick = {
-                                // The mail SUBJECT stays English and stays out of
-                                // the catalogue: it is read by our support inbox,
-                                // not by the customer, and a translated one would
-                                // put accented characters straight into a URL.
-                                val topic =
-                                    if (domain == RejectionDomain.PORT) {
-                                        "transfer"
-                                    } else {
-                                        "registration"
-                                    }
-                                uriHandler.openUri(
-                                    "mailto:support@loonext.com?subject=" +
-                                        "My%20$topic%20keeps%20getting%20rejected",
-                                )
-                            },
-                        ) { Text(t("settingsMore.getHelp")) }
+                        SecondaryButton(onClick = { isAskingUs = true }, compact = true) {
+                            Text(t("settingsMore.getHelp"))
+                        }
                     }
                 }
             }

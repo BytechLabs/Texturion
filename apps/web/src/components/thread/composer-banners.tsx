@@ -1,25 +1,19 @@
 "use client";
 
-import {
-  supportMailto,
-  supportSituationKey,
-  supportSubjectFor,
-} from "@loonext/shared";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { CallButton } from "@/components/calls/call-button";
+import { ReportProblemButton } from "@/components/support/report-problem-button";
 import { Button } from "@/components/ui/button";
-import { sayEnglish, sayWith, useT } from '@/i18n/provider';
-import type { Translate } from '@/i18n/provider';
+import { useT } from '@/i18n/provider';
 import { ApiError } from "@/lib/api/error";
 import { apiFetch } from "@/lib/api/client";
 import { keys } from "@/lib/api/keys";
 import { useBillingPortal } from "@/lib/api/billing";
 import { useCompany, useUpdateCompany } from "@/lib/api/companies";
 import { useActiveCompany } from "@/lib/company/provider";
-import { recentClientErrors } from "@/lib/observability/recent-errors";
 import { cn } from "@/lib/utils";
 
 import type { ComposerBanner } from "./composer-banner";
@@ -47,10 +41,6 @@ export function ComposerBannerCard({
   optOutHintAt?: string | null;
 }) {
   const t = useT();
-  // #228: the shared support module takes the lookup. `say` is this reader's
-  // language; `sayEnglish` is the mail SUBJECT, which stays one heading so the
-  // support inbox stays searchable.
-  
   const { role } = useActiveCompany();
   const isOwner = role === "owner";
   const isAdminUp = role === "owner" || role === "admin";
@@ -254,7 +244,7 @@ export function ComposerBannerCard({
       <p className="text-sm">{sentence}</p>
       <div className="flex items-center gap-3">
         {action}
-        <ReportThis kind={banner.kind} company={company.data ?? null} t={t} />
+        <ReportProblemButton about={banner.kind} label={t("thread.reportThis")} />
       </div>
     </div>
   );
@@ -296,68 +286,5 @@ function OptOutHintActions({ contactId, conversationId, hintAt }: {
         {t("thread.optOutHintDismiss")}
       </Button>
     </div>
-  );
-}
-
-/**
- * #253 — one tap from the banner that just said something failed, to telling us.
- *
- * # Why every banner gets this, not only the ones we cannot fix
- *
- * The tempting rule is "no report link where the reader already has a remedy" —
- * no point mailing support about a cap an owner can raise in one click. But
- * deciding which failures deserve a voice is precisely the asymmetry #253 is
- * about. A report we did not need costs one read. A report we never got costs a
- * customer, and we record it as churn rather than as the bug it was.
- *
- * # It never competes with the remedy
- *
- * Rendered as a quiet text link after the action button, never as a second
- * button. Where "Raise cap" exists, raising the cap is the right thing to do and
- * the layout should say so — this is the door for the person that did not work
- * for.
- *
- * *Applying: Zen of Clarity — secondary actions stay visually secondary. G10 —
- * the subject line names the exact state, so the reader is never asked to
- * describe a screen they did not write.*
- */
-function ReportThis({
-  kind,
-  company,
-  t,
-}: {
-  kind: string;
-  company: { id: string; name: string; plan: string | null } | null;
-  t: Translate;
-}) {
-  // A situation we have no sentence for would send a support email that says
-  // nothing the customer did not already have to type — worse than no link.
-  const situationKey = supportSituationKey(kind);
-  // #228: `t` arrives as a prop here rather than from the hook, so the shared
-  // module's lookup is built from it rather than from a second `useT()` — one
-  // component reading two translators is how half a screen changes language.
-  const say = sayWith(t);
-  if (company === null || situationKey === null) return null;
-
-  return (
-    <a
-      className="shrink-0 text-xs underline underline-offset-2 opacity-70 transition-opacity hover:opacity-100"
-      href={supportMailto({
-        companyId: company.id,
-        companyName: company.name,
-        plan: company.plan,
-        platform: "web",
-        // The subject is ENGLISH and the situation is the reader's, on
-        // purpose: one is the inbox's index and the other is a sentence the
-        // person reads in their mail client before they send it.
-        subject: supportSubjectFor(kind, sayEnglish),
-        situation: say(situationKey),
-        // Read at click time, not at render: the useful errors are the ones
-        // that happened while the person was staring at this banner.
-        recentErrors: recentClientErrors(),
-      }, say, sayEnglish)}
-    >
-      {t("thread.reportThis")}
-    </a>
   );
 }
