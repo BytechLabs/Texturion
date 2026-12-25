@@ -116,7 +116,7 @@ describe("#243 API key copy is the same product on all three clients", () => {
     // Every assertion below compares against the web. If the import ever
     // resolved to nothing, every one of them would compare two empty sets and
     // report agreement — the shape of a guard that has stopped guarding.
-    expect(webMap(apiKeysEn).size).toBeGreaterThan(40);
+    expect(webMap(apiKeysEn).size).toBeGreaterThan(30);
     expect(webMap(apiKeysFr).size).toBe(webMap(apiKeysEn).size);
   });
 

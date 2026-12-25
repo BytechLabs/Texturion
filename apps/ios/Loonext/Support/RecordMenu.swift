@@ -135,6 +135,9 @@ func recordActionSymbol(_ id: String) -> String {
     case "cancel": return "xmark"
     case "rename": return "pencil"
     case "archive": return "archivebox"
+    case "deliveries": return "clock.arrow.circlepath"
+    case "pause": return "pause"
+    case "new-secret": return "key"
     case "delete", "delete-call", "delete-voicemail": return "trash"
     default: return "ellipsis"
     }

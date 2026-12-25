@@ -25,54 +25,51 @@ enum WebhooksStrings {
             "webhooks.navWebhooksDesc": "Send what happens here to your other apps",
             "webhooks.title": "Connections",
             "webhooks.intro":
-                "Send what happens in this workspace to your other apps — a scheduling "
-                + "tool, an accounting package, or anything that can accept a web address. We "
-                + "post the details the moment they happen.",
-            "webhooks.developerNote":
-                "Setting this up usually takes a developer a few minutes.",
+                "Send what happens here to your other apps, such as a scheduling or "
+                + "accounting tool.",
+            "webhooks.developerGuide": "Instructions for your developer",
+            "webhooks.developerGuidePage": "https://loonext.com/developers",
             "webhooks.empty": "Nothing is connected yet.",
             "webhooks.emptyBody":
-                "Add an address and we'll start sending events to it. You can test it "
-                + "before anything real goes out.",
+                "Add your app's address and we'll send it what happens here. You can test "
+                + "it before anything real goes out.",
             "webhooks.addAction": "Add a connection",
             "webhooks.capReached":
                 "You've reached the limit of {count} connections. Remove one to add "
                 + "another.",
             "webhooks.loadFailed": "Couldn't load your connections. Try again.",
-            "webhooks.eventsCount": "{count} events",
-            "webhooks.statusHealthy": "Working",
             "webhooks.statusNeverUsed": "Not used yet",
             "webhooks.statusFailing": "Failing",
-            "webhooks.statusPaused": "Paused by you",
-            "webhooks.statusStopped": "We stopped sending",
+            "webhooks.statusPaused": "Paused",
+            "webhooks.statusStopped": "Stopped",
             "webhooks.lastSuccess": "Last delivered {when}",
-            "webhooks.lastFailure": "Last failed {when}",
             "webhooks.failingBody":
-                "The last {count} attempts were refused. We're still trying, with longer "
-                + "gaps between each one.",
+                "The last attempt was refused. We'll keep trying, with longer gaps in "
+                + "between.",
             "webhooks.stoppedBody":
                 "This address refused too many deliveries in a row, so we stopped sending "
-                + "to it. Everything since then has been missed. Fix the address and turn it "
-                + "back on to start receiving again.",
+                + "to it. Everything since then has been missed. Change the address, or "
+                + "turn it back on once it works again.",
             "webhooks.resumeAction": "Turn back on",
             "webhooks.pauseAction": "Pause",
             "webhooks.addTitle": "Add a connection",
             "webhooks.editTitle": "Edit connection",
+            "webhooks.editAction": "Edit",
             "webhooks.urlLabel": "Where should we send it?",
-            "webhooks.urlHint": "Must start with https://",
-            "webhooks.nameLabel": "What is this? (optional)",
+            "webhooks.nameLabel": "Name (optional)",
             "webhooks.namePlaceholder": "Scheduling tool",
             "webhooks.eventsLabel": "What should we send?",
-            "webhooks.eventsHint": "All of them, unless you know you want fewer.",
+            "webhooks.sendEverything": "Send everything that happens",
             "webhooks.saveAction": "Save",
             "webhooks.cancelAction": "Cancel",
             "webhooks.savingAction": "Saving…",
-            "webhooks.needOneEvent": "Pick at least one thing to send.",
+            "webhooks.saved": "Saved",
+            "webhooks.savedAndOn": "Saved. We're sending again.",
             "webhooks.secretTitle": "Copy your signing key now",
             "webhooks.secretBody":
-                "This is how your app checks that a delivery really came from us. We cannot "
-                + "show it to you again — if you lose it, you can create a new one, which "
-                + "stops the old one working.",
+                "Your app uses it to check that a delivery really came from us. We can't "
+                + "show it again. If you lose it, create a new one, and this one stops "
+                + "working.",
             "webhooks.secretCopy": "Copy",
             "webhooks.secretCopied": "Copied",
             "webhooks.secretDone": "I've saved it",
@@ -98,12 +95,14 @@ enum WebhooksStrings {
             "webhooks.keepIt": "Keep it",
             "webhooks.deliveriesAction": "Recent deliveries",
             "webhooks.deliveriesTitle": "Recent deliveries",
+            "webhooks.deliveriesHide": "Hide",
+            "webhooks.deliveriesMore": "Show more",
             "webhooks.deliveriesEmpty": "Nothing has been sent to this address yet.",
             "webhooks.deliveryPending": "Waiting to retry",
             "webhooks.deliverySucceeded": "Delivered",
             "webhooks.deliveryFailed": "Gave up",
             "webhooks.deliveryDelivering": "Sending",
-            "webhooks.deliveryAttempts": "{count} attempts",
+            "webhooks.deliveryAnswered": "Your app answered {status}.",
             "webhooks.event.messageReceived": "A customer texts you",
             "webhooks.event.messageSent": "You text a customer",
             "webhooks.event.messageFailed": "A text doesn't go through",
@@ -121,8 +120,8 @@ enum WebhooksStrings {
             "webhooks.event.quoteAccepted": "A quote is accepted",
             "webhooks.urlError.notAUrl": "That doesn't look like a web address.",
             "webhooks.urlError.notHttps":
-                "The address has to start with https:// — http isn't secure enough to send "
-                + "your customers' messages over.",
+                "The address has to start with https://. With http, somebody else could "
+                + "read your customers' messages on the way.",
             "webhooks.urlError.privateHost":
                 "That address is inside a private network, so we can't reach it from the "
                 + "internet.",
@@ -131,65 +130,60 @@ enum WebhooksStrings {
                 + "would receive it.",
             "webhooks.urlError.ourOwnHost": "That address points back at us.",
             "webhooks.urlError.hasCredentials":
-                "Take the username and password out of the address — the signing key is how "
-                + "we prove it's us.",
+                "Take the username and password out of the address. The signing key is "
+                + "how we prove it's us.",
             "webhooks.urlError.tooLong": "That address is too long.",
-            "webhooks.disabled.tooManyFailures": "Too many failed deliveries in a row",
         ],
         frCA: [
             "webhooks.navWebhooks": "Connexions",
             "webhooks.navWebhooksDesc": "Envoyez ce qui se passe ici à vos autres applications",
             "webhooks.title": "Connexions",
             "webhooks.intro":
-                "Envoyez ce qui se passe dans cet espace de travail à vos autres "
-                + "applications — un outil de planification, un logiciel comptable, ou tout "
-                + "ce qui peut recevoir une adresse web. Nous transmettons les détails dès "
-                + "que ça arrive.",
-            "webhooks.developerNote":
-                "La configuration prend habituellement quelques minutes à un développeur.",
+                "Envoyez ce qui se passe ici à vos autres applications, comme un outil de "
+                + "planification ou de comptabilité.",
+            "webhooks.developerGuide": "Instructions pour votre développeur",
+            "webhooks.developerGuidePage": "https://loonext.com/fr/developpeurs",
             "webhooks.empty": "Rien n'est connecté pour l'instant.",
             "webhooks.emptyBody":
-                "Ajoutez une adresse et nous commencerons à y envoyer les événements. Vous "
-                + "pouvez faire un test avant que quoi que ce soit de réel ne parte.",
+                "Ajoutez l'adresse de votre application et nous lui enverrons ce qui se "
+                + "passe ici. Vous pouvez faire un test avant tout envoi réel.",
             "webhooks.addAction": "Ajouter une connexion",
             "webhooks.capReached":
                 "Vous avez atteint la limite de {count} connexions. Retirez-en une pour en "
                 + "ajouter une autre.",
             "webhooks.loadFailed": "Impossible de charger vos connexions. Réessayez.",
-            "webhooks.eventsCount": "{count} événements",
-            "webhooks.statusHealthy": "Fonctionne",
             "webhooks.statusNeverUsed": "Pas encore utilisée",
             "webhooks.statusFailing": "En échec",
-            "webhooks.statusPaused": "Mise en pause par vous",
-            "webhooks.statusStopped": "Nous avons arrêté d'envoyer",
+            "webhooks.statusPaused": "En pause",
+            "webhooks.statusStopped": "Arrêtée",
             "webhooks.lastSuccess": "Dernière livraison {when}",
-            "webhooks.lastFailure": "Dernier échec {when}",
             "webhooks.failingBody":
-                "Les {count} dernières tentatives ont été refusées. Nous continuons "
-                + "d'essayer, avec des intervalles plus longs entre chacune.",
+                "La dernière tentative a été refusée. Nous continuerons d'essayer, à "
+                + "intervalles plus longs.",
             "webhooks.stoppedBody":
                 "Cette adresse a refusé trop de livraisons d'affilée, alors nous avons "
-                + "arrêté d'y envoyer. Tout ce qui a suivi a été manqué. Corrigez l'adresse "
-                + "et réactivez-la pour recommencer à recevoir.",
+                + "arrêté d'y envoyer. Tout ce qui a suivi a été manqué. Changez l'adresse, "
+                + "ou réactivez la connexion quand l'adresse fonctionnera de nouveau.",
             "webhooks.resumeAction": "Réactiver",
             "webhooks.pauseAction": "Mettre en pause",
             "webhooks.addTitle": "Ajouter une connexion",
             "webhooks.editTitle": "Modifier la connexion",
+            "webhooks.editAction": "Modifier",
             "webhooks.urlLabel": "Où devons-nous l'envoyer ?",
-            "webhooks.urlHint": "Doit commencer par https://",
-            "webhooks.nameLabel": "De quoi s'agit-il ? (facultatif)",
+            "webhooks.nameLabel": "Nom (facultatif)",
             "webhooks.namePlaceholder": "Outil de planification",
             "webhooks.eventsLabel": "Qu'est-ce qu'on envoie ?",
-            "webhooks.eventsHint": "Tout, sauf si vous savez que vous en voulez moins.",
+            "webhooks.sendEverything": "Envoyer tout ce qui se passe",
             "webhooks.saveAction": "Enregistrer",
             "webhooks.cancelAction": "Annuler",
             "webhooks.savingAction": "Enregistrement…",
-            "webhooks.needOneEvent": "Choisissez au moins un élément à envoyer.",
+            "webhooks.saved": "Enregistré",
+            "webhooks.savedAndOn": "Enregistré. Les envois ont repris.",
             "webhooks.secretTitle": "Copiez votre clé de signature maintenant",
             "webhooks.secretBody":
-                "C'est ainsi que votre application vérifie qu'une livraison vient bien de "
-                + "nous. Nous ne pourrons plus vous la montrer — si vous la perdez, vous "
-                + "pouvez en créer une nouvelle, ce qui rend l'ancienne inutilisable.",
+                "Votre application s'en sert pour vérifier qu'une livraison vient bien de "
+                + "nous. Nous ne pourrons plus vous la montrer. Si vous la perdez, "
+                + "créez-en une nouvelle, et celle-ci cessera de fonctionner.",
             "webhooks.secretCopy": "Copier",
             "webhooks.secretCopied": "Copiée",
             "webhooks.secretDone": "Je l'ai enregistrée",
@@ -216,12 +210,14 @@ enum WebhooksStrings {
             "webhooks.keepIt": "La garder",
             "webhooks.deliveriesAction": "Livraisons récentes",
             "webhooks.deliveriesTitle": "Livraisons récentes",
+            "webhooks.deliveriesHide": "Masquer",
+            "webhooks.deliveriesMore": "Afficher plus",
             "webhooks.deliveriesEmpty": "Rien n'a encore été envoyé à cette adresse.",
             "webhooks.deliveryPending": "En attente de reprise",
             "webhooks.deliverySucceeded": "Livré",
             "webhooks.deliveryFailed": "Abandonné",
             "webhooks.deliveryDelivering": "Envoi en cours",
-            "webhooks.deliveryAttempts": "{count} tentatives",
+            "webhooks.deliveryAnswered": "Votre application a répondu {status}.",
             "webhooks.event.messageReceived": "Un client vous écrit",
             "webhooks.event.messageSent": "Vous écrivez à un client",
             "webhooks.event.messageFailed": "Un message ne passe pas",
@@ -239,8 +235,8 @@ enum WebhooksStrings {
             "webhooks.event.quoteAccepted": "Un devis est accepté",
             "webhooks.urlError.notAUrl": "Ça ne ressemble pas à une adresse web.",
             "webhooks.urlError.notHttps":
-                "L'adresse doit commencer par https:// — http n'est pas assez sécuritaire "
-                + "pour transmettre les messages de vos clients.",
+                "L'adresse doit commencer par https://. Avec http, quelqu'un d'autre "
+                + "pourrait lire les messages de vos clients en chemin.",
             "webhooks.urlError.privateHost":
                 "Cette adresse se trouve dans un réseau privé, alors nous ne pouvons pas la "
                 + "joindre depuis Internet.",
@@ -249,10 +245,9 @@ enum WebhooksStrings {
                 + "ne recevrait rien.",
             "webhooks.urlError.ourOwnHost": "Cette adresse pointe vers nous.",
             "webhooks.urlError.hasCredentials":
-                "Retirez le nom d'utilisateur et le mot de passe de l'adresse — la clé de "
-                + "signature est ce qui prouve que c'est bien nous.",
+                "Retirez le nom d'utilisateur et le mot de passe de l'adresse. La clé de "
+                + "signature prouve que c'est bien nous.",
             "webhooks.urlError.tooLong": "Cette adresse est trop longue.",
-            "webhooks.disabled.tooManyFailures": "Trop de livraisons échouées d'affilée",
         ]
     )
 }

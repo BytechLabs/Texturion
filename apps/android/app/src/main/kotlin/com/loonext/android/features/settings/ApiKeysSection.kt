@@ -1,13 +1,11 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -20,10 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -31,57 +26,50 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ApiKey
 import com.loonext.android.core.model.ApiKeyList
 import com.loonext.android.core.model.CreateApiKeyBody
+import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.relativeTime
 import com.loonext.android.ui.common.spokenAs
+import com.loonext.android.ui.common.spokenTimeOf
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+/** Everything a key can be allowed to do, in the server's order. */
+private val SCOPES = listOf(
+    "conversations:read",
+    "messages:read",
+    "messages:send",
+    "contacts:read",
+    "contacts:write",
+    "tasks:read",
+    "tasks:write",
+    "webhooks:manage",
+)
+
+/** Reading only: what a key can do should be chosen, and most apps only read. */
+private val DEFAULT_SCOPES = SCOPES.filter { it.endsWith(":read") }
+
+/** Mirrors `apiKeyScopeLabelKey` in packages/shared. */
+private fun scopeLabelKey(scope: String): String {
+    val camel = Regex(""":(\w)""").replace(scope) { it.groupValues[1].uppercase() }
+    return "apiKeys.scope.$camel"
+}
+
 /**
- * #243 — API keys. Parity with the web's /settings/api-keys.
- *
- * # Why the defaults here invert the ones next door
- *
- * Connections opens its form with every event ticked, because subscribing to
- * nothing is a mistake and eight empty boxes is where somebody gives up.
- *
- * This form opens with only the READ scopes ticked, and that is the same
- * principle reaching the opposite answer: a Smart Default is only smart when
- * being wrong about it is cheap. Being wrong about which events you receive
- * costs a redundant webhook. Being wrong about what a key can do costs
- * whatever the key can do.
- *
- * It is still a default rather than an empty form — reading is what a first
- * integration does, and somebody who needs writing knows they do.
- *
- * # The rest
- *
- * **"Last used" is the headline, not the creation date.** The question this
- * screen exists to answer is "can I safely switch this off", and that is the
- * only fact that answers it. It is repeated inside the confirmation when the
- * answer is "yes, recently".
- *
- * **Revoked keys stay in the list.** "What did we turn off, and when" is an
- * incident question a hiding list cannot answer.
- *
- * **The token is a card that stays on screen, not a snackbar.** It exists once
- * in the product's whole life, and on a phone a snackbar is gone in four
- * seconds — usually while the person is switching to the app they meant to
- * paste it into.
- *
- * *Applying: Smart Defaults (inverted, and said why), Loss Aversion, Ethical
- * Friction, Zen of Clarity.*
+ * #243 — API keys. Parity with the web's /settings/api-keys. "Last used" is the fact each card
+ * leads with, because the question here is whether a key can be switched off safely.
  */
 @Composable
 fun ApiKeysSection(scope: SettingsScope) {
     val locale = LocalAppLocale.current
     var refreshKey by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf<LoadState<ApiKeyList>>(LoadState.Loading) }
-    var creating by remember { mutableStateOf(false) }
-    var minted by remember { mutableStateOf<String?>(null) }
+    var isCreating by remember { mutableStateOf(false) }
+    var newToken by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(scope.companyId, refreshKey) {
         try {
@@ -103,117 +91,47 @@ fun ApiKeysSection(scope: SettingsScope) {
         )
 
         is LoadState.Ready -> {
-            val rows = current.value.keys
+            val (live, switchedOff) = current.value.keys.partition { it.revokedAt == null }
             val cap = current.value.cap
-            val atCap = cap > 0 && current.value.live >= cap
+            val limit = t("apiKeys.capReached", "count" to cap.toString()).takeIf { cap > 0 && live.size >= cap }
 
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(
-                    t("apiKeys.intro"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ReadOnlyLine(t("apiKeys.intro"), DeveloperPageMargin.padding(bottom = 4.dp))
 
-                minted?.let { token ->
-                    TokenCard(token = token, onDone = { minted = null })
+                newToken?.let { token ->
+                    ShownOnceCard(
+                        title = t("apiKeys.tokenTitle"),
+                        body = t("apiKeys.tokenBody"),
+                        secret = token,
+                        copyLabel = t("apiKeys.tokenCopy"),
+                        copiedLabel = t("apiKeys.tokenCopied"),
+                        doneLabel = t("apiKeys.tokenDone"),
+                        onDone = { newToken = null },
+                    )
                 }
 
-                if (rows.isEmpty() && !creating) {
-                    SettingsCard(title = t("apiKeys.empty")) {
-                        Text(
-                            t("apiKeys.emptyBody"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        SecondaryButton(onClick = { creating = true }, compact = true) {
-                            Text(t("apiKeys.createAction"))
-                        }
-                    }
-                } else {
-                    rows.forEach { key ->
-                        ApiKeyCard(
-                            scope = scope,
-                            apiKey = key,
-                            onChanged = { refreshKey++ },
-                        )
-                    }
+                live.forEach { key -> ApiKeyCard(scope, key, onSwitchedOff = { refreshKey++ }) }
 
-                    if (creating) {
-                        CreateApiKeyCard(
-                            scope = scope,
-                            onCancel = { creating = false },
-                            onCreated = { token ->
-                                creating = false
-                                minted = token
-                                refreshKey++
-                            },
-                        )
-                    } else {
-                        SecondaryButton(onClick = { creating = true }, enabled = !atCap) {
-                            Text(t("apiKeys.createAction"))
-                        }
-                        if (atCap) {
-                            Text(
-                                t("apiKeys.capReached").replace("{count}", cap.toString()),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                when {
+                    isCreating -> CreateApiKeyCard(
+                        scope = scope,
+                        onCancel = { isCreating = false },
+                        onCreated = { token ->
+                            isCreating = false
+                            newToken = token
+                            refreshKey++
+                        },
+                    )
+                    live.isEmpty() -> SettingsCard(title = t("apiKeys.empty")) {
+                        SecondaryButton(onClick = { isCreating = true }) { Text(t("apiKeys.createAction")) }
                     }
+                    else -> AddAnotherButton(t("apiKeys.createAction"), limit) { isCreating = true }
                 }
 
-                Text(
-                    t("apiKeys.developerNote"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (switchedOff.isNotEmpty()) SwitchedOffKeysCard(switchedOff)
+
+                DeveloperGuideButton()
             }
-        }
-    }
-}
-
-/** The seven scopes, in the order the API promises them. */
-private val SCOPES = listOf(
-    "conversations:read",
-    "messages:read",
-    "messages:send",
-    "contacts:read",
-    "contacts:write",
-    "tasks:read",
-    "tasks:write",
-)
-
-/** The safe half, and what a first integration actually needs. */
-private val DEFAULT_SCOPES = SCOPES.filter { it.endsWith(":read") }.toSet()
-
-/** The catalogue key for a scope's human sentence. Mirrors the shared rule. */
-private fun scopeLabelKey(scope: String): String {
-    val camel = Regex(""":(\w)""").replace(scope) { it.groupValues[1].uppercase() }
-    return "apiKeys.scope.$camel"
-}
-
-@Composable
-private fun TokenCard(token: String, onDone: () -> Unit) {
-    val clipboard = LocalClipboardManager.current
-    var copied by remember { mutableStateOf(false) }
-    SettingsCard(title = t("apiKeys.tokenTitle")) {
-        Text(
-            t("apiKeys.tokenBody"),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            token,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(onClick = {
-                clipboard.setText(AnnotatedString(token))
-                copied = true
-            }) {
-                Text(if (copied) t("apiKeys.tokenCopied") else t("apiKeys.tokenCopy"))
-            }
-            SecondaryButton(onClick = onDone) { Text(t("apiKeys.tokenDone")) }
         }
     }
 }
@@ -227,14 +145,8 @@ private fun CreateApiKeyCard(
     val locale = LocalAppLocale.current
     val coroutineScope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
-    // Smart Defaults, inverted. See the file header.
-    var scopes by remember { mutableStateOf(DEFAULT_SCOPES) }
-    var saving by remember { mutableStateOf(false) }
-
-    // #228: composed OUTSIDE the coroutine — `t` is @Composable and cannot run
-    // in one, so a sentence decided in a callback has to be hoisted or it
-    // renders its own key.
-    val needOneScope = t("apiKeys.needOneScope")
+    var picked by remember { mutableStateOf(DEFAULT_SCOPES) }
+    var isSaving by remember { mutableStateOf(false) }
 
     SettingsCard(title = t("apiKeys.createTitle"), anchor = "api-key-create") {
         OutlinedTextField(
@@ -246,128 +158,83 @@ private fun CreateApiKeyCard(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Text(t("apiKeys.scopesLabel"), style = MaterialTheme.typography.titleSmall)
         Text(
-            t("apiKeys.scopesHint"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            t("apiKeys.scopesLabel"),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(top = 16.dp),
         )
+        ReadOnlyLine(t("apiKeys.scopesHint"), Modifier.padding(top = 2.dp, bottom = 4.dp))
         SCOPES.forEach { scopeName ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Checkbox(
-                    checked = scopes.contains(scopeName),
-                    onCheckedChange = { on ->
-                        scopes = if (on) scopes + scopeName else scopes - scopeName
-                    },
-                )
-                Text(
-                    t(scopeLabelKey(scopeName)),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+            CheckRow(
+                label = t(scopeLabelKey(scopeName)),
+                checked = scopeName in picked,
+                onCheckedChange = { on -> picked = if (on) picked + scopeName else picked - scopeName },
+            )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(
-                enabled = !saving && name.isNotBlank(),
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = !isSaving && name.isNotBlank() && picked.isNotEmpty(),
                 onClick = {
-                    if (scopes.isEmpty()) {
-                        scope.showMessage(needOneScope)
-                        return@SecondaryButton
-                    }
-                    saving = true
+                    isSaving = true
                     coroutineScope.launch {
                         try {
-                            val result = scope.repo.createApiKey(
-                                scope.companyId,
-                                CreateApiKeyBody(
-                                    name = name.trim(),
-                                    // Ordered by the promise, not by tap order,
-                                    // so two workspaces that picked the same
-                                    // scopes store the same list.
-                                    scopes = SCOPES.filter { scopes.contains(it) },
-                                ),
-                            )
-                            onCreated(result.tokenOnce)
+                            val body = CreateApiKeyBody(name = name.trim(), scopes = SCOPES.filter { it in picked })
+                            onCreated(scope.repo.createApiKey(scope.companyId, body).tokenOnce)
                         } catch (cause: CancellationException) {
                             throw cause
                         } catch (cause: Exception) {
                             scope.showMessage(cause.userMessage(locale))
                         } finally {
-                            saving = false
+                            isSaving = false
                         }
                     }
                 },
-            ) {
-                Text(if (saving) t("apiKeys.savingAction") else t("apiKeys.saveAction"))
-            }
+            ) { Text(t(if (isSaving) "apiKeys.savingAction" else "apiKeys.saveAction")) }
             SecondaryButton(onClick = onCancel) { Text(t("apiKeys.cancelAction")) }
         }
     }
 }
 
 @Composable
-private fun ApiKeyCard(
-    scope: SettingsScope,
-    apiKey: ApiKey,
-    onChanged: () -> Unit,
-) {
+private fun TokenPrefix(prefix: String) {
+    Text(
+        "$prefix…",
+        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun ApiKeyCard(scope: SettingsScope, apiKey: ApiKey, onSwitchedOff: () -> Unit) {
     val locale = LocalAppLocale.current
     val coroutineScope = rememberCoroutineScope()
-    var confirming by remember { mutableStateOf(false) }
-
-    val revoked = apiKey.revokedAt != null
+    var isConfirming by remember { mutableStateOf(false) }
 
     SettingsCard(title = apiKey.name) {
-        Text(
-            "${apiKey.tokenPrefix}…",
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
+        TokenPrefix(apiKey.tokenPrefix)
         val usage = timedText { time ->
-            when {
-                revoked -> t("apiKeys.revokedOn").replace("{when}", time(apiKey.revokedAt))
-                apiKey.lastUsedAt != null -> t("apiKeys.lastUsed").replace("{when}", time(apiKey.lastUsedAt))
-                else -> t("apiKeys.neverUsed")
-            }
+            apiKey.lastUsedAt?.let { t("apiKeys.lastUsed", "when" to time(it)) } ?: t("apiKeys.neverUsed")
         }
-        Text(
-            usage.visible,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.spokenAs(usage),
-        )
+        ReadOnlyLine(usage.visible, Modifier.padding(top = 4.dp).spokenAs(usage))
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        apiKey.scopes.forEach { scopeName ->
-            Text(
-                t(scopeLabelKey(scopeName)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            apiKey.scopes.forEach { Text(t(scopeLabelKey(it)), style = MaterialTheme.typography.bodyMedium) }
         }
 
-        if (!revoked) {
-            SecondaryButton(onClick = { confirming = true }, compact = true, color = MaterialTheme.colorScheme.error) {
-                Text(t("apiKeys.revokeAction"))
-            }
-        }
+        SecondaryButton(
+            onClick = { isConfirming = true },
+            compact = true,
+            color = MaterialTheme.colorScheme.error,
+        ) { Text(t("apiKeys.revokeAction")) }
     }
 
-    // Ethical Friction: this breaks a live integration and cannot be undone.
-    if (confirming) {
+    if (isConfirming) {
         val body = timedText { time ->
-            buildString {
-                append(t("apiKeys.revokeBody"))
-                apiKey.lastUsedAt?.let { at ->
-                    append(" ")
-                    append(t("apiKeys.revokeUsedWarning").replace("{when}", time(at)))
-                }
-            }
+            listOfNotNull(
+                t("apiKeys.revokeBody"),
+                apiKey.lastUsedAt?.let { t("apiKeys.revokeUsedWarning", "when" to time(it)) },
+            ).joinToString(" ")
         }
         ConfirmDialog(
             title = t("apiKeys.revokeTitle"),
@@ -375,11 +242,11 @@ private fun ApiKeyCard(
             bodySpoken = body.spoken,
             confirmLabel = t("apiKeys.revokeConfirm"),
             onConfirm = {
-                confirming = false
+                isConfirming = false
                 coroutineScope.launch {
                     try {
                         scope.repo.revokeApiKey(scope.companyId, apiKey.id)
-                        onChanged()
+                        onSwitchedOff()
                     } catch (cause: CancellationException) {
                         throw cause
                     } catch (cause: Exception) {
@@ -387,10 +254,28 @@ private fun ApiKeyCard(
                     }
                 }
             },
-            onDismiss = {
-                confirming = false
-            },
+            onDismiss = { isConfirming = false },
             dismissLabel = t("apiKeys.keepIt"),
         )
+    }
+}
+
+/** Kept, because "what did we switch off, and when" gets asked after a leak. */
+@Composable
+private fun SwitchedOffKeysCard(keys: List<ApiKey>) {
+    SettingsCard(title = t("apiKeys.revoked")) {
+        keys.forEachIndexed { index, key ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(key.name, style = MaterialTheme.typography.bodyMedium)
+                    TokenPrefix(key.tokenPrefix)
+                }
+                key.revokedAt?.let { at -> ReadOnlyLine(relativeTime(at), Modifier.spokenTimeOf(at)) }
+            }
+        }
     }
 }

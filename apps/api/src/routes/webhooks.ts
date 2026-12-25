@@ -85,19 +85,32 @@ const eventsSchema = z
   // much, and storing it would make the endpoint fire twice per event.
   .transform((events) => [...new Set(events)]);
 
-const urlSchema = z.string().trim().min(1).max(2000);
+/** An address typed without its scheme is meant to be https. */
+const urlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .transform((url) => (url.includes("://") ? url : `https://${url}`))
+  .pipe(z.string().max(2000));
+
+/** An emptied name is no name, so the clients fall back to the address. */
+const descriptionSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .transform((name) => name || null);
 
 const createSchema = z.object({
   url: urlSchema,
   events: eventsSchema,
-  description: z.string().trim().max(200).optional(),
+  description: descriptionSchema.optional(),
 });
 
 const patchSchema = z
   .object({
     url: urlSchema.optional(),
     events: eventsSchema.optional(),
-    description: z.string().trim().max(200).nullable().optional(),
+    description: descriptionSchema.nullable().optional(),
     active: z.boolean().optional(),
   })
   .refine(
@@ -235,9 +248,13 @@ webhooksRoutes.patch("/webhooks/:id", requireCapability("settings.manage"), asyn
   if (body.url !== undefined) patch.url = body.url;
   if (body.events !== undefined) patch.events = body.events;
   if (body.description !== undefined) patch.description = body.description;
-  if (body.active !== undefined) {
-    patch.active = body.active;
-    if (body.active) {
+  // A new address is the fix for a connection we gave up on, so it starts again.
+  const isRepaired =
+    body.url !== undefined && body.url !== before.url && before.disabled_reason !== null;
+  const active = body.active ?? (isRepaired ? true : undefined);
+  if (active !== undefined) {
+    patch.active = active;
+    if (active) {
       // Re-enabling clears BOTH the streak and the reason. Leaving the counter
       // where it was would let one more failure re-disable an endpoint the
       // customer just fixed, which reads as the toggle not working.

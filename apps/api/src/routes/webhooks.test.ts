@@ -165,6 +165,22 @@ describe("POST /v1/webhooks", () => {
     );
   });
 
+  it("takes an address typed without https://", async () => {
+    const sb = stubWithRole("owner");
+    sb.on("POST", "/rest/v1/webhook_endpoints", () => [endpointRow()]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await token(), "/v1/webhooks", {
+      companyId: COMPANY_ID,
+      method: "POST",
+      body: { url: "hooks.example.com/loonext", events: ["message.received"] },
+    });
+    expect(res.status).toBe(201);
+
+    const row = sb.find("POST", "/rest/v1/webhook_endpoints")[0].body as { url: string };
+    expect(row.url).toBe("https://hooks.example.com/loonext");
+  });
+
   it("refuses an event name it does not promise", async () => {
     const sb = stubWithRole("owner");
     stubFetch(jwksRoute(auth), sb.route);
@@ -227,6 +243,46 @@ describe("PATCH /v1/webhooks/:id", () => {
     // working.
     expect(patch.consecutive_failures).toBe(0);
     expect(patch.disabled_reason).toBeNull();
+  });
+
+  it.each([
+    { edit: { url: "https://new.example.com/in" }, stopped: "x", turnsOn: true },
+    { edit: { url: "https://hooks.example.com/loonext" }, stopped: "x", turnsOn: false },
+    { edit: { url: "https://new.example.com/in" }, stopped: null, turnsOn: false },
+    { edit: { url: "https://new.example.com/in", active: false }, stopped: "x", turnsOn: false },
+  ])("turns sending back on for a new address only when we stopped it: %o", async ({ edit, stopped, turnsOn }) => {
+    const sb = stubWithRole("owner");
+    sb.on("GET", "/rest/v1/webhook_endpoints", () => [
+      endpointRow({ active: false, consecutive_failures: 20, disabled_reason: stopped }),
+    ]);
+    sb.on("PATCH", "/rest/v1/webhook_endpoints", () => [endpointRow()]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await token(), `/v1/webhooks/${ENDPOINT_ID}`, {
+      companyId: COMPANY_ID,
+      method: "PATCH",
+      body: edit,
+    });
+    expect(res.status).toBe(200);
+
+    const patch = sb.find("PATCH", "/rest/v1/webhook_endpoints")[0].body as Record<string, unknown>;
+    expect(patch.url).toBe(edit.url);
+    expect(patch.active === true && patch.consecutive_failures === 0).toBe(turnsOn);
+  });
+
+  it("stores an emptied name as no name", async () => {
+    const sb = stubWithRole("owner");
+    sb.on("GET", "/rest/v1/webhook_endpoints", () => [endpointRow()]);
+    sb.on("PATCH", "/rest/v1/webhook_endpoints", () => [endpointRow()]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    await apiRequest(app, env, await token(), `/v1/webhooks/${ENDPOINT_ID}`, {
+      companyId: COMPANY_ID,
+      method: "PATCH",
+      body: { description: " " },
+    });
+
+    expect(sb.find("PATCH", "/rest/v1/webhook_endpoints")[0].body).toEqual({ description: null });
   });
 
   it("re-runs the address gate on an edit, not only at creation", async () => {

@@ -11,12 +11,12 @@ type PendingDisableNotice = { audit_id: string; company_id: string };
 
 const DISABLE_EMAIL_COPY = {
   en: {
-    subject: "Loonext paused one of your webhooks",
-    body: "One of your webhooks repeatedly failed and had no successful deliveries for six hours. Check your receiver and turn the webhook back on in Settings when it is ready.",
+    subject: "Loonext stopped sending to one of your apps",
+    body: "One of your connections kept refusing what we sent, and nothing got through for six hours, so we stopped. Everything since then has been missed. Change its address, or turn it back on once the other app works again.",
   },
   "fr-CA": {
-    subject: "Loonext a mis en pause l’un de vos webhooks",
-    body: "L’un de vos webhooks a échoué à plusieurs reprises. Aucune livraison n’a réussi depuis six heures. Vérifiez votre système de réception, puis réactivez le webhook dans les paramètres lorsqu’il est prêt.",
+    subject: "Loonext a arrêté d’envoyer à l’une de vos applications",
+    body: "L’une de vos connexions refusait nos envois et rien n’est passé pendant six heures, alors nous avons arrêté. Tout ce qui a suivi a été manqué. Changez son adresse, ou réactivez-la quand l’autre application fonctionnera de nouveau.",
   },
 } as const;
 

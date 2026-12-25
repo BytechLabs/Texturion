@@ -1,17 +1,22 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import com.loonext.android.ui.common.ConfirmDialog
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.background
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -25,10 +30,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -38,183 +41,25 @@ import com.loonext.android.core.model.UpdateWebhookEndpointBody
 import com.loonext.android.core.model.WebhookDelivery
 import com.loonext.android.core.model.WebhookEndpoint
 import com.loonext.android.core.model.WebhookEndpointList
+import com.loonext.android.ui.common.ActionGroup
+import com.loonext.android.ui.common.ConfirmDialog
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.RecordAction
+import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.SkeletonList
+import com.loonext.android.ui.common.relativeTime
 import com.loonext.android.ui.common.spokenAs
+import com.loonext.android.ui.common.spokenTimeOf
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/**
- * #243 — Connections. Parity with the web's /settings/webhooks.
- *
- * # Who this is written for
- *
- * Two people open this screen: the owner who was told "connect it to the
- * scheduling app", and the developer they hired. Everything here is written for
- * the first, because the second can read anything and the first is the one who
- * gives up.
- *
- * # The decisions, and what they cost if reversed
- *
- * **The add form opens with every event already ticked.** An empty form is a
- * decision the person is not equipped to make yet — they do not know which of
- * eight events their tool needs, and eight empty boxes at the exact moment
- * somebody is trying to get started is where they stop. Subscribing to nothing
- * is a mistake rather than a preference, and the API refuses it.
- *
- * **The signing key is a card that stays on screen, not a snackbar.** It is
- * shown once in the product's whole life, and on a phone a snackbar is gone in
- * four seconds — often while the person is still switching to the app they
- * meant to paste it into. It says we cannot show it again in the same breath as
- * showing it, because learning that afterwards is learning it too late.
- *
- * **A stopped endpoint says what was LOST.** "Everything since then has been
- * missed" is the consequence; "disabled" is a state. And "paused by you" is
- * never confused with "we stopped sending" — one is their decision and the
- * other is ours, and a screen that blames somebody for our decision is worse
- * than one that says nothing.
- *
- * **Remove and rotate both confirm.** Both break something that is currently
- * working, and on a phone both sit under a thumb.
- *
- * *Applying: Smart Defaults, Zen of Clarity, Ethical Friction, Loss Aversion.*
- */
-@Composable
-fun WebhooksSection(scope: SettingsScope) {
-    val locale = LocalAppLocale.current
-    var refreshKey by remember { mutableIntStateOf(0) }
-    var state by remember { mutableStateOf<LoadState<WebhookEndpointList>>(LoadState.Loading) }
-    var adding by remember { mutableStateOf(false) }
-    // The one-time key, whether it came from a create or a rotation.
-    var minted by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(scope.companyId, refreshKey) {
-        try {
-            state = LoadState.Ready(scope.repo.webhookEndpoints(scope.companyId))
-        } catch (cause: CancellationException) {
-            throw cause
-        } catch (cause: Exception) {
-            if (state is LoadState.Ready) scope.showMessage(cause.userMessage(locale))
-            else state = LoadState.Failed(cause.userMessage(locale))
-        }
-    }
-
-    when (val current = state) {
-        is LoadState.Loading -> SettingsSectionSkeleton(cards = 1)
-        is LoadState.Failed -> LoadError(
-            current.message,
-            onRetry = { refreshKey++ },
-            modifier = Modifier.padding(vertical = 48.dp),
-        )
-
-        is LoadState.Ready -> {
-            val endpoints = current.value.endpoints
-            val cap = current.value.cap
-            val atCap = cap > 0 && endpoints.size >= cap
-
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(
-                    t("webhooks.intro"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                minted?.let { secret ->
-                    SigningKeyCard(secret = secret, onDone = { minted = null })
-                }
-
-                if (endpoints.isEmpty() && !adding) {
-                    SettingsCard(title = t("webhooks.empty")) {
-                        Text(
-                            t("webhooks.emptyBody"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        SecondaryButton(onClick = { adding = true }, compact = true) {
-                            Text(t("webhooks.addAction"))
-                        }
-                    }
-                } else {
-                    endpoints.forEach { endpoint ->
-                        EndpointCard(
-                            scope = scope,
-                            endpoint = endpoint,
-                            onChanged = { refreshKey++ },
-                            onRotated = { minted = it },
-                        )
-                    }
-
-                    if (adding) {
-                        AddEndpointCard(
-                            scope = scope,
-                            onCancel = { adding = false },
-                            onCreated = { secret ->
-                                adding = false
-                                minted = secret
-                                refreshKey++
-                            },
-                        )
-                    } else {
-                        SecondaryButton(
-                            onClick = { adding = true },
-                            enabled = !atCap,
-                        ) {
-                            Text(t("webhooks.addAction"))
-                        }
-                        if (atCap) {
-                            Text(
-                                t("webhooks.capReached").replace("{count}", cap.toString()),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-
-                Text(
-                    t("webhooks.developerNote"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-/** Which of the five things is true about an endpoint right now. */
-private enum class Health { HEALTHY, NEVER, FAILING, PAUSED, STOPPED }
-
-/**
- * Derived in ONE place rather than at each render site, because "paused by
- * you" and "we stopped sending" are the two a customer must never see
- * confused.
- */
-private fun healthOf(endpoint: WebhookEndpoint): Health = when {
-    !endpoint.active && endpoint.disabledReason != null -> Health.STOPPED
-    !endpoint.active -> Health.PAUSED
-    endpoint.consecutiveFailures > 0 -> Health.FAILING
-    endpoint.lastSuccessAt != null -> Health.HEALTHY
-    else -> Health.NEVER
-}
-
-private fun healthKey(health: Health): String = when (health) {
-    Health.HEALTHY -> "webhooks.statusHealthy"
-    Health.NEVER -> "webhooks.statusNeverUsed"
-    Health.FAILING -> "webhooks.statusFailing"
-    Health.PAUSED -> "webhooks.statusPaused"
-    Health.STOPPED -> "webhooks.statusStopped"
-}
-
-/** The catalogue key for an event's human sentence. Mirrors the shared rule. */
-private fun eventLabelKey(type: String): String {
-    val camel = Regex("""\.(\w)""").replace(type) { it.groupValues[1].uppercase() }
-    return "webhooks.event.$camel"
-}
-
-/** The eleven subscribable events, in the order the API promises them. */
+/** Every event the server sends, in its own order. */
 private val EVENT_TYPES = listOf(
     "message.received",
     "message.sent",
@@ -233,399 +78,29 @@ private val EVENT_TYPES = listOf(
     "quote.accepted",
 )
 
-@Composable
-private fun SigningKeyCard(secret: String, onDone: () -> Unit) {
-    val clipboard = LocalClipboardManager.current
-    var copied by remember { mutableStateOf(false) }
-    SettingsCard(title = t("webhooks.secretTitle")) {
-        Text(
-            t("webhooks.secretBody"),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            secret,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(onClick = {
-                clipboard.setText(AnnotatedString(secret))
-                copied = true
-            }) {
-                Text(if (copied) t("webhooks.secretCopied") else t("webhooks.secretCopy"))
-            }
-            SecondaryButton(onClick = onDone) { Text(t("webhooks.secretDone")) }
-        }
-    }
+private const val NEW_CONNECTION = "new"
+private const val DELIVERIES_AT_FIRST = 10
+
+private const val DELIVERIES = "deliveries"
+private const val PAUSE = "pause"
+private const val NEW_SECRET = "new-secret"
+private const val REMOVE = "delete"
+
+/** "Paused" is the customer's decision and "stopped" is ours. */
+private enum class Health { HEALTHY, NEVER, FAILING, PAUSED, STOPPED }
+
+private fun healthOf(endpoint: WebhookEndpoint): Health = when {
+    !endpoint.active && endpoint.disabledReason != null -> Health.STOPPED
+    !endpoint.active -> Health.PAUSED
+    endpoint.consecutiveFailures > 0 -> Health.FAILING
+    endpoint.lastSuccessAt != null -> Health.HEALTHY
+    else -> Health.NEVER
 }
 
-@Composable
-private fun AddEndpointCard(
-    scope: SettingsScope,
-    onCancel: () -> Unit,
-    onCreated: (String) -> Unit,
-) {
-    val locale = LocalAppLocale.current
-    val coroutineScope = rememberCoroutineScope()
-    var url by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    // Smart Defaults: everything ticked. See the file header.
-    var events by remember { mutableStateOf(EVENT_TYPES.toSet()) }
-    var saving by remember { mutableStateOf(false) }
-
-    // #228: composed OUTSIDE the coroutine, because `t` cannot be called from
-    // one — a sentence decided in a callback has to be hoisted or it renders
-    // its own key.
-    val needOneEvent = t("webhooks.needOneEvent")
-
-    SettingsCard(title = t("webhooks.addTitle"), anchor = "webhook-add") {
-        OutlinedTextField(
-            value = url,
-            onValueChange = { url = it },
-            label = { Text(t("webhooks.urlLabel")) },
-            supportingText = { Text(t("webhooks.urlHint")) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = description,
-            onValueChange = { description = it },
-            label = { Text(t("webhooks.nameLabel")) },
-            placeholder = { Text(t("webhooks.namePlaceholder")) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Text(t("webhooks.eventsLabel"), style = MaterialTheme.typography.titleSmall)
-        Text(
-            t("webhooks.eventsHint"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        EVENT_TYPES.forEach { type ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Checkbox(
-                    checked = events.contains(type),
-                    onCheckedChange = { on ->
-                        events = if (on) events + type else events - type
-                    },
-                )
-                Text(t(eventLabelKey(type)), style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(
-                enabled = !saving && url.isNotBlank(),
-                onClick = {
-                    if (events.isEmpty()) {
-                        scope.showMessage(needOneEvent)
-                        return@SecondaryButton
-                    }
-                    saving = true
-                    coroutineScope.launch {
-                        try {
-                            val minted = scope.repo.createWebhookEndpoint(
-                                scope.companyId,
-                                CreateWebhookEndpointBody(
-                                    url = url.trim(),
-                                    // Ordered by the promise, not by tap order,
-                                    // so two workspaces that picked the same
-                                    // events store the same list.
-                                    events = EVENT_TYPES.filter { events.contains(it) },
-                                    description = description.trim().ifBlank { null },
-                                ),
-                            )
-                            onCreated(minted.secretOnce)
-                        } catch (cause: CancellationException) {
-                            throw cause
-                        } catch (cause: Exception) {
-                            // The API answers with a catalogue KEY for every
-                            // address rule, so the reason is said in the
-                            // reader's own language rather than as "invalid
-                            // URL", which tells them nothing they can act on.
-                            scope.showMessage(webhookErrorText(cause, locale))
-                        } finally {
-                            saving = false
-                        }
-                    }
-                },
-            ) {
-                Text(if (saving) t("webhooks.savingAction") else t("webhooks.saveAction"))
-            }
-            SecondaryButton(onClick = onCancel) { Text(t("webhooks.cancelAction")) }
-        }
-    }
-}
-
-/**
- * An API refusal, said in the reader's language when we recognise it.
- *
- * The route puts a catalogue key in the message for every address rule. A key
- * we do not have falls through to the ordinary error text rather than being
- * rendered raw — a screen showing `webhooks.urlError.notHttps` to a customer is
- * worse than one showing a generic failure.
- */
-private fun webhookErrorText(cause: Exception, locale: String): String {
-    val message = cause.userMessage(locale)
-    if (!message.startsWith("webhooks.")) return message
-    val translated = AppStrings.table(locale)[message]
-    return translated ?: cause.userMessage(locale)
-}
-
-@Composable
-private fun EndpointCard(
-    scope: SettingsScope,
-    endpoint: WebhookEndpoint,
-    onChanged: () -> Unit,
-    onRotated: (String) -> Unit,
-) {
-    val locale = LocalAppLocale.current
-    val coroutineScope = rememberCoroutineScope()
-    var confirmDelete by remember { mutableStateOf(false) }
-    var confirmRotate by remember { mutableStateOf(false) }
-    var showDeliveries by remember { mutableStateOf(false) }
-    var deliveries by remember { mutableStateOf<List<WebhookDelivery>>(emptyList()) }
-    var testing by remember { mutableStateOf(false) }
-
-    val health = healthOf(endpoint)
-
-    // Hoisted for the same reason as above: every one of these is decided
-    // inside a coroutine or a callback, where `t` cannot run.
-    val testOk = t("webhooks.testOk")
-    val testUnreachable = t("webhooks.testUnreachable")
-    val testTimeout = t("webhooks.testTimeout")
-    val testRefused = t("webhooks.testRefused")
-
-    SettingsCard(title = endpoint.description ?: endpoint.url) {
-        if (endpoint.description != null) {
-            Text(
-                endpoint.url,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            androidx.compose.foundation.layout.Box(
-                Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when (health) {
-                            Health.HEALTHY -> MaterialTheme.colorScheme.primary
-                            Health.FAILING -> MaterialTheme.colorScheme.tertiary
-                            Health.STOPPED -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.outlineVariant
-                        },
-                    ),
-            )
-            Text(t(healthKey(health)), style = MaterialTheme.typography.bodySmall)
-            Text(
-                t("webhooks.eventsCount").replace("{count}", endpoint.events.size.toString()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        // What it COST, not what state it is in.
-        when (health) {
-            Health.STOPPED -> Text(
-                t("webhooks.stoppedBody"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-            Health.FAILING -> Text(
-                t("webhooks.failingBody")
-                    .replace("{count}", endpoint.consecutiveFailures.toString()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Health.HEALTHY -> endpoint.lastSuccessAt?.let { at ->
-                val success = timedText { time -> t("webhooks.lastSuccess").replace("{when}", time(at)) }
-                Text(
-                    success.visible,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.spokenAs(success),
-                )
-            }
-            else -> Unit
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(
-                enabled = !testing,
-                onClick = {
-                    testing = true
-                    coroutineScope.launch {
-                        try {
-                            val result =
-                                scope.repo.testWebhookEndpoint(scope.companyId, endpoint.id)
-                            scope.showMessage(
-                                when {
-                                    result.ok -> testOk
-                                    result.reason == "timeout" -> testTimeout
-                                    result.reason == "unreachable" || result.status == null ->
-                                        testUnreachable
-                                    else -> testRefused.replace(
-                                        "{status}",
-                                        result.status.toString(),
-                                    )
-                                },
-                            )
-                        } catch (cause: CancellationException) {
-                            throw cause
-                        } catch (cause: Exception) {
-                            scope.showMessage(webhookErrorText(cause, locale))
-                        } finally {
-                            testing = false
-                        }
-                    }
-                },
-            ) {
-                Text(if (testing) t("webhooks.testSending") else t("webhooks.testAction"))
-            }
-
-            SecondaryButton(onClick = {
-                coroutineScope.launch {
-                    try {
-                        scope.repo.updateWebhookEndpoint(
-                            scope.companyId,
-                            endpoint.id,
-                            UpdateWebhookEndpointBody(active = !endpoint.active),
-                        )
-                        onChanged()
-                    } catch (cause: CancellationException) {
-                        throw cause
-                    } catch (cause: Exception) {
-                        scope.showMessage(webhookErrorText(cause, locale))
-                    }
-                }
-            }) {
-                Text(
-                    if (endpoint.active) t("webhooks.pauseAction")
-                    else t("webhooks.resumeAction"),
-                )
-            }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(compact = true, onClick = {
-                showDeliveries = !showDeliveries
-                if (showDeliveries) {
-                    coroutineScope.launch {
-                        try {
-                            deliveries = scope.repo
-                                .webhookDeliveries(scope.companyId, endpoint.id)
-                                .deliveries
-                        } catch (cause: CancellationException) {
-                            throw cause
-                        } catch (cause: Exception) {
-                            scope.showMessage(webhookErrorText(cause, locale))
-                        }
-                    }
-                }
-            }) {
-                Text(t("webhooks.deliveriesAction"))
-            }
-            SecondaryButton(compact = true, onClick = { confirmRotate = true }) {
-                Text(t("webhooks.rotateAction"))
-            }
-            SecondaryButton(compact = true, onClick = { confirmDelete = true }, color = MaterialTheme.colorScheme.error) {
-                Text(t("webhooks.deleteAction"))
-            }
-        }
-
-        if (showDeliveries) {
-            if (deliveries.isEmpty()) {
-                Text(
-                    t("webhooks.deliveriesEmpty"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                deliveries.forEachIndexed { index, delivery ->
-                    if (index > 0) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-                    Column {
-                        Text(
-                            delivery.eventType,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                            ),
-                        )
-                        Text(
-                            t(deliveryStatusKey(delivery.status)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    // Ethical Friction: both of these break something that is working.
-    if (confirmDelete) {
-        ConfirmDialog(
-            title = t("webhooks.deleteTitle"),
-            body = t("webhooks.deleteBody").replace("{url}", endpoint.url),
-            confirmLabel = t("webhooks.deleteConfirm"),
-            onConfirm = {
-                confirmDelete = false
-                coroutineScope.launch {
-                    try {
-                        scope.repo.deleteWebhookEndpoint(scope.companyId, endpoint.id)
-                        onChanged()
-                    } catch (cause: CancellationException) {
-                        throw cause
-                    } catch (cause: Exception) {
-                        scope.showMessage(webhookErrorText(cause, locale))
-                    }
-                }
-            },
-            onDismiss = {
-                confirmDelete = false
-            },
-            dismissLabel = t("webhooks.keepIt"),
-        )
-    }
-
-    if (confirmRotate) {
-        ConfirmDialog(
-            title = t("webhooks.rotateTitle"),
-            body = t("webhooks.rotateBody"),
-            confirmLabel = t("webhooks.rotateConfirm"),
-            onConfirm = {
-                confirmRotate = false
-                coroutineScope.launch {
-                    try {
-                        val minted = scope.repo
-                            .rotateWebhookSecret(scope.companyId, endpoint.id)
-                        onRotated(minted.secretOnce)
-                    } catch (cause: CancellationException) {
-                        throw cause
-                    } catch (cause: Exception) {
-                        scope.showMessage(webhookErrorText(cause, locale))
-                    }
-                }
-            },
-            onDismiss = {
-                confirmRotate = false
-            },
-            dismissLabel = t("webhooks.cancelAction"),
-        )
-    }
+/** Mirrors `webhookEventLabelKey` in packages/shared. */
+private fun eventLabelKey(type: String): String {
+    val camel = Regex("""\.(\w)""").replace(type) { it.groupValues[1].uppercase() }
+    return "webhooks.event.$camel"
 }
 
 private fun deliveryStatusKey(status: String): String = when (status) {
@@ -633,4 +108,449 @@ private fun deliveryStatusKey(status: String): String = when (status) {
     "failed" -> "webhooks.deliveryFailed"
     "delivering" -> "webhooks.deliveryDelivering"
     else -> "webhooks.deliveryPending"
+}
+
+/** The server answers a refused address with the catalogue key of the reason. */
+private fun webhookErrorText(cause: Exception, locale: String): String {
+    val message = cause.userMessage(locale)
+    return AppStrings.table(locale)[message] ?: message
+}
+
+/**
+ * #243 — Connections, written for the owner who was told "connect it to the scheduling app"
+ * rather than for the developer they hired. Parity with the web's /settings/webhooks.
+ */
+@Composable
+fun WebhooksSection(scope: SettingsScope) {
+    val locale = LocalAppLocale.current
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var state by remember { mutableStateOf<LoadState<WebhookEndpointList>>(LoadState.Loading) }
+    // One form at a time: the id of the connection being edited, or NEW_CONNECTION.
+    var openForm by remember { mutableStateOf<String?>(null) }
+    var newSecret by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(scope.companyId, refreshKey) {
+        try {
+            state = LoadState.Ready(scope.repo.webhookEndpoints(scope.companyId))
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (cause: Exception) {
+            if (state is LoadState.Ready) scope.showMessage(cause.userMessage(locale))
+            else state = LoadState.Failed(cause.userMessage(locale))
+        }
+    }
+
+    val form = @Composable { endpoint: WebhookEndpoint? ->
+        ConnectionForm(
+            scope = scope,
+            endpoint = endpoint,
+            onClose = { openForm = null },
+            onSaved = { secret ->
+                openForm = null
+                secret?.let { newSecret = it }
+                refreshKey++
+            },
+        )
+    }
+
+    when (val current = state) {
+        is LoadState.Loading -> SettingsSectionSkeleton(cards = 1)
+        is LoadState.Failed -> LoadError(
+            current.message,
+            onRetry = { refreshKey++ },
+            modifier = Modifier.padding(vertical = 48.dp),
+        )
+
+        is LoadState.Ready -> {
+            val (endpoints, cap) = current.value
+            val limit = t("webhooks.capReached", "count" to cap.toString()).takeIf { cap > 0 && endpoints.size >= cap }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ReadOnlyLine(t("webhooks.intro"), DeveloperPageMargin.padding(bottom = 4.dp))
+
+                newSecret?.let { secret ->
+                    ShownOnceCard(
+                        title = t("webhooks.secretTitle"),
+                        body = t("webhooks.secretBody"),
+                        secret = secret,
+                        copyLabel = t("webhooks.secretCopy"),
+                        copiedLabel = t("webhooks.secretCopied"),
+                        doneLabel = t("webhooks.secretDone"),
+                        onDone = { newSecret = null },
+                    )
+                }
+
+                endpoints.forEach { endpoint ->
+                    if (openForm == endpoint.id) {
+                        form(endpoint)
+                    } else {
+                        ConnectionCard(
+                            scope = scope,
+                            endpoint = endpoint,
+                            onEdit = { openForm = endpoint.id },
+                            onChanged = { refreshKey++ },
+                            onNewSecret = { newSecret = it },
+                        )
+                    }
+                }
+
+                when {
+                    openForm == NEW_CONNECTION -> form(null)
+                    endpoints.isEmpty() -> SettingsCard(title = t("webhooks.empty")) {
+                        ReadOnlyLine(t("webhooks.emptyBody"))
+                        SecondaryButton(
+                            onClick = { openForm = NEW_CONNECTION },
+                            modifier = Modifier.padding(top = 12.dp),
+                        ) { Text(t("webhooks.addAction")) }
+                    }
+                    openForm == null -> AddAnotherButton(t("webhooks.addAction"), limit) { openForm = NEW_CONNECTION }
+                }
+
+                DeveloperGuideButton()
+            }
+        }
+    }
+}
+
+/** Adds a connection, or edits [endpoint] when there is one. [onSaved] gets a new connection's key. */
+@Composable
+private fun ConnectionForm(
+    scope: SettingsScope,
+    endpoint: WebhookEndpoint?,
+    onClose: () -> Unit,
+    onSaved: (secret: String?) -> Unit,
+) {
+    val locale = LocalAppLocale.current
+    val coroutineScope = rememberCoroutineScope()
+    val sentEverything = endpoint == null || endpoint.events.containsAll(EVENT_TYPES)
+    var url by remember { mutableStateOf(endpoint?.url.orEmpty()) }
+    var name by remember { mutableStateOf(endpoint?.description.orEmpty()) }
+    var sendsEverything by remember { mutableStateOf(sentEverything) }
+    var picked by remember { mutableStateOf(endpoint?.events.orEmpty().takeUnless { sentEverything }.orEmpty()) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    val saved = t("webhooks.saved")
+    val savedAndOn = t("webhooks.savedAndOn")
+
+    suspend fun save(): String? {
+        val events = if (sendsEverything) EVENT_TYPES else picked
+        if (endpoint == null) {
+            return scope.repo.createWebhookEndpoint(
+                scope.companyId,
+                CreateWebhookEndpointBody(url = url.trim(), events = events, description = name.trim()),
+            ).secretOnce
+        }
+        val (after) = scope.repo.updateWebhookEndpoint(
+            scope.companyId,
+            endpoint.id,
+            UpdateWebhookEndpointBody(
+                url = url.trim(),
+                // This list can be older than the server's, so sending it back unchanged could drop events.
+                events = events.takeUnless { sentEverything && sendsEverything },
+                description = name.trim(),
+            ),
+        )
+        scope.showMessage(if (after.active && !endpoint.active) savedAndOn else saved)
+        return null
+    }
+
+    SettingsCard(
+        title = t(if (endpoint == null) "webhooks.addTitle" else "webhooks.editTitle"),
+        anchor = "webhook-add",
+    ) {
+        OutlinedTextField(
+            value = url,
+            onValueChange = { url = it },
+            label = { Text(t("webhooks.urlLabel")) },
+            placeholder = { Text("https://") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text(t("webhooks.nameLabel")) },
+            placeholder = { Text(t("webhooks.namePlaceholder")) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        )
+        LabeledSwitchRow(
+            label = t("webhooks.sendEverything"),
+            checked = sendsEverything,
+            onCheckedChange = { sendsEverything = it },
+        )
+        if (!sendsEverything) {
+            Text(
+                t("webhooks.eventsLabel"),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            EVENT_TYPES.forEach { type ->
+                CheckRow(
+                    label = t(eventLabelKey(type)),
+                    checked = type in picked,
+                    onCheckedChange = { on -> picked = if (on) picked + type else picked - type },
+                )
+            }
+        }
+
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = !isSaving && url.isNotBlank() && (sendsEverything || picked.isNotEmpty()),
+                onClick = {
+                    isSaving = true
+                    coroutineScope.launch {
+                        try {
+                            onSaved(save())
+                        } catch (cause: CancellationException) {
+                            throw cause
+                        } catch (cause: Exception) {
+                            scope.showMessage(webhookErrorText(cause, locale))
+                        } finally {
+                            isSaving = false
+                        }
+                    }
+                },
+            ) { Text(t(if (isSaving) "webhooks.savingAction" else "webhooks.saveAction")) }
+            SecondaryButton(onClick = onClose) { Text(t("webhooks.cancelAction")) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ConnectionCard(
+    scope: SettingsScope,
+    endpoint: WebhookEndpoint,
+    onEdit: () -> Unit,
+    onChanged: () -> Unit,
+    onNewSecret: (String) -> Unit,
+) {
+    val locale = LocalAppLocale.current
+    val coroutineScope = rememberCoroutineScope()
+    var isRemoving by remember { mutableStateOf(false) }
+    var isReplacingSecret by remember { mutableStateOf(false) }
+    var showsDeliveries by remember { mutableStateOf(false) }
+    var isTesting by remember { mutableStateOf(false) }
+
+    val name = endpoint.description ?: endpoint.url
+    val health = healthOf(endpoint)
+
+    fun run(work: suspend () -> Unit) {
+        coroutineScope.launch {
+            try {
+                work()
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                scope.showMessage(webhookErrorText(cause, locale))
+            }
+        }
+    }
+
+    fun setActive(active: Boolean) = run {
+        scope.repo.updateWebhookEndpoint(scope.companyId, endpoint.id, UpdateWebhookEndpointBody(active = active))
+        onChanged()
+    }
+
+    fun sendTest() {
+        isTesting = true
+        run {
+            try {
+                val answer = scope.repo.testWebhookEndpoint(scope.companyId, endpoint.id)
+                val key = when {
+                    answer.ok -> "webhooks.testOk"
+                    answer.reason == "timeout" -> "webhooks.testTimeout"
+                    answer.status == null -> "webhooks.testUnreachable"
+                    else -> "webhooks.testRefused"
+                }
+                scope.showMessage(AppStrings.translate(locale, key, mapOf("status" to answer.status.toString())))
+            } finally {
+                isTesting = false
+            }
+        }
+    }
+
+    SettingsCard(title = name) {
+        if (endpoint.description != null) {
+            Text(
+                endpoint.url,
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        HealthNote(health, endpoint.lastSuccessAt)
+
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Top) {
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton(onClick = onEdit, compact = true) { Text(t("webhooks.editAction")) }
+                if (!endpoint.active) {
+                    SecondaryButton(onClick = { setActive(true) }, compact = true) {
+                        Text(t("webhooks.resumeAction"))
+                    }
+                }
+                SecondaryButton(onClick = ::sendTest, enabled = !isTesting, compact = true) {
+                    Text(t(if (isTesting) "webhooks.testSending" else "webhooks.testAction"))
+                }
+            }
+            ConnectionMenu(name = name, isActive = endpoint.active) { action ->
+                when (action) {
+                    DELIVERIES -> showsDeliveries = true
+                    PAUSE -> setActive(false)
+                    NEW_SECRET -> isReplacingSecret = true
+                    REMOVE -> isRemoving = true
+                }
+            }
+        }
+
+        if (showsDeliveries) Deliveries(scope, endpoint.id, onHide = { showsDeliveries = false })
+    }
+
+    if (isRemoving) {
+        ConfirmDialog(
+            title = t("webhooks.deleteTitle"),
+            body = t("webhooks.deleteBody", "url" to endpoint.url),
+            confirmLabel = t("webhooks.deleteConfirm"),
+            onConfirm = {
+                isRemoving = false
+                run {
+                    scope.repo.deleteWebhookEndpoint(scope.companyId, endpoint.id)
+                    onChanged()
+                }
+            },
+            onDismiss = { isRemoving = false },
+            dismissLabel = t("webhooks.keepIt"),
+        )
+    }
+
+    if (isReplacingSecret) {
+        ConfirmDialog(
+            title = t("webhooks.rotateTitle"),
+            body = t("webhooks.rotateBody"),
+            confirmLabel = t("webhooks.rotateConfirm"),
+            onConfirm = {
+                isReplacingSecret = false
+                run { onNewSecret(scope.repo.rotateWebhookSecret(scope.companyId, endpoint.id).secretOnce) }
+            },
+            onDismiss = { isReplacingSecret = false },
+            dismissLabel = t("webhooks.cancelAction"),
+        )
+    }
+}
+
+/** A label only when something is wrong; a working connection says when it last delivered. */
+@Composable
+private fun HealthNote(health: Health, lastSuccessAt: String?) {
+    val below = Modifier.padding(top = 8.dp)
+    when (health) {
+        Health.HEALTHY -> {
+            val line = timedText { time -> t("webhooks.lastSuccess", "when" to time(lastSuccessAt)) }
+            ReadOnlyLine(line.visible, Modifier.padding(top = 4.dp).spokenAs(line))
+        }
+        Health.NEVER -> ReadOnlyLine(t("webhooks.statusNeverUsed"), Modifier.padding(top = 4.dp))
+        Health.PAUSED -> StatusPill(t("webhooks.statusPaused"), PillTone.Neutral, below)
+        Health.FAILING -> {
+            StatusPill(t("webhooks.statusFailing"), PillTone.Warn, below)
+            ReadOnlyLine(t("webhooks.failingBody"), below)
+        }
+        Health.STOPPED -> {
+            StatusPill(t("webhooks.statusStopped"), PillTone.Bad, below)
+            ReadOnlyLine(t("webhooks.stoppedBody"), below)
+        }
+    }
+}
+
+@Composable
+private fun ConnectionMenu(name: String, isActive: Boolean, onSelect: (String) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { isOpen = true }) {
+            Icon(
+                Icons.Outlined.MoreHoriz,
+                contentDescription = t("recordMenu.moreActionsFor", "name" to name),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(IconSize.Default),
+            )
+        }
+        RecordMenu(
+            expanded = isOpen,
+            onDismiss = { isOpen = false },
+            actions = listOf(
+                RecordAction(DELIVERIES, "webhooks.deliveriesAction", ActionGroup.PRIMARY),
+                RecordAction(PAUSE, "webhooks.pauseAction", ActionGroup.PRIMARY, allowed = isActive),
+                RecordAction(NEW_SECRET, "webhooks.rotateAction", ActionGroup.PRIMARY),
+                RecordAction(REMOVE, "webhooks.deleteAction", ActionGroup.DANGER, destructive = true),
+            ),
+            onSelect = { action, _ -> onSelect(action) },
+        )
+    }
+}
+
+@Composable
+private fun Deliveries(scope: SettingsScope, endpointId: String, onHide: () -> Unit) {
+    val locale = LocalAppLocale.current
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var state by remember { mutableStateOf<LoadState<List<WebhookDelivery>>>(LoadState.Loading) }
+    var showsAll by remember { mutableStateOf(false) }
+
+    LaunchedEffect(endpointId, refreshKey) {
+        state = try {
+            LoadState.Ready(scope.repo.webhookDeliveries(scope.companyId, endpointId).deliveries)
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (cause: Exception) {
+            LoadState.Failed(cause.userMessage(locale))
+        }
+    }
+
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(t("webhooks.deliveriesTitle"), style = MaterialTheme.typography.titleSmall)
+        SecondaryButton(onClick = onHide, compact = true) { Text(t("webhooks.deliveriesHide")) }
+    }
+    when (val current = state) {
+        is LoadState.Loading -> SkeletonList(rows = 3, avatar = false, rowPadding = PaddingValues(vertical = 10.dp))
+        is LoadState.Failed -> LoadError(
+            current.message,
+            onRetry = {
+                state = LoadState.Loading
+                refreshKey++
+            },
+            variant = LoadErrorVariant.Inline,
+        )
+        is LoadState.Ready -> {
+            val shown = if (showsAll) current.value else current.value.take(DELIVERIES_AT_FIRST)
+            if (shown.isEmpty()) ReadOnlyLine(t("webhooks.deliveriesEmpty"))
+            shown.forEachIndexed { index, delivery ->
+                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                DeliveryRow(delivery)
+            }
+            if (shown.size < current.value.size) {
+                SecondaryButton(onClick = { showsAll = true }, compact = true) {
+                    Text(t("webhooks.deliveriesMore"))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeliveryRow(delivery: WebhookDelivery) {
+    val status = t(deliveryStatusKey(delivery.status))
+    val answer = delivery.responseStatus?.takeUnless { delivery.status == "succeeded" }
+        ?.let { t("webhooks.deliveryAnswered", "status" to it.toString()) }
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (delivery.eventType in EVENT_TYPES) t(eventLabelKey(delivery.eventType)) else delivery.eventType,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            ReadOnlyLine(if (answer == null) status else "$status. $answer")
+        }
+        delivery.createdAt?.let { at -> ReadOnlyLine(relativeTime(at), Modifier.spokenTimeOf(at)) }
+    }
 }

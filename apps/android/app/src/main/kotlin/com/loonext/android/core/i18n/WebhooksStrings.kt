@@ -30,57 +30,54 @@ object WebhooksStrings : AppStrings.Section {
 
         "webhooks.title" to "Connections",
         "webhooks.intro" to
-            "Send what happens in this workspace to your other apps — a scheduling " +
-            "tool, an accounting package, or anything that can accept a web address. " +
-            "We post the details the moment they happen.",
-        "webhooks.developerNote" to
-            "Setting this up usually takes a developer a few minutes.",
+            "Send what happens here to your other apps, such as a scheduling or " +
+            "accounting tool.",
+        "webhooks.developerGuide" to "Instructions for your developer",
+        "webhooks.developerGuidePage" to "https://loonext.com/developers",
 
         "webhooks.empty" to "Nothing is connected yet.",
         "webhooks.emptyBody" to
-            "Add an address and we'll start sending events to it. You can test it " +
-            "before anything real goes out.",
+            "Add your app's address and we'll send it what happens here. You can test " +
+            "it before anything real goes out.",
         "webhooks.addAction" to "Add a connection",
         "webhooks.capReached" to
             "You've reached the limit of {count} connections. Remove one to add another.",
         "webhooks.loadFailed" to "Couldn't load your connections. Try again.",
 
-        "webhooks.eventsCount" to "{count} events",
-        "webhooks.statusHealthy" to "Working",
         "webhooks.statusNeverUsed" to "Not used yet",
         "webhooks.statusFailing" to "Failing",
-        "webhooks.statusPaused" to "Paused by you",
-        "webhooks.statusStopped" to "We stopped sending",
+        "webhooks.statusPaused" to "Paused",
+        "webhooks.statusStopped" to "Stopped",
         "webhooks.lastSuccess" to "Last delivered {when}",
-        "webhooks.lastFailure" to "Last failed {when}",
         "webhooks.failingBody" to
-            "The last {count} attempts were refused. We're still trying, with " +
-            "longer gaps between each one.",
+            "The last attempt was refused. We'll keep trying, with longer gaps in " +
+            "between.",
         "webhooks.stoppedBody" to
-            "This address refused too many deliveries in a row, so we stopped " +
-            "sending to it. Everything since then has been missed. Fix the address " +
-            "and turn it back on to start receiving again.",
+            "This address refused too many deliveries in a row, so we stopped sending " +
+            "to it. Everything since then has been missed. Change the address, or " +
+            "turn it back on once it works again.",
         "webhooks.resumeAction" to "Turn back on",
         "webhooks.pauseAction" to "Pause",
 
         "webhooks.addTitle" to "Add a connection",
         "webhooks.editTitle" to "Edit connection",
+        "webhooks.editAction" to "Edit",
         "webhooks.urlLabel" to "Where should we send it?",
-        "webhooks.urlHint" to "Must start with https://",
-        "webhooks.nameLabel" to "What is this? (optional)",
+        "webhooks.nameLabel" to "Name (optional)",
         "webhooks.namePlaceholder" to "Scheduling tool",
         "webhooks.eventsLabel" to "What should we send?",
-        "webhooks.eventsHint" to "All of them, unless you know you want fewer.",
+        "webhooks.sendEverything" to "Send everything that happens",
         "webhooks.saveAction" to "Save",
         "webhooks.cancelAction" to "Cancel",
         "webhooks.savingAction" to "Saving…",
-        "webhooks.needOneEvent" to "Pick at least one thing to send.",
+        "webhooks.saved" to "Saved",
+        "webhooks.savedAndOn" to "Saved. We're sending again.",
 
         "webhooks.secretTitle" to "Copy your signing key now",
         "webhooks.secretBody" to
-            "This is how your app checks that a delivery really came from us. We " +
-            "cannot show it to you again — if you lose it, you can create a new one, " +
-            "which stops the old one working.",
+            "Your app uses it to check that a delivery really came from us. We can't " +
+            "show it again. If you lose it, create a new one, and this one stops " +
+            "working.",
         "webhooks.secretCopy" to "Copy",
         "webhooks.secretCopied" to "Copied",
         "webhooks.secretDone" to "I've saved it",
@@ -110,12 +107,14 @@ object WebhooksStrings : AppStrings.Section {
 
         "webhooks.deliveriesAction" to "Recent deliveries",
         "webhooks.deliveriesTitle" to "Recent deliveries",
+        "webhooks.deliveriesHide" to "Hide",
+        "webhooks.deliveriesMore" to "Show more",
         "webhooks.deliveriesEmpty" to "Nothing has been sent to this address yet.",
         "webhooks.deliveryPending" to "Waiting to retry",
         "webhooks.deliverySucceeded" to "Delivered",
         "webhooks.deliveryFailed" to "Gave up",
         "webhooks.deliveryDelivering" to "Sending",
-        "webhooks.deliveryAttempts" to "{count} attempts",
+        "webhooks.deliveryAnswered" to "Your app answered {status}.",
 
         "webhooks.event.messageReceived" to "A customer texts you",
         "webhooks.event.messageSent" to "You text a customer",
@@ -135,8 +134,8 @@ object WebhooksStrings : AppStrings.Section {
 
         "webhooks.urlError.notAUrl" to "That doesn't look like a web address.",
         "webhooks.urlError.notHttps" to
-            "The address has to start with https:// — http isn't secure enough to " +
-            "send your customers' messages over.",
+            "The address has to start with https://. With http, somebody else could " +
+            "read your customers' messages on the way.",
         "webhooks.urlError.privateHost" to
             "That address is inside a private network, so we can't reach it from " +
             "the internet.",
@@ -145,12 +144,9 @@ object WebhooksStrings : AppStrings.Section {
             "would receive it.",
         "webhooks.urlError.ourOwnHost" to "That address points back at us.",
         "webhooks.urlError.hasCredentials" to
-            "Take the username and password out of the address — the signing key is " +
+            "Take the username and password out of the address. The signing key is " +
             "how we prove it's us.",
         "webhooks.urlError.tooLong" to "That address is too long.",
-
-        "webhooks.disabled.tooManyFailures" to
-            "Too many failed deliveries in a row",
     )
 
     override val frCA = mapOf(
@@ -160,59 +156,55 @@ object WebhooksStrings : AppStrings.Section {
 
         "webhooks.title" to "Connexions",
         "webhooks.intro" to
-            "Envoyez ce qui se passe dans cet espace de travail à vos autres " +
-            "applications — un outil de planification, un logiciel comptable, ou " +
-            "tout ce qui peut recevoir une adresse web. Nous transmettons les " +
-            "détails dès que ça arrive.",
-        "webhooks.developerNote" to
-            "La configuration prend habituellement quelques minutes à un développeur.",
+            "Envoyez ce qui se passe ici à vos autres applications, comme un outil de " +
+            "planification ou de comptabilité.",
+        "webhooks.developerGuide" to "Instructions pour votre développeur",
+        "webhooks.developerGuidePage" to "https://loonext.com/fr/developpeurs",
 
         "webhooks.empty" to "Rien n'est connecté pour l'instant.",
         "webhooks.emptyBody" to
-            "Ajoutez une adresse et nous commencerons à y envoyer les événements. " +
-            "Vous pouvez faire un test avant que quoi que ce soit de réel ne parte.",
+            "Ajoutez l'adresse de votre application et nous lui enverrons ce qui se " +
+            "passe ici. Vous pouvez faire un test avant tout envoi réel.",
         "webhooks.addAction" to "Ajouter une connexion",
         "webhooks.capReached" to
             "Vous avez atteint la limite de {count} connexions. Retirez-en une pour " +
             "en ajouter une autre.",
         "webhooks.loadFailed" to "Impossible de charger vos connexions. Réessayez.",
 
-        "webhooks.eventsCount" to "{count} événements",
-        "webhooks.statusHealthy" to "Fonctionne",
         "webhooks.statusNeverUsed" to "Pas encore utilisée",
         "webhooks.statusFailing" to "En échec",
-        "webhooks.statusPaused" to "Mise en pause par vous",
-        "webhooks.statusStopped" to "Nous avons arrêté d'envoyer",
+        "webhooks.statusPaused" to "En pause",
+        "webhooks.statusStopped" to "Arrêtée",
         "webhooks.lastSuccess" to "Dernière livraison {when}",
-        "webhooks.lastFailure" to "Dernier échec {when}",
         "webhooks.failingBody" to
-            "Les {count} dernières tentatives ont été refusées. Nous continuons " +
-            "d'essayer, avec des intervalles plus longs entre chacune.",
+            "La dernière tentative a été refusée. Nous continuerons d'essayer, à " +
+            "intervalles plus longs.",
         "webhooks.stoppedBody" to
             "Cette adresse a refusé trop de livraisons d'affilée, alors nous avons " +
-            "arrêté d'y envoyer. Tout ce qui a suivi a été manqué. Corrigez " +
-            "l'adresse et réactivez-la pour recommencer à recevoir.",
+            "arrêté d'y envoyer. Tout ce qui a suivi a été manqué. Changez l'adresse, " +
+            "ou réactivez la connexion quand l'adresse fonctionnera de nouveau.",
         "webhooks.resumeAction" to "Réactiver",
         "webhooks.pauseAction" to "Mettre en pause",
 
         "webhooks.addTitle" to "Ajouter une connexion",
         "webhooks.editTitle" to "Modifier la connexion",
+        "webhooks.editAction" to "Modifier",
         "webhooks.urlLabel" to "Où devons-nous l'envoyer ?",
-        "webhooks.urlHint" to "Doit commencer par https://",
-        "webhooks.nameLabel" to "De quoi s'agit-il ? (facultatif)",
+        "webhooks.nameLabel" to "Nom (facultatif)",
         "webhooks.namePlaceholder" to "Outil de planification",
         "webhooks.eventsLabel" to "Qu'est-ce qu'on envoie ?",
-        "webhooks.eventsHint" to "Tout, sauf si vous savez que vous en voulez moins.",
+        "webhooks.sendEverything" to "Envoyer tout ce qui se passe",
         "webhooks.saveAction" to "Enregistrer",
         "webhooks.cancelAction" to "Annuler",
         "webhooks.savingAction" to "Enregistrement…",
-        "webhooks.needOneEvent" to "Choisissez au moins un élément à envoyer.",
+        "webhooks.saved" to "Enregistré",
+        "webhooks.savedAndOn" to "Enregistré. Les envois ont repris.",
 
         "webhooks.secretTitle" to "Copiez votre clé de signature maintenant",
         "webhooks.secretBody" to
-            "C'est ainsi que votre application vérifie qu'une livraison vient bien " +
-            "de nous. Nous ne pourrons plus vous la montrer — si vous la perdez, " +
-            "vous pouvez en créer une nouvelle, ce qui rend l'ancienne inutilisable.",
+            "Votre application s'en sert pour vérifier qu'une livraison vient bien de " +
+            "nous. Nous ne pourrons plus vous la montrer. Si vous la perdez, " +
+            "créez-en une nouvelle, et celle-ci cessera de fonctionner.",
         "webhooks.secretCopy" to "Copier",
         "webhooks.secretCopied" to "Copiée",
         "webhooks.secretDone" to "Je l'ai enregistrée",
@@ -244,12 +236,14 @@ object WebhooksStrings : AppStrings.Section {
 
         "webhooks.deliveriesAction" to "Livraisons récentes",
         "webhooks.deliveriesTitle" to "Livraisons récentes",
+        "webhooks.deliveriesHide" to "Masquer",
+        "webhooks.deliveriesMore" to "Afficher plus",
         "webhooks.deliveriesEmpty" to "Rien n'a encore été envoyé à cette adresse.",
         "webhooks.deliveryPending" to "En attente de reprise",
         "webhooks.deliverySucceeded" to "Livré",
         "webhooks.deliveryFailed" to "Abandonné",
         "webhooks.deliveryDelivering" to "Envoi en cours",
-        "webhooks.deliveryAttempts" to "{count} tentatives",
+        "webhooks.deliveryAnswered" to "Votre application a répondu {status}.",
 
         "webhooks.event.messageReceived" to "Un client vous écrit",
         "webhooks.event.messageSent" to "Vous écrivez à un client",
@@ -269,8 +263,8 @@ object WebhooksStrings : AppStrings.Section {
 
         "webhooks.urlError.notAUrl" to "Ça ne ressemble pas à une adresse web.",
         "webhooks.urlError.notHttps" to
-            "L'adresse doit commencer par https:// — http n'est pas assez " +
-            "sécuritaire pour transmettre les messages de vos clients.",
+            "L'adresse doit commencer par https://. Avec http, quelqu'un d'autre " +
+            "pourrait lire les messages de vos clients en chemin.",
         "webhooks.urlError.privateHost" to
             "Cette adresse se trouve dans un réseau privé, alors nous ne pouvons " +
             "pas la joindre depuis Internet.",
@@ -279,11 +273,8 @@ object WebhooksStrings : AppStrings.Section {
             "personne ne recevrait rien.",
         "webhooks.urlError.ourOwnHost" to "Cette adresse pointe vers nous.",
         "webhooks.urlError.hasCredentials" to
-            "Retirez le nom d'utilisateur et le mot de passe de l'adresse — la clé " +
-            "de signature est ce qui prouve que c'est bien nous.",
+            "Retirez le nom d'utilisateur et le mot de passe de l'adresse. La clé de " +
+            "signature prouve que c'est bien nous.",
         "webhooks.urlError.tooLong" to "Cette adresse est trop longue.",
-
-        "webhooks.disabled.tooManyFailures" to
-            "Trop de livraisons échouées d'affilée",
     )
 }
