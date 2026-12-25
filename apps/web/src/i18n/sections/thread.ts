@@ -311,6 +311,7 @@ export const threadEn = {
   noteFilesSomeFailed:
     "Your note was saved, but {failed} of {total} files didn't upload. Add " +
     "them again from the note's menu.",
+  editNote: "Edit note",
   changeNoteFiles: "Add or remove files",
   noteFilesTitle: "Files on this note",
   fileReadFailed: "Couldn't read that file. Try attaching it again.",
@@ -1130,6 +1131,7 @@ export const threadFr: Translated<typeof threadEn> = {
   noteFilesSomeFailed:
     "Votre note est enregistrée, mais {failed} fichiers sur {total} n'ont " +
     "pas été téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
+  editNote: "Modifier la note",
   changeNoteFiles: "Ajouter ou retirer des fichiers",
   noteFilesTitle: "Fichiers de cette note",
   fileReadFailed: "Impossible de lire ce fichier. Joignez-le de nouveau.",

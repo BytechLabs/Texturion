@@ -15,6 +15,7 @@ import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.model.TaskLabel
 import com.loonext.android.core.model.TaskRepeat
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import com.loonext.android.core.net.ApiClient
 import kotlinx.serialization.json.JsonNull
@@ -371,6 +372,17 @@ class TaskMutations(private val api: ApiClient) {
         buildJsonObject { put("body", body) },
         companyId = companyId,
     )
+
+    /** The words of a comment, or of a note from the task's conversation. */
+    suspend fun changeWords(companyId: String, taskId: String, item: TaskFeedItem, words: String) {
+        if (item.kind == "note") {
+            api.patch<JsonElement, JsonObject>(
+                "/v1/messages/${item.id}", buildJsonObject { put("body", words) }, companyId = companyId,
+            )
+        } else {
+            editComment(companyId, taskId, item.id, words)
+        }
+    }
 
     suspend fun deleteComment(companyId: String, taskId: String, commentId: String) {
         api.delete("/v1/tasks/$taskId/comments/$commentId", companyId = companyId)

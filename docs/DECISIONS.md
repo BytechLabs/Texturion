@@ -11399,3 +11399,15 @@ A person had weekly hours and nothing else. Being away next Thursday meant chang
 - **Visits already booked stay where they are.** The app says how many there are and goes to the first of them. "Move day" starts with the person who is off, so giving their day to somebody else is two presses. Moving visits by ourselves would text customers about a change nobody has looked at.
 - Weekly hours are still there, one press further in, for the owner and admins.
 - Undo takes it back before anybody is told.
+
+## D226 - whoever wrote a note can fix it or delete it (amends D150)
+
+A note could never be changed, and only the owner or an admin could delete one. A crew member who typed the wrong gate code had to write a second note and hope everybody read both.
+
+- **Whoever wrote a note can change its words and delete it, at any time.** Nobody else can change it. The owner and admins can still delete any note.
+- A changed note says "edited" beside the name. The earlier words are not kept: this is for the crew, and the point is one right note.
+- Your own note goes at once with Undo. Nobody is asked to confirm. The owner or an admin deleting somebody else's from a conversation still gets the question, because it isn't theirs.
+- It goes to the Trash like everything else. "View Trash" is only offered to those who have a Trash.
+- **It works the same from the task the note belongs to**, and a deleted note now leaves that task too. It used to stay there.
+- A change or a deletion shows on everybody else's open screen at once.
+- What was sent to a customer, or came from one, can't be changed.

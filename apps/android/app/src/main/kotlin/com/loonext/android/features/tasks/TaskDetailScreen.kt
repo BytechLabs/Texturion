@@ -58,6 +58,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.loonext.android.AppGraph
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.data.CacheKeys
+import com.loonext.android.core.data.RecordDeletionRepository
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
@@ -67,6 +68,7 @@ import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.model.addressProvenanceLabel
+import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.core.net.ApiErrorCode
@@ -302,6 +304,27 @@ private fun TaskDetailContent(
             }
         }
     }
+    val canWrite = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
+    suspend fun deleteWords(item: TaskFeedItem) {
+        if (item.kind != "note") {
+            mutations.deleteComment(companyId, task.id, item.id)
+            return
+        }
+        val deletion = RecordDeletionRepository(graph.api)
+        deletion.deleteMessage(companyId, item.id)
+        graph.taskNotices.tryEmit(
+            TaskNotice(AppStrings.translate(locale, "thread.noteDeleted")) {
+                try {
+                    deletion.restoreMessage(companyId, item.id)
+                    onChanged()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    editor.report(AppStrings.translate(locale, "thread.restoreFailed"))
+                }
+            },
+        )
+    }
     linking?.let { relation ->
         TaskPickerSheet(
             repo = references.repo,
@@ -466,7 +489,7 @@ private fun TaskDetailContent(
                         mutations = mutations,
                         companyId = companyId,
                         nameOf = nameOf,
-                        canWrite = MemberRole.has(role, Capability.CONVERSATIONS_NOTE),
+                        canWrite = canWrite,
                         onDeleted = {
                             onChanged()
                             editor.refresh()
@@ -490,18 +513,18 @@ private fun TaskDetailContent(
                         onOpenContact = onOpenContact,
                     ) { note ->
                         val mine = note.author?.user_id == me.user_id
-                        val comment = note.kind == "comment"
                         TaskNote(
                             item = note,
                             author = note.author?.display_name?.ifBlank { null }
                                 ?: nameOf(note.author?.user_id)
                                 ?: t("contactsTasks.teammate"),
-                            canEdit = comment && mine,
-                            canDelete = comment && (mine || MemberRole.atLeast(role, MemberRole.ADMIN)),
+                            canEdit = canWrite && mine,
+                            canDelete = canWrite && (mine || MemberRole.atLeast(role, MemberRole.ADMIN)),
                             mutations = mutations,
                             saves = graph.appScope,
                             companyId = companyId,
                             taskId = task.id,
+                            onDelete = { deleteWords(note) },
                             onChanged = onChanged,
                             onError = editor::report,
                             references = references,

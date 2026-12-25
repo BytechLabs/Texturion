@@ -25,6 +25,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.loonext.android.features.thread.EditNoteSheet
+import com.loonext.android.features.thread.MessageActionsSheet
 import com.loonext.android.features.thread.PendingBubble
 import com.loonext.android.features.thread.PendingSend
 import com.loonext.android.features.thread.ThreadQuotes
@@ -135,6 +137,8 @@ import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.model.Message
+import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.model.MessageLocale
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
@@ -351,6 +355,35 @@ class IssueEvidenceScreenshotTest {
         quotes("thread-quotes-small-phone", dark = false, widthDp = 320, fontScale = 1.5f, locale = MessageLocale.FR_CA)
 
     @Test fun `quote-form light`() = quotes("quote-form", dark = false, writing = true)
+
+    @Test @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun ownNoteLight() = shoot("own-note", dark = false, settle = true) { OwnNote() }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun ownNoteDark() = shoot("own-note", dark = true, settle = true) { OwnNote() }
+
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun ownNoteLargeFrench() = shoot("own-note-fr", dark = false, widthDp = 320, settle = true) {
+        CompositionLocalProvider(
+            LocalAppLocale provides MessageLocale.FR_CA,
+            LocalDensity provides Density(LocalDensity.current.density, 1.6f),
+        ) { OwnNote() }
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun editNoteLight() = shoot("edit-note", dark = false, settle = true) { EditNoteSheet(OWN_NOTE, save = {}, onDismiss = {}) }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun editNoteDark() = shoot("edit-note", dark = true, settle = true) { EditNoteSheet(OWN_NOTE, save = {}, onDismiss = {}) }
+
+    @Composable
+    private fun OwnNote() = MessageActionsSheet(
+        message = OWN_NOTE,
+        viewer = RecordViewer(canWrite = true, canDelete = false),
+        meUserId = "usr_1",
+        onToggleDone = {}, onTogglePin = {}, onRetry = {}, onMakeTask = {}, onEdit = {}, onAddFiles = {},
+        onCopied = {}, onDelete = {}, onDismiss = {},
+    )
 
     @Test
     fun waitingNotesLight() = shoot("waiting-notes", dark = false, settle = true) { WaitingNotes() }
@@ -1427,8 +1460,11 @@ class IssueEvidenceScreenshotTest {
         val image = compose.onAllNodes(isRoot())[index].captureToImage().asAndroidBitmap()
         val over = windows.filter { it != screen }
         if (over.isEmpty()) return image
-        val base = image.copy(Bitmap.Config.ARGB_8888, true)
+        // A sheet's window also covers the system bars, which the activity's picture leaves out.
+        val height = maxOf(image.height, over.maxOf { it.height })
+        val base = Bitmap.createBitmap(image.width, height, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(base)
+        canvas.drawBitmap(image.copy(Bitmap.Config.ARGB_8888, false), 0f, 0f, null)
         compose.runOnUiThread {
             over.forEach { window ->
                 val at = IntArray(2).also(window::getLocationOnScreen)
@@ -1582,3 +1618,12 @@ class IssueEvidenceScreenshotTest {
         ],"next_cursor":null}"""
     }
 }
+
+private val OWN_NOTE = Message(
+    id = "n1",
+    conversation_id = "c1",
+    direction = MessageDirection.NOTE,
+    body = "Shut-off is behind the panel in the laundry room",
+    sent_by_user_id = "usr_1",
+    created_at = "2026-12-25T10:00:00Z",
+)

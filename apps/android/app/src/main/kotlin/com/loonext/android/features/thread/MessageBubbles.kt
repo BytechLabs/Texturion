@@ -229,7 +229,10 @@ fun MessageBubble(
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            authorName ?: t("thread.internalNote"),
+                            listOfNotNull(
+                                authorName ?: t("thread.internalNote"),
+                                message.edited_at?.let { t("contactsTasks.commentEdited") },
+                            ).joinToString(", "),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,

@@ -746,6 +746,12 @@ class MessagingRepository(private val api: ApiClient) {
 
     // --- Per-message facets --------------------------------------------------
 
+    suspend fun editNote(companyId: String, messageId: String, words: String): Message = api.patch(
+        "/v1/messages/$messageId",
+        buildJsonObject { put("body", words) },
+        companyId = companyId,
+    )
+
     suspend fun setMessagePinned(
         companyId: String,
         messageId: String,

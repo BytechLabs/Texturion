@@ -76,6 +76,43 @@ final class TaskDetailModel {
 
     var mutations: TaskMutations { TaskMutations(api: graph.api) }
 
+    func changeWords(of item: TaskFeedItem, to words: String) async throws {
+        guard item.kind == "note" else {
+            _ = try await mutations.editComment(
+                companyId: companyId, taskId: taskId, commentId: item.id, body: words
+            )
+            return
+        }
+        _ = try await MessagingRepository(api: graph.api).editNote(
+            companyId: companyId, messageId: item.id, body: words
+        )
+    }
+
+    func deleteWords(_ item: TaskFeedItem, locale: String?) async throws {
+        guard item.kind == "note" else {
+            try await mutations.deleteComment(companyId: companyId, taskId: taskId, commentId: item.id)
+            refresh()
+            return
+        }
+        let deletion = RecordDeletionRepository(api: graph.api)
+        try await deletion.deleteMessage(companyId: companyId, messageId: item.id)
+        refresh()
+        AppRouter.shared.notice = Toast.undoable(
+            id: AppRouter.newNoticeId(),
+            text: AppStrings.translate(locale, "thread.noteDeleted"),
+            locale: locale
+        ) { [companyId] in
+            Task {
+                do {
+                    try await deletion.restore(companyId: companyId, kind: .message, id: item.id)
+                    self.refresh()
+                } catch {
+                    AppRouter.shared.say(error.userMessage)
+                }
+            }
+        }
+    }
+
     func name(of userId: String?) -> String? {
         guard let name = members.first(where: { $0.user_id == userId })?.display_name, !name.isBlank else {
             return nil

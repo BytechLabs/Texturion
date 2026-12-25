@@ -1040,6 +1040,16 @@ final class ThreadController {
         pinnedMessages = pinnedMessages.map { $0.id == updated.id ? updated : $0 }
     }
 
+    /// New words for a note. Throws, so the sheet they were typed in can say so and keep them.
+    func saveNote(_ note: Message, words: String) async throws {
+        let saved = try await repo.editNote(companyId: companyId, messageId: note.id, body: words)
+        var shown = messages.first { $0.id == note.id } ?? note
+        shown.body = saved.body
+        shown.edited_at = saved.edited_at
+        replaceMessage(shown)
+        try? await refreshEvents()
+    }
+
     /// Optimistic done toggle with rollback.
     func toggleDone(_ message: Message) {
         let turningOn = message.done_at == nil
@@ -1266,7 +1276,12 @@ final class ThreadController {
 
     /// Both a note and a message. Goes to the Trash, so the toast carries an
     /// Undo that restores it.
-    func deleteMessage(_ message: Message, includeTasks: Bool = false) {
+    func deleteMessage(
+        _ message: Message,
+        includeTasks: Bool = false,
+        /// Not for somebody who has no Trash to look in.
+        offerTrash: Bool = true
+    ) {
         Task {
             do {
                 try await deletion.deleteMessage(
@@ -1279,7 +1294,7 @@ final class ThreadController {
                 try? await refreshEvents()
                 notifyUndoable(
                     t(RecordDeletion.messageDeletedKey(message)),
-                    trashLabel: t("trash.viewTrash")
+                    trashLabel: offerTrash ? t("trash.viewTrash") : nil
                 ) { [weak self] in
                     self?.restoreMessage(message.id)
                 }
@@ -1816,7 +1831,8 @@ extension Message {
             task_id: task_id,
             task: task,
             automated: automated,
-            automation: automation
+            automation: automation,
+            edited_at: edited_at
         )
     }
 }
@@ -1890,7 +1906,8 @@ extension Message {
             task_id: task_id,
             task: task,
             automated: automated,
-            automation: automation
+            automation: automation,
+            edited_at: edited_at
         )
     }
 }

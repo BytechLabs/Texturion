@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
@@ -274,6 +275,50 @@ class TaskDetailTest {
         compose.onNodeWithContentDescription("Post").performClick()
         waitForSent()
         assertEquals("""POST /v1/tasks/t1/comments {"body":"Gate code 4411"}""", server.sent.single())
+    }
+
+    private fun showNote(author: String) {
+        server.answer(
+            "GET /v1/tasks/t1/activity",
+            """{"data":[{"kind":"note","id":"m9","created_at":"2026-12-21T10:00:00Z","body":"Gate code 4411","author":{"user_id":"$author","display_name":"Jordan Lee"}}],"next_cursor":null}""",
+        )
+        show(waitFor = "Gate code 4411")
+    }
+
+    private fun openNoteMenu() {
+        waitUntil { compose.onAllNodesWithContentDescription("Comment actions").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Comment actions").performScrollTo().performClick()
+    }
+
+    @Test
+    fun `a note from the conversation can be changed by whoever wrote it`() {
+        showNote(previewMe().user_id)
+        openNoteMenu()
+        press("Edit")
+        compose.onNode(hasSetTextAction() and hasText("Gate code 4411")).performTextReplacement("Gate code 4412")
+        press("Save")
+        waitForSent()
+        assertEquals("""PATCH /v1/messages/m9 {"body":"Gate code 4412"}""", server.sent.single())
+    }
+
+    @Test
+    fun `a note from the conversation can be deleted and brought back`() {
+        server.answer("DELETE /v1/messages/m9", """{"kind":"message","id":"m9","linked_tasks":[]}""")
+        showNote(previewMe().user_id)
+        openNoteMenu()
+        compose.onAllNodes(hasText("Delete") and hasClickAction()).onLast().performClick()
+        waitForText("Note deleted")
+        press("Undo")
+        waitForSent(2)
+        assertEquals("DELETE /v1/messages/m9", server.sent[0])
+        assertTrue(server.sent[1], server.sent[1].startsWith("POST /v1/trash/restore"))
+    }
+
+    @Test
+    fun `a teammate's note from the conversation can't be changed`() {
+        showNote("usr_9")
+        openNoteMenu()
+        compose.onNodeWithText("Edit").assertDoesNotExist()
     }
 
     // The menu

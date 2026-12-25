@@ -12,9 +12,11 @@ struct MessageBubbleActions {
     let onCopied: @MainActor () -> Void
     /// Open the detail of the task this message links to (#217).
     let onOpenTask: @MainActor (String) -> Void
-    /// #691: delete this message or note. Nil hides the menu item, which is how
-    /// a member without `records.delete` never sees it.
+    /// #691: delete this message or note. Nil hides the menu item, for whoever
+    /// has no `records.delete` and didn't write it.
     var onDelete: (@MainActor () -> Void)? = nil
+    /// Nil unless this member wrote the note.
+    var onEdit: (@MainActor () -> Void)? = nil
     /// Nil when the member may not write notes.
     var onAddFiles: (@MainActor (NoteFileSource) -> Void)? = nil
     /// Only a note's files can be deleted. What a customer sent or was sent stays.
@@ -46,6 +48,12 @@ struct MessageBubble: View {
     private var note: Bool { message.direction == MessageDirection.note }
     private var done: Bool { message.done_at != nil }
 
+    private var noteByline: String {
+        let author = authorName ?? AppStrings.translate(appLocale, "thread.internalNote")
+        guard message.edited_at != nil else { return author }
+        return author + ", " + AppStrings.translate(appLocale, "contactsTasks.commentEdited")
+    }
+
     var body: some View {
         VStack(alignment: horizontalAlignment, spacing: 2) {
             accessibleBubble
@@ -57,6 +65,7 @@ struct MessageBubble: View {
                             canWrite: actions.onAddFiles != nil,
                             canDelete: actions.onDelete != nil
                         ),
+                        canEdit: actions.onEdit != nil,
                         fileSources: NoteFileSource.available
                     ),
                     exactTime: bubbleExactTime,
@@ -138,12 +147,7 @@ struct MessageBubble: View {
                     Image(systemName: "lock")
                         .font(.scaled(IconSize.small, weight: .medium))
                         .foregroundStyle(BrandColor.muted700)
-                    Text(
-                        authorName
-                            ?? AppStrings.translate(
-                                appLocale, "thread.internalNote"
-                            )
-                    )
+                    Text(noteByline)
                     .font(.golos(11, weight: .semibold))
                     .foregroundStyle(BrandColor.muted700)
                 }
@@ -342,6 +346,9 @@ struct MessageBubble: View {
         case MessageActionId.pin:
             Haptics.tap()
             actions.onTogglePin()
+        case MessageActionId.edit:
+            Haptics.tap()
+            actions.onEdit?()
         case MessageActionId.retry:
             // A retry is a send, and a send commits.
             Haptics.confirm()

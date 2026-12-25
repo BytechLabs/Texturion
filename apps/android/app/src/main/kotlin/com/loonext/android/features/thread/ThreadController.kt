@@ -1071,6 +1071,14 @@ class ThreadController(
         persistSnapshot()
     }
 
+    /** New words for a note. Throws, so the sheet they were typed in can say so and keep them. */
+    suspend fun saveNote(note: Message, words: String) {
+        val saved = repo.editNote(companyId, note.id, words)
+        val shown = messages.firstOrNull { it.id == note.id } ?: note
+        replaceMessage(shown.copy(body = saved.body, edited_at = saved.edited_at))
+        runCatching { refreshEvents() }
+    }
+
     /** Optimistic done toggle with rollback. */
     fun toggleDone(message: Message) {
         val turningOn = message.done_at == null
@@ -1095,7 +1103,12 @@ class ThreadController(
      * refusal brings it back by re-reading, never by guessing at its position.
      * Undo is the Trash restore.
      */
-    fun deleteMessage(message: Message, includeTasks: Boolean = false) {
+    fun deleteMessage(
+        message: Message,
+        includeTasks: Boolean = false,
+        /** Not for somebody who has no Trash to look in. */
+        offerTrash: Boolean = true,
+    ) {
         messages = messages.filterNot { it.id == message.id }
         pinnedMessages = pinnedMessages.filterNot { it.id == message.id }
         persistSnapshot()
@@ -1112,7 +1125,7 @@ class ThreadController(
                         },
                     ),
                     actionLabel = say("thread.undo"),
-                    trashLabel = say("trash.viewTrash"),
+                    trashLabel = if (offerTrash) say("trash.viewTrash") else null,
                 ) { restoreMessage(message.id) }
             } catch (cause: Exception) {
                 runCatching { refetchLoadedWindow() }

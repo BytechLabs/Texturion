@@ -214,6 +214,7 @@ import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.initialsOf
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.Haptics
+import com.loonext.android.ui.common.isOwnNote
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
@@ -748,6 +749,7 @@ private fun ThreadLoaded(
     var actionsFor by remember { mutableStateOf<Message?>(null) }
     // #691: a sent text is the one message whose delete needs a sentence first.
     var deletingMessage by remember { mutableStateOf<Message?>(null) }
+    var editingNote by remember { mutableStateOf<Message?>(null) }
     val canDelete = canDeleteRecords(
         me.memberships.firstOrNull { it.company_id == companyId }?.role,
     )
@@ -1607,6 +1609,8 @@ private fun ThreadLoaded(
     actionsFor?.let { message ->
         MessageActionsSheet(
             message = message,
+            viewer = RecordViewer(canWrite = canWrite, canDelete = canDelete),
+            meUserId = me.user_id,
             onToggleDone = { controller.toggleDone(message) },
             onTogglePin = { controller.togglePin(message) },
             onRetry = { controller.retrySend(message.id) },
@@ -1614,29 +1618,37 @@ private fun ThreadLoaded(
                 actionsFor = null
                 makeTaskFor = message
             },
-            onAddFiles = if (canWrite) {
-                {
-                    actionsFor = null
-                    if (message.attachments.size >= MAX_NOTE_FILES) {
-                        onNotice(noteIsFull)
-                    } else {
-                        addingFilesTo = message.id
-                        pickingFiles = true
-                    }
+            onEdit = {
+                actionsFor = null
+                editingNote = message
+            },
+            onAddFiles = {
+                actionsFor = null
+                if (message.attachments.size >= MAX_NOTE_FILES) {
+                    onNotice(noteIsFull)
+                } else {
+                    addingFilesTo = message.id
+                    pickingFiles = true
                 }
-            } else {
-                null
             },
             onCopied = { onNotice(copiedCopy) },
-            onDelete = if (canDelete) {
-                {
-                    actionsFor = null
+            onDelete = {
+                actionsFor = null
+                // Your own note goes at once, with Undo.
+                if (isOwnNote(message, me.user_id)) {
+                    controller.deleteMessage(message, offerTrash = canDelete)
+                } else {
                     deletingMessage = message
                 }
-            } else {
-                null
             },
             onDismiss = { actionsFor = null },
+        )
+    }
+    editingNote?.let { note ->
+        EditNoteSheet(
+            note = note,
+            save = { controller.saveNote(note, it) },
+            onDismiss = { editingNote = null },
         )
     }
     if (pickingFiles) AddFilesSheet(filePicker, onDismiss = { pickingFiles = false })

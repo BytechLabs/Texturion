@@ -272,6 +272,7 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
 
 object MessageActionId {
     const val COPY_TEXT = "copy-text"
+    const val EDIT = "edit"
     const val RETRY = "retry"
     const val DONE = "done"
     const val MAKE_TASK = "make-task"
@@ -280,13 +281,19 @@ object MessageActionId {
     const val DELETE = "delete"
 }
 
-fun messageActions(message: Message, viewer: RecordViewer): List<RecordAction> {
+/** Whoever wrote a note can change it and take it back. */
+fun isOwnNote(message: Message, meUserId: String): Boolean =
+    message.direction == MessageDirection.NOTE && message.sent_by_user_id == meUserId
+
+fun messageActions(message: Message, viewer: RecordViewer, meUserId: String): List<RecordAction> {
     val note = message.direction == MessageDirection.NOTE
+    val ownNote = viewer.canWrite && isOwnNote(message, meUserId)
     return listOf(
         RecordAction(
             MessageActionId.COPY_TEXT, "recordMenu.copyText", ActionGroup.PRIMARY,
             allowed = message.body.isNotBlank(),
         ),
+        RecordAction(MessageActionId.EDIT, "recordMenu.editNote", ActionGroup.PRIMARY, allowed = ownNote),
         RecordAction(
             MessageActionId.RETRY, "recordMenu.retry", ActionGroup.PRIMARY,
             allowed = message.retryable,
@@ -312,7 +319,7 @@ fun messageActions(message: Message, viewer: RecordViewer): List<RecordAction> {
             MessageActionId.DELETE,
             if (note) "recordMenu.deleteNote" else "recordMenu.deleteMessage",
             ActionGroup.DANGER,
-            allowed = viewer.canDelete, destructive = true,
+            allowed = viewer.canDelete || ownNote, destructive = true,
         ),
     )
 }

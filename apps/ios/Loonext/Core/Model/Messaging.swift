@@ -201,7 +201,7 @@ struct Message: Codable, Sendable {
     let id: String
     let conversation_id: String
     let direction: String
-    let body: String
+    var body: String
     /// nil iff direction='note'.
     ///
     /// `var` so a merge can keep a status a stale page would otherwise walk
@@ -245,6 +245,8 @@ struct Message: Codable, Sendable {
     var reaction_to_message_id: String? = nil
     var reaction_emoji: String? = nil
     @Default<DefaultFalse> var reaction_removed: Bool = false
+    /// When its author last changed a note.
+    var edited_at: String? = nil
 
     /// The one retry affordance rule: API-level failure only (no carrier id),
     /// and never a carrier opt-out block. #722: and the server's list, when the

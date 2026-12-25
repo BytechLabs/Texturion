@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PushPin
@@ -60,15 +61,16 @@ import com.loonext.android.core.time.TimestampFormat
 @Composable
 fun MessageActionsSheet(
     message: Message,
+    viewer: RecordViewer,
+    meUserId: String,
     onToggleDone: () -> Unit,
     onTogglePin: () -> Unit,
     onRetry: () -> Unit,
     onMakeTask: () -> Unit,
-    /** Null when the member may not write notes. */
-    onAddFiles: (() -> Unit)?,
+    onEdit: () -> Unit,
+    onAddFiles: () -> Unit,
     onCopied: () -> Unit,
-    /** #691: null when the member lacks records.delete. */
-    onDelete: (() -> Unit)? = null,
+    onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -86,7 +88,7 @@ fun MessageActionsSheet(
             )
             // #712: the rows ARE the message's action list. The long-press sheet is
             // the only surface a bubble has, and it draws what messageActions says.
-            messageActions(message, RecordViewer(canWrite = onAddFiles != null, canDelete = onDelete != null))
+            messageActions(message, viewer, meUserId)
                 .visible()
                 .forEach { action ->
                     ActionRow(
@@ -101,6 +103,10 @@ fun MessageActionsSheet(
                                 clipboard.setText(AnnotatedString(message.body))
                                 onCopied()
                                 onDismiss()
+                            }
+                            MessageActionId.EDIT -> {
+                                haptics.tap()
+                                onEdit()
                             }
                             MessageActionId.DONE -> {
                                 haptics.confirm()
@@ -124,11 +130,11 @@ fun MessageActionsSheet(
                             }
                             MessageActionId.ADD_FILES -> {
                                 haptics.tap()
-                                onAddFiles?.invoke()
+                                onAddFiles()
                             }
                             MessageActionId.DELETE -> {
                                 haptics.tap()
-                                onDelete?.invoke()
+                                onDelete()
                             }
                         }
                     }
@@ -160,6 +166,7 @@ internal fun AddFilesSheet(picker: AttachmentPicker, onDismiss: () -> Unit) {
 
 private fun messageActionIcon(id: String): ImageVector = when (id) {
     MessageActionId.COPY_TEXT -> Icons.Outlined.ContentCopy
+    MessageActionId.EDIT -> Icons.Outlined.Edit
     MessageActionId.RETRY -> Icons.Outlined.Refresh
     MessageActionId.DONE -> Icons.Outlined.CheckCircle
     MessageActionId.MAKE_TASK -> Icons.Outlined.AddTask

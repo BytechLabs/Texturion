@@ -707,6 +707,14 @@ struct MessagingRepository: Sendable {
         )
     }
 
+    func editNote(companyId: String, messageId: String, body: String) async throws -> Message {
+        try await api.patch(
+            "/v1/messages/\(messageId)",
+            body: JSONValue.object(["body": .string(body)]),
+            companyId: companyId
+        )
+    }
+
     // MARK: - AI task enrichment (#214)
 
     /// GET /v1/company/ai-settings — member-visible read of the per-company

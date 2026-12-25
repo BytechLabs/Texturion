@@ -289,6 +289,7 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
 enum MessageActionId {
     static let copyText = "copy-text"
     static let selectText = "select-text"
+    static let edit = "edit"
     static let retry = "retry"
     static let done = "done"
     static let makeTask = "make-task"
@@ -300,6 +301,8 @@ enum MessageActionId {
 func messageActions(
     _ message: Message,
     viewer: RecordViewer,
+    /// Whoever wrote a note can change it.
+    canEdit: Bool = false,
     /// A simulator has no camera.
     fileSources: [NoteFileSource] = NoteFileSource.allCases
 ) -> [RecordAction] {
@@ -308,6 +311,10 @@ func messageActions(
         RecordAction(
             id: MessageActionId.copyText, labelKey: "recordMenu.copyText",
             group: .primary, allowed: !message.body.isBlank
+        ),
+        RecordAction(
+            id: MessageActionId.edit, labelKey: "recordMenu.editNote",
+            group: .primary, allowed: canEdit
         ),
         RecordAction(
             id: MessageActionId.retry, labelKey: "recordMenu.retry",

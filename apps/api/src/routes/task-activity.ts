@@ -232,6 +232,7 @@ function shapeItems(
       id: row.id,
       body: row.detail.body,
       author: personOf(people, row.user_id),
+      edited_at: row.detail.edited_at ?? null,
       attachments: files.get(row.id) ?? [],
       created_at: row.at,
     };

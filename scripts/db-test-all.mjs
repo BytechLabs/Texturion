@@ -251,6 +251,7 @@ const SUITES = [
   "visit_notices",
   "quote_versions",
   "time_off",
+  "note_edit",
 ];
 
 const args = process.argv.slice(2);

@@ -172,7 +172,7 @@ const CONVERSATION_COLUMNS =
 const MESSAGE_COLUMNS =
   "id,conversation_id,direction,body,status,segments,encoding," +
   "sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id," +
-  "done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id,created_at," +
+  "done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id,created_at,edited_at," +
   "automated,automation," +
   "message_attachments(id,content_type,size_bytes)";
 
@@ -1283,7 +1283,7 @@ conversationsRoutes.get(
 type NoteRow = Record<string, unknown> & { id: string; created_at: string };
 
 const NOTE_COLUMNS =
-  "id,conversation_id,direction,body,status,segments,encoding,sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id,done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id,work_phase,created_at";
+  "id,conversation_id,direction,body,status,segments,encoding,sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id,done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id,work_phase,created_at,edited_at";
 
 /** The note this person already saved here under this key, if there is one. */
 async function savedNote(

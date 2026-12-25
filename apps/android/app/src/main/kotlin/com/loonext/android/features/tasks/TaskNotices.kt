@@ -9,6 +9,7 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.showOpen
+import com.loonext.android.ui.common.showUndo
 
 /**
  * #724: what just happened to a task, said after the form or screen it happened on
@@ -18,6 +19,8 @@ data class TaskNotice(
     val text: String,
     /** Offers to open this task. */
     val openTaskId: String? = null,
+    /** Offers to take it back. */
+    val undo: (suspend () -> Unit)? = null,
 )
 
 @Composable
@@ -28,13 +31,14 @@ fun TaskNoticeHost(
 ) {
     val snackbar = remember { SnackbarHostState() }
     val openLabel = t("common.open")
+    val undoLabel = t("thread.undo")
     LaunchedEffect(graph) {
         graph.taskNotices.collect { notice ->
             val taskId = notice.openTaskId
-            if (taskId == null) {
-                snackbar.showSnackbar(notice.text)
-            } else {
-                snackbar.showOpen(notice.text, openLabel) { onOpenTask(taskId) }
+            when {
+                notice.undo != null -> snackbar.showUndo(notice.text, undoLabel, onUndo = notice.undo)
+                taskId != null -> snackbar.showOpen(notice.text, openLabel) { onOpenTask(taskId) }
+                else -> snackbar.showSnackbar(notice.text)
             }
         }
     }

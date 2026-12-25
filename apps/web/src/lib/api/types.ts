@@ -849,6 +849,8 @@ export interface Message {
   allowed_actions?: readonly string[];
   segments: number | null;
   encoding: string | null;
+  /** When its author last changed a note. Optional for older servers. */
+  edited_at?: string | null;
   sent_by_user_id: string | null;
   error_code: string | null;
   /**
@@ -1460,6 +1462,8 @@ export type TaskFeedItem =
       id: string;
       body: string;
       author: TaskFeedPerson | null;
+      /** Optional for older servers. */
+      edited_at?: string | null;
       attachments: TaskCommentFile[];
       created_at: string;
     }

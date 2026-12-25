@@ -187,6 +187,7 @@ private struct ThreadBody: View {
     @State private var confirmBlock = false
     @State private var confirmDiscardQueued: PendingSend?
     @State private var deletingMessage: PendingMessageDeletion?
+    @State private var editingNote: NoteBeingEdited?
     @State private var noteFileSource: NoteFileSource?
     /// The note the next picked files go on.
     @State private var addingFilesTo: String?
@@ -414,7 +415,15 @@ private struct ThreadBody: View {
         return RecordDeletion.canDelete(role: role)
     }
 
+    private func isOwnNote(_ message: Message) -> Bool {
+        message.direction == MessageDirection.note && message.sent_by_user_id == me.user_id
+    }
+
     private func deleteMessageAction(for message: Message) -> (@MainActor () -> Void)? {
+        // Your own note goes at once, with Undo.
+        if isOwnNote(message), canWriteConversations {
+            return { controller.deleteMessage(message, offerTrash: canDeleteRecords) }
+        }
         guard canDeleteRecords else { return nil }
         return { deletingMessage = PendingMessageDeletion(message: message) }
     }
@@ -900,6 +909,7 @@ private struct ThreadBody: View {
                     conversation: $confirmDeleteConversation
                 )
             )
+            .editNoteSheet($editingNote, controller: controller)
             .noteFilePicker(
                 $noteFileSource,
                 room: maxNoteFiles - filesOnNote(addingFilesTo),
@@ -1278,6 +1288,9 @@ private struct ThreadBody: View {
             onDelete: deleteMessageAction(for: message)
         )
         if canWriteConversations {
+            if isOwnNote(message) {
+                actions.onEdit = { editingNote = NoteBeingEdited(note: message) }
+            }
             actions.onAddFiles = { addFiles(to: message, from: $0) }
             actions.onDeleteFile = { file in Task { await controller.deleteFile(file.id) } }
         }
