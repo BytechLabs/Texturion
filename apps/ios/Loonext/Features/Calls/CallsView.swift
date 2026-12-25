@@ -1301,7 +1301,7 @@ struct VoicemailPlayerRow: View {
                         ))
                     }
                 }
-                .tint(BrandColor.olive)
+                .tint(BrandColor.accentMark)
                 .disabled(player == nil)
 
                 Text("\(formatTimer(elapsedMs: positionMs)) / \(formatVoicemailLength(seconds))")

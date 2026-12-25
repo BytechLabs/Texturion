@@ -1948,7 +1948,7 @@ private struct ConversationListPane: View {
                             systemImage: closed ? "arrow.uturn.backward" : "checkmark"
                         )
                     }
-                    .tint(BrandColor.olive)
+                    .tint(BrandColor.swipeDone)
                 }
                 Button {
                     Haptics.tap()
@@ -3220,6 +3220,7 @@ private struct SaveViewSheet: View {
                             AppStrings.translate(appLocale, "inbox.viewShareToggle"),
                             isOn: $shared
                         )
+                        .tint(BrandColor.accentMark)
                     } footer: {
                         Text(AppStrings.translate(appLocale, "inbox.viewShareNote"))
                     }

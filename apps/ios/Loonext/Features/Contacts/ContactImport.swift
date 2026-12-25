@@ -692,6 +692,7 @@ struct ContactImportConsentSheet: View {
                     Toggle(isOn: $replaceDetails) {
                         Text(AppStrings.translate(appLocale, "contactsTasks.replaceExistingDetails"))
                     }
+                    .tint(BrandColor.accentMark)
                     consequences
                     if let reason = gateReason { gateLine(reason) }
                 }
