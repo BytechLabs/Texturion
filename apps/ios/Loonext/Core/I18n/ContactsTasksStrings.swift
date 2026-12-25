@@ -983,7 +983,7 @@ enum ContactsTasksStrings {
 
             // Le formulaire de nouvelle tâche et les lignes d'une tâche
             "contactsTasks.newTaskTitleLabel": "Que faut-il faire ?",
-            "contactsTasks.newTaskTitlePlaceholder": "Réparer l'évier de Maria",
+            "contactsTasks.newTaskTitlePlaceholder": "Réparer l'évier de Maria demain à 9h",
             "contactsTasks.newTaskTitleRequired": "Donnez un titre à la tâche.",
             "contactsTasks.newTaskCreate": "Créer la tâche",
             "contactsTasks.newTaskCreating": "Création…",
