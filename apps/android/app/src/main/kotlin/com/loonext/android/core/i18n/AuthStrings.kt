@@ -224,7 +224,7 @@ object AuthStrings : AppStrings.Section {
         // Copied from web's `onboarding.ts`: the same wall, the same words. Web
         // says "double authentification" throughout, so this does too.
         "auth.mfaEnrolTitle" to "Cet espace de travail exige la double authentification",
-        "auth.mfaRecoveryTitle" to "Utiliser un code de secours",
+        "auth.mfaRecoveryTitle" to "Utiliser un code de récupération",
         "auth.mfaChallengeTitle" to "Entrez votre code",
         "auth.mfaEnrolBody" to
             "Le propriétaire l'a activée et la période de grâce est terminée. " +
@@ -239,7 +239,7 @@ object AuthStrings : AppStrings.Section {
         "auth.mfaOpenAuthenticator" to "Ouvrir mon application d'authentification",
         "auth.mfaNoAuthenticator" to
             "Aucune application d'authentification n'a répondu. Copiez plutôt la clé ci-dessous.",
-        "auth.mfaRecoveryLabel" to "Code de secours",
+        "auth.mfaRecoveryLabel" to "Code de récupération",
         "auth.mfaCodeLabel" to "Code à six chiffres",
         "auth.mfaUseThisCode" to "Utiliser ce code",
         "auth.mfaContinue" to "Continuer",

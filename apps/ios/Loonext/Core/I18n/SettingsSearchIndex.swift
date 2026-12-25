@@ -59,7 +59,7 @@ enum SettingsSearchIndex {
             fr: ["Membres", "équipe", "rôles", "administrateurs", "retirer un membre", "permissions", "personnel"]),
         SettingsIndexEntry(section: "team", anchor: "ownership", page: nil,
             en: ["Ownership", "owner", "backup owner", "transfer ownership", "hand over", "succession"],
-            fr: ["Propriété", "propriétaire", "propriétaire suppléant", "transférer la propriété", "céder", "succession"]),
+            fr: ["Propriété", "propriétaire", "propriétaire de relève", "transférer la propriété", "céder", "succession"]),
         SettingsIndexEntry(section: "team", anchor: "require-two-factor", page: nil,
             en: ["Require two-factor for everyone", "2fa", "mfa", "security", "two step", "authenticator"],
             fr: ["Exiger la double authentification", "2fa", "mfa", "sécurité", "deux étapes"]),

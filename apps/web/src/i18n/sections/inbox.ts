@@ -545,7 +545,7 @@ export const inboxEn = {
  *
  * Two vocabulary decisions worth writing down, because they recur:
  *
- * - **Indésirable**, not "spam", for a thread the crew has marked. It is the
+ * - **Pourriel**, not "spam", for a thread the crew has marked. It is the
  *   word every French mailbox on this continent uses for the same action, and
  *   it is a word rather than a borrowing the reader has to recognise.
  * - **Mise en veille** for a snoozed conversation: it is deferred, not
@@ -597,7 +597,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   rowAriaPinned: ", épinglée",
   rowAriaInternalNote: ", note interne",
   rowAriaAssignedTo: ", assignée à {name}",
-  rowAriaSpam: ", indésirable",
+  rowAriaSpam: ", pourriel",
   rowAriaSnoozed: ", en veille, {until}",
   rowAriaMuted: ", en sourdine",
   rowAriaTags: ", étiquetée {tags}",
@@ -611,7 +611,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutOpen: "Ouvrir la conversation",
   shortcutClose: "Fermer la conversation",
   shortcutSnooze: "Reporter",
-  shortcutAssign: "Affecter",
+  shortcutAssign: "Assigner",
   shortcutTag: "Ajouter une étiquette",
   shortcutReply: "Répondre",
   shortcutToggleUnread: "Marquer comme lue ou non lue",
@@ -620,9 +620,9 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutHelp: "Afficher cette liste",
   shortcutEnter: "Entrée",
   shortcutPickSnooze: "Reporter jusqu'à",
-  shortcutPickAssign: "Affecter à",
+  shortcutPickAssign: "Assigner à",
   shortcutPickTag: "Ajouter une étiquette",
-  shortcutUnassigned: "Non affectée",
+  shortcutUnassigned: "Non assignée",
   shortcutNoTags: "Aucune étiquette pour le moment.",
   shortcutFailed: "Impossible de le faire.",
   rowAriaWithAttachment: ", avec {label}",
@@ -631,7 +631,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   rowPinnedAria: "Épinglée",
   rowNoteAria: "Note",
   rowAssignedToTitle: "Assignée à {name}",
-  spamLabel: "Indésirable",
+  spamLabel: "Pourriel",
 
   // --- The status pill -------------------------------------------------------
   pillNew: "Nouvelle",
@@ -658,7 +658,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   bulkSelectAllMatching: "Sélectionner tout ce qui correspond à ce filtre",
   bulkMarkRead: "Marquer comme lues",
   bulkClose: "Fermer",
-  bulkSpam: "Indésirable",
+  bulkSpam: "Pourriel",
   bulkMore: "Plus",
   bulkAssignTo: "Assigner à",
   bulkNobody: "Personne",
@@ -687,7 +687,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   chipAssignee: "Responsable",
   chipTag: "Étiquette",
   chipUnread: "Non lues",
-  chipSpam: "Indésirables",
+  chipSpam: "Pourriels",
   chipSnoozed: "En veille",
   chipUnanswered: "Sans réponse",
   clearAll: "Tout effacer",
@@ -871,7 +871,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouTextAlerts: "Alertes de textos",
   forYouOptOutHint: "Vérifier la demande d'arrêt",
   forYouTextFailed: "Échec d'envoi",
-  forYouSectionSpamReview: "Marquées indésirables, textent encore",
+  forYouSectionSpamReview: "Marquées comme pourriel, textent encore",
   forYouEditLayout: "Modifier la disposition",
   forYouDoneEditing: "Terminé",
   forYouEditingHint: "Glissez un panneau, changez sa largeur ou retirez-le. Tout est enregistré au fur et à mesure.",
@@ -901,11 +901,11 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouSpamWhyTexted: "Vous leur avez texté avant ce marquage",
   forYouSpamWhySustained: "Textent encore {when}, sur plusieurs jours",
   forYouSpamWhyCount: "{count} messages depuis le marquage",
-  forYouNotSpam: "Pas indésirable",
-  forYouStillSpam: "Toujours indésirable",
+  forYouNotSpam: "Pas un pourriel",
+  forYouStillSpam: "Toujours un pourriel",
   forYouBackInInbox: "De retour dans la boîte de réception.",
   forYouUndoMarkFailed: "Impossible d'annuler le marquage.",
-  forYouLeftAsSpam: "Laissée comme indésirable.",
+  forYouLeftAsSpam: "Laissée comme pourriel.",
   forYouSaveFailed: "Impossible d'enregistrer.",
   forYouNewLeadsHere: "Les nouveaux clients potentiels apparaîtront ici.",
   forYouOpenInbox: "Ouvrir la boîte de réception",
@@ -1027,8 +1027,8 @@ export const inboxFr: Translated<typeof inboxEn> = {
   bulkMarkedReadMany: "{count} conversations marquées comme lues",
   bulkClosedOne: "{count} conversation fermée",
   bulkClosedMany: "{count} conversations fermées",
-  bulkMarkedSpamOne: "{count} conversation marquée comme indésirable",
-  bulkMarkedSpamMany: "{count} conversations marquées comme indésirables",
+  bulkMarkedSpamOne: "{count} conversation marquée comme pourriel",
+  bulkMarkedSpamMany: "{count} conversations marquées comme pourriel",
   bulkAssignedOne: "{count} conversation assignée",
   bulkAssignedMany: "{count} conversations assignées",
   bulkUnassignedOne: "{count} conversation désassignée",

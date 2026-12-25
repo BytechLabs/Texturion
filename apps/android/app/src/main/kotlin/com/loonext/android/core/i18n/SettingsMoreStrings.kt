@@ -1317,7 +1317,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.emailRetrying" to "Envoi en cours…",
         "settingsMore.emailRetryAction" to "Réessayer cette adresse",
         "settingsMore.emailComplainedBody" to
-            "Cette adresse a signalé nos courriels comme indésirables, alors nous " +
+            "Cette adresse a signalé nos courriels comme pourriel, alors nous " +
             "avons cessé définitivement d'y écrire. Les notifications poussées " +
             "fonctionnent toujours. Pour recevoir des courriels de nouveau, " +
             "changez l'adresse de votre compte.",
@@ -1506,12 +1506,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.aTeammate" to "un coéquipier",
         "settingsMore.aTeammateCapital" to "Un coéquipier",
         "settingsMore.nobody" to "Personne",
-        "settingsMore.backupOwner" to "Propriétaire suppléant",
+        "settingsMore.backupOwner" to "Propriétaire de relève",
         "settingsMore.backupOwnerExplain" to
             "Si vous perdez l'accès, seule cette personne peut demander à reprendre " +
             "l'espace de travail. Vous avez une semaine pour l'arrêter.",
-        "settingsMore.backupCleared" to "Propriétaire suppléant retiré.",
-        "settingsMore.backupSet" to "{name} est votre propriétaire suppléant.",
+        "settingsMore.backupCleared" to "Propriétaire de relève retiré.",
+        "settingsMore.backupSet" to "{name} est votre propriétaire de relève.",
         "settingsMore.handOverTitle" to "Céder cet espace de travail",
         "settingsMore.newOwner" to "Nouveau propriétaire",
         "settingsMore.chooseTeammate" to "Choisir un coéquipier",
@@ -2231,7 +2231,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tfaPasskeyPitch" to
             "Utilisez votre empreinte, votre visage ou le verrouillage de votre " +
             "écran comme deuxième étape. Rien à taper et rien à perdre. Cela " +
-            "reste sur ce téléphone. Nous vous donnerons des codes de secours " +
+            "reste sur ce téléphone. Nous vous donnerons des codes de récupération " +
             "pour le jour où le téléphone vous fera défaut.",
         "settingsMore.tfaPasskeyFactorName" to "Clé d'accès sur Android",
         "settingsMore.tfaPasskeyFailed" to
@@ -2246,7 +2246,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Vous ajouterez Loonext à une application d'authentification (Google " +
             "Authenticator, 1Password, celle que vous utilisez déjà) et vous " +
             "entrerez le code à six chiffres qu'elle affiche. Nous vous donnerons " +
-            "des codes de secours pour le jour où vous perdrez le téléphone.",
+            "des codes de récupération pour le jour où vous perdrez le téléphone.",
         "settingsMore.setUpTwoFactor" to "Configurer la double authentification",
         "settingsMore.addToAuthenticator" to
             "Ajouter Loonext à votre application d'authentification",

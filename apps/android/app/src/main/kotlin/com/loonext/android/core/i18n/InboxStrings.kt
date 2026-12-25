@@ -26,7 +26,7 @@ package com.loonext.android.core.i18n
  *
  * Two vocabulary decisions that recur, taken from web so the two clients agree:
  *
- * - **Indésirable**, not "spam", for a thread the crew has marked. It is the word
+ * - **Pourriel**, not "spam", for a thread the crew has marked. It is the word
  *   every French mailbox on this continent uses for the same action.
  * - **Mise en veille** for a snoozed conversation: it is deferred, not archived,
  *   and "reportée" would read as a rescheduled appointment.
@@ -519,7 +519,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.rowPreviewYou" to "Vous : {body}",
         "inbox.rowNotDelivered" to "Non livré",
         "inbox.tagOverflow" to "+{count}",
-        "inbox.spamLabel" to "Indésirable",
+        "inbox.spamLabel" to "Pourriel",
 
         // --- Swipe outcomes ----------------------------------------------------
         "inbox.inboundToastView" to "Voir",
@@ -563,7 +563,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterAnyTag" to "Toute étiquette",
         "inbox.filterUnansweredOnly" to "Sans réponse seulement",
         "inbox.filterUnreadOnly" to "Non lues seulement",
-        "inbox.filterSpamOnly" to "Indésirables seulement",
+        "inbox.filterSpamOnly" to "Pourriels seulement",
         "inbox.filterSnoozedOnly" to "En veille seulement",
         "inbox.filtersApply" to "Afficher les conversations",
 
@@ -598,13 +598,13 @@ object InboxStrings : AppStrings.Section {
         "inbox.bulkSelectAllMatching" to "Sélectionner tout ce qui correspond à ce filtre",
         "inbox.bulkMarkRead" to "Marquer comme lues",
         "inbox.bulkClose" to "Fermer",
-        "inbox.bulkSpam" to "Indésirable",
+        "inbox.bulkSpam" to "Pourriel",
         "inbox.bulkMarkedReadOne" to "{count} conversation marquée comme lue",
         "inbox.bulkMarkedReadMany" to "{count} conversations marquées comme lues",
         "inbox.bulkClosedOne" to "{count} conversation fermée",
         "inbox.bulkClosedMany" to "{count} conversations fermées",
-        "inbox.bulkMarkedSpamOne" to "{count} conversation marquée comme indésirable",
-        "inbox.bulkMarkedSpamMany" to "{count} conversations marquées comme indésirables",
+        "inbox.bulkMarkedSpamOne" to "{count} conversation marquée comme pourriel",
+        "inbox.bulkMarkedSpamMany" to "{count} conversations marquées comme pourriel",
         "inbox.bulkAssignedOne" to "{count} conversation assignée",
         "inbox.bulkAssignedMany" to "{count} conversations assignées",
         "inbox.bulkUnassignedOne" to "{count} conversation désassignée",
@@ -651,7 +651,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.viewOpenHereByDefault" to "Ouvrir ici par défaut",
         "inbox.viewNameAssigned" to "Assignées",
         "inbox.viewNameUnread" to "Non lues",
-        "inbox.viewNameSpam" to "Indésirables",
+        "inbox.viewNameSpam" to "Pourriels",
         "inbox.viewNameSnoozed" to "En veille",
         "inbox.viewNameUnanswered" to "Sans réponse",
 
@@ -712,7 +712,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouWorkOne" to "1 chose demande votre attention",
         "inbox.forYouWorkMany" to "{count} choses demandent votre attention",
         "inbox.forYouNotificationsAria" to "Notifications",
-        "inbox.forYouSectionSpamReview" to "Marquées indésirables, textent encore",
+        "inbox.forYouSectionSpamReview" to "Marquées comme pourriel, textent encore",
         "inbox.forYouSectionUnassigned" to "Non assignées",
         "inbox.forYouSectionWaiting" to "En attente de vous",
         "inbox.forYouSectionTasks" to "Mes tâches",
@@ -733,8 +733,8 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouCaughtUpBody" to
             "Rien ne demande votre attention pour l'instant. Les nouveaux textos, " +
             "les tâches et les appels manqués arrivent ici en premier.",
-        "inbox.forYouNotSpam" to "Pas indésirable",
-        "inbox.forYouStillSpam" to "Toujours indésirable",
+        "inbox.forYouNotSpam" to "Pas un pourriel",
+        "inbox.forYouStillSpam" to "Toujours un pourriel",
 
         // --- Arranging the For you page -----------------------------------------------------------
         "inbox.forYouEditLayout" to "Modifier la disposition",

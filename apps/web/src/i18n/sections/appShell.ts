@@ -858,7 +858,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   profileDescription: "Vous, dans cet espace de travail.",
   profileDisplayName: "Nom affiché",
   profileDisplayNameDescription:
-    "Comment vos collègues vous voient sur les affectations et les notes.",
+    "Comment vos collègues vous voient sur les assignations et les notes.",
   profileSignedInAs: "Connecté avec {email}",
   profileNameSaved: "Nom enregistré.",
   profileNameSaveFailed: "Impossible d'enregistrer votre nom. Réessayez.",

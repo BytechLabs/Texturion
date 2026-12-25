@@ -2210,7 +2210,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tfaPasskeyPitch:
     "Utilisez votre visage, votre empreinte ou le verrouillage de votre écran " +
     "comme deuxième étape. Rien à taper et rien à perdre. Cela reste sur cet " +
-    "appareil. Nous vous donnerons des codes de secours pour le jour où " +
+    "appareil. Nous vous donnerons des codes de récupération pour le jour où " +
     "l'appareil vous fera défaut.",
   tfaUsePasskey: "Utiliser une clé d'accès",
   tfaUseAuthenticator: "Utiliser une application d'authentification",
@@ -2218,7 +2218,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Vous scannerez un code QR avec une application d'authentification " +
     "(Google Authenticator, 1Password, celle que vous utilisez déjà) et vous " +
     "entrerez un code à six chiffres pour prouver que ça fonctionne. Nous " +
-    "vous donnerons des codes de secours pour le jour où vous perdrez le " +
+    "vous donnerons des codes de récupération pour le jour où vous perdrez le " +
     "téléphone.",
   tfaSetUp: "Configurer la double authentification",
   tfaScanTitle: "Scannez ceci avec votre application d'authentification",

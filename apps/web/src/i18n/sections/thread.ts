@@ -978,15 +978,15 @@ export const threadFr: Translated<typeof threadEn> = {
   jump: "Aller",
 
   // --- The catch-up card ----------------------------------------------------
-  catchUp: "Rattrapage",
-  catchMeUp: "Résumez-moi ça",
-  catchMeUpAgain: "Résumez-moi ça de nouveau",
+  catchUp: "Résumé",
+  catchMeUp: "Faites-moi un résumé",
+  catchMeUpAgain: "Faites-moi un nouveau résumé",
   louReadsRecent: "Lou lit les messages récents",
   readingThread: "Lecture de la conversation…",
   readingThreadAria: "Lecture de la conversation",
   dismiss: "Masquer",
   newMessagesSinceCatchUp:
-    "De nouveaux messages sont arrivés depuis ce rattrapage. Lisez les plus " +
+    "De nouveaux messages sont arrivés depuis ce résumé. Lisez les plus " +
     "récents ci-dessous, ou demandez-en un autre.",
   openMessageBehindAria: "Ouvrir le message à l'origine de : {text}",
   threadLongerThanRead:
@@ -1000,16 +1000,16 @@ export const threadFr: Translated<typeof threadEn> = {
     "Cette demande est contraignante, peu importe la formulation.",
 
   // --- The catch-up offer beside the Lou orb ---------------------------------
-  catchUpHint: "Rattraper cette conversation ?",
+  catchUpHint: "Résumer cette conversation ?",
   catchUpRecap: "Résumé",
   notNow: "Pas maintenant",
 
   // --- "This looks like spam" ------------------------------------------------
-  spamTitle: "Ceci ressemble à du pourriel",
+  spamTitle: "Ceci ressemble à un pourriel",
   spamBody:
     "Nous n'avons pas envoyé de notification pour ce message. Rien n'est " +
     "masqué et vous pouvez répondre normalement.",
-  notSpam: "Pas du pourriel",
+  notSpam: "Pas un pourriel",
   spamCleared: "Merci. Nous ne signalerons plus celui-ci.",
   spamClearFailed: "Impossible de retirer le signalement. Réessayez.",
 
@@ -1329,7 +1329,7 @@ export const threadFr: Translated<typeof threadEn> = {
   undoFailed: "Impossible d'annuler.",
   spamUpdateFailed: "Impossible de mettre à jour le pourriel.",
   markedAsSpam: "Marquée comme pourriel",
-  markedAsNotSpam: "Marquée comme non pourriel",
+  markedAsNotSpam: "N'est plus marquée comme pourriel",
   reminderSetFailed: "Impossible de créer ce rappel.",
   snoozeFailed: "Impossible de reporter cette conversation.",
   muteMenu: "Mettre les notifications en sourdine",
@@ -1342,7 +1342,7 @@ export const threadFr: Translated<typeof threadEn> = {
   mutedBadge: "En sourdine",
   mutedUntil: "En sourdine jusqu'à {when}",
   mutedIndefinitely: "En sourdine jusqu'à ce que vous les réactiviez",
-  mutedToast: "En sourdine. Les @mentions et les affectations vous parviennent toujours.",
+  mutedToast: "En sourdine. Les @mentions et les assignations vous parviennent toujours.",
   unmutedToast: "Notifications réactivées pour cette conversation",
   muteFailed: "Impossible de mettre cette conversation en sourdine.",
   unmuteFailed: "Impossible de réactiver les notifications de cette conversation.",
@@ -1521,34 +1521,34 @@ export const threadFr: Translated<typeof threadEn> = {
   louUnreachable: "Impossible de joindre Lou pour l'instant. Réessayez.",
 
   catchUpDisabled:
-    "Les rattrapages sont désactivés pour cet espace de travail. Paramètres, " +
+    "Les résumés sont désactivés pour cet espace de travail. Paramètres, " +
     "Lou permet de les réactiver.",
   catchUpSpam:
-    "Cette conversation est marquée comme indésirable, alors Lou la saute. " +
-    "Retirez la marque pour obtenir un rattrapage.",
+    "Cette conversation est marquée comme pourriel, alors Lou la saute. " +
+    "Retirez la marque pour obtenir un résumé.",
   catchUpTooShort:
     "Il n'y a pas encore assez de contenu à résumer. La conversation se lit " +
     "plus vite.",
   catchUpRateLimited:
-    "Cela fait beaucoup de rattrapages d'un coup. Réessayez dans un moment.",
+    "Cela fait beaucoup de résumés d'un coup. Réessayez dans un moment.",
   catchUpOverCap:
-    "Les rattrapages de ce mois-ci sont épuisés. Ils reprennent le mois " +
+    "Les résumés de ce mois-ci sont épuisés. Ils reprennent le mois " +
     "prochain. La conversation est toujours là.",
   catchUpUnusable:
     "Lou n'a pas pu montrer les messages derrière ce qu'il a lu, alors il n'y " +
     "a rien à afficher. La conversation demeure la référence.",
-  catchUpNone: "Aucun rattrapage cette fois-ci. Réessayez.",
+  catchUpNone: "Aucun résumé cette fois-ci. Réessayez.",
   catchUpOffline:
     "La demande n'a pas abouti. Vérifiez votre connexion et réessayez. La " +
     "conversation est toujours là.",
   catchUpForbidden:
-    "Les rattrapages ne font pas partie de ce que votre rôle permet ici. Un " +
+    "Les résumés ne font pas partie de ce que votre rôle permet ici. Un " +
     "propriétaire peut changer cela, et la conversation est toujours là à lire.",
   catchUpGone:
     "Lou ne peut plus ouvrir cette conversation. Rechargez la boîte de " +
     "réception pour voir ce qui reste.",
   catchUpPaused:
-    "Les rattrapages sont en pause pour un moment. Réessayez sous peu.",
+    "Les résumés sont en pause pour un moment. Réessayez sous peu.",
   catchUpFailed:
     "Lou n'a pas pu faire cela pour l'instant. La conversation est toujours là.",
 
@@ -1556,7 +1556,7 @@ export const threadFr: Translated<typeof threadEn> = {
     "La rédaction est désactivée pour cet espace de travail. Paramètres, IA " +
     "permet de la réactiver.",
   draftsSpam:
-    "Cette conversation est marquée comme indésirable, alors Lou la saute. " +
+    "Cette conversation est marquée comme pourriel, alors Lou la saute. " +
     "Retirez la marque pour rédiger une réponse.",
   draftsNothingToReply:
     "Rien à quoi répondre pour l'instant. Écrivez quelques mots et réessayez.",

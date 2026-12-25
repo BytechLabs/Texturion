@@ -100,7 +100,7 @@ class PinsAndCatchUpTest {
             val pinCount = AppStrings.translate(locale, "thread.pinnedCount", mapOf("count" to "2"))
             assertTrue("$locale $pinCount", pinCount.contains("2") && !pinCount.contains("{count}"))
         }
-        assertEquals("Rattraper cette conversation ?", AppStrings.translate(MessageLocale.FR_CA, "thread.catchUpHint", emptyMap()))
+        assertEquals("Résumer cette conversation ?", AppStrings.translate(MessageLocale.FR_CA, "thread.catchUpHint", emptyMap()))
         assertEquals("Épinglés · 2", AppStrings.translate(MessageLocale.FR_CA, "thread.pinnedCount", mapOf("count" to "2")))
     }
 

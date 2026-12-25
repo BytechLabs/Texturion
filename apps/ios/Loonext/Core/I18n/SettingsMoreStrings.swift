@@ -618,12 +618,12 @@ private let settingsMoreOwnershipFr: [String: String] = [
     "settingsMore.aTeammateCapital": "Un coéquipier",
     "settingsMore.acceptOwnership": "Accepter la propriété",
     "settingsMore.askTakeOver": "Demander à reprendre",
-    "settingsMore.backupCleared": "Propriétaire suppléant retiré.",
-    "settingsMore.backupOwner": "Propriétaire suppléant",
+    "settingsMore.backupCleared": "Propriétaire de relève retiré.",
+    "settingsMore.backupOwner": "Propriétaire de relève",
     "settingsMore.backupOwnerExplain":
         "Si vous perdez l'accès, seule cette personne peut demander à reprendre l'espace "
         + "de travail. Vous avez une semaine pour l'arrêter.",
-    "settingsMore.backupSet": "{name} est votre propriétaire suppléant.",
+    "settingsMore.backupSet": "{name} est votre propriétaire de relève.",
     "settingsMore.chooseTeammate": "Choisir un coéquipier",
     "settingsMore.claimAsked": "Demande envoyée. Le propriétaire a 7 jours pour l'arrêter.",
     "settingsMore.claimBody":
@@ -829,7 +829,7 @@ private let settingsMoreNotificationsFr: [String: String] = [
         + "toujours. Si l'adresse comporte une faute, corrigez-la d'abord dans "
         + "votre compte, puis demandez-nous de réessayer.",
     "settingsMore.emailComplainedBody":
-        "Cette adresse a signalé nos courriels comme indésirables, alors nous "
+        "Cette adresse a signalé nos courriels comme pourriel, alors nous "
         + "avons cessé définitivement d'y écrire. Les notifications poussées "
         + "fonctionnent toujours. Pour recevoir des courriels de nouveau, "
         + "changez l'adresse de votre compte.",
@@ -1531,7 +1531,7 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
     "settingsMore.tfaPasskeyPitch":
         "Utilisez Face ID, Touch ID ou votre code comme deuxième étape. Rien " +
         "à taper et rien à perdre - cela reste sur cet iPhone. Nous vous " +
-        "donnerons des codes de secours pour le jour où l'iPhone vous fera " +
+        "donnerons des codes de récupération pour le jour où l'iPhone vous fera " +
         "défaut.",
     "settingsMore.tfaPasskeyFactorName": "Clé d'accès sur iPhone",
     "settingsMore.tfaPasskeyFailed":
@@ -1582,7 +1582,7 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
         "Vous ajouterez Loonext à une application d'authentification "
         + "(Google Authenticator, 1Password, celle que vous utilisez déjà) et "
         + "vous entrerez le code à six chiffres qu'elle affiche. Nous vous "
-        + "donnerons des codes de secours pour le jour où vous perdrez le "
+        + "donnerons des codes de récupération pour le jour où vous perdrez le "
         + "téléphone.",
     "settingsMore.twoFactorOff": "L'authentification à deux facteurs est désactivée.",
     "settingsMore.graceDays": "{count} jours",

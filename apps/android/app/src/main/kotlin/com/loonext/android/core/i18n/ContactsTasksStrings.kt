@@ -1033,7 +1033,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.bulkMarkDone" to "Terminer",
         "contactsTasks.tabOpen" to "Ouvertes",
         "contactsTasks.tabDone" to "Terminées",
-        "contactsTasks.assignee" to "Assignée à",
+        "contactsTasks.assignee" to "Responsable",
         "contactsTasks.unassigned" to "Non assignée",
         "contactsTasks.unassign" to "Désassigner",
         "contactsTasks.assignPeople" to "Assigner des personnes…",
