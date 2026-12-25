@@ -319,7 +319,7 @@ export function payoutReadinessCopy(readiness: PayoutReadiness): {
         detail:
           "Connect a Stripe account and you can ask a customer for a deposit " +
           "or a final payment straight from the conversation. Money goes to your " +
-          "bank account — we never hold it, and we take nothing on top.",
+          "bank account. We never hold it, and we take nothing on top.",
         action: "Set up payments",
       };
     }
@@ -338,7 +338,7 @@ export function payoutReadinessCopy(readiness: PayoutReadiness): {
         detail:
           "You have given Stripe everything it asked for. Verification is " +
           "usually minutes, occasionally a day or two. We will switch payment " +
-          "requests on the moment it clears — nothing for you to do.",
+          "requests on the moment it clears. Nothing for you to do.",
         action: null,
       };
     }

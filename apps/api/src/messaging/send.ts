@@ -189,7 +189,7 @@ async function checkSendAvailability(
       "sending_suspended",
       "Sending from this workspace is paused while we review it. Your inbox, " +
         "history and number are unaffected, and messages sent to you still " +
-        "arrive. Check your email — we have written to the owner.",
+        "arrive. Check your email. We have written to the owner.",
     );
   }
   if (gates.aupEnforcement === "rate_limited") {
@@ -239,7 +239,7 @@ async function checkSendAvailability(
     throw new ApiError(
       "workspace_paused",
       "Your plan is paused, so texts are not going out. Your number, your " +
-        "history and your carrier registration are all being held — resume " +
+        "history and your carrier registration are all being held. Resume " +
         "your plan in billing and sending starts again straight away.",
     );
   }
@@ -340,7 +340,7 @@ const GATE_ERROR_MESSAGES: Record<GateErrorCode, string> = {
   subscription_inactive: "Outbound texting requires an active subscription.",
   workspace_paused:
     "Your plan is paused, so texts are not going out. Your number, your " +
-    "history and your carrier registration are all being held — resume your " +
+    "history and your carrier registration are all being held. Resume your " +
     "plan in billing and sending starts again straight away.",
   recipient_opted_out: "This recipient has opted out of receiving texts.",
   rate_limited: "Sending limit reached (250 segments per hour). Try again soon.",
@@ -887,7 +887,7 @@ export async function dispatchOutbound(
       reportSubmit(env, message, args, { code: "rate_limited", reason: "rate_limited" });
       throw new ApiError(
         "rate_limited",
-        "Sending too quickly — try again in a moment.",
+        "Sending too quickly. Try again in a moment.",
       );
     }
   }
