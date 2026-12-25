@@ -8,7 +8,8 @@ struct BookingSheet: View {
     let loadWeek: @MainActor (String) async throws -> PlannerWeek
     /// Gets every day that was looked at too. Returns what went wrong, if anything.
     let onBook: @MainActor (BookingChoice, PlannerWeek) async -> String?
-    let onRemove: @MainActor ([PlannerBooking]) -> Void
+    /// With true, the visits after it go too.
+    let onRemove: @MainActor ([PlannerBooking], Bool) -> Void
     let onOpenTask: @MainActor (String) -> Void
 
     /// A task's id, or the title typed for a new one.
@@ -23,6 +24,7 @@ struct BookingSheet: View {
     @State private var typedTimes: BookingTimes?
     /// Nil until someone turns it on or off.
     @State private var textsCustomer: Bool?
+    @State private var changesLater = false
     @State private var search = ""
     @State private var saving = false
     @State private var failure: String?
@@ -35,7 +37,7 @@ struct BookingSheet: View {
         start: BookingStart,
         loadWeek: @escaping @MainActor (String) async throws -> PlannerWeek,
         onBook: @escaping @MainActor (BookingChoice, PlannerWeek) async -> String?,
-        onRemove: @escaping @MainActor ([PlannerBooking]) -> Void,
+        onRemove: @escaping @MainActor ([PlannerBooking], Bool) -> Void,
         onOpenTask: @escaping @MainActor (String) -> Void
     ) {
         opened = week
@@ -81,6 +83,7 @@ struct BookingSheet: View {
                         daysSection
                         timesSection
                         if let customer { customerToggle(customer) }
+                        if start.booking != nil, task?.repeats == true { laterToggle }
                         InlineError(failure)
                         links
                     }
@@ -275,6 +278,16 @@ struct BookingSheet: View {
         .frame(minHeight: 44)
     }
 
+    // MARK: - The visits after this one
+
+    private var laterToggle: some View {
+        Toggle(text("contactsTasks.planLaterToo"), isOn: $changesLater)
+            .tint(BrandColor.accentMark)
+            .font(.golos(15))
+            .foregroundStyle(BrandColor.ink)
+            .frame(minHeight: 44)
+    }
+
     // MARK: - Actions
 
     private var links: some View {
@@ -284,9 +297,9 @@ struct BookingSheet: View {
             }
             if let booking = start.booking {
                 let all = week.bookings.filter { $0.task_id == booking.task_id }
-                linkButton(text("contactsTasks.planRemove")) { onRemove(visit) }
+                linkButton(text("contactsTasks.planRemove")) { onRemove(visit, changesLater) }
                 if all.count > visit.count {
-                    linkButton(text("contactsTasks.planRemoveAll", ["count": String(all.count)])) { onRemove(all) }
+                    linkButton(text("contactsTasks.planRemoveAll", ["count": String(all.count)])) { onRemove(all, changesLater) }
                 }
             }
         }
@@ -303,7 +316,7 @@ struct BookingSheet: View {
         guard let taskId else { return }
         let choice = BookingChoice(
             taskId: taskId, assigneeIds: people, dates: dates.sorted(), times: times,
-            text: customer.map { textsCustomer ?? $0.on }
+            text: customer.map { textsCustomer ?? $0.on }, later: changesLater
         )
         saving = true
         Task {

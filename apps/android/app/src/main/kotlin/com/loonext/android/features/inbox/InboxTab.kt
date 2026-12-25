@@ -158,6 +158,7 @@ import com.loonext.android.core.net.ApiClient
 import com.loonext.android.features.shell.PhoneLineMenu
 import com.loonext.android.features.shell.selectedPhoneLine
 import com.loonext.android.features.shell.LocalShellPageActive
+import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.ThreadScreen
 import com.loonext.android.features.thread.appendPage
@@ -1516,7 +1517,7 @@ private fun InboxList(
     val outboxRows by remember(graph) { graph.outbox.rows }.collectAsState(initial = emptyList())
     val outboxStatuses = remember(outboxRows, companyId, me.user_id) {
         outboxRows.filter { row ->
-            row.companyId == companyId && (row.ownerUserId == null || row.ownerUserId == me.user_id)
+            row.companyId == companyId && row.kind != QueuedKind.DONE && (row.ownerUserId == null || row.ownerUserId == me.user_id)
         }.groupBy { it.conversationId }.mapValues { (_, rows) -> rows.any { it.blocked } }
     }
     val lines = me.company?.numbers.orEmpty().mapNotNull { number ->
@@ -2289,7 +2290,12 @@ private fun ConversationRow(
                     flagAndTime()
                 }
             }
-            val snippet = messagePreview(row.last_message)
+            val firstTextAt = row.first_text_at?.takeIf { row.last_message == null }
+            val snippet = if (firstTextAt != null) {
+                t("inbox.rowScheduledFor", "when" to TimestampFormat.label(firstTextAt, TimestampFormat.Style.LONG))
+            } else {
+                messagePreview(row.last_message)
+            }
             // A message carrying media reads differently at a glance from one
             // that is only text. The clip shows whenever there is an attachment,
             // including alongside a caption, where the label alone would not

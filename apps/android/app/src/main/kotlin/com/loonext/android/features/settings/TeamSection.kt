@@ -76,6 +76,7 @@ import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.shareText
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -85,6 +86,12 @@ private const val REMOVE = "remove"
 private const val COPY_LINK = "copy-link"
 private const val RESEND = "resend"
 private const val CANCEL_INVITE = "cancel-invite"
+
+private val ASSIGNABLE_ROLES =
+    listOf(MemberRole.MEMBER, MemberRole.ADMIN, MemberRole.READ_ONLY, MemberRole.BOOKKEEPER)
+
+/** A link is passed around, so it never makes an admin. */
+private val LINK_ROLES = ASSIGNABLE_ROLES - MemberRole.ADMIN
 
 /** Everything the team screen shows, loaded together. */
 private data class TeamData(
@@ -150,14 +157,10 @@ private fun RoleField(
     label: String,
     onSelect: (String) -> Unit,
     fillWidth: Boolean = false,
+    roles: List<String> = ASSIGNABLE_ROLES,
 ) {
     SelectField(
-        options = listOf(
-            MemberRole.MEMBER,
-            MemberRole.ADMIN,
-            MemberRole.READ_ONLY,
-            MemberRole.BOOKKEEPER,
-        ).map { SelectOption(it, roleLabel(it), roleBlurb(it)) },
+        options = roles.map { SelectOption(it, roleLabel(it), roleBlurb(it)) },
         selected = role,
         onSelect = onSelect,
         enabled = enabled,
@@ -469,8 +472,13 @@ internal fun InvitesCard(
 
     fun send() {
         val trimmed = email.trim()
-        if (!trimmed.contains('@') || trimmed.length < 3) {
-            formError = AppStrings.translate(locale, "settingsMore.enterTeammateEmail")
+        val problem = when {
+            trimmed.isEmpty() -> "settingsMore.adminNeedsEmail".takeIf { role == MemberRole.ADMIN }
+            !trimmed.contains('@') || trimmed.length < 3 -> "settingsMore.enterTeammateEmail"
+            else -> null
+        }
+        if (problem != null) {
+            formError = AppStrings.translate(locale, problem)
             return
         }
         sending = true
@@ -478,7 +486,7 @@ internal fun InvitesCard(
         coroutines.launch {
             try {
                 val invite = scope.repo.createInvite(
-                    scope.companyId, trimmed, role, inviteNoteOrNull(note),
+                    scope.companyId, trimmed.ifEmpty { null }, role, inviteNoteOrNull(note),
                 )
                 // The note goes with the email: the next invite is for somebody
                 // else, who should not get these words by accident.
@@ -486,6 +494,12 @@ internal fun InvitesCard(
                 note = ""
                 isAddingNote = false
                 haptics.confirm()
+                val link = invite.link
+                if (link != null) {
+                    context.shareText(inviteShareText(locale, company.name, link))
+                    onChanged()
+                    return@launch
+                }
                 val notEmailed = invite.email_sent == false
                 if (notEmailed) copyToClipboard(context, inviteClipLabel, inviteLink(invite.id))
                 scope.showMessage(
@@ -525,6 +539,7 @@ internal fun InvitesCard(
                 singleLine = true,
                 enabled = !sending,
                 label = { Text(t("settingsMore.email")) },
+                supportingText = { Text(t("settingsMore.emailOrLink")) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             )
             Spacer(Modifier.height(12.dp))
@@ -564,8 +579,13 @@ internal fun InvitesCard(
                         Text(t("settingsMore.inviteAddNote"))
                     }
                 }
-                Button(onClick = ::send, enabled = !sending && email.isNotBlank()) {
-                    Text(t(if (sending) "settingsMore.inviting" else "settingsMore.invite"))
+                Button(onClick = ::send, enabled = !sending) {
+                    val label = when {
+                        sending -> "settingsMore.inviting"
+                        email.isBlank() -> "settingsMore.shareInviteLink"
+                        else -> "settingsMore.invite"
+                    }
+                    Text(t(label))
                 }
             }
             InlineError(formError)
@@ -580,14 +600,14 @@ internal fun InvitesCard(
             )
             pending.forEachIndexed { index, invite ->
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                key(invite.id) { InviteRow(scope, invite, onChanged) }
+                key(invite.id) { InviteRow(scope, company.name, invite, onChanged) }
             }
         }
     }
 }
 
 @Composable
-private fun InviteRow(scope: SettingsScope, invite: Invite, onChanged: () -> Unit) {
+private fun InviteRow(scope: SettingsScope, companyName: String, invite: Invite, onChanged: () -> Unit) {
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
     val haptics = rememberHaptics()
@@ -597,12 +617,15 @@ private fun InviteRow(scope: SettingsScope, invite: Invite, onChanged: () -> Uni
     val canResend = invite.allowed_actions?.contains("resend") == true
     var busy by remember { mutableStateOf(false) }
 
-    fun change(doneKey: String, save: suspend () -> Unit) {
+    val name = if (invite.isLink) t("settingsMore.inviteLinkClipLabel") else invite.email
+    val resendKey = if (invite.isLink) "settingsMore.newInviteLink" else "settingsMore.resendInvite"
+
+    /** [save] answers with what to say, or null when the screen already shows it. */
+    fun change(save: suspend () -> String?) {
         busy = true
         coroutines.launch {
             try {
-                save()
-                scope.showMessage(AppStrings.translate(locale, doneKey))
+                save()?.let { scope.showMessage(AppStrings.translate(locale, it)) }
                 onChanged()
             } catch (cause: Exception) {
                 scope.showMessage(cause.userMessage(locale))
@@ -614,7 +637,12 @@ private fun InviteRow(scope: SettingsScope, invite: Invite, onChanged: () -> Uni
 
     fun resend() {
         haptics.tap()
-        change("settingsMore.inviteResent") { scope.repo.resendInvite(scope.companyId, invite.id) }
+        change {
+            val link = scope.repo.resendInvite(scope.companyId, invite.id).link
+            if (link == null) return@change "settingsMore.inviteResent"
+            context.shareText(inviteShareText(locale, companyName, link))
+            null
+        }
     }
 
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
@@ -623,13 +651,24 @@ private fun InviteRow(scope: SettingsScope, invite: Invite, onChanged: () -> Uni
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(invite.email, style = MaterialTheme.typography.bodyMedium)
+                Text(name, style = MaterialTheme.typography.bodyMedium)
                 if (expired) StatusPill(t("settingsMore.inviteExpired"), PillTone.Neutral)
             }
-            Text(
-                roleLabel(invite.role),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Spacer(Modifier.height(4.dp))
+            RoleField(
+                role = invite.role,
+                enabled = !busy,
+                label = t("settingsMore.roleLabel"),
+                roles = if (invite.isLink) LINK_ROLES else ASSIGNABLE_ROLES,
+                onSelect = { role ->
+                    if (role != invite.role) {
+                        haptics.tap()
+                        change {
+                            scope.repo.changeInviteRole(scope.companyId, invite.id, role)
+                            null
+                        }
+                    }
+                },
             )
             // #521: a note cannot be changed once it is sent, so this is the only
             // place the person who wrote it can read it again.
@@ -646,16 +685,16 @@ private fun InviteRow(scope: SettingsScope, invite: Invite, onChanged: () -> Uni
         if (expired && canResend) {
             Spacer(Modifier.width(8.dp))
             SecondaryButton(onClick = ::resend, enabled = !busy, compact = true) {
-                Text(t("settingsMore.resendInvite"))
+                Text(t(resendKey))
             }
         }
         RowMenu(
-            name = invite.email,
+            name = name,
             enabled = !busy,
             actions = listOf(
-                RecordAction(COPY_LINK, "settingsMore.copyLink", ActionGroup.PRIMARY, allowed = !expired),
+                RecordAction(COPY_LINK, "settingsMore.copyLink", ActionGroup.PRIMARY, allowed = !expired && !invite.isLink),
                 RecordAction(
-                    RESEND, "settingsMore.resendInvite", ActionGroup.PRIMARY,
+                    RESEND, resendKey, ActionGroup.PRIMARY,
                     allowed = canResend && !expired,
                 ),
                 // #722: no cancelling where the server will not take it.
@@ -675,8 +714,9 @@ private fun InviteRow(scope: SettingsScope, invite: Invite, onChanged: () -> Uni
                     RESEND -> resend()
                     CANCEL_INVITE -> {
                         haptics.reject()
-                        change("settingsMore.inviteRevoked") {
+                        change {
                             scope.repo.revokeInvite(scope.companyId, invite.id)
+                            "settingsMore.inviteRevoked"
                         }
                     }
                 }
@@ -684,6 +724,9 @@ private fun InviteRow(scope: SettingsScope, invite: Invite, onChanged: () -> Uni
         )
     }
 }
+
+private fun inviteShareText(locale: String?, company: String, link: String): String =
+    AppStrings.translate(locale, "settingsMore.inviteShareText", mapOf("company" to company, "link" to link))
 
 /** The "⋯" at the end of a person's or an invite's row. */
 @Composable

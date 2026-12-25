@@ -62,6 +62,8 @@ private struct ScheduledStripRow: View {
     @State private var saving = false
     @State private var draft = ""
 
+    private var mediaLabel: String? { scheduledMediaLabel(row) }
+
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     var body: some View {
@@ -75,10 +77,11 @@ private struct ScheduledStripRow: View {
                 let lead = row.isHeld
                     ? AppStrings.translate(appLocale, "thread.scheduledWaiting")
                     : sendAtOf(row, locale: appLocale)
+                let words = row.body.isEmpty ? mediaLabel ?? "" : row.body
                 Button {
                     expanded.toggle()
                 } label: {
-                    Text("\(lead). \(row.body)")
+                    Text("\(lead). \(words)")
                         .font(.golos(12))
                         .lineLimit(expanded ? nil : 2)
                         .multilineTextAlignment(.leading)
@@ -87,6 +90,11 @@ private struct ScheduledStripRow: View {
                 }
                 .buttonStyle(.plain)
 
+                if let mediaLabel, !row.body.isEmpty {
+                    Text(mediaLabel)
+                        .font(.golos(11))
+                        .foregroundStyle(BrandColor.muted500)
+                }
                 if row.isHeld, let reason = ScheduledSend.holdText(
                     reasonKey: row.held_reason_key,
                     storedEnglish: row.held_reason,
@@ -181,7 +189,7 @@ private struct ScheduledStripRow: View {
                         SheetMainAction {
                             Button(t("common.save")) { save(body: draft) }
                                 .disabled(saving || draft.utf16.count > ScheduledSend.bodyMax
-                                    || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                                    || (mediaLabel == nil && draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
                         }
                     }
             }
@@ -218,6 +226,12 @@ private struct ScheduledStripRow: View {
             }
         }
     }
+}
+
+/// "2 photos", or nil when the text is only words.
+func scheduledMediaLabel(_ row: ScheduledMessage) -> String? {
+    guard let media = row.media, !media.isEmpty else { return nil }
+    return attachmentLabel(kind: sharedMediaKind(media.map { MediaKind.of($0.content_type) }), count: media.count)
 }
 
 /// "Tue, 8:00 AM" in the DESTINATION's zone.

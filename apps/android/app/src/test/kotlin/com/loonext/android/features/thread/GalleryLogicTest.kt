@@ -49,16 +49,11 @@ class GalleryLogicTest {
     }
 
     @Test
-    fun `file name falls back honestly when the record has none`() {
-        assertEquals("quote.pdf", galleryFileName(item("x", "file", fileName = "quote.pdf")))
-        assertEquals(
-            "Text-message attachment",
-            galleryFileName(item("x", "file", source = "mms")),
-        )
-        assertEquals(
-            "Attachment",
-            galleryFileName(item("x", "file", source = "note", fileName = "  ")),
-        )
+    fun `an item without a file name says what it is, in the reader's language`() {
+        assertEquals("quote.pdf", galleryItemLabel(item("x", "file", fileName = "quote.pdf"), "en"))
+        assertEquals("Photo", galleryItemLabel(item("x", "image"), "en"))
+        assertEquals("File", galleryItemLabel(item("x", "file", source = "note", fileName = "  "), "en"))
+        assertEquals("Fichier", galleryItemLabel(item("x", "file"), "fr-CA"))
     }
 
     @Test

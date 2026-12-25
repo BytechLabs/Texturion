@@ -14,6 +14,7 @@ import Link from "next/link";
 import { avatarInitials, isFlaggedUrgent, mmsMediaKind, URGENT_BADGE_LABEL } from '@loonext/shared';
 import { attachmentLabel, sharedMediaKind } from "@/lib/attachments/media-label";
 import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
 import type { ThreadData } from "@/lib/api/cache";
 import { keys } from "@/lib/api/keys";
 import type {
@@ -25,7 +26,7 @@ import type {
 import { useCachedQuery } from "@/lib/api/use-cached-query";
 import { useCompanyId } from "@/lib/company/provider";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
-import { formatAbsoluteDateTime } from "@/lib/format/time";
+import { formatAbsoluteDateTime, formatTimestamp } from "@/lib/format/time";
 import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
 import type { MessagePreview } from "@/lib/inbox/message-preview";
 import { inboxHref } from "@/lib/inbox/thread-href";
@@ -78,6 +79,13 @@ function useSnippet(conversation: ConversationListItem): MessagePreview | null {
     };
   }
   return row ? previewFromSnippet(row) : null;
+}
+
+/** "Scheduled for Mon 8:00 AM" on a conversation whose first text is still waiting. */
+function firstTextLabel(conversation: ConversationListItem, t: Translate): string | null {
+  return conversation.first_text_at
+    ? t("inbox.rowScheduledFor", { when: formatTimestamp(conversation.first_text_at, { style: "long", t }) })
+    : null;
 }
 
 function TagChip({ tag }: { tag: Tag }) {
@@ -156,7 +164,7 @@ function ConversationRowView({
 
   const previewText = snippet
     ? previewLine(snippet, t)
-    : (conversation.contact.name
+    : firstTextLabel(conversation, t) ?? (conversation.contact.name
       ? formatPhone(conversation.contact.phone_e164)
       : "");
   // With a caption, the preview shows the text and the clip icon carries the

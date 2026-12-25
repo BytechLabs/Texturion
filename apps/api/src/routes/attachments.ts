@@ -103,6 +103,19 @@ const uuidPattern =
 
 type Db = ReturnType<typeof getDb>;
 
+interface StoredUpload {
+  id: string;
+  owner_type: OwnerType;
+  owner_id: string;
+  conversation_id: string | null;
+  file_name: string;
+  content_type: string;
+  size_bytes: number;
+  created_at: string;
+  preview_path: string | null;
+  content_sha256: string | null;
+}
+
 /**
  * Resolve the owning note and its conversation for company-scoped
  * authorization + the denormalized `conversation_id` (D19 §2.1). A note owner
@@ -526,23 +539,16 @@ attachmentsRoutes.post("/attachments", requireCapability("conversations.note"), 
   }
 
   // Soft per-owner cap of 10 (D19 §2.4) — count live rows first.
-  const existing = unwrap<{ id: string }[]>(
+  const existing = unwrap<StoredUpload[]>(
     await db
       .from("attachments")
-      .select("id")
+      .select("id,owner_type,owner_id,conversation_id,file_name,content_type,size_bytes,created_at,preview_path,content_sha256")
       .eq("company_id", companyId)
       .eq("owner_type", ownerType)
       .eq("owner_id", ownerId)
       .is("deleted_at", null),
     "attachment count",
   );
-  if (existing.length >= MAX_ATTACHMENTS_PER_OWNER) {
-    throw new ApiError(
-      "validation_failed",
-      `owner: at most ${MAX_ATTACHMENTS_PER_OWNER} attachments per ${ownerType}.`,
-    );
-  }
-
   const bytes = new Uint8Array(await blob.arrayBuffer());
   if (bytes.byteLength === 0) {
     throw new ApiError("validation_failed", "file: is empty.");
@@ -628,6 +634,19 @@ attachmentsRoutes.post("/attachments", requireCapability("conversations.note"), 
   // one workspace's row serving bytes another uploaded — a bug near the
   // reference counting would then be a data leak rather than a broken image.
   const contentSha256 = await sha256Hex(bytes);
+  // D224: a phone that lost our answer uploads the photo again. It is already on
+  // the note, so that is the answer, even when the note is now full.
+  const saved = existing.find((row) => row.content_sha256 === contentSha256);
+  if (saved) {
+    const { preview_path: savedPreview, content_sha256: _hash, ...row } = saved;
+    return c.json({ ...row, has_preview: savedPreview !== null }, 200);
+  }
+  if (existing.length >= MAX_ATTACHMENTS_PER_OWNER) {
+    throw new ApiError(
+      "validation_failed",
+      `owner: at most ${MAX_ATTACHMENTS_PER_OWNER} attachments per ${ownerType}.`,
+    );
+  }
   const { data: twinData, error: twinError } = await db.rpc(
     "api_attachment_by_content",
     { p_company_id: companyId, p_sha256: contentSha256 },

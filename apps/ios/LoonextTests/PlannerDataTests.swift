@@ -233,6 +233,16 @@ final class PlannerDataTests: XCTestCase {
         }
     }
 
+    func testTheVisitsAfterThisOneChangeOnlyWhenAsked() throws {
+        var choice = choice("roof", ["ana"], ["2026-12-24"])
+        XCTAssertNil(makeWeek().change(for: choice).later)
+        choice.later = true
+        let request = BookingsRequest(day: "2026-12-21", task: nil, change: makeWeek().change(for: choice))
+        XCTAssertEqual(request.later, true)
+        let sent = try JSONDecoder().decode(BookingChange.self, from: JSONEncoder().encode(request))
+        XCTAssertEqual(sent.later, true)
+    }
+
     func testTheMessageSaysWhenTheTextGoes() throws {
         let now = try XCTUnwrap(parseWireTimestamp("2026-12-24T14:31:00Z"))
         func news(_ name: String?, _ at: String) -> String? {
@@ -252,6 +262,16 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(after.applying(BookingChange(remove: ["b1"])).bookings.map(\.task_id), ["sink"])
     }
 
+    func testDaysOffRunFromTheFirstPressedToTheLast() {
+        let first = PlannerClock.daysPicked([], pressing: "2026-12-30")
+        XCTAssertEqual(first, ["2026-12-30"])
+        let range = PlannerClock.daysPicked(first, pressing: "2027-01-02")
+        XCTAssertEqual(range, ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"])
+        XCTAssertEqual(PlannerClock.daysPicked(range, pressing: "2026-12-31"), ["2026-12-31"])
+        XCTAssertEqual(PlannerClock.daysPicked(first, pressing: "2026-12-29"), ["2026-12-29"])
+        XCTAssertEqual(PlannerClock.daysPicked(first, pressing: "2026-12-30"), [])
+    }
+
     // MARK: The server's answers
 
     func testAWeekFromTheServerIsRead() throws {
@@ -259,6 +279,7 @@ final class PlannerDataTests: XCTestCase {
         {"today":"2026-12-24","days":["2026-12-21"],"more_tasks":true,
          "people":[{"id":"ana","name":null,"own_hours":true,
            "hours":{"mon":{"open":"08:00","close":"17:00"},"sun":null},
+           "time_off":[{"id":"off-1","from":"2026-12-24","to":"2026-12-26"}],
            "days":{"2026-12-21":{"off":false,"start":"08:00","end":"17:00","free":"09:30"}}}],
          "tasks":[{"id":"roof","title":"Roof","due":null,"done":false,"booked":true,"minutes":null,"assignee_ids":["ana"]}],
          "bookings":[
@@ -269,6 +290,7 @@ final class PlannerDataTests: XCTestCase {
         let week = try JSONDecoder().decode(PlannerWeek.self, from: Data(json.utf8))
         XCTAssertEqual(week.person("ana")?.shownName(locale: "en"), "Teammate")
         XCTAssertEqual(week.person("ana")?.days["2026-12-21"]?.free, "09:30")
+        XCTAssertEqual(week.person("ana")?.time_off, [TimeOff(id: "off-1", from: "2026-12-24", to: "2026-12-26")])
         XCTAssertNil(week.bookings[0].warning)
         XCTAssertEqual(week.bookings[1].warning?.text(locale: "en"), "Needs 13 more min to drive there")
     }

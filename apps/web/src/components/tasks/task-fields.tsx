@@ -1,6 +1,6 @@
 "use client";
 
-import { AlignLeft, CalendarDays, Flag, MapPin, MessageSquare, Navigation, Plus, Repeat, Tag as TagIcon, User, Users, X } from "lucide-react";
+import { AlignLeft, CalendarDays, Flag, ListChecks, MapPin, MessageSquare, Navigation, Plus, Repeat, Tag as TagIcon, User, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
@@ -65,6 +65,8 @@ export interface TaskFieldsProps {
   addressSource?: string | null;
   notes: string;
   onNotes: (notes: string) => void;
+  /** Left out once there is a checklist, and before the task exists. */
+  onAddChecklist?: () => void;
   priority: TaskPriority | undefined;
   onPriority: (priority: TaskPriority) => void;
   labels: { key: string; name: string }[];
@@ -86,7 +88,7 @@ export interface TaskFieldsProps {
  */
 export function TaskFields({
   due, onDue, overdue, dueMarks, booking, bookedDay, assigneeIds, onAssignees, customer, onCustomer, threadLink, reminder, address,
-  onAddress,  addressSource, notes, onNotes, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
+  onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
   repeatSaved = false, textingCustomer,
 }: TaskFieldsProps) {
   const t = useT();
@@ -204,6 +206,7 @@ export function TaskFields({
         </FieldRow>
       )}
       <div className="flex flex-wrap items-center pt-1 pl-8">
+        {onAddChecklist && <AddButton icon={ListChecks} onClick={onAddChecklist}>{t("tasks.checklist")}</AddButton>}
         {!due && bookedDay && (
           <DueField value={due} onCommit={onDue}><AddButton icon={CalendarDays}>{t("tasks.dueDate")}</AddButton></DueField>
         )}

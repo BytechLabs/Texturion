@@ -46,6 +46,7 @@ class ForYouTasksTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var opened: String? = null
+    private var switchedTo: String? = null
 
     private fun open() {
         server.answer("GET /v1/for-you", ONE_TASK)
@@ -61,6 +62,7 @@ class ForYouTasksTest {
                         onOpenSettings = {},
                         onOpenLeadSources = {},
                         onOpenUnanswered = {},
+                        onSwitchWorkspace = { switchedTo = it },
                     )
                 }
             }
@@ -79,6 +81,29 @@ class ForYouTasksTest {
         compose.onNodeWithText(PLACE).assertExists()
         compose.onNodeWithText(TITLE).performClick()
         assertEquals("t1", opened)
+    }
+
+    @Test
+    fun `an invite from another business is accepted here and opens it`() {
+        server.answer(
+            "GET /v1/invites/mine",
+            """{"data":[{"id":"i1","company_id":"co_2","invited_by":"u9","email":"sam@example.test","role":"member",
+                "expires_at":"2020-01-01T00:00:00Z","created_at":"2020-01-01T00:00:00Z","company_name":"Pine Plumbing"}]}""",
+        )
+        open()
+        waitFor("Join Pine Plumbing")
+        compose.onNodeWithText("Join Pine Plumbing").performClick()
+        // Nothing answers the accept yet, so it has to say so and stay.
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); server.sent.any { "invites/accept" in it } }
+        waitFor("Join Pine Plumbing")
+        assertEquals(null, switchedTo)
+
+        server.answer(
+            "POST /v1/invites/accept",
+            """{"id":"m9","user_id":"u1","role":"member","created_at":"2020-01-01T00:00:00Z","company_id":"co_2"}""",
+        )
+        compose.onNodeWithText("Join Pine Plumbing").performClick()
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); switchedTo == "co_2" }
     }
 
     @Test

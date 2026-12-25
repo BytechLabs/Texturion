@@ -59,6 +59,17 @@ it.each([
   expect(link.getAttribute("href")).toBe("/inbox/conversation-1");
 });
 
+it("says when a first text is due", () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LocaleProvider userLocale="en">
+        <ConversationRow conversation={{ ...ROW, first_text_at: "2030-01-15T13:00:00Z" }} active={false} spamView={false} />
+      </LocaleProvider>
+    </QueryClientProvider>,
+  );
+  expect(screen.getByText(/^Scheduled: /u).textContent).toContain("2030");
+});
+
 const timestamp = "2026-11-17T20:00:00.000Z";
 const conversation: ConversationListItem = {
   id: "thread",

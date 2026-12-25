@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  Download,
-  FileText,
   Image as ImageIcon,
   ListChecks,
   MessageSquare,
@@ -13,19 +11,25 @@ import { useMemo, useState } from "react";
 import { ActivityTimeline } from "@/components/activity/activity-timeline";
 import { CallRow } from "@/components/calls/call-row";
 import { ConversationRow } from "@/components/inbox/conversation-row";
-import { fileLabel, formatBytes } from "@/components/thread/gallery-grouping";
+import {
+  AttachmentsGallery,
+  GalleryFileRow,
+  GalleryItemViewer,
+  GalleryThumb,
+} from "@/components/thread/attachments-gallery";
+import { itemsForTab } from "@/components/thread/gallery-grouping";
 import { LinkedTasks } from "@/components/tasks/linked-tasks";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { LoadError } from "@/components/ui/load-error";
-import { Timestamp } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
 import { useCalls } from "@/lib/api/calls";
 import { useConversations } from "@/lib/api/conversations";
 import { useAttachmentGallery } from "@/lib/api/gallery";
 import { flattenPages } from "@/lib/api/pagination";
-import type { ContactDetail } from "@/lib/api/types";
+import type { ContactDetail, GalleryItem } from "@/lib/api/types";
+import { contactDisplayName } from "@/lib/format/phone";
 
 import type { ContactPane } from "./contact-tabs";
 
@@ -40,12 +44,9 @@ export const CONTACT_LIST_CAP = 5;
 export function ContactHistory({
   contact,
   pane,
-  conversationId,
 }: {
   contact: ContactDetail;
   pane: ContactPane;
-  /** The contact's existing thread, when there is one; the Files list reads it. */
-  conversationId: string | null;
 }) {
   switch (pane) {
     case "activity": {
@@ -74,7 +75,7 @@ export function ContactHistory({
       );
     }
     case "files": {
-      return <FilesList conversationId={conversationId} />;
+      return <FilesList contact={contact} />;
     }
   }
 }
@@ -214,65 +215,60 @@ function CallsList({ contact }: { contact: ContactDetail }) {
   );
 }
 
-function FilesList({ conversationId }: { conversationId: string | null }) {
-  const gallery = useAttachmentGallery(
-    conversationId ?? "",
-    conversationId !== null,
-  );
-  const rows = useMemo(() => flattenPages(gallery.data), [gallery.data]);
-  if (conversationId === null) {
-    return <ListEmpty kind="files" icon={<ImageIcon />} />;
-  }
+/** Photos the Files tab shows before "See all": two rows of three on a phone. */
+const CONTACT_PHOTO_CAP = 6;
+
+/**
+ * The customer's newest photos and files, from every conversation and task.
+ * The gallery holds the rest.
+ */
+function FilesList({ contact }: { contact: ContactDetail }) {
+  const t = useT();
+  const scope = { contactId: contact.id };
+  const gallery = useAttachmentGallery(scope);
+  const items = useMemo(() => flattenPages(gallery.data), [gallery.data]);
+  const [viewing, setViewing] = useState<GalleryItem | null>(null);
+  const [allOpen, setAllOpen] = useState(false);
   if (gallery.isPending) return <ListLoading />;
   if (gallery.isError) {
     return <LoadError onRetry={() => void gallery.refetch()} />;
   }
-  if (rows.length === 0) return <ListEmpty kind="files" icon={<ImageIcon />} />;
+  if (items.length === 0) return <ListEmpty kind="files" icon={<ImageIcon />} />;
+
+  const photos = itemsForTab(items, "images").slice(0, CONTACT_PHOTO_CAP);
+  const files = itemsForTab(items, "files").slice(0, CONTACT_LIST_CAP);
+  const more =
+    (gallery.hasNextPage ?? false) || photos.length + files.length < items.length;
   return (
-    <Capped
-      rows={rows}
-      hasMore={gallery.hasNextPage ?? false}
-      fetching={gallery.isFetchingNextPage}
-      fetchMore={() => void gallery.fetchNextPage()}
-      render={(item) => {
-        const size = formatBytes(item.size_bytes);
-        return (
-          <li key={item.id}>
-            <a
-              href={item.url}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-3 p-3 hover:bg-app-tint/60"
-            >
-              <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-app-tint text-app-muted-2">
-                {item.kind === "image" ? (
-                  <ImageIcon
-                    className="size-4"
-                    strokeWidth={1.75}
-                    aria-hidden
-                  />
-                ) : (
-                  <FileText className="size-4" strokeWidth={1.75} aria-hidden />
-                )}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-app-ink">
-                  {fileLabel(item)}
-                </span>
-                <span className="block text-xs text-app-muted-2">
-                  {size ? `${size}, ` : ""}
-                  <Timestamp at={item.created_at} style="long" />
-                </span>
-              </span>
-              <Download
-                className="size-4 shrink-0 text-app-muted-2"
-                strokeWidth={1.75}
-                aria-hidden
-              />
-            </a>
-          </li>
-        );
-      }}
-    />
+    <div className="space-y-3">
+      {photos.length > 0 ? (
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {photos.map((item) => (
+            <GalleryThumb key={item.id} item={item} onOpen={() => setViewing(item)} />
+          ))}
+        </div>
+      ) : null}
+      {files.length > 0 ? (
+        <ul className="space-y-1">
+          {files.map((item) => (
+            <GalleryFileRow key={item.id} item={item} onOpen={() => setViewing(item)} />
+          ))}
+        </ul>
+      ) : null}
+      {more ? (
+        <Button type="button" variant="outline" size="sm" onClick={() => setAllOpen(true)}>
+          {t("appShell.contactSeeAllFiles")}
+        </Button>
+      ) : null}
+      {viewing ? (
+        <GalleryItemViewer item={viewing} onClose={() => setViewing(null)} />
+      ) : null}
+      <AttachmentsGallery
+        scope={scope}
+        open={allOpen}
+        onOpenChange={setAllOpen}
+        contactName={contactDisplayName(contact)}
+      />
+    </div>
   );
 }

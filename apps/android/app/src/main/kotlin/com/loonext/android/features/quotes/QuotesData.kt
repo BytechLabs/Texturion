@@ -1,9 +1,11 @@
 package com.loonext.android.features.quotes
 
+import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
-import com.loonext.android.core.net.ApiClient
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import kotlinx.serialization.Serializable
 
 /**
@@ -51,6 +53,12 @@ val QUOTE_STATUS_KEYS: Map<String, String> = mapOf(
 )
 
 object Quotes {
+    /** The expiry a crew member does not have to think about. */
+    const val EXPIRY_DAYS = 14L
+
+    fun defaultExpiry(nowMillis: Long): String =
+        Instant.ofEpochMilli(nowMillis).plus(EXPIRY_DAYS, ChronoUnit.DAYS).toString()
+
     /**
      * A decision is final. Expiry cannot un-accept a quote somebody accepted,
      * nor re-open one they declined — the deadline was for ANSWERING, and it
@@ -111,6 +119,12 @@ data class Quote(
     val created_at: String? = null,
     /** #722: what this member may do to the quote now (send); null from an older API. */
     val allowed_actions: List<String>? = null,
+    /** D221: when the customer was last texted a reminder. */
+    val reminded_at: String? = null,
+    /** Who it is for. */
+    val contact: QuoteContact? = null,
+    /** The task an accepted quote became. */
+    val task: QuoteTask? = null,
 ) {
     fun shownStatus(nowMillis: Long): String =
         Quotes.effectiveStatus(status, expires_at, nowMillis)
@@ -125,15 +139,25 @@ data class Quote(
 }
 
 @Serializable
+data class QuoteContact(val name: String? = null, val phone_e164: String? = null)
+
+/** [booked] once the work has a day, or is done. */
+@Serializable
+data class QuoteTask(val id: String, val booked: Boolean = false)
+
+@Serializable
 data class QuotePage(val data: List<Quote> = emptyList(), val total: Int? = null)
 
 /** The create body, typed rather than a map: kotlinx cannot serialise Any. */
 @Serializable
 private data class CreateQuoteBody(
-    val conversation_id: String,
+    val conversation_id: String? = null,
+    /** Instead of a conversation: this customer's, started if they have none (D231). */
+    val contact_id: String? = null,
     val amount_cents: Int,
     val description: String,
     val expires_at: String,
+    val replaces_quote_id: String? = null,
 )
 
 @Serializable
@@ -186,6 +210,8 @@ class QuotesRepository(private val api: ApiClient) {
         amountCents: Int,
         description: String,
         expiresAt: String,
+        /** The quote this one stands in for, withdrawn once this one is sent. */
+        replaces: String? = null,
     ): Quote = api.post(
         "/v1/quotes",
         body = CreateQuoteBody(
@@ -193,9 +219,32 @@ class QuotesRepository(private val api: ApiClient) {
             amount_cents = amountCents,
             description = description,
             expires_at = expiresAt,
+            replaces_quote_id = replaces,
         ),
         companyId = companyId,
     )
+
+    /** D231: from the customer's own page. The server picks the conversation, or starts one. */
+    suspend fun createForContact(
+        companyId: String,
+        contactId: String,
+        amountCents: Int,
+        description: String,
+        expiresAt: String,
+    ): Quote = api.post(
+        "/v1/quotes",
+        body = CreateQuoteBody(
+            contact_id = contactId,
+            amount_cents = amountCents,
+            description = description,
+            expires_at = expiresAt,
+        ),
+        companyId = companyId,
+    )
+
+    /** D221: text the customer again about a quote they have not answered. */
+    suspend fun remind(companyId: String, quoteId: String): Quote =
+        api.post("/v1/quotes/$quoteId/remind", companyId = companyId)
 
     suspend fun send(companyId: String, quoteId: String): SentQuote =
         api.post("/v1/quotes/$quoteId/send", companyId = companyId)

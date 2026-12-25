@@ -10,7 +10,9 @@ import { AskForPayment } from "./ask-for-payment";
 
 const fixture = vi.hoisted(() => ({
   companyLocale: "en",
+  readiness: "ready",
   create: vi.fn(async () => undefined),
+  record: vi.fn((_payment: unknown, { onSuccess }: { onSuccess: () => void }) => onSuccess()),
 }));
 
 vi.mock("@/i18n/provider", () => ({
@@ -27,13 +29,16 @@ vi.mock("@/lib/api/companies", () => ({
 }));
 
 vi.mock("@/lib/api/payments", () => ({
-  usePayoutAccount: () => ({ data: { readiness: "ready", currency: "cad" } }),
+  usePayoutAccount: () => ({ data: { readiness: fixture.readiness, currency: "cad" } }),
   useCreatePaymentRequest: () => ({ mutateAsync: fixture.create, isPending: false }),
+  useRecordPayment: () => ({ mutate: fixture.record, isPending: false }),
 }));
 
 beforeEach(() => {
   fixture.companyLocale = "en";
+  fixture.readiness = "ready";
   fixture.create.mockClear();
+  fixture.record.mockClear();
 });
 afterEach(cleanup);
 
@@ -92,4 +97,36 @@ it("keeps the quote and operator description when the customer's language update
   fireEvent.change(screen.getByLabelText("What for"), { target: { value: "Inspection" } });
   rerender(<AskForPayment conversationId="conversation-1" contactLocale="en" />);
   expect(screen.getByLabelText("What for")).toHaveProperty("value", "Inspection");
+});
+
+function pick(button: string, item: string) {
+  fireEvent.keyDown(screen.getByRole("button", { name: button }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+}
+
+it("writes down cash instead of texting the customer", () => {
+  render(<AskForPayment conversationId="conversation-1" />);
+  openRequest();
+  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "450" } });
+  pick("Already paid", "Cash");
+  expect(fixture.record).toHaveBeenCalledExactlyOnceWith(
+    { id: expect.any(String), amountCents: 45_000, description: "Deposit", paidBy: "cash" },
+    expect.anything(),
+  );
+  expect(fixture.create).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText("Amount")).toBeNull();
+});
+
+it("lets a business without cards record what was paid and what is owed", () => {
+  fixture.readiness = "not_connected";
+  render(<AskForPayment conversationId="conversation-1" />);
+  fireEvent.click(screen.getByRole("button", { name: "Record a payment" }));
+  expect(screen.getByRole("button", { name: "Paid" })).toHaveProperty("disabled", true);
+  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "80" } });
+  expect(screen.queryByText("They will receive:")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "They still owe it" }));
+  expect(fixture.record).toHaveBeenCalledExactlyOnceWith(
+    { id: expect.any(String), amountCents: 8000, description: "Work done", paidBy: null },
+    expect.anything(),
+  );
 });

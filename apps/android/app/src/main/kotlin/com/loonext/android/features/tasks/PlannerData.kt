@@ -48,12 +48,18 @@ internal data class PlannerBooking(
 @Serializable
 internal data class PlannerDay(val off: Boolean, val start: String, val end: String, val free: String)
 
+/** Whole days, both ends included. */
+@Serializable
+internal data class TimeOff(val id: String, val from: String, val to: String)
+
 @Serializable
 internal data class PlannerPerson(
     val id: String,
     val name: String? = null,
     val hours: Map<String, DayHours?> = emptyMap(),
     val own_hours: Boolean = false,
+    /** Days they are away, from today on. */
+    val time_off: List<TimeOff> = emptyList(),
     val days: Map<String, PlannerDay> = emptyMap(),
 )
 
@@ -68,6 +74,8 @@ internal data class PlannerTask(
     val due: String? = null,
     val done: Boolean = false,
     val booked: Boolean = false,
+    /** It is booked again by itself each time it comes round. */
+    val repeats: Boolean = false,
     val minutes: Int? = null,
     val assignee_ids: List<String> = emptyList(),
     /** Null when there is no customer to text. */
@@ -99,6 +107,8 @@ internal data class BookingChange(
     val reminders: List<TaskReminder>? = null,
     /** Tasks whose customer is told about the visit. */
     val texts: List<String>? = null,
+    /** Do the same to the visits after this one, for a task that repeats. */
+    val later: Boolean? = null,
 )
 
 /** The customer who will be told they are booked, and when. */
@@ -114,6 +124,26 @@ internal data class SavedBookings(
     /** The text a customer will get because their visit changed. */
     val correction: BookingCorrection? = null,
     val text: VisitText? = null,
+    /** Every time the task repeats is now booked like this. */
+    val repeated: Boolean = false,
+)
+
+/** What came of saving days off, with the visits still booked on them. */
+@Serializable
+internal data class SavedTimeOff(val week: PlannerWeek, val id: String, val visits: Int = 0, val first_visit: String? = null)
+
+@Serializable
+private data class PlannerAnswer(val week: PlannerWeek)
+
+@Serializable
+private data class SaveTimeOff(
+    val day: String,
+    val days: Int,
+    val task: String?,
+    val assignee_id: String,
+    val from: String,
+    val to: String,
+    val undo: Boolean,
 )
 
 @Serializable
@@ -126,6 +156,7 @@ private data class SaveBookings(
     val assignees: List<TaskPeople>?,
     val reminders: List<TaskReminder>?,
     val texts: List<String>?,
+    val later: Boolean?,
 )
 
 /** One visit of a day being moved, where it lands. */
@@ -181,6 +212,8 @@ internal data class BookingChoice(
     val end: String,
     /** Whether the customer is told about the visit and reminded of it. Null when that wasn't offered. */
     val text: Boolean? = null,
+    /** Whether the visits after this one change too. */
+    val later: Boolean = false,
 )
 
 /** Reads and saves weeks. [task] is always among the tasks read, booked or not. */
@@ -196,7 +229,7 @@ internal class PlannerApi(private val api: ApiClient, private val companyId: Str
         "/v1/planner/bookings",
         SaveBookings(
             monday.toString(), LOADED_DAYS, task, change.save, change.remove, change.assignees, change.reminders,
-            change.texts,
+            change.texts, change.later,
         ),
         companyId,
     )
@@ -206,6 +239,21 @@ internal class PlannerApi(private val api: ApiClient, private val companyId: Str
         mapOf("from" to ask.from, "to" to ask.to, "person" to ask.person, "give_to" to ask.giveTo),
         companyId,
     )
+
+    /** With [undo], nobody is told: they were not told it was gone either. */
+    suspend fun addTimeOff(monday: LocalDate, assigneeId: String, from: String, to: String, undo: Boolean = false): SavedTimeOff =
+        api.post(
+            "/v1/planner/time-off",
+            SaveTimeOff(monday.toString(), LOADED_DAYS, task, assigneeId, from, to, undo),
+            companyId,
+        )
+
+    suspend fun removeTimeOff(monday: LocalDate, id: String, undo: Boolean = false): PlannerWeek =
+        api.deleteReturning<PlannerAnswer>(
+            "/v1/planner/time-off/$id",
+            companyId,
+            query = mapOf("day" to monday.toString(), "days" to LOADED_DAYS.toString(), "task" to task, "undo" to undo.toString()),
+        ).week
 
     /** Null [hours] goes back to the company's. */
     suspend fun saveHours(monday: LocalDate, assigneeId: String, hours: Map<String, DayHours>?): PlannerWeek = api.put(
@@ -219,6 +267,18 @@ internal class PlannerApi(private val api: ApiClient, private val companyId: Str
         },
         companyId,
     )
+}
+
+/**
+ * Pressing a day picks it. Pressing a later one takes every day up to it, and
+ * the next press starts again.
+ */
+internal fun daysPicked(picked: List<String>, day: String): List<String> {
+    val first = picked.singleOrNull() ?: return listOf(day)
+    if (day == first) return emptyList()
+    if (day < first) return listOf(day)
+    val last = LocalDate.parse(day)
+    return generateSequence(LocalDate.parse(first)) { it.plusDays(1) }.takeWhile { it <= last }.map { it.toString() }.toList()
 }
 
 /** The workspace's zone, or the phone's when the id is missing or unknown. */
@@ -344,6 +404,7 @@ internal fun PlannerWeek.changeFor(choice: BookingChoice, editing: List<PlannerB
         spare.map { it.id },
         reminders = choice.text?.let { listOf(TaskReminder(choice.taskId, it)) },
         texts = choice.text?.let { on -> if (on) listOf(choice.taskId) else emptyList() },
+        later = choice.later.takeIf { it },
     )
 }
 

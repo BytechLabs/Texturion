@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { roleHasCapability } from "@loonext/shared";
 import { Bell, CalendarClock, Loader2, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
@@ -25,6 +26,7 @@ import {
   findCachedTaskRow,
   useAddTaskLabel,
   useDeleteTask,
+  useLabelJobPhotos,
   useRemoveTaskLabel,
   useTask,
   useTaskConfirmation,
@@ -48,6 +50,7 @@ import { buildTaskActions } from "./task-actions";
 import { ADDRESS_SOURCES, readAddress, taskAddressLine } from "./task-address";
 import { taskAssigneeIds } from "./task-assignees";
 import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox, TaskNumber } from "./task-atoms";
+import { TaskChecklist } from "./task-checklist";
 import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
 import { showBookingCorrection } from "./task-correction-toast";
 import { taskDeleteContent, taskDeleteSummary } from "./task-delete";
@@ -180,6 +183,7 @@ function TaskDetailLoaded({
   const done = useTaskDone();
   const follow = useTaskFollow(task.id);
   const addLabel = useAddTaskLabel(conversationId);
+  const labelPhotos = useLabelJobPhotos(task.id);
   const removeLabel = useRemoveTaskLabel(conversationId);
 
   // #693: an edit to a repeating task asks which ones it reaches before anything is sent.
@@ -246,6 +250,10 @@ function TaskDetailLoaded({
     if (deleteContent.hasContent) setConfirmDelete(true);
     else runDelete(scope);
   };
+
+  /** The first line is being written. */
+  const [startsChecklist, setStartsChecklist] = useState(false);
+  const hasChecklist = startsChecklist || (task.checklist ?? []).length > 0;
 
   const [linking, setLinking] = useState<TaskRelation | null>(null);
   /** Chosen in the ⋯ menu, which has to close before the picker can have the focus. */
@@ -402,6 +410,7 @@ function TaskDetailLoaded({
             addressSource={sourceOfAddress(task, t)}
             notes={task.description}
             onNotes={(description) => save({ description }, "tasks.descriptionSaveFailed")}
+            onAddChecklist={noAccess || hasChecklist ? undefined : () => setStartsChecklist(true)}
             priority={task.priority}
             onPriority={(priority) => save({ priority })}
             labels={(task.labels ?? []).map((label) => ({ key: label.id, name: label.name }))}
@@ -427,15 +436,23 @@ function TaskDetailLoaded({
           {!noAccess && <ReferenceChips text={task.description} className="pl-10" />}
         </div>
 
+        {hasChecklist && <TaskChecklist task={task} readOnly={noAccess} />}
+
         {!noAccess && (
           <>
             <TaskSource task={task} />
             {task.attachments.length > 0 && (
               <section className="space-y-2">
                 <h2 className="text-sm font-semibold text-app-ink">{t("tasks.attachments")}</h2>
-                <TaskAttachments items={task.attachments} names={names} />
+                <TaskAttachments
+                  items={task.attachments}
+                  names={names}
+                  onLabel={roleHasCapability(role, "conversations.note")
+                    ? (noteId, phase, was) => labelPhotos.mutate({ noteId, phase, was }, { onError: failed("tasks.photosLabelFailed") })
+                    : undefined}
+                />
                 {task.allowed_actions?.includes("share_photos") && (
-                  <ShareJobPhotos taskId={task.id} photoCount={task.attachments.filter((item) => item.kind === "image").length} />
+                  <ShareJobPhotos task={task} />
                 )}
               </section>
             )}

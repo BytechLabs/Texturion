@@ -410,6 +410,7 @@ function MessageBubbleView({
       >
         <span id={authorId} className="sr-only">
           {note && senderName && `${t("thread.internalNote")}. `}
+          {message.edited_at && `${t("tasks.commentEdited")}. `}
           {t("thread.messageAuthorPrefix", { name: author })}
           {!hasBody && attachments.length > 0 && `${t("thread.attachments")}. `}
         </span>
@@ -441,6 +442,7 @@ function MessageBubbleView({
                 <span className="truncate">
                   {t("thread.internalNote")}
                   {senderName ? `, ${senderName}` : ""}
+                  {message.edited_at ? `, ${t("tasks.commentEdited")}` : ""}
                 </span>
               </span>
             )}

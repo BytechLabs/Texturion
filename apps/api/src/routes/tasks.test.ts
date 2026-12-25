@@ -142,6 +142,9 @@ function stubFetch(...routes: FetchRoute[]) {
       (url) => url.pathname.endsWith("/rest/v1/task_assignees"),
       () => [],
     ).route,
+    // D222: photos on a task's comments, and the customer's link to them.
+    stubRoute(restMatch(env, "GET", "task_comments"), () => []).route,
+    stubRoute(restMatch(env, "GET", "public_links"), () => []).route,
   );
 }
 
@@ -1538,6 +1541,51 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
     expect(laq.get("owner_id")).toBe(`in.(${TASK_ID})`);
   });
 
+  it("photos on a task's own comments are its photos, and the customer's link shows", async () => {
+    const detail = stubRoute(restMatch(env, "GET", "tasks"), () => [
+      taskRow({ message_id: null, conversation_id: null, messages: null }),
+    ]);
+    const comments = stubRoute(restMatch(env, "GET", "task_comments"), () => [
+      { id: NOTE_ID, task_id: TASK_ID, work_phase: "before", sent_by_user_id: NOTE_AUTHOR },
+    ]);
+    const files = stubRoute(
+      restMatch(env, "GET", "attachments", (url) => url.searchParams.get("owner_type") === "eq.task_comment"),
+      () => [
+        {
+          id: NOTE_ATT_ID,
+          owner_id: NOTE_ID,
+          file_name: null,
+          content_type: "image/jpeg",
+          size_bytes: 12,
+          created_at: "2026-07-02T14:00:00.000Z",
+        },
+      ],
+    );
+    const link = stubRoute(restMatch(env, "GET", "public_links"), () => [
+      { expires_at: "2026-08-01T00:00:00.000Z" },
+    ]);
+    stubFetch(
+      jwksRoute(auth),
+      membersRoute(),
+      numberAccessRoute(),
+      subscriptionRoute(),
+      detail.route,
+      comments.route,
+      files.route,
+      link.route,
+      ...["profiles", "attachments", "message_attachments", "messages", "conversation_events"].map(
+        (table) => stubRoute(restMatch(env, "GET", table), () => []).route,
+      ),
+    );
+
+    const response = await request("GET", `/v1/tasks/${TASK_ID}`);
+    const body = await response.json<Record<string, unknown>>();
+    expect(body.attachments).toMatchObject([
+      { id: NOTE_ATT_ID, source: "note", note_id: NOTE_ID, work_phase: "before", added_by_user_id: NOTE_AUTHOR },
+    ]);
+    expect(body.photo_share).toEqual({ expires_at: "2026-08-01T00:00:00.000Z" });
+  });
+
   it("#2: a note promoted to a task surfaces the source note's OWN files in the union", async () => {
     // Regression: promoting a note used to LOSE the note's files — create_task
     // set tasks.message_id but not the source note's messages.task_id, so
@@ -2201,7 +2249,7 @@ describe("POST /v1/tasks/bulk (#478)", () => {
   });
 
   it("assign forwards the people to ADD as p_target_user_ids (#689 C)", async () => {
-    const rpc = rpcStub({ ...ok, action: "assign" });
+    const rpc = rpcStub({ ...ok, action: "assign", applied: [] });
     stubFetch(jwksRoute(auth), membersRoute(), numberAccessRoute(), rpc.route);
     const response = await request("POST", "/v1/tasks/bulk", {
       action: "assign",

@@ -380,6 +380,11 @@ export function requireRole(minimum: MemberRole) {
   });
 }
 
+/** For a route that decides by more than the role, such as whose note it is. */
+export function roleRefused(c: Context<AppEnv>): Response {
+  return errorResponse(c, "forbidden", "Insufficient role for this action.");
+}
+
 /**
  * #315: gate on the CAPABILITY a route actually needs, rather than on a
  * position in a hierarchy that cannot describe a real crew.
@@ -396,7 +401,7 @@ export function requireCapability(capability: Capability) {
   return defineMiddleware<AppEnv>(async (c, next) => {
     const role: MemberRole | undefined = c.get("role");
     if (role === undefined || !roleHasCapability(role, capability)) {
-      return errorResponse(c, "forbidden", "Insufficient role for this action.");
+      return roleRefused(c);
     }
     await next();
   });

@@ -1,11 +1,12 @@
 package com.loonext.android.features.thread
 
-import com.loonext.android.core.model.allows
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,9 +29,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.loonext.android.core.i18n.t
+import com.loonext.android.features.payments.MarkPaidButton
+import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentState
 import com.loonext.android.features.payments.Payments
+import com.loonext.android.features.payments.paidByKey
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.features.compose.NoteAmber
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.settings.formatMoney
@@ -68,14 +73,10 @@ fun PaymentStrip(
     rows: List<PaymentRequest>,
     /**
      * Null for a reader who may not act on this thread (#315's view-only
-     * observer). They still SEE the money — the strip is a fact about the
-     * conversation, and hiding facts from an observer is not what that role
-     * means — but no row grows an X they would be refused for pressing.
+     * observer). They still SEE the money, and are offered no way to move it.
      */
-    onCancel: ((String) -> Unit)?,
+    changer: PaymentChanger?,
     modifier: Modifier = Modifier,
-    /** The row a cancel is in flight for; its X is held down until it lands. */
-    cancellingId: String? = null,
 ) {
     // No skeleton and no empty state: reserving space on every thread for
     // something almost every thread does not have is a permanent cost paid for
@@ -89,11 +90,7 @@ fun PaymentStrip(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         rows.forEach { row ->
-            PaymentRow(
-                row = row,
-                onCancel = onCancel?.let { cancel -> { cancel(row.id) } },
-                cancelling = cancellingId == row.id,
-            )
+            PaymentRow(row, changer)
         }
     }
 }
@@ -109,7 +106,8 @@ fun paymentRowsToShow(
     rows: List<PaymentRequest>,
     now: Long = System.currentTimeMillis(),
 ): List<PaymentRequest> = rows.filter {
-    Payments.isWorthShowing(it.state, it.created_at, it.paid_at, now)
+    // Money still owed stays, however long ago its link ran out.
+    it.can("mark_paid") || Payments.isWorthShowing(it.state, it.created_at, it.paid_at, now)
 }
 
 /** Three tones, because there are three things a reader has to do about a row. */
@@ -121,8 +119,9 @@ fun toneFor(state: PaymentState): PaymentTone = when (state) {
     PaymentState.REQUESTED, PaymentState.CANCELLED, PaymentState.EXPIRED -> PaymentTone.QUIET
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PaymentRow(row: PaymentRequest, onCancel: (() -> Unit)?, cancelling: Boolean) {
+private fun PaymentRow(row: PaymentRequest, changer: PaymentChanger?) {
     val haptics = rememberHaptics()
     val state = row.state
     val tone = toneFor(state)
@@ -177,7 +176,7 @@ private fun PaymentRow(row: PaymentRequest, onCancel: (() -> Unit)?, cancelling:
         val stateLabel = t(Payments.label(state))
         Column(Modifier.weight(1f)) {
             Text(
-                // "Paid · $250, Deposit". The state and the amount lead
+                // "Paid, $250, Deposit". The state and the amount lead
                 // because they are what somebody scanning the thread is
                 // checking; the description is what it was for, and it is the
                 // part that can be truncated without losing the answer.
@@ -198,6 +197,13 @@ private fun PaymentRow(row: PaymentRequest, onCancel: (() -> Unit)?, cancelling:
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            paidByKey(row.paid_by).takeIf { state == PaymentState.PAID }?.let { way ->
+                Text(
+                    t(way),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             val refunded = row.amount_refunded_cents
             if (state == PaymentState.REFUNDED && refunded != null) {
                 // How much went back, because a PARTIAL refund is a real event
@@ -219,14 +225,37 @@ private fun PaymentRow(row: PaymentRequest, onCancel: (() -> Unit)?, cancelling:
                     color = accent,
                 )
             }
+            if (changer != null) {
+                val free = changer.busyId != row.id
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (row.can("remind")) {
+                        SecondaryButton(onClick = { changer.remind(row) }, enabled = free, compact = true) {
+                            Text(t(if (changer.remindingId == row.id) "quotes.sending" else "quotes.remind"))
+                        }
+                    }
+                    if (row.can("mark_paid")) {
+                        MarkPaidButton(
+                            onPick = { changer.markPaid(row, it) },
+                            enabled = free,
+                            spoken = t("payments.markPaidAria", "amount" to amount, "description" to row.description),
+                            compact = true,
+                        )
+                    }
+                    if (row.can("mark_unpaid")) {
+                        SecondaryButton(onClick = { changer.markUnpaid(row) }, enabled = free, compact = true) {
+                            Text(t("payments.notPaid"))
+                        }
+                    }
+                }
+            }
         }
-        if (onCancel != null && Payments.cancellable(state) && row.allowed_actions.allows("cancel")) {
+        if (changer != null && (row.allowed_actions?.contains("cancel") ?: Payments.cancellable(state))) {
             IconButton(
                 onClick = {
                     haptics.tap()
-                    onCancel()
+                    changer.cancel(row)
                 },
-                enabled = !cancelling,
+                enabled = changer.busyId != row.id,
             ) {
                 Icon(
                     Icons.Filled.Close,

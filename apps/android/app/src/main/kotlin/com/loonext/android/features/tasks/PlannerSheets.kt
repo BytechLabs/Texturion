@@ -81,7 +81,8 @@ internal fun BookingSheet(
     onDismiss: () -> Unit,
     /** Also gets every day that was looked at. */
     onBook: (BookingChoice, PlannerWeek) -> Unit,
-    onRemove: (List<PlannerBooking>) -> Unit,
+    /** With true, the visits after it go too. */
+    onRemove: (List<PlannerBooking>, Boolean) -> Unit,
     onOpenTask: (String) -> Unit,
 ) {
     val editing = start.booking
@@ -98,6 +99,7 @@ internal fun BookingSheet(
     val hadCrew = remember { people.size > 1 }
     var typedTimes by remember { mutableStateOf(editing?.let { it.start to it.end }) }
     var text by remember { mutableStateOf<Boolean?>(null) }
+    var later by remember { mutableStateOf(false) }
 
     val task = week.task(taskId)
     val (begins, ends) = typedTimes
@@ -168,11 +170,14 @@ internal fun BookingSheet(
                 onChange = { text = it },
             )
         }
+        if (editing != null && task?.repeats == true) {
+            SwitchRow(t("contactsTasks.planLaterToo"), later) { later = it }
+        }
         Column {
             InlineError(error)
             Button(
                 onClick = {
-                    onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }), week)
+                    onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }, later), week)
                 },
                 enabled = ready && !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -180,11 +185,11 @@ internal fun BookingSheet(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (task != null) SecondaryButton(onClick = { onOpenTask(task.id) }, compact = true) { Text(t("contactsTasks.planOpenTask")) }
                 if (editing != null) {
-                    SecondaryButton(compact = true, onClick = { onRemove(visit) }, enabled = !busy) {
+                    SecondaryButton(compact = true, onClick = { onRemove(visit, later) }, enabled = !busy) {
                         Text(t("contactsTasks.planRemove"))
                     }
                     if (everyBooking.size > visit.size) {
-                        SecondaryButton(compact = true, onClick = { onRemove(everyBooking) }, enabled = !busy) {
+                        SecondaryButton(compact = true, onClick = { onRemove(everyBooking, later) }, enabled = !busy) {
                             Text(t("contactsTasks.planRemoveAll", "count" to everyBooking.size.toString()))
                         }
                     }

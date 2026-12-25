@@ -19,16 +19,16 @@ export function itemsForTab(items: GalleryItem[], tab: GalleryTab): GalleryItem[
 }
 
 /** Origin `source` → the display tag shown on a thumbnail (UI layer only). */
-export function sourceLabel(source: GallerySource): string {
+export function sourceLabel(source: GallerySource, t: Translate): string {
   switch (source) {
     case "mms": {
-      return "Message";
+      return t("thread.gallerySourceText");
     }
     case "note": {
-      return "Note";
+      return t("thread.gallerySourceNote");
     }
     case "task": {
-      return "Task";
+      return t("thread.task");
     }
   }
 }
@@ -85,8 +85,10 @@ export function formatBytes(bytes: number | null): string | null {
  * A readable file label for the Files list / download link: the stored file
  * name when present, else a plain fallback derived from the content type.
  */
-export function fileLabel(item: GalleryItem): string {
+export function fileLabel(item: GalleryItem, t: Translate): string {
   if (item.file_name && item.file_name.trim() !== "") return item.file_name;
-  const subtype = item.content_type?.split("/")[1]?.toUpperCase();
-  return subtype ? `${subtype} file` : "File";
+  if (item.kind === "image") return t("thread.mediaPhoto");
+  if (item.content_type?.startsWith("video/")) return t("thread.mediaVideo");
+  const type = item.content_type?.split("/")[1]?.toUpperCase();
+  return type ? t("thread.fileOfType", { type }) : t("thread.mediaFile");
 }

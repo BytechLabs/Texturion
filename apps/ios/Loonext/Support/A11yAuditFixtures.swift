@@ -311,7 +311,13 @@ enum A11yFixtureData {
             let message: [String: Any] = [
                 "id": "ms1", "body": textWords, "created_at": ago(days: 1), "direction": "inbound",
             ]
+            let photo: [String: Any] = [
+                "id": "at2", "source": "note", "kind": "image", "content_type": "image/jpeg", "size_bytes": 90_000,
+                "created_at": ago(days: 1), "note_id": "n2", "work_phase": "before", "added_by_user_id": "u1",
+            ]
             return task(id, "Install sink", [
+                "attachments": [photo], "photo_share": ["expires_at": ahead(days: 30)],
+                "allowed_actions": ["complete", "trash", "share_photos"],
                 "number": 102, "scheduled_at": time(1, 9), "confirmed_at": ago(days: 1),
                 "contact": dana(), "conversation_id": "cv1", "message_id": "ms1",
                 "source": ["kind": "message", "id": "ms1"], "source_message": message,
@@ -421,7 +427,8 @@ enum A11yFixtureData {
             working[day] = ["off": false, "start": "08:30", "end": "16:30", "free": "08:30"] as [String: Any]
         }
         let crew: [[String: Any]] = [
-            ["id": "u1", "name": "Sam Rivera", "hours": hours, "own_hours": true, "days": working],
+            ["id": "u1", "name": "Sam Rivera", "hours": hours, "own_hours": true, "days": working,
+             "time_off": [["id": "off-1", "from": days[8], "to": days[10]]]],
             ["id": "u2", "name": "Dana Whitcomb", "hours": hours, "own_hours": false, "days": working],
         ]
         let overlap = ["reason": "overlap", "title": "Replace faucet"]

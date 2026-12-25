@@ -16,11 +16,13 @@ const world = vi.hoisted(() => ({
   db: null as unknown,
   sendEmail: vi.fn(async () => undefined),
   opsNotice: vi.fn(),
+  pushNumberNotice: vi.fn(async (..._: unknown[]) => undefined),
 }));
 
 vi.mock("../db", () => ({ getDb: () => world.db }));
 vi.mock("../email/resend", () => ({ sendEmail: world.sendEmail }));
 vi.mock("../observability/capture", () => ({ opsNotice: world.opsNotice }));
+vi.mock("../notifications/number-notice", () => ({ pushNumberNotice: world.pushNumberNotice }));
 vi.mock("../audit/log", () => ({ recordAudit: vi.fn(async () => undefined) }));
 vi.mock("../billing/recipients", () => ({
   billingRecipients: vi.fn(async () => ["owner@acme.test"]),
@@ -150,10 +152,14 @@ describe("a port-out webhook delivered twice (#722)", () => {
     expect(db.numbers).toHaveLength(1);
     expect(world.opsNotice).toHaveBeenCalledOnce();
     expect(world.sendEmail).toHaveBeenCalledOnce();
+    expect(world.pushNumberNotice.mock.calls.map((call) => call[2])).toEqual([
+      { companyId: "c-1", kind: "numberLeft", number: "+16135551009" },
+    ]);
 
     await handlePortOutEvent(env, completed);
     expect(db.numbers).toHaveLength(1);
     expect(world.opsNotice, "ops was alerted again on the replay").toHaveBeenCalledOnce();
     expect(world.sendEmail, "the customer was emailed again on the replay").toHaveBeenCalledOnce();
+    expect(world.pushNumberNotice, "phones buzzed again on the replay").toHaveBeenCalledOnce();
   });
 });

@@ -75,6 +75,10 @@ const SELF_SCOPED_WRITES = new Set([
   "POST /company/ownership/claim",
   "POST /company/ownership/accept",
   "POST /company/ownership/cancel",
+  // Your own days off. The database refuses anybody else's unless you are the
+  // owner or an admin.
+  "POST /planner/time-off",
+  "DELETE /planner/time-off/:id",
   // #694: your own mute and follow on a thread. A row keyed to the caller's id
   // that only the senders read; it changes nobody else's notifications.
   "PUT /conversations/:id/mute",

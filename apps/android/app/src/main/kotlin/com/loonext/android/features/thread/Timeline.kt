@@ -6,6 +6,8 @@ import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.payments.PAID_BY_HAND
+import com.loonext.android.features.payments.paidByKey
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
@@ -13,6 +15,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import com.loonext.android.features.calls.formatCallDuration
@@ -98,6 +101,8 @@ data class PendingSend(
      * person and says why.
      */
     val blockedReason: String? = null,
+    /** D224: set for a private note, which the customer never sees. */
+    val note: WaitingNote? = null,
 )
 
 sealed interface TimelineItem {
@@ -276,6 +281,9 @@ fun dayLabel(day: LocalDate, today: LocalDate, locale: String? = null): String =
 private fun ConversationEvent.payloadString(key: String): String? =
     (payload[key] as? JsonPrimitive)?.contentOrNull
 
+private fun ConversationEvent.payloadBoolean(key: String): Boolean =
+    (payload[key] as? JsonPrimitive)?.booleanOrNull == true
+
 /**
  * A JSON NUMBER off the payload — `amount_cents` and its refund twin.
  *
@@ -448,6 +456,7 @@ fun eventLine(
         // fell through to the generic reading below and the transcript said
         // "Payment paid" where web said nothing at all.
         in PAYMENT_EVENT_TYPES -> paymentLine(event, actor, locale)
+        in QUOTE_EVENT_TYPES -> quoteLine(event, actor, locale)
         else -> event.type.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
 }
@@ -513,7 +522,12 @@ private fun paymentLine(
     val head = when (event.type) {
         // The crew, who have a user row, so these two carry their name.
         "payment_requested" ->
-            if (amount != null) {
+            // D228: written down by the crew, so it was never asked for.
+            if (amount != null && event.payloadBoolean("reopened")) {
+                say("thread.sysPaymentReopened", "by" to actor, "amount" to amount)
+            } else if (amount != null && event.payloadBoolean("written_down")) {
+                say("thread.sysPaymentOwed", "by" to actor, "amount" to amount)
+            } else if (amount != null) {
                 say("thread.sysPaymentRequested", "by" to actor, "amount" to amount)
             } else {
                 say("thread.sysPaymentRequestedGeneric", "by" to actor)
@@ -530,9 +544,17 @@ private fun paymentLine(
         // three of these — the Connect webhook writes them, and stamping a crew
         // member would put a name against somebody else's action — so they name
         // nobody, the way `appointment_confirmed` and `job_rated` already do.
-        "payment_paid" ->
-            if (amount != null) say("thread.sysPaymentPaid", "amount" to amount)
-            else say("thread.sysPaymentPaidGeneric")
+        "payment_paid" -> {
+            // Paid by hand names whoever wrote it down, because the customer didn't press anything.
+            val how = event.payloadString("paid_by")?.takeIf { it in PAID_BY_HAND }?.let(::paidByKey)
+            if (amount != null && how != null) {
+                say("thread.sysPaymentByHand", "by" to actor, "amount" to amount, "how" to say(how).lowercase())
+            } else if (amount != null) {
+                say("thread.sysPaymentPaid", "amount" to amount)
+            } else {
+                say("thread.sysPaymentPaidGeneric")
+            }
+        }
 
         "payment_refunded" -> {
             // What actually went back, when the webhook recorded it: a PARTIAL
@@ -573,6 +595,38 @@ private fun paymentLine(
     } else {
         head
     }
+}
+
+/** The quote types this timeline narrates (D221). The same set as quote-line.ts and Timeline.swift. */
+val QUOTE_EVENT_TYPES = setOf(
+    "quote_sent",
+    "quote_accepted",
+    "quote_declined",
+    "quote_withdrawn",
+    "quote_acceptance_reverted",
+)
+
+private fun quoteLine(event: ConversationEvent, actor: String, locale: String?): String {
+    val by = mapOf("by" to actor)
+    val line = when (event.type) {
+        "quote_sent" -> AppStrings.translate(locale, "thread.sysQuoteSent", by)
+        "quote_accepted" -> AppStrings.translate(locale, "thread.sysQuoteAccepted")
+        // The customer from their link, or somebody here who heard it on the phone.
+        "quote_declined" ->
+            if (event.actor_user_id == null) AppStrings.translate(locale, "thread.sysQuoteDeclined")
+            else AppStrings.translate(locale, "thread.sysQuoteDeclinedBy", by)
+        "quote_withdrawn" -> AppStrings.translate(locale, "thread.sysQuoteWithdrawn", by)
+        else -> AppStrings.translate(locale, "thread.sysQuoteReopened", by)
+    }
+    // Older rows and a reopened quote carry no figure, so the line stands alone.
+    val cents = event.payloadCents("amount_cents") ?: return line
+    val description = event.payloadString("description") ?: return line
+    val money = billingCurrencyOrNull(event.payloadString("currency")) ?: BillingCurrency.USD
+    return AppStrings.translate(
+        locale,
+        "thread.sysQuoteDetail",
+        mapOf("line" to line, "amount" to formatMoney(cents, money, locale = locale), "description" to description),
+    )
 }
 
 /**

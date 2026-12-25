@@ -38,11 +38,20 @@ export interface PlannerBooking {
   warning: PlannerWarning | null;
 }
 
+/** Whole days, both ends included. */
+export interface TimeOff {
+  id: string;
+  from: string;
+  to: string;
+}
+
 export interface PlannerPerson {
   id: string;
   name: string | null;
   hours: BusinessHours;
   own_hours: boolean;
+  /** Days they are away, from today on. */
+  time_off: TimeOff[];
   days: Record<string, { off: boolean; start: string; end: string; free: string }>;
 }
 
@@ -52,6 +61,8 @@ export interface PlannerTask {
   due: string | null;
   done: boolean;
   booked: boolean;
+  /** It is booked again by itself each time it comes round. */
+  repeats: boolean;
   minutes: number | null;
   assignee_ids: string[];
   /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
@@ -77,6 +88,8 @@ export interface BookingChange {
   reminders?: { task_id: string; on: boolean }[];
   /** Tasks whose customer is told about the visit. */
   texts?: string[];
+  /** Do the same to the visits after this one, for a task that repeats. */
+  later?: boolean;
 }
 
 interface SavedBookings {
@@ -86,6 +99,8 @@ interface SavedBookings {
   correction: BookingCorrection | null;
   /** Who will be told they are booked, and when. */
   text: { recipient: string | null; send_at: string } | null;
+  /** Every time the task repeats is now booked like this. */
+  repeated: boolean;
   undo: BookingChange;
 }
 
@@ -117,6 +132,8 @@ export interface BookingChoice {
   end: string;
   /** Whether the customer is told about the visit and reminded of it. Left out when that wasn't offered. */
   text?: boolean;
+  /** Whether the visits after this one change too. */
+  later?: boolean;
 }
 
 function minutesOf(time: string): number {
@@ -183,9 +200,10 @@ export function changeFor(week: PlannerWeek, choice: BookingChoice, editing: Pla
       return { id: id ?? crypto.randomUUID(), task_id: choice.taskId, assignee_id, date, start: choice.start, end: choice.end };
     });
   });
-  const { text } = choice;
+  const { text, later } = choice;
   return {
     save, remove: spare.map((booking) => booking.id),
+    ...(later && { later }),
     ...(text !== undefined && { reminders: [{ task_id: choice.taskId, on: text }], texts: text ? [choice.taskId] : [] }),
   };
 }
@@ -343,9 +361,9 @@ export function useSaveBookings(monday: string, task?: string) {
 
   function save(change: BookingChange, message: string) {
     mutation.mutate(change, {
-      onSuccess: ({ warning, text, undo }) => {
+      onSuccess: ({ warning, text, repeated, undo }) => {
         undoableToast({
-          message: [message, warning && `${warningText(warning, t)}.`, text && textNews(text, t)].filter(Boolean).join(" "),
+          message: [message, repeated && t("tasks.planEveryTime"), warning && `${warningText(warning, t)}.`, text && textNews(text, t)].filter(Boolean).join(" "),
           undoLabel: t("thread.undo"),
           onUndo: () => mutation.mutate(undo),
         });
@@ -366,4 +384,39 @@ export function useSaveHours(monday: string, task?: string) {
       }),
     onSuccess: (week) => client.setQueryData(keys.tasks.plannerWeek(companyId, monday, task), week),
   });
+}
+
+/** Pressing a day picks it. Pressing a later one takes every day up to it, and the next press starts again. */
+export function daysPicked(picked: string[], day: string): string[] {
+  const [first] = picked;
+  if (picked.length !== 1 || day < first) return [day];
+  const days = [first];
+  while (days[days.length - 1] < day) days.push(shiftDay(days[days.length - 1], 1));
+  return day === first ? [] : days;
+}
+
+type SavedTimeOff = { week: PlannerWeek; id: string; visits: number; first_visit: string | null };
+
+/** Saves days off and takes them back. Undo does the other one before anybody is told. */
+export function useTimeOff(monday: string, task?: string) {
+  const t = useT();
+  const { companyId } = useActiveCompany();
+  const client = useQueryClient();
+  const span = { day: monday, days: LOADED_DAYS, task };
+  const show = ({ week }: { week: PlannerWeek }) => {
+    client.setQueryData(keys.tasks.plannerWeek(companyId, monday, task), week);
+    void client.invalidateQueries({ queryKey: keys.tasks.plannerWeeks(companyId) });
+  };
+  const onError = (error: Error) => toast.error(error.message || t("tasks.updateFailed"));
+  const add = useMutation({
+    mutationFn: (off: { assignee_id: string; from: string; to: string; undo?: boolean }) =>
+      apiFetch<SavedTimeOff>("/v1/planner/time-off", { companyId, method: "POST", body: { ...span, ...off } }),
+    onSuccess: show, onError,
+  });
+  const remove = useMutation({
+    mutationFn: ({ id, undo }: { id: string; undo?: boolean }) =>
+      apiFetch<{ week: PlannerWeek }>(`/v1/planner/time-off/${id}`, { companyId, method: "DELETE", searchParams: { ...span, undo } }),
+    onSuccess: show, onError,
+  });
+  return { add, remove, saving: add.isPending || remove.isPending };
 }

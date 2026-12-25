@@ -88,6 +88,8 @@ struct PendingSend: Identifiable, Equatable, Sendable {
     /// automatically — an answer is not an outage — so the row waits for the
     /// person and says why.
     var blockedReason: String? = nil
+    /// D224: set for a private note, which the customer never sees.
+    var note: WaitingNote? = nil
 
     var id: String { localId }
 }
@@ -508,6 +510,12 @@ func eventLine(
          "payment_refunded",
          "payment_disputed":
         return paymentEventLine(event, actor: actor, locale: locale)
+    case "quote_sent",
+         "quote_accepted",
+         "quote_declined",
+         "quote_withdrawn",
+         "quote_acceptance_reverted":
+        return quoteEventLine(event, actor: actor, locale: locale)
     default:
         return humanizedEventType(event.type)
     }
@@ -587,6 +595,18 @@ func paymentEventLine(
 
     let head: String
     switch event.type {
+    // D228: written down by the crew, so it was never asked for.
+    case "payment_requested" where money(cents) != nil && event.payload["reopened"]?.boolValue == true:
+        head = say("thread.sysPaymentReopened", ["by": actor, "amount": money(cents) ?? ""])
+
+    case "payment_requested" where money(cents) != nil && event.payload["written_down"]?.boolValue == true:
+        head = say("thread.sysPaymentOwed", ["by": actor, "amount": money(cents) ?? ""])
+
+    // Paid by hand names whoever wrote it down, because the customer didn't press anything.
+    case "payment_paid" where money(cents) != nil && paidByHand.contains(event.payload["paid_by"]?.stringValue ?? ""):
+        let how = say(paidByKey(event.payload["paid_by"]?.stringValue) ?? "payments.byOther").lowercased()
+        head = say("thread.sysPaymentByHand", ["by": actor, "amount": money(cents) ?? "", "how": how])
+
     case "payment_requested":
         head = money(cents)
             .map { say("thread.sysPaymentRequested", ["by": actor, "amount": $0]) }
@@ -635,6 +655,39 @@ func paymentEventLine(
             "thread.sysPaymentWithDescription",
             ["line": head, "description": description]
         )
+}
+
+/// The five quote lines (D221). Word for word with web and Android.
+func quoteEventLine(_ event: ConversationEvent, actor: String, locale: String? = nil) -> String {
+    let line: String
+    switch event.type {
+    case "quote_sent":
+        line = AppStrings.translate(locale, "thread.sysQuoteSent", ["by": actor])
+    case "quote_accepted":
+        line = AppStrings.translate(locale, "thread.sysQuoteAccepted")
+    case "quote_declined":
+        // The customer from their link, or somebody here who heard it on the phone.
+        line = event.actor_user_id == nil
+            ? AppStrings.translate(locale, "thread.sysQuoteDeclined")
+            : AppStrings.translate(locale, "thread.sysQuoteDeclinedBy", ["by": actor])
+    case "quote_withdrawn":
+        line = AppStrings.translate(locale, "thread.sysQuoteWithdrawn", ["by": actor])
+    default:
+        line = AppStrings.translate(locale, "thread.sysQuoteReopened", ["by": actor])
+    }
+    // Older rows and a reopened quote carry no figure, so the line stands alone.
+    guard let cents = event.payload["amount_cents"]?.intValue,
+          let description = event.payload["description"]?.stringValue else { return line }
+    let currency = BillingCurrency(rawValue: event.payload["currency"]?.stringValue ?? "") ?? .usd
+    return AppStrings.translate(
+        locale,
+        "thread.sysQuoteDetail",
+        [
+            "line": line,
+            "amount": formatMoneyIn(cents, currency, audience: currency, locale: locale),
+            "description": description,
+        ]
+    )
 }
 
 /**

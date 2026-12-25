@@ -1,10 +1,12 @@
 package com.loonext.android.features.contacts
 
 import com.loonext.android.core.auth.await
+import com.loonext.android.core.model.Attachment
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.features.attachments.AttachmentPreview
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -48,6 +50,8 @@ class MultipartClient(private val api: ApiClient, private val baseUrl: String) {
          * arrive together.
          */
         preview: ByteArray? = null,
+        /** Stops when somebody else has signed in since the file was queued. */
+        expectedUserId: String? = null,
     ): String {
         val session = api.freshSession() ?: throw ApiException(
             ApiErrorCode.UNAUTHORIZED,
@@ -55,6 +59,7 @@ class MultipartClient(private val api: ApiClient, private val baseUrl: String) {
             401,
             messageKey = "common.errSignedOut",
         )
+        if (expectedUserId != null && session.userId != expectedUserId) throw CancellationException()
         val body = MultipartBody.Builder().setType(MultipartBody.FORM).apply {
             fields.forEach { (name, value) -> addFormDataPart(name, value) }
             addFormDataPart(
@@ -89,32 +94,35 @@ class MultipartClient(private val api: ApiClient, private val baseUrl: String) {
         val (status, text) = response.use { it.code to it.body?.string().orEmpty() }
         return ApiClient.RawResponse(status, text).expectSuccess(api.json)
     }
-}
 
-/**
- * Upload one staged file onto a posted note (D19): task/note files enter ONLY
- * through `owner_type='note'` — a direct task upload is a 422 by design.
- */
-suspend fun MultipartClient.uploadNoteFile(
-    companyId: String,
-    noteId: String,
-    fileName: String,
-    contentType: String,
-    bytes: ByteArray,
-    // #689: a file on a task comment goes to owner_type 'task_comment'.
-    ownerType: String = "note",
-): String {
-    val preview = withContext(Dispatchers.IO) {
-        AttachmentPreview.make(contentType, bytes)
+    /**
+     * Upload one staged file onto a posted note (D19): task/note files enter ONLY
+     * through `owner_type='note'` — a direct task upload is a 422 by design.
+     */
+    suspend fun uploadNoteFile(
+        companyId: String,
+        noteId: String,
+        fileName: String,
+        contentType: String,
+        bytes: ByteArray,
+        // #689: a file on a task comment goes to owner_type 'task_comment'.
+        ownerType: String = "note",
+        expectedUserId: String? = null,
+    ): Attachment {
+        val preview = withContext(Dispatchers.IO) {
+            AttachmentPreview.make(contentType, bytes)
+        }
+        val saved = postFile(
+            path = "/v1/attachments",
+            companyId = companyId,
+            fields = listOf("owner_type" to ownerType, "owner_id" to noteId),
+            fileField = "file",
+            fileName = fileName,
+            contentType = contentType,
+            bytes = bytes,
+            preview = preview,
+            expectedUserId = expectedUserId,
+        )
+        return api.decodeBody("/v1/attachments", saved)
     }
-    return postFile(
-        path = "/v1/attachments",
-        companyId = companyId,
-        fields = listOf("owner_type" to ownerType, "owner_id" to noteId),
-        fileField = "file",
-        fileName = fileName,
-        contentType = contentType,
-        bytes = bytes,
-        preview = preview,
-    )
 }

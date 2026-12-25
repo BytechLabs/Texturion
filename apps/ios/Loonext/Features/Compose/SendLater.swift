@@ -45,6 +45,44 @@ struct ScheduleQuietHoursConfirmation {
     let localHour: Int?
 }
 
+/// The preset sheet, the picker and the late-hour question, for any screen that
+/// offers "Send later".
+struct SendLaterFlow: ViewModifier {
+    let clock: DestinationClock?
+    @Binding var choosing: Bool
+    @Binding var picking: Bool
+    @Binding var quiet: ScheduleQuietHoursConfirmation?
+    /// The moment, and whether a late hour was confirmed.
+    let onSchedule: @MainActor (Date, Bool) -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $choosing) {
+                SendLaterSheet(
+                    clock: clock,
+                    onPick: { at in onSchedule(at, false) },
+                    onPickCustom: { picking = true }
+                )
+            }
+            .sheet(isPresented: $picking) {
+                SendLaterPicker(clock: clock) { at in onSchedule(at, false) }
+            }
+            .confirmDialog(
+                AppStrings.translate(appLocale, "thread.quietHoursTitle"),
+                item: $quiet,
+                message: { quietHoursScheduleMessage(localHour: $0.localHour, locale: appLocale) },
+                confirmLabel: AppStrings.translate(appLocale, "thread.scheduleAnyway"),
+                cancelLabel: AppStrings.translate(appLocale, "thread.pickAnotherTime"),
+                tone: .standard,
+                onCancel: { picking = true }
+            ) { pending in
+                onSchedule(pending.sendAt, true)
+            }
+    }
+}
+
 /// The two presets plus the picker.
 ///
 /// A sheet rather than a menu because the rows sit under the thumb rather than

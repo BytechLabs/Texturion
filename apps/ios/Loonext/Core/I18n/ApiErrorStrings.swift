@@ -242,6 +242,8 @@ enum ApiErrorStrings {
                 "Already a member of this company.",
             "apiRefusals.teamInviteNoLongerValid":
                 "This invite is no longer valid (accepted, revoked, or expired).",
+            "apiRefusals.teamAdminInviteNeedsEmail":
+                "An admin can only be invited by email.",
             "apiRefusals.teamInvitePlanChanged":
                 "Your plan changed. Try the invite again.",
             "apiRefusals.teamInviteScheduledSeatLimit":
@@ -285,6 +287,15 @@ enum ApiErrorStrings {
             "apiRefusals.quoteTextRetry": "The quote text failed. Retry it in the conversation.",
             "apiRefusals.quoteNotFound": "No such quote.",
             "apiRefusals.quoteExpiryFuture": "Choose a future expiry for this quote.",
+            "apiRefusals.quoteAlreadyAccepted": "The customer just accepted the earlier quote.",
+            "apiRefusals.photosNoConversation": "This task has no conversation to send the photos in.",
+            "apiRefusals.photosTextRetry": "The text with the photos failed. Retry it in the conversation.",
+            "apiRefusals.quoteReminderUnavailable": "The customer doesn't need a reminder about this quote right now.",
+            "apiRefusals.paymentNotFound": "That payment couldn't be found.",
+            "apiRefusals.paymentCalledOff": "This payment was called off.",
+            "apiRefusals.paymentByCardStays": "A card payment can't be undone here. Refund it from Stripe instead.",
+            "apiRefusals.paymentReminderUnavailable": "The customer doesn't need a reminder about this right now.",
+            "apiRefusals.paymentReminderFailed": "The reminder failed. Retry it in the conversation.",
             "apiRefusals.quoteDraftLocked": "This quote draft can no longer be changed.",
             "apiRefusals.quoteDeclineUnavailable": "This quote can no longer be declined.",
             "apiRefusals.quoteUndoUnavailable": "This quote can no longer be reopened.",
@@ -312,6 +323,7 @@ enum ApiErrorStrings {
             "apiRefusals.publicTaskUnknownTag": "That tag is not in this workspace.",
             "apiRefusals.remindersNeedCustomer": "Link a customer conversation to turn on reminders.",
             "apiRefusals.bookingNotFound": "No such task.",
+            "apiRefusals.timeOffNotFound": "That time off was already removed.",
             "apiRefusals.dispatchStale": "The plan changed. Reload the schedule and review your changes.",
             "apiRefusals.dispatchLocked": "Reschedule the locked appointment explicitly before moving it.",
             "apiRefusals.dispatchOverlap": "This person already has work during that time.",
@@ -330,6 +342,7 @@ enum ApiErrorStrings {
             "apiRefusals.bookingDuePrecision": "Provide a time or a date for this task.",
             "apiRefusals.remindersWorkspaceNotFound": "No such workspace.",
             "apiRefusals.scheduledTextHorizon": "We can hold a message for up to {days} days.",
+            "apiRefusals.scheduledTextTooLong": "A scheduled text can be up to {max} characters.",
             "apiRefusals.scheduledTextQuietHours":
                 "That lands at {hour}:00 in the customer's quiet hours. Confirm to schedule it anyway.",
             "apiRefusals.scheduledTextKeyUsed":
@@ -353,6 +366,8 @@ enum ApiErrorStrings {
                 "Row {row} exceeds {limit} other phone numbers.",
             "apiRefusals.noActiveSendingNumber":
                 "There is no active number available to send from.",
+            "apiRefusals.checklistLineGone": "Somebody took that off the checklist.",
+            "apiRefusals.checklistFull": "A checklist can have up to 50 items.",
             "apiErrors.unauthorized": "You're signed out. Sign in again to carry on.",
             "apiErrors.forbidden": "You don't have access to that.",
             "apiErrors.subscription_inactive": "Your subscription isn't active.",
@@ -622,6 +637,8 @@ enum ApiErrorStrings {
                 "Cette personne est déjà membre de cet espace de travail.",
             "apiRefusals.teamInviteNoLongerValid":
                 "Cette invitation a été acceptée ou révoquée, ou elle a expiré.",
+            "apiRefusals.teamAdminInviteNeedsEmail":
+                "Un administrateur ne peut être invité que par courriel.",
             "apiRefusals.teamInvitePlanChanged":
                 "Votre forfait a changé. Réessayez d’envoyer l’invitation.",
             "apiRefusals.teamInviteScheduledSeatLimit":
@@ -665,6 +682,15 @@ enum ApiErrorStrings {
             "apiRefusals.quoteTextRetry": "Le texto du devis a échoué. Réessayez dans la conversation.",
             "apiRefusals.quoteNotFound": "Devis introuvable.",
             "apiRefusals.quoteExpiryFuture": "Choisissez une date d’expiration future pour ce devis.",
+            "apiRefusals.quoteAlreadyAccepted": "Le client vient d'accepter le devis précédent.",
+            "apiRefusals.photosNoConversation": "Cette tâche n'a pas de conversation où envoyer les photos.",
+            "apiRefusals.photosTextRetry": "Le texto avec les photos a échoué. Réessayez dans la conversation.",
+            "apiRefusals.quoteReminderUnavailable": "Le client n'a pas besoin d'un rappel pour ce devis en ce moment.",
+            "apiRefusals.paymentNotFound": "Ce paiement est introuvable.",
+            "apiRefusals.paymentCalledOff": "Ce paiement a été annulé.",
+            "apiRefusals.paymentByCardStays": "Un paiement par carte ne peut pas être annulé ici. Remboursez-le plutôt dans Stripe.",
+            "apiRefusals.paymentReminderUnavailable": "Le client n'a pas besoin d'un rappel à ce sujet en ce moment.",
+            "apiRefusals.paymentReminderFailed": "Le rappel a échoué. Réessayez dans la conversation.",
             "apiRefusals.quoteDraftLocked": "Ce brouillon de devis ne peut plus être modifié.",
             "apiRefusals.quoteDeclineUnavailable": "Ce devis ne peut plus être refusé.",
             "apiRefusals.quoteUndoUnavailable": "Ce devis ne peut plus être rouvert.",
@@ -694,6 +720,7 @@ enum ApiErrorStrings {
             "apiRefusals.publicTaskUnknownTag": "Cette étiquette est introuvable dans cet espace de travail.",
             "apiRefusals.remindersNeedCustomer": "Associez une conversation avec un client pour activer les rappels.",
             "apiRefusals.bookingNotFound": "Cette tâche est introuvable.",
+            "apiRefusals.timeOffNotFound": "Ce congé a déjà été retiré.",
             "apiRefusals.dispatchStale": "Le plan a changé. Rechargez l’horaire et vérifiez vos modifications.",
             "apiRefusals.dispatchLocked": "Replanifiez explicitement le rendez-vous verrouillé avant de le déplacer.",
             "apiRefusals.dispatchOverlap": "Cette personne a déjà du travail prévu à ce moment-là.",
@@ -712,6 +739,7 @@ enum ApiErrorStrings {
             "apiRefusals.bookingDuePrecision": "Indiquez une heure ou une date pour cette tâche.",
             "apiRefusals.remindersWorkspaceNotFound": "Cet espace de travail est introuvable.",
             "apiRefusals.scheduledTextHorizon": "Vous pouvez planifier un texto jusqu’à {days} jours à l’avance.",
+            "apiRefusals.scheduledTextTooLong": "Un texto planifié peut contenir jusqu’à {max} caractères.",
             "apiRefusals.scheduledTextQuietHours":
                 "Ce texto arrive vers {hour} h pendant les heures de silence du client. Confirmez pour le programmer quand même.",
             "apiRefusals.scheduledTextKeyUsed":
@@ -735,6 +763,8 @@ enum ApiErrorStrings {
                 "La ligne {row} contient plus de {limit} autres numéros de téléphone.",
             "apiRefusals.noActiveSendingNumber":
                 "Il n’y a aucun numéro actif pour envoyer ce texto.",
+            "apiRefusals.checklistLineGone": "Quelqu’un a retiré cet élément de la liste.",
+            "apiRefusals.checklistFull": "Une liste peut avoir jusqu’à 50 éléments.",
             "apiErrors.unauthorized":
                 "Vous êtes déconnecté. Reconnectez-vous pour continuer.",
             "apiErrors.forbidden": "Vous n'avez pas accès à cela.",

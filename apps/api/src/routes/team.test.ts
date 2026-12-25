@@ -6,11 +6,12 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { SELF_DOWNGRADE_REQUIRED_MESSAGE_KEY } from "@loonext/shared";
 
+import { hashToken } from "../public-links/tokens";
 import { apiRequest, buildTestApp, countResponse, membershipResponder, pgError, supabaseStub } from '../test/routes-harness';
 import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, requireString, stubFetch } from '../test/support';
 import type { FetchRoute, TestAuth } from '../test/support';
-import { teamRoutes } from "./team";
+import { publicInviteRoutes, teamRoutes } from "./team";
 
 const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
@@ -281,6 +282,7 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
       p_invited_by: auth.subject,
       p_plan: "starter",
       p_seats: 3,
+      p_token_hash: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
     const generated = sb.find("POST", "/auth/v1/admin/generate_link");
     expect(generated.map((call) => call.body)).toEqual([
@@ -305,6 +307,43 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
       type: "invite",
       next: `/invite/${INVITE_ID}`,
     });
+  });
+
+  it("makes a link to pass on when there is no email, and keeps only its hash", async () => {
+    const sb = stubWithRole("admin");
+    seatStub(sb, "starter", 2, 0);
+    stubInviteCreation(sb);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
+      method: "POST",
+      companyId: COMPANY_ID,
+      body: { role: "member" },
+    });
+
+    expect(res.status).toBe(201);
+    const body = await res.json<{ link: string; email: string; kind: string }>();
+    expect(body).toMatchObject({ email: "", kind: "link", email_sent: false });
+    const token = new URL(body.link).pathname.replace("/invite/", "");
+    const [insert] = sb.find("POST", CREATE_INVITE_RPC);
+    expect(insert.body).toMatchObject({ p_email: null, p_token_hash: await hashToken(token) });
+    expect(JSON.stringify(sb.calls.map((call) => call.body))).not.toContain(token);
+    expect(sb.find("POST", "/auth/v1/admin/generate_link")).toEqual([]);
+  });
+
+  it("gives an admin's invite no link", async () => {
+    const sb = stubWithRole("owner");
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
+      method: "POST",
+      companyId: COMPANY_ID,
+      body: { role: "admin" },
+    });
+    expect(res.status).toBe(422);
+    await expect(res.json()).resolves.toMatchObject({
+      error: { message_key: "apiRefusals.teamAdminInviteNeedsEmail" },
+    });
+    expect(sb.find("POST", CREATE_INVITE_RPC)).toEqual([]);
   });
 
   it("#521 carries the inviter's note onto the invite row", async () => {
@@ -746,6 +785,71 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     });
     const [stamp] = sb.find("PATCH", "/rest/v1/invites");
     expect((stamp.body as Record<string, unknown>).accepted_at).toBeTypeOf("string");
+  });
+
+  const LINK_TOKEN = "A".repeat(43);
+
+  async function acceptLink(sb: SupabaseStub) {
+    sb.on("POST", "/rest/v1/company_members", (call) => [
+      { id: TARGET_MEMBER_ID, ...(call.body as Record<string, unknown>), deactivated_at: null },
+    ]);
+    sb.on("POST", "/rest/v1/notification_prefs", () => new Response(null, { status: 201 }));
+    stubFetch(jwksRoute(auth), sb.route);
+    return apiRequest(app, env, await auth.token(), "/v1/invites/accept", {
+      method: "POST",
+      companyId: null,
+      body: { token: LINK_TOKEN },
+    });
+  }
+
+  it("lets whoever holds the link join with their own address, and takes the link for them", async () => {
+    const sb = acceptStub(pendingInvite({ email: null }), authUser({ email: "sam@example.test" }), {
+      plan: "starter", active: 2, pending: 1,
+    });
+    sb.on("GET", "/rest/v1/company_members", () => []);
+    sb.on("PATCH", "/rest/v1/invites", () => [{ id: INVITE_ID }]);
+
+    expect((await acceptLink(sb)).status).toBe(201);
+    expect(sb.find("GET", "/rest/v1/invites")[0].url.searchParams.get("token_hash"))
+      .toBe(`eq.${await hashToken(LINK_TOKEN)}`);
+    const [claim, stamp] = sb.find("PATCH", "/rest/v1/invites");
+    expect(claim.body).toEqual({ email: "sam@example.test" });
+    expect(claim.url.searchParams.get("email")).toBe("is.null");
+    expect((stamp.body as Record<string, unknown>).accepted_at).toBeTypeOf("string");
+  });
+
+  it("gives one seat when two people open the same link at once", async () => {
+    const sb = acceptStub(pendingInvite({ email: null }), authUser(), {
+      plan: "starter", active: 2, pending: 1,
+    });
+    sb.on("GET", "/rest/v1/company_members", () => []);
+    sb.on("PATCH", "/rest/v1/invites", () => []);
+
+    expect((await acceptLink(sb)).status).toBe(409);
+    expect(sb.find("POST", "/rest/v1/company_members")).toEqual([]);
+  });
+
+  it("keeps the link good when somebody on the team opens it", async () => {
+    const sb = acceptStub(pendingInvite({ email: null }), authUser(), {
+      plan: "starter", active: 2, pending: 1,
+    });
+    sb.on("GET", "/rest/v1/company_members", () => [{ id: MEMBER_ID }]);
+
+    expect((await acceptLink(sb)).status).toBe(409);
+    expect(sb.find("PATCH", "/rest/v1/invites")).toEqual([]);
+  });
+
+  it("does not let the id of a link invite stand in for the link", async () => {
+    const sb = acceptStub(pendingInvite({ email: null }), authUser(), {
+      plan: "starter", active: 2, pending: 1,
+    });
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/invites/accept", {
+      method: "POST",
+      companyId: null,
+      body: { invite_id: INVITE_ID },
+    });
+    expect(res.status).toBe(404);
   });
 
   it("the same acceptance applied twice creates one membership and sends one note", async () => {
@@ -1643,6 +1747,47 @@ describe("GET /v1/invites + DELETE /v1/invites/:id (O/A)", () => {
       [],
       [],
     ]);
+  });
+
+  it("changes the role somebody will join with, but makes no admin of a link", async () => {
+    const sb = stubWithRole("admin");
+    sb.on("GET", "/rest/v1/invites", () => [{ email: null, role: "member" }]);
+    sb.on("PATCH", "/rest/v1/invites", () => [pendingInvite({ email: null, role: "bookkeeper" })]);
+    stubFetch(jwksRoute(auth), sb.route);
+    const change = async (role: string) => apiRequest(
+      app, env, await auth.token(), `/v1/invites/${INVITE_ID}`,
+      { method: "PATCH", companyId: COMPANY_ID, body: { role } },
+    );
+
+    const changed = await change("bookkeeper");
+    expect(changed.status).toBe(200);
+    await expect(changed.json()).resolves.toMatchObject({
+      role: "bookkeeper", email: "", kind: "link", allowed_actions: ["revoke", "resend"],
+    });
+    const [patch] = sb.find("PATCH", "/rest/v1/invites");
+    expect(patch.body).toEqual({ role: "bookkeeper" });
+    expect(patch.url.searchParams.get("accepted_at")).toBe("is.null");
+
+    expect((await change("admin")).status).toBe(422);
+    expect(sb.find("PATCH", "/rest/v1/invites")).toHaveLength(1);
+  });
+
+  it("tells whoever opens a link who is asking, and nothing once it is used", async () => {
+    const sb = supabaseStub(env);
+    let rows: unknown[] = [{ invited_by: auth.subject, companies: { name: "Pine Plumbing" } }];
+    sb.on("GET", "/rest/v1/invites", () => rows);
+    sb.on("GET", "/rest/v1/profiles", () => [{ display_name: "Ana" }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const path = `/invite/${"A".repeat(43)}`;
+    const open = await publicInviteRoutes.request(path, { headers: { Origin: env.APP_ORIGIN } }, env);
+    expect(open.status).toBe(200);
+    expect(open.headers.get("Access-Control-Allow-Origin")).toBe(env.APP_ORIGIN);
+    expect(open.headers.get("X-Robots-Tag")).toContain("noindex");
+    await expect(open.json()).resolves.toEqual({ company_name: "Pine Plumbing", invited_by: "Ana" });
+
+    rows = [];
+    expect((await publicInviteRoutes.request(path, {}, env)).status).toBe(404);
   });
 
   it("refuses to revoke an invite that is already accepted or revoked", async () => {

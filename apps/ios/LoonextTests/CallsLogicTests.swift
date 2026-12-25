@@ -360,10 +360,10 @@ final class CallsLogicTests: XCTestCase {
             CallRowAction.message,
             callPrimaryAction(call(outcome: "missed", direction: "outbound", callerE164: number))
         )
-        // A caller we cannot reach gets none; a thread alone can still be messaged.
+        // A caller we cannot reach gets none; a thread alone can still be rung.
         XCTAssertNil(callPrimaryAction(call(outcome: "missed")))
         XCTAssertEqual(
-            CallRowAction.message,
+            CallRowAction.callBack,
             callPrimaryAction(call(outcome: "missed", conversationId: "conv-1"))
         )
         // The spoken name is the same key on both, and carries whose it is.

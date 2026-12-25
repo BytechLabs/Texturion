@@ -229,7 +229,10 @@ fun MessageBubble(
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            authorName ?: t("thread.internalNote"),
+                            listOfNotNull(
+                                authorName ?: t("thread.internalNote"),
+                                message.edited_at?.let { t("contactsTasks.commentEdited") },
+                            ).joinToString(", "),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -565,7 +568,25 @@ fun PendingBubble(
     modifier: Modifier = Modifier,
     onSendNow: () -> Unit = {},
     onDelete: () -> Unit = {},
+    onDeleteNote: () -> Unit = {},
 ) {
+    if (pending.note != null) {
+        Column(
+            modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            WaitingNoteText(
+                pending.note,
+                onRetry = onSendNow,
+                onDelete = onDeleteNote,
+                modifier = Modifier
+                    .clip(NOTE_SHAPE)
+                    .background(noteWellColor())
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            )
+        }
+        return
+    }
     Column(
         modifier
             .fillMaxWidth()

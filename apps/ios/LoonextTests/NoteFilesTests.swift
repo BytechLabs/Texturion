@@ -100,11 +100,11 @@ final class NoteFilesTests: XCTestCase {
         let controller = ThreadController(
             repo: MessagingRepository(api: api),
             meApi: meApi,
-            uploader: NoteFileUploader(sessionStore: store, meApi: meApi),
             contacts: ContactMutations(api: api, multipart: MultipartClient(api: api, sessionStore: store)),
             companyId: "c1",
             conversationId: "conv1",
-            meUserId: "u1"
+            meUserId: "u1",
+            tickTask: { _, _, _ in }
         )
         controller.refreshAfterReconnect()
         for _ in 0..<200 where controller.messages.isEmpty {

@@ -1,10 +1,11 @@
 "use client";
 
-import { WORK_PHASE_LABELS } from '@loonext/shared';
+import { WORK_PHASE_LABELS, WORK_PHASES } from '@loonext/shared';
 import type { WorkPhase } from '@loonext/shared';
 
-import { useT } from "@/i18n/provider";
+import { ChoiceChip } from "@/components/ui/choice-chip";
 import { Timestamp } from "@/components/ui/timestamp";
+import { useT } from "@/i18n/provider";
 
 /**
  * #294 — the line above one visit's photos.
@@ -36,12 +37,15 @@ export function PhotoGroupHeader({
   addedByUserId,
   fromCustomer,
   names,
+  onLabel,
 }: {
   phase: WorkPhase | null;
   at: string;
   addedByUserId: string | null;
   fromCustomer: boolean;
   names?: Map<string, string>;
+  /** Absent when these can't be labelled: no photos among them, or a member who only reads. */
+  onLabel?: (phase: WorkPhase | null) => void;
 }) {
   const t = useT();
   const who = fromCustomer
@@ -50,8 +54,8 @@ export function PhotoGroupHeader({
       t("misc.photosFromCrew");
 
   return (
-    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-      {phase !== null && (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {!onLabel && phase !== null && (
         <span className="rounded-full bg-app-hover px-2 py-0.5 text-[11.5px] font-medium text-app-ink">
           {t(WORK_PHASE_LABELS[phase])}
         </span>
@@ -60,6 +64,20 @@ export function PhotoGroupHeader({
       <span className="text-[12px] text-app-muted">
         <Timestamp at={at} style="long" />
       </span>
+      {onLabel && (
+        <span className="flex gap-1.5">
+          {WORK_PHASES.map((option) => (
+            <ChoiceChip
+              key={option}
+              chosen={phase === option}
+              aria-pressed={phase === option}
+              onClick={() => onLabel(phase === option ? null : option)}
+            >
+              {t(WORK_PHASE_LABELS[option])}
+            </ChoiceChip>
+          ))}
+        </span>
+      )}
     </div>
   );
 }

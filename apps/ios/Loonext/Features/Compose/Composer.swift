@@ -238,7 +238,7 @@ struct ThreadComposerView: View {
     /// no affordance.
     ///
     /// Declared after ``wrapUp`` for the same memberwise-init reason it gives.
-    var onScheduleSend: (@MainActor (String, String, Bool) async -> ScheduleOutcome)?
+    var onScheduleSend: (@MainActor (String, [OutboundMedia], String, Bool) async -> ScheduleOutcome)?
 
     /// #690: find a task, contact or conversation to point a NOTE at when the
     /// member types `#`. Nil withholds it. It is only ever asked on a note: a
@@ -576,26 +576,13 @@ struct ThreadComposerView: View {
         // looking at both. Two `.sheet` modifiers rather than one branching
         // presentation, because SwiftUI cannot swap a sheet's content while it
         // is on screen without dropping the transition.
-        .sheet(isPresented: $sendLaterOpen) {
-            SendLaterSheet(
-                clock: destinationClock,
-                onPick: { at in scheduleFor(at) },
-                onPickCustom: { pickTimeOpen = true }
-            )
-        }
-        .sheet(isPresented: $pickTimeOpen) {
-            SendLaterPicker(clock: destinationClock) { at in scheduleFor(at) }
-        }
-        .confirmDialog(
-            t("thread.quietHoursTitle"),
-            item: $quietConfirmFor,
-            message: { quietHoursScheduleMessage(localHour: $0.localHour, locale: appLocale) },
-            confirmLabel: t("thread.scheduleAnyway"),
-            cancelLabel: t("thread.pickAnotherTime"),
-            tone: .standard
-        ) { pending in
-            scheduleFor(pending.sendAt, quietHoursConfirmed: true)
-        }
+        .modifier(SendLaterFlow(
+            clock: destinationClock,
+            choosing: $sendLaterOpen,
+            picking: $pickTimeOpen,
+            quiet: $quietConfirmFor,
+            onSchedule: { at, confirmed in scheduleFor(at, quietHoursConfirmed: confirmed) }
+        ))
         // #507: a recording must not outlive the composer that started it.
         .onDisappear { cancelWrapUp() }
         // Leaving note mode mid-hold. The mic control and the "we are
@@ -1249,15 +1236,12 @@ struct ThreadComposerView: View {
     /// would be a message nobody can recover.
     private func scheduleFor(_ at: Date, quietHoursConfirmed: Bool = false) {
         guard let schedule = onScheduleSend else { return }
-        guard state.photos.isEmpty else {
-            onNotice(t("thread.scheduledNoPhotos"))
-            return
-        }
         let body = state.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty else { return }
+        let media = state.photos.map { $0.toOutboundMedia() }
+        guard !body.isEmpty || !media.isEmpty else { return }
         let iso = ISO8601DateFormatter().string(from: at)
         Task {
-            switch await schedule(body, iso, quietHoursConfirmed) {
+            switch await schedule(body, media, iso, quietHoursConfirmed) {
             case .scheduled:
                 quietConfirmFor = nil
                 state.clearForSend()
