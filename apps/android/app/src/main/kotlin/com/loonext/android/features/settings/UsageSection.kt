@@ -43,6 +43,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.AiFeatureUsage
+import com.loonext.android.features.compose.NoteAmber
 import com.loonext.android.core.model.UsageStorage
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.Usage
@@ -461,7 +462,7 @@ private fun AiUsageBars(features: List<AiFeatureUsage>) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        feature.label.replaceFirstChar { it.uppercase() },
+                        LOU_SKILLS[feature.key]?.let { t(it.name) } ?: feature.label.replaceFirstChar { it.uppercase() },
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -470,8 +471,8 @@ private fun AiUsageBars(features: List<AiFeatureUsage>) {
                         if (feature.enabled) {
                             t(
                                 "settingsMore.usedOfCap",
-                                "used" to "${feature.used}",
-                                "cap" to "${feature.cap}",
+                                "used" to groupDigits(feature.used),
+                                "cap" to groupDigits(feature.cap),
                             )
                         } else {
                             t("settingsMore.off")
@@ -496,7 +497,7 @@ private fun AiUsageBars(features: List<AiFeatureUsage>) {
                             .clip(RoundedCornerShape(3.dp))
                             .background(
                                 if (nearCap) {
-                                    MaterialTheme.colorScheme.tertiary
+                                    NoteAmber.ink()
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 },
@@ -508,25 +509,15 @@ private fun AiUsageBars(features: List<AiFeatureUsage>) {
                     Text(
                         t("settingsMore.aiNearLimit"),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.tertiary,
+                        color = NoteAmber.ink(),
                     )
                 }
-                // #431 ask 3: what it bought, under what it cost. An empty list
-                // is NOT zeroes — a feature used 40 times with nothing recorded
-                // is an instrumentation gap, and "0 sent as written" would
-                // report that gap as a verdict on the quality.
-                val outcomeLine =
-                    if (feature.enabled && feature.outcomesRecorded > 0) {
-                        feature.outcomes.joinToString(" · ") { "${it.count} ${it.label}" }
-                    } else if (feature.enabled && feature.used > 0) {
-                        t("settingsMore.aiNoOutcomes")
-                    } else {
-                        null
-                    }
-                if (outcomeLine != null) {
+                // Left out rather than shown as zeroes: a skill used 40 times with nothing
+                // recorded says nothing about how good its work was.
+                if (feature.enabled && feature.outcomesRecorded > 0) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        outcomeLine,
+                        feature.outcomes.joinToString(", ") { "${it.count} ${it.label}" },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

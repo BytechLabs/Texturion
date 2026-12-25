@@ -1322,7 +1322,7 @@ internal fun CallRow(
             // thing it shortens is not one.
             VoicemailIntakeSummary(call.voicemail_intake)
             if (onOpenAiSettings != null && call.voicemail_intake.lines().isEmpty()) {
-                SecondaryButton(onClick = onOpenAiSettings, compact = true) { Text(t("settings.aiVoicemailIntake")) }
+                SecondaryButton(onClick = onOpenAiSettings, compact = true) { Text(t("shell.louIntakeName")) }
             }
             // What it says, for the times playing it is not an option: on a
             // roof, in a truck, next to a running compressor. The player stays

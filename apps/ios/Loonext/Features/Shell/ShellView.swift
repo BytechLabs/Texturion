@@ -596,7 +596,7 @@ struct ShellView: View {
                     .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
                     .toolbar(.hidden, for: .tabBar)
             }
-            Tab("Lou", systemImage: "sparkles", value: ShellTab.lou) {
+            Tab("Lou", systemImage: "circle.dotted", value: ShellTab.lou) {
                 LouTab(graph: graph, companyId: companyId, me: hydratedMe)
                     .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
                     .toolbar(.hidden, for: .tabBar)
@@ -807,7 +807,7 @@ struct ShellView: View {
                 icon: "checklist",
                 label: AppStrings.translate(appLocale, "shell.navTasks")
             )
-            navSlot(.lou, icon: "sparkles", label: AppStrings.translate(appLocale, "shell.navLou"))
+            navSlot(.lou, icon: "circle.dotted", label: AppStrings.translate(appLocale, "shell.navLou"))
             moreButton
         }
         .padding(.horizontal, 8)
@@ -1138,133 +1138,6 @@ struct PhoneLineMenu: View {
                 options: options, selected: selected?.id,
                 label: AppStrings.translate(appLocale, labelKey), onSelect: onSelect
             )
-        }
-    }
-}
-
-private enum LouSection: Hashable {
-    case overview
-    case activity
-    case settings
-}
-
-@MainActor
-private struct LouTab: View {
-    let graph: AppGraph
-    let companyId: String
-    let me: Me
-
-    @Environment(\.appLocale) private var appLocale
-    @State private var section: LouSection = .overview
-    @State private var activityLineId: String?
-    @State private var notice: String?
-
-    private var role: String? { me.memberships.first { $0.company_id == companyId }?.role }
-
-    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                ScreenTitle(text: t("shell.navLou"))
-                SegmentedControl(
-                    options: [
-                        SegmentedOption(.overview, title: t("shell.louOverview")),
-                        SegmentedOption(.activity, title: t("shell.louActivity")),
-                        SegmentedOption(.settings, title: t("shell.settings")),
-                    ],
-                    selected: section,
-                    horizontalPadding: 6,
-                    labelLines: 2,
-                    onSelect: { section = $0 }
-                )
-                switch section {
-                case .overview:
-                    LouOverview(
-                        graph: graph,
-                        companyId: companyId,
-                        canTurnOn: SettingsRoleGate.canManageAiSettings(role),
-                        onOpenSettings: { section = .settings }
-                    )
-                case .activity:
-                    let lines = accessiblePhoneLines(me.company?.numbers ?? [])
-                    let selected = lines.first { $0.id == activityLineId }
-                    PhoneLineMenu(lines: lines, selected: selected, allowAll: true) { activityLineId = $0 }
-                    LouActivity(service: CallsService(api: graph.api), companyId: companyId, lineId: selected?.id)
-                        .id(selected?.id)
-                case .settings:
-                    if let notice { Text(notice).font(.golos(12)) }
-                    AiSectionView(scope: SettingsScope(
-                        graph: graph,
-                        repo: SettingsRepository(api: graph.api, sessionStore: graph.sessionStore),
-                        companyId: companyId,
-                        me: me,
-                        role: role,
-                        showMessage: { notice = $0 }
-                    ))
-                }
-            }
-            .padding(18)
-        }
-        .background(BrandColor.canvas)
-    }
-}
-
-@MainActor
-private struct LouActivity: View {
-    let service: CallsService
-    let companyId: String
-    let lineId: String?
-
-    @Environment(\.appLocale) private var appLocale
-    @State private var calls: [Call] = []
-    @State private var cursor: String?
-    @State private var nextCursor: String?
-    @State private var loading = true
-    @State private var retry = 0
-    @State private var failure: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let failure {
-                LoadError(message: failure) { retry += 1 }
-            } else if calls.isEmpty {
-                if loading {
-                    ListSkeleton(rows: 4, inset: 0)
-                } else {
-                    Text(AppStrings.translate(appLocale, "shell.louActivityEmpty"))
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted600)
-                }
-            }
-            ForEach(calls, id: \.id) { call in
-                Button(call.contact_name ?? call.caller_name ?? formatPhone(call.caller_e164)) {
-                    AppRouter.shared.openCallSessionId = call.call_session_id
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .frame(minHeight: 44)
-            }
-            if let nextCursor, nextCursor != cursor {
-                Button(AppStrings.translate(appLocale, "contactsTasks.showMore")) { cursor = nextCursor }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-            }
-        }
-        .task(id: "\(cursor ?? "")/\(retry)") {
-            loading = true
-            failure = nil
-            defer { loading = false }
-            do {
-                let page = try await service.calls(
-                    companyId: companyId, outcome: "voicemail", cursor: cursor, phoneLineId: lineId, louActivity: true
-                )
-                guard !Task.isCancelled else { return }
-                calls.append(contentsOf: page.data)
-                nextCursor = page.next_cursor
-            } catch {
-                if !Task.isCancelled { failure = error.userMessage }
-            }
         }
     }
 }
