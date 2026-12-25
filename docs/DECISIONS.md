@@ -11276,17 +11276,6 @@ Team put when each person joined, the owner's powers and a disabled "Hand it ove
 - **Your team's devices are one row per person**, because one press signs that person out everywhere. The owner isn't in an admin's list.
 - **What an app does on this phone only is one card**, on the phones.
 
-## D217 - moving a visit moves it, with its whole crew (amends D180, D182)
-
-Opening a booked visit and pressing another day booked both days, and pressing another person sent both people. The old day had to be pressed off as well. A visit with two people was two bookings, moved one at a time. A visit that ended with the work unfinished never came back to the list to book, and nothing could be booked more than two weeks ahead.
-
-- **On a visit already booked, another day takes the place of the one chosen.** So does another person, when one person is going. With a crew, everybody going is shown and pressing a name adds or removes them.
-- **Everybody booked on a task at the same time is one visit.** Opening it from anybody's row shows them all, and moving, changing or removing it does so for all of them. On a large screen, dragging one card still moves one person.
-- **"Add a day or person" is how a visit grows.** A new booking still takes several days at once.
-- **The form goes as far ahead as it needs to**, two weeks at a time, with the same free times and warnings.
-- **A task goes back to the list to book the day after its last visit**, unless it is done. The task itself offers "Book again".
-- **"Customer confirmed" is offered for a booked visit on the phones too**, as on the website.
-
 ## D214 - everything about Lou is one page (amends D89, D117)
 
 Lou does six things, and they were described in four places under different names: cards on the Lou page, switches on its Settings tab, the same switches again under Settings, and a list on Usage. The Lou page's Activity tab was a second list of voicemails, empty for most people, of what Calls already shows. Asking for a caller's request to be picked out of a voicemail did nothing while writing voicemails out was off, and nothing said so.
@@ -11298,3 +11287,14 @@ Lou does six things, and they were described in four places under different name
 - **The monthly limit shows from 80% on**, on the row it belongs to. Below that it is a number nobody can act on.
 - **A member sees the same list with the switches locked** and one line that says who can change them.
 - **Lou's mark is a ring of dots** in every menu and button.
+
+## D217 - moving a visit moves it, with its whole crew (amends D180, D182)
+
+Opening a booked visit and pressing another day booked both days, and pressing another person sent both people. The old day had to be pressed off as well. A visit with two people was two bookings, moved one at a time. A visit that ended with the work unfinished never came back to the list to book, and nothing could be booked more than two weeks ahead.
+
+- **On a visit already booked, another day takes the place of the one chosen.** So does another person, when one person is going. With a crew, everybody going is shown and pressing a name adds or removes them.
+- **Everybody booked on a task at the same time is one visit.** Opening it from anybody's row shows them all, and moving, changing or removing it does so for all of them. On a large screen, dragging one card still moves one person.
+- **"Add a day or person" is how a visit grows.** A new booking still takes several days at once.
+- **The form goes as far ahead as it needs to**, two weeks at a time, with the same free times and warnings.
+- **A task goes back to the list to book the day after its last visit**, unless it is done. The task itself offers "Book again".
+- **"Customer confirmed" is offered for a booked visit on the phones too**, as on the website.
