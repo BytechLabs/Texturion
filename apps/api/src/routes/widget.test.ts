@@ -16,9 +16,9 @@ import {
   mintWidgetCode,
   normaliseVisitorNumber,
   WIDGET_CODE_TTL_SECONDS,
-  WIDGET_CODES_PER_NUMBER_PER_DAY,
   WIDGET_CODES_PER_COMPANY_PER_DAY,
   WIDGET_CODES_PER_NETWORK_PER_DAY,
+  WIDGET_CODES_PER_NUMBER_PER_DAY,
   widgetRoutes,
 } from "./widget";
 import type { AppEnv } from "../context";
@@ -196,8 +196,9 @@ const KEY = "11111111-1111-4111-8111-111111111111";
 const COMPANY = "22222222-2222-4222-8222-222222222222";
 const OWNER = "33333333-3333-4333-8333-333333333333";
 const CLAIM = "44444444-4444-4444-8444-444444444444";
+const ALLOWED: Record<string, unknown> = { allowed: true, id: CLAIM };
 
-function startWorld(env: Env, claim: Record<string, unknown> = { allowed: true, id: CLAIM }) {
+function startWorld(env: Env, claim = ALLOWED) {
   const sb = supabaseStub(env);
   sb.on("POST", "/rest/v1/rpc/api_company_for_widget_key", () => Response.json(COMPANY));
   sb.on("POST", "/rest/v1/rpc/api_claim_widget_verification", () => claim);
@@ -239,7 +240,7 @@ describe("POST /widget/start", () => {
   beforeEach(() => {
     vi.mocked(resolveWidgetNumber).mockResolvedValue({ id: "line", number_e164: "+15550001111" });
     vi.mocked(runPreSendGates).mockResolvedValue(clearedFor("+15551234567"));
-    vi.mocked(sendSystemText).mockResolvedValue({ ok: true, telnyxMessageId: "msg" } as Awaited<ReturnType<typeof sendSystemText>>);
+    vi.mocked(sendSystemText).mockResolvedValue({ ok: true, telnyxMessageId: "msg" });
   });
   afterEach(() => {
     vi.unstubAllGlobals();

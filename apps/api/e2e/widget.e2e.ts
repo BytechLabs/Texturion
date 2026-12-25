@@ -85,7 +85,7 @@ beforeAll(async () => {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     if (input === "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
       const fields = init?.body as URLSearchParams;
-      return Response.json({ action: "widget", hostname: new URL(h.env.APP_ORIGIN).hostname, success: fields.get("response") === CAPTCHA_TOKEN && fields.get("secret") === CAPTCHA_SECRET });
+      return Response.json({ action: "widget", hostname: new URL(String(h.env.APP_ORIGIN)).hostname, success: fields.get("response") === CAPTCHA_TOKEN && fields.get("secret") === CAPTCHA_SECRET });
     }
     if (input === "https://api.loonext.com/widget/challenge-key") {
       return h.fetch(new Request(input, init));

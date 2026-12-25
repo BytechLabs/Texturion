@@ -11,7 +11,7 @@ async function challengeSiteKey(): Promise<string | null> {
   try {
     const response = await fetch(
       `${(process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "")}/widget/challenge-key`,
-      { cache: "no-store", signal: AbortSignal.timeout(3000) },
+      { signal: AbortSignal.timeout(3000) },
     );
     if (response.status === 404) return shared;
     if (!response.ok) return null;
