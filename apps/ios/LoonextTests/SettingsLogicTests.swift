@@ -1212,12 +1212,11 @@ final class SettingsLogicTests: XCTestCase {
         }
     }
 
-    func testMissingFeatureQuotesTheSupportConstantsRatherThanRestatingThem() {
+    func testMissingFeatureSaysWhatTheHelpPageSays() {
         guard let body = proOffer(reason: "missing_feature")?.body else {
             return XCTFail("no offer")
         }
-        XCTAssertTrue(body.contains(supportResponseTime))
-        XCTAssertTrue(body.contains(supportFixPromise))
+        XCTAssertTrue(body.contains(AppStrings.translate(nil, "settings.helpFixPromise")))
     }
 
     func testMissingFeaturePointsAtTheInProductHelpSurface() {

@@ -127,7 +127,8 @@ struct RegistrationSteps: View {
                     domain: .registration,
                     reason: rejected.rejection_reason,
                     submissionCount: rejected.submission_count,
-                    onGoToField: { focusField = $0 }
+                    onGoToField: { focusField = $0 },
+                    helpScope: scope
                 )
             } else if registration.campaign?.deactivated_at != nil {
                 ReadOnlyLine(text("settingsMore.regDeactivated"))

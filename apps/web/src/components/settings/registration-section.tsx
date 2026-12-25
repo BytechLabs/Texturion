@@ -510,11 +510,6 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
               reason={rejectedRow.rejection_reason}
               submissionCount={rejectedRow.submission_count}
               formRef={fixFormRef}
-              company={{
-                id: company.id,
-                name: company.name,
-                plan: company.plan,
-              }}
             />
             {mayEditRegistration ? (
               <div ref={fixFormRef}>
