@@ -11353,3 +11353,13 @@ A rejected US registration, a stopped one, a missing code or a stuck transfer wa
 - All three apps show it at the top of every page with one button to the place it is fixed. The rest of the crew isn't asked to do what they can't.
 - A stopped registration reads as stopped, not as in review. We take it up with the carriers, so nobody is told to send it again.
 - The waiting card steps aside while something waits on the reader.
+
+## D221 - a booked visit is an event in Google and Outlook too (amends D137, D183)
+
+A connected calendar showed a task's due date and nothing of the days somebody was booked, so the person it belonged to saw the wrong hour or nothing at all. The subscribed feed has shown bookings since D183.
+
+- **Each booking is its own event**, for the hours booked, with the address as its location and a link to the task. It goes to the person booked.
+- **The booking takes the due date's place** in that person's calendar, as in the feed. Take the last one off the schedule and the due date comes back.
+- **Visits only go out.** Moving one can text the customer (D210), and a slipped finger in a calendar app is not a reason to. An event dragged to another time goes back to the booked one within minutes.
+- **An event its person deletes stays deleted** until the visit itself changes, and an event they add guests to is left alone.
+- **Finishing a task clears the visits still to come.** The ones already done stay, so last week still reads as it happened.
