@@ -10,6 +10,7 @@ import {
   portMessagingExceptionCopy,
   portSubmittedCopy,
 } from "./emails";
+import { openPortCredential, sealStoredPortCredentials } from "./port-credentials";
 import { ensureMessagingProfile, fetchProvisioningCompany, lookupOwnedNumber, releaseNumberRow } from './provisioning';
 import type { PhoneNumberRow } from './provisioning';
 import { assignNumbersToCampaign, fetchRegistrationRows } from "./registration";
@@ -436,13 +437,26 @@ async function patchPortingOrder(
   if (!row.telnyx_porting_order_id) {
     throw new Error("cannot PATCH porting order: no telnyx_porting_order_id");
   }
+  const port = { companyId: row.company_id, portRequestId: row.id };
   const admin: Record<string, unknown> = {
     entity_name: row.entity_name,
     auth_person_name: row.auth_person_name,
     billing_phone_number: row.billing_phone_number ?? row.phone_e164,
-    account_number: row.account_number,
+    account_number: await openPortCredential(
+      env,
+      "account_number",
+      row.account_number,
+      port,
+    ),
   };
-  if (row.pin_passcode) admin.pin_passcode = row.pin_passcode;
+  if (row.pin_passcode) {
+    admin.pin_passcode = await openPortCredential(
+      env,
+      "pin_passcode",
+      row.pin_passcode,
+      port,
+    );
+  }
 
   const documents: Record<string, string> = {};
   if (row.telnyx_loa_document_id) documents.loa = row.telnyx_loa_document_id;
@@ -1341,6 +1355,13 @@ export async function pollPortRequests(
     statusTransitioned: 0,
     messagingTransitioned: 0,
   };
+
+  try {
+    await sealStoredPortCredentials(env, db);
+  } catch (error) {
+    // Retried tomorrow; the transfers themselves still need their poll.
+    void captureException(env, error, { source: "api" });
+  }
 
   // Work-set part 1: rows whose voice status is not terminal (§5.2). Two
   // chained .neq are ANDed by PostgREST — "status NOT IN (ported, cancelled)".

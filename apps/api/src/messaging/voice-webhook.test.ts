@@ -716,7 +716,6 @@ describe("handleCallEvent — terminal → text-back", () => {
   it.each([
     ["the leg already ended", 422, "90018", 0],
     ["Telnyx denied the hang-up", 403, "10007", 1],
-    ["Telnyx failed the hang-up", 500, "10007", 1],
   ])("refusing a leg when %s logs %s→%s as %i error(s)", async (_when, status, code, errors) => {
     const hangup = stubRoute(
       (url, request) =>
@@ -739,6 +738,29 @@ describe("handleCallEvent — terminal → text-back", () => {
 
     expect(hangup.calls).toHaveLength(1);
     expect(logged).toHaveBeenCalledTimes(errors);
+  });
+
+  it("fails the event when the hang-up cannot reach Telnyx, so it is delivered again", async () => {
+    const hangup = stubRoute(
+      (url, request) =>
+        request.method === "POST" &&
+        /\/v2\/calls\/[^/]+\/actions\/hangup$/.test(url.pathname),
+      () => Response.json({ errors: [{ code: "10007", title: "refused" }] }, { status: 500 }),
+    );
+    serve(hangup);
+
+    await expect(
+      handleCallEvent(
+        env,
+        event("call.initiated", {
+          call_control_id: "unauth-pstn-leg",
+          direction: "outgoing",
+          to: "+19005551234",
+          client_state: undefined,
+        }),
+      ),
+    ).rejects.toThrow("Telnyx 500");
+    expect(hangup.calls).toHaveLength(3);
   });
 
   it("SECURITY: an OUTGOING leg to a Telnyx credential URI is NOT hung up (our own member/consult/transfer legs)", async () => {

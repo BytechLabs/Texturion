@@ -133,7 +133,7 @@ struct VCardProperty: Identifiable, Hashable, Sendable {
                 ["count": ContactColumns.formattedCount(hidden, locale: locale)]
             )
             : ""
-        return cards + " · " + listed.joined(separator: " · ") + more
+        return cards + ", " + listed.joined(separator: ", ") + more
     }
 }
 

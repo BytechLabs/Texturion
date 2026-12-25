@@ -193,6 +193,35 @@ begin
   raise notice 'VG-4 PASSED: 120000ms fits, 120001ms does not';
 end $$;
 
+-- A workspace keeps 25 recordings; the next one is refused with a code the API
+-- knows.
+do $$
+declare
+  v_company constant uuid := '6f000000-0000-4000-8000-0000000000c1';
+  v_have int;
+  refused boolean := false;
+begin
+  select count(*) into v_have from public.voicemail_greetings
+   where company_id = v_company;
+  insert into public.voicemail_greetings
+    (company_id, name, storage_path, duration_ms, mime_type, byte_size)
+  select v_company, 'Extra ' || n, 'voicemail-greetings/' || v_company || '/x' || n,
+         1000, 'audio/mp4', 1000
+    from generate_series(1, 25 - v_have) n;
+  begin
+    insert into public.voicemail_greetings
+      (company_id, name, storage_path, duration_ms, mime_type, byte_size)
+    values (v_company, 'One too many', 'voicemail-greetings/' || v_company || '/y',
+            1000, 'audio/mp4', 1000);
+  exception when sqlstate 'LX025' then
+    refused := true;
+  end;
+  if refused is distinct from true then
+    raise exception 'VG-LIMIT FAILED: a 26th greeting was kept';
+  end if;
+  raise notice 'VG-LIMIT PASSED: a workspace keeps 25 greetings';
+end $$;
+
 -- ---------------------------------------------------------------------------
 -- VG-5: closing a workspace takes its greetings with it.
 --

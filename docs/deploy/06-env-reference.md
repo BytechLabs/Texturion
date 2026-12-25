@@ -68,14 +68,16 @@ value. Formats are illustrative — real values come from the vendor dashboards.
 | `STRIPE_EXTRA_NUMBER_STARTER_PRICE_ID` | yes — **launch-required** (schema-optional) | `stripe:setup` output — extra number on Starter. Unset does NOT give a free number: `billing/extra-numbers.ts` fails CLOSED and refuses to sell one. | `price_xxxxxxxxxxxx` |
 | `STRIPE_EXTRA_NUMBER_PRO_PRICE_ID` | yes — **launch-required** (schema-optional) | `stripe:setup` output — extra number on Pro. Same fail-closed behaviour as the Starter id. | `price_xxxxxxxxxxxx` |
 | `TELNYX_WEBRTC_CONNECTION_ID` | yes — **required for calling** | Telnyx → Voice → Credential connection used to mint softphone tokens. Unset boots fine and the token endpoint 503s honestly, which means **the browser phone does not work** — every call feature is dark. | `2XXXXXXXXXXXXXXXXX` |
-| `TURNSTILE_SECRET_KEY` | yes — **OPTIONAL** | Cloudflare Turnstile secret for `/contact` and `/widget/start`. The website embed gets a token through `/widget-challenge` on the app host. Deploy that page with the matching public site key before setting this binding. | `0x4AAAAAAA...` |
+| `TURNSTILE_SECRET_KEY` | yes — **OPTIONAL** | Cloudflare Turnstile secret for `/contact`, `/marketing/comparison` and `/widget/start`. The contact and comparison pages send a token only when the web build has the matching `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, and that Turnstile widget must list the website's hostname. The website embed gets a token through `/widget-challenge` on the app host. Deploy that page with the matching public site key before setting this binding. | `0x4AAAAAAA...` |
+| `TURNSTILE_WIDGET_SITE_KEY` | yes — **OPTIONAL** | Site key of a second Turnstile widget, used only by the website "Text us" button. Create it in Cloudflare with the app host as its only hostname. `/widget-challenge` reads it from the API, so no web build is needed. Set it together with the secret below. With either one missing, the button shares the sign-in captcha. | `0x4AAAAAAA...` |
+| `TURNSTILE_WIDGET_SECRET_KEY` | yes — **OPTIONAL** | The secret of that same widget. | `0x4AAAAAAA...` |
 | `FCM_SERVICE_ACCOUNT_JSON` | yes — **required for Android push** | Firebase → Project settings → Service accounts → generate key, pasted as one JSON line. Unset makes an Android push a logged no-op; Web Push is unaffected. | `{"type":"service_account",…}` |
 | `GOOGLE_CALENDAR_CLIENT_ID` | yes — **required for Google two-way calendar (#245)** | Google Cloud Console → OAuth 2.0 client. Unset keeps the Google connector disabled. Register `${API_ORIGIN}/calendar/oauth/google/callback`. Click path in [11-calendar-connectors.md](./11-calendar-connectors.md). | `123456789.apps.googleusercontent.com` |
 | `GOOGLE_CALENDAR_CLIENT_SECRET` | yes — **required for Google two-way calendar (#245)** | The same Google OAuth client. Set and rotate as an encrypted Worker secret. | `GOCSPX-…` |
 | `MICROSOFT_CALENDAR_CLIENT_ID` | yes — **required for Microsoft two-way calendar (#245)** | Microsoft Entra → App registrations → Application (client) ID. Register `${API_ORIGIN}/calendar/oauth/microsoft/callback`. Click path in [11-calendar-connectors.md](./11-calendar-connectors.md). | UUID |
 | `MICROSOFT_CALENDAR_CLIENT_SECRET` | yes — **required for Microsoft two-way calendar (#245)** | Microsoft Entra → Certificates & secrets. Store the secret VALUE, not its id. | opaque secret |
 | `MICROSOFT_CALENDAR_TENANT` | yes — **optional; defaults to `common` in connector config** | Entra tenant id, or `common` to admit organizational and personal Microsoft accounts. | `common` or UUID |
-| `CALENDAR_TOKEN_ENCRYPTION_KEYS` | yes — **required for either two-way connector (#245)** | Operator-generated AES-256 keyring. JSON maps versions to base64url-encoded 32-byte keys. Add before rotating; retain old versions until every row has been re-encrypted. | `{"v1":"<43 chars>"}` |
+| `CALENDAR_TOKEN_ENCRYPTION_KEYS` | yes — **required for either two-way connector (#245)** | Operator-generated AES-256 keyring. Also encrypts the account number and PIN of an open number transfer; unset, those are stored as typed until a daily job finds a keyring. JSON maps versions to base64url-encoded 32-byte keys. Add before rotating; retain old versions until every row has been re-encrypted. | `{"v1":"<43 chars>"}` |
 | `CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY` | yes — **required for either two-way connector (#245)** | Operator decision naming the keyring version used for new OAuth credentials. | `v1` |
 | `RESEND_WEBHOOK_SECRET` | yes — **OPTIONAL** | The Svix signing secret from the Resend dashboard's webhook page. Without it `/webhooks/resend` returns 503 to every request and NOTHING is suppressed — bounces and spam complaints accumulate against the sending domain unseen, which is the #386 failure in full. The endpoint refuses rather than trusting an unsigned body: an unauthenticated bounce feed would let anybody suppress any address in the product. Resend retries, so events queue up and arrive once this is set. | `whsec_…` |
 | `RESEND_FROM_CRITICAL` | yes — **OPTIONAL** | Operator decision; the sender for mail a customer cannot afford to miss (the number-release ladder). Unset falls back to `RESEND_FROM` and nothing changes. Setting it needs a SECOND authenticated subdomain in DNS, which is what buys the separation: routine notification volume is the stream whose bounces accumulate, and it must not be able to take the critical stream down with it (#252). | `Loonext <billing@send2.loonext.com>` |
@@ -127,6 +129,9 @@ Cloudflare account** — change it if it collides with another Worker's limiter.
 | `VERIFY_RATE_LIMITER` | `"1002"` | `limit: 3` / `period: 60`s | target number | The keep-your-number ownership-verification endpoints (`routes/text-enablement.ts`): requesting a code makes Telnyx SMS/CALL the target number the company has not yet proven it owns, and the verify endpoint accepts code guesses — so both are bounded per target number (3/min caps call/SMS-bombing and code brute-force). `wrangler.jsonc:48-51`, `env.ts:93`. |
 | `TASK_CREATE_RATE_LIMITER` | `"1501"` | `limit: 60` / `period: 60`s | company + member | New tasks (`POST /v1/tasks`). Without the binding the limit is skipped. |
 | `CALENDAR_WEBHOOK_RATE_LIMITER` | `"1502"` | `limit: 600` / `period: 60`s | caller IP | The Google and Microsoft calendar notice receivers. A refused notice is made up by the five-minute calendar job. Without the binding the limit is skipped. |
+| `TEXT_ENABLEMENT_RATE_LIMITER` | `"1401"` | `limit: 5` / `period: 60`s | workspace + action | Text enablement orders, papers and codes, across every number a workspace asks for. |
+| `CALL_RATE_LIMITER` | `"1402"` | `limit: 15` / `period: 60`s | workspace | Calls started from the apps (`POST /v1/calls/browser`). |
+| `GREETING_RATE_LIMITER` | `"1403"` | `limit: 5` / `period: 60`s | workspace | Voicemail greetings recorded in the app. |
 
 ---
 
@@ -257,12 +262,13 @@ founder action that supplies each vendor value. Three of them reach
 production's own services: `POSTHOG_PROJECT_KEY` (the public project key, in `guard` and
 `rig-cloud`), `AGENT_DIAG_DATABASE_URL` in `guard` (a read-only production
 database login that sees only the non-personal `ops_diag` views), and the
-`production-ops` pair below.
+`production-ops` secrets below.
 
 | Name | Secret? | Where | Read by |
 |------|:------:|-------|---------|
 | `SUPABASE_URL` | yes | environment `production-ops` | `ops.yml`'s `set-flag` job, which runs `scripts/ops/set-flag.mjs` from `main` |
 | `SUPABASE_SECRET_KEY` | yes | environment `production-ops` | the same job |
+| `SUPABASE_ACCESS_TOKEN` | yes | environment `production-ops` | `ops.yml`'s daily `backups` job, which runs `scripts/ops/verify-backup-posture.mjs --newest`. It reads the project from `SUPABASE_URL` |
 | `AGENT_DIAG_DATABASE_URL` | yes | the workstation's `~/.loonext/agent-diag.env`, written by `scripts/ops/set-agent-diag-password.mjs` (`docs/RIG.md` FA13). An agent copies the same login into environment `guard`, and replaces or deletes that copy whenever the script rotates or withdraws it | `guard.yml`'s daily measurements run (`docs/RIG.md` §3.5) |
 
 **Script switches** (shell environment only, never a deploy setting):

@@ -167,8 +167,8 @@
         "Global boundary error"
       ]
     },
-    "components/auth/turnstile.tsx": {
-      "why": "Private rejected-Promise detail that is deliberately swallowed; the catch sets failed and the person sees onboarding.securityCheckFailed from the catalogue. Translating this hidden Error would duplicate the real user-facing sentence and make diagnostic wording depend on UI locale.",
+    "components/captcha/captcha-check.tsx": {
+      "why": "Private rejected-Promise detail that is deliberately swallowed; the catch sets failed and the person sees the translated failure label. Translating this hidden Error would duplicate the real user-facing sentence and make diagnostic wording depend on UI locale.",
       "literals": [
         "Failed to load the Turnstile script."
       ]
@@ -263,11 +263,11 @@
     "contact-relationship.ts": {
       "why": "Not copy — the EXPECTED-OUTPUT column of CONTACT_RELATIONSHIP_CASES, the vectors that hold web, Android and iOS to the same sentence. The module itself is already key-based; these strings are the assertions about it. Translating them would leave three clients agreeing with a French fixture and nothing checking the English they actually render.",
       "literals": [
-        "Customer since March 2026 · 1 conversation",
-        "Customer since March 2026 · 7 conversations",
-        "Customer since November 2023 · 23 conversations",
-        "Customer since January 2026 · 2 conversations",
-        "Customer since December 2026 · 2 conversations"
+        "Customer since March 2026, 1 conversation",
+        "Customer since March 2026, 7 conversations",
+        "Customer since November 2023, 23 conversations",
+        "Customer since January 2026, 2 conversations",
+        "Customer since December 2026, 2 conversations"
       ]
     }
   }

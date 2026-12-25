@@ -680,6 +680,8 @@ async function fanOutPush(
     .from("push_subscriptions")
     .select("id,user_id,endpoint,p256dh,auth,locale")
     .in("user_id", audience)
+    // Only a device whose own sign-in could open this workspace.
+    .contains("push_workspaces", [delivery.companyId])
     .order("created_at", { ascending: false })
     .limit(ceiling);
   const nativeEnabled = isFcmConfigured(env);
@@ -690,6 +692,7 @@ async function fanOutPush(
     ? db.from("device_push_tokens")
       .select("id,user_id,platform,token,locale")
       .in("user_id", audience)
+      .contains("push_workspaces", [delivery.companyId])
       .order("created_at", { ascending: false })
       .limit(ceiling)
     : { data: [], error: null };

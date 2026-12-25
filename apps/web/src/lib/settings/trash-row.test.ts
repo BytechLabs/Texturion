@@ -91,7 +91,7 @@ describe("row labels", () => {
         },
         t,
       ),
-    ).toBe("Answered · Includes a voicemail");
+    ).toBe("Answered. Includes a voicemail");
     expect(
       detailLabel(
         {

@@ -468,6 +468,27 @@ export function registerTextEnablementRpcs(rest: FakeRest): void {
     row.updated_at = new Date().toISOString();
     return structuredClone(row);
   });
+  rest.rpc("lapsed_text_enablement_orders", (args) => {
+    const now = Date.now();
+    const day = 24 * 60 * 60 * 1000;
+    return rest
+      .rows("text_enablement_orders")
+      .filter((row) => {
+        if (!["pending", "action-required", "failed"].includes(String(row.status))) return false;
+        if (row.ownership_verified_at || typeof row.expires_at !== "string") return false;
+        if (args.p_phone_e164 && row.phone_e164 !== args.p_phone_e164) return false;
+        const expires = Date.parse(row.expires_at);
+        if (expires <= now) return true;
+        const created = Date.parse(String(row.created_at));
+        return Boolean(
+          args.p_phone_e164 &&
+            row.company_id !== args.p_company_id &&
+            created <= now - day &&
+            expires <= created + 7 * day,
+        );
+      })
+      .map((row) => row.id);
+  });
   rest.rpc("claim_text_enablement_order_key", (args) => {
     const row = rest
       .rows("text_enablement_orders")

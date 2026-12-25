@@ -176,7 +176,7 @@ describe(NumberPicker, () => {
         <Picker initialAreaCode="604" />
       </LocaleProvider>,
     );
-    expect(screen.getByText("(604) · Colombie-Britannique")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("(604) Colombie-Britannique")).toBeInstanceOf(HTMLElement);
   });
 });
 

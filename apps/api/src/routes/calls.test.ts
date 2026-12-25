@@ -377,6 +377,8 @@ describe("POST /v1/calls/browser (D43)", () => {
        * migration read), which is a distinct case from `null` — see PC-5.
        */
       pausedAt?: string | null;
+      /** Outbound calls and their seconds since midnight UTC. */
+      today?: [number, number];
     } = {},
   ): SupabaseStub {
     const sb = supabaseStub(env);
@@ -429,6 +431,11 @@ describe("POST /v1/calls/browser (D43)", () => {
       () => opts.dials ?? 0,
     );
     sb.on("GET", "/rest/v1/calls", () => opts.inflight ?? []);
+    const [calls, seconds] = opts.today ?? [0, 0];
+    sb.on("POST", "/rest/v1/rpc/api_outbound_calls_since", () => [
+      { company_calls: calls, company_seconds: seconds, all_calls: calls, all_seconds: seconds },
+    ]);
+    if (opts.today) sb.on("POST", "/rest/v1/usage_alerts", () => [{ company_id: COMPANY_ID }]);
     // D43: the endpoint atomically claims the line + mints the single-use
     // authorization via api_claim_outbound_line (true = claimed, false = busy).
     sb.on(
@@ -587,6 +594,43 @@ describe("POST /v1/calls/browser (D43)", () => {
     await expect(res.json()).resolves.toMatchObject({
       error: { code: "usage_cap_reached" },
     });
+  });
+
+  it("refuses the call that would pass today's budget, before the line is held", async () => {
+    // Starter: 800 cents a day. 64 two-minute calls cost 793.6, one more dial 10.
+    const sb = browserWorld({ today: [64, 64 * 120] });
+    const dial = telnyxDialStub();
+    stubFetch(jwksRoute(auth), sb.route, dial.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/calls/browser", {
+      companyId: COMPANY_ID,
+      method: "POST",
+      body: { conversation_id: CONVERSATION },
+    });
+    expect(res.status).toBe(402);
+    await expect(res.json()).resolves.toMatchObject({
+      error: { code: "usage_cap_reached", message_key: "apiRefusals.dailyCallLimit" },
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/api_claim_outbound_line")).toHaveLength(0);
+    expect(dial.calls).toHaveLength(0);
+  });
+
+  it("limits how fast a workspace can start calls", async () => {
+    const sb = browserWorld();
+    const dial = telnyxDialStub();
+    stubFetch(jwksRoute(auth), sb.route, dial.route);
+    const limit = vi.fn(async (_options: { key: string }) => ({ success: false }));
+
+    const res = await apiRequest(
+      app,
+      { ...env, CALL_RATE_LIMITER: { limit } },
+      await auth.token(),
+      "/v1/calls/browser",
+      { companyId: COMPANY_ID, method: "POST", body: { conversation_id: CONVERSATION } },
+    );
+    expect(res.status).toBe(429);
+    expect(limit).toHaveBeenCalledExactlyOnceWith({ key: `call-out:${COMPANY_ID}` });
+    expect(dial.calls).toHaveLength(0);
   });
 
   it("#448: a normal outbound day is nowhere near the dial ceiling", async () => {
