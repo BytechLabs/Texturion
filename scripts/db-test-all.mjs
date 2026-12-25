@@ -41,7 +41,6 @@ const DIR = "supabase/tests";
 const SUITES = [
   "schema",
   "sign_in_checks",
-  "text_enablement_claims",
   "api_functions",
   "messaging",
   "provisioning",
@@ -49,6 +48,7 @@ const SUITES = [
   "service_role_grants",
   "done_and_timezone",
   "porting",
+  "text_enablement_claims",
   "appv2",
   "for_you_notifications",
   "send_features",
