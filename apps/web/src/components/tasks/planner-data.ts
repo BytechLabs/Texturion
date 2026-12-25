@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -87,6 +87,24 @@ interface SavedBookings {
   /** Who will be told they are booked, and when. */
   text: { recipient: string | null; send_at: string } | null;
   undo: BookingChange;
+}
+
+/** Where a day's visits land when the day is moved, worked out by the server. */
+interface DayMove {
+  to: string;
+  visits: {
+    task_id: string;
+    title: string;
+    date: string;
+    start: string;
+    end: string;
+    assignee_ids: string[];
+    warning: PlannerWarning | null;
+  }[];
+  save: SavedBooking[];
+  remove: string[];
+  /** Tasks whose customer is told about the change. */
+  texts: string[];
 }
 
 /** What the booking form holds when it is sent. */
@@ -270,6 +288,25 @@ export function useBookingDays(week: PlannerWeek) {
     later: () => goTo(shiftDay(from, LOADED_DAYS)),
     retry: failed.length > 0 ? () => { for (const query of failed) void query.refetch(); } : undefined,
   };
+}
+
+/** Visits that can still move off this day. */
+export function bookedOn(week: PlannerWeek, date: string): PlannerBooking[] {
+  if (date < week.today) return [];
+  const done = new Set(week.tasks.flatMap((task) => (task.done ? [task.id] : [])));
+  return week.bookings.filter((booking) => booking.date === date && !done.has(booking.task_id));
+}
+
+export function useDayMove(ask: { from: string; to?: string; person?: string; give_to?: string }) {
+  const { companyId } = useActiveCompany();
+  return useQuery({
+    queryKey: [...keys.tasks.plannerWeeks(companyId), "move", ask],
+    queryFn: ({ signal }) => apiFetch<DayMove>("/v1/planner/move", { companyId, searchParams: ask, signal }),
+    placeholderData: keepPreviousData,
+    // What it says is about to be saved, so it is always asked again.
+    staleTime: 0,
+    gcTime: 0,
+  });
 }
 
 /** Saves straight away: the week changes at once, and Undo puts it back. */

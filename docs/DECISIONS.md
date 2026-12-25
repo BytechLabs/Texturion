@@ -11311,3 +11311,14 @@ Opening a booked visit and pressing another day booked both days, and pressing a
 - **The form goes as far ahead as it needs to**, two weeks at a time, with the same free times and warnings.
 - **A task goes back to the list to book the day after its last visit**, unless it is done. The task itself offers "Book again".
 - **"Customer confirmed" is offered for a booked visit on the phones too**, as on the website.
+
+## D218 - a whole day moves in one go, and shows where everything lands (amends D182, D217)
+
+Rain, or somebody ill, used to mean opening every visit of the day. "Move day" beside the day moves all of them: to the next working day unless another is pressed, or to another person when one person's visits are chosen.
+
+- The server works out where each visit lands and the apps show it before anything is saved. A visit keeps its time and its crew. When the time is taken it goes in the next gap that day, then on the next working day with room. The day somebody pressed counts as a working day.
+- A visit isn't put on a day its task is already on for the same person, so a job of several days grows at its end.
+- Giving somebody's day away keeps the day and the times, and leaves the rest of a crew where it is.
+- It is saved as an ordinary change to bookings, so one Undo puts all of it back.
+- Each person gets one alert, however many of their visits changed.
+- Customers who get texts about a task are told, and one switch leaves all of them alone.
