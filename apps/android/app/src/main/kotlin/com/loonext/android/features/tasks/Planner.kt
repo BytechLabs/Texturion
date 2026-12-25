@@ -111,6 +111,7 @@ internal fun Planner(
     var booking by remember { mutableStateOf(bookTask?.let { BookingStart(taskId = it) }) }
     /** The day being moved. */
     var moving by remember { mutableStateOf<String?>(null) }
+    var filling by remember { mutableStateOf(false) }
     var offFor by remember { mutableStateOf<String?>(null) }
     var hoursFor by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -370,7 +371,12 @@ internal fun Planner(
                 }
                 val waiting = week.toBook()
                 item(key = "to-book") {
-                    SectionHeader(t("contactsTasks.planToBook"), Modifier.padding(top = 14.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 14.dp)) {
+                        SectionHeader(t("contactsTasks.planToBook"), Modifier.weight(1f))
+                        if (canBook && waiting.size > 1) {
+                            SecondaryButton(onClick = { filling = true }, compact = true) { Text(t("contactsTasks.planBookAll")) }
+                        }
+                    }
                     if (waiting.isEmpty()) Muted(t("contactsTasks.planAllBooked"))
                 }
                 items(waiting, key = { "task:${it.id}" }) { task ->
@@ -425,6 +431,19 @@ internal fun Planner(
                 },
             )
         }
+    }
+    if (filling && week != null) {
+        FillWeekSheet(
+            week = week,
+            from = maxOf(monday.toString(), week.today),
+            busy = busy,
+            load = planner::filledWeek,
+            onDismiss = { filling = false },
+            onBook = { change, message ->
+                filling = false
+                scope.launch { save(change, message) }
+            },
+        )
     }
     correction?.let { BookingCorrectionSheet(it, graph.api, companyId, onClose = { correction = null }) }
     week?.people?.firstOrNull { it.id == offFor }?.let { person ->

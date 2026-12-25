@@ -143,10 +143,10 @@ function nextFree(plan: StoredPlan, day: DispatchDay, assigneeId: string, now: n
   return wallClock(free > lastStart ? earliest : free, plan.timezone).time;
 }
 
-function warnings(plan: DispatchPlan, now: number): Map<string, PlannerWarning> {
+/** The plan as it is checked: work carries on around a break, and a changed address is still a visit. */
+export function loosePlan(plan: DispatchPlan): DispatchPlan {
   const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
-  // Work carries on around a break, and a changed address is still a visit.
-  const loose: DispatchPlan = {
+  return {
     ...plan,
     members: plan.members.map((member) => ({
       ...member,
@@ -158,6 +158,11 @@ function warnings(plan: DispatchPlan, now: number): Map<string, PlannerWarning> 
       return { ...block, visit, address_confirmed: visit };
     }),
   };
+}
+
+function warnings(plan: DispatchPlan, now: number): Map<string, PlannerWarning> {
+  const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
+  const loose = loosePlan(plan);
   const upcoming = new Set(plan.blocks.flatMap((block) =>
     ms(block.ends_at) > now && !tasks.get(block.task_id)?.done ? [block.id] : []));
   const found = new Map<string, PlannerWarning>();

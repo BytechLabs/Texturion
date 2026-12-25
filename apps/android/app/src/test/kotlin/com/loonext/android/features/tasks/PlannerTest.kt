@@ -8,9 +8,13 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -102,6 +106,20 @@ class PlannerTest {
         save = listOf(booked.copy(date = days.last())),
         texts = listOf("sink"),
     )
+    private val fillAsks = CopyOnWriteArrayList<String>()
+    private val fill = FilledWeek(
+        people = listOf("sam"),
+        visits = listOf(
+            MovedVisit("paint", "Paint the porch", days.last(), "08:00", "10:00", listOf("dana")),
+            MovedVisit("fence", "Mend the fence", days.last(), "13:00", "15:00", listOf("sam")),
+        ),
+        save = listOf(
+            PlannerBooking("b2", "paint", "dana", days.last(), "08:00", "10:00"),
+            PlannerBooking("b3", "fence", "sam", days.last(), "13:00", "15:00"),
+        ),
+        texts = listOf("paint"),
+        left = 1,
+    )
     @Volatile private var saveFails = false
     @Volatile private var repeated = false
     @Volatile private var correction: BookingCorrection? = null
@@ -130,6 +148,10 @@ class PlannerTest {
             "GET /v1/planner/move" -> {
                 moveAsks += listOf("to", "person", "give_to").associateWith { request.url.queryParameter(it) }
                 MockResponse(body = json.encodeToString(move))
+            }
+            "GET /v1/planner/fill" -> {
+                fillAsks += request.url.queryParameter("people").orEmpty()
+                MockResponse(body = json.encodeToString(fill))
             }
             "POST /v1/planner/time-off" -> {
                 val ask = json.parseToJsonElement(body).jsonObject
@@ -313,6 +335,38 @@ class PlannerTest {
         waitFor("Dana has these visits now.")
         assertEquals(listOf(TaskReminder("sink", on = false)), change(0).reminders)
         assertEquals(null, change(0).texts)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `everything that waits is booked in two presses`() {
+        week = week.copy(tasks = week.tasks + PlannerTask("fence", "Mend the fence"))
+        show()
+        compose.onNodeWithText("Book all").performScrollTo().performClick()
+        waitFor("1 task has no room in these two weeks.")
+        shoot("planner-book-all")
+        compose.onNodeWithText("Book 2 visits").performScrollTo().performClick()
+        waitFor("2 visits booked.")
+        assertEquals(fill.save, change(0).save)
+        assertEquals(listOf("paint"), change(0).texts)
+        compose.onNodeWithText("Book all").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a task can be left out, and who does the others can be chosen`() {
+        week = week.copy(tasks = week.tasks + PlannerTask("fence", "Mend the fence"))
+        show()
+        compose.onNodeWithText("Book all").performScrollTo().performClick()
+        waitFor("Who does the tasks nobody is on")
+        compose.onNode(hasText("Dana") and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet")) and !isToggleable()).performClick()
+        compose.waitUntil(10_000) { fillAsks.contains("sam,dana") }
+        compose.onNode(hasText("Paint the porch") and isToggleable()).performScrollTo().performClick()
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Book 1 visit").assertIsEnabled() }.isSuccess }
+        compose.onNodeWithText("Book 1 visit").performScrollTo().performClick()
+        waitForSent(1)
+        assertEquals(listOf("fence"), change(0).save.map { it.task_id })
+        assertEquals(emptyList<String>(), change(0).texts.orEmpty())
     }
 
     @Test

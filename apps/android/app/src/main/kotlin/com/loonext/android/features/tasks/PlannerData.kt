@@ -192,6 +192,31 @@ internal data class DayMove(
 /** What the sheet asks for. Without [to], the server picks the day. */
 internal data class DayMoveAsk(val from: String, val to: String? = null, val person: String? = null, val giveTo: String? = null)
 
+/** A day, a time and somebody for every task still to book, worked out by the server. */
+@Serializable
+internal data class FilledWeek(
+    /** Who the tasks nobody is on went to. Null when every task already has somebody. */
+    val people: List<String>? = null,
+    val visits: List<MovedVisit> = emptyList(),
+    val save: List<PlannerBooking> = emptyList(),
+    /** Tasks whose customer is told they are booked. */
+    val texts: List<String> = emptyList(),
+    /** How many tasks there was no room for. */
+    val left: Int = 0,
+) {
+    fun without(tasks: Set<String>) = copy(
+        visits = visits.filter { it.task_id !in tasks },
+        save = save.filter { it.task_id !in tasks },
+        texts = texts.filter { it !in tasks },
+    )
+
+    fun change(textCustomers: Boolean) = BookingChange(
+        save,
+        reminders = texts.map { TaskReminder(it, on = false) }.takeUnless { textCustomers },
+        texts = texts.takeIf { textCustomers },
+    )
+}
+
 /** What was pressed to open the booking sheet. */
 internal data class BookingStart(
     val taskId: String? = null,
@@ -239,6 +264,10 @@ internal class PlannerApi(private val api: ApiClient, private val companyId: Str
         mapOf("from" to ask.from, "to" to ask.to, "person" to ask.person, "give_to" to ask.giveTo),
         companyId,
     )
+
+    /** Without [people], the server picks who the tasks nobody is on go to. */
+    suspend fun filledWeek(from: String, people: List<String>?): FilledWeek =
+        api.get("/v1/planner/fill", mapOf("from" to from, "people" to people?.joinToString(",")), companyId)
 
     /** With [undo], nobody is told: they were not told it was gone either. */
     suspend fun addTimeOff(monday: LocalDate, assigneeId: String, from: String, to: String, undo: Boolean = false): SavedTimeOff =

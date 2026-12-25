@@ -277,6 +277,37 @@ struct DayMoveAsk: Equatable, Sendable {
     }
 }
 
+/// A day, a time and somebody for every task still to book, worked out by the server.
+struct FilledWeek: Decodable, Equatable, Sendable {
+    /// Who the tasks nobody is on went to. Nil when every task already has somebody.
+    let people: [String]?
+    let visits: [MovedVisit]
+    let save: [SavedBooking]
+    /// Tasks whose customer is told they are booked.
+    let texts: [String]
+    /// How many tasks there was no room for.
+    let left: Int
+
+    func without(_ tasks: Set<String>) -> FilledWeek {
+        FilledWeek(
+            people: people,
+            visits: visits.filter { !tasks.contains($0.task_id) },
+            save: save.filter { !tasks.contains($0.task_id) },
+            texts: texts.filter { !tasks.contains($0) },
+            left: left
+        )
+    }
+
+    func change(textsCustomers: Bool) -> BookingChange {
+        BookingChange(
+            save: save,
+            remove: [],
+            reminders: textsCustomers ? nil : texts.map { ReminderChoice(task_id: $0, on: false) },
+            texts: textsCustomers ? texts : nil
+        )
+    }
+}
+
 /// The day being moved.
 struct MovingDay: Identifiable, Sendable {
     let id: String

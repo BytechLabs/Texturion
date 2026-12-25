@@ -10,7 +10,7 @@ import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallTimes }
 import { cn } from "@/lib/utils";
 
 import { WEEK_DAYS } from "./day-keys";
-import { bookedOn, warningText } from "./planner-data";
+import { bookedOn, tasksToBook, warningText } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const TASK_MIME = "application/x-loonext-task";
@@ -249,17 +249,22 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff
   );
 }
 
-export function ToBook({ week, canBook, onPick }: {
+export function ToBook({ week, canBook, onBookAll, onPick }: {
   week: PlannerWeek;
   canBook: boolean;
+  onBookAll: () => void;
   onPick: (task: PlannerTask) => void;
 }) {
   const t = useT();
-  const waiting = week.tasks.filter((task) => !task.done && !task.booked)
-    .toSorted((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  const waiting = tasksToBook(week);
   return (
     <section aria-labelledby="planner-to-book">
-      <h2 id="planner-to-book" className="pb-2 text-sm font-semibold">{t("tasks.planToBook")}</h2>
+      <div className="flex min-h-9 items-center justify-between gap-2 pb-2">
+        <h2 id="planner-to-book" className="text-sm font-semibold">{t("tasks.planToBook")}</h2>
+        {canBook && waiting.length > 1 && (
+          <Button variant="outline" size="sm" onClick={onBookAll}>{t("tasks.planBookAll")}</Button>
+        )}
+      </div>
       {waiting.length === 0 && <p className="text-sm text-app-muted">{t("tasks.planAllBooked")}</p>}
       <ul className="space-y-1.5 xl:max-h-[calc(100dvh-10rem)] xl:overflow-y-auto">
         {waiting.map((task) => (

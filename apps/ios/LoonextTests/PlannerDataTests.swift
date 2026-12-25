@@ -340,4 +340,17 @@ final class PlannerDataTests: XCTestCase {
             ["from": "2026-12-28", "person": "sam", "give_to": "mia"]
         )
     }
+
+    func testATaskLeftOutOfBookingEverythingIsNotSaved() {
+        let bookings = ["t1", "t2"].map {
+            SavedBooking(id: "b-\($0)", task_id: $0, assignee_id: "sam", date: "2026-12-29", start: "09:00", end: "11:00")
+        }
+        let filled = FilledWeek(people: nil, visits: [], save: bookings, texts: ["t1", "t2"], left: 0)
+        let kept = filled.without(["t2"])
+        XCTAssertEqual(kept.change(textsCustomers: true), BookingChange(save: [bookings[0]], remove: [], texts: ["t1"]))
+        XCTAssertEqual(
+            kept.change(textsCustomers: false),
+            BookingChange(save: [bookings[0]], remove: [], reminders: [ReminderChoice(task_id: "t1", on: false)])
+        )
+    }
 }

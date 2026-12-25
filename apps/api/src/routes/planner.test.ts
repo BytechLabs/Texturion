@@ -148,6 +148,23 @@ describe("booking a visit", () => {
     expect(past.status).toBe(422);
   });
 
+  it("books what waits on paper, and refuses a day that has passed or somebody it doesn't know", async () => {
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith(null));
+    stubFetch(jwksRoute(auth), sb.route);
+    const token = await auth.token();
+    const ask = (query: string) => apiRequest(app, env, token, `/v1/planner/fill?${query}`, { companyId: COMPANY_ID });
+
+    const filled = await ask(`from=2027-01-07&people=${MEMBER_ID}`);
+    await expect(filled.json()).resolves.toMatchObject({
+      people: [MEMBER_ID], left: 0, visits: [{ task_id: TASK_ID, date: "2027-01-07", assignee_ids: [MEMBER_ID] }],
+      save: [{ task_id: TASK_ID, assignee_id: MEMBER_ID, date: "2027-01-07" }],
+    });
+    const refused = await Promise.all([ask("from=2027-01-04"), ask(`from=2027-01-07&people=${TASK_ID}`)]);
+    expect(refused.map(({ status }) => status)).toEqual([422, 404]);
+  });
+
   it("saves days off, says what is still booked, and tells whoever plans the work", async () => {
     vi.mocked(tellTimeOff).mockClear();
     const OFF_ID = "99999999-0000-4000-8000-000000000001";

@@ -10,6 +10,7 @@ import { getEnv } from "../env";
 import { reportHandledFailure } from "../observability/capture";
 import { tellBooked, upcomingBookings } from "../tasks/booking-alerts";
 import { syncRemindersAfterWrite } from "../tasks/follow-ups";
+import { fillWeek } from "../tasks/fill-week";
 import { dayMove, joinedPlans } from "../tasks/move-day";
 import { bookingChanges, ownShifts, plannerWeek, savedWarning, undoBookings } from "../tasks/planner";
 import { tellTimeOff } from "../tasks/time-off-alerts";
@@ -75,6 +76,12 @@ const moveRequest = z.object({
   give_to: id.optional(),
 }).refine((ask) => !ask.give_to || (ask.person && ask.person !== ask.give_to));
 
+const fillRequest = z.object({
+  from: date,
+  /** Who the tasks nobody is on go to. */
+  people: z.string().transform((ids) => ids.split(",")).pipe(z.array(id).min(1).max(50)).optional(),
+});
+
 const openHours = z.object({ open: localTime, close: localTime }).nullable().optional();
 const hoursRequest = range.extend({
   assignee_id: id,
@@ -94,6 +101,8 @@ const timeOffRequest = range.extend({
 const timeOffGone = range.extend({ undo: z.enum(["true", "false"]).default("false") });
 
 type SavedBlock = NonNullable<SavedBookings["later"]>["removed"][number];
+
+const shiftDay = (day: string, by: number) => new Date(Date.parse(day) + by * 86_400_000).toISOString().slice(0, 10);
 
 const asPlanned = (row: SavedBlock): StoredPlan["blocks"][number] => ({ ...row, visit: false, address_confirmed: false });
 
@@ -135,6 +144,18 @@ plannerRoutes.get("/planner/move", requireCapability("conversations.note"), asyn
   if ([person, giveTo].some((asked) => asked && !day.members.some((member) => member.id === asked))) throw refusal("not_found");
   const plan = joinedPlans(day, await readPlan(c, { day: to ?? from, days: 14 }));
   return c.json(dayMove(plan, { from, to, person, giveTo }, now));
+});
+
+/** A day, a time and somebody for every task still to book. Saving it is a plain save of its answer. */
+plannerRoutes.get("/planner/fill", requireCapability("conversations.note"), async (c) => {
+  const { from, people } = parseWith(fillRequest, c.req.query());
+  const now = Date.now();
+  const [before, plan] = await Promise.all([
+    readPlan(c, { day: shiftDay(from, -14), days: 14 }), readPlan(c, { day: from, days: 14 }),
+  ]);
+  if (from < plannerWeek(plan, now).today) throw refusal("hours");
+  if (people?.some((asked) => !plan.members.some((member) => member.id === asked))) throw refusal("not_found");
+  return c.json(fillWeek(plan, before.blocks, people, now));
 });
 
 plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), async (c) => {

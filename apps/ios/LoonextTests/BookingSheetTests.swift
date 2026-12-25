@@ -76,7 +76,32 @@ final class BookingSheetTests: XCTestCase {
                 onMove: { _, _ in }
             )
         }
+        try await keepPictures("book everything", height: 844) { _ in
+            FillWeekSheet(
+                week: week,
+                from: "2026-12-24",
+                load: { _, _ in Self.filledWeek },
+                onBook: { _, _ in }
+            )
+        }
     }
+
+    private static let filledWeek = FilledWeek(
+        people: ["Sam"],
+        visits: [
+            MovedVisit(
+                task_id: "t1", title: "Swap the water heater", date: "2026-12-29", start: "09:00", end: "12:00",
+                assignee_ids: ["Sam"]
+            ),
+            MovedVisit(
+                task_id: "t2", title: "Mend the fence", date: "2026-12-30", start: "08:00", end: "10:00",
+                assignee_ids: ["Dana"]
+            ),
+        ],
+        save: [],
+        texts: ["t1"],
+        left: 1
+    )
 
     func testTheTextAboutAMovedVisitCanBeEditedStraightAway() async throws {
         try await keepPictures("the customer's text", height: 460) { server in

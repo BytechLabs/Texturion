@@ -17,6 +17,7 @@ struct Planner: View {
     @State private var saving: [String] = []
     @State private var form: BookingStart?
     @State private var moving: MovingDay?
+    @State private var filling = false
     @State private var offFor: PlannerPerson?
     @State private var hoursFor: PlannerPerson?
     /// Opened once the time off sheet is closed, which would cover it.
@@ -62,6 +63,7 @@ struct Planner: View {
         page
             .sheet(item: $form) { bookingSheet($0) }
             .sheet(item: $moving) { moveDaySheet($0) }
+            .sheet(isPresented: $filling) { fillWeekSheet }
             .sheet(item: $correction, onDismiss: showWaitingNotice) { notice in
                 BookingCorrectionSheet(
                     repository: MessagingRepository(api: graph.api), companyId: companyId, notice: notice
@@ -146,6 +148,16 @@ struct Planner: View {
         if let week {
             MoveDaySheet(week: week, date: day.id, loadWeek: loadWeek, loadMove: loadMove) { change, message in
                 moving = nil
+                save(change, in: week.days[0], message: message)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var fillWeekSheet: some View {
+        if let week {
+            FillWeekSheet(week: week, from: max(monday, today), load: loadFilledWeek) { change, message in
+                filling = false
                 save(change, in: week.days[0], message: message)
             }
         }
@@ -378,8 +390,17 @@ struct Planner: View {
     private func toBookSection(_ week: PlannerWeek) -> some View {
         let tasks = week.toBook
         return VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(text("contactsTasks.planToBook"))
-                .accessibilityAddTraits(.isHeader)
+            HStack {
+                SectionLabel(text("contactsTasks.planToBook"))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                if canBook, tasks.count > 1 {
+                    Button(text("contactsTasks.planBookAll")) { filling = true }
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
+                        .frame(minHeight: 44)
+                }
+            }
             if tasks.isEmpty {
                 note("contactsTasks.planAllBooked")
             } else {
@@ -431,6 +452,16 @@ struct Planner: View {
 
     private func loadMove(_ ask: DayMoveAsk) async throws -> DayMove {
         try await graph.api.get("/v1/planner/move", query: ask.query, companyId: companyId)
+    }
+
+    /// Without `people`, the server picks who the tasks nobody is on go to.
+    private func loadFilledWeek(_ from: String, _ people: [String]?) async throws -> FilledWeek {
+        try await graph.api.get(
+            "/v1/planner/fill",
+            query: ["from": from, "people": people?.joined(separator: ",")],
+            companyId: companyId,
+            useOfflineFallback: false
+        )
     }
 
     private func load() async {

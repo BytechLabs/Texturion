@@ -296,6 +296,29 @@ export function dispatchWorkload(plan: DispatchPlan) {
   }));
 }
 
+/** The first time on a day when everybody going is free, at work and has time to get there. */
+export function crewTime(
+  plan: DispatchPlan, day: DispatchDay, visit: { task: DispatchTask; crew: string[]; minutes: number }, earliest: number,
+): number | null {
+  const { task, crew, minutes } = visit;
+  const tasks = taskIndex(plan);
+  const people = crew.map((id) => ({ id, hours: workerHours(plan, day, id), others: dayBlocks(plan, day, id) }));
+  if (people.some(({ hours }) => hours.closed || !hours.defined)) return null;
+  const first = Math.max(earliest, ...people.map(({ hours }) => hours.from));
+  // The next visit starts when one ends, or once the drive from it is done.
+  const starts = [first, ...people.flatMap(({ others }) => others.flatMap((other) =>
+    [end(other), end(other) + (travelMinutes(tasks.get(other.task_id), task) ?? 0) * MINUTE]))];
+  const isFree = (time: number) => people.every(({ id, others }) => {
+    const block = {
+      id: "", task_id: task.id, assignee_id: id, locked: false, visit: Boolean(task.address), address_confirmed: Boolean(task.address),
+      starts_at: iso(time), ends_at: iso(time + minutes * MINUTE),
+    };
+    return !issueFor(plan, day, block, task, others, tasks);
+  });
+  return starts.filter((time) => time >= first).map((time) => Math.ceil(time / SLOT_STEP) * SLOT_STEP)
+    .toSorted((a, b) => a - b).find((time) => isFree(time)) ?? null;
+}
+
 interface SlotQuery {
   id: string;
   task_id: string;

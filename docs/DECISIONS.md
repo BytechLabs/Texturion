@@ -11528,3 +11528,15 @@ The first 30 days can be refunded in full, and we say so when somebody picks a p
 - Afterwards the card says when it was asked for and how long banks take.
 - Only the owner sees it, because it ends the plan.
 - The days count from the first paid subscription and don't start again.
+
+## D237 - everything that waits is booked in one go
+
+A task that waits for a day took a sheet of its own: open it, look at the day and the people, book. Ten tasks on a Sunday evening was ten rounds of that, and most of the choices were the ones the Planner already offered.
+
+- **"Book all" beside "To book"** shows a day, a time and somebody for every task that waits. One press books them, and one Undo takes them all back. The button is there from two tasks up.
+- **Nothing is booked before it is seen.** Each visit can be unticked, so an old task nobody means to do stays where it is.
+- Whoever is on a task goes. Tasks nobody is on are shared between the people who went on visits in the last or next two weeks, whoever has the least first. Who those are can be changed in the sheet.
+- A task goes on the day it is due, at its time when the crew is free. Failing that, on the closest day before, then after. Late tasks and those without a day go as early as there is room.
+- It keeps to hours, days off, closed days and the drive between visits. A workspace that never set hours gets 8 to 5, and a visit without a length two hours.
+- What has no room in the two weeks shown is counted, not squeezed in.
+- Customers whose texts are on are told, as when one visit is booked, and that can be switched off for all of them.

@@ -122,6 +122,18 @@ interface DayMove {
   texts: string[];
 }
 
+/** A day, a time and somebody for every task still to book, worked out by the server. */
+interface FilledWeek {
+  /** Who the tasks nobody is on went to. Null when every task already has somebody. */
+  people: string[] | null;
+  visits: { task_id: string; title: string; date: string; start: string; end: string; assignee_ids: string[] }[];
+  save: SavedBooking[];
+  /** Tasks whose customer is told they are booked. */
+  texts: string[];
+  /** How many tasks there was no room for. */
+  left: number;
+}
+
 /** What the booking form holds when it is sent. */
 export interface BookingChoice {
   taskId: string;
@@ -228,6 +240,12 @@ export function warningText(warning: PlannerWarning, t: Translate): string {
   }
 }
 
+/** Tasks waiting for a day, the first ones due first. */
+export function tasksToBook(week: PlannerWeek): PlannerTask[] {
+  return week.tasks.filter((task) => !task.done && !task.booked)
+    .toSorted((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+}
+
 /** The customer the form can offer to text: only for a visit that is new or moves, with time left to tell them. */
 export function customerToText(task: PlannerTask | undefined, dates: string[], start: string, editing?: PlannerBooking) {
   const [first] = dates.toSorted();
@@ -320,6 +338,20 @@ export function useDayMove(ask: { from: string; to?: string; person?: string; gi
   return useQuery({
     queryKey: [...keys.tasks.plannerWeeks(companyId), "move", ask],
     queryFn: ({ signal }) => apiFetch<DayMove>("/v1/planner/move", { companyId, searchParams: ask, signal }),
+    placeholderData: keepPreviousData,
+    // What it says is about to be saved, so it is always asked again.
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+export function useFilledWeek(from: string, people: string[] | undefined) {
+  const { companyId } = useActiveCompany();
+  return useQuery({
+    queryKey: [...keys.tasks.plannerWeeks(companyId), "fill", from, people],
+    queryFn: ({ signal }) => apiFetch<FilledWeek>("/v1/planner/fill", {
+      companyId, searchParams: { from, people: people?.join(",") }, signal,
+    }),
     placeholderData: keepPreviousData,
     // What it says is about to be saved, so it is always asked again.
     staleTime: 0,
