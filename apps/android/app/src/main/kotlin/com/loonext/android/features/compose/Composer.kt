@@ -45,7 +45,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.RequestQuote
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.filled.Add
@@ -1247,7 +1247,7 @@ fun ThreadComposer(
                             DropdownMenuItem(
                                 text = { Text(t(if (canCharge) "payments.askAction" else "payments.recordAction")) },
                                 leadingIcon = {
-                                    Icon(Icons.Outlined.RequestQuote, contentDescription = null)
+                                    Icon(Icons.Outlined.Payments, contentDescription = null)
                                 },
                                 onClick = {
                                     attachMenuOpen = false

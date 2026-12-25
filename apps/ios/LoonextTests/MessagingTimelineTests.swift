@@ -489,7 +489,7 @@ final class MessagingTimelineTests: XCTestCase {
             ["payment_request_id": .string("p1"), "reopened": .bool(true)]
         )
         let sent = about("e4", "quote_sent", "2026-07-01T09:00:00Z", ["quote_id": .string("q1")])
-        XCTAssertEqual(foldMoney([paid, asked, sent]).map(\.id), ["e2", "e4"])
-        XCTAssertEqual(foldMoney([back, paid, asked]).map(\.id), ["e1"])
+        XCTAssertEqual(foldMoney([paid, asked, sent]).map(\.id), ["e2"])
+        XCTAssertEqual(foldMoney([back, paid, asked]).map(\.id), [])
     }
 }

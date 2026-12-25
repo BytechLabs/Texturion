@@ -1487,7 +1487,7 @@ export function Composer({
       {...drop.handlers}
     >
       <DropOverlay active={drop.active} />
-      <div className="-mx-3 max-h-[min(12rem,20dvh)] overflow-y-auto overscroll-contain md:-mx-4 md:max-h-[min(12rem,35dvh)]">
+      <div className="-mx-3 max-h-[min(12rem,20dvh)] has-[[data-money-open]]:max-h-[35dvh] overflow-y-auto overscroll-contain md:-mx-4 md:max-h-[min(12rem,35dvh)]">
         {threadActions}
         <div className="px-3 empty:hidden md:px-4">
           {!noteOnly && (
@@ -1717,7 +1717,7 @@ export function Composer({
                 <DropdownMenuContent
                   align="start"
                   side="top"
-                  className="w-44"
+                  className="w-52"
                   // Returning focus to the trigger dismisses the saved replies picker.
                   onCloseAutoFocus={(event) => event.preventDefault()}
                   onEscapeKeyDown={() => requestAnimationFrame(() => addToMessageRef.current?.focus())}

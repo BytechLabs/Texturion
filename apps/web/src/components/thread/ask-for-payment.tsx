@@ -212,7 +212,6 @@ export function AskForPayment({
               // typed on nine times out of ten.
               inputMode="decimal"
               ref={focusAmount}
-              placeholder="250.00"
               className="pl-11"
             />
           </div>

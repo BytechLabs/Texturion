@@ -1387,10 +1387,13 @@ private struct OutstandingQuoteRow: View {
 
     private var canRemind: Bool { quote.allowed_actions?.contains("remind") == true }
 
-    private var note: String? {
-        if sending { return AppStrings.translate(appLocale, "quotes.sending") }
-        guard quote.reminded_at != nil, !canRemind else { return nil }
-        return AppStrings.translate(appLocale, "quotes.reminded")
+    private var note: MoneyRowNote? {
+        if sending { return MoneyRowNote(text: AppStrings.translate(appLocale, "quotes.sending")) }
+        if quote.reminded_at != nil, !canRemind {
+            return MoneyRowNote(text: AppStrings.translate(appLocale, "quotes.reminded"), symbol: "bell")
+        }
+        guard quote.shownStatus() == "viewed" else { return nil }
+        return MoneyRowNote(text: AppStrings.translate(appLocale, "quotes.opened"), symbol: "eye")
     }
 
     private var actions: [LineAction] {

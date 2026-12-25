@@ -10,9 +10,14 @@ private func moneyKey(_ event: ConversationEvent) -> String? {
     return nil
 }
 
+/// Nothing has come of it yet.
+private let stillOpen: Set<String> = ["payment_requested", "quote_sent"]
+
 /// One line per payment and per quote, with the latest thing that happened to it
 /// (D239). Marking something paid and taking that back leaves the line it had
-/// before. `clusters.ts` and `Timeline.kt` fold the same way.
+/// before. While somebody still owes it or hasn't answered it, the line above
+/// the message box says so, and this says nothing. `clusters.ts` and `Timeline.kt`
+/// fold the same way.
 func foldMoney(_ events: [ConversationEvent]) -> [ConversationEvent] {
     var histories: [String: [ConversationEvent]] = [:]
     for event in events.sorted(by: { $0.created_at < $1.created_at }) {
@@ -22,7 +27,7 @@ func foldMoney(_ events: [ConversationEvent]) -> [ConversationEvent] {
         if undone, history.count > 1 { history.removeLast() } else { history.append(event) }
         histories[key] = history
     }
-    let shown = Set(histories.values.compactMap { $0.last?.id })
+    let shown = Set(histories.values.compactMap(\.last).filter { !stillOpen.contains($0.type) }.map(\.id))
     return events.filter { moneyKey($0) == nil || shown.contains($0.id) }
 }
 

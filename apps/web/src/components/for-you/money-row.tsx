@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal } from "lucide-react";
+import { Bell, Eye, MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import type { LineAction } from "@/components/thread/money-strip";
@@ -60,5 +60,17 @@ export function MoneyRow({
       </DropdownMenu>
       {error && <p role="alert" className="px-3 pb-2.5 text-destructive">{error}</p>}
     </div>
+  );
+}
+
+/** What has happened since it went out, with the same sign wherever a row says it. */
+export function MoneyRowSign({ says }: { says: "reminded" | "opened" }) {
+  const t = useT();
+  const Icon = says === "reminded" ? Bell : Eye;
+  return (
+    <span className="inline-flex items-center gap-1 text-app-muted">
+      <Icon className="size-3" strokeWidth={1.75} aria-hidden />
+      {t(`quotes.${says}`)}
+    </span>
   );
 }

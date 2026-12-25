@@ -477,7 +477,7 @@ class TimelineTest {
         val back = about("e3", "payment_requested", "2026-07-01T12:00:00Z", request, "reopened" to JsonPrimitive(true))
         val sent = about("e4", "quote_sent", "2026-07-01T09:00:00Z", "quote_id" to JsonPrimitive("q1"))
         val old = about("e5", "payment_paid", "2026-07-01T08:00:00Z")
-        assertEquals(listOf(paid, sent, old), foldMoney(listOf(paid, asked, sent, old)))
-        assertEquals(listOf(asked), foldMoney(listOf(back, paid, asked)))
+        assertEquals(listOf(paid, old), foldMoney(listOf(paid, asked, sent, old)))
+        assertEquals(emptyList<ConversationEvent>(), foldMoney(listOf(back, paid, asked)))
     }
 }

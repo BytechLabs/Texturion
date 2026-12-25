@@ -30,10 +30,15 @@ private fun moneyKey(event: ConversationEvent): String? = when {
     else -> null
 }
 
+/** Nothing has come of it yet. */
+private val STILL_OPEN = setOf("payment_requested", "quote_sent")
+
 /**
  * One line per payment and per quote, with the latest thing that happened to it
  * (D239). Marking something paid and taking that back leaves the line it had
- * before. `clusters.ts` and `Timeline.swift` fold the same way.
+ * before. While somebody still owes it or hasn't answered it, the line above the
+ * message box says so, and this says nothing. `clusters.ts` and `Timeline.swift`
+ * fold the same way.
  */
 internal fun foldMoney(events: List<ConversationEvent>): List<ConversationEvent> {
     val histories = mutableMapOf<String, MutableList<ConversationEvent>>()
@@ -42,7 +47,7 @@ internal fun foldMoney(events: List<ConversationEvent>): List<ConversationEvent>
         val undone = event.payloadBoolean("reopened") || event.type == "quote_acceptance_reverted"
         if (undone && history.size > 1) history.removeAt(history.lastIndex) else history += event
     }
-    val shown = histories.values.mapTo(mutableSetOf()) { it.last().id }
+    val shown = histories.values.map { it.last() }.filter { it.type !in STILL_OPEN }.mapTo(mutableSetOf()) { it.id }
     return events.filter { moneyKey(it) == null || it.id in shown }
 }
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { formatMoney } from "@loonext/shared";
 
-import { MONEY_ROWS_SHOWN, MoneyRow } from "@/components/for-you/money-row";
+import { MONEY_ROWS_SHOWN, MoneyRow, MoneyRowSign } from "@/components/for-you/money-row";
 import { Section } from "@/components/for-you/section";
 import { paidWays } from "@/components/thread/payment-lines";
 import { usePaymentActions } from "@/components/thread/use-payment-actions";
@@ -46,7 +46,7 @@ export function MoneyOwedSection() {
             amount={formatMoney(row.amount_cents, row.currency, row.currency, locale)}
             note={sending
               ? t("quotes.sending")
-              : (row.reminded_at && !can("remind") ? t("quotes.reminded") : <Timestamp at={row.created_at} style="short" />)}
+              : (row.reminded_at && !can("remind") ? <MoneyRowSign says="reminded" /> : <Timestamp at={row.created_at} style="short" />)}
             busy={actions.busyId === row.id}
             actions={[
               ...(can("mark_paid") ? paidWays(t, (way) => actions.markPaid(row, way)) : []),

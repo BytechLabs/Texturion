@@ -568,7 +568,7 @@ private struct AskForPaymentSheet: View {
                         Text(currency == .cad ? "CA$" : "US$")
                             .font(.golos(14, weight: .semibold))
                             .foregroundStyle(BrandColor.muted600)
-                        TextField("250.00", text: $amountText)
+                        TextField("", text: $amountText)
                             .textFieldStyle(.roundedBorder)
                             // The phone keyboard a number belongs on, and the
                             // one this is typed on nine times out of ten.

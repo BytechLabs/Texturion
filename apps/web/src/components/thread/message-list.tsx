@@ -492,6 +492,18 @@ export function MessageList({
     if (el) el.scrollTop = el.scrollHeight;
   }, [totalSize, items, virtualizer]);
 
+  // The space under the list grows and shrinks with what is above the message
+  // box, and the newest message stays in view through that too.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || listPending) return;
+    const watcher = new ResizeObserver(() => {
+      if (didInitialScroll.current && atBottomRef.current && !prependAnchor.current) el.scrollTop = el.scrollHeight;
+    });
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, [listPending]);
+
   // A window shorter than the viewport never scrolls, so it asks on its own.
   useEffect(() => {
     loadNewerIfNear();

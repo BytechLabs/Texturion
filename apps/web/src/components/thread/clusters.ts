@@ -17,6 +17,9 @@ const english = makeTranslate("en");
 // The note itself shows its files, so a line per file would only repeat it.
 const SHOWN_ON_THE_NOTE = "note_attachment_added";
 
+/** Nothing has come of it yet. */
+const STILL_OPEN: ReadonlySet<string> = new Set(["payment_requested", "quote_sent"]);
+
 /** What a line is about, when several lines can be about one thing. */
 function moneyKey({ type, payload }: ConversationEvent): string | null {
   const id = type.startsWith("payment_") ? payload.payment_request_id : (type.startsWith("quote_") ? payload.quote_id : null);
@@ -26,7 +29,9 @@ function moneyKey({ type, payload }: ConversationEvent): string | null {
 /**
  * One line per payment and per quote, with the latest thing that happened to
  * it (D239). Marking something paid and taking that back leaves the line it
- * had before. `Timeline.kt` and `Timeline.swift` fold the same way.
+ * had before. While somebody still owes it or hasn't answered it, the line
+ * above the message box says so, and this says nothing. `Timeline.kt` and
+ * `Timeline.swift` fold the same way.
  */
 export function foldMoney(events: readonly ConversationEvent[]): ConversationEvent[] {
   const latest = new Map<string, ConversationEvent[]>();
@@ -41,7 +46,7 @@ export function foldMoney(events: readonly ConversationEvent[]): ConversationEve
   }
   return events.filter((event) => {
     const key = moneyKey(event);
-    return key === null || latest.get(key)?.at(-1) === event;
+    return key === null || (latest.get(key)?.at(-1) === event && !STILL_OPEN.has(event.type));
   });
 }
 

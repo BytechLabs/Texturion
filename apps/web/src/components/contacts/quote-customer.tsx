@@ -112,7 +112,6 @@ function QuoteCustomerDialog({
               id="quote-amount"
               inputMode="decimal"
               autoComplete="off"
-              placeholder={t("quotes.amountPlaceholder")}
               value={amount}
               onChange={(event) => {
                 setAmount(event.target.value);
@@ -126,7 +125,6 @@ function QuoteCustomerDialog({
               id="quote-work"
               autoComplete="off"
               maxLength={2000}
-              placeholder={t("quotes.descriptionPlaceholder")}
               value={work}
               onChange={(event) => {
                 setWork(event.target.value);

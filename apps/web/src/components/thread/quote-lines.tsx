@@ -17,6 +17,8 @@ import type { QuoteStatus } from "@loonext/shared";
 import type { LineAction, MoneyLine } from "@/components/thread/money-strip";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useLocale, useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
@@ -129,6 +131,8 @@ export function useQuoteLines({
   const typedAmount = typedCents !== null && typedCents > 0
     ? formatMoney(typedCents, formCurrency, formCurrency, locale)
     : null;
+
+  const filledIn = typedAmount !== null && description.trim().length > 0;
 
   function openForm(quote: Quote) {
     setAmount((quote.amount_cents / 100).toFixed(2));
@@ -340,28 +344,24 @@ export function useQuoteLines({
 
       {showForm && (
         <div data-quote-form className="space-y-2 pb-3">
-          <div className="flex gap-2">
-            <input
-              key={editId ?? revising?.id ?? "new"}
-              ref={focusAmount}
-              type="text"
-              inputMode="decimal"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              placeholder={t("quotes.amountPlaceholder")}
-              aria-label={t("quotes.amountLabel")}
-              /* 16px so iOS does not zoom the whole shell on focus. */
-              className="w-28 rounded-app-ctrl border border-app-line px-2 py-1.5 text-[16px] tabular-nums"
-            />
-            <input
-              type="text"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder={t("quotes.descriptionPlaceholder")}
-              aria-label={t("quotes.descriptionLabel")}
-              className="min-w-0 flex-1 rounded-app-ctrl border border-app-line px-2 py-1.5 text-[16px]"
-            />
-            <Button type="button" size="icon-sm" variant="ghost" aria-label={t("common.cancel")} disabled={saving} onClick={() => {
+          <div className="flex items-end gap-2">
+            <div className="w-28 shrink-0">
+              <Label htmlFor="quote-line-amount" className="text-[12px] text-app-muted">{t("quotes.amountLabel")}</Label>
+              <Input
+                id="quote-line-amount"
+                key={editId ?? revising?.id ?? "new"}
+                ref={focusAmount}
+                inputMode="decimal"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                className="tabular-nums"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <Label htmlFor="quote-line-work" className="text-[12px] text-app-muted">{t("quotes.descriptionLabel")}</Label>
+              <Input id="quote-line-work" value={description} onChange={(event) => setDescription(event.target.value)} />
+            </div>
+            <Button type="button" size="icon-sm" variant="ghost" className="mb-1" aria-label={t("common.cancel")} disabled={saving} onClick={() => {
               // A new quote keeps what was typed, in case the press was a slip.
               if (editId || revising) {
                 closeForm();
@@ -388,10 +388,10 @@ export function useQuoteLines({
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" onClick={() => submit(true)} disabled={saving}>
+            <Button type="button" size="sm" onClick={() => submit(true)} disabled={saving || !filledIn}>
               {typedAmount ? t("quotes.sendFor", { amount: typedAmount }) : t("quotes.sendQuote")}
             </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => submit(false)} disabled={saving}>
+            <Button type="button" size="sm" variant="ghost" onClick={() => submit(false)} disabled={saving || !filledIn}>
               {create.isPending || changeDraft.isPending ? t("quotes.saving") : t("quotes.saveDraft")}
             </Button>
           </div>

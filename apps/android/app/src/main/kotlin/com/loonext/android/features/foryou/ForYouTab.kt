@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -76,6 +77,7 @@ import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.thread.PAYMENT_UPDATED
 import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuoteStatus
 import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.ui.common.rememberCacheFirst
 import androidx.compose.runtime.setValue
@@ -1244,6 +1246,8 @@ private fun MoneyRow(
     note: String?,
     busy: Boolean,
     actions: List<LineAction>,
+    /** Stands before [note], so it doesn't read as a date. */
+    sign: ImageVector? = null,
 ) {
     val small = MaterialTheme.typography.bodySmall
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1271,7 +1275,14 @@ private fun MoneyRow(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(amount, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                if (note != null) Text(note, style = small, color = quiet) else since?.let { Timestamp(it, textStyle = small, color = quiet) }
+                if (note != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        sign?.let { Icon(it, contentDescription = null, tint = quiet, modifier = Modifier.size(12.dp)) }
+                        Text(note, style = small, color = quiet)
+                    }
+                } else {
+                    since?.let { Timestamp(it, textStyle = small, color = quiet) }
+                }
             }
             Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Small))
         }
@@ -1297,6 +1308,8 @@ internal fun OutstandingQuoteRow(
     onRemind: () -> Unit,
 ) {
     val canRemind = quote.allowed_actions?.contains("remind") == true
+    val reminded = quote.reminded_at != null && !canRemind
+    val opened = quote.shownStatus(System.currentTimeMillis()) == QuoteStatus.VIEWED
     MoneyRow(
         name = quote.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) },
         detail = quote.description,
@@ -1305,7 +1318,14 @@ internal fun OutstandingQuoteRow(
         since = quote.sent_at,
         note = when {
             sending -> t("quotes.sending")
-            quote.reminded_at != null && !canRemind -> t("quotes.reminded")
+            reminded -> t("quotes.reminded")
+            opened -> t("quotes.opened")
+            else -> null
+        },
+        sign = when {
+            sending -> null
+            reminded -> Icons.Outlined.Notifications
+            opened -> Icons.Outlined.Visibility
             else -> null
         },
         busy = sending,
@@ -1343,16 +1363,19 @@ internal fun MoneyOwedPanel(
 @Composable
 private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: () -> Unit) {
     val canRemind = changer != null && row.can("remind")
+    val sending = changer?.remindingId == row.id
+    val reminded = row.reminded_at != null && !row.can("remind")
     MoneyRow(
         name = row.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) },
         detail = row.description,
         amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current),
         since = row.created_at,
         note = when {
-            changer?.remindingId == row.id -> t("quotes.sending")
-            row.reminded_at != null && !row.can("remind") -> t("quotes.reminded")
+            sending -> t("quotes.sending")
+            reminded -> t("quotes.reminded")
             else -> null
         },
+        sign = if (reminded && !sending) Icons.Outlined.Notifications else null,
         busy = changer?.busyId == row.id,
         actions = buildList {
             add(LineAction(t("payments.openConversation"), onSelect = onOpen))

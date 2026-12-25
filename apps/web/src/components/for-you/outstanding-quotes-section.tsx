@@ -4,13 +4,14 @@ import { useState } from "react";
 
 import { billingCurrencyOf, formatMoney } from "@loonext/shared";
 
-import { MONEY_ROWS_SHOWN, MoneyRow } from "@/components/for-you/money-row";
+import { MONEY_ROWS_SHOWN, MoneyRow, MoneyRowSign } from "@/components/for-you/money-row";
 import { Section } from "@/components/for-you/section";
 import { Button } from "@/components/ui/button";
 import { Timestamp } from "@/components/ui/timestamp";
 import { useLocale } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useOutstandingQuotes, useRemindAboutQuote } from "@/lib/api/quotes";
+import type { Quote } from "@/lib/api/quotes";
 import { contactDisplayName } from "@/lib/format/phone";
 
 /**
@@ -42,10 +43,7 @@ export function OutstandingQuotesSection() {
             name={quote.contact ? contactDisplayName(quote.contact) : null}
             detail={quote.description}
             amount={formatMoney(quote.amount_cents, currency, currency, locale)}
-            // WHEN it went out, not when it expires: that is what decides whether to chase.
-            note={sending
-              ? t("quotes.sending")
-              : (quote.reminded_at && !canRemind ? t("quotes.reminded") : <Timestamp at={quote.sent_at} style="short" />)}
+            note={sending ? t("quotes.sending") : <QuoteNote quote={quote} canRemind={canRemind} />}
             busy={sending}
             error={remind.isError && remind.variables === quote.id
               ? (remind.error instanceof ApiError ? remind.error.message : t("common.somethingWentWrong"))
@@ -65,4 +63,11 @@ export function OutstandingQuotesSection() {
       )}
     </Section>
   );
+}
+
+/** What decides whether to chase: that they were reminded, that they opened it, or how long ago it went out. */
+function QuoteNote({ quote, canRemind }: { quote: Quote; canRemind: boolean }) {
+  if (quote.reminded_at && !canRemind) return <MoneyRowSign says="reminded" />;
+  if (quote.effective_status === "viewed") return <MoneyRowSign says="opened" />;
+  return <Timestamp at={quote.sent_at} style="short" />;
 }

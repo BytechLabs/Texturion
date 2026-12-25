@@ -199,7 +199,7 @@ it("marks what they owe as paid, and leaves the rest in the menu", () => {
   pick("Mark paid", "Cash");
   expect(world.changes).toEqual([{ id: "p1", conversationId: "c1", action: "paid", paidBy: "cash" }]);
   openMenu("More for $200 owed");
-  expect(choices()).toEqual(["Send a reminder", "Cancel the request"]);
+  expect(choices()).toEqual(["Send a reminder", "No longer owed"]);
 });
 
 it("offers nothing to somebody who can only read", () => {
@@ -223,7 +223,7 @@ it("offers to write it down while the workspace can't take cards", () => {
   world.canCharge = false;
   world.rows = [quote(YES)];
   show();
-  expect(screen.getByRole("button", { name: "Record a payment" })).toBeInstanceOf(Element);
+  expect(screen.getByRole("button", { name: "Money owed or paid" })).toBeInstanceOf(Element);
 });
 
 it.each(["sent", "expired", "declined"] as const)("never asks for money on a quote that is %s", (status) => {

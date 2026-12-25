@@ -69,7 +69,7 @@ export function MoneyStrip({
   return (
     <>
       {!quotes.formOpen && !paymentOpen && (
-        <div className="mx-auto w-full max-w-[42rem] px-1 pb-1.5">
+        <div data-money-open={open || undefined} className="mx-auto w-full max-w-[42rem] px-1 pb-1.5">
           <ul>
             {(open ? lines : lines.slice(0, 1)).map((line, index) => (
               <Line key={line.id} line={line} first={index === 0} />

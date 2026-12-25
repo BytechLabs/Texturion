@@ -194,17 +194,17 @@ describe("payments and quotes in the conversation", () => {
   const asked = about("payment_requested", "2026-07-01T10:00:00Z", { payment_request_id: "p1" });
   const paid = about("payment_paid", "2026-07-01T11:00:00Z", { payment_request_id: "p1" });
 
-  it("keeps one line per payment and per quote, the latest", () => {
+  it("keeps the latest of each payment and quote, once something came of it", () => {
     const sent = about("quote_sent", "2026-07-01T09:00:00Z", { quote_id: "q1" });
     const accepted = about("quote_accepted", "2026-07-01T09:30:00Z", { quote_id: "q1" });
     const other = about("payment_requested", "2026-07-01T10:30:00Z", { payment_request_id: "p2" });
     const assigned = evt("2026-07-01T08:00:00Z");
-    expect(foldMoney([paid, other, asked, accepted, sent, assigned])).toEqual([paid, other, accepted, assigned]);
+    expect(foldMoney([paid, other, asked, accepted, sent, assigned])).toEqual([paid, accepted, assigned]);
   });
 
-  it("leaves nothing behind when a payment is taken back", () => {
+  it("says nothing about money that is owed again", () => {
     const back = about("payment_requested", "2026-07-01T12:00:00Z", { payment_request_id: "p1", reopened: true });
-    expect(foldMoney([asked, paid, back])).toEqual([asked]);
+    expect(foldMoney([asked, paid, back])).toEqual([]);
   });
 
   it("keeps a line that names nothing", () => {

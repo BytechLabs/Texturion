@@ -3,7 +3,7 @@ package com.loonext.android.features.thread
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.RequestQuote
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.runtime.Composable
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -79,7 +79,7 @@ internal fun paymentLine(
             else -> 6
         },
         icon = when (state) {
-            PaymentState.REQUESTED, PaymentState.EXPIRED -> Icons.Outlined.RequestQuote
+            PaymentState.REQUESTED, PaymentState.EXPIRED -> Icons.Outlined.Payments
             PaymentState.PAID -> Icons.Outlined.CheckCircle
             PaymentState.CANCELLED -> Icons.Outlined.Block
             PaymentState.REFUNDED, PaymentState.DISPUTED -> Icons.Outlined.WarningAmber

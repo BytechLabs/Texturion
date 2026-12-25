@@ -131,7 +131,7 @@ struct MoneyRow: View {
     /// When it was asked for.
     let since: String?
     /// What has happened since, in place of the time.
-    let note: String?
+    let note: MoneyRowNote?
     let isBusy: Bool
     let actions: [LineAction]
 
@@ -176,13 +176,24 @@ struct MoneyRow: View {
                 .font(.golos(13, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(BrandColor.ink)
-            Text(note ?? since.map { relativeTime($0) } ?? "")
-                .font(.golos(11))
-                .monospacedDigit()
-                .foregroundStyle(BrandColor.muted500)
+            HStack(spacing: 3) {
+                if let symbol = note?.symbol {
+                    Image(systemName: symbol).accessibilityHidden(true)
+                }
+                Text(note?.text ?? since.map { relativeTime($0) } ?? "")
+                    .monospacedDigit()
+            }
+            .font(.golos(11))
+            .foregroundStyle(BrandColor.muted500)
         }
         .fixedSize(horizontal: true, vertical: false)
     }
+}
+
+/// What has happened since it went out. The sign keeps it from reading as a date.
+struct MoneyRowNote {
+    let text: String
+    var symbol: String?
 }
 
 /// The name on a row, or the number for somebody without one.
@@ -252,10 +263,12 @@ struct MoneyOwedSection: View {
         )
     }
 
-    private func note(_ request: PaymentRequest) -> String? {
-        if changer?.remindingId == request.id { return AppStrings.translate(appLocale, "quotes.sending") }
+    private func note(_ request: PaymentRequest) -> MoneyRowNote? {
+        if changer?.remindingId == request.id {
+            return MoneyRowNote(text: AppStrings.translate(appLocale, "quotes.sending"))
+        }
         guard request.reminded_at != nil, !request.can("remind") else { return nil }
-        return AppStrings.translate(appLocale, "quotes.reminded")
+        return MoneyRowNote(text: AppStrings.translate(appLocale, "quotes.reminded"), symbol: "bell")
     }
 
     private func actions(_ request: PaymentRequest) -> [LineAction] {
