@@ -304,6 +304,25 @@
         "type": "ratelimit",
         "namespace_id": "1014",
         "simple": { "limit": 20, "period": 60 }
+      },
+      {
+        // New tasks, keyed on company + user. One a second for a whole minute
+        // is far above a person typing, and every task feeds the reminder and
+        // calendar jobs all workspaces share.
+        "name": "TASK_CREATE_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1501",
+        "simple": { "limit": 60, "period": 60 }
+      },
+      {
+        // Calendar notices from Google and Microsoft, keyed on IP. High,
+        // because each provider sends every workspace's notices from a few
+        // addresses. A refused notice loses nothing: the five-minute calendar
+        // job reads every connected calendar anyway.
+        "name": "CALENDAR_WEBHOOK_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1502",
+        "simple": { "limit": 600, "period": 60 }
       }
     ]
   },

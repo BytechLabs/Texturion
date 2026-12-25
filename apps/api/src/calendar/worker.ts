@@ -6,7 +6,7 @@ import { syncTaskReminders as regenerateTaskReminders } from "../messaging/appoi
 import { deliverPush } from "../notifications/deliver";
 import { reportHandledFailure } from "../observability/capture";
 import { generateToken, hashToken } from "../public-links/tokens";
-import { authorizeCalendarConnection } from './authorization';
+import { authorizeCalendarConnection, revokeCalendarGrant } from './authorization';
 import type { CalendarCredentialClaimResult, CalendarCredentialRefreshStore } from './authorization';
 import { CALENDAR_VERIFICATION_MAX_AGE_MS } from "./liveness";
 import {
@@ -19,6 +19,20 @@ import type { CalendarProvider, CalendarProviderName, CalendarRemoteEvent } from
 import type { CalendarScheduleSnapshot } from "./sync";
 
 const CLAIM_LIMIT = 25;
+/** Longest one run works. The jobs behind this one on the same trigger wait for it. */
+const RUN_BUDGET_MS = 150_000;
+/** The part of a run that reading calendars always gets, however long the queues ahead of it are. */
+const PULL_RESERVE_MS = 75_000;
+/** Longest one calendar is read before it hands over to the next. */
+const PULL_BUDGET_MS = 45_000;
+/** How soon a calendar that stopped partway goes on, and how long one that got nowhere waits. */
+const PULL_CONTINUE_SECONDS = 60;
+const PULL_TOO_LARGE_SECONDS = 3600;
+/** Tries before a disconnected calendar's access is left for its owner to remove at Google: about three days. */
+const GRANT_REVOCATION_ATTEMPTS = 14;
+const GRANT_RETRY_MAX_SECONDS = 6 * 3600;
+/** `last_error_code` of a calendar whose read stopped partway and carries on. */
+const PULL_PAUSED = "calendar_pull_paused";
 const LEASE_SECONDS = 120;
 const WEBHOOK_RENEWAL_WINDOW_SECONDS = 86_400;
 const INITIAL_LOOKBACK_DAYS = 90;
@@ -46,6 +60,7 @@ export interface CalendarConnectionRow {
   last_full_sync_at: string | null;
   full_sync_due_at: string;
   pull_generation: number;
+  last_error_code?: string | null;
 }
 
 export interface CalendarWebhookSubscriptionRow {
@@ -88,6 +103,18 @@ export interface CalendarOwnerDisclosureRow {
   user_id: string;
   reason: "reauth_required" | "sync_stale" | "cleanup_failed";
   generation: number;
+}
+
+/** The sealed credential of a disconnected calendar whose access is still to be returned. */
+export interface CalendarGrantRevocationRow {
+  connection_id: string;
+  company_id: string;
+  user_id: string;
+  provider: CalendarProviderName;
+  credential_ciphertext: string;
+  credential_iv: string;
+  credential_key_version: string;
+  attempts: number;
 }
 
 interface CalendarAttentionNotice {
@@ -186,6 +213,21 @@ export interface CalendarSyncStore extends CalendarCredentialRefreshStore {
     limit: number,
     leaseSeconds: number,
   ): Promise<CalendarWebhookSubscriptionRow[]>;
+  claimGrantRevocations(
+    workerId: string,
+    limit: number,
+    leaseSeconds: number,
+  ): Promise<CalendarGrantRevocationRow[]>;
+  /** Forget the credential: its access is gone, or the tries have run out. */
+  finishGrantRevocation(input: {
+    grant: CalendarGrantRevocationRow;
+    workerId: string;
+  }): Promise<void>;
+  retryGrantRevocation(input: {
+    grant: CalendarGrantRevocationRow;
+    workerId: string;
+    availableAt: string;
+  }): Promise<void>;
   claimOutbox(
     workerId: string,
     limit: number,
@@ -208,11 +250,11 @@ export interface CalendarSyncStore extends CalendarCredentialRefreshStore {
   getConnection(id: string): Promise<CalendarConnectionRow | null>;
   getTask(id: string): Promise<CalendarTaskRow | null>;
   getLink(id: string): Promise<CalendarLinkRow | null>;
-  findSyncableLink(
+  findSyncableLinks(
     companyId: string,
     connectionId: string,
-    providerInstanceId: string,
-  ): Promise<CalendarLinkRow | null>;
+    providerInstanceIds: readonly string[],
+  ): Promise<CalendarLinkRow[]>;
   listSyncableLinks(
     companyId: string,
     connectionId: string,
@@ -340,11 +382,26 @@ export interface CalendarWorkerDependencies {
     connection: CalendarConnectionRow,
   ): Promise<CalendarAuthorizedProvider>;
   webhookCallbackUrl?(provider: CalendarProviderName): string;
+  /** Gives the owner's approval back to the provider. */
+  revokeGrant?(grant: CalendarGrantRevocationRow): Promise<void>;
+  reportGrantKept?(grant: CalendarGrantRevocationRow, error: unknown): void;
   discloseOwner?(disclosure: CalendarOwnerDisclosureRow): Promise<void>;
   /** The web app's origin, for the link back to each task. */
   appOrigin: string;
   now?: Date;
   workerId?: string;
+  /** Milliseconds now, for the run's time budget. */
+  clock?(): number;
+}
+
+class CalendarPullPausedError extends Error {
+  readonly delaySeconds: number;
+
+  constructor(madeProgress: boolean) {
+    super("Calendar read stopped partway and continues in a later run");
+    this.delaySeconds = madeProgress ? PULL_CONTINUE_SECONDS : PULL_TOO_LARGE_SECONDS;
+    this.name = "CalendarPullPausedError";
+  }
 }
 
 class CalendarLeaseEndedError extends Error {
@@ -391,6 +448,7 @@ function errorDetail(error: unknown): string {
 }
 
 function errorCode(error: unknown): string {
+  if (error instanceof CalendarPullPausedError) return PULL_PAUSED;
   if (error instanceof CalendarProviderError) {
     return `${error.provider}_${error.kind}`.slice(0, 100);
   }
@@ -1287,6 +1345,31 @@ async function processWebhookRevocation(
   ]);
 }
 
+async function processGrantRevocation(
+  deps: CalendarWorkerDependencies,
+  grant: CalendarGrantRevocationRow,
+): Promise<void> {
+  const workerId = deps.workerId!;
+  try {
+    if (!deps.revokeGrant) {
+      throw new Error("calendar grant revocation is not configured");
+    }
+    await deps.revokeGrant(grant);
+  } catch (error) {
+    if (grant.attempts < GRANT_REVOCATION_ATTEMPTS) {
+      const delay = Math.min(GRANT_RETRY_MAX_SECONDS, 60 * 2 ** grant.attempts);
+      await deps.store.retryGrantRevocation({
+        grant,
+        workerId,
+        availableAt: new Date(deps.now!.getTime() + delay * 1000).toISOString(),
+      });
+      return;
+    }
+    deps.reportGrantKept?.(grant, error);
+  }
+  await deps.store.finishGrantRevocation({ grant, workerId });
+}
+
 async function processWebhookRenewal(
   deps: CalendarWorkerDependencies,
   subscription: CalendarWebhookSubscriptionRow,
@@ -1368,7 +1451,16 @@ async function processWebhookRenewal(
 async function processPull(
   deps: CalendarWorkerDependencies,
   connection: CalendarConnectionRow,
+  deadline: number,
 ): Promise<void> {
+  // A read that stopped partway starts over from its last cursor. Every link it
+  // already settled is recognised by its stored version and not read again, so
+  // each run gets further than the one before.
+  const continuing = connection.last_error_code === PULL_PAUSED;
+  let settled = 0;
+  const pauseWhenOutOfTime = () => {
+    if (deps.clock!() >= deadline) throw new CalendarPullPausedError(settled > 0);
+  };
   const authorized = await deps.authorize(connection);
   const rangeStart = new Date(
     deps.now!.getTime() - INITIAL_LOOKBACK_DAYS * 86_400_000,
@@ -1386,6 +1478,7 @@ async function processPull(
   const seenInstanceIds = new Set<string>();
 
   for (let pageNumber = 0; pageNumber < MAX_PROVIDER_PAGES; pageNumber += 1) {
+    pauseWhenOutOfTime();
     const renewedForPage = await deps.store.renewPullLease({
       connection,
       workerId: deps.workerId!,
@@ -1428,18 +1521,32 @@ async function processPull(
       throw error;
     }
 
-    for (const notice of page.events) {
-      seenInstanceIds.add(notice.instanceId);
-      const link = await deps.store.findSyncableLink(
+    const links = new Map<string, CalendarLinkRow>();
+    if (page.events.length > 0) {
+      const mapped = await deps.store.findSyncableLinks(
         connection.company_id,
         connection.id,
-        notice.instanceId,
+        page.events.map((notice) => notice.instanceId),
       );
+      for (const link of mapped) links.set(link.provider_instance_id, link);
+    }
+    for (const notice of page.events) {
+      seenInstanceIds.add(notice.instanceId);
+      const link = links.get(notice.instanceId);
       // A general calendar event is not authority to manufacture a task. The
       // connector owns only events which already have a task mapping. Provider
       // delta/list calls intentionally return content-free notices; this check
       // therefore happens before any title, body, attendee, or timing GET.
       if (!link) continue;
+      if (
+        continuing &&
+        link.link_state === "active" &&
+        notice.version !== null &&
+        notice.version === link.provider_version
+      ) {
+        continue;
+      }
+      pauseWhenOutOfTime();
       // A page can contain 2,500 notices and many mapped GETs. Renew before
       // each network read so a slow page cannot spend beyond the pull lease
       // and then repeat forever without ever reaching its cursor commit.
@@ -1503,6 +1610,7 @@ async function processPull(
         observation,
         deps.workerId!,
       );
+      settled += 1;
     }
 
     if (page.nextPageToken) {
@@ -1517,6 +1625,8 @@ async function processPull(
       );
       for (const link of mappedLinks) {
         if (seenInstanceIds.has(link.provider_instance_id)) continue;
+        if (continuing && link.link_state === "event_removed") continue;
+        pauseWhenOutOfTime();
         const renewedForVerification = await deps.store.renewPullLease({
           connection,
           workerId: deps.workerId!,
@@ -1574,6 +1684,9 @@ async function processPull(
           observation,
           deps.workerId!,
         );
+        // An event still there but outside the window is read again next time,
+        // so only a removal counts as getting further.
+        if (observation.inbound.kind === "removed") settled += 1;
       }
     }
     const renewedForCommit = await deps.store.renewPullLease({
@@ -1609,6 +1722,7 @@ export async function drainCalendarSync(
   reminderReplans: number;
   ownerDisclosures: number;
   revocations: number;
+  grants: number;
   renewals: number;
   outbound: number;
   pulls: number;
@@ -1617,7 +1731,13 @@ export async function drainCalendarSync(
     ...input,
     now: input.now ?? new Date(),
     workerId: input.workerId ?? crypto.randomUUID(),
+    clock: input.clock ?? Date.now,
   };
+  // A claimed row left behind when the time is up keeps its lease until it runs
+  // out, then the next run claims it again.
+  const runEnds = deps.clock!() + RUN_BUDGET_MS;
+  const queuesEnd = runEnds - PULL_RESERVE_MS;
+  const queuesOutOfTime = () => deps.clock!() >= queuesEnd;
   await deps.store.purgeOauthStates(1000);
   await deps.store.queueStaleOwnerDisclosures(
     new Date(
@@ -1631,6 +1751,7 @@ export async function drainCalendarSync(
     LEASE_SECONDS,
   );
   for (const disclosure of ownerDisclosures) {
+    if (queuesOutOfTime()) break;
     try {
       if (!deps.discloseOwner) {
         throw new Error("calendar owner disclosure delivery is not configured");
@@ -1668,6 +1789,7 @@ export async function drainCalendarSync(
     LEASE_SECONDS,
   );
   for (const replan of reminderReplans) {
+    if (queuesOutOfTime()) break;
     try {
       await deps.store.refreshTaskReminders({
         companyId: replan.company_id,
@@ -1706,6 +1828,7 @@ export async function drainCalendarSync(
     LEASE_SECONDS,
   );
   for (const subscription of revocations) {
+    if (queuesOutOfTime()) break;
     try {
       await processWebhookRevocation(deps, subscription);
     } catch (error) {
@@ -1728,6 +1851,15 @@ export async function drainCalendarSync(
       }
     }
   }
+  const grants = await deps.store.claimGrantRevocations(
+    deps.workerId!,
+    CLAIM_LIMIT,
+    LEASE_SECONDS,
+  );
+  for (const grant of grants) {
+    if (queuesOutOfTime()) break;
+    await processGrantRevocation(deps, grant);
+  }
   const renewals = await deps.store.claimWebhookRenewals(
     deps.workerId!,
     CLAIM_LIMIT,
@@ -1735,6 +1867,7 @@ export async function drainCalendarSync(
     WEBHOOK_RENEWAL_WINDOW_SECONDS,
   );
   for (const subscription of renewals) {
+    if (queuesOutOfTime()) break;
     try {
       await processWebhookRenewal(deps, subscription);
     } catch (error) {
@@ -1767,6 +1900,7 @@ export async function drainCalendarSync(
     LEASE_SECONDS,
   );
   for (const row of outbox) {
+    if (queuesOutOfTime()) break;
     try {
       await processOutbox(deps, row);
     } catch (error) {
@@ -1797,15 +1931,28 @@ export async function drainCalendarSync(
     CLAIM_LIMIT,
     LEASE_SECONDS,
   );
-  for (const connection of pulls) {
+  // Calendars that did not finish last time go last, behind everyone else's.
+  const inOrder = [...pulls].sort(
+    (a, b) =>
+      Number(a.last_error_code === PULL_PAUSED) -
+      Number(b.last_error_code === PULL_PAUSED),
+  );
+  for (const connection of inOrder) {
+    if (deps.clock!() >= runEnds) break;
     try {
-      await processPull(deps, connection);
+      await processPull(
+        deps,
+        connection,
+        Math.min(runEnds, deps.clock!() + PULL_BUDGET_MS),
+      );
     } catch (error) {
       if (error instanceof CalendarLeaseEndedError) continue;
       const retried = await deps.store.retryPull({
         connection,
         workerId: deps.workerId!,
-        delaySeconds: retryDelaySeconds(error),
+        delaySeconds: error instanceof CalendarPullPausedError
+          ? error.delaySeconds
+          : retryDelaySeconds(error),
         errorCode: errorCode(error),
         errorDetail: errorDetail(error),
         requiresReauth: false,
@@ -1822,6 +1969,7 @@ export async function drainCalendarSync(
     reminderReplans: reminderReplans.length,
     ownerDisclosures: ownerDisclosures.length,
     revocations: revocations.length,
+    grants: grants.length,
     renewals: renewals.length,
     outbound: outbox.length,
     pulls: pulls.length,
@@ -1969,6 +2117,38 @@ export function createCalendarSyncStore(db: SupabaseClient): CalendarSyncStore {
       rpcError("api_claim_calendar_webhook_revocations", error);
       return (data ?? []) as CalendarWebhookSubscriptionRow[];
     },
+    async claimGrantRevocations(workerId, limit, leaseSeconds) {
+      const { data, error } = await db.rpc(
+        "api_claim_calendar_grant_revocations",
+        {
+          p_worker_id: workerId,
+          p_limit: limit,
+          p_lease_seconds: leaseSeconds,
+        },
+      );
+      rpcError("api_claim_calendar_grant_revocations", error);
+      return (data ?? []) as CalendarGrantRevocationRow[];
+    },
+    async finishGrantRevocation({ grant, workerId }) {
+      const { error } = await db
+        .from("calendar_grant_revocations")
+        .delete()
+        .eq("connection_id", grant.connection_id)
+        .eq("lease_owner", workerId);
+      rpcError("finish calendar grant revocation", error);
+    },
+    async retryGrantRevocation({ grant, workerId, availableAt }) {
+      const { error } = await db
+        .from("calendar_grant_revocations")
+        .update({
+          available_at: availableAt,
+          lease_owner: null,
+          lease_expires_at: null,
+        })
+        .eq("connection_id", grant.connection_id)
+        .eq("lease_owner", workerId);
+      rpcError("retry calendar grant revocation", error);
+    },
     async claimOutbox(workerId, limit, leaseSeconds) {
       const { data, error } = await db.rpc("api_claim_calendar_outbox", {
         p_worker_id: workerId,
@@ -2015,19 +2195,17 @@ export function createCalendarSyncStore(db: SupabaseClient): CalendarSyncStore {
       return { ...task, assignee_ids: (crew ?? []).map((row) => row.user_id) };
     },
     getLink: (id) => one("task_calendar_links", { id }),
-    async findSyncableLink(companyId, connectionId, providerInstanceId) {
-      const { data, error } = await db
-        .from("task_calendar_links")
-        .select("*")
-        .eq("company_id", companyId)
-        .eq("connection_id", connectionId)
-        .eq("provider_instance_id", providerInstanceId)
-        // Attention is recoverable state, not an unlink. A later valid provider
-        // observation must reach the apply RPC so it can converge or re-flag.
-        .neq("link_state", "unlinked")
-        .maybeSingle();
-      rpcError("read syncable calendar link", error);
-      return data as CalendarLinkRow | null;
+    // Attention is recoverable state, not an unlink. A later valid provider
+    // observation must reach the apply RPC so it can converge or re-flag, so
+    // this returns every link that is not unlinked.
+    async findSyncableLinks(companyId, connectionId, providerInstanceIds) {
+      const { data, error } = await db.rpc("api_calendar_links_for_events", {
+        p_company_id: companyId,
+        p_connection_id: connectionId,
+        p_instance_ids: providerInstanceIds,
+      });
+      rpcError("api_calendar_links_for_events", error);
+      return (data ?? []) as CalendarLinkRow[];
     },
     async listSyncableLinks(companyId, connectionId) {
       const links: CalendarLinkRow[] = [];
@@ -2420,6 +2598,11 @@ export async function runCalendarSyncJob(env: Env): Promise<void> {
       `${env.API_ORIGIN}/calendar/webhooks/${provider}`,
     discloseOwner: (disclosure) =>
       discloseCalendarOwner(env, db, disclosure),
+    revokeGrant: (grant) => revokeCalendarGrant(env, grant),
+    reportGrantKept: (grant, error) =>
+      void reportHandledFailure(env, "calendar-grant-revocation", error, {
+        ids: { connectionId: grant.connection_id },
+      }),
     appOrigin: env.APP_ORIGIN,
     workerId,
   });

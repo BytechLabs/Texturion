@@ -551,6 +551,12 @@ const envSchema = z.object({
    * like every other limiter here.
    */
   RING_BEACON_RATE_LIMITER: rateLimiterSchema.optional(),
+
+  /** New tasks per member, keyed on company + user. Optional, like the others. */
+  TASK_CREATE_RATE_LIMITER: rateLimiterSchema.optional(),
+
+  /** Google and Microsoft calendar notices, keyed on IP. Optional, like the others. */
+  CALENDAR_WEBHOOK_RATE_LIMITER: rateLimiterSchema.optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
