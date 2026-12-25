@@ -62,7 +62,8 @@ image.
   the pill (130dp gradient). Icons carry accessible names. Use dots for badges.
 - Inbox shares one number across the inbox, Scheduled, Calls and
   Voicemail. The Scheduled entry is labeled under Inbox. Press and hold the
-  displayed number to copy it. Planner opens from Tasks. Lou
+  displayed number to copy it; where the number is a choice on iPhone, "Copy number"
+  is in its list. Planner opens from Tasks. Lou
   starts at the workspace level and Activity has its own line filter. More opens a sheet over the current
   screen with profile, workspace switching, Notifications, Contacts, Trash,
   Settings and Sign out.

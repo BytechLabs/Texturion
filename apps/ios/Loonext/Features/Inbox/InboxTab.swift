@@ -1770,7 +1770,6 @@ private struct InboxControlsRow: View {
                 selected: selected,
                 label: AppStrings.translate(appLocale, "inbox.statusTablistAria"),
                 showsDetail: false,
-                usesMenu: true,
                 onSelect: onSelect
             )
             if !dynamicTypeSize.isAccessibilitySize {
