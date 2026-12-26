@@ -61,7 +61,7 @@ final class BillingAndUsageScreenTests: XCTestCase {
             "delivery":{"delivered":1229,"failed":3,"by_country":[]}}
             """
         ]
-        try await keepPictures(name, height: 560, answers: answers, until: "GET /v1/usage?lang=en") { server in
+        try await keepPictures(name, height: 560, answers: answers, until: "GET /v1/usage") { server in
             page { UsageSectionView(scope: scope(server), company: company, onCompanyUpdated: { _ in }) }
         }
     }

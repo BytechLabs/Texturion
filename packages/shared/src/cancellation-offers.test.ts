@@ -732,6 +732,7 @@ describe("every offer says itself in French too", () => {
 
   it("gives a different sentence in each language, on every branch", () => {
     let answered = 0;
+    const same: string[] = [];
     for (const input of CASES) {
       const en = cancellationOffer(input, say);
       const fr = cancellationOffer(input, sayFr);
@@ -743,13 +744,14 @@ describe("every offer says itself in French too", () => {
       answered += 1;
       const where = `${input.reason}/${input.plan}/${input.phase}/paused=${input.paused}`;
       expect(fr.heading === null, where).toBe(en.heading === null);
-      if (en.heading !== null) expect(fr.heading, where).not.toBe(en.heading);
+      // Null in both is the decision above; words that match are a missing translation.
+      if (en.heading !== null && fr.heading === en.heading) same.push(`${where} heading`);
       expect(fr.body, where).not.toBe(en.body);
       // The control is a decision, not copy, and must not move with the words.
       expect(fr.action, where).toBe(en.action);
-      if (en.actionLabel === null) continue;
-      expect(fr.actionLabel, where).not.toBe(en.actionLabel);
+      if (en.actionLabel !== null && fr.actionLabel === en.actionLabel) same.push(`${where} button`);
     }
+    expect(same).toEqual([]);
     // A loop that answered nothing would pass in silence, and most of these
     // inputs legitimately return null.
     expect(answered).toBeGreaterThan(10);

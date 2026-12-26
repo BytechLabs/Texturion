@@ -112,13 +112,18 @@ private struct PeriodUsage: View {
         canRaise && usage.status == UsageStatus.capped
             && (messageCap(usage).isReached || minuteCap(usage)?.isReached == true)
     }
+    /// Where a search for the spending cap lands: the row, or the notice that stands in for it.
+    private func capAnchor<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> some View {
+        SettingsRowAnchor(anchor: "spending-cap", content: content)
+    }
+
     private var notice: some View {
         CapNotice(usage: usage, canRaise: canRaise) { isCapOpen = true }
     }
 
     var body: some View {
         if isRowLeftOut {
-            SettingsRowAnchor(anchor: "spending-cap") { notice }
+            capAnchor { notice }
         } else if usage.status == UsageStatus.capped {
             notice
         }
@@ -128,7 +133,7 @@ private struct PeriodUsage: View {
             DeliveryRow(usage: usage)
             if !isRowLeftOut {
                 Divider()
-                SettingsRowAnchor(anchor: "spending-cap") {
+                capAnchor {
                     ItemRow(
                         title: t("settingsMore.spendingCap"),
                         detail: isOwner ? nil : plain(t("settingsMore.usageOnlyOwnerCap")),
