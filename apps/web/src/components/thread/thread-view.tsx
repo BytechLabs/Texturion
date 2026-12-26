@@ -60,6 +60,7 @@ import {
 import { updateSearch } from "@/lib/url/search-state";
 import { useIsXl } from "@/lib/use-is-xl";
 import { cn } from "@/lib/utils";
+import { uuidOrNull } from "@/lib/uuid";
 import { TaskDetailPanel } from "@/components/tasks/task-detail-panel";
 import { LoadError } from "@/components/ui/load-error";
 
@@ -338,7 +339,7 @@ function ThreadLoaded({
   // #718: a link can open the thread at a message (`?message=`) or a call
   // (`?call=`) and with a task beside it (`?task=`). The task takes the side
   // panel's place at xl; below that the global task drawer shows it.
-  const taskId = searchParams.get(THREAD_TASK_PARAM);
+  const taskId = uuidOrNull(searchParams.get(THREAD_TASK_PARAM));
   const callSessionId = searchParams.get(THREAD_CALL_PARAM);
   const wide = useIsXl();
 

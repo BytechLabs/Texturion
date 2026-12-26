@@ -7,6 +7,7 @@ import { stubTurnstile } from "@/test/turnstile";
 
 import LoginPage from "./page";
 
+const address = vi.hoisted(() => ({ search: "" }));
 const auth = vi.hoisted(() => ({ signInWithPassword: vi.fn(), resend: vi.fn() }));
 
 vi.mock("@/env", () => ({ publicEnv: { NEXT_PUBLIC_TURNSTILE_SITE_KEY: "test-key" } }));
@@ -16,7 +17,7 @@ vi.mock("@/lib/auth/end-session", () => ({ endSessionOnThisDevice: vi.fn() }));
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({}),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(address.search),
 }));
 
 let widget: ReturnType<typeof stubTurnstile>;
@@ -28,6 +29,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  address.search = "";
   delete window.turnstile;
 });
 
@@ -82,4 +84,10 @@ it("asks somebody who never confirmed their email for a new code", async () => {
     },
   });
   expect(screen.getByLabelText("Code from the email")).toBeInstanceOf(HTMLInputElement);
+});
+
+it("says why when this device was signed out elsewhere", async () => {
+  address.search = "reason=signed-out&next=%2Finbox";
+  await act(async () => { render(<LoginPage />); });
+  expect(screen.getByRole("status").textContent).toBe("This device was signed out.");
 });

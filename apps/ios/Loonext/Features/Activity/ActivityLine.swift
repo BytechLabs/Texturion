@@ -14,7 +14,7 @@ enum ActivityRecordType: Sendable {
     case call
 
     /// A task's activity is at `/record-activity`: `/activity` is the #689 feed with comments.
-    func path(_ recordId: String) -> String {
+    func path(_ recordId: String) -> ApiPath {
         switch self {
         case .contact: return "/v1/contacts/\(recordId)/activity"
         case .conversation: return "/v1/conversations/\(recordId)/activity"

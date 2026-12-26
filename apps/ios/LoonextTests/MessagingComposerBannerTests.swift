@@ -425,11 +425,50 @@ final class MessagingComposerBannerTests: XCTestCase {
 
 @MainActor
 final class ComposerDraftModeTests: XCTestCase {
+    private let suite = "ComposerDraftModeTests.\(UUID().uuidString)"
+    private lazy var defaults = UserDefaults(suiteName: suite)!
+    private let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString, isDirectory: true)
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    func testDraftsStayOutOfDeviceBackups() throws {
+        ComposerDrafts(directory: directory, defaults: defaults).save("thread", text: "On my way")
+
+        XCTAssertEqual(ComposerDrafts(directory: directory, defaults: defaults).load("thread"), "On my way")
+        XCTAssertEqual(try directory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+    }
+
+    func testADraftFromAnEarlierVersionMovesAcross() {
+        defaults.set("Do not quote below 2400", forKey: "composer-draft:thread")
+        defaults.set("note", forKey: "loonext:composer-draft-mode:thread")
+
+        let drafts = ComposerDrafts(directory: directory, defaults: defaults)
+
+        XCTAssertEqual(drafts.load("thread"), "Do not quote below 2400")
+        XCTAssertEqual(drafts.loadMode("thread"), .note)
+        XCTAssertNil(defaults.string(forKey: "composer-draft:thread"))
+        XCTAssertNil(defaults.string(forKey: "loonext:composer-draft-mode:thread"))
+    }
+
+    func testSigningOutForgetsDraftsAndAnOpenComposerCannotWriteOneBack() {
+        let open = ComposerDrafts(directory: directory, defaults: defaults)
+        open.save("thread", text: "Half a sentence")
+
+        ComposerDrafts.forgetAll(directory: directory, defaults: defaults)
+        open.save("thread", text: "Half a sentence more")
+
+        let next = ComposerDrafts(directory: directory, defaults: defaults)
+        XCTAssertEqual(next.load("thread"), "")
+        next.save("thread", text: "A new start")
+        XCTAssertEqual(next.load("thread"), "A new start")
+    }
+
     func testNoteModeRoundTripsAndAnOldDraftDefaultsToText() {
-        let suite = "ComposerDraftModeTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let drafts = ComposerDrafts(defaults: defaults)
+        let drafts = ComposerDrafts(directory: directory, defaults: defaults)
 
         drafts.save("note", text: "Do not quote below 2400")
         drafts.saveMode("note", mode: .note)
@@ -442,10 +481,7 @@ final class ComposerDraftModeTests: XCTestCase {
     }
 
     func testClearRemovesTheModeWithTheDraft() {
-        let suite = "ComposerDraftModeTests.clear.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let drafts = ComposerDrafts(defaults: defaults)
+        let drafts = ComposerDrafts(directory: directory, defaults: defaults)
 
         drafts.save("note", text: "private")
         drafts.saveMode("note", mode: .note)

@@ -4,7 +4,7 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
 
-import { SECURITY_HEADERS } from "./src/lib/observability/security-headers";
+import { reportingEndpoints, SECURITY_HEADERS } from "./src/lib/observability/security-headers";
 
 /**
  * The shipped version, read from this package at build time. release-please
@@ -153,7 +153,7 @@ const nextConfig: NextConfig = {
       {
         // Browsers enforce both policies if the global frame denial also matches a widget document.
         source: "/((?!(?:widget-preview|widget-challenge)$).*)",
-        headers: [...SECURITY_HEADERS],
+        headers: [...SECURITY_HEADERS, ...reportingEndpoints(process.env.NEXT_PUBLIC_POSTHOG_KEY)],
       },
       {
         // The preview's own posture: framed by US and nobody else.

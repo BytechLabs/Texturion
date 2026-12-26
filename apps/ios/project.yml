@@ -142,6 +142,7 @@ targets:
     platform: iOS
     sources:
       - LoonextShare
+      - Loonext/Core/PrivateDirectory.swift
       - Loonext/Features/Compose/SharedAttachments.swift
     info:
       path: LoonextShare/Info.plist

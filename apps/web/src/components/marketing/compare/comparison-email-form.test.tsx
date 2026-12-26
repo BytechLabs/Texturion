@@ -2,9 +2,10 @@
  * @vitest-environment happy-dom
  */
 import { requireString } from "../../../lib/api/test-support";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stubTurnstile } from "@/test/turnstile";
+import { compareUiEn } from "@/i18n/marketing/compare-ui";
 import { ComparisonEmailForm } from "./comparison-email-form";
 
 const env = vi.hoisted((): { NEXT_PUBLIC_API_URL: string; NEXT_PUBLIC_TURNSTILE_SITE_KEY?: string } => ({
@@ -70,5 +71,45 @@ describe("comparison request locale", () => {
       return "widget";
     });
     await expect(submit("en")).resolves.toMatchObject({ turnstileToken: "token-1" });
+  });
+});
+
+describe("what stands on the page afterwards", () => {
+  async function send(answer: () => Response) {
+    vi.stubGlobal("fetch", vi.fn(async () => answer()));
+    render(<ComparisonEmailForm><h2>We will email you this table</h2></ComparisonEmailForm>);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "dana@example.com" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    await act(async () => { fireEvent.click(screen.getByRole("button")); });
+  }
+
+  it.each([
+    [true, "sent", compareUiEn.formSentHeading, compareUiEn.formSentBody],
+    [false, "failed", compareUiEn.formNotSentHeading, compareUiEn.formNotSentBody],
+  ])("leaves only the outcome when sent is %s", async (sent, kind, heading, body) => {
+    await send(() => Response.json({ ok: true, sent }, { status: 201 }));
+    const outcome = screen.getByRole("status");
+    expect(outcome.dataset.outcome).toBe(kind);
+    expect(document.body.textContent).toBe(heading + body);
+    await waitFor(() => expect(document.activeElement).toBe(outcome));
+  });
+
+  it("keeps the offer, the address and the tick when the request fails", async () => {
+    await send(() => Response.json({}, { status: 500 }));
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toBe(compareUiEn.formError);
+    expect(alert.dataset.outcome).toBe("failed");
+    expect(screen.getByRole("heading").textContent).toBe("We will email you this table");
+    expect(screen.getByDisplayValue("dana@example.com").hasAttribute("aria-invalid")).toBe(false);
+    expect(screen.getByRole("checkbox").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("says the email wasn't sent when the security check fails", async () => {
+    env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = "site-key";
+    const turnstile = stubTurnstile();
+    await send(() => Response.json({ ok: true, sent: true }));
+    await act(async () => { turnstile.latest()["error-callback"](); });
+    expect(screen.getByRole("alert").textContent).toBe(compareUiEn.formCheckFailed);
+    expect(screen.getByDisplayValue("dana@example.com")).toBeInstanceOf(Element);
   });
 });

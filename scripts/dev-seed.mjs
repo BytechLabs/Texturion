@@ -341,16 +341,16 @@ insert into public.calls
    conversation_id, outcome, forward_seconds, started_at, ended_at)
 values
   ('88888888-0000-4000-8000-000000000001', '${COMPANY}', '${NUMBER}',
-   'seed-call-1', '+14155560133', '${C(3)}', '${V(4)}', 'missed', 0,
+   '70000000-0000-4000-8000-000000000001', '+14155560133', '${C(3)}', '${V(4)}', 'missed', 0,
    now() - interval '25 minutes', now() - interval '24 minutes'),
   ('88888888-0000-4000-8000-000000000002', '${COMPANY}', '${NUMBER}',
-   'seed-call-2', '+14155560111', '${C(1)}', '${V(1)}', 'answered', 272,
+   '70000000-0000-4000-8000-000000000002', '+14155560111', '${C(1)}', '${V(1)}', 'answered', 272,
    now() - interval '3 hours', now() - interval '3 hours' + interval '272 seconds'),
   ('88888888-0000-4000-8000-000000000003', '${COMPANY}', '${NUMBER}',
-   'seed-call-3', '+14155560144', '${C(4)}', '${V(5)}', 'voicemail', 31,
+   '70000000-0000-4000-8000-000000000003', '+14155560144', '${C(4)}', '${V(5)}', 'voicemail', 31,
    now() - interval '1 day', now() - interval '1 day' + interval '31 seconds'),
   ('88888888-0000-4000-8000-000000000004', '${COMPANY}', '${NUMBER}',
-   'seed-call-4', null, null, null, 'answered', 58,
+   '70000000-0000-4000-8000-000000000004', null, null, null, 'answered', 58,
    now() - interval '2 days', now() - interval '2 days' + interval '58 seconds')
 on conflict (id) do nothing;
 
@@ -360,10 +360,10 @@ insert into public.calls
    conversation_id, outcome, direction, forward_seconds, started_at, ended_at)
 values
   ('88888888-0000-4000-8000-000000000005', '${COMPANY}', '${NUMBER}',
-   'seed-call-5', '+14155560111', '${C(1)}', '${V(1)}', 'answered', 'outbound', 192,
+   '70000000-0000-4000-8000-000000000005', '+14155560111', '${C(1)}', '${V(1)}', 'answered', 'outbound', 192,
    now() - interval '50 minutes', now() - interval '50 minutes' + interval '192 seconds'),
   ('88888888-0000-4000-8000-000000000006', '${COMPANY}', '${NUMBER}',
-   'seed-call-6', '+14155560122', '${C(2)}', '${V(3)}', 'missed', 'outbound', 0,
+   '70000000-0000-4000-8000-000000000006', '+14155560122', '${C(2)}', '${V(3)}', 'missed', 'outbound', 0,
    now() - interval '5 hours', now() - interval '5 hours' + interval '20 seconds')
 on conflict (id) do nothing;
 
@@ -398,28 +398,28 @@ insert into public.conversation_events
 values
   ('f0000000-0000-4000-8000-000000000091', '${COMPANY}', '${V(4)}', null,
    'call_completed',
-   jsonb_build_object('call_session_id', 'seed-call-1', 'outcome', 'missed',
+   jsonb_build_object('call_session_id', '70000000-0000-4000-8000-000000000001', 'outcome', 'missed',
                       'forward_seconds', 0, 'caller', '+14155560133'),
    now() - interval '24 minutes'),
   ('f0000000-0000-4000-8000-000000000092', '${COMPANY}', '${V(1)}', null,
    'call_completed',
-   jsonb_build_object('call_session_id', 'seed-call-2', 'outcome', 'answered',
+   jsonb_build_object('call_session_id', '70000000-0000-4000-8000-000000000002', 'outcome', 'answered',
                       'forward_seconds', 272, 'caller', '+14155560111'),
    now() - interval '3 hours'),
   ('f0000000-0000-4000-8000-000000000093', '${COMPANY}', '${V(5)}', null,
    'call_completed',
-   jsonb_build_object('call_session_id', 'seed-call-3', 'outcome', 'voicemail',
+   jsonb_build_object('call_session_id', '70000000-0000-4000-8000-000000000003', 'outcome', 'voicemail',
                       'forward_seconds', 31, 'caller', '+14155560144'),
    now() - interval '1 day'),
   ('f0000000-0000-4000-8000-000000000094', '${COMPANY}', '${V(1)}', null,
    'call_completed',
-   jsonb_build_object('call_session_id', 'seed-call-5', 'outcome', 'answered',
+   jsonb_build_object('call_session_id', '70000000-0000-4000-8000-000000000005', 'outcome', 'answered',
                       'forward_seconds', 192, 'caller', '+14155560111',
                       'direction', 'outbound'),
    now() - interval '50 minutes'),
   ('f0000000-0000-4000-8000-000000000095', '${COMPANY}', '${V(3)}', null,
    'call_completed',
-   jsonb_build_object('call_session_id', 'seed-call-6', 'outcome', 'missed',
+   jsonb_build_object('call_session_id', '70000000-0000-4000-8000-000000000006', 'outcome', 'missed',
                       'forward_seconds', 0, 'caller', '+14155560122',
                       'direction', 'outbound'),
    now() - interval '5 hours')

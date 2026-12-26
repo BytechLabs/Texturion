@@ -65,6 +65,8 @@ class LoonextMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        // Nobody is signed in, so nobody here is meant to read it.
+        if (PushPrefs.companyId(applicationContext) == null) return
         // Data messages are the contract; a notification-only message (e.g.
         // a console test send) still renders through the same parser.
         val data: Map<String, String> = message.data.takeIf { it.isNotEmpty() }

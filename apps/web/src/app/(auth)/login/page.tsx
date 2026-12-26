@@ -79,6 +79,8 @@ function LoginForm() {
     }
   }, [searchParams, t]);
 
+  // leaveEndedSession sends people here when their session was ended elsewhere.
+  const signedOutElsewhere = searchParams.get("reason") === "signed-out";
   const lastUsed = useLastUsedMethod();
   const schema = useMemo(() => makeSchema(t), [t]);
   const form = useForm<FormValues>({
@@ -189,9 +191,13 @@ function LoginForm() {
         <h1 className="text-2xl font-semibold tracking-tight">
           {t("onboarding.logIn")}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {t("onboarding.loginSubtitle")}
-        </p>
+        {signedOutElsewhere ? (
+          <p role="status" className="text-sm">{t("onboarding.signedOutElsewhere")}</p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t("onboarding.loginSubtitle")}
+          </p>
+        )}
       </div>
       {/* SSO stacked above the email form (§1.7): the petrol "Log in" button
           below stays the one accent element on the screen. `next` carries the

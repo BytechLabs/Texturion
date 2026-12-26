@@ -520,6 +520,14 @@ class TelecomCallRegistry(
         }
     }
 
+    /** End every call and ring on this device. */
+    fun disconnectAll() {
+        entries.values.toList().forEach { entry ->
+            runCatching { bridge.cancelIncomingCall(entry.key.removePrefix("out:")) }
+            disconnectEntry(entry, DisconnectCause(DisconnectCause.LOCAL))
+        }
+    }
+
     /** A wake push arrived after [session] stopped ringing: end the ring it raised now,
      *  unless a leg bound or the user answered meanwhile. Unknown session: no-op. */
     fun endUnboundRing(session: String) {

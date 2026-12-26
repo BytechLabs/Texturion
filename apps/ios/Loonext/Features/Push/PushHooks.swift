@@ -39,6 +39,14 @@ enum PushHooks {
     /// The thread screen (#159) sets it on appear and clears it on disappear.
     static var viewedConversationId: String?
 
+    /// The shell these belonged to is gone. A tap still waiting stays: it opens
+    /// after the next sign-in.
+    static func endSession() {
+        router = nil
+        callWakeHandler = nil
+        viewedConversationId = nil
+    }
+
     /// Route now if the shell is ready, else buffer for the router install.
     static func route(_ route: PushRoute) {
         if let router {

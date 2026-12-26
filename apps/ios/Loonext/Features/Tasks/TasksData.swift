@@ -32,7 +32,7 @@ func taskDescribeBody(_ description: String) -> JSONValue {
 /// writes its source message; a task promoted from a call has no message and
 /// owns its done state, so it is written on the task. The API answers 422 if a
 /// message task is patched on the task route.
-func taskDoneRoute(messageId: String?, taskId: String) -> String {
+func taskDoneRoute(messageId: String?, taskId: String) -> ApiPath {
     messageId.map { "/v1/messages/\($0)" } ?? "/v1/tasks/\(taskId)"
 }
 
@@ -396,7 +396,7 @@ struct TaskMutations: Sendable {
     /// changes; an unfollow is remembered by the server, so a later comment does
     /// not bring it back.
     func follow(companyId: String, taskId: String, follow: Bool) async throws {
-        let path = "/v1/tasks/\(taskId)/subscription"
+        let path: ApiPath = "/v1/tasks/\(taskId)/subscription"
         if follow {
             let _: TaskSubscription = try await api.post(
                 path,

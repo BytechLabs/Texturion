@@ -5,6 +5,7 @@ import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.RestoredRecord
 import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.pathSegment
 
 /**
  * #735: the Trash screen's reads and writes. All three routes need
@@ -32,6 +33,6 @@ class TrashRepository(private val api: ApiClient) {
         deletion.restore(companyId, item.kind, item.id)
 
     suspend fun purge(companyId: String, item: TrashItem) {
-        api.delete("/v1/trash/${item.kind}/${item.id}", companyId = companyId)
+        api.delete("/v1/trash/${pathSegment(item.kind)}/${pathSegment(item.id)}", companyId = companyId)
     }
 }

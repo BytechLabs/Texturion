@@ -37,7 +37,8 @@ final class CallsManager {
         if let instance { return instance }
         let manager = CallsManager(
             backend: CallsService(api: graph.api),
-            prefs: graph.prefs
+            prefs: graph.prefs,
+            sessionStore: graph.sessionStore
         )
         instance = manager
         return manager
@@ -49,6 +50,7 @@ final class CallsManager {
 
     @ObservationIgnored private let backend: CallsService
     @ObservationIgnored private let prefs: AppPrefs
+    @ObservationIgnored private let sessionStore: SessionStore
     @ObservationIgnored private let sdkClient: TelnyxSdkClient
     @ObservationIgnored private let core: SoftphoneCore
     @ObservationIgnored private let callKit: CallKitBridge
@@ -87,9 +89,10 @@ final class CallsManager {
     var state: SoftphoneSnapshot { core.state }
     var consultation: Consultation? { core.consultation }
 
-    private init(backend: CallsService, prefs: AppPrefs) {
+    private init(backend: CallsService, prefs: AppPrefs, sessionStore: SessionStore) {
         self.backend = backend
         self.prefs = prefs
+        self.sessionStore = sessionStore
         let sdkClient = TelnyxSdkClient()
         self.sdkClient = sdkClient
         self.core = SoftphoneCore(api: backend, sdk: sdkClient)
@@ -111,6 +114,14 @@ final class CallsManager {
     func start(companyId: String, callerIdName: String = "") {
         voipPush.start()
         core.start(companyId: companyId, callerIdName: callerIdName)
+    }
+
+    /// The session ended, by the person or by the server. The phone stops
+    /// ringing for the workspace and a call in progress ends.
+    func endSession() {
+        sdkClient.stopCallPushes()
+        core.stop()
+        workspaceNumbers = nil
     }
 
     func setWorkspaceNumbers(_ numbers: [String]?, companyId: String) {
@@ -554,8 +565,10 @@ final class CallsManager {
         payload: [AnyHashable: Any],
         completion: @escaping () -> Void
     ) {
+        let signedIn = sessionStore.current() != nil
         let wake = voipPushPolicy.wake(
-            activeCompanyId: core.companyId, lastCompanyId: prefs.activeCompanyId
+            activeCompanyId: signedIn ? core.companyId : nil,
+            lastCompanyId: signedIn ? prefs.activeCompanyId : nil
         )
         let numbers: Set<String>?
         if case .connect(let companyId) = wake, workspaceNumbers?.companyId == companyId {
@@ -563,8 +576,10 @@ final class CallsManager {
         } else {
             numbers = nil
         }
+        // iOS insists every push shows a call. With nobody signed in it is taken
+        // down at once, and it never says who was calling.
         let push = voipPushPolicy.incoming(
-            payload,
+            wake == .failed ? [:] : payload,
             workspaceNumbers: numbers,
             locale: UiLocaleStore.shared.resolved
         )
@@ -594,6 +609,7 @@ final class CallsManager {
                     // A registration mint (the push IS the connect trigger) —
                     // never a per-call mint.
                     let minted = try await self.backend.mintToken(companyId: company)
+                    guard self.sessionStore.current() != nil else { throw CancellationError() }
                     if !self.core.hasEngagedCall() {
                         try self.sdkClient.processVoIPNotification(
                             token: minted.token,

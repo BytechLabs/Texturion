@@ -17,7 +17,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -249,7 +248,10 @@ class RealtimeClient(
         socket?.close(1000, "bye")
         socket = null
         companyId = null
+        accessToken = null
+        userId = null
         numberIds = emptyList()
+        _presence.value = emptyMap()
         joinedTopics.clear()
         sequence.resetAll()
         _state.value = RealtimeState.Disconnected
@@ -466,9 +468,9 @@ class RealtimeClient(
         } catch (_: Exception) {
             return
         }
-        val event = msg["event"]?.jsonPrimitive?.content ?: return
+        val event = msg["event"].stringOrNull() ?: return
         val payload = msg["payload"] as? JsonObject
-        val topic = msg["topic"]?.jsonPrimitive?.content
+        val topic = msg["topic"].stringOrNull()
         val companyTopic = companyId?.let { companyTopic(it) }
         // An EXACT match where this used to test the prefix `realtime:company:`.
         // That prefix now also matches the per-number topics riding the same
@@ -486,7 +488,7 @@ class RealtimeClient(
         // realtime dying — the crew loses a courtesy, not their messages — so
         // these are handled and returned before the branches that can close the
         // socket or forget a number.
-        if (topic != null && topic.endsWith(":presence") && payload != null) {
+        if (isNumberTopic && topic.endsWith(":presence") && payload != null) {
             when (event) {
                 "presence_state" -> {
                     _presence.value = _presence.value + (topic to applyPresenceState(payload))
@@ -512,7 +514,7 @@ class RealtimeClient(
 
         when (event) {
             "phx_reply" -> {
-                val ok = payload?.get("status")?.jsonPrimitive?.content == "ok"
+                val ok = payload?.get("status").stringOrNull() == "ok"
                 if (isCompanyTopic) {
                     // Once per CONNECTION, not once per join: N+1 replies land
                     // per reconnect and only this branch can flip the state, so
@@ -542,7 +544,7 @@ class RealtimeClient(
 
             "broadcast" -> {
                 val inner = payload ?: return
-                val name = inner["event"]?.jsonPrimitive?.content ?: return
+                val name = inner["event"].stringOrNull() ?: return
                 val data = inner["payload"] as? JsonObject ?: buildJsonObject {}
                 // Eight of the ten §8 events publish to BOTH the company topic
                 // and the number's topic for the length of D88's
