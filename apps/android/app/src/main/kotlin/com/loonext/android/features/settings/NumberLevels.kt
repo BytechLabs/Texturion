@@ -3,11 +3,11 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +36,7 @@ import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
+import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
@@ -100,6 +101,7 @@ internal fun NumberLevels(
 @Composable
 internal fun MemberNumbers(scope: SettingsScope, member: Member) {
     if (!numberAccessIsChosen(member.role)) return
+    Spacer(Modifier.height(20.dp))
     SavedNumbers(
         role = member.role,
         load = { scope.repo.memberNumberAccess(scope.companyId, member.user_id).numbers },
@@ -112,6 +114,7 @@ internal fun MemberNumbers(scope: SettingsScope, member: Member) {
 @Composable
 internal fun InviteNumbers(scope: SettingsScope, invite: Invite, onChanged: () -> Unit) {
     if (!numberAccessIsChosen(invite.role)) return
+    Spacer(Modifier.height(20.dp))
     var chosen by remember(invite.id) { mutableStateOf(invite.numbers) }
     SavedNumbers(
         role = invite.role,
@@ -176,15 +179,20 @@ private fun SavedNumbers(
         }
     }
 
-    val current = state
-    if (current is LoadState.Ready && current.value.isEmpty()) return
-    Spacer(Modifier.height(20.dp))
     Text(t("settingsMore.numbersLink"), style = MaterialTheme.typography.labelLarge)
-    when (current) {
-        is LoadState.Loading -> LoadingIndicator()
+    when (val current = state) {
+        is LoadState.Loading -> SkeletonList(
+            rows = 2,
+            avatar = false,
+            rowPadding = PaddingValues(vertical = 14.dp),
+        )
         is LoadState.Failed -> LoadError(current.message, onRetry = { tries++ }, variant = LoadErrorVariant.Inline)
-        is LoadState.Ready -> NumberLevels(current.value, role, enabled = !saving) { numberId, level ->
-            change(current.value, numberId, level)
+        is LoadState.Ready -> if (current.value.isEmpty()) {
+            ReadOnlyLine(t("settingsMore.noNumbersInWorkspace"), Modifier.padding(top = 4.dp))
+        } else {
+            NumberLevels(current.value, role, enabled = !saving) { numberId, level ->
+                change(current.value, numberId, level)
+            }
         }
     }
     InlineError(error)

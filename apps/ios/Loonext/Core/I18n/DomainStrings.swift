@@ -566,7 +566,7 @@ enum DomainStrings {
             // ── What one member reaches on a number, and why (#348/#286) — Model/NumberAccessExplained.swift ───
             "domain.numberAccessCanText": "Peut texter",
             "domain.numberAccessCanRead": "Peut lire",
-            "domain.numberAccessNoteOnly": "Consultation et notes seulement",
+            "domain.numberAccessNoteOnly": "Lecture et notes",
             "domain.numberAccessHidden": "Masqué",
             "domain.numberAccessRuleNamingYou": "Une règle qui vous nomme",
             "domain.numberAccessRuleNamingThem": "Une règle qui nomme cette personne",

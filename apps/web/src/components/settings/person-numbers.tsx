@@ -90,13 +90,13 @@ function LoadedNumbers({
 }) {
   const t = useT();
   const numbers = query.data?.numbers;
-  if (numbers?.length === 0) return null;
-
   let content = <Skeleton className="mt-2 h-16 w-full" />;
-  if (numbers) content = <>{children(numbers)}</>;
+  if (numbers?.length === 0) {
+    content = <p className="mt-2 text-sm text-muted-foreground">{t("appShell.teamNoNumbers")}</p>;
+  } else if (numbers) content = <>{children(numbers)}</>;
   else if (query.isError) content = <LoadError onRetry={() => { void query.refetch(); }} />;
   return (
-    <fieldset>
+    <fieldset className="min-w-0">
       <legend className="text-sm font-medium">{t("appShell.teamNumbersAction")}</legend>
       {content}
     </fieldset>

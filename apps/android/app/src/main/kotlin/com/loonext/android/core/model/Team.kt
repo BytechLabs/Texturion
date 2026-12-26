@@ -25,6 +25,8 @@ data class Invite(
     val company_id: String,
     /** Empty while the invite is a link nobody has used. */
     val email: String,
+    /** Who a link is for, in the inviter's words. */
+    val name: String? = null,
     val role: String,
     val invited_by: String,
     val expires_at: String,

@@ -68,7 +68,7 @@ export function MemberRow({
           <DialogHeader className="px-6 sm:pl-0">
             <DialogTitle className="leading-snug wrap-anywhere">{name}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             <div className="space-y-1.5">
               <Label htmlFor="member-role">{t("appShell.teamRoleLabel")}</Label>
               <RoleSelect
@@ -125,7 +125,7 @@ export function RemovedMemberRow({ member }: { member: Member }) {
       leading={<PersonAvatar name={name} />}
       title={name}
       detail={t("appShell.teamRemovedAgo", {
-        when: formatTimestamp(member.deactivated_at ?? "", { style: "long", t }),
+        when: formatTimestamp(member.deactivated_at ?? "", { style: "short", t }),
       })}
     />
   );

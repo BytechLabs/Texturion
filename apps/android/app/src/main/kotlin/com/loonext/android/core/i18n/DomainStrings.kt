@@ -672,7 +672,7 @@ object DomainStrings : AppStrings.Section {
         // ── What one member reaches on one number, and why (#348/#286) ───────
         "domain.numberAccessCanText" to "Peut texter",
         "domain.numberAccessCanRead" to "Peut lire",
-        "domain.numberAccessNoteOnly" to "Consultation et notes seulement",
+        "domain.numberAccessNoteOnly" to "Lecture et notes",
         "domain.numberAccessHidden" to "Masqué",
         "domain.numberAccessRuleNamingYou" to "Une règle qui vous nomme",
         "domain.numberAccessRuleNamingThem" to "Une règle qui nomme cette personne",

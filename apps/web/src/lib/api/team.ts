@@ -165,6 +165,8 @@ export function useCreateInvite() {
     mutationFn: (input: {
       /** Null makes a link to pass on instead of an email. */
       email: string | null;
+      /** Who the link is for. */
+      name?: string;
       role: AssignableRole;
       note?: string | null;
       /** Only the numbers that differ from what the role starts with. */

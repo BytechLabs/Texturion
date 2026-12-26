@@ -8,7 +8,7 @@ declare
   v_owner uuid := 'b81ec000-0000-4000-8000-000000000002';
   v_existing uuid;
   v_result jsonb;
-  v_function text := 'public.api_create_invite(uuid,uuid,text,public.member_role,text,text,integer,uuid,text)';
+  v_function text := 'public.api_create_invite(uuid,uuid,text,public.member_role,text,text,integer,uuid,text,text)';
 begin
   insert into auth.users (id, email) values (v_owner, 'invite-capacity-owner@example.test');
   insert into public.companies
@@ -84,10 +84,11 @@ begin
   end if;
 
   update public.companies set plan = 'pro' where id = v_company;
-  -- A link: no address, only its hash, no wait for a new one, and never for an admin.
-  v_result := public.api_create_invite(v_company, v_owner, null, 'member', null, 'pro', 10, null, repeat('a', 64));
+  -- A link: no address, only its hash and who it is for, no wait for a new one, and never for an admin.
+  v_result := public.api_create_invite(v_company, v_owner, null, 'member', null, 'pro', 10, null, repeat('a', 64), 'Jake');
   v_existing := (v_result->'invite'->>'id')::uuid;
   if v_result->>'outcome' is distinct from 'created' or v_result->'invite'->>'email' is not null
+     or v_result->'invite'->>'name' is distinct from 'Jake'
      or v_result::text like '%aaaaaaaa%' then
     raise exception 'Expected an invite with no address that does not hand back its hash: %', v_result;
   end if;
@@ -104,7 +105,12 @@ begin
   exception when check_violation then null;
   end;
   begin
-    perform public.api_create_invite(v_company, v_owner, null, 'member', null, 'pro', 10);
+    perform public.api_create_invite(v_company, v_owner, null, 'member', null, 'pro', 10, null, repeat('b', 64));
+    raise exception 'A link must say who it is for';
+  exception when check_violation then null;
+  end;
+  begin
+    perform public.api_create_invite(v_company, v_owner, null, 'member', null, 'pro', 10, null, null, 'Jake');
     raise exception 'An invite must reach somebody';
   exception when check_violation then null;
   end;

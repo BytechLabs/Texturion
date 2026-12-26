@@ -31,7 +31,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
 import type { Translate } from "@/i18n/provider";
 import { useT } from "@/i18n/provider";
@@ -42,6 +41,9 @@ import type { CreatedInvite, Invite } from "@/lib/api/types";
 
 /** The note's cap, as the server has it, so the field stops taking characters instead of being refused. */
 const NOTE_MAX = 500;
+
+/** As long as the server lets a name be. */
+const NAME_MAX = 80;
 
 /** Shown only near the end: a count from the first letter reads as a word budget. */
 const NOTE_COUNTDOWN_FROM = 50;
@@ -54,6 +56,7 @@ function makeInviteSchema(t: Translate) {
   return z
     .object({
       by: z.enum(["link", "email"]),
+      name: z.string().trim(),
       email: z.string().trim(),
       role: z.enum(ASSIGNABLE_ROLES),
       note: z.string().max(NOTE_MAX, t("appShell.teamInviteNoteTooLong", { max: NOTE_MAX })),
@@ -61,6 +64,10 @@ function makeInviteSchema(t: Translate) {
     .refine((invite) => !needsEmail(invite) || z.email().safeParse(invite.email).success, {
       path: ["email"],
       error: t("appShell.teamInviteEmailInvalid"),
+    })
+    .refine((invite) => needsEmail(invite) || invite.name !== "", {
+      path: ["name"],
+      error: t("appShell.teamInviteNameRequired"),
     });
 }
 type InviteValues = z.infer<ReturnType<typeof makeInviteSchema>>;
@@ -70,6 +77,8 @@ export function InviteTeammate() {
   const t = useT();
   const [isOpen, setIsOpen] = useState(false);
   const [link, setLink] = useState<string | null>(null);
+  // Read before the window opens, so its rows are all there from the start.
+  useNewcomerNumbers("member");
   const close = () => {
     setIsOpen(false);
     setLink(null);
@@ -104,12 +113,13 @@ function InviteForm({
   const schema = useMemo(() => makeInviteSchema(t), [t]);
   const form = useForm<InviteValues>({
     resolver: zodResolver(schema),
-    defaultValues: { by: "link", email: "", role: "member", note: "" },
+    defaultValues: { by: "link", name: "", email: "", role: "member", note: "" },
   });
   const [by, role] = form.watch(["by", "role"]);
   const isEmail = needsEmail({ by, role });
   const canBeLink = !roleHasCapability(role, "team.manage");
   const [chosenNumbers, setChosenNumbers] = useState<Invite["numbers"]>({});
+  const [isAddingNote, setIsAddingNote] = useState(false);
   const newcomer = useNewcomerNumbers(role, numberAccessIsChosen(role));
   const numbers = numberAccessIsChosen(role) ? (newcomer.data?.numbers ?? []) : [];
 
@@ -133,16 +143,17 @@ function InviteForm({
     });
   }
 
-  function onSubmit({ email, note }: InviteValues) {
+  function onSubmit({ name, email, note }: InviteValues) {
     createInvite.mutate(
       {
         email: isEmail ? email : null,
+        ...(isEmail ? {} : { name }),
         role,
         note: isEmail && note.trim() !== "" ? note : null,
         ...(numbers.length > 1 && Object.keys(chosenNumbers ?? {}).length > 0 ? { numbers: chosenNumbers } : {}),
       },
       {
-        onSuccess: (created) => sent(created, email),
+        onSuccess: (created) => void sent(created, email),
         onError: (cause) =>
           form.setError("root", {
             message: cause instanceof ApiError ? cause.message : t("appShell.teamInviteSendFailed"),
@@ -153,7 +164,45 @@ function InviteForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={(event) => { void form.handleSubmit(onSubmit)(event); }} className="space-y-5" noValidate>
+      <form onSubmit={(event) => { void form.handleSubmit(onSubmit)(event); }} className="min-w-0 space-y-5" noValidate>
+        {isEmail ? (
+          <FormField
+            key="email"
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("appShell.teamEmailLabel")}</FormLabel>
+                <FormControl>
+                  <Input
+                    type="email"
+                    inputMode="email"
+                    autoComplete="off"
+                    // oxlint-disable-next-line jsx-a11y/no-autofocus -- Pressing "Invite by email" opens this field.
+                    autoFocus={by === "email"}
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        ) : (
+          <FormField
+            key="name"
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("appShell.teamInviteName")}</FormLabel>
+                <FormControl>
+                  <Input autoComplete="off" maxLength={NAME_MAX} {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
         <FormField
           control={form.control}
           name="role"
@@ -161,88 +210,76 @@ function InviteForm({
             <FormItem>
               <FormLabel>{t("appShell.teamRoleLabel")}</FormLabel>
               <FormControl>
-                <RoleSelect value={field.value} onValueChange={field.onChange} t={t} className="w-full" />
+                <RoleSelect value={field.value} onValueChange={(next) => field.onChange(next)} t={t} className="w-full" />
               </FormControl>
             </FormItem>
           )}
         />
-        {canBeLink && (
-          <div className="space-y-2">
-            <SegmentedControl
-              fill
-              value={by}
-              onChange={(next) => form.setValue("by", next)}
-              ariaLabel={t("appShell.teamInviteBy")}
-              options={[
-                { value: "link", label: t("appShell.teamByLink") },
-                { value: "email", label: t("appShell.teamEmailLabel") },
-              ]}
+        {/* One number is nothing to choose from. */}
+        {numbers.length > 1 && (
+          <fieldset className="min-w-0">
+            <legend className="text-sm font-medium">{t("appShell.teamNumbersAction")}</legend>
+            <NumberLevels
+              numbers={withChosen(numbers, chosenNumbers)}
+              role={role}
+              onChange={(numberId, level) => setChosenNumbers((chosen) => ({ ...chosen, [numberId]: level }))}
             />
-            {!isEmail && <p className="text-sm text-muted-foreground">{t("appShell.teamLinkRules")}</p>}
-          </div>
+          </fieldset>
         )}
-        {isEmail && (
+        {isEmail && !isAddingNote && (
+          <button
+            type="button"
+            aria-expanded={false}
+            className="tap-target flex items-center gap-1 text-sm font-medium"
+            onClick={() => setIsAddingNote(true)}
+          >
+            {t("appShell.teamAddNote")}
+            <ChevronDown aria-hidden className="size-4 text-muted-foreground" strokeWidth={1.75} />
+          </button>
+        )}
+        {isEmail && isAddingNote && (
           <FormField
             control={form.control}
-            name="email"
+            name="note"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t("appShell.teamEmailLabel")}</FormLabel>
+                <FormLabel>{t("appShell.teamNoteLabel")}</FormLabel>
                 <FormControl>
-                  <Input type="email" inputMode="email" autoComplete="off" {...field} />
+                  <Textarea
+                    rows={2}
+                    // oxlint-disable-next-line jsx-a11y/no-autofocus -- Pressing "Add a note" opens this field.
+                    autoFocus
+                    maxLength={NOTE_MAX}
+                    {...field}
+                  />
                 </FormControl>
+                <FormDescription aria-live="polite">
+                  {t("appShell.teamNoteDescription")}
+                  <NoteLeft left={NOTE_MAX - field.value.length} />
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
           />
-        )}
-        {/* One number is nothing to choose from. */}
-        {numbers.length > 1 && (
-          <Fold label={t("appShell.teamNumbersAction")}>
-            <fieldset>
-              <legend className="text-sm font-medium">{t("appShell.teamNumbersAction")}</legend>
-              <NumberLevels
-                numbers={withChosen(numbers, chosenNumbers)}
-                role={role}
-                onChange={(numberId, level) => setChosenNumbers((chosen) => ({ ...chosen, [numberId]: level }))}
-              />
-            </fieldset>
-          </Fold>
-        )}
-        {isEmail && (
-          <Fold label={t("appShell.teamAddNote")}>
-            <FormField
-              control={form.control}
-              name="note"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("appShell.teamNoteLabel")}</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      rows={2}
-                      // oxlint-disable-next-line jsx-a11y/no-autofocus -- Pressing "Add a note" opens this field.
-                      autoFocus
-                      maxLength={NOTE_MAX}
-                      placeholder={t("appShell.teamNotePlaceholder")}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription aria-live="polite">
-                    {t("appShell.teamNoteDescription")}
-                    <NoteLeft left={NOTE_MAX - field.value.length} />
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </Fold>
         )}
         {form.formState.errors.root && (
           <p role="alert" className="text-sm text-destructive">
             {form.formState.errors.root.message}
           </p>
         )}
+        {!isEmail && <p className="text-sm text-muted-foreground">{t("appShell.teamLinkRules")}</p>}
         <DialogFooter>
+          {canBeLink && (
+            <Button
+              type="button"
+              variant="outline"
+              className="sm:mr-auto"
+              disabled={createInvite.isPending}
+              onClick={() => form.setValue("by", isEmail ? "link" : "email")}
+            >
+              {t(isEmail ? "appShell.teamUseLink" : "appShell.teamInviteByEmail")}
+            </Button>
+          )}
           <Button type="submit" disabled={createInvite.isPending}>
             {t(isEmail ? "appShell.teamSendInvite" : "appShell.teamCopyALink")}
           </Button>
@@ -260,22 +297,5 @@ function NoteLeft({ left }: { left: number }) {
     <span className="mt-1 block text-xs tabular-nums">
       {t("appShell.teamNoteCharactersLeft", { characters: `${left} ${unit}` })}
     </span>
-  );
-}
-
-/** Something most invites leave alone, one press away. It stays open, so nothing chosen is ever hidden. */
-function Fold({ label, children }: { label: string; children: React.ReactNode }) {
-  const [isOpen, setIsOpen] = useState(false);
-  if (isOpen) return children;
-  return (
-    <button
-      type="button"
-      aria-expanded={false}
-      className="tap-target flex items-center gap-1 text-sm font-medium"
-      onClick={() => setIsOpen(true)}
-    >
-      {label}
-      <ChevronDown aria-hidden className="size-4 text-muted-foreground" strokeWidth={1.75} />
-    </button>
   );
 }

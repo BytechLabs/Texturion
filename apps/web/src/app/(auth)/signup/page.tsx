@@ -33,8 +33,9 @@ import {
 } from "@/lib/analytics/events";
 import { codeAlreadySent } from "@/lib/auth/email-code";
 import { keptEmail } from "@/lib/auth/kept-email";
-import { invitePath } from "@/lib/auth/invite-link";
+import { invitePath, linkToken } from "@/lib/auth/invite-link";
 import { authErrorMessage } from "@/lib/auth/messages";
+import { useLinkInvite } from "@/lib/auth/use-link-invite";
 import { planIntentSearch, stashPlanIntentFromSearch } from "@/lib/marketing/plan-intent";
 import type { PlanIntent } from "@/lib/marketing/plan-intent";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
@@ -99,6 +100,12 @@ export default function SignupPage() {
     resolver: zodResolver(schema),
     defaultValues: { name: "", email: keptEmail(), password: "" },
   });
+
+  // The name whoever invited them gave them, unless they are already typing their own.
+  const calledBy = useLinkInvite(linkToken(invitation)).data?.name;
+  useEffect(() => {
+    if (calledBy && !form.getFieldState("name").isDirty) form.setValue("name", calledBy);
+  }, [calledBy, form]);
 
   function openOnboarding(session: Session) {
     trackSignupCompleted(session.user);

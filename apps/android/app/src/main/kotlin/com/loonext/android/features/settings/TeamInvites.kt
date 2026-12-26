@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
@@ -46,15 +47,14 @@ import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.Segment
-import com.loonext.android.ui.common.SegmentedControl
-import com.loonext.android.ui.common.relativeTime
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.shareText
-import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
 import kotlinx.coroutines.launch
+
+/** As long as the server lets a name be. */
+private const val INVITE_NAME_MAX = 80
 
 private fun isExpired(invite: Invite, now: Instant = Instant.now()): Boolean =
     parseServerTime(invite.expires_at)?.isBefore(now) != false
@@ -65,21 +65,12 @@ private fun inviteShareText(locale: String?, company: String, link: String): Str
 /** Somebody invited who hasn't joined yet. Pressing them opens what can still be changed. */
 @Composable
 internal fun InviteRow(scope: SettingsScope, companyName: String, invite: Invite, onChanged: () -> Unit) {
-    val name = if (invite.isLink) t("settingsMore.inviteLinkClipLabel") else invite.email
-    val role = roleLabel(invite.role)
-    val locale = LocalAppLocale.current
+    val name = invite.name ?: invite.email
     var isOpen by remember { mutableStateOf(false) }
 
     ItemRow(
         name,
-        detail = if (invite.isLink) {
-            // Tells two links apart.
-            timedText(label = { relativeTime(it.orEmpty(), style = TimestampFormat.Style.CLOCK, locale = locale) }) { time ->
-                t("settingsMore.linkMadeAt", "role" to role, "when" to time(invite.created_at))
-            }
-        } else {
-            plain(role)
-        },
+        detail = plain(roleLabel(invite.role)),
         leading = {
             Box(
                 Modifier.size(36.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
@@ -120,6 +111,8 @@ private fun InviteSheet(
     val locale = LocalAppLocale.current
     val clipLabel = t("settingsMore.inviteLinkClipLabel")
     val expired = isExpired(invite)
+    val canResend = invite.allowed_actions?.contains("resend") == true
+    val replacesLiveLink = invite.isLink && !expired
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -140,6 +133,16 @@ private fun InviteSheet(
     fun close(saying: String? = null) {
         if (saying != null) scope.showMessage(AppStrings.translate(locale, saying))
         onDismiss()
+    }
+
+    fun sendAgain() {
+        haptics.tap()
+        change {
+            val link = scope.repo.resendInvite(scope.companyId, invite.id).link
+            onChanged()
+            if (link != null) context.shareText(inviteShareText(locale, companyName, link))
+            close("settingsMore.inviteResent".takeIf { link == null })
+        }
     }
 
     val howLong = when {
@@ -176,20 +179,18 @@ private fun InviteSheet(
             )
         }
         Spacer(Modifier.height(20.dp))
+        if (canResend && replacesLiveLink) {
+            ReadOnlyLine(t("settingsMore.newLinkStops"), Modifier.padding(bottom = 8.dp))
+        }
         ButtonFlow {
-            if (invite.allowed_actions?.contains("resend") == true) {
-                Button(
-                    onClick = {
-                        haptics.tap()
-                        change {
-                            val link = scope.repo.resendInvite(scope.companyId, invite.id).link
-                            onChanged()
-                            if (link != null) context.shareText(inviteShareText(locale, companyName, link))
-                            close("settingsMore.inviteResent".takeIf { link == null })
-                        }
-                    },
-                    enabled = !busy,
-                ) { Text(t(if (invite.isLink) "settingsMore.shareNewLink" else "settingsMore.resendInvite")) }
+            if (canResend) {
+                val label = t(if (invite.isLink) "settingsMore.shareNewLink" else "settingsMore.resendInvite")
+                // Filled, it reads as "save", and pressing it stops a link that is already texted.
+                if (replacesLiveLink) {
+                    SecondaryButton(onClick = ::sendAgain, enabled = !busy) { Text(label) }
+                } else {
+                    Button(onClick = ::sendAgain, enabled = !busy) { Text(label) }
+                }
             }
             if (!expired && !invite.isLink) {
                 SecondaryButton(
@@ -225,10 +226,13 @@ private fun InviteSheet(
 @Composable
 internal fun InviteTeammate(scope: SettingsScope, companyName: String, onChanged: () -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
+    // Read before the sheet opens, so its rows are all there from the start.
+    var newcomer by remember { mutableStateOf(emptyList<NumberAccessExplanation>()) }
+    LaunchedEffect(Unit) { newcomer = scope.newcomerNumbers(MemberRole.MEMBER) ?: newcomer }
     Button(onClick = { isOpen = true }) { Text(t("settingsMore.inviteTeammate")) }
     if (isOpen) {
         SettingSheet(title = t("settingsMore.inviteTeammate"), onDismiss = { isOpen = false }) {
-            InviteForm(scope, companyName, onDone = {
+            InviteForm(scope, companyName, newcomer, onDone = {
                 isOpen = false
                 onChanged()
             })
@@ -236,8 +240,18 @@ internal fun InviteTeammate(scope: SettingsScope, companyName: String, onChanged
     }
 }
 
+/** Null when they couldn't be read: the invite still goes, and its numbers can be chosen afterwards. */
+private suspend fun SettingsScope.newcomerNumbers(role: String): List<NumberAccessExplanation>? =
+    runCatching { repo.newcomerNumbers(companyId, role) }.getOrNull()
+
 @Composable
-internal fun InviteForm(scope: SettingsScope, companyName: String, onDone: () -> Unit) {
+internal fun InviteForm(
+    scope: SettingsScope,
+    companyName: String,
+    /** The numbers and what a new member can do on them, as far as they are known when the form opens. */
+    newcomerNumbers: List<NumberAccessExplanation>,
+    onDone: () -> Unit,
+) {
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
     val haptics = rememberHaptics()
@@ -245,32 +259,29 @@ internal fun InviteForm(scope: SettingsScope, companyName: String, onDone: () ->
     val clipLabel = t("settingsMore.inviteLinkClipLabel")
     var role by remember { mutableStateOf(MemberRole.MEMBER) }
     var prefersEmail by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    var newcomer by remember { mutableStateOf(emptyList<NumberAccessExplanation>()) }
+    var isAddingNote by remember { mutableStateOf(false) }
+    var newcomer by remember { mutableStateOf(newcomerNumbers) }
     var chosenNumbers by remember { mutableStateOf(emptyMap<String, String>()) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var isWhoMissing by remember { mutableStateOf(false) }
     val canBeLink = role in LINK_ROLES
     val isEmail = prefersEmail || !canBeLink
     // One number is nothing to choose from. It can still be changed on the invite.
     val hasNumbersToChoose = numberAccessIsChosen(role) && newcomer.size > 1
 
     LaunchedEffect(role) {
-        // Without them the invite still goes, and its numbers can be chosen afterwards.
-        newcomer = if (numberAccessIsChosen(role)) {
-            runCatching { scope.repo.newcomerNumbers(scope.companyId, role) }.getOrDefault(emptyList())
-        } else {
-            emptyList()
-        }
+        if (numberAccessIsChosen(role)) newcomer = scope.newcomerNumbers(role) ?: newcomer
     }
 
     fun send() {
         val address = email.trim()
-        if (isEmail && (!address.contains('@') || address.length < 3)) {
-            error = AppStrings.translate(locale, "settingsMore.enterTeammateEmail")
-            return
-        }
+        val called = name.trim()
+        isWhoMissing = if (isEmail) !address.contains('@') || address.length < 3 else called.isEmpty()
+        if (isWhoMissing) return
         sending = true
         error = null
         coroutines.launch {
@@ -278,6 +289,7 @@ internal fun InviteForm(scope: SettingsScope, companyName: String, onDone: () ->
                 val invite = scope.repo.createInvite(
                     scope.companyId,
                     address.takeIf { isEmail },
+                    called.takeIf { !isEmail },
                     role,
                     inviteNoteOrNull(note).takeIf { isEmail },
                     numbers = if (hasNumbersToChoose) chosenNumbers else emptyMap(),
@@ -301,45 +313,71 @@ internal fun InviteForm(scope: SettingsScope, companyName: String, onDone: () ->
         }
     }
 
-    RoleField(role, enabled = !sending) { role = it }
-    if (canBeLink) {
-        Spacer(Modifier.height(16.dp))
-        SegmentedControl(
-            segments = listOf(
-                Segment(false, t("settingsMore.inviteByLink")),
-                Segment(true, t("settingsMore.email")),
-            ),
-            selected = prefersEmail,
-            onSelect = { prefersEmail = it },
-            fill = true,
-        )
-    }
+    // Who first, in whichever way they are reached.
     if (isEmail) {
-        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = email,
-            onValueChange = { email = it },
+            onValueChange = {
+                email = it
+                isWhoMissing = false
+            },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             enabled = !sending,
+            isError = isWhoMissing,
+            supportingText = if (isWhoMissing) ({ Text(t("settingsMore.enterTeammateEmail")) }) else null,
             label = { Text(t("settingsMore.email")) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         )
     } else {
-        ReadOnlyLine(t("settingsMore.linkRules"), Modifier.padding(top = 8.dp))
+        OutlinedTextField(
+            value = name,
+            onValueChange = {
+                name = it.take(INVITE_NAME_MAX)
+                isWhoMissing = false
+            },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            enabled = !sending,
+            isError = isWhoMissing,
+            supportingText = if (isWhoMissing) ({ Text(t("settingsMore.inviteNameRequired")) }) else null,
+            label = { Text(t("settingsMore.inviteName")) },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        )
     }
+    Spacer(Modifier.height(16.dp))
+    RoleField(role, enabled = !sending) { role = it }
     if (hasNumbersToChoose) {
-        Reveal(t("settingsMore.numbersLink")) {
-            Text(t("settingsMore.numbersLink"), style = MaterialTheme.typography.labelLarge)
-            NumberLevels(newcomer.withChosen(chosenNumbers), role, enabled = !sending) { numberId, level ->
-                chosenNumbers = chosenNumbers + (numberId to level)
-            }
+        Spacer(Modifier.height(16.dp))
+        Text(t("settingsMore.numbersLink"), style = MaterialTheme.typography.labelLarge)
+        NumberLevels(newcomer.withChosen(chosenNumbers), role, enabled = !sending) { numberId, level ->
+            chosenNumbers = chosenNumbers + (numberId to level)
         }
     }
-    if (isEmail) Reveal(t("settingsMore.inviteAddNote")) { NoteField(note, enabled = !sending) { note = it } }
+    if (isEmail) {
+        Spacer(Modifier.height(16.dp))
+        if (isAddingNote) {
+            NoteField(note, enabled = !sending) { note = it }
+        } else {
+            FoldButton(t("settingsMore.inviteAddNote"), isOpen = false, onToggle = { isAddingNote = true }, compact = true)
+        }
+    }
     Spacer(Modifier.height(20.dp))
+    if (!isEmail) ReadOnlyLine(t("settingsMore.linkRules"), Modifier.padding(bottom = 8.dp))
     Button(onClick = ::send, modifier = Modifier.fillMaxWidth(), enabled = !sending) {
         Text(t(if (isEmail) "settingsMore.sendInvite" else "settingsMore.shareInviteLink"))
+    }
+    if (canBeLink) {
+        Spacer(Modifier.height(8.dp))
+        SecondaryButton(
+            onClick = {
+                error = null
+                isWhoMissing = false
+                prefersEmail = !prefersEmail
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !sending,
+        ) { Text(t(if (isEmail) "settingsMore.useLinkInstead" else "settingsMore.inviteByEmail")) }
     }
     InlineError(error)
 }
@@ -356,15 +394,6 @@ private fun NoteField(note: String, enabled: Boolean, onChange: (String) -> Unit
         minLines = 2,
         enabled = enabled,
         label = { Text(t("settingsMore.inviteNoteLabel")) },
-        placeholder = { Text(t("settingsMore.inviteNotePlaceholder")) },
         supportingText = { Text(t("settingsMore.inviteNoteOneShot")) },
     )
-}
-
-/** Something most invites leave alone, one press away. It stays open, so nothing chosen is ever hidden. */
-@Composable
-private fun Reveal(label: String, content: @Composable () -> Unit) {
-    var isOpen by remember { mutableStateOf(false) }
-    Spacer(Modifier.height(16.dp))
-    if (isOpen) content() else FoldButton(label, isOpen = false, onToggle = { isOpen = true }, compact = true)
 }

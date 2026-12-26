@@ -7,3 +7,9 @@ const INVITE_PATH = /^\/invite\/(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[
 export function invitePath(path: string | null | undefined): string | null {
   return path && INVITE_PATH.test(path) ? path : null;
 }
+
+/** The secret in the path of a link invitation, or null for an emailed one. */
+export function linkToken(path: string | null): string | null {
+  const invite = path?.replace("/invite/", "") ?? "";
+  return isInviteLink(invite) ? invite : null;
+}

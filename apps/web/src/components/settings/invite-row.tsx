@@ -26,7 +26,7 @@ import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useResendInvite, useRevokeInvite, useUpdateInvite } from "@/lib/api/team";
 import type { Invite } from "@/lib/api/types";
-import { formatCalendarDate, formatTimestamp } from "@/lib/format/time";
+import { formatCalendarDate } from "@/lib/format/time";
 
 /** A link is passed around, so it never makes an admin. */
 export const LINK_ROLES = ASSIGNABLE_ROLES.filter((role) => !roleHasCapability(role, "team.manage"));
@@ -37,7 +37,7 @@ export function InviteRow({ invite }: { invite: Invite }) {
   const [isOpen, setIsOpen] = useState(false);
   const isLink = invite.kind === "link";
   const isExpired = new Date(invite.expires_at).getTime() <= Date.now();
-  const name = isLink ? t("appShell.teamLinkInvite") : invite.email;
+  const name = invite.name ?? invite.email;
   const role = roleLabels(t)[invite.role];
   const Icon = isLink ? Link2 : Mail;
 
@@ -52,11 +52,7 @@ export function InviteRow({ invite }: { invite: Invite }) {
           </Avatar>
         }
         title={name}
-        detail={
-          isLink
-            ? t("appShell.teamLinkMadeAt", { role, when: formatTimestamp(invite.created_at, { style: "clock", t }) })
-            : role
-        }
+        detail={role}
         state={
           isExpired ? (
             <WarnBadge>{t("appShell.teamInviteExpired")}</WarnBadge>
@@ -107,24 +103,23 @@ function InviteDetails({
   const failed = (otherwise: string) => (cause: unknown) =>
     toast.error(cause instanceof ApiError ? cause.message : otherwise);
 
+  async function copy(wanted: string) {
+    if (await copyInviteLink(wanted, t)) onDone();
+    else setLink(wanted);
+  }
+
   function sendAgain() {
     resend.mutate(invite.id, {
-      onSuccess: async (sent) => {
-        if (!sent.link) toast.success(t("appShell.teamInviteResent"));
-        else if (!(await copyInviteLink(sent.link, t))) {
-          setLink(sent.link);
+      onSuccess: (sent) => {
+        if (sent.link) {
+          void copy(sent.link);
           return;
         }
+        toast.success(t("appShell.teamInviteResent"));
         onDone();
       },
       onError: failed(t("appShell.teamInviteResendFailed")),
     });
-  }
-
-  async function copyEmailed() {
-    const emailed = `${window.location.origin}/invite/${invite.id}`;
-    if (await copyInviteLink(emailed, t)) onDone();
-    else setLink(emailed);
   }
 
   let howLong = t(isLink ? "appShell.teamLinkWorksUntil" : "appShell.teamInviteWorksUntil", until);
@@ -133,14 +128,16 @@ function InviteDetails({
   return (
     <>
       <DialogHeader className="px-6 sm:pl-0">
-        <DialogTitle className="leading-snug wrap-anywhere">{name}</DialogTitle>
+        <DialogTitle className="leading-snug wrap-anywhere">
+          {isLink ? name : <EmailTitle email={name} />}
+        </DialogTitle>
         <DialogDescription>{link ? t("appShell.teamLinkRules") : howLong}</DialogDescription>
       </DialogHeader>
       {link ? (
         <LinkToCopy link={link} onCopied={onDone} />
       ) : (
         <>
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             <div className="space-y-1.5">
               <Label htmlFor="invite-role">{t("appShell.teamRoleLabel")}</Label>
               <RoleSelect
@@ -169,6 +166,9 @@ function InviteDetails({
               </div>
             )}
           </div>
+          {isLink && canResend && !isExpired && (
+            <p className="text-sm text-muted-foreground sm:text-right">{t("appShell.teamNewLinkStops")}</p>
+          )}
           <DialogFooter>
             {canRevoke && (
               <Button
@@ -190,18 +190,41 @@ function InviteDetails({
               </Button>
             )}
             {!isLink && !isExpired && (
-              <Button type="button" variant="outline" disabled={isBusy} onClick={() => void copyEmailed()}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isBusy}
+                onClick={() => void copy(`${window.location.origin}/invite/${invite.id}`)}
+              >
                 {t("appShell.teamCopyLink")}
               </Button>
             )}
             {canResend && (
-              <Button type="button" disabled={isBusy} onClick={sendAgain}>
+              <Button
+                type="button"
+                // Filled, it reads as "save", and pressing it stops a link that is already texted.
+                variant={isLink && !isExpired ? "outline" : "default"}
+                disabled={isBusy}
+                onClick={sendAgain}
+              >
                 {t(isLink ? "appShell.teamCopyNewLink" : "appShell.teamResendInvite")}
               </Button>
             )}
           </DialogFooter>
         </>
       )}
+    </>
+  );
+}
+
+/** A long address breaks at its "@" before it breaks inside a word. */
+function EmailTitle({ email }: { email: string }) {
+  const at = email.indexOf("@");
+  return (
+    <>
+      {email.slice(0, at)}
+      <wbr />
+      {email.slice(at)}
     </>
   );
 }

@@ -283,6 +283,7 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
       p_plan: "starter",
       p_seats: 3,
       p_token_hash: expect.stringMatching(/^[0-9a-f]{64}$/),
+      p_name: null,
     });
     const generated = sb.find("POST", "/auth/v1/admin/generate_link");
     expect(generated.map((call) => call.body)).toEqual([
@@ -318,7 +319,7 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
       method: "POST",
       companyId: COMPANY_ID,
-      body: { role: "member" },
+      body: { role: "member", name: " Jake " },
     });
 
     expect(res.status).toBe(201);
@@ -326,7 +327,7 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     expect(body).toMatchObject({ email: "", kind: "link", email_sent: false });
     const token = new URL(body.link).pathname.replace("/invite/", "");
     const [insert] = sb.find("POST", CREATE_INVITE_RPC);
-    expect(insert.body).toMatchObject({ p_email: null, p_token_hash: await hashToken(token) });
+    expect(insert.body).toMatchObject({ p_email: null, p_name: "Jake", p_token_hash: await hashToken(token) });
     expect(JSON.stringify(sb.calls.map((call) => call.body))).not.toContain(token);
     expect(sb.find("POST", "/auth/v1/admin/generate_link")).toEqual([]);
   });
@@ -336,12 +337,12 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     const sb = stubWithRole("owner");
     seatStub(sb, "starter", 2, 0);
     stubInviteCreation(sb);
-    sb.on("GET", "/rest/v1/invites", () => [{ email: null, role: "member" }]);
+    sb.on("GET", "/rest/v1/invites", () => [{ email: null, name: "Jake", role: "member" }]);
     sb.on("PATCH", "/rest/v1/invites", ({ body }) => [pendingInvite({ email: null, ...(body as object) })]);
     stubFetch(jwksRoute(auth), sb.route);
 
     const made = await apiRequest(app, env, await auth.token(), "/v1/invites", {
-      method: "POST", companyId: COMPANY_ID, body: { role: "member", numbers },
+      method: "POST", companyId: COMPANY_ID, body: { role: "member", name: "Jake", numbers },
     });
     await expect(made.json()).resolves.toMatchObject({ numbers });
     const changed = await apiRequest(app, env, await auth.token(), `/v1/invites/${INVITE_ID}`, {
@@ -350,13 +351,24 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     await expect(changed.json()).resolves.toMatchObject({ role: "member", numbers: {} });
     expect(sb.find("PATCH", "/rest/v1/invites").map((call) => call.body)).toEqual([{ numbers }, { numbers: {} }]);
     expect(sb.find("POST", "/rest/v1/audit_log").map((call) => call.body)).toMatchObject([
-      { action: "member.invite_link_made" }, { action: "member.invite_numbers_changed" },
+      { action: "member.invite_link_made" }, { action: "member.invite_numbers_changed", after: { name: "Jake" } },
     ]);
 
     const nothing = await apiRequest(app, env, await auth.token(), `/v1/invites/${INVITE_ID}`, {
       method: "PATCH", companyId: COMPANY_ID, body: {},
     });
     expect(nothing.status).toBe(422);
+  });
+
+  it("makes no link without a name to tell it by", async () => {
+    const sb = stubWithRole("owner");
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
+      method: "POST", companyId: COMPANY_ID, body: { role: "member" },
+    });
+    expect(res.status).toBe(422);
+    await expect(res.json()).resolves.toMatchObject({ error: { message_key: "apiRefusals.teamLinkNeedsName" } });
+    expect(sb.find("POST", CREATE_INVITE_RPC)).toEqual([]);
   });
 
   it("gives an admin's invite no link", async () => {
@@ -1843,7 +1855,7 @@ describe("GET /v1/invites + DELETE /v1/invites/:id (O/A)", () => {
 
   it("tells whoever opens a link who is asking, and nothing once it is used", async () => {
     const sb = supabaseStub(env);
-    let rows: unknown[] = [{ invited_by: auth.subject, companies: { name: "Pine Plumbing" } }];
+    let rows: unknown[] = [{ name: "Jake", invited_by: auth.subject, companies: { name: "Pine Plumbing" } }];
     sb.on("GET", "/rest/v1/invites", () => rows);
     sb.on("GET", "/rest/v1/profiles", () => [{ display_name: "Ana" }]);
     stubFetch(jwksRoute(auth), sb.route);
@@ -1853,7 +1865,7 @@ describe("GET /v1/invites + DELETE /v1/invites/:id (O/A)", () => {
     expect(open.status).toBe(200);
     expect(open.headers.get("Access-Control-Allow-Origin")).toBe(env.APP_ORIGIN);
     expect(open.headers.get("X-Robots-Tag")).toContain("noindex");
-    await expect(open.json()).resolves.toEqual({ company_name: "Pine Plumbing", invited_by: "Ana" });
+    await expect(open.json()).resolves.toEqual({ company_name: "Pine Plumbing", invited_by: "Ana", name: "Jake" });
 
     rows = [];
     expect((await publicInviteRoutes.request(path, {}, env)).status).toBe(404);

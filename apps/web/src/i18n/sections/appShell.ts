@@ -407,9 +407,11 @@ export const appShellEn = {
   teamInviteWaiting: "Waiting",
   teamInviteExpired: "Expired",
   /** Tells two links apart in the list. */
-  teamLinkMadeAt: "{role}, made {when}",
   teamInviteWorksUntil: "Works until {when}.",
-  teamLinkWorksUntil: "Works once, until {when}. A new link stops this one.",
+  teamLinkWorksUntil: "The link works once, until {when}.",
+  teamInviteName: "Name",
+  teamInviteNameRequired: "Enter their name.",
+  teamNewLinkStops: "A new link stops this one.",
   teamInviteExpiredOn: "Expired on {when}.",
   teamCopyLink: "Copy link",
   teamCopyALink: "Copy a link",
@@ -426,14 +428,13 @@ export const appShellEn = {
   teamSeatsFullTopPlan:
     "All {limit} seats are in use. Remove a teammate or cancel an invite first.",
   teamSeePlans: "See plans",
-  teamInviteBy: "How to invite them",
-  teamByLink: "Link",
+  teamInviteByEmail: "Invite by email",
+  teamUseLink: "Use a link instead",
+  teamNoNumbers: "This workspace has no numbers yet.",
   teamEmailLabel: "Email",
   teamRoleLabel: "Role",
   teamAddNote: "Add a note",
   teamNoteLabel: "Note",
-  teamNotePlaceholder:
-    "What they'll be doing, or anything they should know on day one.",
   /**
    * #521: the same sentence on all three clients, pinned by
    * `packages/shared/src/member-orientation-copy.test.ts`, which reads this
@@ -1069,9 +1070,11 @@ export const appShellFr: Translated<typeof appShellEn> = {
   teamInvitesTitle: "Inviter un coéquipier",
   teamInviteWaiting: "En attente",
   teamInviteExpired: "Expirée",
-  teamLinkMadeAt: "{role}, créé {when}",
   teamInviteWorksUntil: "Valide jusqu'au {when}.",
-  teamLinkWorksUntil: "Valide une seule fois, jusqu'au {when}. Un nouveau lien remplace celui-ci.",
+  teamLinkWorksUntil: "Le lien est valide une seule fois, jusqu'au {when}.",
+  teamInviteName: "Nom",
+  teamInviteNameRequired: "Entrez son nom.",
+  teamNewLinkStops: "Un nouveau lien remplace celui-ci.",
   teamInviteExpiredOn: "Expirée depuis le {when}.",
   teamCopyLink: "Copier le lien",
   teamCopyALink: "Copier un lien",
@@ -1088,14 +1091,13 @@ export const appShellFr: Translated<typeof appShellEn> = {
   teamSeatsFullTopPlan:
     "Les {limit} places sont toutes occupées. Retirez d'abord un coéquipier ou annulez une invitation.",
   teamSeePlans: "Voir les forfaits",
-  teamInviteBy: "Façon d'inviter",
-  teamByLink: "Lien",
+  teamInviteByEmail: "Inviter par courriel",
+  teamUseLink: "Utiliser plutôt un lien",
+  teamNoNumbers: "Cet espace de travail n'a encore aucun numéro.",
   teamEmailLabel: "Courriel",
   teamRoleLabel: "Rôle",
   teamAddNote: "Ajouter une note",
   teamNoteLabel: "Note",
-  teamNotePlaceholder:
-    "Ce qu'elle fera, ou tout ce qu'elle devrait savoir dès le premier jour.",
   teamNoteDescription: "Affichée une seule fois, à son arrivée.",
   teamNoteCharactersLeft: "{characters} restants",
   teamLinkInvite: "Lien d'invitation",

@@ -1,9 +1,5 @@
 import type { AssignableRole, NumberAccessExplanation, NumberAccessLevel } from "@loonext/shared";
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useCompanyId } from "@/lib/company/provider";
 
@@ -248,6 +244,8 @@ export function useNewcomerNumbers(role: AssignableRole, enabled = true) {
         searchParams: { role },
       }),
     enabled,
+    // The same numbers whatever the role, so the list stays up while a new role's levels load.
+    placeholderData: keepPreviousData,
   });
 }
 

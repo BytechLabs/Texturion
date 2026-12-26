@@ -151,19 +151,11 @@ private struct SavedNumbers: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private var hasNumbers: Bool {
-        if case .ready(let numbers) = state { return !numbers.isEmpty }
-        return true
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if hasNumbers {
-                FieldLabel(AppStrings.translate(appLocale, "settingsMore.numbersLink"))
-                    .padding(.top, 20)
-                levels
-                InlineError(failure)
-            }
+            FieldLabel(AppStrings.translate(appLocale, "settingsMore.numbersLink"))
+            levels
+            InlineError(failure)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .task(id: "\(role)|\(tries)") {
@@ -183,14 +175,17 @@ private struct SavedNumbers: View {
     private var levels: some View {
         switch state {
         case .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 20)
+            ListSkeleton(rows: 2, lines: 2, inset: 0)
         case .failed(let message):
             LoadError(message: message, variant: .inline) { tries += 1 }
         case .ready(let numbers):
-            NumberLevels(numbers: numbers, role: role, enabled: !saving) { numberId, level in
-                change(numbers, numberId, level)
+            if numbers.isEmpty {
+                ReadOnlyLine(AppStrings.translate(appLocale, "settingsMore.noNumbersInWorkspace"))
+                    .padding(.top, 4)
+            } else {
+                NumberLevels(numbers: numbers, role: role, enabled: !saving) { numberId, level in
+                    change(numbers, numberId, level)
+                }
             }
         }
     }

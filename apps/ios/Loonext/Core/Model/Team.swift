@@ -42,6 +42,8 @@ struct Invite: Codable, Sendable {
     var link: String? = nil
     /// D237: what they can do on the numbers somebody chose for them, by number id.
     var numbers: [String: String]? = nil
+    /// Who a link is for, in the inviter's words.
+    var name: String? = nil
 
     var isLink: Bool { kind == "link" }
 }

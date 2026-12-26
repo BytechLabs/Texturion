@@ -73,7 +73,7 @@ const SELF_DOWNGRADE_REQUIRED_MESSAGE =
 
 const MEMBER_COLUMNS = "id,user_id,role,deactivated_at,created_at";
 const INVITE_COLUMNS =
-  "id,company_id,email,role,invited_by,expires_at,accepted_at,revoked_at,created_at," +
+  "id,company_id,email,name,role,invited_by,expires_at,accepted_at,revoked_at,created_at," +
   // #521: the inviter's own words. Read by the team list so an owner can see
   // what they said, and by the accept path so it can reach the new member.
   "note,numbers";
@@ -84,6 +84,8 @@ const inviteNumbersSchema = z.record(z.uuid(), z.enum(["text", "note", "none"]))
 /** An address to email, or none for a link the inviter passes on themselves (D225). */
 const inviteSchema = z.object({
   email: z.email().nullable().optional(),
+  /** Who a link is for, so the inviter can tell two of them apart. */
+  name: z.string().trim().min(1).max(80).optional(),
   role: z.enum(ASSIGNABLE_ROLES),
   /**
    * #521: why this person is being added, in the inviter's own words.
@@ -746,6 +748,7 @@ async function endMemberAccess(
 
 type InviteRow = {
   email: string | null;
+  name: string | null;
   accepted_at: string | null;
   revoked_at: string | null;
   expires_at: string | null;
@@ -761,7 +764,7 @@ type InviteDetails = {
 type InviteCreation =
   | {
       outcome: "created";
-      invite: InviteDetails & { id: string; email: string | null; numbers?: Record<string, string> };
+      invite: InviteDetails & { id: string; email: string | null; name: string | null; numbers?: Record<string, string> };
       previous_invite: (InviteDetails & { last_resent_at: string | null }) | null;
     }
   | { outcome: "seat_limit"; active: number; pending: number }
@@ -831,6 +834,9 @@ async function createOrResendInvite(c: Context<AppEnv>) {
   const resendInviteId = c.req.param("id") ? pathUuid(c, "id") : null;
   const body = resendInviteId ? null : await parseJsonBody(c, inviteSchema);
   if (body && !body.email && roleHasCapability(body.role, "team.manage")) return linkNeedsAnEmail(c);
+  if (body && !body.email && !body.name) {
+    return errorResponse(c, "validation_failed", "Say who the link is for.", { key: "apiRefusals.teamLinkNeedsName" });
+  }
   const db = getDb(env);
   // Used only when the invite turns out to be a link.
   const token = generateToken();
@@ -846,6 +852,7 @@ async function createOrResendInvite(c: Context<AppEnv>) {
     p_plan: plan,
     p_seats: seats,
     p_token_hash: await hashToken(token),
+    p_name: body?.email ? null : (body?.name ?? null),
     ...(resendInviteId ? { p_resend_invite_id: resendInviteId } : {}),
   });
   if (reservation.error?.code === PENDING_PLAN_SEAT_LIMIT) {
@@ -911,7 +918,7 @@ async function createOrResendInvite(c: Context<AppEnv>) {
       action: "member.invite_link_made",
       targetType: "invite",
       targetId: inviteId,
-      after: { role },
+      after: { role, name: invite.name },
     });
     if (!resendInviteId) await capture(env, "team_invited", companyId, { role, by: "link" });
     return c.json(
@@ -1006,8 +1013,8 @@ teamRoutes.patch("/invites/:id", requireCapability("team.manage"), async (c) => 
   const { role, numbers } = await parseJsonBody(c, inviteChangeSchema);
   const companyId = c.get("companyId");
   const db = getDb(getEnv(c.env));
-  const [current] = unwrap<{ email: string | null; role: string }[]>(
-    await db.from("invites").select("email,role")
+  const [current] = unwrap<{ email: string | null; name: string | null; role: string }[]>(
+    await db.from("invites").select("email,name,role")
       .eq("company_id", companyId).eq("id", id).is("accepted_at", null).is("revoked_at", null)
       .limit(1),
     "invite lookup",
@@ -1027,7 +1034,8 @@ teamRoutes.patch("/invites/:id", requireCapability("team.manage"), async (c) => 
     action: role ? "member.invite_role_changed" : "member.invite_numbers_changed",
     targetType: "invite",
     targetId: id,
-    ...(role ? { before: { role: current.role }, after: { role } } : {}),
+    ...(role ? { before: { role: current.role } } : {}),
+    after: { ...(role ? { role } : {}), ...(current.name ? { name: current.name } : {}) },
   });
   return c.json({
     ...publicInvite(changed[0]),
@@ -1107,7 +1115,7 @@ async function sendWorkspaceInvite(
 teamRoutes.delete("/invites/:id", requireCapability("team.manage"), async (c) => {
   const id = pathUuid(c, "id");
   const db = getDb(getEnv(c.env));
-  const rows = unwrap<{ id: string }[]>(
+  const rows = unwrap<{ id: string; name: string | null }[]>(
     await db
       .from("invites")
       .update({ revoked_at: new Date().toISOString() })
@@ -1115,7 +1123,7 @@ teamRoutes.delete("/invites/:id", requireCapability("team.manage"), async (c) =>
       .eq("id", id)
       .is("accepted_at", null)
       .is("revoked_at", null)
-      .select("id"),
+      .select("id,name"),
     "invite revoke",
   );
   // #722: revoke is allowed from pending and expired, which is exactly what the
@@ -1129,6 +1137,7 @@ teamRoutes.delete("/invites/:id", requireCapability("team.manage"), async (c) =>
     action: "member.invite_revoked",
     targetType: "invite",
     targetId: id,
+    ...(rows[0].name ? { after: { name: rows[0].name } } : {}),
   });
   return c.body(null, 204);
 });
@@ -1448,13 +1457,13 @@ publicInviteRoutes.use("/invite/:token", cors({
 publicInviteRoutes.get("/invite/:token", publicLinkGuard(), async (c) => {
   const db = getDb(getEnv(c.env));
   const [invite] = unwrap<unknown>(
-    await db.from("invites").select("invited_by,companies!inner(name,deleted_at)")
+    await db.from("invites").select("name,invited_by,companies!inner(name,deleted_at)")
       .eq("token_hash", await hashToken(c.req.param("token")))
       .is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString())
       .is("companies.deleted_at", null)
       .limit(1),
     "invite link lookup",
-  ) as { invited_by: string; companies: { name: string | null } }[];
+  ) as { name: string | null; invited_by: string; companies: { name: string | null } }[];
   if (!invite) return publicLinkNotAvailable(c);
   const [inviter] = unwrap<{ display_name: string | null }[]>(
     await db.from("profiles").select("display_name").eq("user_id", invite.invited_by).limit(1),
@@ -1463,6 +1472,7 @@ publicInviteRoutes.get("/invite/:token", publicLinkGuard(), async (c) => {
   return c.json({
     company_name: invite.companies.name?.trim() || null,
     invited_by: inviter?.display_name?.trim() || null,
+    name: invite.name,
   });
 });
 

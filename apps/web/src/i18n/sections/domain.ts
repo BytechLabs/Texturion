@@ -539,7 +539,7 @@ export const domainFr: Translated<typeof domainEn> = {
   numberAccessNoMatchYou: "Ce numéro a des règles, et aucune ne vous inclut",
   numberAccessNotMemberThem: "Ne fait plus partie de cet espace de travail",
   numberAccessNotMemberYou: "Vous ne faites plus partie de cet espace de travail",
-  numberAccessNoteOnly: "Consultation et notes seulement",
+  numberAccessNoteOnly: "Lecture et notes",
   numberAccessOwners: "Les propriétaires peuvent utiliser tous les numéros",
   numberAccessRuleForEveryone: "Une règle pour tout le monde",
   numberAccessRuleForRole: "Une règle pour le rôle {role}",

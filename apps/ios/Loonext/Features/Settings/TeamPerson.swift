@@ -118,6 +118,7 @@ struct PersonSheet: View {
             }
             InlineError(failure)
             MemberNumbers(scope: scope, member: member)
+                .padding(.top, 20)
             if SettingsRoleGate.canRemove(actorRole: scope.role, target: member, selfUserId: scope.me.user_id) {
                 Button(t("settingsMore.removeFromTeam")) { page = .removing }
                     .buttonStyle(.secondary(BrandColor.destructive))

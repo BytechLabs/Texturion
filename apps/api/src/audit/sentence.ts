@@ -283,8 +283,8 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
   },
   "member.invite_link_made": {
     kind: "team",
-    en: ({ who, after }) => `${who} made an invite link for ${role(after.role, "en")}`,
-    fr: ({ who, after }) => `${who} a créé un lien d'invitation (${role(after.role, "fr-CA")})`,
+    en: ({ who, name, after }) => `${who} made an invite link for ${name} as ${role(after.role, "en")}`,
+    fr: ({ who, name, after }) => `${who} a créé un lien d'invitation pour ${name} (${role(after.role, "fr-CA")})`,
   },
   "member.invite_role_changed": {
     kind: "team",

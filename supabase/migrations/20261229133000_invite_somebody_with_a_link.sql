@@ -4,6 +4,11 @@
 alter table public.invites alter column email drop not null;
 alter table public.invites add column token_hash text unique
   constraint invites_token_hash_is_a_hash check (token_hash ~ '^[0-9a-f]{64}$');
+-- Who the link is for, in the inviter's words, or two waiting links would look the same.
+alter table public.invites add column name text
+  constraint invites_name_is_short check (char_length(name) between 1 and 80);
+alter table public.invites add constraint invites_link_is_for_somebody
+  check (token_hash is null or name is not null);
 alter table public.invites add constraint invites_reaches_somebody
   check (email is not null or token_hash is not null);
 -- A link is passed around, so it never hands out the keys to the workspace.
@@ -21,7 +26,8 @@ create function public.api_create_invite(
   p_plan text,
   p_seats integer,
   p_resend_invite_id uuid default null,
-  p_token_hash text default null
+  p_token_hash text default null,
+  p_name text default null
 ) returns jsonb
 language plpgsql
 security definer
@@ -112,8 +118,8 @@ begin
   end if;
 
   if v_invite.id is null then
-    insert into public.invites (company_id, invited_by, email, role, note, token_hash)
-    values (p_company_id, p_invited_by, p_email::extensions.citext, p_role, p_note,
+    insert into public.invites (company_id, invited_by, email, name, role, note, token_hash)
+    values (p_company_id, p_invited_by, p_email::extensions.citext, p_name, p_role, p_note,
             case when p_email is null then p_token_hash end)
     returning * into v_invite;
   elsif p_resend_invite_id is not null then
@@ -139,6 +145,7 @@ begin
       'id', v_invite.id,
       'company_id', v_invite.company_id,
       'email', v_invite.email,
+      'name', v_invite.name,
       'role', v_invite.role,
       'invited_by', v_invite.invited_by,
       'expires_at', v_invite.expires_at,
@@ -152,7 +159,7 @@ begin
 end;
 $$;
 
-revoke all on function public.api_create_invite(uuid, uuid, text, public.member_role, text, text, integer, uuid, text)
+revoke all on function public.api_create_invite(uuid, uuid, text, public.member_role, text, text, integer, uuid, text, text)
 from public, anon, authenticated;
-grant execute on function public.api_create_invite(uuid, uuid, text, public.member_role, text, text, integer, uuid, text)
+grant execute on function public.api_create_invite(uuid, uuid, text, public.member_role, text, text, integer, uuid, text, text)
 to service_role;

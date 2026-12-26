@@ -27,8 +27,9 @@ final class TeamSectionTests: XCTestCase {
         _ id: String, _ email: String, _ role: String, expires: String, note: String? = nil, kind: String = "email"
     ) -> String {
         let said = note.map { "\"\($0)\"" } ?? "null"
+        let name = kind == "link" ? "\"Jake\"" : "null"
         return """
-        {"id":"\(id)","company_id":"c1","invited_by":"u1","email":"\(email)","role":"\(role)",\
+        {"id":"\(id)","company_id":"c1","invited_by":"u1","email":"\(email)","name":\(name),"role":"\(role)",\
         "expires_at":"\(expires)","created_at":"\(ago(100))","note":\(said),\
         "allowed_actions":["revoke","resend"],"kind":"\(kind)"}
         """
@@ -112,7 +113,7 @@ final class TeamSectionTests: XCTestCase {
         let server = AnsweringServer(["POST /v1/invites": made, "POST /v1/invites/i3/resend": made])
         let repo = scope(server, role: MemberRole.owner).repo
 
-        let invite = try await repo.createInvite("c1", email: nil, role: MemberRole.member)
+        let invite = try await repo.createInvite("c1", email: nil, name: "Jake", role: MemberRole.member)
         XCTAssertTrue(invite.isLink)
         XCTAssertEqual(invite.link, link)
         let resent = try await repo.resendInvite("c1", inviteId: "i3")
@@ -165,7 +166,7 @@ final class TeamSectionTests: XCTestCase {
         for (name, prefersEmail) in [("team invite link", false), ("team invite email", true)] {
             try await keepPictures(name, height: 620, answers: answers, until: path) { server in
                 InviteForm(
-                    scope: scope(server, role: MemberRole.owner), companyName: "Harbour Painting",
+                    scope: scope(server, role: MemberRole.owner), companyName: "Harbour Painting", newcomer: [],
                     prefersEmail: prefersEmail
                 )
             }
@@ -173,7 +174,6 @@ final class TeamSectionTests: XCTestCase {
     }
 
     func testAWaitingInviteInBothThemes() async throws {
-        let path = "GET /v1/numbers/access/newcomer"
         let link: Invite = try decoded(invite("i3", "", "member", expires: ago(-160), kind: "link"))
         let email: Invite = try decoded(
             invite(
@@ -182,10 +182,10 @@ final class TeamSectionTests: XCTestCase {
             )
         )
         for (name, invite) in [("team waiting link", link), ("team waiting email", email)] {
-            try await keepPictures(name, height: 700, answers: answers, until: path) { server in
+            try await keepPictures(name, height: 620, answers: answers, until: "GET /v1/numbers/access/newcomer") { server in
                 InviteSheet(
                     scope: scope(server, role: MemberRole.owner), companyName: "Harbour Painting", invite: invite,
-                    name: invite.isLink ? "Invite link" : invite.email, onChanged: {}
+                    name: invite.name ?? invite.email, onChanged: {}
                 )
             }
         }

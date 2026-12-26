@@ -101,7 +101,7 @@ beforeEach(() => {
   revokeInvite.mockReset();
   updateInvite.mockReset();
   writeText.mockReset().mockResolvedValue(undefined);
-  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
   updateRole.mockReset();
   invites.rows = [];
   company.plan = "pro";
@@ -122,7 +122,7 @@ const startInviting = () => {
   press("Invite a teammate");
 };
 const byEmail = (address: string) => {
-  fireEvent.click(screen.getByRole("radio", { name: "Email" }));
+  press("Invite by email");
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: address } });
 };
 
@@ -208,6 +208,7 @@ describe("the people on the team", () => {
 describe("inviting somebody by link (D225)", () => {
   const LINK = `https://app.example.test/invite/${"A".repeat(43)}`;
   const madeLink = async () => {
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Jake" } });
     press("Copy a link");
     await waitFor(() => expect(createInvite).toHaveBeenCalledOnce());
     createInvite.mock.calls[0][1].onSuccess({ email_sent: false, link: LINK });
@@ -216,7 +217,7 @@ describe("inviting somebody by link (D225)", () => {
   it("makes one in one press and copies it", async () => {
     startInviting();
     await madeLink();
-    expect(createInvite.mock.calls[0][0]).toEqual({ email: null, role: "member", note: null });
+    expect(createInvite.mock.calls[0][0]).toEqual({ email: null, name: "Jake", role: "member", note: null });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(writeText.mock.calls).toEqual([[LINK]]);
   });
@@ -230,10 +231,26 @@ describe("inviting somebody by link (D225)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("needs to know who it is for, so two waiting links can be told apart", async () => {
+    startInviting();
+    press("Copy a link");
+    await expect(screen.findByText("Enter their name.")).resolves.toBeInstanceOf(Element);
+    expect(createInvite).not.toHaveBeenCalled();
+  });
+
+  it("is one press away again after choosing email", () => {
+    startInviting();
+    byEmail("tech@example.com");
+    expect(screen.queryByRole("button", { name: "Copy a link" })).toBeNull();
+    press("Use a link instead");
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy a link" })).toBeInstanceOf(Element);
+  });
+
   it("asks for an email in its place for an admin", async () => {
     startInviting();
     chooseOption(screen.getByLabelText("Role"), "admin");
-    expect(screen.queryByRole("radio", { name: "Link" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Use a link instead" })).toBeNull();
     press("Send invite");
     await expect(screen.findByText("Enter a valid email address.")).resolves.toBeInstanceOf(Element);
     expect(createInvite).not.toHaveBeenCalled();
@@ -314,23 +331,30 @@ describe("the numbers an invite comes with", () => {
   it("are chosen on the invite, and only what was chosen is sent", async () => {
     newcomer.numbers = [line("n1", "Office"), line("n2", "Emergency")];
     startInviting();
-    press("Numbers they can use");
     chooseOption(screen.getByRole("combobox", { name: /^Emergency/ }), "none");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Jake" } });
     press("Copy a link");
     await waitFor(() => expect(createInvite).toHaveBeenCalledOnce());
     expect(createInvite.mock.calls[0][0]).toMatchObject({ role: "member", numbers: { n2: "none" } });
   });
 
+  it("start at what a new member gets", () => {
+    newcomer.numbers = [line("n1", "Office"), { ...line("n2", "Emergency"), level: "none" }];
+    startInviting();
+    expect(selectedValue(screen.getByRole("combobox", { name: /^Emergency/ }))).toBe("none");
+  });
+
   it("aren't asked about with one number, or for an admin", () => {
     newcomer.numbers = [line("n1", "Office")];
     startInviting();
-    expect(screen.queryByRole("button", { name: "Numbers they can use" })).toBeNull();
+    expect(screen.queryByText("Numbers they can use")).toBeNull();
     cleanup();
 
     newcomer.numbers = [line("n1", "Office"), line("n2", "Emergency")];
     startInviting();
+    expect(screen.getByText("Numbers they can use")).toBeInstanceOf(Element);
     chooseOption(screen.getByLabelText("Role"), "admin");
-    expect(screen.queryByRole("button", { name: "Numbers they can use" })).toBeNull();
+    expect(screen.queryByText("Numbers they can use")).toBeNull();
   });
 });
 
@@ -349,7 +373,7 @@ describe("somebody who hasn't joined yet", () => {
     note: null,
     allowed_actions: ["revoke", "resend"],
   };
-  const linked = { ...emailed, email: "", kind: "link" };
+  const linked = { ...emailed, email: "", name: "Jake", kind: "link" };
   const show = (invite: Record<string, unknown>, name: RegExp) => {
     invites.rows = [invite];
     render(<TeamSettingsPage />);
@@ -369,7 +393,7 @@ describe("somebody who hasn't joined yet", () => {
   });
 
   it("gets another role, or a new link when the first is lost", async () => {
-    show(linked, /Invite link/);
+    show(linked, /Jake.*Waiting/);
     chooseOption(screen.getByLabelText("Role"), "bookkeeper");
     expect(updateInvite.mock.calls[0][0]).toEqual({ inviteId: emailed.id, role: "bookkeeper" });
 
@@ -380,7 +404,7 @@ describe("somebody who hasn't joined yet", () => {
   });
 
   it("can be cancelled", () => {
-    show(linked, /Invite link/);
+    show(linked, /Jake.*Waiting/);
     press("Cancel invite");
     expect(revokeInvite.mock.calls[0][0]).toBe(emailed.id);
   });

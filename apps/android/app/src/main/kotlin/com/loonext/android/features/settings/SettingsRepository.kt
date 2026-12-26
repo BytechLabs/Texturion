@@ -649,6 +649,8 @@ class SettingsRepository(
         companyId: String,
         /** Null makes a link to pass on instead of an email. */
         email: String?,
+        /** Who the link is for. */
+        name: String?,
         role: String,
         note: String? = null,
         numbers: Map<String, String> = emptyMap(),
@@ -657,6 +659,7 @@ class SettingsRepository(
             "/v1/invites",
             buildJsonObject {
                 email?.let { put("email", it) }
+                name?.let { put("name", it) }
                 put("role", role)
                 note?.trim()?.takeIf { it.isNotEmpty() }?.let { put("note", it) }
                 if (numbers.isNotEmpty()) put("numbers", JsonObject(numbers.mapValues { JsonPrimitive(it.value) }))

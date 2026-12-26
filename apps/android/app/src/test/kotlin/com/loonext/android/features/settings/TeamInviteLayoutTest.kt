@@ -56,7 +56,7 @@ class TeamInviteLayoutTest {
             CompositionLocalProvider(LocalAppLocale provides locale, LocalDensity provides density) {
                 LoonextTheme {
                     Column(Modifier.width(320.dp).verticalScroll(rememberScrollState())) {
-                        InviteForm(scope, "Plumbing", onDone = {})
+                        InviteForm(scope, "Plumbing", newcomerNumbers = emptyList(), onDone = {})
                     }
                 }
             }
@@ -65,7 +65,7 @@ class TeamInviteLayoutTest {
         fun shown(key: String) = compose.onNodeWithText(AppStrings.translate(locale, key)).performScrollTo()
         shown("settingsMore.roleMember").performClick()
         compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.roleBookkeeper")).performClick()
-        shown("settingsMore.email").performClick()
+        shown("settingsMore.inviteByEmail").performClick()
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("bookkeeper")
         shown("settingsMore.inviteAddNote").assertIsDisplayed()
         shown("settingsMore.sendInvite").assertIsDisplayed().performTouchInput { click() }

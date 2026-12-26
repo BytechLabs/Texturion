@@ -23,25 +23,12 @@ struct InviteRow: View {
 
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
-    private var name: String { invite.isLink ? t("settingsMore.inviteLinkClipLabel") : invite.email }
-
-    /// A link has no name, so when it was made tells two of them apart.
-    private var detail: TimedText {
-        let role = roleLabel(invite.role, appLocale)
-        guard invite.isLink else { return plainText(role) }
-        return timedText(
-            locale: appLocale, drawTime: { TimestampFormat.label($0, style: .clock, locale: appLocale) }
-        ) { time in
-            AppStrings.translate(
-                appLocale, "settingsMore.linkMadeAt", ["role": role, "when": time(invite.created_at)]
-            )
-        }
-    }
+    private var name: String { invite.name ?? invite.email }
 
     var body: some View {
         ItemRow(
             title: name,
-            detail: detail,
+            detail: plainText(roleLabel(invite.role, appLocale)),
             onOpen: { isOpen = true },
             leading: {
                 Image(systemName: invite.isLink ? "link" : "envelope")
@@ -86,6 +73,7 @@ struct InviteSheet: View {
 
     private var expired: Bool { isExpired(invite) }
     private var canResend: Bool { invite.allowed_actions?.contains("resend") == true }
+    private var replacesLiveLink: Bool { invite.isLink && !expired }
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
@@ -113,7 +101,10 @@ struct InviteSheet: View {
                 roles: invite.isLink ? linkRoles : assignableRoles,
                 onSelect: changeRole
             )
-            if !expired { InviteNumbers(scope: scope, invite: invite, onChanged: onChanged) }
+            if !expired {
+                InviteNumbers(scope: scope, invite: invite, onChanged: onChanged)
+                    .padding(.top, 20)
+            }
             // #521: a note can't be changed once it is sent, so this is where its writer reads it again.
             if let note = invite.note, !note.isBlank {
                 FieldLabel(t("settingsMore.inviteNoteLabel"))
@@ -124,19 +115,18 @@ struct InviteSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             }
-            WrappingRows(spacing: 8, lineSpacing: 8) { buttons }
-                .padding(.top, 20)
+            VStack(alignment: .leading, spacing: 8) {
+                if canResend, replacesLiveLink { ReadOnlyLine(t("settingsMore.newLinkStops")) }
+                WrappingRows(spacing: 8, lineSpacing: 8) { buttons }
+            }
+            .padding(.top, 20)
             InlineError(failure)
         }
     }
 
     @ViewBuilder
     private var buttons: some View {
-        if canResend {
-            Button(t(invite.isLink ? "settingsMore.shareNewLink" : "settingsMore.resendInvite")) { resend() }
-                .buttonStyle(.filled)
-                .disabled(busy)
-        }
+        if canResend { resendButton }
         if !expired, !invite.isLink {
             Button(t("settingsMore.copyLink")) {
                 copyToClipboard(inviteLink(invite.id))
@@ -150,6 +140,18 @@ struct InviteSheet: View {
             Button(t("settingsMore.revoke")) { cancel() }
                 .buttonStyle(.secondary(BrandColor.destructive))
                 .disabled(busy)
+        }
+    }
+
+    @ViewBuilder
+    private var resendButton: some View {
+        let button = Button(t(invite.isLink ? "settingsMore.shareNewLink" : "settingsMore.resendInvite")) { resend() }
+            .disabled(busy)
+        // Filled, it reads as "save", and pressing it stops a link that is already texted.
+        if replacesLiveLink {
+            button.buttonStyle(.secondary)
+        } else {
+            button.buttonStyle(.filled)
         }
     }
 
@@ -206,6 +208,8 @@ struct InviteTeammate: View {
     let onChanged: @MainActor () -> Void
 
     @State private var isOpen = false
+    /// Read before the sheet opens, so its rows are all there from the start.
+    @State private var newcomer: [NumberAccessExplanation] = []
 
     @Environment(\.appLocale) private var appLocale
 
@@ -214,7 +218,10 @@ struct InviteTeammate: View {
             .buttonStyle(.filled)
             // Only once the sheet has closed: a full team takes this button away, and an open sheet with it.
             .sheet(isPresented: $isOpen, onDismiss: onChanged) {
-                InviteForm(scope: scope, companyName: companyName)
+                InviteForm(scope: scope, companyName: companyName, newcomer: newcomer)
+            }
+            .task {
+                newcomer = (try? await scope.repo.newcomerNumbers(scope.companyId, role: MemberRole.member)) ?? newcomer
             }
     }
 }
@@ -226,23 +233,28 @@ struct InviteForm: View {
 
     @State private var role = MemberRole.member
     @State private var prefersEmail: Bool
+    @State private var name = ""
     @State private var email = ""
     @State private var note = ""
     @State private var isAddingNote = false
-    @State private var newcomer: [NumberAccessExplanation] = []
-    @State private var isChoosingNumbers = false
+    /// The numbers and what a new member can do on them, as far as they are known.
+    @State private var newcomer: [NumberAccessExplanation]
     @State private var chosenNumbers: [String: String] = [:]
     @State private var sending = false
     @State private var failure: String?
+    @State private var isWhoMissing = false
     @State private var sharing: String?
     @FocusState private var isNoteFocused: Bool
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
 
-    init(scope: SettingsScope, companyName: String, prefersEmail: Bool = false) {
+    init(
+        scope: SettingsScope, companyName: String, newcomer: [NumberAccessExplanation], prefersEmail: Bool = false
+    ) {
         self.scope = scope
         self.companyName = companyName
+        _newcomer = State(initialValue: newcomer)
         _prefersEmail = State(initialValue: prefersEmail)
     }
 
@@ -266,67 +278,86 @@ struct InviteForm: View {
     private var form: some View {
         SettingSheet(title: t("settingsMore.inviteTeammate")) {
             VStack(alignment: .leading, spacing: 16) {
+                // Who first, in whichever way they are reached.
+                who
                 RoleField(role: role, enabled: !sending) { role = $0 }
-                how
                 if hasNumbersToChoose { numbers }
                 if isEmail { noteSection }
             }
-            Button { send() } label: {
-                Text(t(isEmail ? "settingsMore.sendInvite" : "settingsMore.shareInviteLink"))
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.filled)
-            .disabled(sending)
-            .padding(.top, 20)
+            VStack(alignment: .leading, spacing: 8) { buttons }
+                .padding(.top, 20)
             InlineError(failure)
         }
         .task(id: role) {
             // Without them the invite still goes, and its numbers can be chosen afterwards.
-            newcomer = numberAccessIsChosen(role)
-                ? (try? await scope.repo.newcomerNumbers(scope.companyId, role: role)) ?? [] : []
+            guard numberAccessIsChosen(role) else { return }
+            newcomer = (try? await scope.repo.newcomerNumbers(scope.companyId, role: role)) ?? newcomer
         }
     }
 
-    /// The choice, and what it needs right under it.
-    private var how: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if canBeLink {
-                SegmentedControl(
-                    options: [
-                        SegmentedOption(false, title: t("settingsMore.inviteByLink")),
-                        SegmentedOption(true, title: t("settingsMore.email")),
-                    ],
-                    selected: prefersEmail
-                ) { prefersEmail = $0 }
-                    .disabled(sending)
-            }
-            if isEmail {
-                TextField(t("settingsMore.email"), text: $email, prompt: Text(verbatim: ""))
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .disabled(sending)
-                    .fieldBox(t("settingsMore.email"))
-            } else {
-                ReadOnlyLine(t("settingsMore.linkRules"))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    /// Something most invites leave alone, one press away. It stays open, so nothing chosen is ever hidden.
     @ViewBuilder
-    private var numbers: some View {
-        if isChoosingNumbers {
-            VStack(alignment: .leading, spacing: 0) {
-                FieldLabel(t("settingsMore.numbersLink"))
-                NumberLevels(numbers: newcomer.with(chosenNumbers), role: role, enabled: !sending) { numberId, level in
-                    chosenNumbers[numberId] = level
-                }
+    private var buttons: some View {
+        if !isEmail {
+            ReadOnlyLine(t("settingsMore.linkRules"))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        Button { send() } label: {
+            Text(t(isEmail ? "settingsMore.sendInvite" : "settingsMore.shareInviteLink"))
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.filled)
+        .disabled(sending)
+        if canBeLink {
+            Button {
+                failure = nil
+                isWhoMissing = false
+                prefersEmail.toggle()
+            } label: {
+                Text(t(isEmail ? "settingsMore.useLinkInstead" : "settingsMore.inviteByEmail"))
+                    .frame(maxWidth: .infinity)
             }
-        } else {
-            FoldButton(label: t("settingsMore.numbersLink"), isOpen: $isChoosingNumbers)
-                .controlSize(.small)
+            .buttonStyle(.secondary)
+            .disabled(sending)
+        }
+    }
+
+    private var who: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if isEmail { emailField } else { nameField }
+            if isWhoMissing {
+                InlineError(t(isEmail ? "settingsMore.enterTeammateEmail" : "settingsMore.inviteNameRequired"))
+            }
+        }
+        .onChange(of: name + email) { isWhoMissing = false }
+    }
+
+    private var nameField: some View {
+        TextField(
+            t("settingsMore.inviteName"),
+            text: Binding(get: { name }, set: { name = String($0.prefix(inviteNameMax)) }),
+            prompt: Text(verbatim: "")
+        )
+        .textInputAutocapitalization(.words)
+        .autocorrectionDisabled()
+        .disabled(sending)
+        .fieldBox(t("settingsMore.inviteName"))
+    }
+
+    private var emailField: some View {
+        TextField(t("settingsMore.email"), text: $email, prompt: Text(verbatim: ""))
+            .keyboardType(.emailAddress)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .disabled(sending)
+            .fieldBox(t("settingsMore.email"))
+    }
+
+    private var numbers: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            FieldLabel(t("settingsMore.numbersLink"))
+            NumberLevels(numbers: newcomer.with(chosenNumbers), role: role, enabled: !sending) { numberId, level in
+                chosenNumbers[numberId] = level
+            }
         }
     }
 
@@ -346,7 +377,7 @@ struct InviteForm: View {
                 t("settingsMore.inviteNoteLabel"),
                 // Capped where the server caps it, so an over-long note is cut rather than refused.
                 text: Binding(get: { note }, set: { note = truncatedInviteNote($0) }),
-                prompt: Text(t("settingsMore.inviteNotePlaceholder")),
+                prompt: Text(verbatim: ""),
                 axis: .vertical
             )
             .lineLimit(2 ... 4)
@@ -360,10 +391,9 @@ struct InviteForm: View {
 
     private func send() {
         let address = email.trimmingCharacters(in: .whitespaces)
-        if isEmail, !address.contains("@") || address.count < 3 {
-            failure = t("settingsMore.enterTeammateEmail")
-            return
-        }
+        let called = name.trimmingCharacters(in: .whitespaces)
+        isWhoMissing = isEmail ? !address.contains("@") || address.count < 3 : called.isEmpty
+        if isWhoMissing { return }
         let written = isEmail ? note.trimmingCharacters(in: .whitespacesAndNewlines) : ""
         sending = true
         failure = nil
@@ -372,6 +402,7 @@ struct InviteForm: View {
                 let invite = try await scope.repo.createInvite(
                     scope.companyId,
                     email: isEmail ? address : nil,
+                    name: isEmail ? nil : called,
                     role: role,
                     note: written.isEmpty ? nil : written,
                     numbers: hasNumbersToChoose ? chosenNumbers : [:]
@@ -392,6 +423,9 @@ struct InviteForm: View {
         }
     }
 }
+
+/// As long as the server lets a name be.
+private let inviteNameMax = 80
 
 // MARK: - The note's length
 

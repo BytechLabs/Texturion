@@ -654,6 +654,8 @@ struct SettingsRepository: Sendable {
         _ companyId: String,
         /// Nil makes a link to pass on instead of an email.
         email: String?,
+        /// Who the link is for.
+        name: String?,
         role: String,
         /// #521: why this person is being added, in the inviter's own words, or
         /// nil for the invite this route has always sent. Never the empty
@@ -664,6 +666,7 @@ struct SettingsRepository: Sendable {
     ) async throws -> Invite {
         var body: [String: JSONValue] = ["role": .string(role)]
         if let email { body["email"] = .string(email) }
+        if let name { body["name"] = .string(name) }
         // Written only when there is one, so an invite sent without a note
         // carries exactly the body it always did.
         if let note { body["note"] = .string(note) }

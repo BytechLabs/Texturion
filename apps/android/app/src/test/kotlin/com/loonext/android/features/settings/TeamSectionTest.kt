@@ -170,6 +170,7 @@ class TeamSectionTest {
         compose.onNode(hasText("Dana (you)") and hasClickAction()).assertDoesNotExist()
         press("Sam")
         press("Remove from team")
+        shoot("team-removing")
         waitFor("Remove Sam?")
         assertTrue("one window at a time", !isShown("Role"))
     }
@@ -242,11 +243,19 @@ class TeamSectionTest {
     @Test
     fun `a link is shared in one press, and a lost one gets a new link`() {
         val link = "https://app.example.test/invite/" + "A".repeat(43)
-        val made = invite("i3", "", 7).dropLast(1) + ""","kind":"link","email_sent":false,"link":"$link"}"""
+        val made = invite("i3", "", 7).dropLast(1) + ""","kind":"link","name":"Jake","email_sent":false,"link":"$link"}"""
         server.answer("POST /v1/invites", made)
-        invites(invite("i3", "", 7).dropLast(1) + ""","kind":"link"}""")
+        server.answer("GET /v1/numbers/access/newcomer", numbers("n1" to "text", "n2" to "text"))
+        invites(invite("i3", "", 7).dropLast(1) + ""","kind":"link","name":"Jake"}""")
         show()
+        waitFor("Jake")
         press("Invite a teammate")
+        waitFor("Numbers they can use")
+        press("Share a link")
+        waitFor("Enter their name.")
+        assertTrue(server.sent.isEmpty())
+        compose.onNode(hasText("Name") and hasSetTextAction()).performTextInput("Jake")
+        compose.onNodeWithText("Enter their name.").assertDoesNotExist()
         shoot("team-invite")
         press("Share a link")
         var sheet: Intent? = null
@@ -257,12 +266,13 @@ class TeamSectionTest {
         }
         val sent = sheet?.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
         assertEquals("Join Plumbing on Loonext: $link", sent?.getStringExtra(Intent.EXTRA_TEXT))
-        assertTrue(server.sent.first(), !server.sent.first().contains("email"))
+        assertTrue(server.sent.first(), """"name":"Jake"""" in server.sent.first() && "email" !in server.sent.first())
 
         server.answer("POST /v1/invites/i3/resend", made)
-        press("Invite link")
-        shoot("team-invite-waiting")
+        press("Jake")
         assertTrue(!isShown("Copy link"))
+        waitFor("Main office")
+        shoot("team-invite-waiting")
         press("Share a new link")
         compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.any { "i3/resend" in it } }
     }
@@ -305,10 +315,9 @@ class TeamSectionTest {
         show()
         press("Invite a teammate")
         assertTrue("a link is texted, so it needs no note", !isShown("Add a note"))
-        press("Email")
+        press("Invite by email")
         compose.onNode(hasText("Email") and hasSetTextAction()).performTextInput("casey@example.com")
         waitFor("Numbers they can use")
-        press("Numbers they can use")
         choose("(415) 556-0102", from = "Can text", to = "Hidden")
         press("Add a note")
         assertTrue(isShown("They see it once, when they join."))
@@ -325,7 +334,7 @@ class TeamSectionTest {
         show()
         press("Invite a teammate")
         pickRole(from = "Member", to = "Admin")
-        compose.onNode(hasText("Link") and hasClickAction()).assertDoesNotExist()
+        compose.onNodeWithText("Use a link instead").assertDoesNotExist()
         press("Send invite")
         waitFor("Enter the teammate's email address.")
         assertTrue(server.sent.isEmpty())
@@ -354,6 +363,7 @@ class TeamSectionTest {
         server.answer("POST /v1/company/ownership/backup", """{"owner_member_id":"m1","backup_member_id":"m2","i_am_owner":true}""")
         show()
         press("Backup owner")
+        shoot("team-backup")
         compose.onNodeWithContentDescription("Backup owner: Nobody").performClick()
         compose.waitForIdle()
         compose.onAllNodes(hasText("Sam") and hasClickAction()).onLast().performClick()
