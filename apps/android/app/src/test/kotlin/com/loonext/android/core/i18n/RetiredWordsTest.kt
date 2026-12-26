@@ -43,7 +43,6 @@ class RetiredWordsTest {
 
     private val lineExceptions = mapOf(
         "shell.phoneLine" to "#877 groups Messages and Calls by phone line",
-        "shell.allPhoneLines" to "#877 filters Lou activity locally",
     )
 
     /** Placeholders such as `{label}` name a variable, not a word the reader sees. */
@@ -108,7 +107,6 @@ class RetiredWordsTest {
     /** Key to why "job" is the right word there: the work itself, not the record. */
     private val jobOtherMeanings = mapOf(
         "domain.rejectRegAddressFix" to "a job-site address",
-        "settingsMore.inviteNotePlaceholder" to "a sample note from an owner",
     )
 
     @Test

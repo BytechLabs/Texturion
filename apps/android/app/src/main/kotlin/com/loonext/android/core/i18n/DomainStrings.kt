@@ -98,6 +98,7 @@ object DomainStrings : AppStrings.Section {
 
         // ── What one member reaches on one number, and why (#348/#286) ───────
         "domain.numberAccessCanText" to "Can text",
+        "domain.numberAccessCanRead" to "Can read",
         "domain.numberAccessNoteOnly" to "Read and notes only",
         "domain.numberAccessHidden" to "Hidden",
         // `{role}` is the wire value the rule named — a role, never translated,
@@ -540,19 +541,10 @@ object DomainStrings : AppStrings.Section {
         // The label has to be the heading shown on the screen, or the switch is
         // a guess.
         "domain.panelResponseTime" to "Response time",
-        "domain.panelPipeline" to "Quotes",
+        "domain.panelPipeline" to "Quotes won",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "Where your customers come from",
         "domain.panelRecentCalls" to "Recent calls",
-        "domain.panelResponseTimeNote" to
-            "How fast new customers got an answer this week.",
-        "domain.panelPipelineNote" to
-            "What you quoted this month, and how much of it landed.",
-        "domain.panelSatisfactionNote" to
-            "Whether the people you answered were happy.",
-        "domain.panelLeadSourcesNote" to
-            "Which channels are actually bringing work in.",
-        "domain.panelRecentCallsNote" to "The last few calls, in and out.",
         // ── Confirming a handover of the business (#537) ─────────────────────
         "domain.handoverTitle" to "Confirm it's you",
         // Two sentences rather than one that covers both: "enter your code" is
@@ -622,9 +614,6 @@ object DomainStrings : AppStrings.Section {
         "domain.twoClocksThere" to "their time",
         "domain.twoClocksHere" to "yours",
         "domain.twoClocksLine" to "{there} their time, {here} yours",
-        // A middot is announced as "middle dot" or skipped entirely, so the
-        // spoken form spells the two facts out.
-        "domain.twoClocksSpoken" to "{there} their time, which is {here} yours",
         "domain.twoClocksChoiceTheirs" to "Their time",
         "domain.twoClocksChoiceYours" to "Your time",
 
@@ -685,7 +674,8 @@ object DomainStrings : AppStrings.Section {
 
         // ── What one member reaches on one number, and why (#348/#286) ───────
         "domain.numberAccessCanText" to "Peut texter",
-        "domain.numberAccessNoteOnly" to "Consultation et notes seulement",
+        "domain.numberAccessCanRead" to "Peut lire",
+        "domain.numberAccessNoteOnly" to "Lecture et notes",
         "domain.numberAccessHidden" to "Masqué",
         "domain.numberAccessRuleNamingYou" to "Une règle qui vous nomme",
         "domain.numberAccessRuleNamingThem" to "Une règle qui nomme cette personne",
@@ -1149,20 +1139,10 @@ object DomainStrings : AppStrings.Section {
 
         // ── Which measures a member may put away (#540) ──────────────────────
         "domain.panelResponseTime" to "Temps de réponse",
-        "domain.panelPipeline" to "Devis",
+        "domain.panelPipeline" to "Devis acceptés",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "D'où viennent vos clients",
         "domain.panelRecentCalls" to "Appels récents",
-        "domain.panelResponseTimeNote" to
-            "À quelle vitesse les nouveaux clients ont eu une réponse cette semaine.",
-        "domain.panelPipelineNote" to
-            "Ce que vous avez proposé en devis ce mois-ci, et quelle part vous avez " +
-            "décrochée.",
-        "domain.panelSatisfactionNote" to
-            "Si les personnes à qui vous avez répondu étaient satisfaites.",
-        "domain.panelLeadSourcesNote" to
-            "Quels canaux amènent réellement du travail.",
-        "domain.panelRecentCallsNote" to "Les derniers appels, entrants et sortants.",
         // ── Confirming a handover of the business (#537) ─────────────────────
         "domain.handoverTitle" to "Confirmez votre identité",
         "domain.handoverWhereAuthenticator" to
@@ -1218,8 +1198,6 @@ object DomainStrings : AppStrings.Section {
         "domain.twoClocksThere" to "à leur heure",
         "domain.twoClocksHere" to "à la vôtre",
         "domain.twoClocksLine" to "{there} à leur heure, {here} à la vôtre",
-        "domain.twoClocksSpoken" to
-            "{there} à leur heure, ce qui fait {here} à la vôtre",
         "domain.twoClocksChoiceTheirs" to "Son heure locale",
         "domain.twoClocksChoiceYours" to "Votre heure locale",
 

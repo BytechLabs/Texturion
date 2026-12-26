@@ -47,16 +47,11 @@ object ThreadStrings : AppStrings.Section {
         "quotes.statusExpired" to
             "Expired",
         "quotes.outstandingTitle" to
-            "Waiting on an answer",
-        "quotes.chase" to
-            "Chase",
-        "quotes.chasing" to
-            "Chasing",
-        "quotes.chaseNote" to
-            "Chase the {amount} quote: {description}",
+            "Quotes with no answer",
         "quotes.showAll" to "Show all {count}",
         "quotes.remind" to "Send a reminder",
         "quotes.reminded" to "Reminded",
+        "quotes.opened" to "Opened",
         "quotes.change" to "Change",
         "quotes.quoteAgain" to "Quote again",
         "quotes.replaces" to "Sending this withdraws the quote they have now.",
@@ -875,16 +870,11 @@ object ThreadStrings : AppStrings.Section {
         "quotes.statusExpired" to
             "Expiré",
         "quotes.outstandingTitle" to
-            "En attente d'une réponse",
-        "quotes.chase" to
-            "Relancer",
-        "quotes.chasing" to
-            "Relance prévue",
-        "quotes.chaseNote" to
-            "Relancer le devis de {amount} : {description}",
+            "Devis sans réponse",
         "quotes.showAll" to "Tout afficher ({count})",
         "quotes.remind" to "Envoyer un rappel",
         "quotes.reminded" to "Rappel envoyé",
+        "quotes.opened" to "Ouvert",
         "quotes.change" to "Modifier",
         "quotes.quoteAgain" to "Refaire le devis",
         "quotes.replaces" to "L'envoi de ce devis retire celui que le client a déjà.",

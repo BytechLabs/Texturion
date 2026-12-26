@@ -129,6 +129,7 @@ function forYouStub(
   payload: unknown,
   numberAccess: unknown[] = [],
   previews: Preview[] = [],
+  crew: string[] = [USER_ID],
 ): SupabaseStub {
   const sb = supabaseStub(env);
   sb.on(
@@ -140,6 +141,7 @@ function forYouStub(
   sb.on("POST", "/rest/v1/rpc/member_number_levels", () => numberAccess);
   sb.on("POST", "/rest/v1/rpc/api_for_you", () => payload);
   sb.on("POST", "/rest/v1/rpc/api_for_you_by_line", () => payload);
+  sb.on("GET", "/rest/v1/company_members", () => crew.map((id) => ({ user_id: id })));
   sb.on("GET", "/rest/v1/conversations", () =>
     previews.map((row) => ({ calls: [], conversation_unread_basis: null, ...row })),
   );
@@ -372,8 +374,18 @@ describe("GET /v1/for-you", () => {
     const res = await apiRequest(app, env, await auth.token(), "/v1/for-you", {
       companyId: COMPANY_ID,
     });
-    await expect(res.json()).resolves.toEqual(empty);
+    await expect(res.json()).resolves.toEqual({ ...empty, has_teammates: false });
     expect(sb.find("GET", "/rest/v1/conversations")).toHaveLength(0);
+  });
+
+  it("says whether anybody else could take a customer nobody has", async () => {
+    const sb = forYouStub("member", MEMBER_PAYLOAD, [], [], [USER_ID, "e0000000-0000-4000-8000-00000000000e"]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/for-you", { companyId: COMPANY_ID });
+    await expect(res.json()).resolves.toMatchObject({ has_teammates: true });
+    const [read] = sb.find("GET", "/rest/v1/company_members");
+    expect(read.url.searchParams.get("deactivated_at")).toBe("is.null");
   });
 
   it("401 without a token; 403 without company membership", async () => {

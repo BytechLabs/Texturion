@@ -167,6 +167,7 @@ export const settingsEn = {
   aiUsageBarAriaOff: "{label}: turned off",
   aiUsageNearCap: "Close to this month’s limit. It resets on the 1st.",
 
+
   /* Cancelling (#277).
 
      The consequence copy is a cross-client contract pinned by structural tests
@@ -474,12 +475,6 @@ export const settingsEn = {
   leaveWorkspaceFailed: "Couldn't leave. Try again.",
 
   /* What one member reaches, and why (#348). */
-  memberAccessTitle: "Numbers {name} can reach",
-  memberAccessDescription:
-    "What they can do on each number, and the rule that decided it.",
-  memberAccessChecking: "Checking…",
-  memberAccessLoadFailed: "Couldn't load their access. Try again.",
-  memberAccessNoNumbers: "This workspace has no numbers yet.",
   memberAccessUnnamedNumber: "Number",
 
   /* Calls that arrived while the line was off (#490). */
@@ -718,6 +713,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   aiUsageBarAriaOff: "{label} : désactivé",
   aiUsageNearCap:
     "Proche de la limite de ce mois-ci. Elle est réinitialisée le 1er.",
+
 
   cancelTitle: "Résilier",
   cancelPortalFailed:
@@ -1014,14 +1010,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "Vous êtes parti. Votre travail en cours est retourné à l'équipe.",
   leaveWorkspaceFailed: "Impossible de partir. Réessayez.",
 
-  memberAccessTitle: "Numéros que {name} peut joindre",
-  memberAccessDescription:
-    "Ce que cette personne peut faire sur chaque numéro, et la règle qui l'a " +
-    "décidé.",
-  memberAccessChecking: "Vérification…",
-  memberAccessLoadFailed: "Impossible de charger son accès. Réessayez.",
-  memberAccessNoNumbers:
-    "Cet espace de travail n'a pas encore de numéros.",
   memberAccessUnnamedNumber: "Numéro",
 
   missedWhileOffOne:

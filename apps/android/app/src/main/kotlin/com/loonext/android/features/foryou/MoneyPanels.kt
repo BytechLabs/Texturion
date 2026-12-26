@@ -1,0 +1,145 @@
+package com.loonext.android.features.foryou
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.i18n.t
+import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.payments.MoneyOwed
+import com.loonext.android.features.payments.PaymentChanger
+import com.loonext.android.features.payments.PaymentRequest
+import com.loonext.android.features.payments.paidWays
+import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuoteStatus
+import com.loonext.android.features.settings.BillingCurrency
+import com.loonext.android.features.settings.billingCurrencyOrNull
+import com.loonext.android.features.settings.formatMoney
+import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.features.thread.isLate
+import com.loonext.android.ui.common.LineAction
+import com.loonext.android.ui.common.RowDivider
+import com.loonext.android.ui.common.formatPhone
+import java.time.Duration
+import java.time.Instant
+
+/** Who still owes money, oldest first: they paid, or they need a reminder (D257). */
+@Composable
+internal fun MoneyOwedPanel(
+    owed: MoneyOwed,
+    changer: PaymentChanger?,
+    onOpenConversation: (String) -> Unit,
+) {
+    var showsAll by rememberSaveable { mutableStateOf(false) }
+    val rows = if (showsAll) owed.data else owed.data.firstMenuRows()
+    val locale = LocalAppLocale.current
+    val late = owed.data.count(::isLate)
+    PanelSection(
+        t("payments.owedTitle"),
+        figure = owed.totals.joinToString(" + ") {
+            formatMoney(it.amount_cents.toInt(), billingCurrencyOrNull(it.currency) ?: BillingCurrency.USD, locale = locale)
+        },
+        alert = if (late > 0) t("inbox.forYouLate", "count" to late.toString()) else null,
+    ) {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) RowDivider()
+            MoneyOwedRow(row, changer, onOpen = { onOpenConversation(row.conversation_id) })
+        }
+        if (owed.data.size > rows.size) ShowAllRow(owed.data.size) { showsAll = true }
+    }
+}
+
+@Composable
+private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: () -> Unit) {
+    val sending = changer?.remindingId == row.id
+    val reminded = row.reminded_at != null && !row.can("remind")
+    val since = parseServerTime(row.created_at)?.let { Duration.between(it, Instant.now()).toDays().coerceAtLeast(1) } ?: 1
+    val overdue = !sending && isLate(row)
+    MenuRow(
+        title = row.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) } ?: row.description,
+        detail = row.description.takeIf { row.contact != null },
+        amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current),
+        note = when {
+            sending -> t("quotes.sending")
+            reminded -> t("quotes.reminded")
+            overdue -> t(if (since == 1L) "payments.forDay" else "payments.forDays", "days" to since.toString())
+            else -> null
+        },
+        noteColor = if (overdue) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+        sign = if (reminded && !sending) Icons.AutoMirrored.Outlined.Send else null,
+        busy = changer?.busyId == row.id,
+        onOpen = onOpen,
+        actions = buildList {
+            if (changer != null && row.can("remind")) add(LineAction(t("quotes.remind")) { changer.remind(row) })
+            if (changer != null && row.can("mark_paid")) addAll(paidWays { changer.markPaid(row, it) })
+        },
+    )
+}
+
+/** Quotes nobody has answered yet, oldest first: one sent this morning needs nothing (#287). */
+@Composable
+internal fun OutstandingQuotesPanel(
+    quotes: List<Quote>,
+    /** The quote whose reminder is on its way out. */
+    reminding: String?,
+    onRemind: (Quote) -> Unit,
+    onOpenConversation: (String) -> Unit,
+) {
+    var showsAll by rememberSaveable { mutableStateOf(false) }
+    val waiting = quotes.sortedWith(compareBy(nullsLast()) { it.sent_at })
+    val rows = if (showsAll) waiting else waiting.firstMenuRows()
+    PanelSection(t("quotes.outstandingTitle"), figure = waiting.size.toString()) {
+        rows.forEachIndexed { index, quote ->
+            if (index > 0) RowDivider()
+            OutstandingQuoteRow(
+                quote = quote,
+                sending = reminding == quote.id,
+                onOpen = { onOpenConversation(quote.conversation_id) },
+                onRemind = { onRemind(quote) },
+            )
+        }
+        if (waiting.size > rows.size) ShowAllRow(waiting.size) { showsAll = true }
+    }
+}
+
+/** One unanswered quote. "Send a reminder" texts the customer (D223). */
+@Composable
+internal fun OutstandingQuoteRow(
+    quote: Quote,
+    sending: Boolean,
+    onOpen: () -> Unit,
+    onRemind: () -> Unit,
+) {
+    val canRemind = quote.allowed_actions?.contains("remind") == true
+    val reminded = quote.reminded_at != null && !canRemind
+    val opened = quote.shownStatus(System.currentTimeMillis()) == QuoteStatus.VIEWED
+    MenuRow(
+        title = quote.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) } ?: quote.description,
+        detail = quote.description.takeIf { quote.contact != null },
+        amount = formatMoney(quote.amount_cents, quote.money, locale = LocalAppLocale.current),
+        // What decides whether to chase, never the deadline.
+        note = t(
+            when {
+                sending -> "quotes.sending"
+                reminded -> "quotes.reminded"
+                opened -> "quotes.opened"
+                else -> "quotes.statusSent"
+            },
+        ),
+        sign = when {
+            sending -> null
+            reminded -> Icons.AutoMirrored.Outlined.Send
+            opened -> Icons.Outlined.Visibility
+            else -> null
+        },
+        busy = sending,
+        onOpen = onOpen,
+        actions = if (canRemind) listOf(LineAction(t("quotes.remind"), onSelect = onRemind)) else emptyList(),
+    )
+}
