@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -47,6 +48,8 @@ import kotlinx.coroutines.CancellationException
 internal fun MoveDaySheet(
     opened: PlannerWeek,
     date: String,
+    /** Whose visits, when it was opened from their name. */
+    startWith: String?,
     busy: Boolean,
     loadWeek: suspend (LocalDate) -> PlannerWeek,
     loadMove: suspend (DayMoveAsk) -> DayMove,
@@ -59,9 +62,7 @@ internal fun MoveDaySheet(
     val bookings = remember { opened.movableOn(date) }
     val onIt = remember { opened.people.filter { person -> bookings.any { it.assignee_id == person.id } } }
     val onePerson = remember { onIt.singleOrNull()?.takeIf { bookings.all { it.assignee_id != null } } }
-    // Somebody who is off that day is why the day is being moved.
-    val away = remember { onIt.singleOrNull { it.days[date]?.off == true }?.takeIf { onIt.size > 1 } }
-    var ask by remember { mutableStateOf(DayMoveAsk(date, person = (onePerson ?: away)?.id)) }
+    var ask by remember { mutableStateOf(DayMoveAsk(date, person = onePerson?.id ?: startWith)) }
     var answer by remember { mutableStateOf<Pair<DayMoveAsk, DayMove>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -147,7 +148,8 @@ internal fun MoveDaySheet(
                         if (byDay.size > 1) SheetHeading(TimestampFormat.weekdayDate(LocalDate.parse(day), false, locale).replaceFirstChar(Char::titlecase))
                         // The ones whose time changes come first: they are the ones to look at.
                         for (visit in visits.sortedBy { timeBefore(it) == null }) {
-                            MovedVisitCard(visit, timeBefore(visit), visit.assignee_ids.map(::nameOf).takeIf { opened.people.size > 1 }.orEmpty())
+                            val repeats = opened.task(visit.task_id)?.repeats == true
+                            MovedVisitCard(visit, repeats, timeBefore(visit), visit.assignee_ids.map(::nameOf).takeIf { opened.people.size > 1 }.orEmpty())
                         }
                     }
                 }
@@ -175,7 +177,7 @@ private fun <T> Choices(label: String, options: List<SelectOption<T>>, chosen: T
 }
 
 @Composable
-private fun MovedVisitCard(visit: MovedVisit, before: String?, names: List<String>) {
+private fun MovedVisitCard(visit: MovedVisit, repeats: Boolean, before: String?, names: List<String>) {
     val locale = LocalAppLocale.current
     val time = TimestampFormat.timeRange(LocalTime.parse(visit.start), LocalTime.parse(visit.end), locale)
     Surface(
@@ -186,7 +188,13 @@ private fun MovedVisitCard(visit: MovedVisit, before: String?, names: List<Strin
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(visit.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text((listOf(time) + names).joinToString(", "), style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text((listOf(time) + names).joinToString(", "), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f, fill = false))
+                if (repeats) {
+                    Icon(Icons.Outlined.Repeat, contentDescription = t("contactsTasks.repeats"), modifier = Modifier.size(IconSize.Small))
+                }
+            }
+            if (visit.assignee_ids.isEmpty()) WarningLine(t("contactsTasks.planNobody"))
             if (before != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(IconSize.Small))

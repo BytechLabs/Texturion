@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -161,6 +162,8 @@ internal fun BookingSheet(
                         ChoiceChip(
                             label = person.name ?: t("contactsTasks.teammate"),
                             chosen = person.id in people,
+                            mark = Icons.Outlined.EventBusy.takeIf { dates.isNotEmpty() && dates.all { person.days[it]?.off == true } },
+                            markDescription = t("contactsTasks.planOff"),
                             onClick = { people = if (adding || hadCrew) people.toggled(person.id) else listOf(person.id) },
                         )
                     }
@@ -243,7 +246,7 @@ private fun VisitMenu(actions: List<LineAction>, enabled: Boolean) {
 /**
  * Two weeks of days to turn on and off, with the ones before and after an arrow
  * away. Those are loaded into [more] by their first day. A day everybody going
- * has off is muted, striped when one of them is away, and can still be picked.
+ * has off, or one of them is away, is striped and can still be picked.
  */
 @Composable
 internal fun BookingDays(
@@ -302,29 +305,25 @@ internal fun BookingDays(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (day in row) {
                     val on = day in dates
-                    val everyoneOff = counted.all { it.days[day]?.off == true }
-                    val away = !on && counted.any { it.awayOn(day) != null }
+                    val isOff = !on && (counted.all { it.days[day]?.off == true } || counted.any { it.awayOn(day) != null })
                     val open = isOpen(day)
                     val date = LocalDate.parse(day)
-                    val spoken = TimestampFormat.fullDay(date, locale) + if (away) ", $dayOff" else ""
-                    val ink = when {
-                        on -> MaterialTheme.colorScheme.onPrimary
-                        everyoneOff -> MaterialTheme.colorScheme.onSurfaceVariant
-                        else -> MaterialTheme.colorScheme.onSurface
-                    }
+                    val spoken = TimestampFormat.fullDay(date, locale) + if (isOff) ", $dayOff" else ""
+                    val ink = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                     Surface(
                         onClick = { onToggle(day) },
                         enabled = open,
                         shape = MaterialTheme.shapes.small,
                         color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = if (open) ink else ink.copy(alpha = 0.38f),
+                        border = if (!on && day == week.today) todayRing() else null,
                         modifier = Modifier.weight(1f).semantics { contentDescription = spoken }.asToggleButton(on),
                     ) {
                         Text(
                             date.dayOfMonth.toString(),
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.then(if (away) Modifier.awayStripes() else Modifier)
+                            modifier = Modifier.then(if (isOff) Modifier.awayStripes() else Modifier)
                                 .heightIn(min = 48.dp).wrapContentHeight().clearAndSetSemantics {},
                         )
                     }

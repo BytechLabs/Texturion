@@ -2,6 +2,7 @@ package com.loonext.android.features.tasks
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
@@ -32,6 +33,7 @@ import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
 import java.time.DayOfWeek
@@ -60,6 +62,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 private const val NEW_TASK =
     """{"id":"gutter","company_id":"co_1","title":"Fit gutter","created_by_user_id":"usr_1","created_at":"2026-12-01T08:00:00Z","updated_at":"2026-12-01T08:00:00Z"}"""
@@ -223,12 +226,22 @@ class PlannerTest {
         compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
     }
 
-    /** Opened by the owner it starts with their own days, and Sam's are a press away. */
+    /** Somebody's name in the day, which opens what can be done for them. */
+    private fun name(name: String) = compose.onNode(hasText(name) and hasClickAction())
+
+    private fun fromName(name: String, action: String) {
+        name(name).performScrollTo().performClick()
+        compose.onNodeWithText(action).performClick()
+    }
+
     private fun openTimeOffOfSam() {
-        compose.onNodeWithText("Time off").performScrollTo().performClick()
+        fromName("Sam", "Time off")
         waitFor("Pick a day")
-        inSheet("Dana").performScrollTo().performClick()
-        compose.onAllNodes(hasText("Sam")).onLast().performClick()
+    }
+
+    private fun closeSheet() {
+        compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("planner-sheet")).fetchSemanticsNodes().isEmpty() }
     }
 
     /** From the menu beside a visit's title. */
@@ -246,12 +259,16 @@ class PlannerTest {
 
     private fun change(index: Int) = json.decodeFromString<BookingChange>(sent[index].second)
 
-    private fun shoot(name: String, of: SemanticsNodeInteraction = compose.onNodeWithTag("planner-sheet")) {
+    private fun shoot(name: String, of: SemanticsNodeInteraction = compose.onNodeWithTag("planner-sheet")) =
+        keep(name) { of.captureToImage().asAndroidBitmap() }
+
+    /** With the menu that is open. */
+    private fun shootAll(name: String) = keep(name) { compose.pictureOfAllWindows() }
+
+    private fun keep(name: String, picture: () -> Bitmap) {
         compose.waitForIdle()
         val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
-        file.outputStream().use {
-            of.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
+        file.outputStream().use { picture().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test
@@ -543,10 +560,13 @@ class PlannerTest {
     @Test
     fun `a crew member sets only their own days off, and nobody's hours`() {
         show(role = MemberRole.MEMBER, me = "sam")
-        compose.onNodeWithText("Time off").performScrollTo().performClick()
-        waitFor("Pick a day")
+        openTimeOffOfSam()
         inSheet("Sam").assertDoesNotExist()
         compose.onNodeWithText("Weekly hours").assertDoesNotExist()
+        closeSheet()
+        name("Dana").performClick()
+        compose.onNodeWithText("Book a task").assertExists()
+        compose.onNodeWithText("Time off").assertDoesNotExist()
     }
 
     @Test
@@ -568,9 +588,18 @@ class PlannerTest {
         compose.onNodeWithText("Nothing booked").assertExists()
         compose.onNodeWithText("Not working: Ada").assertExists()
         compose.onNodeWithText("Nobody yet").assertExists()
-        // Nobody books somebody who is away by pressing their name.
-        compose.onNode(hasContentDescription("Book Dana", substring = true)).assertExists()
-        compose.onNode(hasContentDescription("Book Sam", substring = true)).assertDoesNotExist()
+        // The day off is said once, over the visit it is about.
+        compose.onNodeWithText("Day off").assertExists()
+        compose.onNodeWithContentDescription("Needs a look").assertExists()
+        // Nobody books somebody who is away. Their visits can be moved.
+        name("Sam").performClick()
+        compose.onNodeWithText("Book a task").assertDoesNotExist()
+        compose.onNodeWithText("Move visits").assertExists()
+        shootAll("planner-name")
+        compose.onNodeWithText("Move visits").performClick()
+        waitFor("Who goes")
+        compose.waitUntil(10_000) { moveAsks.any { it["person"] == "sam" } }
+        closeSheet()
         compose.onNodeWithContentDescription("${TimestampFormat.fullDay(LocalDate.parse(today), "en")}, Needs a look").assertExists()
 
         compose.onNodeWithContentDescription("Time off for Sam, Day off").performClick()
@@ -586,6 +615,29 @@ class PlannerTest {
         val label = TimestampFormat.fullDay(LocalDate.parse(other), "en")
         compose.onNodeWithContentDescription(label).assertIsNotSelected().performClick().assertIsSelected()
         compose.onNodeWithText("Inspect sink leak").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a day being moved starts with everybody, also when somebody is off`() {
+        val shut = open.copy(off = true)
+        week = week.copy(
+            people = week.people.map { if (it.id == "sam") it.copy(days = it.days + (today to shut)) else it },
+            bookings = listOf(booked, booked.copy(id = "b2", task_id = "paint", assignee_id = "dana")),
+        )
+        show()
+        compose.onNodeWithText("Move day").performClick()
+        waitFor("Everybody")
+        compose.waitUntil(10_000) { moveAsks.isNotEmpty() }
+        assertEquals(null, moveAsks.first()["person"])
+    }
+
+    @Test
+    fun `a task that was due says since when`() {
+        val due = LocalDate.parse(today).minusDays(3)
+        week = week.copy(tasks = week.tasks.map { if (it.id == "paint") it.copy(due = due.toString()) else it })
+        show()
+        compose.onNodeWithText("1 task to book").performClick()
+        compose.onNodeWithText("Overdue since ${TimestampFormat.weekdayDate(due, false, "en")}").assertExists()
     }
 
     @Test
