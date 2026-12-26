@@ -38,7 +38,14 @@ export function screenFiles(files) {
 
 /** The words under the "Design review" heading, without the template's comments. */
 export function reviewSection(body) {
-  const lines = (body ?? "").replaceAll(/<!--[\s\S]*?-->/g, "").split(/\r?\n/);
+  let text = body ?? "";
+  let before;
+  // Again until nothing changes: taking one comment out can close up another.
+  do {
+    before = text;
+    text = text.replaceAll(/<!--[\s\S]*?-->/g, "");
+  } while (text !== before);
+  const lines = text.split(/\r?\n/);
   const start = lines.findIndex((line) => /^#{2,4}\s+design review\s*$/i.test(line));
   if (start === -1) return null;
   const rest = lines.slice(start + 1);
