@@ -3,7 +3,7 @@ import SwiftUI
 /**
  #224 — what this thread is owed, what it was paid, and how to ask for more.
 
- ## Money by hand too (D257)
+ ## Money by hand too (D259)
 
  Most small jobs are paid in cash, by cheque or by transfer, so the same form
  writes that down. A business that can't take cards gets only that half, and

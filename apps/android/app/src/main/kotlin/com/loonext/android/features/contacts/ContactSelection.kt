@@ -57,19 +57,30 @@ internal class ContactSelection(
     var ids by mutableStateOf<Set<String>>(emptySet())
         private set
 
+    /** Stays true with nothing picked, until somebody leaves. */
+    var isPicking by mutableStateOf(false)
+        private set
+
     var isWorking by mutableStateOf(false)
         private set
 
+    fun start() {
+        isPicking = true
+    }
+
     fun toggle(id: String) {
+        isPicking = true
         ids = if (id in ids) ids - id else ids + id
     }
 
     fun select(contacts: List<Contact>) {
+        isPicking = true
         ids = contacts.map { it.id }.toSet()
     }
 
     fun clear() {
         ids = emptySet()
+        isPicking = false
     }
 
     fun changeTag(contacts: List<Contact>, tag: Tag, isAdding: Boolean) = change(
@@ -154,7 +165,7 @@ internal class ContactSelection(
         AppStrings.translate(locale, if (count == 1) one else many, mapOf("count" to "$count", *vars))
 }
 
-/** What can be done to the picked contacts. Shown only while some are. */
+/** What can be done to the picked contacts. Shown while somebody is picking. */
 @Composable
 internal fun BoxScope.ContactSelectionBar(
     selection: ContactSelection,
@@ -182,7 +193,10 @@ internal fun BoxScope.ContactSelectionBar(
             SELECT_ALL_ACTION, "contactsTasks.selectAll", ActionGroup.PRIMARY,
             allowed = picked.size < shown.size, count = shown.size,
         ),
-        RecordAction(EXPORT_ACTION, "contactsTasks.exportCsv", ActionGroup.PRIMARY, allowed = canExport),
+        RecordAction(
+            EXPORT_ACTION, "contactsTasks.exportAction", ActionGroup.PRIMARY,
+            allowed = canExport && picked.isNotEmpty(),
+        ),
         RecordAction(
             MERGE_ACTION, "contactsTasks.merge", ActionGroup.STATE,
             allowed = canMerge && picked.size == 2,
@@ -190,7 +204,7 @@ internal fun BoxScope.ContactSelectionBar(
         RecordAction(
             DELETE_ACTION, "common.delete", ActionGroup.DANGER,
             // One contact's own menu has its own Delete.
-            allowed = canDelete && single == null, destructive = true,
+            allowed = canDelete && picked.size > 1, destructive = true,
         ),
     )
     fun run(actionId: String) {
@@ -207,7 +221,7 @@ internal fun BoxScope.ContactSelectionBar(
         onLeave = selection::clear,
         onHeight = onHeight,
         modifier = modifier,
-        main = SelectionMainAction(t("contactsTasks.labels"), Icons.Outlined.Sell) { choosingTags = true }
+        main = SelectionMainAction(t("contactsTasks.labels"), Icons.Outlined.Sell, isEnabled = picked.isNotEmpty()) { choosingTags = true }
             .takeIf { canTag && tags.isNotEmpty() },
         isBusy = selection.isWorking || exporting,
         menuLabel = single?.let {

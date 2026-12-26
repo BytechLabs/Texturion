@@ -126,11 +126,24 @@ class ContactSelectionTest {
 
         compose.onNodeWithContentDescription("More actions").performClick()
         compose.onNodeWithText("Merge").performClick()
-        waitFor("Merge these two customers")
+        waitFor("Which one do you want to keep?")
         compose.onAllNodesWithText("Merge").onLast().performClick()
 
         waitFor("Merged.")
         assertEquals(listOf("""POST /v1/contacts/2/merge {"into_contact_id":"1"}"""), changes())
+    }
+
+    @Test
+    fun `the menu starts picking with nobody picked`() {
+        open()
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Select").performClick()
+        waitFor("0 selected")
+        compose.onNodeWithText("Dana Whitcomb").performClick()
+        waitFor("1 selected")
+        // Letting go of the last one leaves the boxes where they are.
+        compose.onNodeWithText("Dana Whitcomb").performClick()
+        waitFor("0 selected")
     }
 
     @Test

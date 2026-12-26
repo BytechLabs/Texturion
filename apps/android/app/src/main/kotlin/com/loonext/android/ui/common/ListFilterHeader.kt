@@ -343,6 +343,8 @@ private fun ManageViewsSheet(views: ListViews, onDismiss: () -> Unit) {
 data class ActiveFilterChip(
     val label: String,
     val memberId: String? = null,
+    /** What a screen reader calls it, for a chip that isn't a filter. */
+    val removeLabel: String? = null,
     val onRemove: () -> Unit,
 )
 
@@ -366,7 +368,7 @@ fun ActiveFilterChips(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         chips.forEach { chip ->
-            val removeName = t("inbox.removeFilterAria", "label" to chip.label)
+            val removeName = chip.removeLabel ?: t("inbox.removeFilterAria", "label" to chip.label)
             Surface(
                 onClick = {
                     haptics.tap()

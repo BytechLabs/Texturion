@@ -331,7 +331,6 @@ enum ContactsTasksStrings {
             // beside the same `columnDone`: one is a verb somebody presses,
             // the other is a status a task is in. They read alike in both
             // languages today and are still two different sentences.
-            "contactsTasks.done": "Done",
             "contactsTasks.change": "Change",
             "contactsTasks.changeTimezone": "Change time zone",
             "contactsTasks.working": "Working…",
@@ -351,21 +350,18 @@ enum ContactsTasksStrings {
             "contactsTasks.emailPlaceholder": "For quotes and receipts",
             "contactsTasks.notesPlaceholder":
                 "Gate code, dog's name, preferred arrival window…",
-            "contactsTasks.searchNameOrNumber": "Search name, number or address",
-            "contactsTasks.sort": "Sort contacts",
+            "contactsTasks.searchNameOrNumber": "Name, number or address",
             "contactsTasks.sortName": "Name",
             "contactsTasks.sortRecent": "Recent activity",
             "contactsTasks.sortAdded": "Recently added",
+            "contactsTasks.sortRemoveAria": "Stop sorting by {label}",
             "contactsTasks.noMatchesFor": "No matches for \"{query}\".",
-            "contactsTasks.noContactsYet":
-                "No contacts yet. They're added automatically when someone texts you, "
-                + "or add one yourself.",
-            // The filtered-empty list (#291). NOT `noContactsYet`: under a
-            // filter those customers are excluded, not missing, and "they're
-            // added automatically" reads as having none at all.
+            "contactsTasks.contactsEmpty": "Everyone who texts your number is added here.",
+            "contactsTasks.contactUpdated": "Updated {name}",
+            "contactsTasks.sortBy": "Sort by",
+            // The filtered-empty list (#291). NOT `contactsEmpty`: under a
+            // filter those customers are excluded, not missing.
             "contactsTasks.filterEmptyTitle": "Nobody matches that yet",
-            "contactsTasks.filterEmptyBody":
-                "No customer has that answer on file. Clear the filter to see everyone.",
             "contactsTasks.optedOut": "Opted out",
             "contactsTasks.contactGone": "This contact doesn't exist or was removed.",
 
@@ -458,13 +454,8 @@ enum ContactsTasksStrings {
 
             // The phone's own address book (#459)
             "contactsTasks.onThisPhone": "On this phone",
-            "contactsTasks.devicePhoneNoMatch": "Nobody here matches.",
-            "contactsTasks.devicePhoneOwn":
-                "Your own contacts. They stay on your phone.",
-            "contactsTasks.devicePhoneAsk":
-                "Let Loonext read your phone's contacts and they show up here, so you "
-                + "can text somebody without adding them first. They stay on your phone.",
-            "contactsTasks.showMyPhoneContacts": "Show my phone contacts",
+            "contactsTasks.showPhoneContacts": "Show contacts from this phone",
+            "contactsTasks.stayOnPhone": "They stay on your phone.",
             "contactsTasks.showAllFromPhone": "Show all from this phone",
             // #228 — the four value-list controls on the import mapping screen.
             // Named by packages/shared/src/contact-import.ts and by Android from the
@@ -499,42 +490,19 @@ enum ContactsTasksStrings {
                 + "textable. Use {vocabulary} in the file, then import again.",
             "contactsTasks.importBlockerWayOut":
                 "Fix the do-not-text column in the file, then import it again.",
-            "contactsTasks.importIgnoreAssertion":
-                "says nothing about who may be texted",
-            "contactsTasks.importIgnoreMeaning":
-                "{ignore} means the column {assertion}.",
-            "contactsTasks.importColumnsHeading": "Every column, accounted for",
-            "contactsTasks.importColumnsExplanation":
-                "Nothing here is dropped without somebody looking at it. A column read "
-                + "as nothing is how a \"Do Not Call\" list gets texted, so every "
-                + "column needs an answer, including the ones we guessed.",
-            "contactsTasks.importIgnoreColumnOne": "Ignore the 1 column left",
-            "contactsTasks.importIgnoreColumnsMany":
-                "Ignore the {count} columns left",
-            "contactsTasks.importProgress": "{answered} of {total} answered",
             "contactsTasks.importUnansweredColumnOne":
                 "1 column still needs an answer.",
             "contactsTasks.importUnansweredColumnsMany":
                 "{count} columns still need an answer.",
             "contactsTasks.importUnnamedColumn": "The unnamed column",
             "contactsTasks.importColumnQuoted": "“{header}”",
-            "contactsTasks.importVCardOptedOut":
-                "Don't text any card with it",
             "contactsTasks.importVCardNoName": "A property with no name",
             "contactsTasks.importVCardOnOne": "on 1 card",
             "contactsTasks.importVCardOnMany": "on {count} cards",
-            "contactsTasks.importPropertiesHeading": "Every property, accounted for",
-            "contactsTasks.importPropertiesExplanation":
-                "These cards carry fields this import doesn't read. A card's "
-                + "CATEGORIES or a NOTE saying they asked us to stop is the only "
-                + "place a vCard can say do-not-text, so each one needs an answer.",
             "contactsTasks.importUnansweredPropertyOne":
                 "1 property still needs an answer.",
             "contactsTasks.importUnansweredPropertiesMany":
                 "{count} properties still need an answer.",
-            "contactsTasks.importIgnorePropertyOne": "Ignore the 1 property left",
-            "contactsTasks.importIgnorePropertiesMany":
-                "Ignore the {count} properties left",
             "contactsTasks.importConfirmed": "Confirmed",
             "contactsTasks.importNotConfirmed": "Not confirmed",
             "contactsTasks.importChoose": "Choose",
@@ -548,23 +516,64 @@ enum ContactsTasksStrings {
 
             // Import and export
             "contactsTasks.importing": "Importing…",
-            "contactsTasks.importCsvOrVcard": "Import CSV or vCard",
-            "contactsTasks.csvFile": "CSV file",
-            "contactsTasks.vcardFile": "vCard file (.vcf)",
             "contactsTasks.exporting": "Exporting…",
             "contactsTasks.exportCsv": "Export CSV",
-            "contactsTasks.beforeImporting": "Before importing",
+            "contactsTasks.exportAction": "Export",
+            "contactsTasks.importContacts": "Import contacts",
+            "contactsTasks.importLimit": "A CSV or vCard file, up to {count} people.",
+            "contactsTasks.importChooseFile": "Choose file",
+            "contactsTasks.importTooLargeCsv": "CSV files must be {size} MB or less.",
+            "contactsTasks.importTooLargeVcard": "vCard files must be {size} MB or less.",
+            "contactsTasks.importTooMany": "That's over {count} people. Split the file and import in parts.",
+            "contactsTasks.importColumnsTitle": "What's in your columns?",
+            "contactsTasks.importPropertiesTitle": "What's on these cards?",
+            "contactsTasks.importNotRecognised": "Not recognised",
+            "contactsTasks.importSkipTheRest": "Skip the rest",
+            "contactsTasks.importDoNotTextNote": "Rows marked yes or x are never texted. No or a blank changes nothing.",
+            "contactsTasks.importDoNotTextCards": "Everyone whose card has this is never texted, whatever it says.",
+            "contactsTasks.importPropertyOptedOut": "Do not text",
+            "contactsTasks.importTypeOf": "{name} type",
+            "contactsTasks.vcardAnniversary": "Anniversary",
+            "contactsTasks.vcardBirthday": "Birthday",
+            "contactsTasks.vcardCategory": "Category",
+            "contactsTasks.vcardGender": "Gender",
+            "contactsTasks.vcardLocation": "Location",
+            "contactsTasks.vcardChat": "Chat account",
+            "contactsTasks.vcardLanguage": "Language",
+            "contactsTasks.vcardLogo": "Logo",
+            "contactsTasks.vcardNickname": "Nickname",
+            "contactsTasks.vcardNote": "Note",
+            "contactsTasks.vcardPhoto": "Photo",
+            "contactsTasks.vcardMadeBy": "Made by",
+            "contactsTasks.vcardRelated": "Related person",
+            "contactsTasks.vcardLastChanged": "Last changed",
+            "contactsTasks.vcardRole": "Role",
+            "contactsTasks.vcardPosition": "Position",
+            "contactsTasks.vcardTimeZone": "Time zone",
+            "contactsTasks.vcardCardId": "Card ID",
+            "contactsTasks.vcardWebsite": "Website",
+            "contactsTasks.vcardHeading": "Heading",
+            "contactsTasks.vcardSocial": "Social profile",
+            "contactsTasks.importAddedOne": "1 added",
+            "contactsTasks.importAddedMany": "{count} added",
+            "contactsTasks.importUpdated": "{count} updated",
+            "contactsTasks.importNobody": "Nobody was added",
+            "contactsTasks.importLeftOut": "Left out",
+            "contactsTasks.reasonNoNumber": "No phone number",
+            "contactsTasks.reasonBadNumber": "{number} isn't a US or Canada number",
+            "contactsTasks.reasonRepeated": "Same number as another one in the file",
+            "contactsTasks.importStaysOptedOutOne": "1 stays opted out",
+            "contactsTasks.importStaysOptedOutMany": "{count} stay opted out",
+            "contactsTasks.importAskedToStop": "They asked you to stop texting them.",
+            "contactsTasks.importAndMore": "…and {count} more.",
+            "contactsTasks.done": "Done",
+            "contactsTasks.importRowWordRow": "Row",
+            "contactsTasks.importRowWordCard": "Card",
             "contactsTasks.importAction": "Import",
-            "contactsTasks.importFinished": "Import finished",
             "contactsTasks.replaceExistingDetails": "Replace existing details",
             "contactsTasks.vcardImportDetail": "Import this detail",
-            "contactsTasks.importKept": "Existing details kept for {count} contacts",
             "contactsTasks.importDetailWarnings": "Details that could not be imported",
-            "contactsTasks.skippedRowsHeading": "Skipped rows",
-            "contactsTasks.andMore": "…and {count} more.",
             "contactsTasks.nothingWasImported": "Nothing was imported",
-            "contactsTasks.noContactsAddedOrChanged":
-                ", no contacts were added or changed",
             "contactsTasks.contactsExported": "Contacts exported.",
             "contactsTasks.tasksExported": "Tasks exported.",
             "contactsTasks.exportFailed": "The export didn't go through. Try again.",
@@ -596,52 +605,22 @@ enum ContactsTasksStrings {
             // translation here cannot change what a workspace attested to.
             "contactsTasks.importAttestation":
                 "Everyone in this file agreed to be texted by this business.",
-            // The three facts under it, in the order somebody worries about
-            // them. iOS-only wording — Android says the second of these
-            // differently, and changing either to match would be a copy change
-            // wearing a translation's clothes. French written here, for review.
-            "contactsTasks.importRecordsYourName":
-                "We record your name and today's date against everyone in this file "
-                + "who has no consent recorded yet.",
-            "contactsTasks.importKeepsExistingConsent":
-                "Anyone who already has consent recorded keeps the one they have.",
-            // STOP is a carrier keyword: a carrier matches on the literal word.
-            "contactsTasks.importStopStaysBlocked":
-                "Anyone who has texted STOP stays blocked. Importing them again does "
-                + "not undo that.",
             "contactsTasks.importConfirmStatement":
                 "Confirm the statement above to import.",
-            "contactsTasks.importConsentMissingOne":
-                "Consent not recorded for 1 person",
-            "contactsTasks.importConsentMissingMany":
-                "Consent not recorded for {count} people",
-            "contactsTasks.importConsentUnlisted":
-                "{count} more were refused and this answer did not name them.",
-            "contactsTasks.importConsentRefusedNote":
-                "Some of these customers have already asked this business to stop texting "
-                + "them. They were imported and their opt-out still stands. Your consent "
-                + "statement was not recorded against them.",
 
             // Duplicates and merging (#246)
-            "contactsTasks.duplicatesOnePair": "These two look like the same customer",
-            "contactsTasks.duplicatesManyPairs":
-                "{count} pairs look like the same customer",
-            "contactsTasks.duplicatesBlurb":
-                "Merging keeps every message, task and photo from both, under one record.",
-            "contactsTasks.duplicatesPair": "{a} and {b}",
             "contactsTasks.merge": "Merge",
-            "contactsTasks.mergeAria": "Merge {a} and {b}",
-            "contactsTasks.merging": "Merging…",
+            "contactsTasks.isHereTwice": "{name} may be here twice",
+            "contactsTasks.twoLookLikeOne": "Two contacts may be one person",
+            "contactsTasks.twoNumbers": "{first} and {second}",
+            "contactsTasks.showMorePairs": "Show {count} more",
+            "contactsTasks.mergeKeepWhich": "Which one do you want to keep?",
+            "contactsTasks.mergeEverythingMoves": "Everything moves to the one you keep. Both numbers keep working.",
+            "contactsTasks.lastActiveWhen": "Last active {when}",
+            "contactsTasks.noTextingActivity": "No texting activity yet",
             "contactsTasks.merged": "Merged.",
             "contactsTasks.mergedOptedOut":
                 "Merged. This customer is opted out, so nothing sends to either number.",
-            "contactsTasks.mergeDialogTitle": "Merge these two customers",
-            "contactsTasks.mergeDialogBody":
-                "Everything from both (messages, tasks, photos, notes) ends up under "
-                + "the record you keep. Both phone numbers keep working.",
-            "contactsTasks.mergeWhichToKeep": "Which one to keep",
-            "contactsTasks.mergeDirection":
-                "{folded} stops being a separate customer. Its history moves to {survivor}.",
 
             // Undoing a merge, and tags on a customer (#695)
             "contactsTasks.mergedUndone": "Merge undone.",
@@ -1166,7 +1145,6 @@ enum ContactsTasksStrings {
             "contactsTasks.adding": "Ajout…",
             "contactsTasks.add": "Ajouter",
             "contactsTasks.new": "Nouveau",
-            "contactsTasks.done": "Terminé",
             "contactsTasks.change": "Modifier",
             "contactsTasks.changeTimezone": "Changer le fuseau horaire",
             "contactsTasks.working": "Traitement…",
@@ -1188,20 +1166,17 @@ enum ContactsTasksStrings {
             "contactsTasks.emailPlaceholder": "Pour les devis et les reçus",
             "contactsTasks.notesPlaceholder":
                 "Code de portail, nom du chien, plage d'arrivée préférée…",
-            "contactsTasks.searchNameOrNumber": "Rechercher un nom, un numéro ou une adresse",
-            "contactsTasks.sort": "Trier les contacts",
+            "contactsTasks.searchNameOrNumber": "Nom, numéro ou adresse",
             "contactsTasks.sortName": "Nom",
             "contactsTasks.sortRecent": "Activité récente",
             "contactsTasks.sortAdded": "Ajouts récents",
+            "contactsTasks.sortRemoveAria": "Ne plus trier par {label}",
             "contactsTasks.noMatchesFor": "Aucun résultat pour « {query} ».",
-            "contactsTasks.noContactsYet":
-                "Aucun client pour l'instant. Ils sont ajoutés automatiquement quand "
-                + "quelqu'un vous texte, ou ajoutez-en un vous-même.",
+            "contactsTasks.contactsEmpty": "Toute personne qui texte votre numéro est ajoutée ici.",
+            "contactsTasks.contactUpdated": "Fiche mise à jour : {name}",
+            "contactsTasks.sortBy": "Trier par",
             // La liste vidée par un filtre (#291)
             "contactsTasks.filterEmptyTitle": "Personne ne correspond pour l'instant",
-            "contactsTasks.filterEmptyBody":
-                "Aucun client n'a cette réponse au dossier. Retirez le filtre pour "
-                + "voir tout le monde.",
             "contactsTasks.optedOut": "Désabonné",
             "contactsTasks.contactGone": "Ce client n'existe pas ou a été supprimé.",
 
@@ -1291,15 +1266,8 @@ enum ContactsTasksStrings {
 
             // Le carnet d'adresses du téléphone (#459)
             "contactsTasks.onThisPhone": "Sur ce téléphone",
-            "contactsTasks.devicePhoneNoMatch": "Personne ne correspond ici.",
-            "contactsTasks.devicePhoneOwn":
-                "Vos propres contacts. Ils restent sur votre téléphone.",
-            "contactsTasks.devicePhoneAsk":
-                "Laissez Loonext lire les contacts de votre téléphone pour qu'ils "
-                + "s'affichent ici, afin de texter quelqu'un sans l'ajouter d'abord. "
-                + "Ils restent sur votre téléphone.",
-            "contactsTasks.showMyPhoneContacts":
-                "Afficher les contacts de mon téléphone",
+            "contactsTasks.showPhoneContacts": "Afficher les contacts de ce téléphone",
+            "contactsTasks.stayOnPhone": "Ils restent sur votre téléphone.",
             "contactsTasks.showAllFromPhone": "Tout afficher depuis ce téléphone",
             "contactsTasks.importHiddenValues": "et {count} de plus",
             "contactsTasks.importShowAllValues": "Afficher les {count} valeurs",
@@ -1334,48 +1302,19 @@ enum ContactsTasksStrings {
             "contactsTasks.importBlockerWayOut":
                 "Corrigez la colonne « ne pas texter » dans le fichier, puis "
                 + "recommencez l'importation.",
-            "contactsTasks.importIgnoreAssertion":
-                "n'indique rien sur qui peut être texté",
-            "contactsTasks.importIgnoreMeaning":
-                "{ignore} signifie que la colonne {assertion}.",
-            "contactsTasks.importColumnsHeading":
-                "Chaque colonne est prise en compte",
-            "contactsTasks.importColumnsExplanation":
-                "Rien n'est écarté ici sans que quelqu'un l'examine. Lire une "
-                + "colonne comme si elle ne contenait rien, c'est texter une liste "
-                + "« DO NOT CALL » : chaque colonne doit donc avoir une réponse, "
-                + "y compris celles que nous avons devinées.",
-            "contactsTasks.importIgnoreColumnOne":
-                "Ignorer la colonne restante",
-            "contactsTasks.importIgnoreColumnsMany":
-                "Ignorer les {count} colonnes restantes",
-            "contactsTasks.importProgress": "{answered} sur {total} répondues",
             "contactsTasks.importUnansweredColumnOne":
                 "1 colonne doit encore avoir une réponse.",
             "contactsTasks.importUnansweredColumnsMany":
                 "{count} colonnes doivent encore avoir une réponse.",
             "contactsTasks.importUnnamedColumn": "La colonne sans nom",
             "contactsTasks.importColumnQuoted": "« {header} »",
-            "contactsTasks.importVCardOptedOut":
-                "Ne texter aucune fiche qui le contient",
             "contactsTasks.importVCardNoName": "Un élément sans nom",
             "contactsTasks.importVCardOnOne": "sur 1 fiche",
             "contactsTasks.importVCardOnMany": "sur {count} fiches",
-            "contactsTasks.importPropertiesHeading":
-                "Chaque élément est pris en compte",
-            "contactsTasks.importPropertiesExplanation":
-                "Ces fiches contiennent des champs que cette importation ne lit "
-                + "pas. Les CATEGORIES ou une NOTE disant qu'une personne a demandé "
-                + "d'arrêter sont les seuls endroits où une vCard peut dire « ne "
-                + "pas texter » : chaque élément doit donc avoir une réponse.",
             "contactsTasks.importUnansweredPropertyOne":
                 "1 élément doit encore avoir une réponse.",
             "contactsTasks.importUnansweredPropertiesMany":
                 "{count} éléments doivent encore avoir une réponse.",
-            "contactsTasks.importIgnorePropertyOne":
-                "Ignorer l'élément restant",
-            "contactsTasks.importIgnorePropertiesMany":
-                "Ignorer les {count} éléments restants",
             "contactsTasks.importConfirmed": "Confirmé",
             "contactsTasks.importNotConfirmed": "Non confirmé",
             "contactsTasks.importChoose": "Choisir",
@@ -1389,23 +1328,64 @@ enum ContactsTasksStrings {
 
             // Importation et exportation
             "contactsTasks.importing": "Importation…",
-            "contactsTasks.importCsvOrVcard": "Importer un CSV ou une vCard",
-            "contactsTasks.csvFile": "Fichier CSV",
-            "contactsTasks.vcardFile": "Fichier vCard (.vcf)",
             "contactsTasks.exporting": "Exportation…",
             "contactsTasks.exportCsv": "Exporter en CSV",
-            "contactsTasks.beforeImporting": "Avant l'importation",
+            "contactsTasks.exportAction": "Exporter",
+            "contactsTasks.importContacts": "Importer des clients",
+            "contactsTasks.importLimit": "Un fichier CSV ou vCard, jusqu'à {count} personnes.",
+            "contactsTasks.importChooseFile": "Choisir un fichier",
+            "contactsTasks.importTooLargeCsv": "Les fichiers CSV doivent faire {size} Mo ou moins.",
+            "contactsTasks.importTooLargeVcard": "Les fichiers vCard doivent faire {size} Mo ou moins.",
+            "contactsTasks.importTooMany": "Cela dépasse {count} personnes. Divisez le fichier et importez-le en parties.",
+            "contactsTasks.importColumnsTitle": "Qu'y a-t-il dans vos colonnes ?",
+            "contactsTasks.importPropertiesTitle": "Qu'y a-t-il sur ces fiches ?",
+            "contactsTasks.importNotRecognised": "Non reconnue",
+            "contactsTasks.importSkipTheRest": "Ignorer le reste",
+            "contactsTasks.importDoNotTextNote": "Les lignes marquées « yes » ou « x » ne reçoivent jamais de texto. « no » ou une case vide ne change rien.",
+            "contactsTasks.importDoNotTextCards": "Toute personne dont la fiche contient ceci ne reçoit jamais de texto, quelle que soit la valeur.",
+            "contactsTasks.importPropertyOptedOut": "Ne pas texter",
+            "contactsTasks.importTypeOf": "Type ({name})",
+            "contactsTasks.vcardAnniversary": "Anniversaire de mariage",
+            "contactsTasks.vcardBirthday": "Anniversaire",
+            "contactsTasks.vcardCategory": "Catégorie",
+            "contactsTasks.vcardGender": "Genre",
+            "contactsTasks.vcardLocation": "Emplacement",
+            "contactsTasks.vcardChat": "Compte de clavardage",
+            "contactsTasks.vcardLanguage": "Langue",
+            "contactsTasks.vcardLogo": "Logo",
+            "contactsTasks.vcardNickname": "Surnom",
+            "contactsTasks.vcardNote": "Note",
+            "contactsTasks.vcardPhoto": "Photo",
+            "contactsTasks.vcardMadeBy": "Créée par",
+            "contactsTasks.vcardRelated": "Personne liée",
+            "contactsTasks.vcardLastChanged": "Dernière modification",
+            "contactsTasks.vcardRole": "Rôle",
+            "contactsTasks.vcardPosition": "Poste",
+            "contactsTasks.vcardTimeZone": "Fuseau horaire",
+            "contactsTasks.vcardCardId": "Identifiant de la fiche",
+            "contactsTasks.vcardWebsite": "Site Web",
+            "contactsTasks.vcardHeading": "Intitulé",
+            "contactsTasks.vcardSocial": "Profil social",
+            "contactsTasks.importAddedOne": "1 ajouté",
+            "contactsTasks.importAddedMany": "{count} ajoutés",
+            "contactsTasks.importUpdated": "{count} mis à jour",
+            "contactsTasks.importNobody": "Personne n'a été ajouté",
+            "contactsTasks.importLeftOut": "Non importés",
+            "contactsTasks.reasonNoNumber": "Aucun numéro de téléphone",
+            "contactsTasks.reasonBadNumber": "{number} n'est pas un numéro des États-Unis ou du Canada",
+            "contactsTasks.reasonRepeated": "Même numéro qu'un autre dans le fichier",
+            "contactsTasks.importStaysOptedOutOne": "1 reste désabonné",
+            "contactsTasks.importStaysOptedOutMany": "{count} restent désabonnés",
+            "contactsTasks.importAskedToStop": "Ces personnes vous ont demandé de ne plus leur écrire.",
+            "contactsTasks.importAndMore": "…et {count} de plus.",
+            "contactsTasks.done": "Terminé",
+            "contactsTasks.importRowWordRow": "Ligne",
+            "contactsTasks.importRowWordCard": "Fiche",
             "contactsTasks.importAction": "Importer",
-            "contactsTasks.importFinished": "Importation terminée",
             "contactsTasks.replaceExistingDetails": "Remplacer les renseignements existants",
             "contactsTasks.vcardImportDetail": "Importer ce renseignement",
-            "contactsTasks.importKept": "Renseignements existants conservés pour {count} contacts",
             "contactsTasks.importDetailWarnings": "Renseignements qui n’ont pas pu être importés",
-            "contactsTasks.skippedRowsHeading": "Lignes ignorées",
-            "contactsTasks.andMore": "…et {count} de plus.",
             "contactsTasks.nothingWasImported": "Rien n'a été importé",
-            "contactsTasks.noContactsAddedOrChanged":
-                ", aucun client n'a été ajouté ni modifié",
             "contactsTasks.contactsExported": "Clients exportés.",
             "contactsTasks.tasksExported": "Tâches exportées.",
             "contactsTasks.exportFailed": "L'exportation n'a pas abouti. Réessayez.",
@@ -1436,54 +1416,23 @@ enum ContactsTasksStrings {
             "contactsTasks.importAttestation":
                 "Toutes les personnes de ce fichier ont accepté de recevoir des textos "
                 + "de cette entreprise.",
-            "contactsTasks.importRecordsYourName":
-                "Nous enregistrons votre nom et la date d'aujourd'hui pour toutes les "
-                + "personnes de ce fichier qui n'ont pas encore de consentement "
-                + "enregistré.",
-            "contactsTasks.importKeepsExistingConsent":
-                "Toute personne qui a déjà un consentement enregistré conserve celui-ci.",
-            // STOP est un mot-clé de fournisseur : jamais traduit.
-            "contactsTasks.importStopStaysBlocked":
-                "Toute personne qui a texté STOP reste bloquée. L'importer de nouveau "
-                + "n'annule pas cela.",
             "contactsTasks.importConfirmStatement":
                 "Confirmez la déclaration ci-dessus pour importer.",
-            "contactsTasks.importConsentMissingOne":
-                "Consentement non enregistré pour 1 personne",
-            "contactsTasks.importConsentMissingMany":
-                "Consentement non enregistré pour {count} personnes",
-            "contactsTasks.importConsentUnlisted":
-                "{count} autres refus n'étaient pas nommés dans cette réponse.",
-            "contactsTasks.importConsentRefusedNote":
-                "Certains de ces clients ont déjà demandé à cette entreprise de cesser "
-                + "de leur envoyer des textos. Ils ont été importés et leur désabonnement "
-                + "demeure en vigueur. Votre déclaration de consentement n'a pas été "
-                + "enregistrée pour eux.",
 
             // Doublons et fusion (#246)
-            "contactsTasks.duplicatesOnePair":
-                "Ces deux fiches semblent être le même client",
-            "contactsTasks.duplicatesManyPairs":
-                "{count} paires semblent être le même client",
-            "contactsTasks.duplicatesBlurb":
-                "La fusion conserve tous les textos, tâches et photos des deux, sous "
-                + "une seule fiche.",
-            "contactsTasks.duplicatesPair": "{a} et {b}",
             "contactsTasks.merge": "Fusionner",
-            "contactsTasks.mergeAria": "Fusionner {a} et {b}",
-            "contactsTasks.merging": "Fusion…",
+            "contactsTasks.isHereTwice": "{name} est peut-être là deux fois",
+            "contactsTasks.twoLookLikeOne": "Deux clients sont peut-être la même personne",
+            "contactsTasks.twoNumbers": "{first} et {second}",
+            "contactsTasks.showMorePairs": "Afficher {count} de plus",
+            "contactsTasks.mergeKeepWhich": "Lequel voulez-vous garder ?",
+            "contactsTasks.mergeEverythingMoves": "Tout passe à celui que vous gardez. Les deux numéros continuent de fonctionner.",
+            "contactsTasks.lastActiveWhen": "Dernière activité : {when}",
+            "contactsTasks.noTextingActivity": "Aucun échange de textos pour l'instant",
             "contactsTasks.merged": "Fusionné.",
             "contactsTasks.mergedOptedOut":
                 "Fusionné. Ce client s'est désabonné, alors rien n'est envoyé à l'un "
                 + "ou l'autre numéro.",
-            "contactsTasks.mergeDialogTitle": "Fusionner ces deux clients",
-            "contactsTasks.mergeDialogBody":
-                "Tout des deux (textos, tâches, photos, notes) se retrouve sous la "
-                + "fiche que vous gardez. Les deux numéros continuent de fonctionner.",
-            "contactsTasks.mergeWhichToKeep": "Laquelle garder",
-            "contactsTasks.mergeDirection":
-                "{folded} cesse d'être un client distinct. Son historique passe à "
-                + "{survivor}.",
 
             // Annuler une fusion, et les étiquettes d'un client (#695)
             "contactsTasks.mergedUndone": "Fusion annulée.",

@@ -1,4 +1,4 @@
-import { CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT, CONTACT_IMPORT_COLUMN_VALUE_CEILING, CONTACT_IMPORT_IGNORE, VCARD_MAPPED_PROPERTIES, vcardParameterProperty } from '@loonext/shared';
+import { CONTACT_IMPORT_COLUMN_VALUE_CEILING, CONTACT_IMPORT_IGNORE, VCARD_MAPPED_PROPERTIES, vcardParameterProperty } from '@loonext/shared';
 import type { VCardPropertyAction, VCardPropertyDeclaration } from '@loonext/shared';
 
 /**
@@ -56,6 +56,11 @@ import type { VCardPropertyAction, VCardPropertyDeclaration } from '@loonext/sha
  * why the token is built by the shared {@link vcardParameterProperty} and the
  * name/group/upper-casing rules are copied line for line.
  */
+
+/** Whether a chosen file is a vCard: by its name, or by how it starts. */
+export function isVCard(name: string, head: string): boolean {
+  return /\.(?:vcf|vcard)$/i.test(name) || /^\uFEFF?\s*BEGIN:VCARD/i.test(head);
+}
 
 /** Unfold RFC-folded lines: a line starting with SPACE or TAB continues prior. */
 function unfold(text: string): string[] {
@@ -143,24 +148,11 @@ function parseContentLine(line: string): ContentLine | null {
   return { name: name.toUpperCase(), params, value };
 }
 
-/**
- * How many of a property's own values a person is shown unprompted.
- *
- * The shared figure, so a card's properties and a spreadsheet's columns show the
- * same amount on the same laptop — and the same amount the phone apps show.
- */
-export const VCARD_SAMPLE_LIMIT = CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT;
-
 /** One property these cards carry that the importer does not read. */
 export interface VCardProperty {
   /** Upper-cased property name, as the server's parser reports it. */
   property: string;
-  /** Distinct non-blank values on these cards, at most VCARD_SAMPLE_LIMIT. */
-  samples: string[];
-  /**
-   * Every distinct value held for this property, for the reader who asks to see
-   * them. Bounded only by the shared ceiling.
-   */
+  /** Its distinct values on these cards, bounded only by the shared ceiling. */
   values: string[];
   /** How many distinct values these cards really carry for it. */
   total: number;
@@ -174,6 +166,8 @@ export interface VCardProperty {
 export interface VCardFile {
   /** BEGIN:VCARD blocks found — what the import button counts. */
   cards: number;
+  /** Each card's own name, in file order. Blank when it has none we can show. */
+  names: string[];
   /** Unread properties, most-carried first, needing an answer each. */
   properties: VCardProperty[];
 }
@@ -197,6 +191,7 @@ export function readVCardProperties(text: string): VCardFile {
   const values = new Map<string, Map<string, string>>();
   const cardsWith = new Map<string, number>();
   let seenOnThisCard = new Set<string>();
+  const names: string[] = [];
   let cards = 0;
   let inCard = false;
 
@@ -238,6 +233,7 @@ export function readVCardProperties(text: string): VCardFile {
       if (inCard) closeCard();
       inCard = true;
       cards += 1;
+      names.push("");
       continue;
     }
     if (/^END:VCARD$/i.test(trimmed)) {
@@ -248,6 +244,11 @@ export function readVCardProperties(text: string): VCardFile {
 
     const parsed = parseContentLine(line);
     if (!parsed) continue;
+    // An encoded name would show as its codes, so those cards go by their number.
+    const isPlain = !parsed.params.some(({ name }) => name === "ENCODING");
+    if (parsed.name === "FN" && isPlain && names[cards - 1] === "") {
+      names[cards - 1] = (parsed.value ?? "").replaceAll(/\\([,;\\])/g, "$1").trim();
+    }
     // The property itself, unless the importer reads it — `TEL` is a number we
     // store, and asking about it would be the gate firing on every file.
     if (!mapped.has(parsed.name)) record(parsed.name, parsed.value);
@@ -268,7 +269,6 @@ export function readVCardProperties(text: string): VCardFile {
       const all = [...distinct.values()];
       return {
         property,
-        samples: all.slice(0, VCARD_SAMPLE_LIMIT),
         // Bounded for rendering only. The count below is the map's own size, so
         // it stays true past the ceiling — the number on screen is never the
         // length of the list beside it unless they genuinely agree.
@@ -290,7 +290,7 @@ export function readVCardProperties(text: string): VCardFile {
   //
   // Ties keep document order, so the list is stable between renders.
   properties.sort((a, b) => a.cards - b.cards);
-  return { cards, properties };
+  return { cards, names, properties };
 }
 
 /** Answer one property, and only that one. */

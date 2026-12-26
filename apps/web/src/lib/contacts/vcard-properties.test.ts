@@ -1,5 +1,4 @@
 import {
-  CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT,
   CONTACT_IMPORT_IGNORE,
   formatVCardProperty,
   VCARD_MAPPED_PROPERTIES,vcardParameterProperty
@@ -9,11 +8,10 @@ import { describe, expect, it } from "vitest";
 import {
   answerProperty,
   ignoreRemainingProperties,
+  isVCard,
   propertyDeclarations,
   readVCardProperties,
-  VCARD_SAMPLE_LIMIT,
 } from "./vcard-properties";
-import { SAMPLE_VALUE_LIMIT } from "./csv-import";
 
 /**
  * #248 round 3 — the vCard door, which had no gate of any kind.
@@ -75,8 +73,8 @@ describe("readVCardProperties: what the cards carry that we do not read", () => 
     const { properties } = readVCardProperties(BOOK);
     const byName = new Map(properties.map((row) => [row.property, row]));
 
-    expect(byName.get("CATEGORIES")?.samples).toEqual(["DNC"]);
-    expect(byName.get("NOTE")?.samples).toEqual([
+    expect(byName.get("CATEGORIES")?.values).toEqual(["DNC"]);
+    expect(byName.get("NOTE")?.values).toEqual([
       "DO NOT CONTACT - asked us to stop",
     ]);
   });
@@ -148,7 +146,7 @@ describe("readVCardProperties: what the cards carry that we do not read", () => 
     );
 
     expect(properties.map((row) => row.property)).toEqual(["X-ABLABEL"]);
-    expect(properties[0].samples).toEqual(["do not text"]);
+    expect(properties[0].values).toEqual(["do not text"]);
   });
 
   it("VP-7: unfolds a wrapped line instead of reading it as a property", () => {
@@ -168,7 +166,7 @@ describe("readVCardProperties: what the cards carry that we do not read", () => 
     );
 
     expect(properties).toHaveLength(1);
-    expect(properties[0].samples).toEqual([
+    expect(properties[0].values).toEqual([
       "Roof done May 2026. Asked us to stop texting her.",
     ]);
   });
@@ -199,21 +197,10 @@ describe("readVCardProperties: what the cards carry that we do not read", () => 
       ].join("\r\n"),
     );
 
-    // THE FOURTH CARD SAYS "DO NOT CALL", AND IT IS ON SCREEN. This assertion
-    // used to be `toHaveLength(VCARD_SAMPLE_LIMIT)` with `more === true` back
-    // when the limit here was three — so the one value the whole gate exists to
-    // surface was the one value it hid, and a passing test said so.
-    expect(properties[0].samples).toContain("DO NOT CALL");
+    // The fourth card says "do not call", and it is never dropped from the values.
+    expect(properties[0].values).toContain("DO NOT CALL");
     expect(properties[0].total).toBe(4);
     expect(properties[0].cards).toBe(4);
-  });
-
-  it("VP-13b: shows as much of a property as a column, and the same on a phone", () => {
-    // Both doors ask the same question of the same person about the same file,
-    // and a card door that showed less than the spreadsheet door would be a
-    // difference nobody could justify to the crew it caught out.
-    expect(VCARD_SAMPLE_LIMIT).toBe(SAMPLE_VALUE_LIMIT);
-    expect(VCARD_SAMPLE_LIMIT).toBe(CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT);
   });
 
   it("VP-14: reads the LABEL on a TEL line, not the number beside it", () => {
@@ -243,14 +230,14 @@ describe("readVCardProperties: what the cards carry that we do not read", () => 
     // answered a question nobody asked, and the upload is refused with nothing
     // the person can do about it.
     const label = vcardParameterProperty("TEL", "X-ABLABEL");
-    expect(byName.get(label)?.samples).toEqual(["DO NOT CALL"]);
+    expect(byName.get(label)?.values).toEqual(["DO NOT CALL"]);
     // The parameter's own text, never the line's value. A phone number is not
     // evidence about the label sitting beside it.
-    expect(byName.get(label)?.samples).not.toContain("+16135550100");
+    expect(byName.get(label)?.values).not.toContain("+16135550100");
     expect(byName.get(label)?.cards).toBe(1);
     // The mix: the ordinary card carries TYPE and no label, so the two
     // parameters on one line are counted apart.
-    expect(byName.get(vcardParameterProperty("TEL", "TYPE"))?.samples).toEqual([
+    expect(byName.get(vcardParameterProperty("TEL", "TYPE"))?.values).toEqual([
       "CELL",
       "HOME",
     ]);
@@ -276,7 +263,7 @@ describe("readVCardProperties: what the cards carry that we do not read", () => 
 
     expect(properties.map((row) => row.property)).toEqual(["DO-NOT-CALL"]);
     // Nothing to show, only something to declare: the token IS the whole line.
-    expect(properties[0].samples).toEqual([]);
+    expect(properties[0].values).toEqual([]);
     expect(properties[0].cards).toBe(1);
     expect(propertyDeclarations(properties)).toBeNull();
   });
@@ -307,6 +294,7 @@ describe("readVCardProperties: what the cards carry that we do not read", () => 
     // one must not invent properties out of the loose lines on the way there.
     expect(readVCardProperties("FN:Ann\r\nTEL:+12065550100")).toEqual({
       cards: 0,
+      names: [],
       properties: [],
     });
   });
@@ -369,5 +357,34 @@ describe("answering the properties", () => {
     const undone = answerProperty(answered, "NOTE", null);
 
     expect(propertyDeclarations(undone)).toBeNull();
+  });
+});
+
+describe(isVCard, () => {
+  it("goes by the name", () => {
+    expect(isVCard("phone.VCF", "")).toBe(true);
+    expect(isVCard("phone.vcard", "")).toBe(true);
+    expect(isVCard("book.csv", "Name,Phone\r\nSam,4165550199")).toBe(false);
+  });
+
+  it("goes by how the file starts when the name doesn't say", () => {
+    expect(isVCard("contacts", "BEGIN:VCARD\r\nVERSION:3.0")).toBe(true);
+    expect(isVCard("contacts.txt", "\uFEFFbegin:vcard\nVERSION:3.0")).toBe(true);
+    expect(isVCard("contacts", "Phone,Note\n4165550199,BEGIN:VCARD")).toBe(false);
+  });
+});
+
+describe("the names on the cards", () => {
+  const names = (...lines: string[]) => readVCardProperties(lines.join("\r\n")).names;
+
+  it("has one for each card, blank where there is none to show", () => {
+    expect(
+      names(
+        "BEGIN:VCARD", String.raw`FN:Rivera\, Ann`, "END:VCARD",
+        "BEGIN:VCARD", "TEL:+12065550100", "END:VCARD",
+        "BEGIN:VCARD", "FN;ENCODING=QUOTED-PRINTABLE:=C3=89lise", "END:VCARD",
+        "BEGIN:VCARD", "FN:Bo Tran", "END:VCARD",
+      ),
+    ).toEqual(["Rivera, Ann", "", "", "Bo Tran"]);
   });
 });
