@@ -118,6 +118,7 @@ export function WorkPanel({
         {done.length > 0 && (
           <Button type="button" variant="ghost" size="sm" className="ml-1" aria-expanded={showsDone} onClick={() => setShowsDone(!showsDone)}>
             {showsDone ? t("thread.hideDone") : t("thread.showDone", { count: done.length })}
+            <ChevronDown className={cn("transition-transform duration-150", showsDone && "rotate-180")} strokeWidth={1.75} aria-hidden />
           </Button>
         )}
         <div className="px-4 empty:hidden">
