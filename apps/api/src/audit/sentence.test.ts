@@ -49,6 +49,15 @@ describe("the sentence of an audit row", () => {
       action: "member.invited", target_type: "invite",
       after: { email: "dana@example.com", role: "read_only" },
     }],
+    ["Sam Rivera made an invite link for Jake as Member", {
+      action: "member.invite_link_made", target_type: "invite", after: { role: "member", name: "Jake" },
+    }],
+    ["Sam Rivera hid (415) 555-0100 from Dana Lee", {
+      action: "member.number_changed", target_name: "Dana Lee", after: { number: "+14155550100", level: "none" },
+    }],
+    ["Sam Rivera let Dana Lee use (415) 555-0100, notes only", {
+      action: "member.number_changed", target_name: "Dana Lee", after: { number: "+14155550100", level: "note" },
+    }],
     ["Sam Rivera limited (415) 555-0100 to 3 people, notes only", {
       action: "number_access.changed", target_type: "phone_number", target_name: "+14155550100",
       after: { access: "people", people: 3, level: "note" },

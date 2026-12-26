@@ -29,7 +29,7 @@
  *        per D22 — the no-op path writes none. This is also the ONE completion
  *        path for a promoted task (D17/TASKS.md T2): the handler has no
  *        task-awareness; a task's done state derives from this same done_at.
- *   GET  /v1/conversations/:id/messages   cursor list, newest-first,
+ *   GET  /v1/conversations/:id/messages   cursor list, newest-first (?only=notes: the crew's notes),
  *        (created_at, id) DESC, default 50 max 100; message objects carry
  *        `attachments: [{ id, content_type, size_bytes }]`, and a note's files
  *        carry `file_name` too.
@@ -40,7 +40,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
 
-import { requireCapability } from "../auth/company";
+import { requireCapability, roleRefused } from "../auth/company";
 import {
   assertNumberLevel,
   requireConversationAccess,
@@ -49,6 +49,7 @@ import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { notifyPromotedMessageDone } from "../tasks/notify";
+import { syncReferences } from "../tasks/references";
 import { afterTasksCompleted, syncRemindersAfterWrite } from "../tasks/follow-ups";
 import { ApiError } from "../http/errors";
 import { reportHandledFailure } from "../observability/capture";
@@ -163,12 +164,18 @@ const messagePatchSchema = z
   .object({
     done: z.boolean().optional(),
     pinned: z.boolean().optional(),
+    /** New words for a note, from the person who wrote it. Empty when its files say it all. */
+    body: z.string().trim().max(4096).optional(),
   })
-  .refine((v) => (v.done !== undefined) !== (v.pinned !== undefined), {
-    error: "Set exactly one of `done` or `pinned`.",
+  .refine((v) => Object.values(v).filter((value) => value !== undefined).length === 1, {
+    error: "Set exactly one of `done`, `pinned` or `body`.",
   });
 
 type Db = ReturnType<typeof getDb>;
+
+function noSuchMessage(): ApiError {
+  return new ApiError("not_found", "No such message.");
+}
 
 /** Attachment summaries for a set of message rows, keyed by message id. */
 export async function loadAttachments(
@@ -219,7 +226,7 @@ export const MESSAGE_COLUMNS =
   // #725: a text a machine wrote, and which machine.
   "automated,automation," +
   "reaction_to_message_id,reaction_emoji,reaction_removed," +
-  "created_at,updated_at";
+  "edited_at,created_at,updated_at";
 
 /** SPEC §7 message object: row + attachments summary, tsv column dropped. */
 export function messageJson(
@@ -359,7 +366,7 @@ messageRoutes.post("/messages/:id/retry", requireCapability("conversations.send"
     "message lookup",
   ) as MessageRow[];
   const [message] = rows;
-  if (!message) throw new ApiError("not_found", "No such message.");
+  if (!message) throw noSuchMessage();
 
   // §7: retry an API-failure row — failed AND never assigned a Telnyx id
   // (carrier-finalized failures, 40300 etc., are not retryable) — or a #20
@@ -518,7 +525,7 @@ messageRoutes.patch("/messages/:id", requireCapability("conversations.note"), as
     "message lookup",
   ) as MessageRow[];
   const [message] = rows;
-  if (!message) throw new ApiError("not_found", "No such message.");
+  if (!message) throw noSuchMessage();
 
   // #106: done/pin are workflow actions — any visible level ('note'+) may
   // flip them; a hidden number's messages 404 like a wrong id.
@@ -529,6 +536,13 @@ messageRoutes.patch("/messages/:id", requireCapability("conversations.note"), as
     conversationId: message.conversation_id,
     need: "note",
   });
+
+  if (body.body !== undefined) {
+    const files = await loadNoteFiles(db, companyId, [message]);
+    const note = await changeNote(c, db, message, body.body, files.has(message.id));
+    if (note instanceof Response) return note;
+    return c.json(messageJson(note, files.get(message.id) ?? []));
+  }
 
   // D14/D22: the flip AND its audit event are ONE atomic transaction via the
   // set_message_done security-definer RPC — never two PostgREST round-trips (a
@@ -571,7 +585,7 @@ messageRoutes.patch("/messages/:id", requireCapability("conversations.note"), as
     message: MessageRow | null;
   };
   if (result.outcome === "not_found" || !result.message) {
-    throw new ApiError("not_found", "No such message.");
+    throw noSuchMessage();
   }
 
   const updated = result.message;
@@ -598,6 +612,38 @@ messageRoutes.patch("/messages/:id", requireCapability("conversations.note"), as
   const attachments = await loadAttachments(db, companyId, [updated.id]);
   return c.json(messageJson(updated, attachments.get(updated.id) ?? []));
 });
+
+/** Only its author changes a note's words, and a text already sent can't be changed at all. */
+async function changeNote(
+  c: Context<AppEnv>,
+  db: Db,
+  message: MessageRow,
+  words: string,
+  hasFiles: boolean,
+): Promise<MessageRow | Response> {
+  const userId = c.get("userId");
+  if (message.direction !== "note" || message.sent_by_user_id !== userId) {
+    return roleRefused(c);
+  }
+  if (words === "" && !hasFiles) {
+    throw new ApiError("validation_failed", "body: a note needs words or a file.");
+  }
+  const [note] = unwrap<unknown>(
+    await db
+      .from("messages")
+      .update({ body: words, edited_at: new Date().toISOString() })
+      .eq("company_id", message.company_id)
+      .eq("id", message.id)
+      .eq("direction", "note")
+      .eq("sent_by_user_id", userId)
+      .is("deleted_at", null)
+      .select(MESSAGE_COLUMNS),
+    "note update",
+  ) as MessageRow[];
+  if (!note) throw noSuchMessage();
+  await syncReferences(c, db, { sourceKind: "note", sourceId: note.id, text: words });
+  return note;
+}
 
 async function afterPromotedMessageDoneChange(
   c: Context<AppEnv>,
@@ -671,6 +717,13 @@ function parseAround(c: Context): string | null {
   return parsed.data;
 }
 
+/** `?only=notes`: the crew's notes, which the apps show apart from the texts. */
+function parseOnly(c: Context): boolean {
+  const raw = c.req.query("only");
+  if (raw === undefined || raw === "notes") return raw === "notes";
+  throw new ApiError("validation_failed", "only must be notes.");
+}
+
 messageRoutes.get(
   "/conversations/:id/messages",
   requireCapability("conversations.read"),
@@ -682,6 +735,7 @@ messageRoutes.get(
     const cursor = parseCursor(c);
     const direction = parseDirection(c);
     const around = parseAround(c);
+    const notesOnly = parseOnly(c);
     const db = getDb(env);
 
     // Company-scoped existence check (§10) — 404 before listing.
@@ -711,19 +765,21 @@ messageRoutes.get(
       "id,conversation_id,direction,body,status,segments,encoding," +
       "sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id," +
       "done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id," +
-      "created_at,message_attachments(id,content_type,size_bytes)";
+      "edited_at,created_at,message_attachments(id,content_type,size_bytes)";
     type Row = Record<string, unknown> & {
       id: string;
       created_at: string;
       message_attachments?: AttachmentSummary[];
     };
-    const base = () =>
-      db
+    const base = () => {
+      const all = db
         .from("messages")
         .select(MESSAGE_SELECT)
         .eq("company_id", companyId)
         .eq("conversation_id", conversationId)
         .is("deleted_at", null);
+      return notesOnly ? all.eq("direction", "note") : all;
+    };
     const cursorOf = (row: Row): string =>
       encodeCursor({ ts: row.created_at, id: row.id });
     /** Up to `count` rows strictly older than `from`, newest-first. */
