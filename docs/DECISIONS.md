@@ -11514,3 +11514,13 @@ A day off and an empty day looked the same: two grey words. Every name had its o
 - **A booking says what is wrong with it while it is made**: the person is busy then, off that day, or it is outside their hours. It is one line under the times, on a visit that is there already too. It never stops anybody. The drive there and the customer's own hours are only known once it is booked.
 - **Hours are one line a day**, "Mon, 8 AM – 5 PM". Pressing them opens the two times for that day alone. Fourteen time buttons stood in a column before.
 - Once something is booked, the Planner goes to that day.
+
+## D250 - the settings list is names, and one line says what needs somebody
+
+Every row of the settings list had a sentence under its name. Most were cut off on a phone, and a warning could hide in any of them.
+
+- **A row is an icon and a name.** What a page holds is found with the search above the list.
+- **What needs somebody is one line with one button**, the same line on top of the inbox and of Settings, on all three apps. Rows carry no signs of their own.
+- **A payment that failed comes first**, for whoever can pay it. It stops every text and takes a minute to fix. After that comes what a number or the US registration waits on.
+- The page the button opens says it in full, so the line isn't there.
+- On a computer the line sits over the page in Settings, so the list of pages never moves.
