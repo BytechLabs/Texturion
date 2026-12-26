@@ -87,14 +87,14 @@ struct TemplatesSectionView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 6)
             }
-            if templates.isEmpty {
-                SettingsCard(anchor: "templates-list") {
-                    ReadOnlyLine(t("settingsMore.noTemplatesYet")).padding(.vertical, 10)
-                }
-            } else {
-                // #274: a card for each heading the crew has written, and one without a
-                // heading for the rest.
-                SettingsRowAnchor(anchor: "templates-list") {
+            SettingsRowAnchor(anchor: "templates-list") {
+                if templates.isEmpty {
+                    SettingsCard {
+                        ReadOnlyLine(t("settingsMore.noTemplatesYet")).padding(.vertical, 10)
+                    }
+                } else {
+                    // #274: a card for each heading the crew has written, and one without a
+                    // heading for the rest.
                     ForEach(groupTemplates(templates)) { group in
                         if let label = group.label {
                             SectionLabel(label)

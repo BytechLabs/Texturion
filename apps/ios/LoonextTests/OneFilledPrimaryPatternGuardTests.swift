@@ -29,6 +29,7 @@ final class OneFilledPrimaryPatternGuardTests: XCTestCase {
     private static let allowed: [Allowed] = [
         Allowed(file: "Features/Settings/PortCards.swift", extra: 1, reason: "Check and Create are two steps of one sheet."),
         Allowed(file: "Features/Settings/GreetingRecorderControls.swift", extra: 2, reason: "Stop and Use this recording are two states of one recorder, and Call me is in a sheet of its own."),
+        Allowed(file: "Features/Settings/WorkspaceExportCard.swift", extra: 1, reason: "Export and Download are two states of one sheet: there is either a file to download or one to make."),
         Allowed(file: "Features/Settings/TextEnableCards.swift", extra: 1, reason: "Call me is filled until a code is sent; after that it is a secondary button, and Verify is the filled one."),
     ]
 
