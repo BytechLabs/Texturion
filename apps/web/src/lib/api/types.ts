@@ -1924,6 +1924,8 @@ export interface Invite {
   /** Empty while the invite is a link nobody has used. */
   email: string;
   kind?: "email" | "link";
+  /** Who a link is for, in the inviter's words. Null on an emailed invite. */
+  name?: string | null;
   role: Exclude<MemberRole, "owner">;
   invited_by: string;
   expires_at: string;
@@ -2852,6 +2854,8 @@ export interface ForYou {
   triage: ForYouTriage | null;
   /** #306. Absent from an older Worker; see {@link ForYouTotals}. */
   totals?: ForYouTotals;
+  /** Somebody else could take a customer nobody has yet. Absent from an older Worker. */
+  has_teammates?: boolean;
 }
 
 /** One derived notification (api_notifications RPC row). */

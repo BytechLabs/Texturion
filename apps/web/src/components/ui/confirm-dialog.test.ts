@@ -53,6 +53,8 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/settings/choose-number-dialog.tsx": "picker: a business number",
   "components/settings/email-row.tsx": "form: a new email address",
   "components/settings/greeting-recorder.tsx": "form: a phone number to call",
+  "components/settings/invite-row.tsx": "an invite: its role, its numbers and sending it again",
+  "components/settings/invite-teammate.tsx": "form: who to invite, and what they can do",
   "components/settings/number-access-dialog.tsx": "form: who may use a number",
   "components/settings/number-hours-dialog.tsx": "form: a number's hours",
   "components/settings/number-identity-dialog.tsx": "form: a number's name",

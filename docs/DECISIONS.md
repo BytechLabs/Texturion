@@ -11618,6 +11618,18 @@ A task typed by hand or made from a call keeps its files on its own comments. Th
 - A new link leaves the earlier ones working, because the customer may hold one. A text that is refused leaves no link behind.
 - **Only what a task says is a row.** What it doesn't say yet is a button or two for the next thing to do, and the rest is behind "More". A form for a new task is the same.
 
+## D225 - invite somebody with a link you text them (amends D185)
+
+Inviting somebody needed their email address, which a boss standing on a site rarely has. A link that went missing could not be sent again for a day, a wrong role meant cancelling and starting over, and somebody who already had a workspace never saw an invite in the phone apps.
+
+- **With the email left empty, the invite is a link.** The phones open their own share sheet with it and the website copies it. The emailed invite works as before.
+- The link is the only thing that lets somebody in, so it is shown once and we keep only its hash. It works once, for 7 days, and it can't make an admin: an admin is invited by email.
+- Whoever opens it first joins with their own email address. Somebody already on the team who opens it is told so, and the link stays good.
+- "New link" makes another at once, and the earlier one stops. An emailed invite can be sent again after 10 minutes instead of a day.
+- **The role can be changed while they haven't joined.**
+- Opening the link without an account says who is asking and for which business. Making an account from there leads back to the invitation, not to setting up a business.
+- Both phone apps show an invite from another business on For you, and joining opens that workspace.
+
 ## D226 - ticks, notes and photos wait on the phone for a signal (extends D28 and D118)
 
 Only texts to customers waited for a signal. Ticking off a task, writing a private note and adding a photo failed in a basement or on a rural site, which is where that work happens. On an iPhone, photos picked for a note could be gone by the time they were sent.
@@ -11715,6 +11727,28 @@ What there was to do on a visit went into the notes, where nothing could be tick
 - Ticking a line tells nobody.
 - **It works with no signal on the phones**, like ticking a task off (D226). Changes are kept in order and sent later.
 
+## D237 - one person's numbers are chosen from that person
+
+Who can use a number was only set on the number. To keep a new hire off the emergency line, the boss had to open each number in turn and pick everybody else, and somebody invited today saw every open number until then.
+
+- **"Numbers they can use" on a person is where it is chosen**: each number, with "Can text", "Read and notes only" or "Hidden". A change is saved as it is made. It used to be a list to read.
+- **An invite can carry the same choice**, made in the form or later from the invite's menu, so the numbers are right the moment somebody joins. "Choose numbers" shows only when there is more than one.
+- Nothing is restricted unless somebody chooses it. A number nobody touched follows the rule on the number.
+- One person's choice wins over the rule on the number, and choosing what the rule already says takes the choice away again.
+- The number's own page says who it is different for. Saving that page unchanged leaves them alone; choosing another rule there replaces every choice made on that number.
+- Owners and admins use every number, and a bookkeeper uses none, so neither has a choice. Somebody who can only look is offered "Can read" or "Hidden".
+
+## D249 - the money-back guarantee is a button
+
+The first 30 days can be refunded in full, and we say so when somebody picks a plan. To use it, they had to remember that, find the page and write an email. The Billing page said nothing about it, so somebody who cancelled there could leave without the money they were owed.
+
+- **"Get my money back" is on the Billing page**, under the card that cancels, for as long as the 30 days last. It is there after cancelling too.
+- One confirmation says what happens: the plan ends, the whole first payment comes back, and the number is kept for 30 days.
+- **A person on our side still ends the plan and issues the refund**, as they do for an email. The press sends us the request once, with the owner's address to answer to. If it can't be sent, nothing is recorded and the button stays.
+- Afterwards the card says when it was asked for and how long banks take.
+- Only the owner sees it, because it ends the plan.
+- The days count from the first paid subscription and don't start again.
+
 ## D243 - money is one line with one next step
 
 Payments (D257) and quotes (D223) each grew a row of buttons, on For you and above the message box, and each change added a line to the conversation. One $450 payment could fill half a phone.
@@ -11766,3 +11800,19 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A new task is started from the plus beside Tasks**, not from a second place in the menu.
 - **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
+
+## D258 - For you is one short list, and everything else is a line (amends D23, D183, D209, D257, D243)
+
+For you had nine headings, each with its own count and its own list, and a sentence at the top counting them all again. The one customer who had been waiting since morning was wherever the page had put them.
+
+- **What needs somebody is one list with no heading**: texts that didn't go, today's visits, new customers nobody has answered, tasks that are late or for today, reminders that are due, then customers waiting for an answer, newest first. Five show, and each kind keeps a place among them, so ten waiting customers can't push a late task out of sight. Today's visits all show, however many there are. Somebody who waits because nobody took their call says "Missed call" or "Left a voicemail", at the time they rang (`missed_call` from the server), until a person calls or texts back. "Show all" opens the rest.
+- **Everything else is one line each**: a name and one figure, such as "Money you're owed, $1,835". It opens where it stands, and comes into view when it was at the bottom of a phone. A line says something in colour only when part of it is late. Late is amber; red is for what failed or was missed. A line whose figure is all there is doesn't open: "Quotes won, 1 of 5 in 30 days" opens once five quotes have been answered, on the rate and what it was before.
+- **A customer nobody has taken says "Unassigned"** when there is a crew, unless they are a new lead, which nobody has answered by definition.
+- **Money somebody only wrote down isn't late the same day.** A request is late from the moment a reminder would have been fair, about a day after it was made. Once a reminder has gone out, the row says "Reminded" instead of how late it is.
+- **The number beside For you is the length of that list**, and in the apps the tab has a mark while there is something in it. Tasks with no day, or for later, no longer count.
+- **Showing one phone number and arranging the page are behind one button.** A page showing one number says so, with a cross to show them all.
+- **Arranging stays** (#736), as one list of every part of the page: drag one to its place, or press its handle to move it up or down, and choose whether it is a line, stays open or is hidden. A computer can also keep one open and wide, under the list of needs. One kept open stands where it was put. Nobody has to arrange anything, and the list of needs can't be taken off or moved. "Waiting on you" and "Chase these" are no longer panels. A saved page that names them still opens, and phones that aren't updated yet keep theirs.
+- **Nothing is on the page twice.** A task for today isn't in "My other tasks", a missed call somebody still has to answer isn't in "Recent calls", and "Quotes won" names only customers somebody marked as quoted by hand, since a quote sent from here is in "Quotes with no answer". How many have no answer is said there and nowhere else. A call to a customer that nobody picked up has its own sign and says "Called, no answer", and a voicemail has one too.
+- **One sign means one thing, here and in a conversation.** A bell is a reminder of your own. A reminder sent to a customer has the sign of a sent text.
+- A line with nothing behind it isn't there. With nothing at all, the page says so once.
+- The rules for what is in the list and in what order are in `packages/shared/src/needs-you.ts`, with one set of examples all three apps run.

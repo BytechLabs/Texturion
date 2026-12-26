@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.features.foryou.MoneyOwedPanel
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.features.thread.MoneyLines
 import com.loonext.android.features.thread.threadPayments
@@ -134,6 +135,22 @@ class MoneyOwedTest {
         }
     }
 
+    private fun panel(dark: Boolean = false, locale: String = "en", fontScale: Float = 1f) {
+        val who = ""","contact":{"name":"Maria Alvarez","phone_e164":"+14155550177"}"""
+        val reminded = ""","contact":{"name":null,"phone_e164":"+14155550133"},"reminded_at":"2026-07-14T12:00:00Z""""
+        val owed = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<MoneyOwed>(
+            """{"data":[${wire(extra = who)},${wire("r2", "expired", """"mark_paid"""", reminded)}],
+               "total":2,"totals":[{"currency":"cad","amount_cents":90000}]}""",
+        )
+        host(dark, locale, fontScale) { actions ->
+            val scope = rememberCoroutineScope()
+            val changer = remember {
+                PaymentChanger(PaymentsRepository(server.graph.api), "co_1", scope, locale, actions.notice, actions.undoable, {})
+            }
+            MoneyOwedPanel(owed, changer, onOpenConversation = {})
+        }
+    }
+
     private fun waitUntil(met: () -> Boolean) = compose.waitUntil(10_000) {
         compose.waitForIdle()
         met()
@@ -194,6 +211,62 @@ class MoneyOwedTest {
         thread(ready = true, rows = wire(status = "expired", actions = """"mark_paid""""), canAct = false)
         waitUntil { shows("Water heater") }
         assertFalse(shows("Mark paid"))
+    }
+
+    @Test
+    fun `the list adds it up and reminds from the row`() {
+        panel()
+        assertTrue(shows("$900"))
+        compose.onNodeWithContentDescription("Reminded", useUnmergedTree = true).assertExists()
+        press("Maria Alvarez")
+        press("Send a reminder")
+        waitUntil { server.sent.isNotEmpty() }
+        assertEquals("POST /v1/payment-requests/r1/remind {}", server.sent.single().trim())
+    }
+
+    @Test
+    fun `picture of the list`() {
+        panel()
+        shoot("owed-list")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun `picture of the list in French, dark, small and large`() {
+        panel(dark = true, locale = "fr-CA", fontScale = 1.5f)
+        shoot("owed-list-fr")
+    }
+
+    @Test
+    fun `picture of the thread`() {
+        thread(ready = true, rows = wire() + "," + wire("r2", "paid", """"mark_unpaid"""", ""","paid_at":"${java.time.Instant.now()}","paid_by":"cash""""))
+        waitUntil { shows("Paid") }
+        shoot("owed-thread")
+    }
+
+    @Test
+    fun `picture of asking for a payment`() {
+        thread(ready = true, formOpen = true)
+        waitUntil { shows("Ask for payment") }
+        type("Amount in CAD", "450")
+        shoot("owed-ask")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun `picture of the thread in French, dark and small`() {
+        thread(ready = true, rows = wire(), dark = true, locale = "fr-CA")
+        waitUntil { shows("dus depuis") }
+        shoot("owed-thread-fr")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun `picture of writing a payment down, in French and dark`() {
+        thread(ready = false, dark = true, locale = "fr-CA", formOpen = true)
+        waitUntil { shows("Montant en CAD") }
+        type("Montant en CAD", "450")
+        shoot("owed-record-fr")
     }
 
     private fun shoot(name: String) {
