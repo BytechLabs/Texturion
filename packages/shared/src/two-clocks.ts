@@ -79,19 +79,6 @@ export function bothClocks(there: string, here?: string | null): string {
 }
 
 /**
- * The same two facts for a screen reader, spelled out.
- *
- * A comma is only a pause, and "8:00 AM their time, 11:00 AM yours" does not say
- * that the two are the same moment.
- * Used as the accessible name wherever {@link bothClocks} is the visible text.
- */
-export function bothClocksSpoken(there: string, here?: string | null): string {
-  const t = there.trim();
-  if (!here || sameClock(t, here)) return t;
-  return `${t} ${CLOCK_THERE}, which is ${here.trim()} ${CLOCK_HERE}`;
-}
-
-/**
  * Which clock a typed time is being read in — the switch #539 asks for
  * ("why cant i choose? let me switch?").
  *

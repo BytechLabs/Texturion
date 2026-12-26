@@ -154,7 +154,7 @@ struct A11yAuditHost: View {
                         )
                     },
                     clock: nil,
-                    onUpdate: { _, _, _, _ in .failed },
+                    onUpdate: { _, _ in .failed },
                     onCancel: { _ in }
                 )
             }

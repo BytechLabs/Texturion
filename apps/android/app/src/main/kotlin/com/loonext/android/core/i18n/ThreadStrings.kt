@@ -332,7 +332,9 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Scheduled strip (#233) ---------------------------------------------
         "thread.scheduledWaiting" to "Waiting",
-        "thread.cancelScheduledAria" to "Cancel the message scheduled for {when}",
+        "thread.scheduledGoesOut" to "Goes out {when}",
+        "thread.scheduledGoingOut" to "Going out now",
+        "thread.scheduledDontSend" to "Don't send",
 
         // --- Asking for payment (#224), the parts payments.* does not carry --------
         "thread.askAmountLabel" to "Amount in {currency}",
@@ -493,7 +495,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Send later (#233 / #539) ---------------------------------------------------
         "thread.scheduledConfirm" to "Sending {when}.",
-        "thread.scheduledActions" to "Scheduled text actions",
         "thread.scheduledEditText" to "Edit text",
         "thread.scheduledChangeTime" to "Change time",
         "thread.scheduledUpdateFailed" to "That scheduled text could not be updated. Try again.",
@@ -1167,7 +1168,9 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Scheduled strip (#233) ---------------------------------------------
         "thread.scheduledWaiting" to "En attente",
-        "thread.cancelScheduledAria" to "Annuler le message prévu pour {when}",
+        "thread.scheduledGoesOut" to "Part {when}",
+        "thread.scheduledGoingOut" to "Part maintenant",
+        "thread.scheduledDontSend" to "Ne pas envoyer",
 
         // --- Asking for payment (#224), the parts payments.* does not carry --------
         "thread.askAmountLabel" to "Montant en {currency}",
@@ -1336,7 +1339,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Send later (#233 / #539) ---------------------------------------------------
         "thread.scheduledConfirm" to "Envoi {when}.",
-        "thread.scheduledActions" to "Actions du texto programmé",
         "thread.scheduledEditText" to "Modifier le texte",
         "thread.scheduledChangeTime" to "Changer l’heure",
         "thread.scheduledUpdateFailed" to "Impossible de modifier ce texto programmé. Réessayez.",

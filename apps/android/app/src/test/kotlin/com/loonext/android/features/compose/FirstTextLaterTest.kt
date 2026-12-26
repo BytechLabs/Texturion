@@ -161,15 +161,14 @@ class FirstTextLaterTest {
                         ScheduledStrip(
                             rows = listOf(text("a", "Here is the finished porch."), text("b", "")),
                             clock = null,
-                            onUpdate = { _, _, _, _ -> ScheduleOutcome.Failed },
+                            onUpdate = { _, _ -> ScheduleOutcome.Failed },
                             onCancel = {},
                         )
                     }
                 }
             }
         }
-        compose.onNodeWithText("2 photos").assertExists()
-        assertTrue(compose.onAllNodes(hasText(". 2 photos", substring = true)).fetchSemanticsNodes().size == 1)
+        assertTrue(compose.onAllNodes(hasText("2 photos")).fetchSemanticsNodes().size == 2)
         shoot("scheduled-with-photos")
     }
 }

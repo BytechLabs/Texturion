@@ -177,16 +177,19 @@ export function useScheduleMessage() {
   });
 }
 
+/** What can be changed about a waiting text. `send_now` goes by the server's clock. */
+export interface ScheduledTextPatch {
+  body?: string;
+  send_at?: string;
+  send_now?: true;
+  quiet_hours_confirmed?: boolean;
+}
+
 export function useUpdateScheduledMessage() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...body }: {
-      id: string;
-      body?: string;
-      send_at?: string;
-      quiet_hours_confirmed?: boolean;
-    }) => apiFetch<{ scheduled_message: ScheduledMessage }>(`/v1/scheduled-messages/${id}`, {
+    mutationFn: ({ id, ...body }: ScheduledTextPatch & { id: string }) => apiFetch<{ scheduled_message: ScheduledMessage }>(`/v1/scheduled-messages/${id}`, {
       method: "PATCH",
       companyId,
       body,

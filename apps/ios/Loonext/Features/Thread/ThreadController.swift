@@ -496,20 +496,9 @@ final class ThreadController {
         }
     }
 
-    func updateScheduled(
-        id: String,
-        body: String?,
-        sendAtISO: String?,
-        quietHoursConfirmed: Bool
-    ) async -> ScheduleOutcome {
+    func updateScheduled(id: String, change: ScheduledTextChange) async -> ScheduleOutcome {
         do {
-            _ = try await repo.rescheduleMessage(
-                companyId: companyId,
-                id: id,
-                sendAtISO: sendAtISO,
-                body: body,
-                quietHoursConfirmed: quietHoursConfirmed
-            )
+            _ = try await repo.changeScheduledMessage(companyId: companyId, id: id, change)
             try? await refreshScheduled()
             return .scheduled
         } catch let error as ApiError

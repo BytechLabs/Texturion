@@ -1,10 +1,10 @@
 "use client";
 
-import { AlertTriangle, Clock, Ellipsis, X } from "lucide-react";
+import { AlertTriangle, Clock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { SCHEDULED_BODY_MAX, scheduledClockProvenance, scheduledHoldText } from "@loonext/shared";
+import { SCHEDULED_BODY_MAX, scheduledHoldText } from "@loonext/shared";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -22,48 +22,43 @@ import {
   useScheduledMessages,
   useUpdateScheduledMessage,
 } from "@/lib/api/scheduled-messages";
-import type { QuietHoursConfirmation, ScheduledMessage } from "@/lib/api/scheduled-messages";
+import type { ScheduledMessage, ScheduledTextPatch } from "@/lib/api/scheduled-messages";
 import type { DestinationClock } from "@/lib/api/types";
-import { twoClockLabel, twoClockSpoken } from "@/lib/format/time";
+import { twoClockLabel } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 import { QuietHoursConfirm, SendLaterDialog } from "./send-later-menu";
 
+/** Below this many, all of them show. */
+const FOLDS_FROM = 3;
+
 /**
- * #233 — what this thread is about to say, before it says it.
+ * #233: what this conversation is about to say, under what it has said. An
+ * outlined text on our side, with a clock and when it goes out, so it can't be
+ * taken for one that went. Pressing it changes or stops it.
  *
- * Design notes:
- *
- * - **It sits with the COMPOSER, not in the message history.** A scheduled
- *   message is not a message; it has no delivery status and may never become
- *   one. Putting it in the transcript would mean the reader has to check a
- *   badge before believing that anything above the fold was actually sent, and
- *   the whole reason this is a separate table is that nothing which reads
- *   messages should ever show an unsent one.
- * - A row opens to show the full text. The strip hides when the queue is empty.
- * - **Disclosure is the point.** A held message says WHY in the words the API
- *   chose, and wears the amber accent this product already uses for "needs a
- *   human". `docs/DECISIONS.md` makes that binding: silent disappearance is the
- *   one unacceptable option, and a strip that showed only the time would be
- *   silent about the only state that matters.
- * - Cancel takes effect immediately. The toast offers Undo.
+ * A held one says why in the words the shared module chose, in amber, with the
+ * way out beside it (docs/DECISIONS.md: a text never disappears in silence).
  */
 export function ScheduledStrip({ conversationId, clock }: {
   conversationId: string;
   clock: DestinationClock | null;
 }) {
+  const t = useT();
   const scheduled = useScheduledMessages(conversationId);
   const cancel = useCancelScheduledMessage();
+  const [all, setAll] = useState(false);
 
   const rows = scheduled.data ?? [];
-  // No skeleton and no empty state. This is a strip that is usually absent, and
-  // reserving space for it on every thread would be a permanent cost paid for a
-  // rare event.
   if (rows.length === 0) return null;
+  const next = rows.find((row) => row.status !== "held");
+  const folded = !all && rows.length >= FOLDS_FROM;
+  // One that is stuck is never folded away.
+  const shown = folded ? rows.filter((row) => row === next || row.status === "held") : rows;
 
   return (
-    <ul className="mx-auto flex w-full max-w-[42rem] flex-col gap-1 px-1 pb-1.5">
-      {rows.map((row) => (
-        <ScheduledRow
+    <ul className="flex max-h-[min(16rem,30dvh)] w-full shrink-0 flex-col items-end gap-2 overflow-y-auto overscroll-contain px-4 pb-2 md:px-6">
+      {shown.map((row) => (
+        <ScheduledText
           key={row.id}
           row={row}
           clock={clock}
@@ -71,11 +66,18 @@ export function ScheduledStrip({ conversationId, clock }: {
           cancelling={cancel.isPending && cancel.variables === row.id}
         />
       ))}
+      {shown.length < rows.length && (
+        <li>
+          <Button variant="ghost" size="sm" onClick={() => setAll(true)}>
+            {t("quotes.showAll", { count: rows.length })}
+          </Button>
+        </li>
+      )}
     </ul>
   );
 }
 
-function ScheduledRow({
+function ScheduledText({
   row,
   clock,
   onCancel,
@@ -88,124 +90,81 @@ function ScheduledRow({
 }) {
   const t = useT();
   const update = useUpdateScheduledMessage();
-  const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [pickingTime, setPickingTime] = useState(false);
-  const [quietTime, setQuietTime] = useState<QuietHoursConfirmation | null>(null);
+  /** What was asked for, and the hour it is there, until somebody confirms it. */
+  const [late, setLate] = useState<{ patch: ScheduledTextPatch; localHour: number | null } | null>(null);
   const held = row.status === "held";
   const holdText = scheduledHoldText(row.held_reason_key, row.held_reason, t);
   const canEdit = scheduledActionAllowed(row, "edit");
+  const canCancel = scheduledActionAllowed(row, "cancel");
   const mediaLabel = scheduledMediaLabel(row);
+  const busy = update.isPending || cancelling;
 
-  async function save(patch: { body?: string; send_at?: string; quiet_hours_confirmed?: boolean }) {
+  async function save(patch: ScheduledTextPatch) {
     try {
       await update.mutateAsync({ id: row.id, ...patch });
       setDraft(null);
     } catch (error) {
-      if (error instanceof ApiError && error.code === "quiet_hours_confirmation_required" && patch.send_at) {
-        setQuietTime({ sendAt: patch.send_at, localHour: scheduledQuietHour(error) });
+      if (error instanceof ApiError && error.code === "quiet_hours_confirmation_required") {
+        setLate({ patch, localHour: scheduledQuietHour(error) });
         return;
       }
       toast.error(t("thread.scheduledUpdateFailed"));
     }
   }
 
-  return (
-    <li
-      className={cn(
-        "flex items-start gap-2 rounded-app-ctrl border px-2.5 py-1.5 text-xs",
-        held
-          ? "border-app-amber/40 bg-app-amber/10 text-foreground"
-          : "border-border bg-secondary/40 text-muted-foreground",
-      )}
-    >
-      {held ? (
-        <AlertTriangle
-          className="mt-0.5 size-3.5 shrink-0 text-app-amber"
-          strokeWidth={1.75}
-          aria-hidden
-        />
-      ) : (
-        <Clock
-          className="mt-0.5 size-3.5 shrink-0"
-          strokeWidth={1.75}
-          aria-hidden
-        />
-      )}
-      <div className="min-w-0 flex-1">
-        <button
-          type="button"
-          aria-expanded={expanded}
-          className={cn("block min-h-11 w-full text-left md:min-h-8", expanded ? "whitespace-pre-wrap break-words" : "truncate")}
-          onClick={() => setExpanded(!expanded)}
-        >
-          <span className="font-medium text-foreground">
-            {held ? t("tasks.scheduledWaiting") : sendAtLabel(row, t)}
-          </span>
-          {". "}
-          {row.body || mediaLabel}
-        </button>
-        {row.body && mediaLabel && <p className="mt-0.5">{mediaLabel}</p>}
-        {/* The reason, in ONE sentence chosen by the shared module. Not
-            paraphrased here: three clients paraphrasing one sentence is how one
-            of them ends up saying nothing at all.
+  const words = (
+    <>
+      {row.body && <span className="line-clamp-4 whitespace-pre-wrap break-words">{row.body}</span>}
+      {mediaLabel && <span className={cn("block", row.body && "text-[13px] text-app-muted")}>{mediaLabel}</span>}
+    </>
+  );
+  const bubble = cn(
+    "max-w-full rounded-[18px] border bg-app-paper px-3.5 py-2.5 text-left text-[16px] leading-[1.45] text-app-ink [border-bottom-right-radius:5px] md:text-[14px]",
+    held ? "border-app-amber" : "border-app-muted-2",
+  );
+  const goesOut = Date.parse(row.send_at) <= Date.now()
+    ? t("thread.scheduledGoingOut")
+    : t("thread.scheduledGoesOut", { when: sendAtLabel(row, t) });
+  const Sign = held ? AlertTriangle : Clock;
 
-            #228: the key where we have words for it, the stored English
-            otherwise. */}
-        {held && holdText && (
-          <p className="mt-0.5 text-app-amber">{holdText}</p>
-        )}
-        {!held && (
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
-            {t(scheduledClockProvenance(row.clock_source))}
-          </p>
-        )}
-        {held && canEdit && (
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            className="h-auto p-0 text-xs"
-            disabled={update.isPending || cancelling}
-            onClick={() => setPickingTime(true)}
-          >
-            {t("thread.pickAnotherTime")}
-          </Button>
-        )}
-      </div>
-      {canEdit && (
+  return (
+    <li className="flex max-w-[82%] flex-col items-end gap-1 md:max-w-[min(85%,34rem)]">
+      {canEdit || canCancel ? (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="tap-target size-6"
-              aria-label={t("thread.scheduledActions")}
-              disabled={update.isPending || cancelling}
-            >
-              <Ellipsis className="size-3.5" />
-            </Button>
+          <DropdownMenuTrigger
+            disabled={busy}
+            className={cn(bubble, "outline-none hover:bg-app-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60")}
+          >
+            {words}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setDraft(row.body)}>{t("thread.scheduledEditText")}</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setPickingTime(true)}>{t("thread.scheduledChangeTime")}</DropdownMenuItem>
+            {canEdit && <DropdownMenuItem onSelect={() => void save({ send_now: true })}>{t("thread.sendNow")}</DropdownMenuItem>}
+            {canEdit && <DropdownMenuItem onSelect={() => setDraft(row.body)}>{t("thread.scheduledEditText")}</DropdownMenuItem>}
+            {canEdit && <DropdownMenuItem onSelect={() => setPickingTime(true)}>{t("thread.scheduledChangeTime")}</DropdownMenuItem>}
+            {canCancel && <DropdownMenuItem variant="destructive" onSelect={onCancel}>{t("thread.scheduledDontSend")}</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
+      ) : (
+        <div className={bubble}>{words}</div>
       )}
-      {scheduledActionAllowed(row, "cancel") && (
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={cancelling || update.isPending}
-          aria-label={t("thread.scheduledCancelAria", {
-            when: sendAtSpoken(row, t),
-          })}
-          className="tap-target -mr-1 flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 ease-out hover:bg-secondary hover:text-foreground disabled:opacity-45"
-        >
-          <X className="size-3.5" strokeWidth={1.75} />
-        </button>
-      )}
+      <p className={cn("flex items-start gap-1.5 px-1 text-[13px]", held ? "text-app-amber" : "text-app-muted")}>
+        <Sign className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+        <span className="min-w-0">
+          {held ? holdText ?? t("tasks.scheduledWaiting") : goesOut}
+          {held && canEdit && (
+            <button
+              type="button"
+              className="tap-target ml-1.5 rounded-sm font-medium underline-offset-2 hover:underline disabled:opacity-50"
+              disabled={busy}
+              onClick={() => void save({ send_now: true })}
+            >
+              {t("thread.sendNow")}
+            </button>
+          )}
+        </span>
+      </p>
       <ConfirmDialog
         open={draft !== null}
         onOpenChange={(open) => { if (!open) setDraft(null); }}
@@ -232,10 +191,11 @@ function ScheduledRow({
         />
       )}
       <QuietHoursConfirm
-        open={quietTime !== null}
-        localHour={quietTime?.localHour ?? null}
-        onOpenChange={(open) => { if (!open) setQuietTime(null); }}
-        onConfirm={() => { if (quietTime) void save({ send_at: quietTime.sendAt, quiet_hours_confirmed: true }); }}
+        open={late !== null}
+        localHour={late?.localHour ?? null}
+        now={late?.patch.send_now}
+        onOpenChange={(open) => { if (!open) setLate(null); }}
+        onConfirm={() => { if (late) void save({ ...late.patch, quiet_hours_confirmed: true }); }}
       />
     </li>
   );
@@ -266,20 +226,6 @@ export function sendAtLabel(
 ): string {
   return (
     twoClockLabel(row.send_at, row.clock_timezone, undefined, t.locale) ||
-    t("thread.scheduledFallback")
-  );
-}
-
-/** The same, as a sentence, for the cancel button's accessible name. */
-export function sendAtSpoken(
-  row: {
-    send_at: string;
-    clock_timezone: string;
-  },
-  t: Translate,
-): string {
-  return (
-    twoClockSpoken(row.send_at, row.clock_timezone, undefined, t.locale) ||
     t("thread.scheduledFallback")
   );
 }

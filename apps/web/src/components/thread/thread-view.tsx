@@ -426,6 +426,7 @@ function ThreadLoaded({
 
   const threadNotices = (
     <>
+      <ScheduledStrip conversationId={conversationId} clock={conversation.destination_clock} />
       {!banner && conversation.viewer_level === "text" && (
         <TheirTime
           clock={conversation.destination_clock}
@@ -440,10 +441,7 @@ function ThreadLoaded({
     </>
   );
   const threadActions = (
-    <>
-      <ScheduledStrip conversationId={conversationId} clock={conversation.destination_clock} />
-      <PresenceStrip viewers={presence.viewers} />
-    </>
+    <PresenceStrip viewers={presence.viewers} />
   );
 
   const canWrite = roleHasCapability(role, "conversations.note");

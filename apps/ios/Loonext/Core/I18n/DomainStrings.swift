@@ -402,8 +402,7 @@ enum DomainStrings {
                 "Calendar sync is disconnected or has not checked in recently, so this "
                 + "reminder is waiting. It will send after sync is verified again.",
             "domain.scheduledHoldCustomerReplied":
-                "They replied after you scheduled this, so we held it rather than "
-                + "talk over them. Send it anyway, or cancel it.",
+                "They wrote back first, so this text hasn't gone out.",
             "domain.scheduledHoldOptedOut":
                 "They replied STOP after you scheduled this, so it was not sent. Only "
                 + "they can undo that.",
@@ -524,7 +523,6 @@ enum DomainStrings {
             "domain.twoClocksThere": "their time",
             "domain.twoClocksHere": "yours",
             "domain.twoClocksLine": "{there} their time, {here} yours",
-            "domain.twoClocksSpoken": "{there} their time, which is {here} yours",
             "domain.twoClocksChoiceTheirs": "Their time",
             "domain.twoClocksChoiceYours": "Your time",
             // ── Taking your own access away (#315) — SelfDowngrade.swift ────────────
@@ -901,9 +899,7 @@ enum DomainStrings {
                 + "vérifiée récemment, alors ce rappel est en attente. Il partira après "
                 + "une nouvelle vérification.",
             "domain.scheduledHoldCustomerReplied":
-                "Le client a répondu après votre programmation, alors nous avons "
-                + "retenu le message plutôt que de lui couper la parole. Envoyez-le "
-                + "quand même, ou annulez-le.",
+                "Le client a écrit entre-temps, alors ce texto n'est pas parti.",
             "domain.scheduledHoldOptedOut":
                 "Le client a répondu STOP après votre programmation, alors le message "
                 + "n'a pas été envoyé. Lui seul peut annuler cela.",
@@ -1034,7 +1030,6 @@ enum DomainStrings {
             "domain.twoClocksThere": "à leur heure",
             "domain.twoClocksHere": "à la vôtre",
             "domain.twoClocksLine": "{there} à leur heure, {here} à la vôtre",
-            "domain.twoClocksSpoken": "{there} à leur heure, ce qui fait {here} à la vôtre",
             "domain.twoClocksChoiceTheirs": "Son heure locale",
             "domain.twoClocksChoiceYours": "Votre heure locale",
             // ── Taking your own access away (#315) — SelfDowngrade.swift ────────────

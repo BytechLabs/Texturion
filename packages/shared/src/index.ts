@@ -1110,7 +1110,6 @@ export {
 // date formatter.
 export {
   bothClocks,
-  bothClocksSpoken,
   CLOCK_CHOICE_DEFAULT,
   CLOCK_CHOICE_LABELS,
   CLOCK_HERE,

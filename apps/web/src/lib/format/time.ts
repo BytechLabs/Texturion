@@ -328,32 +328,19 @@ export function twoClockLabel(
   readerZone?: string,
   locale?: string,
 ): string {
-  return formatTwoClocks("domain.twoClocksLine", iso, destinationZone, readerZone, locale);
-}
-
-/** The same two facts as a sentence, for an accessible name. */
-export function twoClockSpoken(
-  iso: string,
-  destinationZone: string,
-  readerZone?: string,
-  locale?: string,
-): string {
-  return formatTwoClocks("domain.twoClocksSpoken", iso, destinationZone, readerZone, locale);
-}
-
-function formatTwoClocks(
-  key: "domain.twoClocksLine" | "domain.twoClocksSpoken",
-  iso: string,
-  destinationZone: string,
-  readerZone?: string,
-  locale?: string,
-): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
   const here = wallClock(at, readerZone, undefined, locale).trim();
   const there = wallClock(at, destinationZone, here, locale).trim();
   if (sameClock(there, here) || !here) return there;
-  return makeTranslate(resolveLocale(locale, null))(key, { there, here });
+  const mine = readerZone ?? browserTimezone();
+  // The day is said once when it is the same day for both.
+  const dayIn = (zone?: string) => zone && zonedWallClock(iso, zone)?.date;
+  const sameDay = dayIn(destinationZone) === dayIn(mine);
+  return makeTranslate(resolveLocale(locale, null))("domain.twoClocksLine", {
+    there,
+    here: sameDay ? getFormatter(locale, mine, { timeStyle: "short" }).format(at) : here,
+  });
 }
 
 /**

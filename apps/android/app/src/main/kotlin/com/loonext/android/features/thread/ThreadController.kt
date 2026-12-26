@@ -531,13 +531,8 @@ class ThreadController(
         return ScheduleOutcome.Scheduled
     }
 
-    suspend fun updateScheduled(
-        id: String,
-        body: String?,
-        sendAtIso: String?,
-        quietHoursConfirmed: Boolean,
-    ): ScheduleOutcome = try {
-        repo.rescheduleMessage(companyId, id, sendAtIso, body, quietHoursConfirmed)
+    suspend fun updateScheduled(id: String, change: ScheduledTextChange): ScheduleOutcome = try {
+        repo.changeScheduledMessage(companyId, id, change)
         runCatching { refreshScheduled() }
         ScheduleOutcome.Scheduled
     } catch (cause: ApiDecodeException) {

@@ -175,17 +175,17 @@ async function checkShortThreadActions(inbox, api) {
     const money = payment.getByRole("button", { name: /Open money, tasks and notes$/ });
     await money.waitFor();
     await payment.getByRole("button", { name: "Book the work", exact: true }).waitFor();
-    const scheduledActions = payment.getByRole("button", { name: /Cancel the message scheduled for/ });
-    await scheduledActions.last().waitFor({ state: "attached" });
-    assert.equal(await scheduledActions.count(), 7);
+    const waitingTexts = payment.getByRole("button", { name: /^Scheduled test text/ });
+    await payment.getByRole("button", { name: "Show all 7", exact: true }).click();
+    assert.equal(await waitingTexts.count(), 7);
     const timeline = payment.getByRole("log");
     const timelineHeight = () => timeline.evaluate((element) => element.clientHeight);
     assert.ok(await timelineHeight() >= 120, "Desktop keeps room to read conversation history");
 
     await payment.setViewportSize({ width: 320, height: 560 });
     assert.ok(await timelineHeight() >= 120, "Mobile keeps room to read conversation history");
-    await scheduledActions.last().click({ trial: true });
-    await scheduledActions.first().click({ trial: true });
+    await waitingTexts.last().click({ trial: true });
+    await waitingTexts.first().click({ trial: true });
     await money.click({ position: { x: 24, y: 24 } });
     await payment.getByText("Draft, Draft quote 1", { exact: true }).waitFor();
     await payment.getByRole("button", { name: "Send a quote or ask for a payment", exact: true }).click();

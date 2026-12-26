@@ -98,7 +98,7 @@ export const SCHEDULED_HOLD_REASONS = {
    * arriving after they already said yes reads as a robot talking over them.
    */
   customer_replied:
-    "They replied after you scheduled this, so we held it rather than talk over them. Send it anyway, or cancel it.",
+    "They wrote back first, so this text hasn't gone out.",
 
   /**
    * A STOP arrived in between. Terminal, and the copy says so — binding: an

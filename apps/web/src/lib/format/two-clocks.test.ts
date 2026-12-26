@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { twoClockLabel, twoClockSpoken } from "./time";
+import { twoClockLabel } from "./time";
 
 /**
  * #539 — a scheduled time has to say whose clock it is on.
@@ -25,6 +25,11 @@ describe("twoClockLabel (#539)", () => {
     expect(line).toContain("11:00");
     expect(line).toContain("their time");
     expect(line).toContain("yours");
+  });
+
+  it("says the day once unless it is another day there", () => {
+    expect(twoClockLabel(AT, VANCOUVER, TORONTO).match(/Tue/g)).toHaveLength(1);
+    expect(twoClockLabel("2026-08-12T05:00:00Z", VANCOUVER, TORONTO)).toMatch(/^Tue .*their time, Wed /);
   });
 
   it("says one plain time when the customer is in town", () => {
@@ -62,7 +67,6 @@ describe("twoClockLabel (#539)", () => {
 
   it("returns nothing for an unparseable stamp, so the caller can fall back", () => {
     expect(twoClockLabel("not a date", TORONTO, TORONTO)).toBe("");
-    expect(twoClockSpoken("not a date", TORONTO, TORONTO)).toBe("");
   });
 
   it("falls back to the reader's clock for a zone the runtime rejects", () => {
@@ -73,17 +77,10 @@ describe("twoClockLabel (#539)", () => {
     expect(line).not.toContain("their time");
   });
 
-  it("speaks the difference rather than punctuating it", () => {
-    const spoken = twoClockSpoken(AT, VANCOUVER, TORONTO);
-    expect(spoken).toContain("which is");
-    expect(spoken).not.toContain("·");
-  });
-
-  it("names both clocks in Canadian French on screen and when spoken", () => {
+  it("names both clocks in Canadian French on screen", () => {
     expect(twoClockLabel(AT, VANCOUVER, TORONTO, "fr-CA")).toMatch(/8.*à leur heure, .*11.*à la vôtre/u);
-    expect(twoClockSpoken(AT, VANCOUVER, TORONTO, "fr-CA")).toMatch(/8.*à leur heure, ce qui fait .*11.*à la vôtre/u);
     expect(twoClockLabel(AT, "America/New_York", TORONTO, "fr-CA")).toBe(
-      twoClockSpoken(AT, TORONTO, TORONTO, "fr-CA"),
+      twoClockLabel(AT, TORONTO, TORONTO, "fr-CA"),
     );
   });
 });

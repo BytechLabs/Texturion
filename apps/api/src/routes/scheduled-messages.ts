@@ -299,6 +299,8 @@ const updateSchema = z.object({
   /** Empty only when its files say it all. */
   body: z.string().trim().max(SCHEDULED_BODY_MAX).optional(),
   send_at: z.iso.datetime().optional(),
+  /** Goes out with the next run, within a minute. Read by our clock, not theirs. */
+  send_now: z.literal(true).optional(),
   quiet_hours_confirmed: z.boolean().optional(),
 });
 
@@ -364,10 +366,10 @@ scheduledMessageRoutes.patch(
     }
     if (patchBody.body !== undefined) patch.body = patchBody.body;
 
-    if (patchBody.send_at !== undefined) {
-      const sendAt = new Date(patchBody.send_at);
+    if (patchBody.send_now || patchBody.send_at !== undefined) {
       const now = Date.now();
-      if (Number.isNaN(sendAt.getTime()) || sendAt.getTime() <= now) {
+      const sendAt = new Date(patchBody.send_now ? now : patchBody.send_at ?? "");
+      if (!patchBody.send_now && (Number.isNaN(sendAt.getTime()) || sendAt.getTime() <= now)) {
         throw new ApiError(
           "validation_failed",
           "That time has already passed. Pick one in the future.",

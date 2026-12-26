@@ -277,6 +277,42 @@ describe("PATCH /v1/scheduled-messages/:id follows the machine (#722)", () => {
     });
   });
 
+  it("sends a held text now, by its own clock, once a quiet hour is confirmed", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-28T06:30:00Z"), toFake: ["Date"] });
+    try {
+      const sb = supabaseStub(env);
+      sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+      sb.on("GET", "/rest/v1/scheduled_messages", () => ({
+        status: "held",
+        media: [],
+        conversation_id: CONVERSATION_ID,
+        created_by: auth.subject,
+        conversations: { phone_number_id: null, contact_phone_e164: "+14155550123", contacts: { timezone: "America/Los_Angeles" } },
+      }));
+      sb.on("GET", "/rest/v1/messages", () => []);
+      sb.on("GET", "/rest/v1/companies", () => [{ id: COMPANY_ID }]);
+      sb.on("PATCH", "/rest/v1/scheduled_messages", () => [{ id: SCHEDULED_ID, status: "pending" }]);
+      stubFetch(jwksRoute(auth), sb.route);
+      const token = await auth.token();
+      const sendNow = (body: Record<string, unknown>) =>
+        apiRequest(app, env, token, `/v1/scheduled-messages/${SCHEDULED_ID}`, {
+          method: "PATCH", companyId: COMPANY_ID, body: { send_now: true, ...body },
+        });
+
+      const late = await sendNow({});
+      const refused = await late.json<{ error: { code: string } }>();
+      expect(refused.error.code).toBe("quiet_hours_confirmation_required");
+      expect(sb.find("PATCH", "/rest/v1/scheduled_messages")).toHaveLength(0);
+
+      expect((await sendNow({ quiet_hours_confirmed: true })).status).toBe(200);
+      expect(sb.find("PATCH", "/rest/v1/scheduled_messages")[0].body).toMatchObject({
+        status: "pending", send_at: "2026-12-28T06:30:00.000Z", held_reason_key: null,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hands a rescheduled text to the person who picked the time only when its author can no longer text", async () => {
     const author = "77777777-8888-4999-8aaa-bbbbbbbbbbbb";
     for (const authorMayText of [true, false]) {

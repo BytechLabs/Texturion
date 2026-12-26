@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.loonext.android.core.model.ScheduledMessage
@@ -55,7 +56,7 @@ class ThreadActionCardsTest {
                         ScheduledStrip(
                             rows = rows,
                             clock = null,
-                            onUpdate = { _, _, _, _ -> ScheduleOutcome.Failed },
+                            onUpdate = { _, _ -> ScheduleOutcome.Failed },
                             onCancel = {},
                         )
                     }
@@ -66,6 +67,7 @@ class ThreadActionCardsTest {
 
         val send = compose.onNodeWithText("Send")
         send.assertIsDisplayed()
+        compose.onNodeWithText("Show all $rowCount").performScrollTo().performClick()
         compose.onNodeWithText(lastBody, substring = true).performScrollTo().assertIsDisplayed()
         send.assertIsDisplayed().performTouchInput { click() }
         compose.runOnIdle { assertEquals(1, taps) }

@@ -332,7 +332,9 @@ enum ThreadStrings {
 
             // --- Scheduled strip (#233) ------------------------------------------
             "thread.scheduledWaiting": "Waiting",
-            "thread.cancelScheduledAria": "Cancel the message scheduled for {when}",
+            "thread.scheduledGoesOut": "Goes out {when}",
+            "thread.scheduledGoingOut": "Going out now",
+            "thread.scheduledDontSend": "Don't send",
 
             // --- Photos & files (#165 / #317) --------------------------------------
             "thread.photosAndFiles": "Photos and files",
@@ -1164,7 +1166,9 @@ enum ThreadStrings {
 
             // --- Scheduled strip (#233) ------------------------------------------
             "thread.scheduledWaiting": "En attente",
-            "thread.cancelScheduledAria": "Annuler le message prévu pour {when}",
+            "thread.scheduledGoesOut": "Part {when}",
+            "thread.scheduledGoingOut": "Part maintenant",
+            "thread.scheduledDontSend": "Ne pas envoyer",
 
             // --- Photos & files (#165 / #317) --------------------------------------
             "thread.photosAndFiles": "Photos et fichiers",

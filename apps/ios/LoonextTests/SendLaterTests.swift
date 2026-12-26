@@ -198,6 +198,30 @@ final class SendLaterTests: XCTestCase {
         XCTAssertEqual(sendAtOf(row), "Scheduled")
     }
 
+    private func waiting(_ id: String, at: String = "2099-01-05T16:00:00Z", status: String = "pending") -> ScheduledMessage {
+        ScheduledMessage(
+            id: id,
+            conversation_id: "c1",
+            body: "Text",
+            send_at: at,
+            clock_timezone: "America/Toronto",
+            status: status
+        )
+    }
+
+    func testALongQueueFoldsToTheNextOneAndAnyThatIsStuck() {
+        let rows = [waiting("a"), waiting("b"), waiting("c", status: "held"), waiting("d")]
+        XCTAssertEqual(ScheduledStrip.folded(rows).map(\.id), ["a", "c"])
+        XCTAssertEqual(ScheduledStrip.folded(Array(rows.prefix(2))).map(\.id), ["a", "b"])
+    }
+
+    func testAWaitingTextSaysWhenItGoesOutOrWhyItHasNot() {
+        XCTAssertTrue(scheduledWords(waiting("a"), locale: "en").hasPrefix("Goes out "))
+        XCTAssertEqual(scheduledWords(waiting("a", at: "2020-01-05T16:00:00Z"), locale: "en"), "Going out now")
+        XCTAssertEqual(scheduledWords(waiting("a", at: "not a time"), locale: "en"), "Waiting")
+        XCTAssertEqual(scheduledWords(waiting("a", status: "held"), locale: "fr-CA"), "En attente")
+    }
+
     func testAFractionalSecondsInstantStillParses() {
         // PostgREST renders timestamptz with a fractional part only sometimes,
         // and a single ISO8601DateFormatter silently returns nil for the other

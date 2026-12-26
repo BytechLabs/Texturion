@@ -284,11 +284,14 @@ export function SendLaterDialog({
 export function QuietHoursConfirm({
   open,
   localHour,
+  now = false,
   onOpenChange,
   onConfirm,
 }: {
   open: boolean;
   localHour: number | null;
+  /** It would go now, so there is no other time to pick. */
+  now?: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
 }) {
@@ -309,8 +312,8 @@ export function QuietHoursConfirm({
           {t("thread.quietHoursTail")}
         </>
       }
-      cancelLabel={t("thread.pickAnotherTime")}
-      confirmLabel={t("thread.scheduleItAnyway")}
+      cancelLabel={t(now ? "common.cancel" : "thread.pickAnotherTime")}
+      confirmLabel={t(now ? "thread.sendNow" : "thread.scheduleItAnyway")}
       onConfirm={() => {
         onOpenChange(false);
         onConfirm();

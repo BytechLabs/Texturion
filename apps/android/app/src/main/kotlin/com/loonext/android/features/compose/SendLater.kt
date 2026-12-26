@@ -303,6 +303,8 @@ fun QuietHoursScheduleDialog(
     localHour: Int?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    /** It would go now, so there is no other time to pick. */
+    now: Boolean = false,
 ) {
     val locale = LocalAppLocale.current
     ConfirmDialog(
@@ -312,8 +314,8 @@ fun QuietHoursScheduleDialog(
         } else {
             t("thread.quietHoursAround", "hour" to TimestampFormat.compactWallHour(localHour, locale))
         } + " " + ScheduledSend.copy("quiet_hours_choice", locale),
-        confirmLabel = t("thread.scheduleAnyway"),
-        dismissLabel = t("thread.pickAnotherTime"),
+        confirmLabel = t(if (now) "thread.sendNow" else "thread.scheduleAnyway"),
+        dismissLabel = t(if (now) "common.cancel" else "thread.pickAnotherTime"),
         onDismiss = onDismiss,
         onConfirm = onConfirm,
     )

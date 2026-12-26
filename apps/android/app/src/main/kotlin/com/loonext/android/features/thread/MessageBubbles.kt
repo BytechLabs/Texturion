@@ -95,7 +95,7 @@ import com.loonext.android.core.time.TimestampFormat
 
 // 18dp with a 5dp corner on the side of whoever said it: theirs bottom-start, ours bottom-end.
 internal val INBOUND_SHAPE = RoundedCornerShape(18.dp, 18.dp, 18.dp, 5.dp)
-private val OUTBOUND_SHAPE = RoundedCornerShape(18.dp, 18.dp, 5.dp, 18.dp)
+internal val OUTBOUND_SHAPE = RoundedCornerShape(18.dp, 18.dp, 5.dp, 18.dp)
 private val NOTE_SHAPE = RoundedCornerShape(18.dp)
 
 /** What a text leaves free on the other side, so whose it is shows at a glance. */

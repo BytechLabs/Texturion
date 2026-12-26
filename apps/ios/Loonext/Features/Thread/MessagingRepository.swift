@@ -520,22 +520,17 @@ struct MessagingRepository: Sendable {
         return envelope.scheduled_message
     }
 
-    /// Move a queued text, or change its words.
-    ///
-    /// Rescheduling a HELD message puts it back in the queue — the person has
-    /// looked at why it stopped and decided it should still go. That is the
-    /// server's rule, not a guess made here; this only carries the new time.
-    func rescheduleMessage(
+    /// Move a queued text, send it now, or change its words. A held one goes back in the queue.
+    func changeScheduledMessage(
         companyId: String,
         id: String,
-        sendAtISO: String? = nil,
-        body: String? = nil,
-        quietHoursConfirmed: Bool = false
+        _ change: ScheduledTextChange
     ) async throws -> ScheduledMessage {
         var payload: [String: JSONValue] = [:]
-        if let sendAtISO { payload["send_at"] = .string(sendAtISO) }
-        if let body { payload["body"] = .string(body) }
-        if quietHoursConfirmed { payload["quiet_hours_confirmed"] = .bool(true) }
+        if let at = change.at { payload["send_at"] = .string(ISO8601DateFormatter().string(from: at)) }
+        if change.sendNow { payload["send_now"] = .bool(true) }
+        if let body = change.body { payload["body"] = .string(body) }
+        if change.quietHoursConfirmed { payload["quiet_hours_confirmed"] = .bool(true) }
         let envelope: ScheduledMessageEnvelope = try await api.patch(
             "/v1/scheduled-messages/\(id)",
             body: JSONValue.object(payload),

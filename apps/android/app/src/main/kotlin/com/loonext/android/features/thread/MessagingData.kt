@@ -375,25 +375,18 @@ class MessagingRepository(private val api: ApiClient) {
         idempotencyKey = idempotencyKey,
     ).scheduled_message
 
-    /**
-     * Move a queued text, or change its words.
-     *
-     * Rescheduling a HELD message puts it back in the queue — the person has
-     * looked at why it stopped and decided it should still go. That is the
-     * server's rule, not a guess made here; this only carries the new time.
-     */
-    suspend fun rescheduleMessage(
+    /** Move a queued text, send it now, or change its words. A held one goes back in the queue. */
+    suspend fun changeScheduledMessage(
         companyId: String,
         id: String,
-        sendAtIso: String? = null,
-        body: String? = null,
-        quietHoursConfirmed: Boolean = false,
+        change: ScheduledTextChange,
     ): ScheduledMessage = api.patch<ScheduledMessageEnvelope, JsonObject>(
         "/v1/scheduled-messages/${pathSegment(id)}",
         buildJsonObject {
-            if (sendAtIso != null) put("send_at", sendAtIso)
-            if (body != null) put("body", body)
-            if (quietHoursConfirmed) put("quiet_hours_confirmed", true)
+            change.at?.let { put("send_at", it.toString()) }
+            if (change.sendNow) put("send_now", true)
+            change.body?.let { put("body", it) }
+            if (change.quietHoursConfirmed) put("quiet_hours_confirmed", true)
         },
         companyId = companyId,
     ).scheduled_message

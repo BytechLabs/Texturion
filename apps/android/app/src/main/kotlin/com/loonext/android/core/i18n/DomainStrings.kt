@@ -463,8 +463,7 @@ object DomainStrings : AppStrings.Section {
             "Calendar sync is disconnected or has not checked in recently, so this " +
             "reminder is waiting. It will send after sync is verified again.",
         "domain.scheduledHoldCustomerReplied" to
-            "They replied after you scheduled this, so we held it rather than talk " +
-            "over them. Send it anyway, or cancel it.",
+            "They wrote back first, so this text hasn't gone out.",
         "domain.scheduledHoldOptedOut" to
             "They replied STOP after you scheduled this, so it was not sent. Only " +
             "they can undo that.",
@@ -612,9 +611,6 @@ object DomainStrings : AppStrings.Section {
         "domain.twoClocksThere" to "their time",
         "domain.twoClocksHere" to "yours",
         "domain.twoClocksLine" to "{there} their time, {here} yours",
-        // A middot is announced as "middle dot" or skipped entirely, so the
-        // spoken form spells the two facts out.
-        "domain.twoClocksSpoken" to "{there} their time, which is {here} yours",
         "domain.twoClocksChoiceTheirs" to "Their time",
         "domain.twoClocksChoiceYours" to "Your time",
 
@@ -1058,9 +1054,7 @@ object DomainStrings : AppStrings.Section {
             "vérifiée récemment, alors ce rappel est en attente. Il partira après " +
             "une nouvelle vérification.",
         "domain.scheduledHoldCustomerReplied" to
-            "Le client a répondu après votre programmation, alors nous avons retenu " +
-            "le message plutôt que de lui couper la parole. Envoyez-le quand même, " +
-            "ou annulez-le.",
+            "Le client a écrit entre-temps, alors ce texto n'est pas parti.",
         // STOP is the carrier's keyword and never translated: the customer types
         // the same five letters in Montreal as in Denver.
         "domain.scheduledHoldOptedOut" to
@@ -1195,8 +1189,6 @@ object DomainStrings : AppStrings.Section {
         "domain.twoClocksThere" to "à leur heure",
         "domain.twoClocksHere" to "à la vôtre",
         "domain.twoClocksLine" to "{there} à leur heure, {here} à la vôtre",
-        "domain.twoClocksSpoken" to
-            "{there} à leur heure, ce qui fait {here} à la vôtre",
         "domain.twoClocksChoiceTheirs" to "Son heure locale",
         "domain.twoClocksChoiceYours" to "Votre heure locale",
 
