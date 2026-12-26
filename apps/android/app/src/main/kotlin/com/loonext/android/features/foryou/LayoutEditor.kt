@@ -135,7 +135,13 @@ internal fun ArrangeSheet(page: PageArrangement, failed: Boolean, onClose: () ->
                     ArrangeRow(id, size = null, page)
                 }
             }
-            SecondaryButton(onClick = { page.reset() }, modifier = Modifier.padding(start = 20.dp, top = 16.dp)) {
+            Text(
+                t("inbox.forYouEmptyPart"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+            )
+            SecondaryButton(onClick = { page.reset() }, modifier = Modifier.padding(start = 20.dp, top = 12.dp)) {
                 Text(t("inbox.forYouResetLayout"))
             }
         }

@@ -114,7 +114,7 @@ func callWhyLine(_ call: Call, _ locale: String? = nil) -> String? {
 }
 
 /// The row's plain-language outcome line (web parity). Outbound speaks from
-/// the crew's side ("You called…", "No answer" — nothing was missed by the
+/// the crew's side ("You called…", "Called, no answer" — nothing was missed by the
 /// crew). A null outcome is a session still in flight. #191: an answered call
 /// names the acting member (placer/answerer) when the server resolved one, so a
 /// crew's log doesn't mis-attribute every member's call to the viewer.

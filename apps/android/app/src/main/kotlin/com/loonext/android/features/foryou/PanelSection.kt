@@ -3,15 +3,17 @@ package com.loonext.android.features.foryou
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
@@ -20,12 +22,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -75,7 +80,7 @@ internal fun PanelSection(
     figure: String? = null,
     /** The same for the line alone, where the open panel leads with it. */
     glance: TimedText? = null,
-    /** Only for something wrong. */
+    /** Only for something wrong. Opened, the rows say it themselves. */
     alert: String? = null,
     /** A control that changes what the panel shows. */
     action: (@Composable () -> Unit)? = null,
@@ -83,14 +88,27 @@ internal fun PanelSection(
 ) {
     if (LocalAsLine.current) {
         var isOpen by rememberSaveable { mutableStateOf(false) }
-        LineHeading(label, figure?.let(::plainText) ?: glance.takeIf { !isOpen }, alert, isOpen) { isOpen = !isOpen }
-        if (isOpen) {
-            RowDivider()
-            Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
-                if (action != null) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.End) { action() }
+        // Low on the page the rows open out of sight, and it looks as if nothing happened.
+        var wasPressed by remember { mutableStateOf(false) }
+        val place = remember { BringIntoViewRequester() }
+        LaunchedEffect(isOpen) {
+            if (!isOpen || !wasPressed) return@LaunchedEffect
+            withFrameNanos { }
+            place.bringIntoView()
+        }
+        Column(Modifier.bringIntoViewRequester(place)) {
+            LineHeading(label, figure?.let(::plainText) ?: glance.takeIf { !isOpen }, alert.takeIf { !isOpen }, isOpen) {
+                wasPressed = true
+                isOpen = !isOpen
+            }
+            if (isOpen) {
+                RowDivider()
+                Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+                    if (action != null) {
+                        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.End) { action() }
+                    }
+                    content()
                 }
-                content()
             }
         }
         return
@@ -102,12 +120,7 @@ internal fun PanelSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // A long name wraps before it squeezes what stands at the end.
-            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel(label)
-                if (alert != null) {
-                    Text(alert, style = MaterialTheme.typography.labelMedium, color = warningInk())
-                }
-            }
+            Box(Modifier.weight(1f)) { SectionLabel(label) }
             if (action != null) action() else if (figure != null) SectionLabel(figure)
         }
         PaperCard(Modifier.fillMaxWidth(), content = content)
@@ -133,8 +146,7 @@ private fun LineHeading(label: String, figure: TimedText?, alert: String?, isOpe
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            // Opened, the rows say it themselves.
-            if (alert != null && !isOpen) {
+            if (alert != null) {
                 Text(alert, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = warningInk())
             }
         }

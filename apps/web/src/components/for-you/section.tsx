@@ -1,9 +1,10 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { createContext, use, useId, useState } from "react";
+import { createContext, use, useEffect, useId, useRef, useState } from "react";
 
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
+import { reducedMotionScrollBehavior } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 const AsLine = createContext(false);
@@ -40,7 +41,7 @@ export function Section({
   figure?: React.ReactNode;
   /** The same for the line alone, where the open panel leads with it. */
   glance?: React.ReactNode;
-  /** Only for something late. */
+  /** Only for something late. Opened, the rows say it themselves. */
   alert?: string | null;
   /** A control that changes what the panel shows. */
   action?: React.ReactNode;
@@ -52,11 +53,19 @@ export function Section({
   const asLine = use(AsLine);
   const bodyId = useId();
   const [open, setOpen] = useState(startsOpen);
+  const section = useRef<HTMLElement>(null);
   const body = padded ? "p-4" : "divide-y divide-app-line";
+
+  // Low on a phone the rows open behind the bar, and it looks as if nothing happened.
+  useEffect(() => {
+    if (asLine && open && !startsOpen) {
+      section.current?.scrollIntoView({ behavior: reducedMotionScrollBehavior(), block: "nearest" });
+    }
+  }, [asLine, open, startsOpen]);
 
   if (asLine) {
     return (
-      <section id={id}>
+      <section id={id} ref={section} className="scroll-mb-24 lg:scroll-mb-4">
         <h2>
           <button
             type="button"
@@ -95,7 +104,6 @@ export function Section({
     <section id={id}>
       <h2 className={cn(SECTION_LABEL_CLASS, "flex items-baseline gap-2 px-1 pb-2")}>
         {label}
-        {alert && <span className="text-warning">{alert}</span>}
         {(action ?? figure) !== undefined && <span className="ml-auto tabular-nums">{action ?? figure}</span>}
       </h2>
       <div className={cn("overflow-hidden rounded-app-card border border-app-line bg-app-paper", body)}>

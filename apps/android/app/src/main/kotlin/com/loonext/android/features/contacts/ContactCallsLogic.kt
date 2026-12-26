@@ -98,7 +98,7 @@ internal fun contactCallDuration(seconds: Int, locale: String? = null): String =
 
 /**
  * The row's plain-language outcome line. Outbound speaks from the crew's side
- * ("You called…", "No answer"). An answered call NAMES the acting member (#191):
+ * ("You called…", "Called, no answer"). An answered call NAMES the acting member (#191):
  * the placer of an outbound call, the answerer of an inbound one; the bare
  * "You called"/"Answered" is the fallback for legacy rows with no actor. A null
  * outcome is a session still in flight.

@@ -96,10 +96,15 @@ struct ArrangeSheet: View {
                     }
                 }
                 .listRowBackground(BrandColor.paper)
-                Button(AppStrings.translate(appLocale, "inbox.forYouResetLayout")) { page.reset() }
-                    .buttonStyle(.secondary)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(AppStrings.translate(appLocale, "inbox.forYouEmptyPart"))
+                        .font(.golos(13))
+                        .foregroundStyle(BrandColor.muted600)
+                    Button(AppStrings.translate(appLocale, "inbox.forYouResetLayout")) { page.reset() }
+                        .buttonStyle(.secondary)
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             }
             .scrollContentBackground(.hidden)
             .background(BrandColor.canvas.ignoresSafeArea())

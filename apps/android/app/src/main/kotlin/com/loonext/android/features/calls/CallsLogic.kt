@@ -131,7 +131,7 @@ fun callWhyLine(call: Call, locale: String? = null): String? =
 
 /**
  * The row's plain-language outcome line (web parity). Outbound speaks from
- * the crew's side ("You called…", "No answer" — nothing was missed by the
+ * the crew's side ("You called…", "Called, no answer" — nothing was missed by the
  * crew). An answered call NAMES the acting member (#191): the placer of an
  * outbound call, the answerer of an inbound one — so a crew's log doesn't
  * mis-attribute every member's call to whoever is looking. The bare

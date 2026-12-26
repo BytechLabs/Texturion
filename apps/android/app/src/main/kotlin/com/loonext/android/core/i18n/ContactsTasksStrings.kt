@@ -715,7 +715,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.timelineDue" to "Due {date}",
         "contactsTasks.timelineOpen" to "Open",
         "contactsTasks.timelineTalkedFor" to "Talked for {duration}",
-        "contactsTasks.timelineNoAnswer" to "No answer",
+        "contactsTasks.timelineNoAnswer" to "Called, no answer",
         "contactsTasks.timelineClosed" to "Closed",
 
         // ── Bulk import: the attestation sheet (#226/#248) ───────────────
@@ -1621,7 +1621,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.timelineDue" to "Échéance {date}",
         "contactsTasks.timelineOpen" to "Ouverte",
         "contactsTasks.timelineTalkedFor" to "Durée de l'appel : {duration}",
-        "contactsTasks.timelineNoAnswer" to "Sans réponse",
+        "contactsTasks.timelineNoAnswer" to "Appel effectué, sans réponse",
         "contactsTasks.timelineClosed" to "Fermée",
 
         // ── Importation en lot : la feuille d'attestation (#226/#248) ────

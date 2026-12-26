@@ -68,7 +68,7 @@ class ContactCallsLogicTest {
     fun `outcome labels match the call log's plain language`() {
         assertEquals("Missed", contactCallOutcomeLabel(call(outcome = "missed")))
         assertEquals(
-            "No answer",
+            "Called, no answer",
             contactCallOutcomeLabel(call(outcome = "missed", direction = "outbound")),
         )
         assertEquals("Voicemail", contactCallOutcomeLabel(call(outcome = "voicemail")))

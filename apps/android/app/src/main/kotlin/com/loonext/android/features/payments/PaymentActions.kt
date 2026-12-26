@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.net.ApiDecodeException
+import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LineAction
@@ -76,7 +77,10 @@ class PaymentChanger(
 
     fun markPaid(row: PaymentRequest, paidBy: String) = change(
         row,
-        done = { onUndoable(AppStrings.translate(locale, "payments.markedPaid")) { markUnpaid(row) } },
+        done = {
+            val amount = formatMoney(row.amount_cents, row.money, locale = locale)
+            onUndoable(AppStrings.translate(locale, "payments.markedPaid", mapOf("amount" to amount))) { markUnpaid(row) }
+        },
     ) { repo.markPaid(companyId, row.id, paidBy) }
 
     fun markUnpaid(row: PaymentRequest) = change(row) { repo.markUnpaid(companyId, row.id) }

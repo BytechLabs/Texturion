@@ -306,7 +306,7 @@ export const contactsEn = {
   timelineDue: "Due {date}",
   timelineOpen: "Open",
   timelineTalkedFor: "Talked for {duration}",
-  timelineNoAnswer: "No answer",
+  timelineNoAnswer: "Called, no answer",
   timelineClosed: "Closed",
 
   // ── The question every bulk-import door has to ask ──────────────────────
@@ -771,7 +771,7 @@ export const contactsFr: Translated<typeof contactsEn> = {
   timelineDue: "Échéance {date}",
   timelineOpen: "Ouverte",
   timelineTalkedFor: "Durée de l'appel : {duration}",
-  timelineNoAnswer: "Sans réponse",
+  timelineNoAnswer: "Appel effectué, sans réponse",
   timelineClosed: "Fermée",
 
   // ── La question que chaque porte d'importation doit poser ───────────────

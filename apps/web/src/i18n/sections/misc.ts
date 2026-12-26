@@ -307,9 +307,9 @@ export const miscEn = {
   /** #720: the same instant on somebody else's clock, under the full time. */
   timeElsewhere: "{time} for {whose}",
   /** A call row's outcome. Outbound speaks from the crew's side: a customer
-   * who did not pick up is "No answer", never "Missed" — nothing was missed
+   * who did not pick up is "Called, no answer", never "Missed" — nothing was missed
    * by the crew. */
-  callNoAnswer: "No answer",
+  callNoAnswer: "Called, no answer",
   callMissed: "Missed",
   callVoicemail: "Voicemail",
   callYouCalled: "You called",
@@ -621,7 +621,7 @@ export const miscFr: Translated<typeof miscEn> = {
   timeYesterdayAt: "Hier {time}",
   timeTomorrowAt: "Demain {time}",
   timeElsewhere: "{time} pour {whose}",
-  callNoAnswer: "Sans réponse",
+  callNoAnswer: "Appel effectué, sans réponse",
   callMissed: "Manqué",
   callVoicemail: "Message vocal",
   callYouCalled: "Vous avez appelé",

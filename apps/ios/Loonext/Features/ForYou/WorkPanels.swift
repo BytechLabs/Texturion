@@ -83,9 +83,18 @@ struct RecentCallsPanel: View {
             detail: plainText(outcome),
             detailColor: waits ? BrandColor.destructive : BrandColor.muted600,
             at: call.started_at,
-            sign: waits ? RowSign(symbol: "phone.down", color: BrandColor.destructive) : nil,
+            sign: sign(call, waits: waits),
             onOpen: { open(call) }
         )
+    }
+
+    /// The face, unless nobody got to talk: then it has to show at a glance.
+    private func sign(_ call: Call, waits: Bool) -> RowSign? {
+        if waits { return RowSign(symbol: "phone.down", color: BrandColor.destructive) }
+        if call.outcome == CallOutcome.missed, call.direction == "outbound" {
+            return RowSign(symbol: "phone.arrow.up.right")
+        }
+        return nil
     }
 
     private func open(_ call: Call) {

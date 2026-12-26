@@ -66,7 +66,7 @@ function OutcomePill({ call, blocked }: { call: Call; blocked: boolean }) {
   const t = useT();
   const label = callOutcomeLabel(call, t);
   if (isStillMissed(call) && !blocked) {
-    // "Missed" / "No answer" — fixed and short, so it never yields. `shrink-0`
+    // "Missed" / "Called, no answer" — fixed and short, so it never yields. `shrink-0`
     // matters even here: a pill that shrinks breaks its text at the space and
     // becomes a two-line rounded rect, which is worse than anything it saves.
     return (

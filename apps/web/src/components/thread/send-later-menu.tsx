@@ -34,7 +34,7 @@ import { makeTranslate, useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import type { DestinationClock } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
-import { formatCompactWallHour } from "@/lib/format/time";
+import { formatCompactWallHour, formatTimestamp } from "@/lib/format/time";
 
 /**
  * #233 — "send this Monday at 8", from the composer.
@@ -324,7 +324,7 @@ export function QuietHoursConfirm({
 function yourTime(at: Date, timeZone: string, t: Translate) {
   const here = deviceZone();
   if (sameClock(clockAt(at, here, "en-US"), clockAt(at, timeZone, "en-US"))) return null;
-  const time = at.toLocaleTimeString(t.locale, { timeZone: here, hour: "numeric", minute: "2-digit" });
+  const time = formatTimestamp(at.toISOString(), { style: "timeOnly", t });
   return (
     <span className="ml-auto whitespace-nowrap pl-4 text-xs tabular-nums text-muted-foreground">
       {t("thread.sendLaterYours", { time })}

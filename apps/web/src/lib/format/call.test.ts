@@ -102,10 +102,10 @@ describe(callOutcomeLabel, () => {
     ).toBe("Missed");
   });
 
-  it("D38: an outbound no-answer is 'No answer', never 'Missed'", () => {
+  it("D38: an outbound no-answer is 'Called, no answer', never 'Missed'", () => {
     expect(
       callOutcomeLabel({ outcome: "missed", direction: "outbound", forward_seconds: 0 }),
-    ).toBe("No answer");
+    ).toBe("Called, no answer");
   });
 
   it("voicemail reads the same both directions", () => {
@@ -241,7 +241,7 @@ describe("#725 why a call ended", () => {
         forward_seconds: 0,
         ended_reason: "carrier_refused",
       }),
-    ).toBe("No answer. The carrier refused the call");
+    ).toBe("Called, no answer. The carrier refused the call");
   });
 
   it("every reason the outcome does not already say has words", () => {

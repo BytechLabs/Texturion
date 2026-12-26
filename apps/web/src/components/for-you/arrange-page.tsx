@@ -111,7 +111,15 @@ export function ArrangePage({
 
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent className="app-scope w-full gap-0 overflow-y-auto border-app-line bg-app-paper p-0 sm:max-w-md" aria-describedby={undefined}>
+      <SheetContent
+        className="app-scope w-full gap-0 overflow-y-auto border-app-line bg-app-paper p-0 sm:max-w-md"
+        aria-describedby={undefined}
+        // On the page itself, or the first row looks picked before anything is pressed.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+        }}
+      >
         <SheetHeader className="px-4 pb-2 pt-4">
           <SheetTitle>{t("inbox.forYouEditLayout")}</SheetTitle>
         </SheetHeader>
@@ -149,7 +157,8 @@ export function ArrangePage({
             </li>
           ))}
         </ul>
-        <div className="border-t border-app-line-soft p-4">
+        <div className="space-y-3 border-t border-app-line-soft p-4">
+          <p className="text-[13px] text-app-muted">{t("inbox.forYouEmptyPart")}</p>
           <Button variant="outline" size="sm" onClick={() => onReset()}>{t("inbox.forYouResetLayout")}</Button>
         </div>
       </SheetContent>

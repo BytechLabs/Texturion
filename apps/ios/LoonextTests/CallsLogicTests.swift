@@ -97,7 +97,7 @@ final class CallsLogicTests: XCTestCase {
     func testOutcomeLabelsMatchTheWebsPlainLanguage() {
         XCTAssertEqual("Missed", callOutcomeLabel(call(outcome: "missed")))
         XCTAssertEqual(
-            "No answer",
+            "Called, no answer",
             callOutcomeLabel(call(outcome: "missed", direction: "outbound"))
         )
         XCTAssertEqual("Voicemail", callOutcomeLabel(call(outcome: "voicemail")))

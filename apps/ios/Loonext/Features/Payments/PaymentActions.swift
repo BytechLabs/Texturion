@@ -71,7 +71,7 @@ final class PaymentChanger {
     private func offerUndo(_ row: PaymentRequest, locale: String?) {
         AppRouter.shared.notice = Toast.undoable(
             id: AppRouter.newNoticeId(),
-            text: AppStrings.translate(locale, "payments.markedPaid"),
+            text: AppStrings.translate(locale, "payments.markedPaid", ["amount": row.amountLabel(locale: locale)]),
             locale: locale,
             undo: { self.settle(row, .unpaid, locale: locale) }
         )

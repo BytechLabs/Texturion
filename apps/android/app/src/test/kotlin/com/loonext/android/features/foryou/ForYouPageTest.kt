@@ -158,8 +158,8 @@ class ForYouPageTest {
         assertEquals(listOf("reminded c2"), pressed)
     }
 
-    @Test
-    fun `a customer whose call nobody took is in the list, by when they called`() {
+    /** The day of [fullDay], and Leo rang and got nobody. */
+    private fun dayWithMissedCall(): ForYouContent {
         val day = fullDay()
         val texted = day.forYou.waiting_on_you.first()
         val called = texted.copy(
@@ -167,7 +167,12 @@ class ForYouPageTest {
             contact = ContactSummary("p9", "Leo Martin", "+14155560155"),
             missed_call = ForYouMissedCall(Instant.now().minus(40, ChronoUnit.MINUTES).toString()),
         )
-        open(day.copy(forYou = day.forYou.copy(waiting_on_you = listOf(texted, called))))
+        return day.copy(forYou = day.forYou.copy(waiting_on_you = listOf(texted, called)))
+    }
+
+    @Test
+    fun `a customer whose call nobody took is in the list, by when they called`() {
+        open(dayWithMissedCall())
         assertShown("Missed call")
         assertTrue(top("Leo Martin") < top("Maria Alvarez"))
         shoot("for-you-missed-call")
@@ -343,10 +348,12 @@ class ForYouPageTest {
     @Test
     @Config(qualifiers = "w390dp-h1700dp-xhdpi")
     fun `picture of lines opened`() {
-        open()
-        press("Money you're owed")
+        open(dayWithMissedCall())
         press("Unassigned tasks")
-        press("Response time")
+        press("My other tasks")
+        press("Money you're owed")
+        press("Quotes with no answer")
+        press("Recent calls")
         shoot("for-you-opened")
     }
 

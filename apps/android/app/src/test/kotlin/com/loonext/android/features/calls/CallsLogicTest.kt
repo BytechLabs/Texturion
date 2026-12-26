@@ -117,7 +117,7 @@ class CallsLogicTest {
     @Test
     fun `outcome labels match the web's plain language`() {
         assertEquals("Missed", callOutcomeLabel(call(outcome = "missed")))
-        assertEquals("No answer", callOutcomeLabel(call(outcome = "missed", direction = "outbound")))
+        assertEquals("Called, no answer", callOutcomeLabel(call(outcome = "missed", direction = "outbound")))
         assertEquals("Voicemail", callOutcomeLabel(call(outcome = "voicemail")))
         assertEquals("Answered", callOutcomeLabel(call(outcome = "answered")))
         assertEquals(

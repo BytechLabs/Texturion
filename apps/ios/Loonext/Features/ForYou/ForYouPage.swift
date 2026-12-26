@@ -155,11 +155,17 @@ struct ForYouPage<Banner: View, Referral: View>: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page { id in proxy.scrollTo(id) }
+        }
+    }
+
+    private func page(bringIntoView: @escaping @MainActor (String) -> Void) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Self.gap) {
                 header
                 banner
-                panels(now: Date())
+                panels(now: Date(), bringIntoView: bringIntoView)
                 // #288: after the work, so the ask lands as earned.
                 referral
             }
@@ -174,7 +180,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
     }
 
     @ViewBuilder
-    private func panels(now: Date) -> some View {
+    private func panels(now: Date, bringIntoView: @escaping @MainActor (String) -> Void) -> some View {
         if let decisions, decisions.loadFailed {
             LoadError(message: AppStrings.translate(appLocale, "calendarFeed.attentionLoadFailed"), variant: .inline) {
                 Task { await decisions.load() }
@@ -190,7 +196,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
         )
         ForEach(cards(now: now)) { card in
             if card.isLines {
-                PanelLines(ids: card.panels) { id in panel(id, now: now) }
+                PanelLines(ids: card.panels, bringIntoView: bringIntoView) { id in panel(id, now: now) }
             } else {
                 panel(card.id, now: now)
             }

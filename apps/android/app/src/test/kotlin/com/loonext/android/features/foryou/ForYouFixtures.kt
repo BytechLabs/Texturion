@@ -85,7 +85,7 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
             data = listOf(
                 owed("r1", "Maria Alvarez", "Water heater, second half", 45_000, 9),
                 owed("r2", "Sam Ortiz", "Drain clearing", 18_500, 4),
-                owed("r3", "Lee Chan", "Bathroom rough-in", 120_000, 1),
+                owed("r3", "Lee Chan", "Bathroom rough-in", 120_000, 1).copy(reminded_at = ago(60), allowed_actions = listOf("mark_paid")),
             ),
             total = 3,
             totals = listOf(MoneyTotal("usd", 183_500)),
@@ -100,8 +100,12 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
                 outcome = CallOutcome.ANSWERED, direction = "inbound", forward_seconds = 184, started_at = ago(90),
             ),
             Call(
-                id = "k2", call_session_id = "s2", caller_e164 = "+14155560177", conversation_id = "c2",
-                outcome = CallOutcome.MISSED, direction = "inbound", started_at = ago(200),
+                id = "k2", call_session_id = "s2", caller_e164 = "+14155560155", contact_name = "Leo Martin", conversation_id = "c9",
+                outcome = CallOutcome.MISSED, direction = "inbound", started_at = ago(40),
+            ),
+            Call(
+                id = "k3", call_session_id = "s3", caller_e164 = "+14155560145", contact_name = "Sam Ortiz", conversation_id = "c3",
+                outcome = CallOutcome.MISSED, direction = "outbound", started_at = ago(240),
             ),
         ),
         responseTime = ResponseTimeReport(leads = 4, answered = 3, unanswered = 1, median_seconds = 372.0, p90_seconds = 1840.0),

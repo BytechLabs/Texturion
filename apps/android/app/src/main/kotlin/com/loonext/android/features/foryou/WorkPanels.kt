@@ -1,12 +1,14 @@
 package com.loonext.android.features.foryou
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhoneForwarded
 import androidx.compose.material.icons.outlined.PhoneMissed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Call
+import com.loonext.android.core.model.CallOutcome
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.ForYouTriageTask
 import com.loonext.android.core.model.SpamReviewItem
@@ -77,7 +79,12 @@ internal fun RecentCallsPanel(calls: List<Call>, onOpenConversation: (String) ->
                 detail = plainText(outcome),
                 detailColor = if (waits) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
                 at = call.started_at,
-                sign = if (waits) ({ RowSign(Icons.Outlined.PhoneMissed, missedInk()) }) else null,
+                // The face, unless nobody got to talk: then it has to show at a glance.
+                sign = when {
+                    waits -> ({ RowSign(Icons.Outlined.PhoneMissed, missedInk()) })
+                    call.outcome == CallOutcome.MISSED && call.direction == "outbound" -> ({ RowSign(Icons.Outlined.PhoneForwarded) })
+                    else -> null
+                },
                 onOpen = { call.conversation_id?.let(onOpenConversation) ?: onOpenCalls?.invoke() },
             )
         }

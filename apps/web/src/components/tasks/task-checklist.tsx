@@ -86,7 +86,7 @@ export function TaskChecklist({ task, readOnly = false }: { task: Pick<TaskDetai
                   size="icon-sm"
                   className="invisible shrink-0 text-app-muted group-focus-within:visible group-hover:visible md:mt-0.5"
                   // The line keeps the cursor, so the press is not lost as this leaves.
-                  onPointerDown={(event) => event.preventDefault()}
+                  onMouseDown={(event) => event.preventDefault()}
                   aria-label={t("tasks.checklistRemove", { item: line.text })}
                   onClick={() => remove(line, index)}
                 >

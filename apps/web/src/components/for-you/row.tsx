@@ -17,6 +17,12 @@ type Tone = "failed" | "check";
 
 const TONE_TEXT = { failed: "text-app-clay", check: "text-warning" } as const satisfies Record<Tone, string>;
 
+const SIGN = {
+  failed: "bg-app-clay/10 text-app-clay dark:bg-app-clay/15",
+  check: "bg-warning/10 text-warning dark:bg-warning/15",
+  quiet: "bg-app-line text-app-muted",
+} as const;
+
 /** Who or what, and one line about it. Pressing it opens the thing itself. */
 export function Row({
   lead,
@@ -104,16 +110,9 @@ export function Avatar({ name }: { name: string }) {
 }
 
 /** Stands where the face would, for a row that is about something else. */
-export function Sign({ icon: Icon, tone }: { icon: LucideIcon; tone: Tone }) {
+export function Sign({ icon: Icon, tone = "quiet" }: { icon: LucideIcon; tone?: keyof typeof SIGN }) {
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "grid size-9 shrink-0 place-items-center rounded-full",
-        TONE_TEXT[tone],
-        tone === "failed" ? "bg-app-clay/10 dark:bg-app-clay/15" : "bg-warning/10 dark:bg-warning/15",
-      )}
-    >
+    <span aria-hidden className={cn("grid size-9 shrink-0 place-items-center rounded-full", SIGN[tone])}>
       <Icon className="size-4" strokeWidth={1.75} />
     </span>
   );

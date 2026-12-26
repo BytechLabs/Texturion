@@ -69,7 +69,7 @@ export function callRoutingReason(
 
 /**
  * #725: why a call ended, or null where the outcome already says it ("Answered",
- * a voicemail that was left, an outbound "No answer").
+ * a voicemail that was left, an outbound "Called, no answer").
  */
 const END_REASON_KEYS: Record<CallEndReason, MessageKey | null> = {
   answered: null,
@@ -104,7 +104,7 @@ export function isStillMissed(call: { direction?: string; outcome: string | null
 }
 
 /** The row's plain-language outcome line. D38: outbound calls speak from
- *  the crew's side ("You called…"; a customer no-answer is "No answer",
+ *  the crew's side ("You called…"; a customer no-answer is "Called, no answer",
  *  never "Missed" — nothing was missed by the crew). A null outcome is a
  *  session still in flight — say so ("Calling…" / "In progress"), never the
  *  meaningless bare "Call" (#133). */

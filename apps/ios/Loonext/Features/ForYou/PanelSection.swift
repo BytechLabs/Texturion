@@ -1,30 +1,33 @@
 import SwiftUI
 
-private struct PanelIsLineKey: EnvironmentKey {
-    static let defaultValue = false
+private struct PanelLineOpenedKey: EnvironmentKey {
+    static let defaultValue: (@MainActor () -> Void)? = nil
 }
 
 private extension EnvironmentValues {
-    /// Inside `PanelLines`, where a panel is one line until it is pressed.
-    var panelIsLine: Bool {
-        get { self[PanelIsLineKey.self] }
-        set { self[PanelIsLineKey.self] = newValue }
+    /// Inside `PanelLines`, where a panel is one line until it is pressed: what to do once it has been.
+    var panelLineOpened: (@MainActor () -> Void)? {
+        get { self[PanelLineOpenedKey.self] }
+        set { self[PanelLineOpenedKey.self] = newValue }
     }
 }
 
 /// D247: the panels nobody keeps open, a line each in one card. Pass only the ones with something in them.
 struct PanelLines<Panel: View>: View {
     let ids: [String]
+    /// Scrolls to a panel by its id.
+    let bringIntoView: @MainActor (String) -> Void
     @ViewBuilder let panel: (String) -> Panel
 
     var body: some View {
         PaperCard {
             ForEach(Array(ids.enumerated()), id: \.element) { index, id in
                 if index > 0 { RowDivider() }
-                panel(id)
+                VStack(alignment: .leading, spacing: 0) { panel(id) }
+                    .id(id)
+                    .environment(\.panelLineOpened) { bringIntoView(id) }
             }
         }
-        .environment(\.panelIsLine, true)
     }
 }
 
@@ -38,14 +41,14 @@ struct PanelSection<Action: View, Content: View>: View {
     private let action: Action?
     private let content: Content
 
-    @Environment(\.panelIsLine) private var isLine
+    @Environment(\.panelLineOpened) private var onOpened
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var isOpen = false
 
     /// - Parameters:
     ///   - figure: What it adds up to.
     ///   - glance: The same for the line alone, where the open panel leads with it.
-    ///   - alert: Only for something wrong.
+    ///   - alert: Only for something wrong. Opened, the rows say it themselves.
     ///   - action: A control that changes what the panel shows.
     init(
         _ label: String,
@@ -64,7 +67,7 @@ struct PanelSection<Action: View, Content: View>: View {
     }
 
     var body: some View {
-        if isLine {
+        if onOpened != nil {
             line
             if isOpen {
                 RowDivider()
@@ -89,14 +92,17 @@ struct PanelSection<Action: View, Content: View>: View {
     }
 
     private var line: some View {
-        Button { isOpen.toggle() } label: {
+        Button(action: toggle) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label)
                         .font(.golos(13.5, weight: .medium))
                         .foregroundStyle(BrandColor.ink)
-                    // Opened, the rows say it themselves.
-                    if !isOpen { alertText(size: 12) }
+                    if let alert, !isOpen {
+                        Text(alert)
+                            .font(.golos(12, weight: .semibold))
+                            .foregroundStyle(BrandColor.overdueAmber)
+                    }
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -129,7 +135,6 @@ struct PanelSection<Action: View, Content: View>: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         return layout {
             SectionLabel(label).accessibilityAddTraits(.isHeader)
-            alertText(size: SectionHeadingStyle.size)
             if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
             if let action {
                 action
@@ -140,12 +145,13 @@ struct PanelSection<Action: View, Content: View>: View {
         .padding(.horizontal, 6)
     }
 
-    @ViewBuilder
-    private func alertText(size: CGFloat) -> some View {
-        if let alert {
-            Text(alert)
-                .font(.golos(size, weight: .semibold))
-                .foregroundStyle(BrandColor.overdueAmber)
+    private func toggle() {
+        isOpen.toggle()
+        guard isOpen, let onOpened else { return }
+        // Low on the page the rows open out of sight, and it looks as if nothing happened.
+        // They are laid out by the next turn.
+        Task { @MainActor in
+            withAnimation { onOpened() }
         }
     }
 }
