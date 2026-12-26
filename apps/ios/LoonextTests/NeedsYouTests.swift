@@ -95,6 +95,12 @@ final class NeedRowsTests: XCTestCase {
         XCTAssertEqual(day.waitingNotSent, 0)
     }
 
+    func testAMissedCallInTheListIsLeftOutOfTheRecentCalls() throws {
+        let day = try ForYouFixture(now: now).content()
+        XCTAssertEqual(day.recentCalls.map(\.id), ["k1", "k2", "k3"])
+        XCTAssertEqual(day.callsToShow.map(\.id), ["k1", "k3"])
+    }
+
     func testCustomersTheServerCountedButDidNotSendAreStillCounted() throws {
         let one = #""waiting_on_you":[{"conversation_id":"c1","status":"open","last_message_at":"\#(time(22))"}]"#
         let more: ForYou = try decode(#"{\#(one),"totals":{"waiting_on_you":3,"triage_conversations":2}}"#)

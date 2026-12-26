@@ -61,10 +61,22 @@ internal fun OtherTasksPanel(
     }
 }
 
+private const val RECENT_CALLS_SHOWN = 5
+
+/** More than show, for the ones [callsToShow] leaves out. */
+internal const val RECENT_CALLS_LOADED = 15
+
 /**
- * The last few calls, and the way in to the rest. Never part of what needs
- * somebody: a missed call nobody answered is in that list as a customer waiting.
+ * What the calls panel shows: a missed call somebody still has to answer is in
+ * the list of needs as a customer waiting, so it isn't said again here.
  */
+internal fun ForYouContent.callsToShow(): List<Call> {
+    val waiting = forYou.waiting_on_you.map { it.conversation_id } +
+        forYou.triage?.conversations.orEmpty().map { it.conversation_id }
+    return recentCalls.filterNot { isActionableMiss(it) && it.conversation_id in waiting }.take(RECENT_CALLS_SHOWN)
+}
+
+/** The last few calls, and the way in to the rest. */
 @Composable
 internal fun RecentCallsPanel(calls: List<Call>, onOpenConversation: (String) -> Unit, onOpenCalls: (() -> Unit)?) {
     val locale = LocalAppLocale.current

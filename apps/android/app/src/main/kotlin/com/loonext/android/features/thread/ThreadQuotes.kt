@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
@@ -448,7 +448,7 @@ internal fun quoteLine(
             else -> 5
         },
         icon = when {
-            reminded -> Icons.Outlined.Notifications
+            reminded -> Icons.AutoMirrored.Outlined.Send
             booked -> Icons.Outlined.EventAvailable
             status == QuoteStatus.SENT -> Icons.Outlined.Schedule
             status == QuoteStatus.VIEWED -> Icons.Outlined.Visibility

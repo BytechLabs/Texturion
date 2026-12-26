@@ -1,4 +1,4 @@
-import { BadgeCheck, Ban, Banknote, Bell, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Ban, Banknote, Send, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { formatMoney, PAID_BY_HAND, paymentRequestCancellable, paymentRequestLabel, roleHasCapability } from "@loonext/shared";
@@ -86,7 +86,7 @@ export function usePaymentLines(conversationId: string): MoneyLine[] {
     return {
       id: row.id,
       rank: rankOf(row.state, owed),
-      icon: wasReminded(row, can("remind")) ? Bell : ICONS[row.state],
+      icon: wasReminded(row, can("remind")) ? Send : ICONS[row.state],
       tone: isLate(row) ? "late" : toneOf(row.state),
       title: owed || row.state === "requested"
         ? owedTitle(row, now, t)

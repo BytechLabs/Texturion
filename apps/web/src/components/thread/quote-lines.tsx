@@ -1,4 +1,4 @@
-import { Bell, CalendarCheck, CircleCheck, CircleX, Clock, Eye, FileText, X } from "lucide-react";
+import { CalendarCheck, CircleCheck, CircleX, Clock, Eye, FileText, Send, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
@@ -411,7 +411,7 @@ export function useQuoteLines({
 }
 
 function iconOf(status: QuoteStatus, booked: boolean, reminded: boolean): LucideIcon {
-  if (reminded) return Bell;
+  if (reminded) return Send;
   return booked ? CalendarCheck : ICONS[status];
 }
 

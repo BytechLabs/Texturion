@@ -297,8 +297,9 @@ private fun panel(
         }
 
         "recent_calls" -> {
-            if (content.recentCalls.isEmpty()) return null
-            return { RecentCallsPanel(content.recentCalls, actions.openConversation, actions.openCalls) }
+            val calls = content.callsToShow()
+            if (calls.isEmpty() && (content.recentCalls.isEmpty() || actions.openCalls == null)) return null
+            return { RecentCallsPanel(calls, actions.openConversation, actions.openCalls) }
         }
 
         // Once somebody picks a range these two stay, or an empty week would take the choice away with it.

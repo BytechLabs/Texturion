@@ -172,6 +172,9 @@ function ForYouPage({ data, entries, oneLine }: { data: ForYou; entries: readonl
 
   const { totals, triage } = data;
   const later = data.my_tasks.filter((task) => !isForToday(task, now));
+  const waiting = new Set(
+    [...data.waiting_on_you, ...(triage?.conversations ?? [])].map(({ conversation_id: id }) => id),
+  );
   const panels: Record<LayoutPanelId, React.ReactNode> = {
     unassigned: (
       <UnassignedTasksSection tasks={triage?.tasks ?? []} total={totals?.triage_tasks ?? triage?.tasks.length ?? 0} />
@@ -184,7 +187,7 @@ function ForYouPage({ data, entries, oneLine }: { data: ForYou; entries: readonl
     ),
     money_owed: <MoneyOwedSection />,
     outstanding_quotes: <OutstandingQuotesSection />,
-    recent_calls: <RecentCallsSection />,
+    recent_calls: <RecentCallsSection waiting={waiting} />,
     response_time: <ResponseTimeCard />,
     pipeline: <PipelineCard />,
     satisfaction: <SatisfactionCard />,

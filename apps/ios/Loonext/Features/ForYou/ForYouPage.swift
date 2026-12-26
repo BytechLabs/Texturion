@@ -266,7 +266,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
         case "money_owed", "outstanding_quotes": moneyPanel(id)
         case "recent_calls":
             RecentCallsPanel(
-                calls: content.recentCalls,
+                calls: content.callsToShow,
                 onOpenConversation: actions.openConversation,
                 onOpenCalls: actions.openCalls
             )

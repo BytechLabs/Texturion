@@ -290,7 +290,7 @@ func paymentLine(_ request: PaymentRequest, changer: PaymentChanger?, locale: St
     var line = MoneyLine(
         id: request.id,
         rank: state == .disputed ? 0 : (owed || state == .requested ? 2 : 6),
-        symbol: wasReminded(request) ? "bell" : paymentSymbol(state),
+        symbol: wasReminded(request) ? "paperplane" : paymentSymbol(state),
         tone: isLate(request) ? .late : paymentTone(state),
         title: owed || state == .requested
             ? owedTitle(request, now: .now, locale: locale)

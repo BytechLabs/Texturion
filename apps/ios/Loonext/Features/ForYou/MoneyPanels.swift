@@ -51,13 +51,13 @@ struct MoneyOwedPanel: View {
         }
         let reminded = request.reminded_at != nil && !request.can("remind")
             ? AppStrings.translate(appLocale, "quotes.reminded") : nil
-        guard isLate(request) else { return reminded.map { MenuRowNote(text: $0, symbol: "bell") } }
+        guard isLate(request) else { return reminded.map { MenuRowNote(text: $0, symbol: "paperplane") } }
         let days = daysOwed(request, now: Date())
         let said = days == 1
             ? AppStrings.translate(appLocale, "payments.forDay")
             : AppStrings.translate(appLocale, "payments.forDays", ["days": String(days)])
         return MenuRowNote(
-            text: said, symbol: reminded == nil ? nil : "bell", symbolSays: reminded, color: BrandColor.overdueAmber
+            text: said, symbol: reminded == nil ? nil : "paperplane", symbolSays: reminded, color: BrandColor.overdueAmber
         )
     }
 
@@ -128,7 +128,7 @@ struct OutstandingQuotesPanel: View {
     private func note(_ quote: Quote) -> MenuRowNote {
         if reminding == quote.id { return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.sending")) }
         if quote.reminded_at != nil, !canRemind(quote) {
-            return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.reminded"), symbol: "bell")
+            return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.reminded"), symbol: "paperplane")
         }
         if quote.shownStatus() == "viewed" {
             return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.opened"), symbol: "eye")

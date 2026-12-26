@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChevronDown, Eye } from "lucide-react";
+import { ChevronDown, Eye, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -77,11 +77,12 @@ export function MenuRow({
 
 /**
  * What has happened since it went out, with the same sign wherever a row says
- * it. The sign stands alone where the words are needed for something else.
+ * it: a reminder they sent is a text on its way, and a bell is only ever theirs
+ * to deal with. The sign stands alone where the words are needed for something else.
  */
 export function MenuRowSign({ says, children }: { says: "reminded" | "opened"; children?: React.ReactNode }) {
   const t = useT();
-  const Icon = says === "reminded" ? Bell : Eye;
+  const Icon = says === "reminded" ? Send : Eye;
   return (
     <span className="inline-flex items-center gap-1">
       <Icon className="size-3" strokeWidth={1.75} aria-hidden />

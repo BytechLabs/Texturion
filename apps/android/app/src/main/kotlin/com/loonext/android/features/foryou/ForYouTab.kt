@@ -238,7 +238,7 @@ fun ForYouTab(
         cache = graph.storeCache,
         key = CacheKeys.recentCalls(companyId),
         refreshKey = refreshKey,
-    ) { callsRepo.calls(companyId, limit = RECENT_CALLS_SHOWN).data }
+    ) { callsRepo.calls(companyId, limit = RECENT_CALLS_LOADED).data }
     // Coral dot on the bell — refreshed on the same ticks (the feed derives
     // from message/task/call activity). A miss keeps the last known count.
     // #201: the refetch goes through the shared mark guards, so a tick that
@@ -551,4 +551,3 @@ fun ForYouTab(
     }
 }
 
-private const val RECENT_CALLS_SHOWN = 5

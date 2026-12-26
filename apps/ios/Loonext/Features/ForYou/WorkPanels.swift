@@ -54,8 +54,25 @@ struct OtherTasksPanel: View {
     }
 }
 
-/// The last few calls, and the way in to the rest. Never part of what needs
-/// somebody: a missed call nobody answered is in that list as a customer waiting.
+private let recentCallsShown = 5
+/// More than show, for the ones `callsToShow` leaves out.
+let recentCallsLoaded = 15
+
+extension ForYouContent {
+    /// What the calls panel shows: a missed call somebody still has to answer is in
+    /// the list of needs as a customer waiting, so it isn't said again here.
+    var callsToShow: [Call] {
+        let waiting = forYou.waiting_on_you.map(\.conversation_id)
+            + (forYou.triage?.conversations ?? []).map(\.conversation_id)
+        let rest = recentCalls.filter { call in
+            guard isActionableMiss(call), let id = call.conversation_id else { return true }
+            return !waiting.contains(id)
+        }
+        return Array(rest.prefix(recentCallsShown))
+    }
+}
+
+/// The last few calls, and the way in to the rest.
 struct RecentCallsPanel: View {
     let calls: [Call]
     let onOpenConversation: @MainActor (String) -> Void

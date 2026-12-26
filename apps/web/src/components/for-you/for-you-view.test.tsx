@@ -411,6 +411,22 @@ describe("the lines under the list", () => {
     expect(screen.queryByText("Dana Roofer")).toBeNull();
   });
 
+  it("leave out a missed call that is already in the list", () => {
+    state.forYou = queue({
+      waiting_on_you: [{ ...waitingItem, conversation_id: "conv-1", missed_call: { at: "2026-01-08T11:00:00Z", voicemail: false } }],
+    });
+    state.calls = [
+      call(),
+      call({ id: "theirs", conversation_id: "conv-2", contact_name: "Sam Ortiz" }),
+      call({ id: "before", outcome: "answered", contact_name: "Dana Before" }),
+    ];
+    show();
+    fireEvent.click(line(/^Recent calls/));
+    expect(screen.queryByText("Dana Roofer")).toBeNull();
+    expect(link(/Sam Ortiz.*Missed/)).toBe("/inbox/conv-2");
+    expect(link(/Dana Before/)).toBe("/inbox/conv-1");
+  });
+
   it("are only there for something that holds anything", () => {
     show();
     expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);

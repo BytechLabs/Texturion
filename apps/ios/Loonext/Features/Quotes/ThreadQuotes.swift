@@ -484,7 +484,7 @@ func quoteLine(
     return MoneyLine(
         id: quote.id,
         rank: toBook != nil ? 1 : quoteRank(status, isOpen: isOpen),
-        symbol: isReminded ? "bell" : (isBooked ? "calendar.badge.checkmark" : quoteSymbol(status)),
+        symbol: isReminded ? "paperplane" : (isBooked ? "calendar.badge.checkmark" : quoteSymbol(status)),
         tone: isAccepted ? .good : .plain,
         title: t(toBook != nil ? "thread.leadSaidYes" : "quotes.lineFor", ["amount": money]),
         detail: toBook != nil ? quote.description : "\(t(state)), \(quote.description)",

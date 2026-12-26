@@ -179,6 +179,15 @@ class ForYouPageTest {
     }
 
     @Test
+    fun `a missed call in the list is left out of the recent calls`() {
+        val shown = { day: ForYouContent -> day.callsToShow().map { it.id } }
+        assertEquals(listOf("k1", "k2", "k3"), shown(fullDay()))
+        assertEquals(listOf("k1", "k3"), shown(dayWithMissedCall()))
+        val many = List(9) { fullDay().recentCalls.first().copy(id = "n$it") }
+        assertEquals(5, shown(fullDay().copy(recentCalls = many)).size)
+    }
+
+    @Test
     fun `a line says how much is there and what is late, and opens where it stands`() {
         open()
         assertGone("Swap the kitchen faucet")

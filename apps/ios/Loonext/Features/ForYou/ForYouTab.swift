@@ -519,11 +519,8 @@ struct ForYouTab: View {
     }
 
     private func reloadRecentCalls() async {
-        if let page = try? await CallsService(api: graph.api).calls(companyId: companyId, limit: recentCallsShown) {
+        if let page = try? await CallsService(api: graph.api).calls(companyId: companyId, limit: recentCallsLoaded) {
             recentCalls = page.data
         }
     }
 }
-
-/// The newest calls the page lists.
-private let recentCallsShown = 5

@@ -20,18 +20,19 @@ function Lead({ call }: { call: Call }) {
 }
 
 /**
- * #133: the last few calls, and on a phone the way in to the rest. Never part
- * of what needs somebody: a missed call nobody answered is in that list as a
- * customer waiting.
+ * #133: the last few calls, and on a phone the way in to the rest. A missed
+ * call somebody still has to answer is in the list of needs as a customer
+ * waiting, so it isn't said again here.
  */
-export function RecentCallsSection() {
+export function RecentCallsSection({ waiting }: { waiting: ReadonlySet<string> }) {
   const t = useT();
   const calls = useCalls();
   const loaded = calls.data?.pages[0]?.data ?? [];
   if (loaded.length === 0) return null;
+  const rest = loaded.filter((call) => !isStillMissed(call) || !waiting.has(call.conversation_id ?? ""));
   return (
     <Section label={t("inbox.forYouRecentCalls")}>
-      {loaded.slice(0, RECENT_CALLS_SHOWN).map((call) => (
+      {rest.slice(0, RECENT_CALLS_SHOWN).map((call) => (
         <Row
           key={call.id}
           href={call.conversation_id ? `/inbox/${call.conversation_id}` : "/calls"}

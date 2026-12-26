@@ -1,9 +1,9 @@
 package com.loonext.android.features.thread
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.runtime.Composable
@@ -97,7 +97,7 @@ internal fun paymentLine(
             owed || state == PaymentState.REQUESTED -> 2
             else -> 6
         },
-        icon = if (reminded) Icons.Outlined.Notifications else when (state) {
+        icon = if (reminded) Icons.AutoMirrored.Outlined.Send else when (state) {
             PaymentState.REQUESTED, PaymentState.EXPIRED -> Icons.Outlined.Payments
             PaymentState.PAID -> Icons.Outlined.CheckCircle
             PaymentState.CANCELLED -> Icons.Outlined.Block

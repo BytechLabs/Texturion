@@ -1,7 +1,7 @@
 package com.loonext.android.features.foryou
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -72,7 +72,7 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
             else -> null
         },
         noteColor = if (overdue) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
-        sign = if (reminded && !sending) Icons.Outlined.Notifications else null,
+        sign = if (reminded && !sending) Icons.AutoMirrored.Outlined.Send else null,
         signSays = if (reminded && overdue) t("quotes.reminded") else null,
         busy = changer?.busyId == row.id,
         onOpen = onOpen,
@@ -135,7 +135,7 @@ internal fun OutstandingQuoteRow(
         ),
         sign = when {
             sending -> null
-            reminded -> Icons.Outlined.Notifications
+            reminded -> Icons.AutoMirrored.Outlined.Send
             opened -> Icons.Outlined.Visibility
             else -> null
         },
