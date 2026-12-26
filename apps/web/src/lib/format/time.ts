@@ -301,6 +301,17 @@ export function formatTimestamp(
   }
 }
 
+/** A time inside a sentence: "8 minutes ago" and "yesterday", where a list would say "8m" and "Yesterday". */
+export function timeInWords(iso: string, t: Translate, style: TimestampStyle = "short"): string {
+  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes === 0) return t("thread.agoJustNow");
+  if (minutes === 1) return t("thread.agoOneMinute");
+  if (minutes > 1 && minutes < 60) return t("thread.agoMinutes", { count: minutes });
+  const label = formatTimestamp(iso, { style, t });
+  const yesterday = t("misc.timeYesterday");
+  return label.replace(yesterday, yesterday.toLowerCase());
+}
+
 /**
  * #539 — a future instant, saying whose clock it is on.
  *

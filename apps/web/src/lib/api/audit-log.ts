@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
 import { useCompanyId } from "@/lib/company/provider";
 import { getAccessToken } from "@/lib/supabase/browser";
@@ -44,6 +44,8 @@ export function useAuditLog(filters: AuditLogFilters) {
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextCursorParam,
+    // A new filter keeps the list, and the button that changed it, until its answer is here.
+    placeholderData: keepPreviousData,
   });
 }
 

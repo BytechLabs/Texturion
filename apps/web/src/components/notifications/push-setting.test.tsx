@@ -9,7 +9,6 @@ import { PushSetting } from "./push-setting";
 const { device } = vi.hoisted(() => ({
   device: {
     phase: "idle",
-    subscribed: false,
     error: null as string | null,
     subscribe: vi.fn(),
     unsubscribe: vi.fn(),
@@ -29,61 +28,74 @@ afterEach(cleanup);
 
 function show(phase: PushPhase, enabled: boolean) {
   device.phase = phase;
-  device.subscribed = phase === "subscribed" || phase === "unsubscribing";
-  const onChange = vi.fn();
-  render(<PushSetting enabled={enabled} onChange={onChange} />);
-  return onChange;
+  const onEnable = vi.fn();
+  const confirmOff = vi.fn();
+  render(<PushSetting enabled={enabled} onEnable={onEnable} confirmOff={confirmOff} />);
+  return { onEnable, confirmOff };
 }
 
-const pushSwitch = () => screen.getByRole("switch", { name: "Push notifications" });
+const deviceSwitch = () => screen.getByRole("switch", { name: "Notifications on this device" });
+const isOn = () => deviceSwitch().getAttribute("aria-checked");
 
 describe(PushSetting, () => {
+  it("is on only while notifications arrive on this device", () => {
+    for (const [phase, enabled, shown] of [
+      ["subscribed", true, "true"],
+      ["idle", true, "false"],
+      ["subscribed", false, "false"],
+    ] as const) {
+      show(phase, enabled);
+      expect(isOn(), phase).toBe(shown);
+      cleanup();
+    }
+  });
+
   it("turns on this device in the same press as push itself", () => {
-    const onChange = show("idle", false);
-    fireEvent.click(pushSwitch());
-    expect(onChange).toHaveBeenCalledWith(true);
+    const { onEnable } = show("idle", false);
+    fireEvent.click(deviceSwitch());
+    expect(onEnable).toHaveBeenCalledOnce();
     expect(device.subscribe).toHaveBeenCalledOnce();
+  });
+
+  it("waits until it knows about this device, so a press never does half of it", () => {
+    show("initializing", false);
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  it("turns on this device without touching push that is on already", () => {
+    const { onEnable } = show("idle", true);
+    fireEvent.click(deviceSwitch());
+    expect(device.subscribe).toHaveBeenCalledOnce();
+    expect(onEnable).not.toHaveBeenCalled();
   });
 
   it("does not ask a browser that is already on, or that has refused", () => {
     for (const phase of ["subscribed", "denied", "unsupported"] as const) {
       show(phase, false);
-      fireEvent.click(pushSwitch());
+      fireEvent.click(deviceSwitch());
       cleanup();
     }
     expect(device.subscribe).not.toHaveBeenCalled();
   });
 
-  it("leaves this device alone when push is turned off", () => {
-    const onChange = show("subscribed", true);
-    fireEvent.click(pushSwitch());
-    expect(onChange).toHaveBeenCalledWith(false);
+  it("silences only this device, once that is confirmed", () => {
+    const { confirmOff } = show("subscribed", true);
+    fireEvent.click(deviceSwitch());
     expect(device.unsubscribe).not.toHaveBeenCalled();
-  });
-
-  it("says when push is on but this device is not, with the way to fix it", () => {
-    show("idle", true);
-    expect(screen.getByText("Off for this device.")).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Turn on here" }));
-    expect(device.subscribe).toHaveBeenCalledOnce();
-  });
-
-  it("can silence one device without silencing the others", () => {
-    const onChange = show("subscribed", true);
-    fireEvent.click(screen.getByRole("button", { name: "Turn off here" }));
+    confirmOff.mock.calls[0][0]();
     expect(device.unsubscribe).toHaveBeenCalledOnce();
-    expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("explains a block, and offers no button that cannot work", () => {
+  it("shows no switch in a browser that blocks them, and says how to allow them", () => {
     show("denied", true);
-    expect(screen.getByText(/blocked for Loonext in this browser/)).toBeDefined();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByText("Blocked")).toBeDefined();
+    expect(screen.getByText(/Allow notifications for this site/)).toBeDefined();
   });
 
-  it("says nothing about this device while push is off", () => {
-    show("idle", false);
-    expect(screen.queryByText("Off for this device.")).toBeNull();
-    expect(screen.queryByRole("button")).toBeNull();
+  it("shows no switch in a browser that can't have them", () => {
+    show("unsupported", true);
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByText(/doesn't support push notifications/)).toBeDefined();
   });
 });

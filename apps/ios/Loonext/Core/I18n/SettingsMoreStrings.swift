@@ -68,7 +68,6 @@ private let settingsMoreEnglish: [String: String] = settingsMoreFolded([
     settingsMoreIosRemindersEn,
     settingsMoreIosHelpEn,
     settingsMoreIosHomeEn,
-    settingsMoreIosWhatsNewEn,
     settingsMoreIosTwoFactorEn,
     settingsMoreIosTeamEn,
     settingsMoreIosTagsEn,
@@ -100,7 +99,6 @@ private let settingsMoreFrench: [String: String] = settingsMoreFolded([
     settingsMoreIosRemindersFr,
     settingsMoreIosHelpFr,
     settingsMoreIosHomeFr,
-    settingsMoreIosWhatsNewFr,
     settingsMoreIosTwoFactorFr,
     settingsMoreIosTeamFr,
     settingsMoreIosTagsFr,
@@ -1107,10 +1105,9 @@ private let settingsMoreIosHelpEn: [String: String] = [
     "settings.helpSend": "Send message",
     "settings.helpSending": "Sending…",
     "settings.helpSent": "Message sent. We'll reply to {email}.",
-    "settings.helpReplyPromise": "We reply by email.",
+    "settings.helpReplyPromise": "We reply by email. To send a photo, reply to that email.",
     "settings.helpFixPromise": "If something's broken, we write again when it's fixed.",
     "settings.helpAttached": "Your app version and any recent errors are sent with your message.",
-    "settings.helpEmailPhoto": "To send a photo, write to",
 ]
 
 private let settingsMoreIosHelpFr: [String: String] = [
@@ -1160,14 +1157,14 @@ private let settingsMoreIosHelpFr: [String: String] = [
     "settings.helpSend": "Envoyer le message",
     "settings.helpSending": "Envoi…",
     "settings.helpSent": "Message envoyé. Nous répondrons à {email}.",
-    "settings.helpReplyPromise": "Nous répondons par courriel.",
+    "settings.helpReplyPromise":
+        "Nous répondons par courriel. Pour envoyer une photo, répondez à ce courriel.",
     "settings.helpFixPromise":
         "Si quelque chose ne fonctionne pas, nous vous réécrivons quand c'est "
         + "corrigé.",
     "settings.helpAttached":
         "La version de votre application et les erreurs récentes sont envoyées avec "
         + "votre message.",
-    "settings.helpEmailPhoto": "Pour envoyer une photo, écrivez à",
 ]
 
 private let settingsMoreIosHomeEn: [String: String] = [
@@ -1189,8 +1186,8 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.blockedNumbersOn": "Blocked {date}",
     "settingsMore.blockedNumbersReason": "Reason: {reason}",
     "settingsMore.blockedNumbersUnblock": "Unblock",
-    "settingsMore.blockedNumbersBlock": "Block",
     "settingsMore.sectionAuditLog": "Audit log",
+    "settingsMore.auditIntro": "Who changed what in your workspace. Kept for 12 months.",
     "settingsMore.auditPerson": "Person",
     "settingsMore.auditChange": "Change",
     "settingsMore.auditAllChanges": "All changes",
@@ -1254,8 +1251,8 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.blockedNumbersOn": "Bloqué le {date}",
     "settingsMore.blockedNumbersReason": "Raison : {reason}",
     "settingsMore.blockedNumbersUnblock": "Débloquer",
-    "settingsMore.blockedNumbersBlock": "Bloquer",
     "settingsMore.sectionAuditLog": "Journal d'audit",
+    "settingsMore.auditIntro": "Qui a changé quoi dans votre espace de travail. Conservé 12 mois.",
     "settingsMore.auditPerson": "Personne",
     "settingsMore.auditChange": "Changement",
     "settingsMore.auditAllChanges": "Tous les changements",
@@ -1298,26 +1295,6 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.groupSupport": "Aide et nouveautés",
     "settingsMore.sectionWhatsNew": "Nouveautés",
     "settingsMore.sectionWorkspace": "Espace de travail",
-]
-
-private let settingsMoreIosWhatsNewEn: [String: String] = [
-    "settingsMore.whatsNewBadge": "New",
-    "settingsMore.whatsNewFooter":
-        "Smaller repairs ship most days and are not listed. If you reported "
-        + "something and want to know where it got to, ask us on the Help "
-        + "page.",
-    "settingsMore.whatsNewIntro":
-        "Everything here has already shipped and is in the product now.",
-]
-
-private let settingsMoreIosWhatsNewFr: [String: String] = [
-    "settingsMore.whatsNewBadge": "Nouveau",
-    "settingsMore.whatsNewFooter":
-        "De petites corrections sortent presque tous les jours et ne sont "
-        + "pas listées. Si vous avez signalé quelque chose et voulez savoir "
-        + "où ça en est, écrivez-nous depuis la page Aide.",
-    "settingsMore.whatsNewIntro":
-        "Tout ce qui est ici est déjà livré et se trouve dans le produit.",
 ]
 
 private let settingsMoreIosTwoFactorEn: [String: String] = [

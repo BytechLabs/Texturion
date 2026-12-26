@@ -68,6 +68,7 @@ class OneFilledPrimaryGuardTest {
                 "features/compose/Composer.kt",
                 "features/settings/BillingSection.kt",
                 "features/settings/CloseWorkspaceCard.kt",
+                "features/settings/DeveloperPages.kt",
                 "features/settings/GreetingRecorderControls.kt",
                 "features/setup/InvitedStep.kt",
                 "features/setup/PlanStep.kt",

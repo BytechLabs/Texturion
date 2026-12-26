@@ -408,7 +408,6 @@ private let settingsDevicesEn: [String: String] = [
     "settings.devicesShowAll": "Show all {count}",
     "settings.devicesThisDevice": "This device",
     "settings.devicesLastActive": "Last active {when}",
-    "settings.deviceSignIns": "{count} sign-ins, last active {when}",
     "settings.devicesSignOut": "Sign out",
     "settings.devicesSignedOutThatOne": "Signed that device out.",
     "settings.devicesSignOutEverywhere": "Sign out everywhere else",
@@ -424,8 +423,6 @@ private let settingsDevicesEn: [String: String] = [
     "settings.devicesSignedOutOne": "Signed out 1 device.",
     "settings.devicesSignedOutMany": "Signed out {count} devices.",
     "settings.devicesCrewTitle": "Your team's devices",
-    "settings.devicesCrewCount": "{count} devices, last active {when}",
-    "settings.devicesCrewCountOne": "{count} device, last active {when}",
     "settings.devicesCrewMemberFallback": "A teammate",
     "settings.devicesSignMemberOutTitle": "Sign {name} out?",
     "settings.devicesSignMemberOutBody":
@@ -446,7 +443,6 @@ private let settingsDevicesFr: [String: String] = [
     "settings.devicesShowAll": "Afficher les {count}",
     "settings.devicesThisDevice": "Cet appareil",
     "settings.devicesLastActive": "Dernière activité {when}",
-    "settings.deviceSignIns": "{count} connexions, dernière activité {when}",
     "settings.devicesSignOut": "Déconnecter",
     "settings.devicesSignedOutThatOne": "Cet appareil a été déconnecté.",
     "settings.devicesSignOutEverywhere": "Déconnecter partout ailleurs",
@@ -462,8 +458,6 @@ private let settingsDevicesFr: [String: String] = [
     "settings.devicesSignedOutOne": "1 appareil déconnecté.",
     "settings.devicesSignedOutMany": "{count} appareils déconnectés.",
     "settings.devicesCrewTitle": "Les appareils de votre équipe",
-    "settings.devicesCrewCount": "{count} appareils, dernière activité {when}",
-    "settings.devicesCrewCountOne": "{count} appareil, dernière activité {when}",
     "settings.devicesCrewMemberFallback": "Un coéquipier",
     "settings.devicesSignMemberOutTitle": "Déconnecter {name} ?",
     "settings.devicesSignMemberOutBody":
