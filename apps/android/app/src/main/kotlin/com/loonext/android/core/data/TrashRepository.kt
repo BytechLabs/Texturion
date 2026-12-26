@@ -27,7 +27,7 @@ class TrashRepository(private val api: ApiClient) {
 
     /** A signed address for a deleted photo, good for a few minutes. */
     suspend fun photoUrl(companyId: String, id: String): AttachmentUrl =
-        api.get("/v1/trash/file/$id/url", companyId = companyId)
+        api.get("/v1/trash/file/${pathSegment(id)}/url", companyId = companyId)
 
     suspend fun restore(companyId: String, item: TrashItem): RestoredRecord =
         deletion.restore(companyId, item.kind, item.id)
