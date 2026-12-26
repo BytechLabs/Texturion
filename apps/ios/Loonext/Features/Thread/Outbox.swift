@@ -98,13 +98,31 @@ final class Outbox {
 
     /// Application Support, not Caches: the system may evict a cache under
     /// storage pressure, and a photo that disappears because the phone was
-    /// full is the silent drop this whole file exists to prevent.
+    /// full is the silent drop this whole file exists to prevent. It stays out
+    /// of device backups: these are customers' photos and words.
     init(defaults: UserDefaults = .standard, mediaRoot: URL? = nil) {
         self.defaults = defaults
         self.mediaRoot = mediaRoot
             ?? FileManager.default
                 .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Outbox", isDirectory: true)
+        adoptOlderQueue()
+    }
+
+    /// What an earlier build left behind: a queue in `UserDefaults`, which every
+    /// backup copies, or a folder that backups still include.
+    private func adoptOlderQueue() {
+        let manager = FileManager.default
+        let older = defaults.data(forKey: Self.storageKey)
+        guard older != nil || manager.fileExists(atPath: mediaRoot.path) else { return }
+        try? manager.createPrivateDirectory(at: mediaRoot)
+        guard let older else { return }
+        do {
+            if !manager.fileExists(atPath: queueFile.path) { try older.write(to: queueFile, options: .atomic) }
+            defaults.removeObject(forKey: Self.storageKey)
+        } catch {
+            return // `all()` still reads it where it is.
+        }
     }
 
     func all() -> [QueuedSend] {
@@ -183,6 +201,7 @@ final class Outbox {
     /// Composer limits keep this synchronous write to three files of 1 MB each.
     func saveMedia(_ localId: String, _ items: [OutboxMediaBytes]) -> [QueuedMedia] {
         let dir = directory(for: localId)
+        try? FileManager.default.createPrivateDirectory(at: mediaRoot)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return items.enumerated().compactMap { index, item in
             // Index, not the original filename: a picked name is untrusted
@@ -221,7 +240,7 @@ final class Outbox {
     private func write(_ rows: [QueuedSend]) -> Bool {
         do {
             let data = try JSONEncoder().encode(rows)
-            try FileManager.default.createDirectory(at: mediaRoot, withIntermediateDirectories: true)
+            try FileManager.default.createPrivateDirectory(at: mediaRoot)
             try data.write(to: queueFile, options: .atomic)
             defaults.removeObject(forKey: Self.storageKey)
             revision += 1

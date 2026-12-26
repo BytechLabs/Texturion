@@ -57,7 +57,7 @@ actor ApiClient {
     // MARK: - Typed verbs
 
     func get<T: Decodable & Sendable>(
-        _ path: String,
+        _ path: ApiPath,
         query: [String: String?] = [:],
         companyId: String? = nil,
         useOfflineFallback: Bool = true,
@@ -90,7 +90,7 @@ actor ApiClient {
     }
 
     func cachedGet<T: Decodable & Sendable>(
-        _ path: String,
+        _ path: ApiPath,
         query: [String: String?] = [:],
         companyId: String
     ) async -> T? {
@@ -101,12 +101,12 @@ actor ApiClient {
     }
 
     private func cacheScope(
-        _ path: String, _ query: [String: String?], _ companyId: String?, allowMemory: Bool
+        _ path: ApiPath, _ query: [String: String?], _ companyId: String?, allowMemory: Bool
     ) -> (key: String, userId: String, onDisk: Bool)? {
         guard let companyId, let userId = sessionStore.current()?.userId else { return nil }
-        let onDisk = isOfflineRead(path: path, query: query, userId: userId)
+        let onDisk = isOfflineRead(path: path.description, query: query, userId: userId)
         guard onDisk || allowMemory else { return nil }
-        let parts = [userId, companyId, path] + query.compactMapValues { $0 }
+        let parts = [userId, companyId, path.description] + query.compactMapValues { $0 }
             .sorted { $0.key < $1.key }
             .flatMap { [$0.key, $0.value] }
         guard let encoded = try? JSONEncoder().encode(parts) else { return nil }
@@ -114,7 +114,7 @@ actor ApiClient {
     }
 
     func post<T: Decodable & Sendable>(
-        _ path: String,
+        _ path: ApiPath,
         body: (some Encodable & Sendable)? = nil as JSONValue?,
         companyId: String? = nil,
         idempotencyKey: String? = nil,
@@ -134,7 +134,7 @@ actor ApiClient {
     }
 
     func patch<T: Decodable & Sendable>(
-        _ path: String,
+        _ path: ApiPath,
         body: some Encodable & Sendable,
         companyId: String? = nil
     ) async throws -> T {
@@ -142,14 +142,14 @@ actor ApiClient {
     }
 
     func put<T: Decodable & Sendable>(
-        _ path: String,
+        _ path: ApiPath,
         body: some Encodable & Sendable,
         companyId: String? = nil
     ) async throws -> T {
         try Self.decode(path, await raw("PUT", path, body: Self.encode(body), companyId: companyId))
     }
 
-    func delete(_ path: String, query: [String: String?] = [:], companyId: String? = nil) async throws {
+    func delete(_ path: ApiPath, query: [String: String?] = [:], companyId: String? = nil) async throws {
         _ = try await raw("DELETE", path, query: query, companyId: companyId)
     }
 
@@ -158,7 +158,7 @@ actor ApiClient {
     /// actually did, and a screen that says "deleted" without reading that is
     /// guessing.
     func deleteReturning<T: Decodable & Sendable>(
-        _ path: String,
+        _ path: ApiPath,
         query: [String: String?] = [:],
         companyId: String? = nil
     ) async throws -> T {
@@ -172,7 +172,7 @@ actor ApiClient {
     /// the user out.
     func raw(
         _ method: String,
-        _ path: String,
+        _ path: ApiPath,
         query: [String: String?] = [:],
         body: Data? = nil,
         companyId: String? = nil,
@@ -211,7 +211,11 @@ actor ApiClient {
             query: query, body: body, token: scopedToken(refreshed, expectedUserId),
             companyId: companyId, idempotencyKey: idempotencyKey
         )
-        if second.status == 401 {
+        // A token minted a moment ago was refused: the server has ended this
+        // session. Clearing the store is what empties the phone (`SessionEnded`).
+        // A newer sign-in is left alone.
+        if second.status == 401, sessionStore.current()?.accessToken == refreshed.accessToken {
+            sessionStore.clear()
             onSignedOut?()
         }
         return try second.expectSuccess()
@@ -231,7 +235,7 @@ actor ApiClient {
     /// ring.
     func sendQuietly(
         _ method: String,
-        _ path: String,
+        _ path: ApiPath,
         body: Data?,
         companyId: String?
     ) async {
@@ -340,7 +344,7 @@ actor ApiClient {
 
     private func execute(
         _ method: String,
-        _ path: String,
+        _ path: ApiPath,
         query: [String: String?],
         body: Data?,
         token: String,
@@ -348,20 +352,9 @@ actor ApiClient {
         idempotencyKey: String?,
         quiet: Bool = false
     ) async throws -> RawResponse {
-        // `appending(path:)` escapes a "?", which makes an address the server doesn't have.
-        let parts = path.split(separator: "?", maxSplits: 1).map(String.init)
-        guard var components = URLComponents(
-            url: baseURL.appending(path: parts[0]),
-            resolvingAgainstBaseURL: false
-        ) else {
-            throw ApiError(
-                code: ApiErrorCode.network,
-                message: "Bad request URL.",
-                httpStatus: 0,
-                messageKey: "common.errNetwork"
-            )
-        }
-        if parts.count > 1 { components.percentEncodedQuery = parts[1] }
+        guard let address = path.url(on: baseURL),
+              var components = URLComponents(url: address, resolvingAgainstBaseURL: false)
+        else { throw ApiError.noSuchAddress }
         let items = query.compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
         if !items.isEmpty {
             components.queryItems = (components.queryItems ?? []) + items
@@ -438,13 +431,13 @@ actor ApiClient {
     /// Only `decodeSummary` reaches the log — the case and the coding path, never
     /// a value. `DiagnosticsLog` does not scrub, and what it holds rides into the
     /// support email from Settings > Help.
-    private static func decode<T: Decodable>(_ path: String, _ data: Data) throws -> T {
+    private static func decode<T: Decodable>(_ path: ApiPath, _ data: Data) throws -> T {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
             let summary = decodeSummary(error)
             DiagnosticsLog.record(.api, "decode \(path)", detail: summary)
-            throw ApiDecodeError(path: path, summary: summary)
+            throw ApiDecodeError(path: path.description, summary: summary)
         }
     }
 

@@ -214,6 +214,37 @@ final class SoftphoneCore {
         Task { try? await self.ensureConnected() }
     }
 
+    /// The session ended: hang up, leave the phone network and forget the
+    /// workspace. Nothing here connects again until the next `start`.
+    func stop() {
+        companyId = nil
+        callerIdName = ""
+        // A ring is only dropped: a teammate may still answer it.
+        for call in state.calls where call.phase != .ringing { handles[call.id]?.end() }
+        recoverTask?.cancel()
+        recoverTask = nil
+        ringTtlTask?.cancel()
+        ringTtlTask = nil
+        consultInviteWatchdog?.cancel()
+        consultInviteWatchdog = nil
+        for pending in pendingPlacements.values { pending.timeout.cancel() }
+        pendingPlacements = [:]
+        cancelledPlacements = []
+        recentlyEndedSessions = []
+        consultation = nil
+        consultSenderIds = []
+        resumeAfterConsult = nil
+        handles = [:]
+        sdkPhases = [:]
+        pendingHold = []
+        resolvingLegs = []
+        ringFirstSeen = [:]
+        ringSessions = [:]
+        consecutiveSdkErrors = 0
+        sdk.disconnect()
+        state = SoftphoneSnapshot()
+    }
+
     /// PushKit token arrival/rotation. Attaches to the next registration; if
     /// we're already registered WITHOUT it and the line is idle, rebuild now
     /// so a ring while backgrounded doesn't wait for the next recovery.
@@ -247,6 +278,8 @@ final class SoftphoneCore {
             self.state = CallStateMachine.connecting(self.state)
             do {
                 let minted = try await self.api.mintToken(companyId: company)
+                // Signed out, or switched workspace, while the token was made.
+                guard self.companyId == company else { throw CancellationError() }
                 try self.sdk.connect(
                     token: minted.token,
                     callerIdName: self.callerIdName,

@@ -439,7 +439,7 @@ struct MessagingRepository: Sendable {
         conversationId: String,
         follow: Bool
     ) async throws {
-        let path = "/v1/conversations/\(conversationId)/follow"
+        let path: ApiPath = "/v1/conversations/\(conversationId)/follow"
         if follow {
             let _: JSONValue = try await api.put(
                 path,
@@ -1004,7 +1004,7 @@ struct MessagingRepository: Sendable {
     // MARK: - Opt-out
 
     func setThreadOptOut(companyId: String, conversationId: String, enabled: Bool) async throws -> OptOut {
-        let path = "/v1/conversations/\(conversationId)/opt-out"
+        let path: ApiPath = "/v1/conversations/\(conversationId)/opt-out"
         if enabled { return try await api.post(path, companyId: companyId) }
         return try await api.deleteReturning(path, companyId: companyId)
     }

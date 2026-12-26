@@ -49,11 +49,7 @@ actor StoreCache {
               let sealed = try? AES.GCM.seal(data, using: encryptionKey, authenticating: Data(key.utf8)),
               let bytes = sealed.combined, bytes.count <= readCacheCapacity else { return }
         do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            var protectedDirectory = directory
-            var resources = URLResourceValues()
-            resources.isExcludedFromBackup = true
-            try protectedDirectory.setResourceValues(resources)
+            try FileManager.default.createPrivateDirectory(at: directory)
             try bytes.write(to: fileURL(key), options: [.atomic, .completeFileProtection])
             prune()
         } catch {
