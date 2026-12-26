@@ -180,11 +180,4 @@ class GettingStartedLogicTest {
     }
 
     // --- what the card shows ----------------------------------------------
-
-    @Test
-    fun `the card shows the next step until asked for the rest`() {
-        val steps = memberSteps(MemberFirsts(replied = true), locale)
-        assertEquals(listOf("note"), shownSteps(steps, showAll = false).map { it.key })
-        assertEquals(steps, shownSteps(steps, showAll = true))
-    }
 }

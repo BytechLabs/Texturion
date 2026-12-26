@@ -24,7 +24,7 @@ export const landscapersEn = {
   h1: "One inbox for the whole landscaping crew.",
   heroSubBefore:
     "The crew is at the gate, the gate is locked, and the code is in a conversation on somebody's day off. Loonext puts every gate code, reschedule, and add-on ask on one business number the whole company works from, calls included.",
-  heroSubAfter: "a month.",
+  heroSubAfter: "a month, flat, for up to 3 people.",
   heroTruth: "One inbox for every property · {chip} · No busy-season lock-in",
 
   painH2: "You can't answer the phone from the top of a mower.",
@@ -103,9 +103,8 @@ export const landscapersEn = {
   featurePhotosBody:
     "Customers send the before, you send the after. Photos are included both ways on every plan, sending and receiving, and every photo is stored free.",
 
-  pricingH2After: "a month, flat. Even in April.",
   pricingBodyBefore:
-    "Starter is 3 people, 1 local number, and texting sized for a working crew on a fair-use basis, not a hard cap. The spring rush is fine: past your included texting, extra texts bill at a small per-text rate with a cap you control, and the composer shows the count before you send. Add seasonal crew on Pro at",
+    "Starter is 3 people and 1 local number. In the spring rush, extra texts bill at a small per-text rate with a cap you control. Add seasonal crew on Pro at",
   pricingBodyAfter:
     "for up to 15 people and a second number, then drop back when the season winds down.",
 
@@ -153,7 +152,7 @@ export const landscapersFr: Translated<typeof landscapersEn> = {
   h1: "Une seule ligne pour toute l'équipe de paysagement.",
   heroSubBefore:
     "L'équipe est à la barrière, la barrière est verrouillée, et le code est dans un fil sur le téléphone de quelqu'un en congé. Loonext met chaque code de barrière, chaque report et chaque demande d'extra sur un seul numéro d'entreprise avec lequel toute la compagnie travaille, appels compris.",
-  heroSubAfter: "par mois.",
+  heroSubAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   heroTruth:
     "Une seule boîte pour chaque propriété · {chip} · Aucun engagement de haute saison",
 
@@ -238,9 +237,8 @@ export const landscapersFr: Translated<typeof landscapersEn> = {
   featurePhotosBody:
     "Les clients envoient le avant, vous envoyez le après. Les photos sont incluses dans les deux sens sur tous les forfaits, à l'envoi comme à la réception, et chaque photo est stockée gratuitement.",
 
-  pricingH2After: "par mois, prix fixe. Même en avril.",
   pricingBodyBefore:
-    "Starter, c'est 3 personnes, 1 numéro local, et des textos taillés pour une équipe qui travaille sur une base d'utilisation équitable, pas un plafond rigide. La ruée du printemps ne pose aucun problème : au-delà de vos textos inclus, les textos supplémentaires sont facturés à un petit tarif à l'unité avec un plafond que vous contrôlez, et le champ de saisie montre le compte avant l'envoi. Ajoutez de l'équipe saisonnière sur Pro à",
+    "Starter, c'est 3 personnes et 1 numéro local. Pendant la ruée du printemps, les textos supplémentaires sont facturés à un petit tarif à l'unité avec un plafond que vous contrôlez. Ajoutez de l'équipe saisonnière sur Pro à",
   pricingBodyAfter:
     "pour un maximum de 15 personnes et un deuxième numéro, puis redescendez quand la saison ralentit.",
 

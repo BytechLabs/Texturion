@@ -237,6 +237,7 @@ enum InboxStrings {
             "inbox.startedOwnerReplyHint":
                 "Open a conversation and answer like you would from your cell.",
             "inbox.startedOwnerTeammateLabel": "Invite a teammate",
+            "inbox.startedNext": "Next: {step}",
             "inbox.startedMemberTitle": "Getting the hang of it",
             "inbox.startedMemberReplyLabel": "Answer a customer",
             // THE THREE HINTS BELOW ARE ONE LITERAL EACH, DELIBERATELY OVER-LONG.
@@ -252,14 +253,7 @@ enum InboxStrings {
             "inbox.startedMemberDoneLabel": "Mark something done",
             "inbox.startedMemberDoneHint":
                 "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",
-            "inbox.startedMemberFooter":
-                "Your notification settings are yours alone. Change when we "
-                + "buzz you in Settings.",
-            "inbox.startedProgress": "{done} of {total} done",
-            "inbox.startedProgressAria": "{done} of {total} steps done",
             "inbox.startedDismissAria": "Dismiss {title}",
-            "inbox.startedShowAll": "Show all steps",
-            "inbox.startedShowLess": "Show only the next step",
             "inbox.startedStepDone": ", done",
             "inbox.startedStepNotDone": ", not done yet",
 
@@ -700,6 +694,7 @@ enum InboxStrings {
             "inbox.startedOwnerReplyHint":
                 "Ouvrez une conversation et répondez comme vous le feriez de votre cellulaire.",
             "inbox.startedOwnerTeammateLabel": "Inviter un coéquipier",
+            "inbox.startedNext": "Prochaine étape : {step}",
             "inbox.startedMemberTitle": "Prendre le rythme",
             "inbox.startedMemberReplyLabel": "Répondre à un client",
             "inbox.startedMemberReplyHint":
@@ -713,14 +708,7 @@ enum InboxStrings {
             "inbox.startedMemberDoneHint":
                 "Cochez un message une fois qu'il est réglé, pour que le reste de "
                 + "l'équipe sache que personne n'a à le relancer.",
-            "inbox.startedMemberFooter":
-                "Vos paramètres de notification n'appartiennent qu'à vous. "
-                + "Choisissez quand nous vous avertissons dans les paramètres.",
-            "inbox.startedProgress": "{done} sur {total} de fait",
-            "inbox.startedProgressAria": "{done} étapes sur {total} de faites",
             "inbox.startedDismissAria": "Masquer {title}",
-            "inbox.startedShowAll": "Afficher toutes les étapes",
-            "inbox.startedShowLess": "Afficher seulement la prochaine étape",
             "inbox.startedStepDone": ", fait",
             "inbox.startedStepNotDone": ", pas encore fait",
 

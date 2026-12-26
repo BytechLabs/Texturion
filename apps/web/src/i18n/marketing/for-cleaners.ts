@@ -26,7 +26,7 @@ export const cleanersEn = {
   h1: "One inbox for the whole cleaning crew.",
   heroSubBefore:
     "Key under the mat, dog in the crate, oven this time, and Friday moved to Monday. Half of cleaning is what the client told you last week, and it can't live on one phone. Loonext keeps every access note, reschedule and add-on on one timeline the whole team can see, whether the client texted it or said it on the phone.",
-  heroSubAfter: "a month.",
+  heroSubAfter: "a month, flat, for up to 3 people.",
   heroTruth: "Access notes saved to the client · {chip} · Month to month",
 
   painH2: "Every key, code, and reschedule lives in somebody's texts.",
@@ -104,9 +104,8 @@ export const cleanersEn = {
   featureApronBody:
     "No app to install, one-handed replies between houses, push notifications when a client texts. If they can text, they can use it.",
 
-  pricingH2After: "a month for the whole team.",
   pricingBodyBefore:
-    "Starter is 3 people, 1 local number, and texting sized for confirming a route of recurring clients on a fair-use basis, not a hard cap; a plain confirmation counts as one text, and the composer shows the count before you send. Growing past three cleaners, or running residential and commercial numbers separately? Pro is",
+    "Starter is 3 people and 1 local number. Growing past three cleaners, or running residential and commercial numbers separately? Pro is",
   pricingBodyAfter: "for up to 15 people and a second number.",
 
   faqH2: "Cleaner questions, straight answers.",
@@ -153,7 +152,7 @@ export const cleanersFr: Translated<typeof cleanersEn> = {
   h1: "Une seule ligne pour toute l'équipe de ménage.",
   heroSubBefore:
     "La clé sous le paillasson, le chien dans la cage, le four cette fois-ci, et le vendredi déplacé au lundi. La moitié du ménage, c'est ce que la cliente vous a dit la semaine dernière, et ça ne peut pas vivre sur un seul téléphone. Loonext garde chaque note d'accès, chaque changement d'horaire et chaque extra sur une seule ligne du temps que toute l'équipe voit, que la cliente l'ait écrit ou dit au téléphone.",
-  heroSubAfter: "par mois.",
+  heroSubAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   heroTruth:
     "Notes d'accès enregistrées sur le client · {chip} · Au mois",
 
@@ -236,9 +235,8 @@ export const cleanersFr: Translated<typeof cleanersEn> = {
   featureApronBody:
     "Aucune application à installer, des réponses à une main entre deux maisons, des notifications quand un client écrit. S'ils savent texter, ils savent s'en servir.",
 
-  pricingH2After: "par mois pour toute l'équipe.",
   pricingBodyBefore:
-    "Starter, c'est 3 personnes, 1 numéro local, et des textos taillés pour confirmer une tournée de clients récurrents sur une base d'utilisation équitable, pas un plafond rigide ; une confirmation simple compte pour un texto, et le champ de saisie montre le compte avant l'envoi. Vous dépassez trois personnes, ou vous séparez le résidentiel et le commercial ? Pro est à",
+    "Starter, c'est 3 personnes et 1 numéro local. Vous dépassez trois personnes, ou vous séparez le résidentiel et le commercial ? Pro est à",
   pricingBodyAfter: "pour un maximum de 15 personnes et un deuxième numéro.",
 
   faqH2: "Questions d'entreprises de ménage, réponses directes.",

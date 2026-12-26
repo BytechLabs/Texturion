@@ -186,11 +186,8 @@ export function OwnershipCard({ members }: { members: Member[] }) {
                       )
                     }
                   >
-                    {/* The owner's veto and the recipient's decline are the
-                        same button, because they are the same act: this is
-                        not going ahead. */}
-                    {state.i_am_owner && !state.pending?.mine
-                      ? t("settingsMore.ownershipStopThis")
+                    {state.pending.kind === "offer" && !state.pending.mine
+                      ? t("settingsMore.ownershipWithdrawOffer")
                       : t("settingsMore.ownershipDecline")}
                   </Button>
                 )}

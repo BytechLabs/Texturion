@@ -5,7 +5,7 @@ import type { MarketingLocale } from "./footer";
 export const developersEn = {
   metadataTitle: "Developers",
   metadataDescription:
-    "The Loonext public API: scoped keys, a small REST surface, and signed outbound webhooks — with a stated versioning and deprecation policy.",
+    "The Loonext public API: scoped keys, a small REST surface, and signed outbound webhooks, with a stated versioning and deprecation policy.",
   title: "Connect Loonext to whatever else you run.",
   lead:
     "A small REST API and signed outbound webhooks, so your scheduling tool, your books, or a Zap can work with the same conversations your crew does. Keys are scoped, revocable, and can never do more than the person who created them.",
@@ -16,7 +16,7 @@ export const developersEn = {
   authAfter:
     "It is shown once, when it is created; we keep a hash and the first twelve characters, and there is no way to look it up afterwards.",
   authDetail:
-    "A key acts as the person who created it, narrowed by the scopes they chose. That has two consequences worth designing around: a key never outlives its creator's access — if they leave the workspace, it stops working on the next request — and a key created by someone who cannot see a particular phone number cannot see its conversations either.",
+    "A key acts as the person who created it, narrowed by the scopes they chose. That has two consequences worth designing around. A key never outlives its creator's access: if they leave the workspace, it stops working on the next request. And a key created by someone who cannot see a particular phone number cannot see its conversations either.",
   surfaceTitle: "The whole surface.",
   surfaceLead:
     "Deliberately short. This is the set an integration actually needs, not our internal API with a second door.",
@@ -53,7 +53,7 @@ export const developersEn = {
   whileExistsBefore: "While",
   whileExistsAfter: "exists",
   promiseField:
-    "A field we publish will not be removed or change meaning. New fields may be added, so parse permissively — an unknown field is not an error.",
+    "A field we publish will not be removed or change meaning. New fields may be added, so parse permissively: an unknown field is not an error.",
   promiseRoute:
     "A route will not be removed, and its method and path will not change.",
   promiseEvent:
@@ -71,9 +71,8 @@ export const developersEn = {
   notPromisedPrivate:
     "Our first-party API. The app's own endpoints are not this API and change whenever the product does.",
   breakingTitle: "If we ever have to break something",
-  breakingBefore:
-    "A breaking change means a new version path —",
-  breakingBeside: "— served",
+  breakingBefore: "A breaking change means a new version path,",
+  breakingBeside: ", served",
   breakingStrong: "beside",
   breakingAfter:
     "never replacing it under a running integration. Every response already carries",
@@ -84,7 +83,7 @@ export const developersEn = {
     "is ever retired, we announce it and then wait",
   retirementStrong: "at least twelve months",
   retirementAfter:
-    "emailing the workspaces whose keys are still calling it at six months and again at one. We know exactly who they are, because we record when each key was last used. Twelve months is chosen to be longer than the gap between an integrator finishing a job and being asked back — a policy measured in weeks is one that breaks somebody's business on a Tuesday.",
+    "emailing the workspaces whose keys are still calling it at six months and again at one. We know exactly who they are, because we record when each key was last used. Twelve months is chosen to be longer than the gap between an integrator finishing a job and being asked back. A policy measured in weeks is one that breaks somebody's business on a Tuesday.",
 } as const;
 
 export const developersFr: Translated<typeof developersEn> = {

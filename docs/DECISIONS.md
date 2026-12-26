@@ -11573,6 +11573,14 @@ Both pages explained themselves at length, and what mattered most came last or h
 - What's new shows five entries by day, without "New" marks. On the website the whole entry is the link.
 - Help says that we reply by email and what is sent along, and nothing else.
 
+## D254 - every fact once per page on the website (amends COPY-V2)
+
+- **A page says a fact once, where the reader needs it.** That goes for the questions at its foot as well. Where COPY-V2 asks for a repeat, this wins. The visual system stays.
+- The full price list is only on Pricing, the table with competitors only on Compare, and the amounts of texts and minutes only in the fair use policy, which Pricing and Calls link to.
+- Home shows two plans, the guarantee and the one US fee.
+- Nothing is priced that can't be bought, and nobody is criticised for a price we charge too.
+- The timeline of the first week is for US readers only, and closing lines follow the reader's country.
+
 ## D255 - Numbers, Templates and Workspace are rows (amends D211)
 
 - **What is done once a year is a row that opens**: the button for a website, where customers come from, exporting, closing, business identification.
@@ -11580,3 +11588,17 @@ Both pages explained themselves at length, and what mattered most came last or h
 - Contact fields save one at a time, each in its own window.
 - Templates show [first name] in place of codes. Those without a category have a card of their own.
 - **The phones' settings list starts with plain rows**: who you are, your number, which copies, and handing the phone over. Its groups have the website's names and order.
+
+## D256 - setting up asks one thing per screen (amends D178, D208)
+
+- **One question per screen, with Back.** The phones ask for the name and the number on two screens, as the website does. Business details for US texting are three short screens in place of one with eleven fields, and what is typed stays when going back.
+- **The plan screen always shows "Due today, before tax"**, with the one-time US registration as its own line above it when it is owed.
+- **Bringing your own number is in plain view under the list of new ones**, in the US and in Canada.
+- **A number being moved in can still be changed before paying.** The earlier request is withdrawn when the new choice is sent, not by looking around.
+- A number that can't be moved leaves one button: getting a new one.
+- The language of the texts isn't asked. It follows the language of the sign-up, and Settings changes it.
+- "Already work" is said only once the number is live.
+- **Every step has a way to reach us.**
+- Getting started is one line with the next thing to do, which opens to the list. A row that leads somewhere has an arrow.
+- The welcome for a new teammate has no line about notifications, because its button says it.
+- The word is "Sign in" everywhere, and a workspace is called a business while setting one up.

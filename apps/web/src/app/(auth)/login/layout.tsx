@@ -7,7 +7,7 @@ import type { Metadata } from "next";
  * the (auth) group layout; the "%s · Loonext" template comes from the root.
  */
 export const metadata: Metadata = {
-  title: "Log in",
+  title: "Sign in",
 };
 
 export default function LoginTitleLayout({

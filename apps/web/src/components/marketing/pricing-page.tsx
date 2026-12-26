@@ -1,21 +1,17 @@
 /**
  * /pricing, v4 "FIRST RESPONSE" (DESIGN-DIRECTION v4 §6 PRICING template +
  * COPY-DECK v2 /pricing, copy verbatim; owner amendment 13). The trust
- * weapon: the most mono-dense page on the site, every cost on the page, and
+ * weapon: the most mono-dense page on the site, and
  * a buy button instead of a sales call.
  *
  * Band order: Dateline Header ($58 FIRST MONTH (US) · $29 AFTER) → THE PLAN
  * BUILDER (the centerpiece per the 2026-07-07 owner ruling: pick a plan,
  * toggle the sellable add-ons, live totals from the shared constants,
  * the $29 US registration fee always a separate first-month line, CTA carries
- * the configuration into signup) → add-on fine print (#12 module model;
- * prices render from the shared catalog mirror so nothing can drift from
- * checkout) → crew-size slider (demoted below the builder; cobalt flat line
- * vs Flare climbing line) → Honesty Ledger with the day-one Truth Strip, the
- * first-week timeline (Flare YOU ARE HERE tab) and the usage-meter embed →
- * "the same crew, priced elsewhere" ledger (dated, per-cell sourced) → the
+ * the configuration into signup) → crew-size slider with the link to /compare
+ * → Honesty Ledger (the costs besides the plan) and the first-week timeline → the
  * segment counter running the real billing code in a Panel Frame → guarantee
- * → pricing FAQ (9) → final CTA (Frost; the cobalt band is home-only).
+ * → pricing FAQ (4) → final CTA (Frost; the cobalt band is home-only).
  *
  * SoftwareApplication + BreadcrumbList JSON-LD only, NO FAQPage (dead rich
  * result). No em-dashes anywhere in rendered text (Law 6).
@@ -41,26 +37,18 @@ import {
   PanelFrame,
 } from "@/components/marketing/fr";
 import { CountryOnly, CountryText } from "@/components/marketing/country";
-import { LedgerTable } from "@/components/marketing/compare/ledger-table";
 import { CrewSizeSliderStatic } from "@/components/marketing/interactive/crew-size-slider-static";
 import { LazyCrewSizeSlider } from "@/components/marketing/lazy/lazy-crew-size-slider";
-import { PlanAddons } from "@/components/marketing/plan-addons";
 import { CountryToggle } from "@/components/marketing/pricing/country-toggle";
-import { FirstWeekTimeline } from "@/components/marketing/pricing/first-week-timeline";
+import { FirstWeekTimeline } from "@/components/marketing/home/first-week-timeline";
 import { HonestyLedger } from "@/components/marketing/pricing/honesty-ledger";
 import { PlanBuilder } from "@/components/marketing/pricing/plan-builder";
-import { PlanPrice } from "@/components/marketing/pricing/plan-price";
-import { TruthStrip } from "@/components/marketing/pricing/truth-strip";
-import { UsageMeterEmbed } from "@/components/marketing/pricing/usage-meter-embed";
 import { JsonLd } from "@/components/marketing/ui/json-ld";
 import { Reveal } from "@/components/marketing/ui/reveal";
 import { breadcrumbJsonLd, softwareApplicationJsonLd } from "@/lib/marketing/seo";
 import { APP_LINKS, appLink, LIVE_ROUTES } from "@/lib/marketing/site";
 import { LazySegmentCounter } from "@/app/(marketing)/pricing/lazy-segment-counter";
 import {
-  elsewhereColumns,
-  elsewhereFootnote,
-  elsewhereRows,
   faqs,
   ledger,
   ledgerCa,
@@ -70,10 +58,7 @@ import {
   pricingDatelineCa,
 } from "@/app/(marketing)/pricing/pricing-data";
 import { SegmentCounterStatic } from "@/app/(marketing)/pricing/segment-counter-static";
-import { COMPARE_AS_OF } from "@/app/(marketing)/compare/verification";
-import { activationChip } from "@/lib/marketing/activation";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
-import { fill } from "@/i18n/marketing/home";
 import { pricingCopy } from "@/i18n/marketing/pricing";
 import { localizedPath } from "@/lib/marketing/translated-pages";
 
@@ -160,9 +145,6 @@ export function PricingPageBody({
             <h2 className="fr-h2 text-[color:var(--fr-ink)]">
               {copy.buildTitle}
             </h2>
-            <p className="fr-body mt-4 max-w-2xl text-[color:var(--fr-ink-70)]">
-              {copy.buildSub}
-            </p>
             {/* The country toggle: US shops see the $29 registration fee and
                 the carrier wait; Canadian businesses texting Canadian
                 customers see neither. */}
@@ -209,10 +191,6 @@ export function PricingPageBody({
           </FrCard>
         </FrSection>
 
-        <CountryOnly country="us">
-          <PlanAddons locale={locale} />
-        </CountryOnly>
-
         {/* Crew-size slider (demoted below the builder per the owner ruling):
             the cobalt flat line vs the Flare climbing line. */}
         <FrSection ground="frost">
@@ -227,10 +205,18 @@ export function PricingPageBody({
               fallback={<CrewSizeSliderStatic locale={locale} />}
             />
           </Reveal>
+          <p className="mt-8 text-center">
+            <Link
+              href={localizedPath(LIVE_ROUTES.compareIndex, locale)}
+              className="text-[0.9375rem] font-semibold text-[color:var(--fr-olive)] underline-offset-2 hover:underline"
+            >
+              {copy.compareLink}
+            </Link>
+          </p>
         </FrSection>
 
-        {/* The Honesty Ledger band: every cost, the day-one Truth Strip, the
-            first-week timeline (country-aware), and the usage-meter embed. */}
+        {/* The Honesty Ledger band: every cost besides the plan, then the first-week timeline
+            (country-aware). */}
         <FrSection>
           <div className="mx-auto max-w-3xl">
             <h2 className="fr-h2 text-[color:var(--fr-ink)]">
@@ -243,99 +229,19 @@ export function PricingPageBody({
                 US fee that doesn't apply to them (owner ruling v1). */}
             <Reveal className="mt-10">
               <CountryOnly country="us">
-                <HonestyLedger entries={ledger(locale)} />
+                <HonestyLedger entries={ledger(locale)} locale={locale} />
               </CountryOnly>
               <CountryOnly country="ca">
-                <HonestyLedger entries={ledgerCa(locale)} />
+                <HonestyLedger entries={ledgerCa(locale)} locale={locale} />
               </CountryOnly>
             </Reveal>
 
-            {/* The day-one truth (§5.4): what works now vs what waits, told for
-                the visitor's own country. The US strip carries the honest
-                carrier wait; the Canada strip carries the same-day story with no
-                mention of a US wait that doesn't apply to them (owner ruling
-                v1). Never paired in one strip. */}
-            <CountryOnly country="us">
-              <TruthStrip
-                className="mt-6"
-                items={[
-                  {
-                    text: copy.truthUsWorks,
-                    good: true,
-                  },
-                  {
-                    text: copy.truthUsWait,
-                  },
-                ]}
-              />
-            </CountryOnly>
-            <CountryOnly country="ca">
-              <TruthStrip
-                className="mt-6"
-                items={[
-                  {
-                    text: copy.truthCaWorks,
-                    good: true,
-                  },
-                  {
-                    text: copy.truthCaReceiving,
-                    good: true,
-                  },
-                ]}
-              />
-            </CountryOnly>
-
-            <Reveal className="mt-6">
-              <FirstWeekTimeline locale={locale} />
-            </Reveal>
-
-            {/* The usage meter, staged with the app's own tokens (Law 2). */}
-            <Reveal className="mt-10">
-              <PanelFrame
-                className="mx-auto max-w-md"
-                caption={copy.meterCaption}
-                ariaLabel={copy.meterAria}
-              >
-                <UsageMeterEmbed locale={locale} />
-              </PanelFrame>
+            <Reveal>
+              <FirstWeekTimeline className="mt-6" locale={locale} />
             </Reveal>
           </div>
         </FrSection>
       </>
-
-      {/* "The same crew, priced elsewhere": dated, per-cell sourced. */}
-      <FrSection ground="frost">
-        <div className="mx-auto max-w-5xl">
-          <h2 className="fr-h2 text-[color:var(--fr-ink)]">
-            {copy.elsewhereTitle}
-          </h2>
-          <p className="fr-body mt-4 max-w-2xl text-[color:var(--fr-ink-70)]">
-            {fill(copy.elsewhereIntroBefore, { asOf: COMPARE_AS_OF })}{" "}
-            <Link
-              href={localizedPath(LIVE_ROUTES.compareIndex, locale)}
-              className="font-medium text-[color:var(--fr-olive)] underline-offset-2 hover:underline"
-            >
-              {copy.elsewhereIntroLink}
-            </Link>
-            {copy.elsewhereIntroAfter}
-          </p>
-
-          <Reveal className="mt-8">
-            <LedgerTable
-              caption={fill(copy.elsewhereTableCaption, {
-                asOf: COMPARE_AS_OF,
-              })}
-              columns={elsewhereColumns(locale)}
-              locale={locale}
-              rows={elsewhereRows(locale)}
-            />
-          </Reveal>
-
-          <p className="mt-4 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-55)]">
-            {elsewhereFootnote(locale)}
-          </p>
-        </div>
-      </FrSection>
 
       {/* Text-length explainer + the counter running the real billing code,
           staged in a Panel Frame with the app's own tokens (Law 2). */}
@@ -375,8 +281,7 @@ export function PricingPageBody({
                   us={copy.guaranteeUs}
                   ca={copy.guaranteeCa}
                 />
-                {copy.guaranteeAfter}{" "}
-                <PlanPrice plan="starter" />.
+                {copy.guaranteeAfter}
               </p>
               <p className="mt-4">
                 <Link
@@ -438,7 +343,7 @@ export function PricingPageBody({
         </FrCard>
       </FrSection>
 
-      {/* Pricing FAQ (9). Native <details>; separation is space and Frost,
+      {/* Pricing FAQ (4). Native <details>; separation is space and Frost,
           not rules (Law 10). Numbers in FAQ prose stay in the body face (the
           prose exception, §3). */}
       <FrSection>
@@ -485,15 +390,6 @@ export function PricingPageBody({
               {navCopy(locale).ctaPrimary}
             </CtaButton>
           </div>
-          {/* #328 sweep, found while removing price literals: this line read
-              "$Set up today". The `$` is a leftover from the "$29/mo" chip that
-              ACTIVATION_CHIP replaced in #437, and it survived because a stray
-              dollar sign in front of an interpolation looks like part of the
-              interpolation. On a pricing page it is worse than a typo: it is a
-              price mark attached to no price. */}
-          <p className="fr-mono-data mt-5 text-[0.8125rem] text-[color:var(--fr-ink-55)]">
-            {activationChip(locale)} {copy.ctaChipAfter}
-          </p>
         </div>
       </FrSection>
     </>

@@ -189,17 +189,13 @@ function LoginForm() {
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {t("onboarding.logIn")}
+          {t("onboarding.signIn")}
         </h1>
-        {signedOutElsewhere ? (
+        {signedOutElsewhere && (
           <p role="status" className="text-sm">{t("onboarding.signedOutElsewhere")}</p>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {t("onboarding.loginSubtitle")}
-          </p>
         )}
       </div>
-      {/* SSO stacked above the email form (§1.7): the petrol "Log in" button
+      {/* SSO stacked above the email form (§1.7): the petrol "Sign in" button
           below stays the one accent element on the screen. `next` carries the
           protected path a signed-out visitor was bounced from. */}
       <OAuthButtons next={searchParams.get("next")} />
@@ -257,8 +253,8 @@ function LoginForm() {
           )}
           <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting
-              ? t("onboarding.loggingIn")
-              : t("onboarding.logIn")}
+              ? t("onboarding.signingIn")
+              : t("onboarding.signIn")}
             {lastUsed === "password" && <LastUsedBadge className="ml-auto" />}
           </Button>
         </form>

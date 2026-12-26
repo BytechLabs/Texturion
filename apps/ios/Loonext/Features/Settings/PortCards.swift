@@ -15,13 +15,25 @@ struct PortForm: Equatable, Sendable {
     var locality = ""
     var adminArea = ""
     var postalCode = ""
+    var billingPhone = ""
+    var suite = ""
+
+    func hasAccount(onFile: Set<String> = []) -> Bool {
+        !entityName.isBlank && !authPersonName.isBlank
+            && (!accountNumber.isBlank || onFile.contains(PortFixField.accountNumber))
+    }
+
+    func hasPin(onFile: Set<String> = []) -> Bool {
+        !pinPasscode.isBlank || onFile.contains(PortFixField.pinPasscode)
+    }
+
+    var hasAddress: Bool {
+        !street.isBlank && !locality.isBlank && !adminArea.isBlank && !postalCode.isBlank
+    }
 
     /// `onFile` is what we already have and never show back, so it may stay blank.
     func isComplete(asksForPin: Bool, onFile: Set<String> = []) -> Bool {
-        !entityName.isBlank && !authPersonName.isBlank
-            && (!accountNumber.isBlank || onFile.contains(PortFixField.accountNumber)) && !street.isBlank
-            && !locality.isBlank && !adminArea.isBlank && !postalCode.isBlank
-            && (!asksForPin || !pinPasscode.isBlank || onFile.contains(PortFixField.pinPasscode))
+        hasAccount(onFile: onFile) && hasAddress && (!asksForPin || hasPin(onFile: onFile))
     }
 
     /// The shared fields of POST and PUT /v1/port-requests bodies. One left out stays as it is.
@@ -40,14 +52,21 @@ struct PortForm: Equatable, Sendable {
         if asksForPin && !pinPasscode.isBlank {
             fields["pin_passcode"] = .string(pinPasscode.trimmingCharacters(in: .whitespaces))
         }
+        if !billingPhone.isBlank {
+            fields["billing_phone_number"] = .string(billingPhone.trimmingCharacters(in: .whitespaces))
+        }
+        if !suite.isBlank {
+            fields["service_extended"] = .string(suite.trimmingCharacters(in: .whitespaces))
+        }
         return fields
     }
 
-    /// The body of POST /v1/port-requests.
-    func createBody(e164: String, wireless: Bool, wantsBridgeNumber: Bool) -> JSONValue {
+    /// The body of POST /v1/port-requests. `day` is when they'd like it to move, as "2026-12-25".
+    func createBody(e164: String, wireless: Bool, wantsBridgeNumber: Bool, day: String? = nil) -> JSONValue {
         var body = fieldsJson(asksForPin: wireless)
         body["phone_e164"] = .string(e164)
         body["wants_bridge_number"] = .bool(wantsBridgeNumber)
+        if let day { body["foc_datetime_requested"] = .string("\(day)T12:00:00.000Z") }
         return .object(body)
     }
 }
@@ -101,6 +120,10 @@ struct PortFormFields: View {
     var onFile: Set<String> = []
     /// Where the cursor starts.
     var focusField: String?
+    /// Off where the page already says to copy these from a bill.
+    var showsIntro = true
+    /// Setting up asks for the two that most people leave empty.
+    var asksForExtras = false
     var shows: (_ key: String) -> Bool = { _ in true }
 
     @FocusState private var focused: String?
@@ -112,17 +135,21 @@ struct PortFormFields: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // General advice, for whoever has nothing more exact to go on.
-            if fixes.isEmpty { ReadOnlyLine(t("settingsMore.portFormIntro")) }
+            if showsIntro, fixes.isEmpty { ReadOnlyLine(t("settingsMore.portFormIntro")) }
             field(t("settingsMore.accountHolder"), text: $form.entityName, key: PortFixField.entityName)
             field(t("settingsMore.authorizedPerson"), text: $form.authPersonName, key: PortFixField.authPersonName)
             field(t("settingsMore.accountNumber"), text: $form.accountNumber, key: PortFixField.accountNumber)
-            if asksForPin {
-                if fixes.isEmpty {
-                    ReadOnlyLine(t("settingsMore.portWirelessNote")).padding(.top, 4)
-                }
+            if asksForExtras {
+                field(t("setup.moveBillingPhone"), text: $form.billingPhone, key: "billing_phone_number")
+            }
+            if asksForPin, shows(PortFixField.pinPasscode) {
                 field(t("settingsMore.transferPin"), text: $form.pinPasscode, key: PortFixField.pinPasscode)
+                if fixes.isEmpty { ReadOnlyLine(t("settingsMore.portWirelessNote")) }
             }
             field(t("settingsMore.streetAddress"), text: $form.street, key: PortFixField.serviceStreet)
+            if asksForExtras {
+                field(t("setup.moveSuite"), text: $form.suite, key: "service_extended")
+            }
             field(t("settingsMore.city"), text: $form.locality, key: PortFixField.serviceLocality)
             field(
                 t(country == "US" ? "settingsMore.stateLabel" : "settingsMore.provinceLabel"),
@@ -629,12 +656,7 @@ struct StartPortSheet: View {
                         if let verdict = check, !verdict.portable {
                             // The carrier's own refusal wins when there is one;
                             // ours is only the fallback.
-                            Text(
-                                verdict.reason
-                                    ?? AppStrings.translate(
-                                        appLocale, "settingsMore.notPortable"
-                                    )
-                            )
+                            Text(portRefusal(verdict.reason, appLocale))
                                 .font(.golos(13))
                                 .padding(.top, 8)
                         }
@@ -904,4 +926,12 @@ private struct FixPortSheet: View {
             pending = false
         }
     }
+}
+
+/// Why a number can't be moved here. Some carriers end theirs with a full stop, and the
+/// sentence has its own.
+func portRefusal(_ reason: String?, _ locale: String) -> String {
+    let why = (reason ?? "").trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
+    if why.isEmpty { return AppStrings.translate(locale, "settingsMore.notPortable") }
+    return AppStrings.translate(locale, "settingsMore.notPortableReason", ["reason": why])
 }

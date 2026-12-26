@@ -273,7 +273,7 @@ export const settingsMoreEn = {
   ownershipAccept: "Accept ownership",
   ownershipCompleteTakeover: "Complete the takeover",
   ownershipStopped: "Stopped. Nothing changed hands.",
-  ownershipStopThis: "Stop this",
+  ownershipWithdrawOffer: "Withdraw offer",
   ownershipDecline: "Decline",
   ownershipBackupOwner: "Backup owner",
   ownershipBackupBody:
@@ -339,7 +339,7 @@ export const settingsMoreEn = {
   portDocUploadAction: "Upload documents",
 
   /* Fix what the carrier flagged, then resubmit */
-  portFixEntityName: "Account holder name",
+  portFixEntityName: "Account holder",
   portFixAuthPerson: "Authorized person",
   portFixAccountNumber: "Account number",
   portFixServiceStreet: "Service street address",
@@ -391,10 +391,8 @@ export const settingsMoreEn = {
   portabilityFailReasonUnknown:
     "the carrier reports it can't be transferred right now",
   portabilityFail:
-    "We can't transfer this number: {reason}. You can start with a new local number instead.",
+    "We can't transfer this number: {reason}.",
 
-  portTimelineTextingStarts:
-    "Texting through Loonext starts once the switch completes. We'll show you exactly where it is and email you at each step.",
 
   /* One banner per state the transfer can be in. */
   portStateSubmitted:
@@ -1295,7 +1293,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   ownershipAccept: "Accepter la propriété",
   ownershipCompleteTakeover: "Compléter la reprise",
   ownershipStopped: "Arrêté. Rien n'a changé de mains.",
-  ownershipStopThis: "Arrêter",
+  ownershipWithdrawOffer: "Retirer l'offre",
   ownershipDecline: "Refuser",
   ownershipBackupOwner: "Propriétaire de relève",
   ownershipBackupBody:
@@ -1364,7 +1362,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   portDocUploading: "Téléversement…",
   portDocUploadAction: "Téléverser les documents",
 
-  portFixEntityName: "Nom du titulaire du compte",
+  portFixEntityName: "Titulaire du compte",
   portFixAuthPerson: "Personne autorisée",
   portFixAccountNumber: "Numéro de compte",
   portFixServiceStreet: "Adresse du service",
@@ -1406,10 +1404,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   portabilityFailReasonUnknown:
     "le fournisseur indique qu'il ne peut pas être transféré pour l'instant",
   portabilityFail:
-    "Nous ne pouvons pas transférer ce numéro : {reason}. Vous pouvez commencer avec un nouveau numéro local.",
+    "Nous ne pouvons pas transférer ce numéro : {reason}.",
 
-  portTimelineTextingStarts:
-    "Les textos par Loonext commencent une fois le basculement terminé. Nous vous montrerons exactement où en est la demande et nous vous écrirons à chaque étape.",
 
   portStateSubmitted:
     "Transfert en cours. Nous avons envoyé la demande à votre fournisseur actuel. Il répond habituellement en deux jours ouvrables. Votre numéro fonctionne encore chez votre ancien fournisseur pour l'instant.",

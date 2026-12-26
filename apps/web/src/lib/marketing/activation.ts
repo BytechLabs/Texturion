@@ -26,13 +26,9 @@
  * qualifier: a default that is wrong somewhere plus overrides wherever anybody
  * noticed. A default that is true everywhere needs no maintenance and cannot drift.
  *
- * WHY NOT COUNTRY-SPLIT IT, given the site already renders a US story and a CA
- * story separately. Two reasons. Some of these strings are `metadata.description`
- * for SEO, which is one string per URL and cannot vary by reader. And a CA reader
- * who reads "texting US customers turns on once carriers approve" is not misled by
- * it — it simply does not apply to them — whereas a US reader who reads "live in
- * minutes" is. Erring toward the sentence that is true for everybody costs the
- * Canadian reader nothing.
+ * ON THE PAGE IT FOLLOWS THE READER'S COUNTRY, like every other line about the wait
+ * (`<ActivationText>`). `metadata.description` is one string per URL and can't, so it
+ * keeps the short claim, and so does the blog, which is written for US readers.
  *
  * The wording follows `home/the-deal.tsx`, which has been carrying the honest
  * version all along while the unqualified one travelled: *"Day one you're not idle:
@@ -43,6 +39,7 @@
  * `blog-pages.test.ts` enforces it.
  */
 
+import type { Country } from "@/components/marketing/country/country-storage";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 
 /**
@@ -113,26 +110,42 @@ export const ACTIVATION_CLAIM_FR =
   "et l'envoi aux clients américains s'active dès que les opérateurs vous " +
   "approuvent, environ une semaine";
 
-/** The short claim, for `metadata.description` and other tight budgets. */
+/** The short claim, for `metadata.description`. The French pages open on the Canadian story. */
 export const ACTIVATION_CLAIM_SHORT_FR =
-  "configuré aujourd'hui, l'envoi aux États-Unis s'activant dès l'approbation des opérateurs";
+  "configuré aujourd'hui, avec les textos aux clients canadiens le jour même";
 
 /** The chip-length claim, for trust bars with no room for a clause. */
 export const ACTIVATION_CHIP_FR = "Configuré aujourd'hui";
 
-/**
- * The claim for a page that renders in both languages.
- *
- * English-only pages keep importing the constant directly: they cannot vary,
- * so a function there would be ceremony. These three exist for the bilingual
- * bodies, which are the only files that have a locale to pass.
- */
-export function activationClaim(locale: MarketingLocale = "en"): string {
+/** Nobody texting Canadian customers waits, so a Canadian isn't told about the US wait. */
+export const ACTIVATION_CLAIM_CA =
+  "set up today. Texting Canadian customers works the same day";
+export const ACTIVATION_CLAIM_CA_FR =
+  "configuré aujourd'hui. Écrire à des clients canadiens fonctionne le jour même";
+
+/** The full claim for one reader's language and country. */
+export function activationClaim(
+  locale: MarketingLocale = "en",
+  country: Country = "us",
+): string {
+  if (country === "ca") {
+    return locale === "fr-CA" ? ACTIVATION_CLAIM_CA_FR : ACTIVATION_CLAIM_CA;
+  }
   return locale === "fr-CA" ? ACTIVATION_CLAIM_FR : ACTIVATION_CLAIM;
 }
 
-export function activationClaimShort(locale: MarketingLocale = "en"): string {
-  return locale === "fr-CA" ? ACTIVATION_CLAIM_SHORT_FR : ACTIVATION_CLAIM_SHORT;
+/** Puts the claim where `{claim}` stands, with a capital when it starts a sentence. */
+export function withActivationClaim(
+  text: string,
+  locale: MarketingLocale = "en",
+  country: Country = "us",
+): string {
+  const claim = activationClaim(locale, country);
+  const starts = /(^|\. )\{claim\}/.test(text);
+  return text.replace(
+    "{claim}",
+    starts ? claim[0].toUpperCase() + claim.slice(1) : claim,
+  );
 }
 
 export function activationChip(locale: MarketingLocale = "en"): string {

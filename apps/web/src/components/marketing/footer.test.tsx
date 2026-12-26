@@ -1,6 +1,7 @@
 /** @vitest-environment happy-dom */
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { Footer } from "./footer";
 
 const { prefetchByHref } = vi.hoisted(() => ({
@@ -32,6 +33,15 @@ vi.mock("next/link", () => ({
 afterEach(() => {
   cleanup();
   prefetchByHref.clear();
+});
+
+describe("the footer's columns", () => {
+  it.each<MarketingLocale>(["en", "fr-CA"])("list no page twice in %s", (locale) => {
+    const { container } = render(<Footer locale={locale} />);
+    const pages = [...container.querySelectorAll("ul a")].map((a) => a.getAttribute("href"));
+    expect(pages.length).toBeGreaterThan(20);
+    expect(pages.filter((href, i) => pages.indexOf(href) !== i)).toEqual([]);
+  });
 });
 
 describe("the footer's status link", () => {

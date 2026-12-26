@@ -13,8 +13,6 @@ export const compareIndexEn = {
   heroLead:
     "One workload, priced three ways: a 3-person crew sending 500 texts a month, at Loonext and at the two tools you're most likely weighing it against. Every competitor number is dated, comes from their own public pricing page, and is sourced cell by cell on the matching head-to-head page, where we also say when the other tool fits you better.",
   ledgerTitle: "Three pricing pages, one table.",
-  ledgerLead:
-    "This is the same table our pricing page shows, rendered from the same data, so the two can never quietly disagree.",
   ledgerCaption:
     "Monthly cost for a 3-person crew sending 500 texts: Loonext next to Heymarket and Quo, at published prices {asOf}.",
   emailTitle: "Not the one who signs off?",
@@ -23,11 +21,11 @@ export const compareIndexEn = {
   pickTitle: "Pick the one you're deciding between.",
   pickLead:
     "Each page carries the full sourced ledger, the crew-size math, and a plain section on when that tool is the better buy.",
-  heymarketFact: "$49/user/mo · their published Starter seat",
+  heymarketFact: "$49/user/mo · their published Standard seat",
   heymarketCardTitle: "Loonext vs Heymarket",
   heymarketAngle:
     "An enterprise-grade shared inbox with SOC 2, HIPAA support, and email, priced per user with a two-seat minimum and texts billed on top.",
-  quoFact: "$19/user/mo + $5/extra number",
+  quoFact: "$19/user/mo",
   quoCardTitle: "Loonext vs Quo",
   quoAngle:
     "A full business phone system (formerly OpenPhone) with calling included, billed per user, with texting included under fair use.",
@@ -59,9 +57,9 @@ export const compareIndexEn = {
     "Month to month, with a 30-day full money-back guarantee.",
   switchCaActivation:
     "Texting Canadian customers works the day you sign up, with no registration to wait on. Receiving texts work day one too.",
-  ctaTitle: "Skip the demo. See the price and start today.",
+  ctaTitle: "Skip the demo. Start today.",
   ctaBody:
-    "One business number for texts and calls, worked by the whole crew, $29 a month flat, month to month, with a full refund in your first 30 days if it's not for you.",
+    "One business number for texts and calls, worked by the whole crew. $29 a month flat for up to 3 people, month to month, with a full refund in your first 30 days if it's not for you.",
 } as const;
 
 export const compareIndexFr: Translated<typeof compareIndexEn> = {
@@ -75,8 +73,6 @@ export const compareIndexFr: Translated<typeof compareIndexEn> = {
   heroLead:
     "Une même charge de travail, trois prix : une équipe de 3 personnes qui envoie 500 textos par mois, chez Loonext et chez les deux outils que vous comparez le plus probablement. Chaque chiffre concurrent est daté, vient de sa page publique de tarifs et est sourcé cellule par cellule sur la page correspondante, où nous expliquons aussi quand l'autre outil vous convient mieux.",
   ledgerTitle: "Trois pages de tarifs, un seul tableau.",
-  ledgerLead:
-    "C'est le même tableau que sur notre page de tarifs, rendu à partir des mêmes données pour que les deux ne puissent jamais se contredire en silence.",
   ledgerCaption:
     "Coût mensuel d'une équipe de 3 personnes qui envoie 500 textos : Loonext, Heymarket et Quo aux prix publiés {asOf}.",
   emailTitle: "Ce n'est pas vous qui donnez l'approbation finale?",
@@ -85,11 +81,11 @@ export const compareIndexFr: Translated<typeof compareIndexEn> = {
   pickTitle: "Choisissez l'outil que vous comparez.",
   pickLead:
     "Chaque page présente le tableau sourcé complet, le calcul selon la taille de l'équipe et une section claire sur les cas où l'autre outil est le meilleur achat.",
-  heymarketFact: "49 $ US/personne/mois · place Starter publiée",
+  heymarketFact: "49 $ US/personne/mois · place Standard publiée",
   heymarketCardTitle: "Loonext vs Heymarket",
   heymarketAngle:
     "Une boîte de réception partagée de calibre entreprise avec SOC 2, prise en charge HIPAA et courriel, facturée par personne avec un minimum de deux places et les textos en supplément.",
-  quoFact: "19 $ US/personne/mois + 5 $ US/numéro supplémentaire",
+  quoFact: "19 $ US/personne/mois",
   quoCardTitle: "Loonext vs Quo",
   quoAngle:
     "Un système téléphonique d'entreprise complet (anciennement OpenPhone), appels inclus, facturé par personne, textos inclus selon l'utilisation équitable.",
@@ -121,9 +117,9 @@ export const compareIndexFr: Translated<typeof compareIndexEn> = {
     "De mois en mois, avec remboursement complet sous 30 jours.",
   switchCaActivation:
     "Les textos aux clients canadiens fonctionnent le jour de l'inscription, sans attente d'enregistrement. La réception fonctionne aussi dès le premier jour.",
-  ctaTitle: "Sautez la démo. Voyez le prix et commencez aujourd'hui.",
+  ctaTitle: "Sautez la démo. Commencez aujourd'hui.",
   ctaBody:
-    "Un numéro d'entreprise pour les textos et les appels, géré par toute l'équipe, à 29 $ US par mois au prix fixe, de mois en mois, avec remboursement complet pendant les 30 premiers jours si le produit ne vous convient pas.",
+    "Un numéro d'entreprise pour les textos et les appels, géré par toute l'équipe. 29 $ US par mois au prix fixe pour un maximum de 3 personnes, de mois en mois, avec remboursement complet pendant les 30 premiers jours si le produit ne vous convient pas.",
 };
 
 const COPY = { en: compareIndexEn, "fr-CA": compareIndexFr } as const;

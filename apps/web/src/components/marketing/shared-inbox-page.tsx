@@ -38,7 +38,7 @@ import {
 } from "@/components/marketing/features/feature-page";
 import { InboxListVisual } from "@/components/marketing/features/inbox-list-visual";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
-import { activationClaim } from "@/lib/marketing/activation";
+import { ActivationText } from "@/components/marketing/activation-text";
 
 const PATH = "/features/shared-inbox";
 
@@ -227,7 +227,7 @@ export function SharedInboxPageBody({
 
       <FeatureCta locale={locale}
         heading={copy.ctaTitle}
-        sub={`${copy.ctaSubBefore} ${activationClaim(locale)}${copy.ctaSubAfter}`}
+        sub={<ActivationText text={`${copy.ctaSubBefore} {claim}.`} locale={locale} />}
       />
     </>
   );

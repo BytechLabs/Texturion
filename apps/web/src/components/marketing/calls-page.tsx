@@ -14,7 +14,8 @@
  *
  * Dateline `WHOEVER IS FREE PICKS UP` → H1 → the ringing card + the voicemail
  * it becomes → the core idea → use cases → what it is NOT → Truth Strip →
- * pricing snippet → related → unique FAQ → Frost CTA band.
+ * pricing snippet → related → Frost CTA band. No questions: the page answers
+ * them all on the way down.
  *
  * Every claim here is checked against `lib/marketing/llms-txt.ts` and
  * docs/CALLS-V2.md. The deletions matter as much as the features: D43 removed
@@ -24,8 +25,6 @@
 
 import { callsCopy } from "@/i18n/marketing/calls";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
-import Link from "next/link";
-import { localizedPath } from "@/lib/marketing/translated-pages";
 
 import { JsonLd } from "@/components/marketing/ui/json-ld";
 import { PanelFrame } from "@/components/marketing/fr";
@@ -33,7 +32,6 @@ import { CallVisual } from "@/components/marketing/features/call-visual";
 import { PlanPrice } from "@/components/marketing/pricing/plan-price";
 import {
   FeatureCta,
-  FeatureFaq,
   FeatureHero,
   FeatureSection,
   PricingSnippet,
@@ -42,7 +40,7 @@ import {
   UseCaseSteps,
 } from "@/components/marketing/features/feature-page";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
-import { activationClaim } from "@/lib/marketing/activation";
+import { ActivationText } from "@/components/marketing/activation-text";
 
 const PATH = "/features/calls";
 
@@ -124,20 +122,14 @@ export function CallsPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
       </FeatureSection>
 
       <TruthStripSection
+        locale={locale}
         heading={copy.factsEyebrow}
         items={[
-          {
-            text: copy.factsIncluded,
-            good: true,
-          },
           {
             text: copy.factsMinutes,
           },
           {
             text: copy.factsTranscripts,
-          },
-          {
-            text: copy.factsNoHardware,
           },
         ]}
       />
@@ -145,17 +137,8 @@ export function CallsPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
       <PricingSnippet locale={locale}>
         <p>
           {copy.pricingBefore}{" "}
-          <PlanPrice plan="starter" />
-          {copy.pricingStarterAfter}{" "}
           <PlanPrice plan="pro" />
-          {copy.pricingProAfter}{" "}
-          <Link
-            href={localizedPath("/legal/fair-use", locale)}
-            className="font-medium text-[color:var(--fr-olive)] underline-offset-2 hover:underline"
-          >
-            {copy.fairUseLink}
-          </Link>
-          .
+          {copy.pricingProAfter}
         </p>
       </PricingSnippet>
 
@@ -186,43 +169,9 @@ export function CallsPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
         ]}
       />
 
-      <FeatureFaq
-        heading={copy.faqTitle}
-        faqs={[
-          {
-            q: copy.faqCellQ,
-            a: copy.faqCellA,
-          },
-          {
-            q: copy.faqNoAnswerQ,
-            a: copy.faqNoAnswerA,
-          },
-          {
-            q: copy.faqTwoQ,
-            a: copy.faqTwoA,
-          },
-          {
-            q: copy.faqOutboundQ,
-            a: copy.faqOutboundA,
-          },
-          {
-            q: copy.faqTransferQ,
-            a: copy.faqTransferA,
-          },
-          {
-            q: copy.faqRecordQ,
-            a: copy.faqRecordA,
-          },
-          {
-            q: copy.faqHardwareQ,
-            a: copy.faqHardwareA,
-          },
-        ]}
-      />
-
       <FeatureCta locale={locale}
         heading={copy.ctaTitle}
-        sub={`${copy.ctaSubBefore} ${activationClaim(locale)}${copy.ctaSubAfter}`}
+        sub={<ActivationText text={`${copy.ctaSubBefore} {claim}.`} locale={locale} />}
       />
     </>
   );

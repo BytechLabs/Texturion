@@ -184,12 +184,22 @@ describe(OwnershipCard, () => {
     expect(html).toContain("has asked to take over this workspace");
     expect(html).toContain("unless the owner stops it");
     // No buttons for them — seeing is not acting.
-    expect(html).not.toContain("Stop this");
+    expect(html).not.toContain("Decline");
   });
 
   it("gives the owner a veto for the whole waiting period", () => {
     state = { ...state, i_am_owner: true, can_cancel: true };
-    expect(render()).toContain("Stop this");
+    expect(render()).toContain("Decline");
+  });
+
+  it("lets the owner withdraw an offer", () => {
+    state = {
+      ...state,
+      i_am_owner: true,
+      can_cancel: true,
+      pending: { ...state.pending!, kind: "offer", mine: false },
+    };
+    expect(render()).toContain("Withdraw offer");
   });
 
   it("does not offer to complete a claim before its waiting period is over", () => {

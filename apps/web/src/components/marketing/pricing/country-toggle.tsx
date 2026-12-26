@@ -6,42 +6,19 @@
  * country context (see country-context.tsx): the registration-fee line, the
  * "first month" math, and the activation-timeline card.
  *
- * A real segmented radiogroup: arrow keys move the selection, the active
- * segment is a cobalt pill (marketing chrome, §2), and a short helper line
- * states the one fact that actually changes so the choice is legible before
- * the reader scrolls the receipt. No fake liveness, no em-dashes.
+ * A real segmented radiogroup: arrow keys move the selection and the active
+ * segment is a cobalt pill (marketing chrome, §2). The receipt and the
+ * timeline say what the choice changes.
  */
 
 import type { MarketingLocale } from "@/i18n/marketing/footer";
-import { fill } from "@/i18n/marketing/fill";
 import { navCopy } from "@/i18n/marketing/nav";
 import { pricingCopy } from '@/i18n/marketing/pricing';
-import type { PricingCopy } from '@/i18n/marketing/pricing';
 import type { KeyboardEvent } from 'react';
-
-import { formatMoney, US_REGISTRATION_FEE_CENTS } from "@loonext/shared";
 
 import { cn } from "@/lib/utils";
 
 import { COUNTRY_OPTIONS, useCountry } from './country-context';
-import type { Country } from './country-context';
-
-/**
- * The one fact that actually changes with the choice.
- *
- * The fee is READ, not typed (#328). It only ever renders on the US branch,
- * where the figure has not moved in a year — which is exactly how a literal
- * survives a repricing and goes on contradicting the checkout underneath it.
- * A record of functions rather than a ternary so a third country cannot be
- * added without answering this question for it.
- */
-const HELPER: Record<
-  Country,
-  (fee: string, copy: PricingCopy) => string
-> = {
-  us: (fee, copy) => fill(copy.toggleHelperUs, { fee }),
-  ca: (_fee, copy) => copy.toggleHelperCa,
-};
 
 export function CountryToggle({
   className,
@@ -53,7 +30,6 @@ export function CountryToggle({
   const copy = pricingCopy(locale);
   const nav = navCopy(locale);
   const { country, setCountry } = useCountry();
-  const fee = formatMoney(US_REGISTRATION_FEE_CENTS.usd, "usd", "usd", locale);
 
   function onKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
@@ -95,9 +71,6 @@ export function CountryToggle({
           );
         })}
       </div>
-      <p className="fr-mono-data mt-3 text-[0.8125rem] text-[color:var(--fr-ink-55)]">
-        {HELPER[country](fee, copy)}
-      </p>
     </div>
   );
 }

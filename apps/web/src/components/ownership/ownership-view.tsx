@@ -1,14 +1,13 @@
 "use client";
 
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { handoverPromptCancelLabel, handoverPromptHeadline, viewerHandoverPrompt } from '@loonext/shared';
 import type { HandoverPromptKind } from '@loonext/shared';
-import { ShieldAlert } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { toast } from "sonner";
 
-import { SettingsCard } from "@/components/settings/section";
 import { LoadError } from "@/components/ui/load-error";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,40 +15,27 @@ import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import { ApiError } from "@/lib/api/error";
 import { isGatedOwnershipAction, useOwnership, useOwnershipAction } from '@/lib/api/ownership';
+import { useMembers } from "@/lib/api/team";
 import type { Ownership } from '@/lib/api/ownership';
 
 import { HandoverConfirmDialog } from "@/components/ownership/handover-confirm-dialog";
-import { useActiveCompany } from "@/lib/company/provider";
 import { formatAbsoluteDateTime } from "@/lib/format/time";
 import { useActionConfirmation } from "@/lib/hooks/use-action-confirmation";
 import { PageHeader } from "@/components/ui/page-header";
 
 /**
- * /ownership (#515) — the handover surface for whoever is reading it.
+ * /ownership (#515): a handover in progress, for whoever is reading it. Every
+ * ownership email links here. The rest of the time ownership lives on the Team
+ * page, so this goes there.
  *
- * The Team settings card is where an OWNER manages succession, and it stays
- * there: it needs the roster, it names people, and it carries the controls
- * only an owner has. This page is the other half — what the handover looks
- * like to the person it is happening TO. It lives outside /settings on
- * purpose:
- *
- *   - the nominee is routinely a plain member (the DB allows any active
- *     member, and #332's whole premise is that succession does not track
- *     rank), so anything behind `team.manage` is invisible to them;
- *   - every ownership email links here, and an email that lands on a 403 is
- *     the same as no email at all.
- *
- * It asks for NOTHING a member does not already have: `GET /v1/company/
- * ownership` is mounted at `workspace.access` and decides every button
- * server-side. In particular this page never loads the member roster — the
- * copy is first-person throughout, so it has no names to look up and no
- * dependency on how the roster is gated.
+ * The nominee is routinely a plain member, so nothing here needs more than
+ * `workspace.access`: the server says who may press what.
  */
 export function OwnershipView() {
   const t = useT();
   const ownership = useOwnership();
   const act = useOwnershipAction();
-  const { membership } = useActiveCompany();
+  const router = useRouter();
   /**
    * #537/#581/#7: the proof the server wants before the business moves.
    *
@@ -62,7 +48,10 @@ export function OwnershipView() {
    * workspace. The shared hook exists so there is one copy of it.
    */
   const gate = useActionConfirmation();
-  const [confirmingClaim, setConfirmingClaim] = useState(false);
+  const isSettled = ownership.data?.pending === null;
+  useEffect(() => {
+    if (isSettled) router.replace("/settings/team#ownership");
+  }, [isSettled, router]);
 
   /**
    * One toast grammar for all five actions, as on the Team card.
@@ -78,15 +67,9 @@ export function OwnershipView() {
   function run(
     input: Parameters<typeof act.mutate>[0],
     done: string,
-    // Named for what it is: this runs on success only, never on a refusal. Calling it
-    // `onSettled` borrowed React Query's word for success-OR-error, which would invite
-    // the next caller to put cleanup here that silently never runs — on the one page
-    // whose entire job is handling refusals.
-    onConfirmed?: () => void,
   ) {
     act.mutate(input, {
       onSuccess: () => {
-        onConfirmed?.();
         // The gate cannot see a mutation succeed, so it is told. Without this an
         // accepted workspace is left sitting behind its own code prompt.
         gate.handleDismiss();
@@ -102,10 +85,6 @@ export function OwnershipView() {
          * asking for one would collect digits it then throws away. That strip is the
          * other half of this rule; the two have to say the same thing.
          *
-         * This page only ever fires `claim` and `accept`; `offer` is named because
-         * the mutation's input type includes it, and a list that quietly omitted one
-         * would send it down the toast path the day somebody added the control.
-         *
          * Kept whole rather than as the action name because an offer carries the
          * member it is going to; a rebuilt input would be a chance to retry the
          * handover at somebody else.
@@ -114,7 +93,7 @@ export function OwnershipView() {
         if (
           gated !== null &&
           gate.demanded(error, gated.action, (code) =>
-            run({ ...gated, code }, done, onConfirmed),
+            run({ ...gated, code }, done),
           )
         ) {
           return;
@@ -129,34 +108,36 @@ export function OwnershipView() {
     });
   }
 
-  const workspace = membership.name?.trim() || t("misc.ownershipThisWorkspace");
-
   return (
     // Narrower than the working surfaces (max-w-2xl, not PageFrame): one decision
-    // per page, and a paragraph somebody has to actually read before they
-    // press anything. Zen of Clarity.
+    // per page, and a sentence somebody has to read before they press anything.
     <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-6 md:px-6 md:py-8">
-      <PageHeader
-        title={t("misc.ownershipTitle")}
-        description={t("misc.ownershipSubtitle", { workspace })}
-      />
+      <div>
+        <Link
+          href="/settings/team"
+          className="mb-2 inline-flex min-h-[44px] items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ChevronLeft className="size-4" strokeWidth={1.75} aria-hidden />
+          {t("appShell.teamTitle")}
+        </Link>
+        <PageHeader title={t("misc.ownershipTitle")} />
+      </div>
 
-      {ownership.isPending && <Skeleton className="h-48 w-full rounded-lg" />}
+      {(ownership.isPending || isSettled) && <Skeleton className="h-32 w-full rounded-lg" />}
       {ownership.isError && (
         <LoadError onRetry={() => void ownership.refetch()} />
       )}
-      {ownership.data && (
-        <Body
+      {ownership.data?.pending && (
+        <Handover
           state={ownership.data}
+          pending={ownership.data.pending}
           busy={act.isPending}
-          t={t}
           onAccept={() =>
             run({ action: "accept" }, t("misc.ownershipAccepted"))
           }
           onCancel={() =>
             run({ action: "cancel" }, t("misc.ownershipStopped"))
           }
-          onAskToClaim={() => setConfirmingClaim(true)}
         />
       )}
 
@@ -177,229 +158,106 @@ export function OwnershipView() {
         onCancel={gate.handleDismiss}
       />
 
-      {/* Ethical friction: asking to take over a business is the one action
-          here that starts something, so it gets the pause and the full
-          consequences in writing. Accepting does not — by then the owner has
-          already been told, has already had their week, and a second dialog
-          would only be ceremony. */}
-      <ConfirmDialog
-        open={confirmingClaim}
-        onOpenChange={setConfirmingClaim}
-        tone="default"
-        title={t("misc.ownershipAskTitle", { workspace })}
-        description={t("misc.ownershipAskBody")}
-        confirmLabel={t("misc.ownershipAskAction")}
-        pending={act.isPending}
-        onConfirm={() =>
-          run({ action: "claim" }, t("misc.ownershipClaimAsked"), () =>
-            setConfirmingClaim(false),
-          )
-        }
-      />
     </div>
   );
 }
 
-function Body({
-  state,
-  busy,
-  t,
-  onAccept,
-  onCancel,
-  onAskToClaim,
-}: {
+interface HandoverProps {
   state: Ownership;
+  pending: NonNullable<Ownership["pending"]>;
   busy: boolean;
-  t: Translate;
   onAccept: () => void;
   onCancel: () => void;
-  onAskToClaim: () => void;
-}) {
-  const prompt = viewerHandoverPrompt(state);
+}
 
-  if (prompt) {
-    return (
-      <PromptCard
-        kind={prompt}
-        state={state}
-        busy={busy}
-        t={t}
-        onAccept={onAccept}
-        onCancel={onCancel}
-        onAskToClaim={onAskToClaim}
-      />
-    );
-  }
-
-  // Not their handover — but every ownership email goes to the WHOLE crew, so
-  // whoever follows one lands here, and the owner's veto has to be on this
-  // page or the loudest email in the product points at a button they cannot
-  // reach. Shown without names: this surface never loads the roster.
-  if (state.pending) {
-    return (
-      <SettingsCard title={t("misc.ownershipInProgress")}>
-        <div className="space-y-4">
-          <Notice>
-            <p className="text-sm font-medium">
-              {state.pending.kind === "offer"
-                ? t("misc.ownershipOfferedOut")
-                : t("misc.ownershipClaimedByBackup")}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {detailFor(state, t)}
-            </p>
-          </Notice>
-          {state.can_cancel && (
-            <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
-              {t("misc.ownershipStopThis")}
-            </Button>
-          )}
-        </div>
-      </SettingsCard>
-    );
-  }
-
+function Handover(props: HandoverProps) {
+  const t = useT();
+  const kind = viewerHandoverPrompt(props.state);
+  if (!kind) return <TeammateHandover {...props} />;
   return (
-    <SettingsCard title={t("misc.ownershipSettled")}>
-      <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">
-          {state.i_am_owner
-            ? t("misc.ownershipYouOwnIt")
-            : t("misc.ownershipUnchanged")}
-        </p>
-        {/* Only the owner is offered the link: they are the only role that
-            holds team.manage by definition, so this is the one place it
-            cannot dead-end. */}
-        {state.i_am_owner && (
-          <Button asChild variant="outline" size="sm">
-            <Link href="/settings/team">
-              {state.backup_member_id
-                ? t("misc.ownershipManageSuccession")
-                : t("misc.ownershipNameBackup")}
-            </Link>
+    <HandoverDecision
+      {...props}
+      kind={kind}
+      headline={handoverPromptHeadline(kind, t)}
+      cancelLabel={handoverPromptCancelLabel(kind, t)}
+    />
+  );
+}
+
+/** For everybody it isn't happening to. The owner calls it off from here. */
+function TeammateHandover(props: HandoverProps) {
+  const t = useT();
+  const members = useMembers();
+  if (members.isPending) return <Skeleton className="h-32 w-full rounded-lg" />;
+  const isOffer = props.pending.kind === "offer";
+  const name =
+    members.data?.data.find((m) => m.id === props.pending.to_member_id)?.display_name?.trim() ||
+    t("settingsMore.ownershipTeammateFallback");
+  return (
+    <HandoverDecision
+      {...props}
+      kind={null}
+      headline={t(isOffer ? "settingsMore.ownershipOffered" : "settingsMore.ownershipAskedToTakeOver", { name })}
+      cancelLabel={t(isOffer ? "settingsMore.ownershipWithdrawOffer" : "settingsMore.ownershipDecline")}
+    />
+  );
+}
+
+function HandoverDecision({
+  state,
+  pending,
+  busy,
+  onAccept,
+  onCancel,
+  kind,
+  headline,
+  cancelLabel,
+}: HandoverProps & {
+  kind: HandoverPromptKind | null;
+  headline: string;
+  cancelLabel: string | null;
+}) {
+  const t = useT();
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <p className="font-medium">{headline}</p>
+        <p className="text-muted-foreground">{detailFor(pending, t, kind)}</p>
+      </div>
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        {(kind === "accept_offer" || kind === "complete_claim") && (
+          <Button type="button" disabled={busy} onClick={onAccept}>
+            {t(kind === "accept_offer" ? "misc.ownershipAcceptAction" : "misc.ownershipCompleteAction")}
+          </Button>
+        )}
+        {cancelLabel && state.can_cancel && (
+          <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
+            {cancelLabel}
           </Button>
         )}
       </div>
-    </SettingsCard>
-  );
-}
-
-function PromptCard({
-  kind,
-  state,
-  busy,
-  t,
-  onAccept,
-  onCancel,
-  onAskToClaim,
-}: {
-  kind: HandoverPromptKind;
-  state: Ownership;
-  busy: boolean;
-  t: Translate;
-  onAccept: () => void;
-  onCancel: () => void;
-  onAskToClaim: () => void;
-}) {
-  const cancelLabel = handoverPromptCancelLabel(kind, t);
-  const acceptLabel =
-    kind === "accept_offer"
-      ? t("misc.ownershipAcceptAction")
-      : (kind === "complete_claim"
-        ? t("misc.ownershipCompleteAction")
-        : null);
-
-  return (
-    <SettingsCard title={t("misc.ownershipForYou")}>
-      <div className="space-y-4">
-        <Notice>
-          <p className="text-sm font-medium">{handoverPromptHeadline(kind, t)}</p>
-          <p className="text-sm text-muted-foreground">
-            {detailFor(state, t, kind)}
-          </p>
-        </Notice>
-        <div className="flex flex-wrap gap-2">
-          {acceptLabel && (
-            <Button type="button" disabled={busy} onClick={onAccept}>
-              {acceptLabel}
-            </Button>
-          )}
-          {kind === "backup_standing" && (
-            <Button type="button" variant="outline" disabled={busy} onClick={onAskToClaim}>
-              {t("misc.ownershipAskAction")}
-            </Button>
-          )}
-          {cancelLabel && state.can_cancel && (
-            <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
-              {cancelLabel}
-            </Button>
-          )}
-        </div>
-      </div>
-    </SettingsCard>
-  );
-}
-
-/**
- * The tinted block. Same amber the Team card uses for a handover in flight —
- * somebody scrolling past should not be able to mistake this for a settings
- * row, and the two surfaces describing the same event should look like each
- * other.
- */
-function Notice({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4">
-      <ShieldAlert
-        className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-500"
-        strokeWidth={1.75}
-        aria-hidden
-      />
-      <div className="min-w-0 flex-1 space-y-2">{children}</div>
     </div>
   );
 }
 
 /** What happens next, and by when. First-person when it is theirs. */
 function detailFor(
-  state: Ownership,
+  pending: NonNullable<Ownership["pending"]>,
   t: Translate,
-  kind?: HandoverPromptKind,
+  kind: HandoverPromptKind | null,
 ): string {
-  const {pending} = state;
-  switch (kind) {
-    case "accept_offer": {
-      return t("misc.ownershipDetailAcceptOffer", {
-        when: formatAbsoluteDateTime(pending?.expires_at ?? "", undefined, t.locale),
-      });
-    }
-    case "complete_claim": {
-      return t("misc.ownershipDetailCompleteClaim");
-    }
-    case "claim_waiting": {
-      return t("misc.ownershipDetailClaimWaiting", {
-        when: formatAbsoluteDateTime(pending?.ripens_at ?? "", undefined, t.locale),
-      });
-    }
-    case "backup_standing": {
-      // Loss aversion, stated once and plainly — the same sentence the owner
-      // read when they named this person, so both ends of the arrangement
-      // understand it the same way.
-      return t("misc.ownershipDetailBackupStanding");
-    }
-    default: {
-      break;
-    }
+  const at = (iso: string) => formatAbsoluteDateTime(iso, undefined, t.locale);
+  if (kind === "accept_offer") {
+    return t("misc.ownershipDetailAcceptOffer", { when: at(pending.expires_at) });
   }
-  if (!pending) return "";
+  if (kind === "complete_claim") return t("misc.ownershipDetailCompleteClaim");
+  if (kind === "claim_waiting") {
+    return t("misc.ownershipDetailClaimWaiting", { when: at(pending.ripens_at) });
+  }
   if (pending.kind === "offer") {
-    return t("misc.ownershipDetailOfferPending", {
-      when: formatAbsoluteDateTime(pending.expires_at, undefined, t.locale),
-    });
+    return t("misc.ownershipDetailOfferPending", { when: at(pending.expires_at) });
   }
-  if (pending.ready) {
-    return t("misc.ownershipDetailClaimReady");
-  }
-  return t("misc.ownershipDetailClaimPending", {
-    when: formatAbsoluteDateTime(pending.ripens_at, undefined, t.locale),
-  });
+  return pending.ready
+    ? t("misc.ownershipDetailClaimReady")
+    : t("misc.ownershipDetailClaimPending", { when: at(pending.ripens_at) });
 }

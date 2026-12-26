@@ -87,7 +87,7 @@ export const navEn = {
   homeAria: "Loonext home",
   openMenu: "Open menu",
   closeMenu: "Close menu",
-  logIn: "Log in",
+  logIn: "Sign in",
 } as const;
 
 export const navFr: Translated<typeof navEn> = {
@@ -128,7 +128,7 @@ export const navFr: Translated<typeof navEn> = {
   contractorsDesc: "Les changements et les décisions, par écrit, au dossier.",
 
   compareHeymarket: "Loonext vs Heymarket",
-  compareHeymarketDesc: "Un prix fixe pour toute l'équipe contre 49 $ par personne.",
+  compareHeymarketDesc: "Un prix fixe pour toute l'équipe contre 49 $ US par personne.",
   compareQuo: "Loonext vs Quo",
   compareQuoDesc: "Le prix fixe bat le prix par personne, textos inclus.",
 

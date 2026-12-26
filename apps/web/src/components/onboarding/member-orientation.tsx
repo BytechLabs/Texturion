@@ -1,7 +1,7 @@
 "use client";
 
 import { shouldShowOrientation } from "@loonext/shared";
-import { BellRing, Inbox, NotebookPen, Phone } from "lucide-react";
+import { Inbox, NotebookPen, Phone } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -80,9 +80,6 @@ function Welcome({
           <Fact icon={Inbox}>{t("onboarding.orientationInbox")}</Fact>
           <Fact icon={Phone}>{t("onboarding.orientationNumber")}</Fact>
           <Fact icon={NotebookPen}>{t("onboarding.orientationNotes")}</Fact>
-          {askable && (
-            <Fact icon={BellRing}>{t("onboarding.orientationNotifications")}</Fact>
-          )}
         </ul>
         <DialogFooter>
           {askable ? (

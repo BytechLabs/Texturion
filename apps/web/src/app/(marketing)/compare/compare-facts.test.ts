@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { formatMoney } from "@loonext/shared";
+import {
+  EXTRA_NUMBER_CURRENCY,
+  EXTRA_NUMBER_MONTHLY_CENTS,
+  formatMoney,
+} from "@loonext/shared";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -295,8 +299,17 @@ describe("quo ledger facts (their published prices, as verified)", () => {
     expect(flat).not.toContain("No bundled allowance");
   });
 
-  it("keeps the $5/mo extra-number price and their carrier maintenance range", () => {
-    expect(flat).toContain("$5/mo each");
+  it("states what a second number costs on both sides, ours from the shared price", () => {
+    const row = QUO_ROWS.find((r) => r.label === "A second number");
+    const extra = formatMoney(EXTRA_NUMBER_MONTHLY_CENTS.starter, EXTRA_NUMBER_CURRENCY);
+    expect(row?.cells[0]).toEqual({
+      value: `${extra}/mo`,
+      note: "Or two included on Pro.",
+    });
+    expect(row?.cells[1]).toMatchObject({ value: "$5/mo each" });
+  });
+
+  it("keeps their carrier maintenance range", () => {
     expect(flat).toContain("$1.50 to $3/mo");
   });
 
@@ -320,9 +333,22 @@ describe("quo ledger facts (their published prices, as verified)", () => {
     expect(flat).toContain("not a call center");
   });
 
-  it("credits their $19.50 registration disclosure in the footnote (deck order)", () => {
-    expect(QUO_FOOTNOTE).toContain("$19.50");
-    expect(QUO_FOOTNOTE).toContain("disclosure done right");
+  it("says their $19.50 registration once on the page, in the table", () => {
+    const html = renderToStaticMarkup(createElement(CompareQuoPageBody));
+    expect(flat).toContain("$19.50");
+    expect(html.split("$19.50")).toHaveLength(2);
+    expect(QUO_FOOTNOTE).toContain("one-time registration fees");
+  });
+
+  it("names the currency on every French price", () => {
+    const html = renderToStaticMarkup(
+      createElement(CompareQuoPageBody, { locale: "fr-CA" }),
+    );
+    expect(html).toContain("5 $ US/mois");
+    expect(html).toContain("~59 $ US");
+    expect(html).not.toMatch(/\$\d/);
+    // A range names it once, at the end: "1,50 à 3 $ US".
+    expect(html).not.toMatch(/\d [$¢](?! US)/);
   });
 });
 
@@ -402,18 +428,16 @@ describe("#370 the crew-size chart states THIS page's rival rate", () => {
   });
 
   it.each([
-    { Page: CompareHeymarketPageBody, name: "Heymarket", slug: "heymarket", pricing: HEYMARKET_SEAT_PRICING },
-    { Page: CompareQuoPageBody, name: "Quo", slug: "quo", pricing: QUO_SEAT_PRICING },
-  ])("renders $name's slider rate and source in both languages", ({ Page, name, slug, pricing }) => {
+    { Page: CompareHeymarketPageBody, name: "Heymarket", pricing: HEYMARKET_SEAT_PRICING },
+    { Page: CompareQuoPageBody, name: "Quo", pricing: QUO_SEAT_PRICING },
+  ])("renders $name's slider rate and source in both languages", ({ Page, name, pricing }) => {
     for (const locale of ["en", "fr-CA"] as const) {
       const html = renderToStaticMarkup(createElement(Page, { locale }));
       const rate = formatMoney(pricing.perUserMonthly * 100, "usd", "usd", locale);
       const lead = locale === "en"
         ? `The ${name} plan shown costs ${rate}`
         : `Le forfait ${name} présenté coûte ${rate}`;
-      const href = locale === "en" ? `/compare/${slug}` : `/fr/comparer/${slug}`;
-      const note = html.split("</p>").find((paragraph) => paragraph.includes(lead));
-      expect(note).toContain(`href="${href}"`);
+      expect(html).toContain(lead);
     }
   });
 });

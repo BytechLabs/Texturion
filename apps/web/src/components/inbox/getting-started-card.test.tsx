@@ -170,7 +170,7 @@ describe("GettingStartedCard reads only what it still needs", () => {
     setUpOwnerData(0);
 
     render("owner");
-    fireEvent.click(screen.getByRole("button", { name: "Show all steps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next: Invite a teammate" }));
 
     expect(useUsage).not.toHaveBeenCalledWith({ enabled: true });
     expect(useUsage).toHaveBeenCalledWith({ enabled: false });
@@ -180,10 +180,10 @@ describe("GettingStartedCard reads only what it still needs", () => {
   it("GS-5: with no reply yet, usage is read and the step stays open", () => {
     setUpOwnerData(0);
 
-    const html = render("owner");
+    render("owner");
 
     expect(useUsage).toHaveBeenCalledWith({ enabled: true });
-    expect(html).toContain("Send your first reply<span class=\"sr-only\">, not done");
+    expect(screen.getByRole("button", { name: "Next: Send your first reply" })).toBeInstanceOf(HTMLElement);
     expect(
       window.localStorage.getItem("loonext:getting-started-replied:c-1"),
     ).toBeNull();
@@ -223,19 +223,28 @@ describe("GettingStartedCard while it loads", () => {
   });
 });
 
-describe("GettingStartedCard takes one step's room", () => {
-  it("shows only the next step, and the whole list when asked", () => {
+describe("GettingStartedCard takes one line", () => {
+  it("names the next step, and opens the whole list", () => {
     setUpOwnerData(0);
     render("owner");
+    expect(screen.queryByRole("listitem")).toBeNull();
 
-    expect(screen.getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getByText("Send your first reply")).toBeInstanceOf(HTMLElement);
-    expect(screen.getByText("3 of 5 done")).toBeInstanceOf(HTMLElement);
-
-    fireEvent.click(screen.getByRole("button", { name: "Show all steps" }));
+    const next = screen.getByRole("button", { name: "Next: Send your first reply" });
+    fireEvent.click(next);
     expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getByRole("link", { name: "Invite" }).getAttribute("href")).toBe("/settings/team");
 
-    fireEvent.click(screen.getByRole("button", { name: "Show only the next step" }));
-    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.click(next);
+    expect(screen.queryByRole("listitem")).toBeNull();
+  });
+
+  it("goes away for good from inside the list", () => {
+    setUpOwnerData(0);
+    render("owner");
+    fireEvent.click(screen.getByRole("button", { name: "Next: Send your first reply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss getting started" }));
+
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(window.localStorage.getItem("loonext:getting-started-dismissed:c-1")).toBe("1");
   });
 });

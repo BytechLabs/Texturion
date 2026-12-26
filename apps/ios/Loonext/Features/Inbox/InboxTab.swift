@@ -1587,7 +1587,14 @@ private struct InboxList: View {
                 // #476: first-run guidance, above the list and OUTSIDE the
                 // state switch below. Inside it the card would vanish for a
                 // brand-new workspace, which is its entire audience.
-                GettingStartedCard(graph: graph, companyId: companyId, me: me)
+                GettingStartedCard(
+                    graph: graph,
+                    companyId: companyId,
+                    me: me,
+                    latestConversationId: (controller.rows + controller.pinnedRows)
+                        .max { $0.last_message_at < $1.last_message_at }?.id,
+                    onOpenConversation: { onOpen($0, nil) }
+                )
                     .padding(.horizontal, 18)
 
                 switch controller.state {

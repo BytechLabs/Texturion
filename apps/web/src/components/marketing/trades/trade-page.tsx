@@ -54,7 +54,6 @@ import type { TradeScript } from "./scripts";
 import { TradeThread } from "./trade-thread";
 import {
   FirstMonthTotal,
-  PlanPrice,
   RegistrationFee,
 } from "@/components/marketing/pricing/plan-price";
 
@@ -136,12 +135,7 @@ export interface TradeContent {
   featuresH2: string;
   features: TradeFeature[];
 
-  /**
-   * The pricing snippet's heading and body. Nodes for the same #328 reason as
-   * `heroSub`: both carry the Starter figure, and `pricingBody` carries Pro's
-   * as well, so both are rendered from the shared price book rather than typed.
-   */
-  pricingH2: ReactNode;
+  /** Under the price figure. A node, because it quotes the Pro price (#328). */
   pricingBody: ReactNode;
   /**
    * Extra Truth Strip lines under the pricing card (§5.4). Two standard lines
@@ -158,7 +152,7 @@ export interface TradeContent {
   faqs: TradeFaq[];
 
   finalH2: string;
-  finalSub: string;
+  finalSub: ReactNode;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -172,13 +166,6 @@ export interface TradeContent {
  */
 export const THREAD_CAPTION =
   tradesEn.doneNote;
-
-const FINAL_MICROCOPY = (
-  <>
-    <PlanPrice plan="starter" />
-    /mo flat · Month to month · 30-day money-back
-  </>
-);
 
 /* -------------------------------------------------------------------------- */
 /* §5.4 TRUTH STRIP: Frost ground, 3px cobalt left edge, mono text, green      */
@@ -355,11 +342,10 @@ export function TradePage({
       {/* PRICING SNIPPET: the price as art (mono law), then Truth Strips. */}
       <FrSection ground="white">
         <FrCard className="mx-auto max-w-3xl p-7 sm:p-12">
-          <HeadlinePriceFigure size="display" locale={locale} />
-          <h2 className="fr-h3 mt-7 text-[color:var(--fr-ink)]">
-            {content.pricingH2}
+          <h2>
+            <HeadlinePriceFigure size="display" locale={locale} />
           </h2>
-          <p className="font-body-mkt mt-3 text-base leading-relaxed text-[color:var(--fr-ink-70)]">
+          <p className="font-body-mkt mt-5 text-base leading-relaxed text-[color:var(--fr-ink-70)]">
             {content.pricingBody}
           </p>
           <div className="mt-6 space-y-2.5">
@@ -374,13 +360,9 @@ export function TradePage({
                 line={{
                   text: (
                     <>
-                      {"US shops register once with the phone companies before US texting turns on, usually 3 to 7 business days. The fee is a one-time "}
-                      <RegistrationFee />
-                      {", so "}
-                      <FirstMonthTotal plan="starter" />
-                      {" your first month, then "}
-                      <PlanPrice plan="starter" />
-                      {" after."}
+                      {copy.truthRegisterBefore} <RegistrationFee />
+                      {copy.truthRegisterMiddle}{" "}
+                      <FirstMonthTotal plan="starter" />.
                     </>
                   ),
                 }}
@@ -389,17 +371,7 @@ export function TradePage({
             <CountryOnly country="ca">
               <TruthStrip
                 line={{
-                  // #328: this strip is rendered ONLY to Canadian visitors and
-                  // quoted the US price. The single worst instance of the
-                  // problem this issue exists to fix — a Canada-first promise
-                  // and a foreign figure, in the same sentence.
-                  text: (
-                    <>
-                      {"Text your Canadian customers the same day your number is active. No registration, no fee, no wait, just a flat "}
-                      <PlanPrice plan="starter" />
-                      {" a month."}
-                    </>
-                  ),
+                  text: copy.truthCanada,
                   good: true,
                 }}
               />
@@ -458,7 +430,7 @@ export function TradePage({
       </FrSection>
 
       {/* FINAL CTA: Frost band (the cobalt band is home-only). One promise,
-          one button, mono microcopy, nothing new. */}
+          one button, nothing new. */}
       <FrSection ground="frost">
         <div className="mx-auto max-w-3xl text-center">
           <h2 className="fr-h2 text-[color:var(--fr-ink)]">{content.finalH2}</h2>
@@ -470,9 +442,6 @@ export function TradePage({
               {navCopy(locale).ctaPrimary}
             </CtaButton>
           </div>
-          <p className="fr-eyebrow mt-7 text-[color:var(--fr-ink-55)]">
-            {FINAL_MICROCOPY}
-          </p>
         </div>
       </FrSection>
     </>

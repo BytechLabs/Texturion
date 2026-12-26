@@ -145,7 +145,6 @@ object ShellStrings : AppStrings.Section {
         "shell.orientationInbox" to "Your crew shares one inbox for every text and call.",
         "shell.orientationNumber" to "Customers see the business number, not yours.",
         "shell.orientationNotes" to "Notes are for the crew. Customers never see them.",
-        "shell.orientationNotifications" to "We can notify you about the texts, calls and tasks meant for you.",
         "shell.orientationSays" to "{name} says",
         "shell.orientationTheySaid" to "They said",
         "shell.orientationStartWorking" to "Start working",
@@ -441,8 +440,6 @@ object ShellStrings : AppStrings.Section {
         "shell.orientationInbox" to "Votre équipe partage une seule boîte de réception pour les textos et les appels.",
         "shell.orientationNumber" to "Les clients voient le numéro de l'entreprise, pas le vôtre.",
         "shell.orientationNotes" to "Les notes sont pour l'équipe. Les clients ne les voient jamais.",
-        "shell.orientationNotifications" to
-            "Nous pouvons vous aviser des textos, des appels et des tâches qui vous concernent.",
         "shell.orientationSays" to "{name} dit",
         "shell.orientationTheySaid" to "On a écrit",
         "shell.orientationStartWorking" to "Commencer à travailler",

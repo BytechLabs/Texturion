@@ -54,9 +54,10 @@ export function MonoFigure({
     display: "fr-figure",
   } as const;
   return (
-    <span className={cn("inline-flex items-baseline gap-2", className)}>
+    <span className={cn("inline-flex flex-wrap items-baseline gap-x-2", className)}>
       <span
         className={cn(
+          "whitespace-nowrap",
           sizes[isFlare ? "display" : size],
           tones[tone],
           isFlare && "font-bold",

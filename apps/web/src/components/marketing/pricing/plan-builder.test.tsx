@@ -13,7 +13,6 @@ import { PLANS } from "@/app/(marketing)/pricing/pricing-data";
 
 import { CountryProvider } from "./country-context";
 import { CountryToggle } from "./country-toggle";
-import { FirstWeekTimeline } from "./first-week-timeline";
 import { PlanBuilder } from "./plan-builder";
 import {
   addonMonthlyDollars,
@@ -184,8 +183,8 @@ describe("<PlanBuilder> SSR default (complete without JavaScript, zero fake stat
     expect(html).toContain('href="/signup?plan=starter"');
   });
 
-  it("US mode shows the plain USD line with no Canadian carve-out, plus the guarantee microcopy", () => {
-    expect(html).toContain("Prices in USD, plus sales tax where it applies");
+  it("US mode shows the plain US dollar line with no Canadian carve-out, plus the guarantee microcopy", () => {
+    expect(html).toContain("In US dollars, before sales tax.");
     // US visitors self-selected US; no Canada mention leaks into US mode.
     expect(html).not.toContain("Canadian businesses");
     expect(html).toContain("30-day money-back guarantee");
@@ -223,15 +222,14 @@ describe("<PlanBuilder> country toggle (US default, Canada one tap)", () => {
     expect(caHtml).not.toContain("First month, US shops");
     expect(caHtml).not.toContain(USD.firstMonth);
     expect(caHtml).not.toContain(CANADA.firstMonth);
-    expect(caHtml).toContain("No registration fee in Canada");
+    expect(caHtml).not.toMatch(/registration|first month/i);
   });
 
   it("Canada view labels the plan and receipt in US dollars", () => {
     expect(caHtml).toContain(CANADA.starter);
     expect(caHtml).toContain(CANADA.pro);
     expect(caHtml.replaceAll(CANADA.starter, "")).not.toContain(USD.starter);
-    expect(caHtml).toContain("Prices in US dollars");
-    expect(caHtml).toContain("may convert the charge to Canadian dollars");
+    expect(caHtml).toContain("In US dollars, before sales tax.");
   });
 
   it("neither view has an em-dash (Law 6)", () => {
@@ -255,41 +253,13 @@ describe("<CountryToggle> (a real segmented radiogroup)", () => {
     expect(html).toContain('role="radio" aria-checked="true"');
   });
 
-  it("renders the Canada helper when the context is Canada", () => {
+  it("marks Canada when the context is Canada, and leaves the fee to the receipt", () => {
     const html = renderToStaticMarkup(
       <CountryProvider initialCountry="ca">
         <CountryToggle />
       </CountryProvider>,
     );
-    expect(html).toContain("works the same day");
-    expect(html).not.toContain("registration, then US texting");
-  });
-});
-
-describe("<FirstWeekTimeline> is country-aware", () => {
-  it("US default renders the carrier-wait timeline with the YOU ARE HERE tab", () => {
-    const html = renderToStaticMarkup(<FirstWeekTimeline />);
-    expect(html).toContain("DAYS 1 TO 7");
-    expect(html).toContain("You are here");
-    expect(html).toContain("3 to 7 business days");
-    expect(html).not.toContain("—");
-  });
-
-  it("Canada renders the day-one card with no waiting segment", () => {
-    const html = renderToStaticMarkup(
-      <CountryProvider initialCountry="ca">
-        <FirstWeekTimeline />
-      </CountryProvider>,
-    );
-    expect(html).toContain("Day one · No wait");
-    expect(html).toContain("same day you sign up");
-    // A Canadian never reads about the US carrier wait or the registration
-    // fee, in either currency.
-    expect(html).not.toContain("US carrier review");
-    expect(html).not.toContain("3 to 7 business days");
-    expect(html).not.toContain(USD.fee);
-    expect(html).not.toContain(CANADA.fee);
-    expect(html).not.toContain("You are here");
-    expect(html).not.toContain("—");
+    expect(html).toMatch(/aria-checked="true"[^>]*>Canada</);
+    expect(html).not.toContain("registration");
   });
 });

@@ -1,4 +1,4 @@
-import { formatMoney, PLAN_PRICE_CENTS } from "@loonext/shared";
+import { formatMoney, PLAN_PRICE_CENTS, PLAN_SEATS } from "@loonext/shared";
 import { ImageResponse } from "next/og";
 
 /**
@@ -237,7 +237,7 @@ export default function OpengraphImage() {
           {/* Footer line verbatim from the copy deck's OG image copy; the
               figure comes from the shared price book (see STARTER_USD). */}
           <div style={{ color: MOONLIGHT, fontSize: 29 }}>
-            {`One inbox. The whole crew. ${STARTER_USD} flat.`}
+            {`One inbox. ${STARTER_USD} a month, up to ${PLAN_SEATS.starter} people.`}
           </div>
         </div>
       </div>

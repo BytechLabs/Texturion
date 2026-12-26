@@ -1,8 +1,10 @@
+import { FairUseText } from "@/components/marketing/fair-use-text";
+import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { cn } from "@/lib/utils";
 
 /**
  * HONESTY LEDGER, definition form (DESIGN-DIRECTION v4 §5.3): the mono table
- * treatment for "every cost, before you pay". Spline Sans Mono figures, Frost
+ * treatment for the costs besides the plan. Spline Sans Mono figures, Frost
  * row striping, NO rules (Law 10), sourced footnotes in ink-55. This is the
  * stacked term/figure/detail shape used on /pricing; the columnar shape lives
  * in components/marketing/compare/ledger-table.tsx.
@@ -21,9 +23,9 @@ export interface LedgerEntry {
    * registration fee on the ledger of a business that never pays one.
    */
   id: string;
-  /** The cost being named, e.g. "Your plan" or "That's the whole list." */
+  /** The cost being named, e.g. "Extra texts" or "That's the whole list." */
   term: string;
-  /** The pulled-out mono figure, e.g. "$29 or $79/mo". Omit when the row is prose. */
+  /** The pulled-out mono figure, e.g. "$0". Omit when the row is prose. */
   figure?: string;
   /** The plain-words explanation under the term. */
   detail: string;
@@ -32,8 +34,10 @@ export interface LedgerEntry {
 export function HonestyLedger({
   entries,
   className,
+  locale = "en",
 }: {
   entries: LedgerEntry[];
+  locale?: MarketingLocale;
   className?: string;
 }) {
   return (
@@ -58,7 +62,7 @@ export function HonestyLedger({
             ) : null}
           </dt>
           <dd className="mt-1.5 text-[0.875rem] leading-relaxed text-[color:var(--fr-ink-70)]">
-            {entry.detail}
+            <FairUseText text={entry.detail} locale={locale} />
           </dd>
         </div>
       ))}

@@ -8,6 +8,7 @@ import {
   ACTIVATION_CLAIM,
   ACTIVATION_CLAIM_SHORT,
   RETIRED_ACTIVATION_CLAIM,
+  withActivationClaim,
 } from "./activation";
 
 /**
@@ -95,4 +96,20 @@ describe("#437 — no marketing surface promises US texting is live immediately"
       expect(phrase.endsWith(".")).toBe(false);
     }
   });
+});
+
+it("puts the claim in a line, with a capital when it starts a sentence", () => {
+  expect(withActivationClaim("One inbox, {claim}.")).toMatch(/^One inbox, set up today\. .*about a week\.$/);
+  expect(withActivationClaim("One inbox. {claim}.", "fr-CA")).toMatch(/^One inbox\. Configuré aujourd'hui\./);
+});
+
+it("tells a Canadian about the same day and not about the US wait, in both languages", () => {
+  for (const [locale, sameDay, us] of [
+    ["en", "same day", "US"],
+    ["fr-CA", "jour même", "américains"],
+  ] as const) {
+    const line = withActivationClaim("{claim}.", locale, "ca");
+    expect(line).toContain(sameDay);
+    expect(line).not.toContain(us);
+  }
 });

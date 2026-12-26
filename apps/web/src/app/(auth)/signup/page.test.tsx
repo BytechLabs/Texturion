@@ -143,7 +143,7 @@ it("says at once that the email already has an account", async () => {
   auth.signUp.mockResolvedValue({ data: { session: null, user: { identities: [] } }, error: null });
   await signUp();
   expect(screen.getByRole("alert").textContent).toBe(
-    "You already have an account with this email. Log in instead.",
+    "You already have an account with this email. Sign in instead.",
   );
   expect(screen.getByLabelText<HTMLInputElement>(/email/i).value).toBe("ana@example.test");
 });

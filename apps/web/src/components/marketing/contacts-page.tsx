@@ -38,7 +38,7 @@ import {
   UseCaseSteps,
 } from "@/components/marketing/features/feature-page";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
-import { activationClaim } from "@/lib/marketing/activation";
+import { ActivationText } from "@/components/marketing/activation-text";
 
 const PATH = "/features/contacts";
 
@@ -199,7 +199,7 @@ export function ContactsPageBody({ locale = "en" }: { locale?: MarketingLocale }
 
       <FeatureCta locale={locale}
         heading={copy.ctaTitle}
-        sub={`${copy.ctaSubBefore} ${activationClaim(locale)}${copy.ctaSubAfter}`}
+        sub={<ActivationText text={`${copy.ctaSubBefore} {claim}.`} locale={locale} />}
       />
     </>
   );

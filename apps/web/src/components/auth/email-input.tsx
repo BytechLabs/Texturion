@@ -15,7 +15,6 @@ export function EmailInput({
       type="email"
       autoComplete="email"
       inputMode="email"
-      placeholder="you@company.com"
       {...props}
       onChange={(event) => {
         keepEmail(event.target.value);

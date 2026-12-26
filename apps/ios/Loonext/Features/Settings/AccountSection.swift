@@ -395,6 +395,10 @@ struct AccountPasswordSheet: View {
 
     private var hasPassword: Bool { scope.me.has_password }
 
+    private var canSubmit: Bool {
+        password.count >= minPasswordLength && !(codeNeeded && code.isBlank)
+    }
+
     private var actionName: String {
         t(hasPassword ? "account.changePassword" : "account.addPassword")
     }
@@ -402,11 +406,11 @@ struct AccountPasswordSheet: View {
     var body: some View {
         ConfirmSheet(
             title: actionName,
-            message: t("shell.authPasswordHint"),
+            message: nil,
             confirmLabel: actionName,
             pending: saving,
             error: error,
-            confirmEnabled: !password.isEmpty && !(codeNeeded && code.isBlank),
+            confirmEnabled: canSubmit,
             onConfirm: { submit() },
             onDismiss: onDismiss,
             extra: {
@@ -458,11 +462,7 @@ struct AccountPasswordSheet: View {
     }
 
     private func submit() {
-        guard !saving else { return }
-        guard password.count >= minPasswordLength else {
-            error = t("settingsMore.passwordTooShort")
-            return
-        }
+        guard canSubmit, !saving else { return }
         saving = true
         error = nil
         let auth = SettingsAuthClient()

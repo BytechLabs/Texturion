@@ -211,7 +211,7 @@ describe("laws that hold across every features/canada page (Laws 1, 6)", () => {
     );
     expect(PAGES.compliance).toContain("STOP MEANS STOP · INSTANTLY");
     expect(PAGES["templates-and-tags"]).toContain("TYPE / · TAP · SENT");
-    expect(PAGES.canada).toContain("DAY ONE · NO WAIT");
+    expect(PAGES.canada).toContain("TEXT FROM DAY ONE");
   });
 
   it("bands alternate (Law 10): no two adjacent Frost section bands on any page", () => {
@@ -266,6 +266,14 @@ describe("factual claims survive the v4 restage (Law 7)", () => {
     expect(html).not.toContain("Calling add-on");
   });
 
+  it.each(["en", "fr-CA"] as const)("calls: no minute figures in %s, they live in the fair use policy", (locale) => {
+    const html = renderToStaticMarkup(<CallsPageBody locale={locale} />);
+    expect(html).not.toMatch(/2[, \u00A0\u202F]500|6[, \u00A0\u202F]000/);
+    const link = locale === "en" ? 'href="/legal/fair-use"' : 'href="/fr/utilisation-equitable"';
+    expect(html.split(link)).toHaveLength(2);
+    expect(html).not.toContain("<details");
+  });
+
   it("business-number: free porting and live status, the sole-prop cap, the US wait", () => {
     const html = PAGES["business-number"];
     expect(html).toMatch(/Porting is free/i);
@@ -316,6 +324,12 @@ describe("factual claims survive the v4 restage (Law 7)", () => {
 
     expect(html).toMatch(/billed in US dollars/);
     expect(html).toMatch(/card issuer may convert/);
+  });
+
+  it("canada: says there is no registration in the hero and one question, and nowhere else", () => {
+    expect(PAGES.canada).not.toMatch(/no wait|Days 1 to 7/i);
+    expect(PAGES.canada.match(/doesn&#x27;t apply/g)).toHaveLength(1);
+    expect(PAGES.canada.match(/no registration/gi)).toHaveLength(1);
   });
 
   it("canada: the province ledger is generated from the app's NANP table", () => {
@@ -441,9 +455,20 @@ describe("country branching: a Canadian sees only the Canada story (owner ruling
 });
 
 describe("Canadian French feature pricing", () => {
+  it("says the Starter price once on the calls page, and adds Pro", () => {
+    const html = renderToStaticMarkup(
+      <CountryProvider initialCountry="ca" locale="fr-CA">
+        <CallsPageBody locale="fr-CA" />
+      </CountryProvider>,
+    );
+    const starter = formatMoney(PLAN_PRICE_CENTS.usd.starter, "usd", "cad", "fr-CA");
+    const pro = formatMoney(PLAN_PRICE_CENTS.usd.pro, "usd", "cad", "fr-CA");
+    expect(html.split(starter)).toHaveLength(2);
+    expect(html).toContain(`Pro couvre un maximum de 15 personnes pour ${pro}/mois.`);
+  });
+
   it.each([
     ["shared inbox", SharedInboxPageBody],
-    ["calls", CallsPageBody],
     ["contacts", ContactsPageBody],
     ["Lou", AssistantPageBody],
     ["Canada", CanadaPageBody],
@@ -545,14 +570,8 @@ describe("the FEATURE-template blocks", () => {
     );
     expect(html).toContain("--fr-frost");
     expect(html).not.toMatch(/bg-\[color:var\(--fr-olive\)\] text-white"?[^>]*<h2/);
-    // NOT country-aware yet: this eyebrow and the MonoFigure above it both read
-    // `HEADLINE_PRICE`, a USD literal in lib/marketing/headline-price.ts, so a
-    // Canadian still sees the US figure in the largest type on the page. That
-    // constant is #385's declared resolver and lives outside these pages; the
-    // assertion is derived here so it does not have to be retyped when it moves.
-    expect(html).toContain(
-      `${USD.starter}/MO FLAT · MONTH TO MONTH · 30-DAY MONEY-BACK`,
-    );
+    // The price and the guarantee are in the pricing card above it.
+    expect(html).not.toContain(USD.starter);
   });
 });
 

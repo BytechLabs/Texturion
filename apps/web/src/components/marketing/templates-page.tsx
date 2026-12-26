@@ -36,7 +36,7 @@ import {
 import { SavedRepliesVisual } from "@/components/marketing/features/saved-replies-visual";
 import { TagsDoneVisual } from "@/components/marketing/features/tags-done-visual";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
-import { activationClaimShort } from "@/lib/marketing/activation";
+import { ActivationText } from "@/components/marketing/activation-text";
 
 const PATH = "/features/templates-and-tags";
 
@@ -253,7 +253,7 @@ export function TemplatesPageBody({
 
       <FeatureCta locale={locale}
         heading={copy.ctaTitle}
-        sub={`${copy.ctaSubBefore} ${activationClaimShort(locale)}${copy.ctaSubAfter}`}
+        sub={<ActivationText text={`${copy.ctaSubBefore} {claim}.`} locale={locale} />}
       />
     </>
   );

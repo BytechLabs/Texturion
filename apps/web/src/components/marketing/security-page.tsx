@@ -186,20 +186,6 @@ export function SecurityPageBody({
       <FrSection ground="white">
         <FrCard well className="max-w-3xl p-6 sm:p-8">
           <h2 className="fr-h3 text-[color:var(--fr-ink)]">
-            {copy.certificationsTitle}
-          </h2>
-          <p className="fr-body mt-3 text-[color:var(--fr-ink-70)]">
-            {copy.certificationsBody}
-          </p>
-          <p className="fr-body mt-3 text-[color:var(--fr-ink-70)]">
-            {copy.certificationsSignal}
-          </p>
-        </FrCard>
-      </FrSection>
-
-      <FrSection ground="white">
-        <FrCard well className="max-w-3xl p-6 sm:p-8">
-          <h2 className="fr-h3 text-[color:var(--fr-ink)]">
             {copy.disclosureTitle}
           </h2>
           <p className="fr-body mt-3 text-[color:var(--fr-ink-70)]">
