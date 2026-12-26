@@ -39,6 +39,7 @@ struct WorkingHoursSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
             }
+            .background(BrandColor.canvas.ignoresSafeArea())
             .tint(BrandColor.olive)
             .navigationTitle(text("contactsTasks.planHoursTitle", ["name": person.shownName(locale: appLocale)]))
             .navigationBarTitleDisplayMode(.inline)

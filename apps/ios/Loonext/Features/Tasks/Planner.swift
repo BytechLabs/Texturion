@@ -282,7 +282,7 @@ struct Planner: View {
         return ZStack {
             if needsLook {
                 Image(systemName: "exclamationmark.triangle")
-                    .font(.scaled(10, weight: .bold))
+                    .font(.scaled(IconSize.small, weight: .bold))
                     .foregroundStyle(chosen ? BrandColor.paper : BrandColor.overdueAmber)
             } else if booked {
                 Circle()
