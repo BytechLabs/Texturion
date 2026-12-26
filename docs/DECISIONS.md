@@ -11524,3 +11524,14 @@ Every row of the settings list had a sentence under its name. Most were cut off 
 - **A payment that failed comes first**, for whoever can pay it. It stops every text and takes a minute to fix. After that comes what a number or the US registration waits on.
 - The page the button opens says it in full, so the line isn't there.
 - On a computer the line sits over the page in Settings, so the list of pages never moves.
+
+## D252 - automatic texts read the way they are sent (amends D212, D239)
+
+- **Each text is one card with a switch beside its title.** Off shows only that row. Each reminder has the same switch on its row, and off keeps its words and time.
+- **A box shows the words as they arrive**, with the business's name and [day] in place of codes. The stored text doesn't change. No preview repeats what the box says.
+- A switch saves when pressed. Changed words or times wait for Save, because saving moves reminders that are planned already.
+- Menus show plain values. "More options" opens by itself when one of them was changed.
+- **Business hours and Calling say what an after-hours call really does** under the workspace's setting, with somebody on call and without.
+- On call is one line per shift and one button. Shifts that have not started are under "Coming up".
+- With 25 greetings kept, "Record another" says so and offers to delete one, asking first.
+- An error never shows its number.
