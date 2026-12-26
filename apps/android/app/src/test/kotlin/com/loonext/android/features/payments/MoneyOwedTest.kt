@@ -25,6 +25,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -194,8 +195,8 @@ class MoneyOwedTest {
     fun `marking something paid can be taken back`() {
         thread(ready = true, rows = wire())
         waitUntil { shows("owed") }
-        press("Mark paid")
-        press("Cheque")
+        press("Water heater")
+        press("Paid by cheque")
         waitUntil { shows("Undo") }
         press("Undo")
         waitUntil { server.sent.size == 2 }
@@ -216,7 +217,7 @@ class MoneyOwedTest {
     fun `the list adds it up and reminds from the row`() {
         panel()
         assertTrue(shows("$900"))
-        assertTrue(shows("Reminded"))
+        compose.onNodeWithContentDescription("Reminded", useUnmergedTree = true).assertExists()
         press("Maria Alvarez")
         press("Send a reminder")
         waitUntil { server.sent.isNotEmpty() }

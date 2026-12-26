@@ -40,6 +40,8 @@ data class PickerOption<T>(
     val description: String? = null,
     val searchText: String = label,
     val leading: (@Composable () -> Unit)? = null,
+    /** Left out until somebody types. */
+    val isOnlyFound: Boolean = false,
 )
 
 /**
@@ -123,7 +125,7 @@ fun <T> SearchablePickerSheet(
     var query by remember { mutableStateOf("") }
     val needle = query.trim()
     val matches = if (onSearch != null || needle.isEmpty()) {
-        options
+        options.filterNot { it.isOnlyFound }.ifEmpty { options }
     } else {
         options.filter {
             it.searchText.contains(needle, ignoreCase = true) ||

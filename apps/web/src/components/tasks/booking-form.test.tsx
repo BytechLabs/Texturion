@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Dialog } from "@/components/ui/dialog";
+import type { TaskRepeat } from "@/lib/api/types";
 import { chooseOption } from "@/test/simple-select-driver";
 
 import { BookingForm } from "./booking-form";
@@ -26,16 +27,22 @@ const week: PlannerWeek = {
   today: "2026-12-22",
   days: DAYS,
   people: ["sam", "mia"].map((id) => ({ id, name: id === "sam" ? "Sam" : "Mia", hours: {}, own_hours: false, time_off: [], days: usual })),
-  tasks: [{ id: "paint", title: "Paint the hall", due: null, done: false, booked: true, repeats: false, minutes: null, assignee_ids: ["mia"], customer_text: null }],
+  tasks: [{ id: "paint", title: "Paint the hall", due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: ["mia"], customer_text: null }],
   bookings: [booked("b1", "2026-12-23"), booked("b2", "2026-12-24")],
   more_tasks: false,
 };
 
-function open(start: BookingStart, customer_text: PlannerTask["customer_text"] = null, repeats = false) {
+const weekly: TaskRepeat = {
+  id: "r1", kind: "schedule", unit: "week", every: 2, weekdays: null, month_day: null, nth: null, nth_weekday: null,
+  ends: { kind: "never", on: null, after: null }, paused: false, stopped: false,
+};
+
+function open(start: BookingStart, customer_text: PlannerTask["customer_text"] = null, repeats = false, more: PlannerTask[] = []) {
   const onBook = vi.fn();
   const onRemove = vi.fn();
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], customer_text, repeats }] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={vi.fn()} /></Dialog></QueryClientProvider>);
-  return { onBook, onRemove };
+  const onOpenTask = vi.fn();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], customer_text, repeats, repeat: repeats ? weekly : null }, ...more] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={onOpenTask} /></Dialog></QueryClientProvider>);
+  return { onBook, onRemove, onOpenTask };
 }
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
@@ -60,6 +67,14 @@ describe("booking a task", () => {
     fireEvent.click(screen.getByRole("option", { name: "Use “Hang the doors”" }));
     press("Book");
     expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ taskId: "Hang the doors", assigneeIds: ["sam"], dates: ["2026-12-23"] }), expect.anything());
+  });
+
+  it("lists what is still to book, and finds the rest by name with the day it has", async () => {
+    open({ assigneeId: "sam", date: "2026-12-23" }, null, false, [{ ...week.tasks[0], id: "sink", title: "Fix the sink", booked: false }]);
+    const search = await screen.findByPlaceholderText("Search or type a new task");
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Fix the sink"]);
+    fireEvent.change(search, { target: { value: "paint" } });
+    expect(screen.getByRole("option", { name: /Paint the hall/ }).textContent).toBe("Paint the hallBooked Wed, Dec 23");
   });
 
   it("books a crew for several whole days", () => {
@@ -134,7 +149,7 @@ describe("booking a task", () => {
 
   it("starts with nobody when it was made in that row, whoever is on the task", async () => {
     open({ assigneeId: null, date: "2026-12-23" });
-    fireEvent.click(await screen.findByRole("option", { name: "Paint the hall" }));
+    fireEvent.click(await screen.findByRole("option", { name: /^Paint the hall/ }));
     expect(screen.getByRole("button", { name: "Nobody yet" }).getAttribute("aria-pressed")).toBe("true");
   });
 
@@ -177,8 +192,10 @@ describe("booking a task", () => {
       expect.objectContaining({ taskId: "paint", repeat: expect.objectContaining({ unit: "week", every: 2 }) as unknown }), expect.anything(),
     );
     cleanup();
-    open({ taskId: "paint" }, null, true);
+    const { onOpenTask } = open({ taskId: "paint" }, null, true);
     expect(screen.queryByLabelText("Repeat")).toBeNull();
+    press("Repeats every 2 weeks");
+    expect(onOpenTask).toHaveBeenCalledWith("paint");
   });
 
   it("changes the visits after this one only when asked, and only for a task that repeats", () => {

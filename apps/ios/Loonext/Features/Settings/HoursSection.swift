@@ -152,6 +152,8 @@ private struct BusinessHoursCard: View {
 struct WeekdayRow: View {
     @Binding var day: DayForm
     let enabled: Bool
+    /// What a day off is called, which differs for a person and a business.
+    var closedKey = "settings.hoursClosed"
 
     @Environment(\.appLocale) private var appLocale
 
@@ -169,7 +171,7 @@ struct WeekdayRow: View {
                 Text(dayName).font(.golos(15))
                 Spacer()
                 if !day.enabled {
-                    Text(t("settings.hoursClosed"))
+                    Text(t(closedKey))
                         .font(.golos(15))
                         .foregroundStyle(.secondary)
                 }

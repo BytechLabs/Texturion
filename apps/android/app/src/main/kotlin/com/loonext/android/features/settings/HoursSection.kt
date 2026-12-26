@@ -189,6 +189,8 @@ private fun BusinessHoursCard(
 internal fun WeekdayRow(
     day: DayForm,
     enabled: Boolean,
+    /** What a day off is called, which differs for a person and a business. */
+    closedLabel: String = t("settings.hoursClosed"),
     onChange: (DayForm) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
@@ -206,7 +208,7 @@ internal fun WeekdayRow(
             )
             if (!day.enabled) {
                 Text(
-                    t("settings.hoursClosed"),
+                    closedLabel,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

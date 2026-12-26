@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarOff, MoreHorizontal } from "lucide-react";
+import { CalendarOff, ChevronRight, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,13 +11,16 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchablePicker } from "@/components/ui/searchable-picker";
+import { SELECT_TRIGGER_CLASS } from "@/components/ui/select";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { useT } from "@/i18n/provider";
+import { formatScheduleDay } from "@/lib/format/time";
+import { cn } from "@/lib/utils";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { addMinutes, awayOn, customerToText, minutesBetween, nextWorkingDay, useBookingDays, usualTimes, visitOf } from "./planner-data";
+import { addMinutes, awayOn, customerToText, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
-import { USUAL_REPEATS } from "./task-planning";
+import { repeatSummary, USUAL_REPEATS } from "./task-planning";
 
 const NEVER = "never";
 
@@ -68,12 +71,20 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   const [repeatKey, setRepeatKey] = useState<string>(NEVER);
   const several = adding || likelyPeople(week, start).length > 1;
 
+  /** The ones still to book, late first. What has a day already comes up when it is searched for. */
+  const choices = [...tasksToBook(week), ...week.tasks.filter(({ booked, done }) => booked && !done)].map((candidate) => {
+    const next = candidate.booked && week.bookings.find((booking) => booking.task_id === candidate.id && booking.date >= week.today);
+    return {
+      value: candidate.id, label: candidate.title, isOnlyFound: candidate.booked,
+      description: next ? t("tasks.bookedWhen", { when: formatScheduleDay(next.date, t.locale) }) : undefined,
+    };
+  });
   const task = week.tasks.find((candidate) => candidate.id === taskId);
   const times = typedTimes ?? usualTimes(week, task, people[0], dates);
   const everyBooking = week.bookings.filter((booking) => booking.task_id === taskId);
   const chosen = week.people.filter((person) => people.includes(person.id));
   const customer = customerToText(task, dates, times.start, editing);
-  /** A task that already repeats says how on its own page. */
+  /** How a task that already repeats does it is changed on its own page. */
   const repeat = task?.repeats ? undefined : USUAL_REPEATS.find(({ label }) => label === repeatKey);
   const visit = editing ? visitOf(week, editing) : [];
   const loaded = dates.every((date) => week.days.includes(date));
@@ -98,8 +109,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
               setText(undefined);
               setPeople(likelyPeople(week, { ...start, taskId: value }));
             }} allowCustom openAtStart placeholder={t("tasks.planTaskPlaceholder")} searchPlaceholder={t("tasks.planTaskSearch")}
-              options={week.tasks.filter((candidate) => !candidate.done).toSorted((a, b) => Number(a.booked) - Number(b.booked))
-                .map((candidate) => ({ value: candidate.id, label: candidate.title }))} />
+              options={choices} />
           </div>
         )}
         {week.people.length > 1 && (
@@ -148,14 +158,18 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
               onChange={(event) => setTypedTimes({ start: times.start, end: event.target.value })} />
           </div>
         </div>
-        {!task?.repeats && (
-          <div className="space-y-1.5">
-            <Label htmlFor="booking-repeat">{t("tasks.repeat")}</Label>
-            <SimpleSelect id="booking-repeat" value={repeatKey} onValueChange={setRepeatKey} options={[
-              { value: NEVER, label: t("tasks.repeatEndsNever") }, ...USUAL_REPEATS.map(({ label }) => ({ value: label, label: t(label) })),
-            ]} />
-          </div>
-        )}
+        {task?.repeats
+          ? <button type="button" onClick={() => onOpenTask(task.id)}
+              className={cn(SELECT_TRIGGER_CLASS, "min-h-9 w-full text-left whitespace-normal hover:bg-app-hover")}>
+              {task.repeat ? repeatSummary(task.repeat, t) : t("tasks.repeats")}
+              <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden />
+            </button>
+          : <div className="space-y-1.5">
+              <Label htmlFor="booking-repeat">{t("tasks.repeat")}</Label>
+              <SimpleSelect id="booking-repeat" value={repeatKey} onValueChange={setRepeatKey} options={[
+                { value: NEVER, label: t("tasks.repeatEndsNever") }, ...USUAL_REPEATS.map(({ label }) => ({ value: label, label: t(label) })),
+              ]} />
+            </div>}
         <DialogFooter isPinned className="flex-row flex-wrap items-center gap-2 sm:justify-between">
           {customer && (
             <label className="flex min-h-9 w-full items-center gap-2 text-sm">

@@ -40,6 +40,18 @@ describe("the Planner week", () => {
     });
   });
 
+  it("says how a task repeats", () => {
+    const series = {
+      id: "s", kind: "schedule" as const, unit: "week" as const, every: 2, weekdays: [2], month_day: null, nth: null, nth_weekday: null,
+      ends_kind: "never" as const, ends_on: null, ends_after: null, paused: false, stopped_at: null,
+    };
+    const { tasks } = plannerWeek(plan([task("a", { repeats: true, series }), task("b")]), MORNING);
+    expect(tasks).toMatchObject([
+      { repeats: true, repeat: { unit: "week", every: 2, weekdays: [2], ends: { kind: "never" }, stopped: false } },
+      { repeats: false, repeat: null },
+    ]);
+  });
+
   it("puts a task back on the list the day after its last visit", () => {
     const booked = (last_visit_ends: string | null) => plannerWeek(plan([task("a", { last_visit_ends })]), MORNING).tasks[0].booked;
     // The workspace's day starts at 08:00 UTC.

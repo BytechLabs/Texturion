@@ -19,7 +19,6 @@ import type { Translated } from "../translated";
 
 export const tasksEn = {
   planner: "Planner",
-  planToBook: "To book",
   planWaitingOne: "1 task to book",
   planWaitingMany: "{count} tasks to book",
   planMoreTasks: "Showing the tasks due first.",
@@ -51,6 +50,7 @@ export const tasksEn = {
   planMoveDay: "Move day",
   planMoveVisits: "Move visits",
   planMoveDayTitle: "Move {day}",
+  planMoveVisitsTitle: "Move {name}'s visits",
   planMoveAria: "Choose whose visits move, who goes and the new day.",
   planWhose: "Whose visits",
   planEverybody: "Everybody",
@@ -84,6 +84,7 @@ export const tasksEn = {
   planOff: "Day off",
   planOffUntil: "Day off until {day}",
   planNotWorking: "Not working: {names}",
+  planNeverWorks: "Not working",
   planNeedsLook: "Needs a look",
   planNothing: "Nothing booked",
   planTimeOff: "Time off",
@@ -569,7 +570,6 @@ export const tasksEn = {
  */
 export const tasksFr: Translated<typeof tasksEn> = {
   planner: "Planificateur",
-  planToBook: "À planifier",
   planWaitingOne: "1 tâche à planifier",
   planWaitingMany: "{count} tâches à planifier",
   planMoreTasks: "Les tâches à échéance la plus proche sont affichées.",
@@ -601,6 +601,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planMoveDay: "Déplacer",
   planMoveVisits: "Déplacer les visites",
   planMoveDayTitle: "Déplacer le {day}",
+  planMoveVisitsTitle: "Déplacer les visites de {name}",
   planMoveAria: "Choisissez les visites à déplacer, qui y va et le nouveau jour.",
   planWhose: "Visites de qui",
   planEverybody: "Tout le monde",
@@ -634,6 +635,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planOff: "Jour de congé",
   planOffUntil: "En congé jusqu'au {day}",
   planNotWorking: "Pas au travail : {names}",
+  planNeverWorks: "Ne travaille pas",
   planNeedsLook: "À vérifier",
   planNothing: "Rien de planifié",
   planTimeOff: "Congés",

@@ -725,6 +725,7 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: (() -> Unit)?, onPick: (Pla
     if (waiting.isEmpty()) return
     val toggle = { isOpen = !isOpen; true }
     val one = waiting.singleOrNull()
+    val isLate = waiting.any { it.isOverdue(week.today) }
     PaperCard(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
@@ -735,7 +736,12 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: (() -> Unit)?, onPick: (Pla
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-                Icon(Icons.Outlined.Checklist, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Default))
+                Icon(
+                    if (isLate) Icons.Outlined.WarningAmber else Icons.Outlined.Checklist,
+                    contentDescription = t("contactsTasks.planNeedsLook").takeIf { isLate },
+                    tint = if (isLate) warningInk() else quiet,
+                    modifier = Modifier.size(IconSize.Default),
+                )
                 Text(
                     if (one != null) t("contactsTasks.planWaitingOne") else t("contactsTasks.planWaitingMany", "count" to waiting.size.toString()),
                     style = MaterialTheme.typography.titleSmall,
@@ -755,7 +761,7 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: (() -> Unit)?, onPick: (Pla
         if (isOpen) {
             for (task in waiting) {
                 RowDivider()
-                ToBookRow(task, overdue = task.due != null && task.due < week.today) { onPick(task) }
+                ToBookRow(task, overdue = task.isOverdue(week.today)) { onPick(task) }
             }
             if (week.more_tasks) {
                 RowDivider()
@@ -820,11 +826,15 @@ private fun ToBookRow(task: PlannerTask, overdue: Boolean, onOpen: () -> Unit) {
         Text(task.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         if (task.due != null) {
             val day = TimestampFormat.weekdayDate(LocalDate.parse(task.due), false, LocalAppLocale.current)
-            Text(
-                if (overdue) t("inbox.forYouWhyOverdueSince", "when" to day) else t("contactsTasks.planDue", "day" to day),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (overdue) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (overdue) {
+                WarningLine(t("inbox.forYouWhyOverdueSince", "when" to day), warningInk())
+            } else {
+                Text(
+                    t("contactsTasks.planDue", "day" to day),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -860,10 +870,10 @@ private fun Muted(text: String) = Text(
 internal fun WarningRow(warning: PlannerWarning) = WarningLine(warningText(warning, LocalAppLocale.current))
 
 @Composable
-internal fun WarningLine(text: String) {
+internal fun WarningLine(text: String, ink: Color = Color.Unspecified) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = warningInk(), modifier = Modifier.size(IconSize.Small))
-        Text(text, style = MaterialTheme.typography.bodySmall)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = ink)
     }
 }
 

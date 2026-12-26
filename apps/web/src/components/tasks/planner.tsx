@@ -21,16 +21,15 @@ import type { BusinessHours } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { browserTimezone, formatScheduleDay } from "@/lib/format/time";
 import { replaceSearch } from "@/lib/url/search-state";
-import { cn } from "@/lib/utils";
 
 import { BookingForm } from "./booking-form";
 import type { BookingStart } from "./booking-form";
 import { dayKey, mondayOf, todayInZone } from "./day-keys";
 import { FillWeekForm } from "./fill-week-form";
 import { MoveDayForm } from "./move-day-form";
-import { changeFor, tasksToBook, usePlannerWeek, useSaveBookings, useSaveHours, useTimeOff, usualTimes, visitOf } from "./planner-data";
-import type { BookingChoice, PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek, TimeOff } from "./planner-data";
-import { DayList, ToBook, ToBookLine, WeekGrid, WeekNav } from "./planner-views";
+import { changeFor, usePlannerWeek, useSaveBookings, useSaveHours, useTimeOff, usualTimes, visitOf } from "./planner-data";
+import type { BookingChoice, PlannerBooking, PlannerPerson, PlannerWeek, TimeOff } from "./planner-data";
+import { DayList, ToBookLine, WeekGrid, WeekNav } from "./planner-views";
 import { NO_CONVERSATION } from "./task-format";
 import { TimeOffForm } from "./time-off-form";
 import { useTaskDrawer } from "./use-task-drawer";
@@ -141,12 +140,6 @@ export function Planner() {
   }
 
   const canSetOff = (person: PlannerPerson) => canSetHours || person.id === me.data?.user_id;
-  const toBook = week && {
-    week, canBook, onBookAll: () => setFilling(true),
-    onPick: (task: PlannerTask) => (canBook ? setForm({ taskId: task.id, from: date < today ? today : date }) : openTask(task.id)),
-  };
-  const hasWaiting = week !== undefined && tasksToBook(week).length > 0;
-
   const actions = {
     canBook,
     onBook: (assigneeId: string | null, day?: string) => setForm(day ? { assigneeId, date: day } : { assigneeId, from: date < today ? today : date }),
@@ -159,21 +152,21 @@ export function Planner() {
   return (
     <PageFrame className="space-y-5">
       <PageHeader title={t("tasks.planner")}
-        views={<WeekNav date={date} today={today} onDate={goTo} className="hidden lg:flex" />}
+        views={<WeekNav date={date} today={today} isWholeWeek onDate={goTo} className="hidden lg:flex" />}
         primary={canBook && <Button size="sm" disabled={!week} onClick={() => setForm({ from: date < today ? today : date })}>
           <Plus strokeWidth={1.75} aria-hidden />{t("tasks.planBookTask")}
         </Button>}
       />
       {query.isError && !week && <LoadError message={t("tasks.planLoadFailed")} onRetry={() => void query.refetch()} />}
       {!week && !query.isError && <ListSkeleton rows={6} />}
-      {week && toBook && (
-        <div data-planner className={cn("grid items-start gap-4", hasWaiting && "xl:grid-cols-[14rem_minmax(0,1fr)]")}>
-          <div className="xl:hidden"><ToBookLine {...toBook} /></div>
-          {hasWaiting && <div className="hidden xl:block"><ToBook {...toBook} /></div>}
-          <div className="hidden min-w-0 lg:block">
+      {week && (
+        <div data-planner className="space-y-4">
+          <ToBookLine week={week} canBook={canBook} onBookAll={() => setFilling(true)}
+            onPick={(task) => (canBook ? setForm({ taskId: task.id, from: date < today ? today : date }) : openTask(task.id))} />
+          <div className="hidden lg:block">
             <WeekGrid week={week} {...actions} onDropTask={dropTask} onMove={move} />
           </div>
-          <div className="min-w-0 lg:hidden"><DayList week={week} date={date} {...actions} onDate={goTo} /></div>
+          <div className="lg:hidden"><DayList week={week} date={date} {...actions} onDate={goTo} /></div>
         </div>
       )}
       <Dialog open={form !== null && week !== undefined} onOpenChange={(open) => { if (!open) setForm(null); }}>

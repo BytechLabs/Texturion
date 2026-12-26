@@ -91,6 +91,10 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     var customer_text: CustomerText? = nil
     /// It is booked again by itself each time it comes round.
     var repeats: Bool? = nil
+    /// How it repeats.
+    var `repeat`: TaskRepeatRule? = nil
+
+    func isOverdue(on today: String) -> Bool { due.map { $0 < today } ?? false }
 
     /// The customer the sheet can offer to text: only for a visit that is new or moves, with time left to tell them.
     func customerToText(on dates: [String], start: String, editing: PlannerBooking? = nil) -> CustomerText? {

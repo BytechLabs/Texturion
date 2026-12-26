@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DropdownMenu
@@ -171,6 +172,8 @@ internal fun SelectTrigger(
     enabled: Boolean,
     fillWidth: Boolean,
     copyValue: String? = null,
+    /** Pressing it goes to where this is changed, and opens no list. */
+    goesElsewhere: Boolean = false,
     onClick: () -> Unit,
 ) {
     SecondaryButton(
@@ -180,7 +183,7 @@ internal fun SelectTrigger(
             .heightIn(min = 48.dp)
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .semantics {
-                role = Role.DropdownList
+                role = if (goesElsewhere) Role.Button else Role.DropdownList
                 if (label != null) contentDescription = "$label: $text"
             },
     ) {
@@ -194,7 +197,7 @@ internal fun SelectTrigger(
             )
             Spacer(Modifier.width(8.dp))
             Icon(
-                Icons.Outlined.ExpandMore,
+                if (goesElsewhere) Icons.AutoMirrored.Outlined.KeyboardArrowRight else Icons.Outlined.ExpandMore,
                 contentDescription = null,
                 modifier = Modifier.size(IconSize.Default),
             )

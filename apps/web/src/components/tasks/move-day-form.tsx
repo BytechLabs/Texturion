@@ -70,12 +70,15 @@ export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
   return (
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
       <DialogHeader>
-        <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">{t("tasks.planMoveDayTitle", { day: formatWallDay(date, t.locale) })}</DialogTitle>
+        <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">
+          {personId ? t("tasks.planMoveVisitsTitle", { name: nameOf(personId) }) : t("tasks.planMoveDayTitle", { day: formatWallDay(date, t.locale) })}
+        </DialogTitle>
+        {personId && <p className="text-sm text-app-muted first-letter:uppercase">{formatWallDay(date, t.locale)}</p>}
         <DialogDescription className="sr-only">{t("tasks.planMoveAria")}</DialogDescription>
       </DialogHeader>
       <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); submit(); }}>
         <div className="grid gap-3 min-[360px]:grid-flow-col min-[360px]:auto-cols-fr empty:hidden">
-          {!isOnePerson && busy.length > 0 && (
+          {!personId && !isOnePerson && busy.length > 0 && (
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="move-whose">{t("tasks.planWhose")}</Label>
               <SimpleSelect id="move-whose" value={person ?? EVERYBODY} options={[

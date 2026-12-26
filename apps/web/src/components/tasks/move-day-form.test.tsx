@@ -23,7 +23,7 @@ const week: PlannerWeek = {
   today: "2026-12-07", days: DAYS, more_tasks: false,
   people: ["Mia", "Sam"].map((name) => ({ id: name.toLowerCase(), name, hours: {}, own_hours: false, time_off: [], days: usual })),
   tasks: ["paint", "sink"].map((id) => ({
-    id, title: id, due: null, done: false, booked: true, repeats: false, minutes: null, assignee_ids: [], customer_text: null,
+    id, title: id, due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: [], customer_text: null,
   })),
   bookings: [booked("b1", "paint", "sam"), booked("b2", "sink", "mia")],
 };
@@ -72,6 +72,8 @@ describe("moving a day", () => {
   it("starts with the person it was opened from", async () => {
     open(week, "sam");
     await waitFor(() => expect(asked()).toMatchObject({ from: "2026-12-08", person: "sam" }));
+    expect(screen.getByRole("heading", { name: "Move Sam's visits" }).nextElementSibling?.textContent).toBe("Tuesday, December 8");
+    expect(screen.queryByLabelText("Whose visits")).toBeNull();
   });
 
   it("asks again for another day, and can leave the customers alone", async () => {

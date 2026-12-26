@@ -161,6 +161,12 @@ begin
     or not (select bool_and((t ->> 'repeats')::boolean) from jsonb_array_elements(
       public.api_dispatch_read(company, owner_id, tue, 7) -> 'tasks') t where (t ->> 'id')::uuid = third)
   then raise exception 'RV-9 FAILED: the Planner has the wrong tasks repeating'; end if;
+  if exists (select 1 from public.tasks x join public.task_series s on s.id = x.series_id, jsonb_array_elements(
+      public.api_dispatch_read(company, owner_id, tue, 7) -> 'tasks') t
+    where x.id = third and (t ->> 'id')::uuid = third
+      and (t -> 'series' ->> 'unit', (t -> 'series' ->> 'every')::integer, t -> 'series' ? 'visits')
+        is distinct from (s.unit, s.every, false))
+  then raise exception 'RV-9 FAILED: the Planner says the wrong thing about how it repeats'; end if;
 end $$;
 
 rollback;

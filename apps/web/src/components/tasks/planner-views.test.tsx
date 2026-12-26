@@ -17,7 +17,7 @@ const person = (id: string, name: string, over: Partial<PlannerPerson> = {}): Pl
   ...over,
 });
 const task = (id: string, title: string, over: object = {}) => ({
-  id, title, due: null, done: false, booked: true, repeats: false, minutes: null, assignee_ids: [], customer_text: null, ...over,
+  id, title, due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: [], customer_text: null, ...over,
 });
 const visit = (id: string, assignee_id: string | null, date: string, over: object = {}) =>
   ({ id, task_id: "paint", assignee_id, date, start: "09:00", end: "11:00", warning: null, ...over });
@@ -109,6 +109,17 @@ describe("the week", () => {
     expect(onMoveDay).toHaveBeenCalledWith(TUE);
     expect(screen.queryByRole("button", { name: "Move Monday, December 7" })).toBeNull();
   });
+
+  it("moves what somebody has on one of their days from their name", () => {
+    const { onMoveDay, ...rest } = actions();
+    render(<WeekGrid week={week} onMoveDay={onMoveDay} {...rest} onDropTask={vi.fn()} onMove={vi.fn()} />);
+    expect(itemsBehind(/^A Ali$|^Ali$/)).toEqual(["Book a task", "Time off"]);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    itemsBehind(/^S Sam$|^Sam$/);
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Move visits" }), { key: "ArrowRight" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Tue, Dec 8" }));
+    expect(onMoveDay).toHaveBeenCalledWith(TUE, "sam");
+  });
 });
 
 describe("what waits for a day", () => {
@@ -122,6 +133,15 @@ describe("what waits for a day", () => {
     fireEvent.click(screen.getByRole("button", { name: "2 tasks to book" }));
     fireEvent.click(screen.getByRole("button", { name: "Fix the sink" }));
     expect(onPick).toHaveBeenCalledWith(week.tasks[1]);
+  });
+
+  it("shows a warning, folded or open, when one of them is late", () => {
+    const late = { ...week, tasks: [task("sink", "Fix the sink", { booked: false, due: "2026-12-04" }), task("roof", "Patch the roof", { booked: false, due: WED })] };
+    render(<ToBookLine week={late} canBook onPick={vi.fn()} onBookAll={vi.fn()} />);
+    const line = screen.getByRole("button", { name: "Needs a look 2 tasks to book" });
+    fireEvent.click(line);
+    expect(screen.getByText("Overdue since Fri, Dec 4").querySelector("svg")).toBeInstanceOf(Element);
+    expect(screen.getByText("Due Wed, Dec 9").querySelector("svg")).toBeNull();
   });
 
   it("books a single one directly, and isn't there with none", () => {

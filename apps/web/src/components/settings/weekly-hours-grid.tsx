@@ -25,12 +25,15 @@ export function WeeklyHoursGrid({
   days,
   disabled,
   idPrefix,
+  closedLabel,
   onChange,
 }: {
   days: DayFormState[];
   disabled: boolean;
   /** Unique per instance: two grids on one page would otherwise share ids. */
   idPrefix: string;
+  /** What a day off is called, when the week is a person's and not the business's. */
+  closedLabel?: string;
   onChange: (weekday: string, patch: Partial<DayFormState>) => void;
 }) {
   const t = useT();
@@ -79,7 +82,7 @@ export function WeeklyHoursGrid({
               </div>
             ) : (
               <span className="text-sm text-muted-foreground">
-                {t("settingsMore.hoursClosed")}
+                {closedLabel ?? t("settingsMore.hoursClosed")}
               </span>
             )}
           </div>

@@ -14,6 +14,8 @@ struct MoveDaySheet: View {
     /// The people with a visit that day.
     private let onIt: [PlannerPerson]
     private let isOnePerson: Bool
+    /// Whose visits, when it was opened from their name.
+    private let startedWith: String?
     @State private var ask: DayMoveAsk
     @State private var answered: DayMoveAsk?
     @State private var move: DayMove?
@@ -44,6 +46,7 @@ struct MoveDaySheet: View {
         self.bookings = bookings
         self.onIt = onIt
         self.isOnePerson = isOnePerson
+        startedWith = personId
         _ask = State(initialValue: DayMoveAsk(from: date, person: isOnePerson ? onIt[0].id : personId))
     }
 
@@ -57,6 +60,11 @@ struct MoveDaySheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
+                    if startedWith != nil {
+                        Text(shortDay(date).capitalizedFirst)
+                            .font(.golos(16, weight: .semibold))
+                            .foregroundStyle(BrandColor.ink)
+                    }
                     whoSection
                     BookingDays(
                         opened: opened,
@@ -79,7 +87,7 @@ struct MoveDaySheet: View {
             }
             .background(BrandColor.canvas.ignoresSafeArea())
             .tint(BrandColor.olive)
-            .navigationTitle(text("contactsTasks.planMoveDayTitle", ["day": dayName]))
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 SheetDismissAction {
@@ -98,8 +106,9 @@ struct MoveDaySheet: View {
         ask.giveTo.map { text("contactsTasks.planGiveTo", ["name": name($0)]) } ?? text("contactsTasks.planMove")
     }
 
-    private var dayName: String {
-        shortDay(date)
+    private var title: String {
+        if let startedWith { return text("contactsTasks.planMoveVisitsTitle", ["name": name(startedWith)]) }
+        return text("contactsTasks.planMoveDayTitle", ["day": shortDay(date)])
     }
 
     private func shortDay(_ day: String) -> String {
@@ -118,7 +127,7 @@ struct MoveDaySheet: View {
 
     @ViewBuilder
     private var whoSection: some View {
-        let showsWhose = !isOnePerson && !onIt.isEmpty
+        let showsWhose = startedWith == nil && !isOnePerson && !onIt.isEmpty
         let mover = opened.people.count > 1 ? ask.person : nil
         if showsWhose || mover != nil {
             HStack(alignment: .top, spacing: 12) {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithText
@@ -197,7 +198,7 @@ class IssueEvidenceScreenshotTest {
                     path == "/v1/on-call" -> MockResponse(body = """{"data":[]}""")
                     path == "/v1/calendar/feed" -> MockResponse(body = """{"active":false}""")
                     path == "/v1/planner" -> MockResponse(body = plannerWeekJson())
-                    path == "/v1/planner/move" -> MockResponse(body = plannerMoveJson())
+                    path == "/v1/planner/move" -> MockResponse(body = plannerMoveJson(request.url.queryParameter("person")))
                     path == "/v1/planner/fill" -> MockResponse(body = plannerFillJson())
                     else -> MockResponse(code = 404, body = """{"error":"not in this test"}""")
                 }
@@ -929,6 +930,20 @@ class IssueEvidenceScreenshotTest {
     @Test fun `planner to book light`() = planner("planner-to-book", dark = false, sheet = false) { openToBook() }
     @Test fun `planner booking light`() = planner("planner-booking", dark = false) { openBooking() }
     @Test fun `planner booking dark`() = planner("planner-booking", dark = true) { openBooking() }
+    @Test fun `planner repeating visit light`() = planner("planner-repeating", dark = false) { openRepeating() }
+    @Test fun `planner repeating menu light`() = planner("planner-repeating-menu", dark = false, sheet = false) {
+        openRepeating()
+        compose.onNodeWithContentDescription("More actions").performClick()
+    }
+    @Test fun `planner book a task light`() = planner("planner-book-a-task", dark = false, sheet = false) {
+        compose.onNodeWithContentDescription("Book a task").performClick()
+        waitForText("Replace kitchen shutoff valve")
+    }
+    @Test fun `planner move visits light`() = planner("planner-move-visits", dark = false) {
+        compose.onNode(hasText("Dana Brightside") and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithText("Move visits").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Was ", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
     @Test fun `planner new booking light`() = planner("planner-new-booking", dark = false) { openNewBooking() }
     @Test fun `planner time off light`() = planner("planner-time-off", dark = false) { openTimeOff() }
     @Test fun `planner time off dark`() = planner("planner-time-off", dark = true) { openTimeOff() }
@@ -953,6 +968,11 @@ class IssueEvidenceScreenshotTest {
 
     private fun openBooking() {
         compose.onNodeWithText("Inspect sink leak").performClick()
+        waitForText("Save")
+    }
+
+    private fun openRepeating() {
+        compose.onNodeWithText("Clean the café kitchen").performScrollTo().performClick()
         waitForText("Save")
     }
 
@@ -999,30 +1019,33 @@ class IssueEvidenceScreenshotTest {
         val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
         val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
         val days = (0L until 14).map { monday.plusDays(it) }
-        fun hours(vararg closed: String) = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun").joinToString(",", "{", "}") {
-            if (it in closed) "\"$it\":null" else "\"$it\":{\"open\":\"08:00\",\"close\":\"17:00\"}"
+        // Everybody has the same weekday off, well away from today.
+        val shut = today.plusDays(4).dayOfWeek
+        fun hours(vararg closed: java.time.DayOfWeek) = java.time.DayOfWeek.entries.joinToString(",", "{", "}") {
+            val day = it.name.take(3).lowercase()
+            if (it == shut || it in closed) "\"$day\":null" else "\"$day\":{\"open\":\"08:00\",\"close\":\"17:00\"}"
         }
         fun week(off: (java.time.LocalDate) -> Boolean) = days.joinToString(",", "{", "}") {
             "\"$it\":{\"off\":${off(it)},\"start\":\"08:00\",\"end\":\"17:00\",\"free\":\"08:00\"}"
         }
-        val open = week { it == days[13] }
-        val lee = week { it == days[13] || it in today..today.plusDays(2) }
+        val open = week { it.dayOfWeek == shut }
+        val lee = week { it.dayOfWeek == shut || it in today..today.plusDays(2) }
         return """
             {"today":"$today","days":[${days.joinToString(",") { "\"$it\"" }}],"more_tasks":false,
               "people":[
-                {"id":"usr_1","name":"Dana Brightside","hours":${hours("fri", "sat", "sun")},"own_hours":true,"days":$open},
-                {"id":"usr_2","name":"Sam Rivera","hours":${hours("sat", "sun")},"own_hours":false,"days":$open},
-                {"id":"usr_3","name":"Priya Nair","hours":${hours("sat", "sun")},"own_hours":false,"days":$open},
-                {"id":"usr_4","name":"Lee Brennan","hours":${hours("sat", "sun")},"own_hours":true,"days":$lee,
+                {"id":"usr_1","name":"Dana Brightside","hours":${hours()},"own_hours":false,"days":$open},
+                {"id":"usr_2","name":"Sam Rivera","hours":${hours()},"own_hours":false,"days":$open},
+                {"id":"usr_3","name":"Priya Nair","hours":${hours()},"own_hours":false,"days":$open},
+                {"id":"usr_4","name":"Lee Brennan","hours":${hours()},"own_hours":true,"days":$lee,
                   "time_off":[{"id":"o1","from":"$today","to":"${today.plusDays(2)}"},{"id":"o2","from":"${today.plusDays(20)}","to":"${today.plusDays(20)}"}]},
-                {"id":"usr_5","name":"Ada Moss","hours":${hours("sat", "sun")},"own_hours":true,"days":${week { it == today }}}
+                {"id":"usr_5","name":"Ada Moss","hours":${hours(today.dayOfWeek)},"own_hours":true,"days":${week { it.dayOfWeek == shut || it.dayOfWeek == today.dayOfWeek }}}
               ],
               "tasks":[
                 {"id":"t1","title":"Replace kitchen shutoff valve","due":"${today.minusDays(3)}","done":false,"booked":false,"minutes":40,"assignee_ids":["usr_2"]},
                 {"id":"t2","title":"Inspect sink leak","due":null,"done":false,"booked":true,"minutes":null,"assignee_ids":["usr_1"]},
                 {"id":"t3","title":"Call back about the permit","due":"$today","done":false,"booked":true,"minutes":null,"assignee_ids":["usr_1"]},
                 {"id":"t4","title":"Paint the Harris house, exterior","due":"${today.plusDays(5)}","done":false,"booked":false,"minutes":null,"assignee_ids":[]},
-                {"id":"t5","title":"Clean the café kitchen","done":false,"booked":true,"repeats":true,"assignee_ids":["usr_2"]},
+                {"id":"t5","title":"Clean the café kitchen","done":false,"booked":true,"repeats":true,"repeat":{"kind":"schedule","unit":"week","every":1},"assignee_ids":["usr_2"]},
                 {"id":"t6","title":"Hang the gutters at Cypress Ave","done":false,"booked":true,"assignee_ids":[]},
                 {"id":"t7","title":"Quote the Alvarez deck","done":false,"booked":false,"assignee_ids":[]}
               ],
@@ -1036,15 +1059,17 @@ class IssueEvidenceScreenshotTest {
         """.trimIndent()
     }
 
-    private fun plannerMoveJson(): String {
+    private fun plannerMoveJson(person: String?): String {
         val to = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(2)
+        val visits = listOf(
+            "" to """{"task_id":"t6","title":"Hang the gutters at Cypress Ave","date":"$to","start":"08:00","end":"12:00","assignee_ids":[]}""",
+            "usr_1" to """{"task_id":"t2","title":"Inspect sink leak","date":"$to","start":"09:00","end":"11:00","assignee_ids":["usr_1"]}""",
+            "usr_1" to """{"task_id":"t3","title":"Call back about the permit","date":"$to","start":"11:00","end":"11:30","assignee_ids":["usr_1"]}""",
+            "usr_2" to """{"task_id":"t5","title":"Clean the café kitchen","date":"$to","start":"13:00","end":"16:00","assignee_ids":["usr_2"]}""",
+        ).filter { (whose, _) -> person == null || whose == person }.joinToString(",") { it.second }
         return """
-            {"to":"$to","visits":[
-              {"task_id":"t6","title":"Hang the gutters at Cypress Ave","date":"$to","start":"08:00","end":"12:00","assignee_ids":[]},
-              {"task_id":"t2","title":"Inspect sink leak","date":"$to","start":"09:00","end":"11:00","assignee_ids":["usr_1"]},
-              {"task_id":"t3","title":"Call back about the permit","date":"$to","start":"11:00","end":"11:30","assignee_ids":["usr_1"]},
-              {"task_id":"t5","title":"Clean the café kitchen","date":"$to","start":"13:00","end":"16:00","assignee_ids":["usr_2"]}
-            ],"save":[{"id":"b1","task_id":"t2","assignee_id":"usr_1","date":"$to","start":"09:00","end":"11:00"}],"remove":[],"texts":["t2"]}
+            {"to":"$to","visits":[$visits],
+             "save":[{"id":"b1","task_id":"t2","assignee_id":"usr_1","date":"$to","start":"09:00","end":"11:00"}],"remove":[],"texts":["t2"]}
         """.trimIndent()
     }
 

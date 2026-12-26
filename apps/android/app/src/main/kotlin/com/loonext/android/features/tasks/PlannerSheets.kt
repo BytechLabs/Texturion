@@ -65,6 +65,7 @@ import com.loonext.android.ui.common.SearchablePicker
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
+import com.loonext.android.ui.common.SelectTrigger
 import com.loonext.android.ui.common.FieldLabel
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.asToggleButton
@@ -92,6 +93,7 @@ internal fun BookingSheet(
     onRemove: (List<PlannerBooking>, Boolean) -> Unit,
     onOpenTask: (String) -> Unit,
 ) {
+    val locale = LocalAppLocale.current
     val editing = start.booking
     val more = remember { mutableStateMapOf<String, PlannerWeek>() }
     val week = remember(opened, more.toMap()) { opened.withDaysOf(more.values) }
@@ -167,7 +169,15 @@ internal fun BookingSheet(
     ) {
         if (start.taskId == null) {
             SearchablePicker(
-                options = week.tasks.filter { !it.done }.sortedBy { it.booked }.map { PickerOption(it.id, it.title) },
+                // The late ones come first. What has a day already comes up when it is searched for.
+                options = (week.toBook() + week.tasks.filter { it.booked && !it.done }).map { choice ->
+                    val next = week.bookings.firstOrNull { it.task_id == choice.id && it.date >= week.today }?.takeIf { choice.booked }
+                    PickerOption(
+                        choice.id, choice.title,
+                        description = next?.let { t("contactsTasks.bookedWhen", "when" to TimestampFormat.weekdayDate(LocalDate.parse(it.date), false, locale)) },
+                        isOnlyFound = choice.booked,
+                    )
+                },
                 selected = taskId,
                 onSelect = {
                     taskId = it
@@ -214,8 +224,16 @@ internal fun BookingSheet(
             }
             BookingTime(t("contactsTasks.planTo"), ends, Modifier.weight(1f)) { typedTimes = begins to it }
         }
-        // A task that already repeats says how on its own page.
-        if (task?.repeats != true) {
+        if (task?.repeats == true) {
+            // How it does is changed on its own page.
+            SelectTrigger(
+                text = task.repeat?.let { repeatSummary(it, locale) } ?: t("contactsTasks.repeats"),
+                label = null,
+                enabled = !busy,
+                fillWidth = true,
+                goesElsewhere = true,
+            ) { onOpenTask(task.id) }
+        } else {
             Column {
                 FieldLabel(t("contactsTasks.repeat"))
                 SelectField(
@@ -356,7 +374,7 @@ internal fun PersonHoursSheet(
     PlannerSheet(t("contactsTasks.planHoursTitle", "name" to name), onDismiss) {
         Column {
             for (day in days) {
-                WeekdayRow(day, enabled = !busy) { changed ->
+                WeekdayRow(day, enabled = !busy, closedLabel = t("contactsTasks.planNeverWorks")) { changed ->
                     days = days.map { if (it.weekday == changed.weekday) changed else it }
                 }
             }
@@ -380,6 +398,8 @@ internal fun PersonHoursSheet(
 internal fun PlannerSheet(
     title: String,
     onDismiss: () -> Unit,
+    /** Under the title. */
+    subtitle: String? = null,
     /** Beside the title. */
     menu: @Composable () -> Unit = {},
     /** What saves it. In view however long the rest is. */
@@ -393,7 +413,12 @@ internal fun PlannerSheet(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).asHeading())
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
+                        if (subtitle != null) {
+                            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     menu()
                 }
                 content()

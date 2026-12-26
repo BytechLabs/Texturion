@@ -324,14 +324,26 @@ struct ToBookLine: View {
         AppStrings.translate(appLocale, key, vars)
     }
 
+    @ViewBuilder
+    private func sign(isLate: Bool) -> some View {
+        if isLate {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.scaled(IconSize.standard))
+                .foregroundStyle(BrandColor.overdueAmber)
+                .accessibilityLabel(text("contactsTasks.planNeedsLook"))
+        } else {
+            Image(systemName: "checklist")
+                .font(.scaled(IconSize.standard))
+                .foregroundStyle(BrandColor.muted600)
+                .accessibilityHidden(true)
+        }
+    }
+
     private func line(_ waiting: [PlannerTask]) -> some View {
         HStack(spacing: 8) {
             Button { isOpen.toggle() } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: "checklist")
-                        .font(.scaled(IconSize.standard))
-                        .foregroundStyle(BrandColor.muted600)
-                        .accessibilityHidden(true)
+                    sign(isLate: waiting.contains { $0.isOverdue(on: week.today) })
                     Text(waiting.count == 1
                         ? text("contactsTasks.planWaitingOne")
                         : text("contactsTasks.planWaitingMany", ["count": String(waiting.count)]))
@@ -365,13 +377,22 @@ struct ToBookLine: View {
         .fixedSize()
     }
 
-    private func dueWords(_ due: String) -> String {
+    private func dueLine(_ due: String, isLate: Bool) -> some View {
         let day = TimestampFormat.weekdayDate(
             PlannerClock.day(due), includeYear: false, locale: appLocale, timeZone: .gmt
         )
-        return due < week.today
-            ? text("inbox.forYouWhyOverdueSince", ["when": day])
-            : text("contactsTasks.planDue", ["day": day])
+        return HStack(spacing: 5) {
+            if isLate {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.scaled(IconSize.small))
+                    .accessibilityHidden(true)
+            }
+            Text(isLate
+                ? text("inbox.forYouWhyOverdueSince", ["when": day])
+                : text("contactsTasks.planDue", ["day": day]))
+                .font(.golos(13))
+        }
+        .foregroundStyle(isLate ? BrandColor.overdueAmber : BrandColor.muted600)
     }
 
     private func row(_ task: PlannerTask) -> some View {
@@ -381,11 +402,7 @@ struct ToBookLine: View {
                     .font(.golos(15, weight: .medium))
                     .foregroundStyle(BrandColor.ink)
                     .multilineTextAlignment(.leading)
-                if let due = task.due {
-                    Text(dueWords(due))
-                        .font(.golos(13))
-                        .foregroundStyle(due < week.today ? BrandColor.overdueAmber : BrandColor.muted600)
-                }
+                if let due = task.due { dueLine(due, isLate: task.isOverdue(on: week.today)) }
             }
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             .padding(.horizontal, 15)

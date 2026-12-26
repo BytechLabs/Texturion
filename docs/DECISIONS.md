@@ -11637,10 +11637,12 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 A day off and an empty day looked the same: two grey words. Every name had its own "Time off" button, every free person a row that said so, and the tasks that wait sat under the whole crew, where a phone doesn't reach.
 
 - **A day off is striped, with a crossed-out calendar and how long it lasts.** The same stripes mark the day in every grid of days, and in the week when nobody works. "Nothing booked" is a few quiet words under the name. The two never differ by shade alone.
-- **What waits is one line at the top**: "4 tasks to book", with "Book all" beside it. Pressing it opens the list. It isn't there when nothing waits. A computer has room for the list at the side.
+- **What waits is one line at the top**: "4 tasks to book", with "Book all" beside it. Pressing it opens the list. It isn't there when nothing waits. When one of them is late the line has the warning triangle, and so does the task under it. It is the same on a computer, where a task can also be dragged from the list to a day: a list at the side left the seven days too narrow for a time to fit on one line.
 - **The week shows where to look.** A dot is a day with something booked. A triangle is a day with a visit nobody is going to, or one with a problem.
 - **Everybody's day is one card**: visits nobody is going to first, then each person. People who never work that weekday are one line, "Not working: Ada, Tom".
 - **What can be done for somebody is behind their name**: book a task, move their visits, time off. There is no plus on every row and no "Time off" button on the page. Pressing somebody's day off opens theirs.
+- **Booking a task starts with what still needs a day.** A task that has one comes up when it is searched for, with the day it is booked for.
+- **A visit says how often it repeats** in the place where a one-off is made to repeat. Pressing it opens the task, where that is changed or stopped.
 - **Today has a ring and the day being looked at is filled**, in every grid of days. A day nobody works is striped like a day off, and the words are kept for time off.
 - Under a day off, a visit still booked has the triangle and nothing more, because the day off is said right above it.
 - A visit that repeats carries the repeat sign.

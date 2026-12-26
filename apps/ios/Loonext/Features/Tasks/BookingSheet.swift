@@ -84,7 +84,7 @@ struct BookingSheet: View {
                         if week.people.count > 1 { whoSection }
                         daysSection
                         timesSection
-                        if !alreadyRepeats { repeatSection }
+                        if let task, alreadyRepeats { repeatLink(task) } else { repeatSection }
                         if let customer { customerToggle(customer) }
                         if start.booking != nil, alreadyRepeats { laterToggle }
                         InlineError(failure)
@@ -187,13 +187,16 @@ struct BookingSheet: View {
     private var taskChoices: some View {
         let typed = search.trimmingCharacters(in: .whitespacesAndNewlines)
         let unfinished = week.tasks.filter { !$0.done }
-        let choices = (unfinished.filter { !$0.booked } + unfinished.filter { $0.booked })
-            .filter { typed.isEmpty || $0.title.localizedStandardContains(typed) }
+        // What has a day already comes up when it is searched for.
+        let waiting = week.toBook
+        let choices = typed.isEmpty
+            ? (waiting.isEmpty ? unfinished : waiting)
+            : (waiting + unfinished.filter(\.booked)).filter { $0.title.localizedStandardContains(typed) }
         let isNew = !typed.isEmpty && !unfinished.contains { $0.title.lowercased() == typed.lowercased() }
         return PaperCard {
             ForEach(choices) { choice in
                 if choice.id != choices.first?.id { RowDivider() }
-                taskRow(choice.title) { choose(choice.id) }
+                taskRow(choice.title, detail: bookedWhen(choice)) { choose(choice.id) }
             }
             if isNew {
                 if !choices.isEmpty { RowDivider() }
@@ -202,13 +205,33 @@ struct BookingSheet: View {
         }
     }
 
-    private func taskRow(_ title: String, icon: String? = nil, action: @escaping @MainActor () -> Void) -> some View {
+    /// The day a task is already booked for.
+    private func bookedWhen(_ task: PlannerTask) -> String? {
+        guard task.booked,
+              let next = week.bookings.first(where: { $0.task_id == task.id && $0.date >= week.today })
+        else { return nil }
+        let day = TimestampFormat.weekdayDate(
+            PlannerClock.day(next.date), includeYear: false, locale: appLocale, timeZone: .gmt
+        )
+        return text("contactsTasks.bookedWhen", ["when": day])
+    }
+
+    private func taskRow(
+        _ title: String, detail: String? = nil, icon: String? = nil, action: @escaping @MainActor () -> Void
+    ) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Text(title)
-                    .font(.golos(15))
-                    .foregroundStyle(BrandColor.ink)
-                    .multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.golos(15))
+                        .foregroundStyle(BrandColor.ink)
+                    if let detail {
+                        Text(detail)
+                            .font(.golos(13))
+                            .foregroundStyle(BrandColor.muted600)
+                    }
+                }
+                .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 if let icon {
                     Image(systemName: icon)
@@ -307,6 +330,17 @@ struct BookingSheet: View {
     }
 
     // MARK: - Repeating
+
+    /// How a task that already repeats does it is changed on its own page.
+    private func repeatLink(_ task: PlannerTask) -> some View {
+        Button { onOpenTask(task.id) } label: {
+            SelectTrigger(
+                text: task.repeat.map { taskRepeatSummary($0, locale: appLocale) } ?? text("contactsTasks.repeatingTask"),
+                fillsWidth: true, goesElsewhere: true
+            )
+        }
+        .buttonStyle(.plain)
+    }
 
     private var repeatSection: some View {
         section("contactsTasks.repeat") {

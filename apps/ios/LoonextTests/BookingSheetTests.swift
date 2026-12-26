@@ -21,7 +21,8 @@ final class BookingSheetTests: XCTestCase {
                     id: "t1", title: "Swap the water heater", due: nil, done: false, booked: false, minutes: nil,
                     assignee_ids: ["Sam"],
                     customer_text: CustomerText(customer: "Maria Alvarez", on: true, from: "2026-12-24T12:00"),
-                    repeats: true
+                    repeats: true,
+                    repeat: TaskRepeatRule(kind: TaskRepeatKind.schedule, unit: TaskRepeatUnit.week, every: 1)
                 ),
             ],
             bookings: ["Dana", "Sam"].map {
@@ -71,6 +72,29 @@ final class BookingSheetTests: XCTestCase {
                         ],
                         remove: [],
                         texts: ["t1"]
+                    )
+                },
+                onMove: { _, _ in }
+            )
+        }
+        try await keepPictures("move one person's visits", height: 844) { _ in
+            MoveDaySheet(
+                week: week,
+                date: "2026-12-28",
+                startWith: "Sam",
+                loadWeek: { _ in week },
+                loadMove: { _ in
+                    DayMove(
+                        to: "2026-12-29",
+                        visits: [
+                            MovedVisit(
+                                task_id: "t1", title: "Swap the water heater", date: "2026-12-29", start: "09:00",
+                                end: "12:00", assignee_ids: ["Sam"]
+                            ),
+                        ],
+                        save: [],
+                        remove: [],
+                        texts: []
                     )
                 },
                 onMove: { _, _ in }

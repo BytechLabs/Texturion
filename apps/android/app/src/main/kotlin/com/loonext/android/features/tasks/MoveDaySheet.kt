@@ -100,9 +100,11 @@ internal fun MoveDaySheet(
         return AppStrings.translate(locale, "contactsTasks.planMoved", mapOf("when" to days))
     }
 
+    val day = TimestampFormat.fullDay(LocalDate.parse(date), locale)
     PlannerSheet(
-        t("contactsTasks.planMoveDayTitle", "day" to TimestampFormat.fullDay(LocalDate.parse(date), locale)),
+        startWith?.let { t("contactsTasks.planMoveVisitsTitle", "name" to nameOf(it)) } ?: t("contactsTasks.planMoveDayTitle", "day" to day),
         onDismiss,
+        subtitle = day.replaceFirstChar(Char::titlecase).takeIf { startWith != null },
         footer = {
             if (!move?.texts.isNullOrEmpty()) {
                 SwitchRow(t("contactsTasks.planTextCustomers"), textCustomers) { textCustomers = it }
@@ -116,7 +118,7 @@ internal fun MoveDaySheet(
             }
         },
     ) {
-        val showsWhose = onePerson == null && onIt.isNotEmpty()
+        val showsWhose = startWith == null && onePerson == null && onIt.isNotEmpty()
         val mover = ask.person?.takeIf { opened.people.size > 1 }
         if (showsWhose || mover != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

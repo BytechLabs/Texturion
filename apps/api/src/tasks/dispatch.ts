@@ -1,5 +1,7 @@
 import type { BusinessHours } from "@loonext/shared";
 
+import type { SeriesRow } from "./repeat";
+
 const MINUTE = 60_000;
 const SLOT_STEP = 15 * MINUTE;
 
@@ -25,6 +27,8 @@ export interface DispatchTask {
   done: boolean;
   /** There are more of it to come. */
   repeats?: boolean;
+  /** How it repeats, or did before it was stopped. */
+  series?: SeriesRow | null;
   scheduled_count: number;
   /** When its last booking ends, on any day. */
   last_visit_ends?: string | null;

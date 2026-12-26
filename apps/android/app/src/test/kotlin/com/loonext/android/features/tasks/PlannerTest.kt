@@ -32,6 +32,7 @@ import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.MemberRole
+import com.loonext.android.core.model.TaskRepeat
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
@@ -319,8 +320,15 @@ class PlannerTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w390dp-h1100dp-xhdpi")
     fun `a repeating task says so once booked, and its later visits change only when asked`() {
-        week = week.copy(tasks = week.tasks.map { if (it.id == "sink") it.copy(repeats = true) else it })
+        val weekly = TaskRepeat(kind = "schedule", unit = "week", every = 2)
+        week = week.copy(tasks = week.tasks.map { if (it.id == "sink") it.copy(repeats = true, repeat = weekly) else it })
         show()
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Save")
+        // How often is changed on the task.
+        compose.onNodeWithText("Repeat").assertDoesNotExist()
+        compose.onNodeWithText("Repeats every 2 weeks").performClick()
+        assertEquals(listOf("sink"), opened)
         compose.onNodeWithText("Inspect sink leak").performClick()
         waitFor("Save")
         compose.onNodeWithText("Save").performClick()
@@ -362,6 +370,29 @@ class PlannerTest {
         assertEquals(move.save, change(0).save)
         assertEquals(listOf("sink"), change(0).texts)
         assertEquals(null, change(0).reminders)
+    }
+
+    @Test
+    fun `what one person has is moved from their name`() {
+        show()
+        fromName("Sam", "Move visits")
+        waitFor("Move Sam's visits")
+        assertEquals(2, compose.onAllNodes(hasText(TimestampFormat.fullDay(LocalDate.parse(today), "en"))).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Whose visits").assertDoesNotExist()
+        compose.waitUntil(10_000) { moveAsks.any { it["person"] == "sam" } }
+    }
+
+    @Test
+    fun `what is still to book is listed, and the rest is found by name with the day it has`() {
+        show()
+        compose.onNodeWithContentDescription("Book a task").performClick()
+        waitFor("Search or type a new task")
+        compose.onNodeWithText("Paint the porch").assertExists()
+        val day = TimestampFormat.weekdayDate(LocalDate.parse(today), false, "en")
+        compose.onNodeWithText("Booked $day").assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextReplacement("sink")
+        waitFor("Booked $day")
+        compose.onNodeWithText("Paint the porch").assertDoesNotExist()
     }
 
     @Test
@@ -635,6 +666,7 @@ class PlannerTest {
         val due = LocalDate.parse(today).minusDays(3)
         week = week.copy(tasks = week.tasks.map { if (it.id == "paint") it.copy(due = due.toString()) else it })
         show()
+        compose.onNodeWithContentDescription("Needs a look", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("1 task to book").performClick()
         compose.onNodeWithText("Overdue since ${TimestampFormat.weekdayDate(due, false, "en")}").assertExists()
     }

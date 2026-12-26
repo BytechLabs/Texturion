@@ -486,7 +486,10 @@ export function formatShortWeekday(date: string, locale: string): string {
 
 /** Two `yyyy-MM-dd` days as "Dec 21 – 27". */
 export function formatWallDays(first: string, last: string, locale: string): string {
-  return getFormatter(locale, "UTC", { month: "short", day: "numeric" }).formatRange(new Date(first), new Date(last));
+  const formatter = getFormatter(locale, "UTC", { month: "short", day: "numeric" });
+  // A range over New Year prints both years, so that one is joined by hand.
+  if (first.slice(0, 4) !== last.slice(0, 4)) return `${formatter.format(new Date(first))} – ${formatter.format(new Date(last))}`;
+  return formatter.formatRange(new Date(first), new Date(last));
 }
 
 /** Two `HH:mm` times as "1:30 – 3:00 PM", or "1 – 3 PM" on the hour. A range past midnight ends the next day. */

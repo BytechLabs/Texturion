@@ -4,6 +4,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.model.TaskRepeat
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import java.time.DayOfWeek
@@ -76,6 +77,8 @@ internal data class PlannerTask(
     val booked: Boolean = false,
     /** It is booked again by itself each time it comes round. */
     val repeats: Boolean = false,
+    /** How it repeats. */
+    val repeat: TaskRepeat? = null,
     val minutes: Int? = null,
     val assignee_ids: List<String> = emptyList(),
     /** Null when there is no customer to text. */
@@ -348,6 +351,8 @@ internal fun PlannerPerson.awayOn(date: String): TimeOff? = time_off.firstOrNull
 /** Whether something booked that day still needs somebody, or a problem looked at. */
 internal fun PlannerWeek.needsLook(date: String): Boolean =
     movableOn(date).any { it.warning != null || it.assignee_id == null }
+
+internal fun PlannerTask.isOverdue(today: String): Boolean = due != null && due < today
 
 /** Open tasks nobody is booked on, the ones due first at the top. */
 internal fun PlannerWeek.toBook(): List<PlannerTask> =

@@ -281,7 +281,9 @@ final class PlannerDataTests: XCTestCase {
            "hours":{"mon":{"open":"08:00","close":"17:00"},"sun":null},
            "time_off":[{"id":"off-1","from":"2026-12-24","to":"2026-12-26"}],
            "days":{"2026-12-21":{"off":false,"start":"08:00","end":"17:00","free":"09:30"}}}],
-         "tasks":[{"id":"roof","title":"Roof","due":null,"done":false,"booked":true,"minutes":null,"assignee_ids":["ana"]}],
+         "tasks":[{"id":"roof","title":"Roof","due":null,"done":false,"booked":true,"minutes":null,"assignee_ids":["ana"],
+           "repeats":true,"repeat":{"id":"s1","kind":"schedule","unit":"week","every":2,"ends":{"kind":"never"},"stopped":false}},
+          {"id":"gate","title":"Gate","due":"2026-12-23","done":false,"booked":false,"minutes":null,"assignee_ids":[],"repeat":null}],
          "bookings":[
            {"id":"b1","task_id":"roof","assignee_id":"ana","date":"2026-12-21","start":"08:00","end":"09:30","warning":null},
            {"id":"b2","task_id":"roof","assignee_id":"ana","date":"2026-12-21","start":"09:30","end":"10:00",
@@ -291,6 +293,9 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(week.person("ana")?.shownName(locale: "en"), "Teammate")
         XCTAssertEqual(week.person("ana")?.days["2026-12-21"]?.free, "09:30")
         XCTAssertEqual(week.person("ana")?.time_off, [TimeOff(id: "off-1", from: "2026-12-24", to: "2026-12-26")])
+        XCTAssertEqual(week.tasks[0].repeat.map { taskRepeatSummary($0, locale: "en") }, "Repeats every 2 weeks")
+        XCTAssertNil(week.tasks[1].repeat)
+        XCTAssertEqual(week.tasks.map { $0.isOverdue(on: week.today) }, [false, true])
         XCTAssertNil(week.bookings[0].warning)
         XCTAssertEqual(week.bookings[1].warning?.text(locale: "en"), "Needs 13 more min to drive there")
     }

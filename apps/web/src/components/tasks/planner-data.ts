@@ -7,7 +7,7 @@ import type { Translate } from "@/i18n/translate";
 import { useT } from "@/i18n/provider";
 import { apiFetch } from "@/lib/api/client";
 import { keys } from "@/lib/api/keys";
-import type { BookingCorrection, BusinessHours } from "@/lib/api/types";
+import type { BookingCorrection, BusinessHours, TaskRepeat } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { browserTimezone, formatTimestamp } from "@/lib/format/time";
 
@@ -64,6 +64,8 @@ export interface PlannerTask {
   booked: boolean;
   /** It is booked again by itself each time it comes round. */
   repeats: boolean;
+  /** How it repeats. */
+  repeat: TaskRepeat | null;
   minutes: number | null;
   assignee_ids: string[];
   /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
