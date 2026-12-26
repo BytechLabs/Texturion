@@ -115,7 +115,7 @@ class UsageSectionTest {
                 }
             }
         }
-        await("Sending pauses at")
+        await("Texts delivered")
     }
 
     private fun count(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
@@ -137,7 +137,7 @@ class UsageSectionTest {
     @Test
     fun `the cap is saved from its sheet, and only once it moved`() {
         show()
-        press("Sending pauses at")
+        press("Spending cap")
         await("Save cap")
         compose.onNodeWithText("Save cap").assertIsNotEnabled()
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
@@ -159,7 +159,7 @@ class UsageSectionTest {
         assertEquals(0, count("Show the numbers"))
         assertEquals(
             0,
-            compose.onAllNodes(hasText("Sending pauses at") and hasClickAction()).fetchSemanticsNodes().size,
+            compose.onAllNodes(hasText("Spending cap") and hasClickAction()).fetchSemanticsNodes().size,
         )
     }
 
@@ -168,6 +168,8 @@ class UsageSectionTest {
         usageJson = usage(status = "capped", used = 7500)
         show()
         assertEquals(1, count("Sending is paused until January 14"))
+        // The notice opens the same window, and 7,500 beside a pause reads as room left.
+        assertEquals(0, count("7,500 messages"))
         press("Raise the cap")
         await("Save cap")
     }

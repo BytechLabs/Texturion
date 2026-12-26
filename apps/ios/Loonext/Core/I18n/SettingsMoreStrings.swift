@@ -2186,8 +2186,7 @@ private let settingsMoreIosExportEn: [String: String] = [
         "Still building. We stopped checking to save your data.",
     "settingsMore.exportTo": "To",
     "settingsMore.exportUsageAction": "Export usage",
-    "settingsMore.exportUsageNote":
-        "The file has no prices and is not a copy of your Stripe invoice.",
+    "settingsMore.exportUsageNote": "The file has no prices and is not an invoice.",
     "settingsMore.starting": "Starting…",
 ]
 
@@ -2221,8 +2220,7 @@ private let settingsMoreIosExportFr: [String: String] = [
         + "économiser vos données.",
     "settingsMore.exportTo": "Au",
     "settingsMore.exportUsageAction": "Exporter l'utilisation",
-    "settingsMore.exportUsageNote":
-        "Le fichier ne contient aucun prix et n'est pas une copie de votre facture Stripe.",
+    "settingsMore.exportUsageNote": "Le fichier ne contient aucun prix et n'est pas une facture.",
     "settingsMore.starting": "Démarrage…",
 ]
 

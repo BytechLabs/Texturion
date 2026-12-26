@@ -31,11 +31,11 @@ describe("billing plan facts trace to PLAN_PRICING (findings 6 + 9)", () => {
   it("says the plan's terms with its own seats and numbers, and no text count (#85, #121)", () => {
     expect(PLAN_FACTS.starter.terms).toBe(
       `Texts and calls for ${PLAN_PRICING.starter.seats} team members and 1 phone number. ` +
-        "Extra texts and calls are billed, up to the limit you set.",
+        "Extra texts and calls are billed, up to your spending cap.",
     );
     expect(PLAN_FACTS.pro.terms).toBe(
       `Texts and calls for ${PLAN_PRICING.pro.seats} team members and ${PLAN_PRICING.pro.numbers} phone numbers. ` +
-        "Extra texts and calls are billed, up to the limit you set.",
+        "Extra texts and calls are billed, up to your spending cap.",
     );
   });
 });
@@ -586,8 +586,7 @@ describe("#277 saying why, on the way out", () => {
 
     // And it is the only button, which is what pins the absence of BOTH a
     // trigger in front of the card and a dismiss beside the confirm.
-    // (The reason rows are role=radio, and "Clear" only exists once an answer
-    // has been given, so neither counts here.)
+    // (The reason rows are role=radio, so they don't count here.)
     expect(
       screen.getAllByRole("button").map((button) => button.textContent?.trim()),
     ).toEqual([CANCEL_ACTION]);
@@ -647,11 +646,11 @@ describe("#277 saying why, on the way out", () => {
   });
 
   it("CR-7: an answer given by accident can be taken back", () => {
-    // A radio cannot be un-picked. Without this the only way out of a stray
-    // click is to say something they did not mean.
+    // Pressing the chosen reason again clears it.
     const leave = renderCard();
     fireEvent.click(screen.getByRole("radio", { name: "Not using it" }));
-    fireEvent.click(screen.getByText("Clear"));
+    pick("Not using it");
+    expect(screen.getByRole("radio", { name: "Not using it" }).getAttribute("aria-checked")).toBe("false");
     fireEvent.click(leave);
 
     expect(record.mutate).toHaveBeenCalledWith({ reason: null, detail: null });
@@ -841,7 +840,12 @@ function pick(label: string): void {
 }
 
 /** The buttons the card carries once a reason has been given, and no offer. */
-const QUIET_CARD_BUTTONS = ["Clear", CANCEL_ACTION];
+const QUIET_CARD_BUTTONS = [CANCEL_ACTION];
+
+/** An answer's first line: its heading, or the body when that says it all. */
+function lead(offer: { heading: string | null; body: string }): string {
+  return offer.heading ?? offer.body;
+}
 
 /** Every filled control on screen: the ones that would outshout an outlined exit. */
 function louderThanLeaving(): (string | undefined)[] {
@@ -869,7 +873,7 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
     renderCard();
     const visibleOffers = CANCELLATION_REASONS.flatMap(({ code }) => {
       const offer = cancellationOffer({ reason: code, plan: "pro" }, sayEnglish);
-      return offer && screen.queryByText(offer.heading) ? [code] : [];
+      return offer && screen.queryByText(lead(offer)) ? [code] : [];
     });
     expect(visibleOffers).toEqual([]);
   });
@@ -879,7 +883,7 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
     pick("Too expensive");
 
     const heading = screen.getByText(
-      offerFor({ reason: "too_expensive", plan: "pro" }).heading,
+      lead(offerFor({ reason: "too_expensive", plan: "pro" })),
     );
     // The whole constraint, in one assertion. The answer is a heading, four or
     // five lines and a control — around 160px. On a 375px phone `Continue to
@@ -897,12 +901,13 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
     expect(portal.mutate).toHaveBeenCalledOnce();
   });
 
-  it("OFFER-3: quotes Starter's real price, from the book", () => {
+  it("OFFER-3: one line, with Starter's real price, people and numbers", () => {
     renderCard();
     pick("Too expensive");
-    const copy = document.body.textContent ?? "";
-    expect(copy).toContain(formatMoney(PLAN_PRICE_CENTS.usd.starter, "usd"));
-    expect(copy).toContain(formatMoney(PLAN_PRICE_CENTS.usd.pro, "usd"));
+    const price = formatMoney(PLAN_PRICE_CENTS.usd.starter, "usd");
+    expect(
+      screen.getByText(`Starter is ${price} a month for 3 team members and 1 phone number.`),
+    ).toBeInstanceOf(Element);
   });
 
   it("OFFER-3a: a Canadian workspace is never quoted a US price", () => {
@@ -926,7 +931,7 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
     renderCard({ plan: "starter" });
     pick("Too expensive");
     expect(
-      screen.queryByText(offerFor({ reason: "too_expensive", plan: "pro" }).heading),
+      screen.queryByText(lead(offerFor({ reason: "too_expensive", plan: "pro" }))),
     ).toBeNull();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent?.trim()),
@@ -960,7 +965,7 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
     renderCard();
     pick("Quiet season, I'll be back");
     const offer = offerFor({ reason: "seasonal", plan: "pro" });
-    expect(screen.getByText(offer.heading)).toBeInstanceOf(Element);
+    expect(screen.getByText(lead(offer))).toBeInstanceOf(Element);
     expect(screen.getByText(offer.body)).toBeInstanceOf(Element);
     expect(
       screen.getAllByRole("button").map((b) => b.textContent?.trim()),
@@ -1039,11 +1044,11 @@ describe("#277 follow-up: answering the reason, on the cancel card", () => {
   it("OFFER-11: taking the answer back takes the offer with it", () => {
     renderCard();
     pick("Too expensive");
-    const { heading } = offerFor({ reason: "too_expensive", plan: "pro" });
-    expect(screen.getByText(heading)).toBeInstanceOf(Element);
+    const { body } = offerFor({ reason: "too_expensive", plan: "pro" });
+    expect(screen.getByText(body)).toBeInstanceOf(Element);
 
-    fireEvent.click(screen.getByText("Clear"));
-    expect(screen.queryByText(heading)).toBeNull();
+    pick("Too expensive");
+    expect(screen.queryByText(body)).toBeNull();
   });
 
   it("OFFER-12: still no guilt, whichever answer is on screen", () => {
@@ -1205,7 +1210,7 @@ describe("#277 the paid pause, on the cancel card", () => {
 
       const copy = document.body.textContent ?? "";
       expect(copy, reason).toContain(
-        offerFor({ reason: "seasonal", plan: "pro", paused: isPaused }).heading,
+        lead(offerFor({ reason: "seasonal", plan: "pro", paused: isPaused })),
       );
       expect(copy, reason).not.toContain(reason);
       expect(
@@ -1228,7 +1233,7 @@ describe("#277 the paid pause, on the cancel card", () => {
     expect(screen.getByText(heading())).toBeInstanceOf(Element);
     expect(screen.getByText(pauseOfferBody(PAUSE_CENTS))).toBeInstanceOf(Element);
     expect(
-      screen.queryByText(offerFor({ reason: "seasonal", plan: "pro" }).heading),
+      screen.queryByText(lead(offerFor({ reason: "seasonal", plan: "pro" }))),
     ).toBeNull();
 
     // The amount is on the CONTROL, not only in the prose. Nobody agrees to a
@@ -1580,9 +1585,9 @@ describe("#277 the answers a paused workspace gets on the cancel card", () => {
     pick("Quiet season, I'll be back");
 
     const answer = offerFor({ reason: "seasonal", plan: "pro", paused: true });
-    expect(screen.getByText(answer.heading)).toBeInstanceOf(Element);
+    expect(screen.getByText(lead(answer))).toBeInstanceOf(Element);
     expect(
-      screen.queryByText(offerFor({ reason: "seasonal", plan: "pro" }).heading),
+      screen.queryByText(lead(offerFor({ reason: "seasonal", plan: "pro" }))),
     ).toBeNull();
 
     const copy = document.body.textContent ?? "";
@@ -1902,12 +1907,12 @@ describe("#277 follow-up: the win-back inside the canceled-state card", () => {
       plan: "pro",
       phase: "grace",
     });
-    expect(screen.getByText(grace.heading)).toBeInstanceOf(Element);
+    expect(screen.getByText(lead(grace))).toBeInstanceOf(Element);
     expect(screen.getByText(grace.body)).toBeInstanceOf(Element);
     // Not the cancel card's wording: the subscription is over, so the verb is
     // coming back rather than switching.
     expect(
-      screen.queryByText(offerFor({ reason: "too_expensive", plan: "pro" }).heading),
+      screen.queryByText(lead(offerFor({ reason: "too_expensive", plan: "pro" }))),
     ).toBeNull();
   });
 
@@ -1941,7 +1946,7 @@ describe("#277 follow-up: the win-back inside the canceled-state card", () => {
     expect(stated.asked).toBe(true);
     expect(
       screen.getByText(
-        offerFor({ reason: "seasonal", plan: "pro", phase: "grace" }).heading,
+        lead(offerFor({ reason: "seasonal", plan: "pro", phase: "grace" })),
       ),
     ).toBeInstanceOf(Element);
   });
@@ -2207,7 +2212,7 @@ describe("#315 the billing screen is gated by capability, not by rank", () => {
       plan: "pro",
       phase: "grace",
     });
-    expect(screen.getByText(grace.heading)).toBeInstanceOf(Element);
+    expect(screen.getByText(lead(grace))).toBeInstanceOf(Element);
   });
 
   it("shows the scheduled Starter date and lets a bookkeeper keep Pro", () => {
@@ -2317,6 +2322,49 @@ describe("#315 the billing screen is gated by capability, not by rank", () => {
     expect(copy).toContain("owner");
     expect(copy).not.toContain("admins can");
     expect(copy).not.toContain("only owners");
+  });
+});
+
+describe("what stays on Billing while a plan ends or a payment failed", () => {
+  const referral = {
+    code: "CREW-4821",
+    link: "https://loonext.com/r/CREW-4821",
+    referrals: [],
+    rewarded_this_year: 0,
+    reward_cap_per_year: 3,
+  };
+
+  afterEach(() => {
+    referrals.data = undefined;
+  });
+
+  function renderAs(overrides: Partial<CompanyView>) {
+    activeRole.current = "owner";
+    pause.data = running();
+    referrals.data = referral;
+    companyQuery.data = company({ canceled_at: null, ...overrides });
+    render(<BillingSettingsPage />);
+  }
+
+  it("an ending plan leaves one choice about it", () => {
+    renderAs({ subscription_status: "active" });
+    expect(screen.getByRole("button", { name: "Switch to Starter" })).toBeInstanceOf(Element);
+    expect(document.querySelector("#referral")).not.toBeNull();
+    cleanup();
+
+    renderAs({ subscription_status: "active", cancel_at_period_end: true });
+    expect(screen.getByRole("button", { name: "Keep my plan" })).toBeInstanceOf(Element);
+    expect(screen.queryByRole("button", { name: "Switch to Starter" })).toBeNull();
+    expect(document.querySelector("#referral")).toBeNull();
+    expect(document.querySelector("#cancel-subscription")).toBeNull();
+  });
+
+  it("a failed payment doesn't take the way out away", () => {
+    for (const status of ["past_due", "unpaid"] as const) {
+      renderAs({ subscription_status: status });
+      expectTheExitLeaves(screen.getByRole("button", { name: CANCEL_ACTION }), status);
+      cleanup();
+    }
   });
 });
 
@@ -2544,9 +2592,9 @@ describe("#277 the billing screen while paused", () => {
       plan: "pro",
       paused: true,
     });
-    expect(screen.getByText(pausedAnswer.heading)).toBeInstanceOf(Element);
+    expect(screen.getByText(lead(pausedAnswer))).toBeInstanceOf(Element);
     expect(
-      screen.queryByText(offerFor({ reason: "seasonal", plan: "pro" }).heading),
+      screen.queryByText(lead(offerFor({ reason: "seasonal", plan: "pro" }))),
     ).toBeNull();
     // Read off the rendered page rather than off the shared string, because the
     // contradiction this guards was between two sentences that were each

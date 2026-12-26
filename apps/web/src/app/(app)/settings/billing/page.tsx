@@ -312,6 +312,8 @@ export default function BillingSettingsPage() {
       : null;
 
   const paymentRow = canManage ? <PaymentRow /> : null;
+  // On an ending plan, "Keep my plan" is the only choice about it.
+  const isEnding = company.data?.cancel_at_period_end ?? false;
 
   return (
     <SettingsPage title={t("appShell.billingTitle")}>
@@ -432,6 +434,7 @@ export default function BillingSettingsPage() {
               card below. */}
           {canManage &&
                   company.data.subscription_status === "active" &&
+                  !isEnding &&
                   !company.data.pending_plan &&
                   readSaysRunning(pause) && (
                     <ChangePlanDialog company={company.data} />
@@ -479,7 +482,7 @@ export default function BillingSettingsPage() {
           {canManage &&
             company.data.plan !== null &&
             company.data.subscription_status === "active" && (
-              <PrepaidYearCard />
+              <PrepaidYearCard canBuy={!isEnding} />
             )}
 
           {/* Add-ons wait for the read, the same as the plan switch above. A
@@ -496,10 +499,11 @@ export default function BillingSettingsPage() {
 
           {canManage ? (
             <>
-              {/* #277: open on arrival, so leaving costs one press. Hidden once
-                  the cancellation is scheduled: the notice at the top says so. */}
-              {company.data.subscription_status === "active" &&
-                !company.data.cancel_at_period_end && (
+              {/* #277: open on arrival, so leaving costs one press, and there after a
+                  failed payment too. Hidden once the cancellation is scheduled: the
+                  notice at the top says so. */}
+              {(company.data.subscription_status === "active" || paymentFailed(company.data)) &&
+                !isEnding && (
                   <CancelSubscriptionCard
                     isOwner={role === "owner"}
                     company={company.data}
@@ -510,7 +514,8 @@ export default function BillingSettingsPage() {
                   reward is a month off the invoice. Below the cancel card, as on
                   the phones, so it never stands between an owner and leaving. */}
               {company.data.plan !== null &&
-                company.data.subscription_status === "active" && <ReferralCard />}
+                company.data.subscription_status === "active" &&
+                !isEnding && <ReferralCard />}
             </>
           ) : (
             /* Not "only owners and admins": since #315 a bookkeeper manages

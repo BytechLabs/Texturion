@@ -1828,7 +1828,8 @@ final class CancelOneActionTests: XCTestCase {
             source.firstIndex(where: { code($0).contains(needle) }).map { $0 + 1 }
         }
         for needle in [
-            "if company.subscriptionActive && !company.cancel_at_period_end {",  // the call site
+            // the call site
+            "if (company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end {",
             "if canCancel {",                   // the card
             exitLabel,                          // the block that holds the exit
             "guard canCancel else",             // what the press reaches

@@ -107,25 +107,38 @@ private struct PeriodUsage: View {
         isOwner && normalizeCapMultiplier(company.overageCapMultiplier) < maxCapMultiplier
     }
 
+    /// While paused, the notice's "Raise the cap" opens the same window as the row.
+    private var isRowLeftOut: Bool {
+        canRaise && usage.status == UsageStatus.capped
+            && (messageCap(usage).isReached || minuteCap(usage)?.isReached == true)
+    }
+    private var notice: some View {
+        CapNotice(usage: usage, canRaise: canRaise) { isCapOpen = true }
+    }
+
     var body: some View {
-        if usage.status == UsageStatus.capped {
-            CapNotice(usage: usage, canRaise: canRaise) { isCapOpen = true }
+        if isRowLeftOut {
+            SettingsRowAnchor(anchor: "spending-cap") { notice }
+        } else if usage.status == UsageStatus.capped {
+            notice
         }
 
         SettingsCard {
             FairUseRow(usage: usage)
             DeliveryRow(usage: usage)
-            Divider()
-            SettingsRowAnchor(anchor: "spending-cap") {
-                ItemRow(
-                    title: t("settingsMore.usagePausesAt"),
-                    detail: isOwner ? nil : plain(t("settingsMore.usageOnlyOwnerCap")),
-                    value: t(
-                        "settingsMore.usageMessagesCount",
-                        ["count": groupDigits(messageCap(usage).cap, locale: appLocale)]
-                    ),
-                    onOpen: openCap
-                )
+            if !isRowLeftOut {
+                Divider()
+                SettingsRowAnchor(anchor: "spending-cap") {
+                    ItemRow(
+                        title: t("settingsMore.spendingCap"),
+                        detail: isOwner ? nil : plain(t("settingsMore.usageOnlyOwnerCap")),
+                        value: t(
+                            "settingsMore.usageMessagesCount",
+                            ["count": groupDigits(messageCap(usage).cap, locale: appLocale)]
+                        ),
+                        onOpen: openCap
+                    )
+                }
             }
         }
         .sheet(isPresented: $isCapOpen) {
@@ -182,6 +195,7 @@ private struct FairUseRow: View {
                 title: t(standing.isPast ? "settingsMore.usagePastPlan" : "settingsMore.usageOnPacePast"),
                 detail: detail.isEmpty ? nil : plain(detail),
                 detailLines: 3,
+                isExternal: true,
                 onOpen: { openExternal(fairUseUrl) },
                 leading: {
                     // The notice above a paused period already has the triangle.
@@ -195,7 +209,11 @@ private struct FairUseRow: View {
                 sign: { EmptyView() }
             )
         } else {
-            ItemRow(title: t("settingsMore.usageWithinFairUse"), onOpen: { openExternal(fairUseUrl) })
+            ItemRow(
+                title: t("settingsMore.usageWithinFairUse"),
+                isExternal: true,
+                onOpen: { openExternal(fairUseUrl) }
+            )
         }
     }
 }
@@ -419,7 +437,6 @@ private struct CapSheet: View {
 
     var body: some View {
         SettingSheet(title: t("settingsMore.spendingCap"), message: t("settingsMore.usageCapNote")) {
-            ReadOnlyLine(t("settingsMore.usagePausesAt"))
             Text(messages(at: proposed))
                 .font(.golos(26, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
@@ -436,7 +453,7 @@ private struct CapSheet: View {
             Slider(value: $proposed, in: minCapMultiplier...maxCapMultiplier, step: 0.5)
                 .tint(BrandColor.accentMark)
                 .disabled(isSaving)
-                .accessibilityLabel(t("settingsMore.usagePausesAt"))
+                .accessibilityLabel(t("settingsMore.spendingCap"))
                 .accessibilityValue(messages(at: proposed))
                 .padding(.top, 12)
             HStack {
@@ -613,13 +630,6 @@ private struct PeriodNumbers: View {
                 title: t("settingsMore.usageExtraMinutes"),
                 detail: plain(digits(voice.overage_minutes)),
                 value: formatCents(voice.projected_overage_cents, locale: appLocale)
-            )
-        }
-        if let cap = voice.cap_minutes {
-            Divider()
-            ItemRow(
-                title: t("settingsMore.usageCallingPausesAt"),
-                value: t("settingsMore.usageMinutesCount", ["count": digits(cap)])
             )
         }
     }

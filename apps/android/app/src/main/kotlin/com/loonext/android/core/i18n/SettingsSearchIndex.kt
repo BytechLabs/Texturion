@@ -200,7 +200,7 @@ internal val SETTINGS_INDEX: List<SettingsIndexEntry> = listOf(
         listOf("Paiement et factures", "facturation", "carte de crédit", "carte", "reçus", "facture", "taxes", "mode de paiement")),
     SettingsIndexEntry("billing", "cancel-subscription", null,
         listOf("Cancel", "cancel subscription", "stop billing", "end plan", "unsubscribe"),
-        listOf("Annuler", "annuler l'abonnement", "arrêter la facturation", "résilier")),
+        listOf("Résilier", "annuler", "annuler l'abonnement", "arrêter la facturation")),
     SettingsIndexEntry("billing", "pause-plan", null,
         listOf("Pause your plan", "pause", "seasonal", "winter break", "hold"),
         listOf("Mettre le forfait en pause", "pause", "saisonnier", "suspendre")),

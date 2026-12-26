@@ -685,7 +685,7 @@ final class SettingsLogicTests: XCTestCase {
         pauseStates: [Bool?] = [nil, false, true]
     ) -> [String] {
         everyOffer(pauseStates: pauseStates).map { swept in
-            [swept.offer.heading, swept.offer.body, swept.offer.actionLabel ?? ""]
+            [swept.offer.heading ?? "", swept.offer.body, swept.offer.actionLabel ?? ""]
                 .joined(separator: " ")
         }
     }
@@ -731,11 +731,9 @@ final class SettingsLogicTests: XCTestCase {
     func testNamesStartersRealPriceInTheCurrencyTheWorkspaceIsCharged() {
         let usd = proOffer(reason: "too_expensive", billingCurrency: "usd")
         XCTAssertTrue(usd?.body.contains("$29") ?? false)
-        XCTAssertTrue(usd?.body.contains("$79") ?? false)
 
         let cad = proOffer(reason: "too_expensive", billingCurrency: "cad")
         XCTAssertTrue(cad?.body.contains("$39") ?? false)
-        XCTAssertTrue(cad?.body.contains("$109") ?? false)
     }
 
     func testReadsTheFiguresFromThePriceBookRatherThanALiteral() throws {
@@ -747,7 +745,6 @@ final class SettingsLogicTests: XCTestCase {
                 billingCurrency: currency.rawValue
             )?.body else { return XCTFail("no offer for \(currency.rawValue)") }
             XCTAssertTrue(body.contains("$\(planPriceCents("starter", currency) / 100)"))
-            XCTAssertTrue(body.contains("$\(planPriceCents("pro", currency) / 100)"))
         }
 
         // ...and the same for the counts, asserted on the SOURCE rather than on
@@ -824,12 +821,10 @@ final class SettingsLogicTests: XCTestCase {
         guard let body = proOffer(reason: "too_expensive", phase: .before)?.body else {
             return XCTFail("no offer")
         }
-        XCTAssertTrue(body.contains("\(starterSeats) people"))
-        // ...and it has to agree with itself about how many that is. A bare
-        // `contains` matches "1 business numbers" happily, which is the sort of
-        // thing that ships because every assertion around it is green.
+        XCTAssertTrue(body.contains("\(starterSeats) team members"))
+        // The full stop is the point: "1 phone numbers" would pass without it.
         let plural = starterNumbers == 1 ? "" : "s"
-        XCTAssertTrue(body.contains("\(starterNumbers) business number\(plural)."))
+        XCTAssertTrue(body.contains("\(starterNumbers) phone number\(plural)."))
     }
 
     func testTheGraceAnswerNamesNoSeatOrNumberLimitNothingWillApply() {
@@ -837,22 +832,22 @@ final class SettingsLogicTests: XCTestCase {
         // checkout, whose only gates are "one live subscription" and the US
         // registration draft — it counts neither members nor numbers. A Pro
         // workspace with two numbers and eight members can press a button
-        // captioned "covers 3 people and 1 business number" and be refused
+        // captioned "3 team members and 1 phone number" and be refused
         // neither, so that caption may not be printed here.
         //
         // #523 changed the AFTERMATH, not the gate, and neither figure became a
         // ceiling this path applies. The second number now comes back HELD —
         // suspended, not released, still receiving, named on the billing screen
-        // with two priced routes back — so "1 business number" would describe a
+        // with two priced routes back — so "1 phone number" would describe a
         // refusal that does not happen. The eight members simply stay eight:
         // seats are gated at invite and at acceptance and nowhere else. The
         // price still prints: checkout charges it.
         guard let grace = proOffer(reason: "too_expensive", phase: .grace) else {
             return XCTFail("no offer")
         }
-        let copy = "\(grace.heading) \(grace.body) \(grace.actionLabel ?? "")"
-        XCTAssertFalse(copy.contains("\(starterSeats) people"), copy)
-        XCTAssertFalse(copy.contains("business number"), copy)
+        let copy = "\(grace.heading ?? "") \(grace.body) \(grace.actionLabel ?? "")"
+        XCTAssertFalse(copy.contains("team members"), copy)
+        XCTAssertFalse(copy.contains("phone number"), copy)
         XCTAssertNil(
             copy.range(
                 of: "\\bseats?\\b|\\bcovers\\b",
@@ -866,31 +861,15 @@ final class SettingsLogicTests: XCTestCase {
         )
     }
 
-    func testTheBeforeAnswerDoesNotPromiseTheSecondNumberSurvivesTheDowngrade() {
-        // "your number and your message history stay exactly as they are" was
-        // true for a workspace that fits Starter and false for exactly the one
-        // being spoken to: change-plan answers 409 "Release your extra phone
-        // number before downgrading to Starter". The history does survive and
-        // is still promised.
-        guard let body = proOffer(reason: "too_expensive", phase: .before)?.body else {
+    func testTheBeforeAnswerIsOneLineWithNoHeadingOverIt() {
+        // What has to go first, and when the switch happens, is in the sheet the button opens.
+        guard let offer = proOffer(reason: "too_expensive", phase: .before) else {
             return XCTFail("no offer")
         }
-        XCTAssertFalse(body.contains("stay exactly as they are"), body)
-        XCTAssertTrue(body.contains("message history comes with you"), body)
-        XCTAssertTrue(body.contains("A second number does not"), body)
-        XCTAssertTrue(body.contains("refused until you release it"), body)
-        XCTAssertTrue(body.contains("back inside \(starterSeats) seats"), body)
-    }
-
-    func testQuotesNoAllowanceFigureBecauseThoseLiveInTheFairUsePolicy() {
-        // #85/#121: the plan card on this same screen states allowances as a
-        // fair-use line and puts the concrete numbers only in the policy. USD,
-        // matching the shared fixture — "$109" is three digits, and asserting
-        // this against a CAD body would be asserting against a price.
-        guard let body = proOffer(reason: "too_expensive", billingCurrency: "usd")?.body
-        else { return XCTFail("no offer") }
-        XCTAssertTrue(body.contains("fair-use policy"))
-        XCTAssertNil(body.range(of: "\\d{3,}", options: .regularExpression))
+        XCTAssertNil(offer.heading)
+        XCTAssertEqual(offer.body.filter { $0 == "." }.count, 1, offer.body)
+        XCTAssertFalse(offer.body.contains("stay exactly as they are"), offer.body)
+        XCTAssertNil(offer.body.range(of: "\\d{3,}", options: .regularExpression))
     }
 
     func testPointsAtThePlanSwitcherBeforeAndAtComingBackAfter() {
@@ -901,14 +880,6 @@ final class SettingsLogicTests: XCTestCase {
         let grace = proOffer(reason: "too_expensive", phase: .grace)
         XCTAssertEqual(grace?.action, .resubscribeStarter)
         XCTAssertEqual(grace?.actionLabel, "Come back on Starter")
-    }
-
-    func testSaysWhenTheSwitchLandsBecauseItIsNotToday() {
-        // A downgrade applies at period end via a subscription schedule.
-        XCTAssertTrue(
-            proOffer(reason: "too_expensive", phase: .before)?
-                .body.contains("end of your current billing period") ?? false
-        )
     }
 
     // MARK: - too expensive, on Pro, while paused (#277)
@@ -938,7 +909,6 @@ final class SettingsLogicTests: XCTestCase {
                 paused: true
             )?.body else { return XCTFail("no offer for \(currency.rawValue)") }
             XCTAssertTrue(body.contains(formatMonthlyCents(planPriceCents("starter", currency))))
-            XCTAssertTrue(body.contains(formatMonthlyCents(planPriceCents("pro", currency))))
         }
     }
 
@@ -963,20 +933,17 @@ final class SettingsLogicTests: XCTestCase {
         guard let body = proOffer(reason: "too_expensive", paused: true)?.body else {
             return XCTFail("no offer")
         }
-        XCTAssertTrue(body.contains("\(starterSeats) people"), body)
+        XCTAssertTrue(body.contains("\(starterSeats) team members"), body)
         let plural = starterNumbers == 1 ? "" : "s"
-        XCTAssertTrue(body.contains("\(starterNumbers) business number\(plural)."), body)
-        XCTAssertTrue(body.contains("back inside \(starterSeats) seats"), body)
+        XCTAssertTrue(body.contains("\(starterNumbers) phone number\(plural)."), body)
     }
 
-    func testThePausedAnswerIsHeadedExactlyAsTheUnpausedOneIs() {
-        // One string, not two: the heading is a fact about the two plans and the
-        // pause does not touch it. Three clients hand-port these, and a second
-        // heading is a second thing to drift.
-        XCTAssertEqual(
-            proOffer(reason: "too_expensive")?.heading,
-            proOffer(reason: "too_expensive", paused: true)?.heading
-        )
+    func testThePausedAnswerStartsWithTheUnpausedOne() {
+        guard let running = proOffer(reason: "too_expensive"),
+              let paused = proOffer(reason: "too_expensive", paused: true)
+        else { return XCTFail("no offer") }
+        XCTAssertNil(paused.heading)
+        XCTAssertTrue(paused.body.hasPrefix(running.body), paused.body)
     }
 
     func testAPausedStarterWorkspaceIsStillToldNothing() {
@@ -1031,7 +998,7 @@ final class SettingsLogicTests: XCTestCase {
             guard let result = proOffer(reason: "seasonal", phase: phase) else {
                 return XCTFail("no offer")
             }
-            let copy = "\(result.heading) \(result.body)"
+            let copy = "\(result.heading ?? "") \(result.body)"
             XCTAssertNotNil(
                 copy.range(
                     of: "\(cancellationGraceDays) days .{0,20}after the plan end(s|ed)",
@@ -1168,7 +1135,7 @@ final class SettingsLogicTests: XCTestCase {
         guard let paused = proOffer(reason: "seasonal", paused: true) else {
             return XCTFail("no offer")
         }
-        let copy = "\(paused.heading) \(paused.body)"
+        let copy = "\(paused.heading ?? "") \(paused.body)"
         XCTAssertNotNil(
             copy.range(
                 of: "\(cancellationGraceDays) days .{0,20}after the plan end(s|ed)",
@@ -1341,7 +1308,7 @@ final class SettingsLogicTests: XCTestCase {
         }
     }
 
-    func testEveryOfferHasANonEmptyHeadingAndBody() {
+    func testNoOfferHasAnEmptyHeadingOrBody() {
         let copies = everyRenderableOfferString()
         XCTAssertFalse(copies.isEmpty)
         for copy in copies {
@@ -1351,7 +1318,7 @@ final class SettingsLogicTests: XCTestCase {
             let result = proOffer(reason: reason)
             XCTAssertEqual(result?.reason, reason)
             XCTAssertFalse(
-                result?.heading.trimmingCharacters(in: .whitespaces).isEmpty ?? true
+                result?.heading?.trimmingCharacters(in: .whitespaces).isEmpty ?? false
             )
             XCTAssertFalse(
                 result?.body.trimmingCharacters(in: .whitespaces).isEmpty ?? true
@@ -1451,15 +1418,15 @@ final class SettingsLogicTests: XCTestCase {
     /// them could be true.
     func testThePlanCardAndTheCancelAnswerNameTheSamePriceForTheSamePlan() {
         for currency in [BillingCurrency.usd, .cad] {
-            guard let card = planFacts("pro", currency)?.price,
+            guard let card = planFacts("starter", currency)?.price,
                   let answer = proOffer(
                       reason: "too_expensive",
                       billingCurrency: currency.rawValue
                   )?.body
             else { return XCTFail("no plan card or no offer for \(currency.rawValue)") }
-            let pro = formatMonthlyCents(planPriceCents("pro", currency))
-            XCTAssertEqual(card, "\(pro)/mo")
-            XCTAssertTrue(answer.contains("instead of \(pro)"), answer)
+            let starter = formatMonthlyCents(planPriceCents("starter", currency))
+            XCTAssertEqual(card, "\(starter)/mo")
+            XCTAssertTrue(answer.hasPrefix("Starter is \(starter) a month"), answer)
         }
     }
 
@@ -1553,7 +1520,7 @@ final class SettingsLogicTests: XCTestCase {
     /// shared module exists to prevent.
     func testNeitherNoteWritesCopyOfItsOwn() throws {
         let text = try billingStructSource("private struct CancellationAnswerText: View {")
-        XCTAssertTrue(text.contains("Text(offer.heading)"))
+        XCTAssertTrue(text.contains("if let heading = offer.heading {"))
         XCTAssertTrue(text.contains("Text(offer.body)"))
         for source in [
             try billingStructSource("private struct CancellationAnswerNote: View {"),

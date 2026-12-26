@@ -28,6 +28,7 @@ import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Membership
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.time.TimestampFormat
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -275,8 +276,10 @@ class UsageExportCardTest {
         // route, so an empty pair would be a form that cannot be submitted
         // until somebody works out what to type.
         val expected = lastCompleteMonth(LocalDate.now(fixedZone).year, LocalDate.now(fixedZone).monthValue)
-        compose.onNodeWithText(expected.from).assertExists()
-        compose.onNodeWithText(expected.to).assertExists()
+        for (day in listOf(expected.from, expected.to)) {
+            val shown = TimestampFormat.shortDate(LocalDate.parse(day), "en", includeYear = true)
+            compose.onNodeWithText(shown).assertExists()
+        }
 
         // The caveat is in front of the decision, not in the finished file.
         compose.onNodeWithText(note).assertExists()

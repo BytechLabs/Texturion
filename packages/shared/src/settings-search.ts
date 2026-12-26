@@ -253,7 +253,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
     ["Paiement et factures", "facturation", "carte de crédit", "carte", "reçus", "facture", "taxes", "mode de paiement"]),
   entry("billing", "cancel-subscription",
     ["Cancel", "cancel subscription", "stop billing", "end plan", "unsubscribe"],
-    ["Annuler", "annuler l'abonnement", "arrêter la facturation", "résilier"]),
+    ["Résilier", "annuler", "annuler l'abonnement", "arrêter la facturation"]),
   entry("billing", "pause-plan",
     ["Pause your plan", "pause", "seasonal", "winter break", "hold"],
     ["Mettre le forfait en pause", "pause", "saisonnier", "suspendre"]),

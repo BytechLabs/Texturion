@@ -6,7 +6,7 @@
  * The cancel card asks why, records the answer, and then says nothing back. Six
  * reasons, and for three of them we have a true and useful thing to say that the
  * person has no way of knowing. This module is that answer, and ONLY that
- * answer: a heading, a body, and an optional action naming a control the client
+ * answer: a body, sometimes a heading, and an optional action naming a control the client
  * already has on the same screen.
  *
  * # What it is deliberately not
@@ -242,7 +242,8 @@ export type CancellationOfferAction =
 export interface CancellationOffer {
   /** The reason this answers, so a client can key a snapshot on it. */
   reason: CancellationReasonCode;
-  heading: string;
+  /** Null when the body says it all. */
+  heading: string | null;
   body: string;
   /** Null when the words are the whole answer and there is nothing to press. */
   action: CancellationOfferAction | null;
@@ -332,23 +333,8 @@ function resolvePlan(plan: string | null | undefined): SeatPlan {
  *   timing    a downgrade applies at period end via a subscription schedule,
  *             so nothing stops today.
  *
- * The smaller allowances are named without a figure, matching the plan card on
- * this same screen: #85 and #121 put the concrete numbers only in the fair-use
- * policy, and a count quoted here would be a second home for them.
- *
- * WHY THE BEFORE PHASE NAMES A REFUSAL. It used to end "your number and your
- * message history stay exactly as they are", which is true for the workspace
- * that fits Starter and false for exactly the workspace being spoken to: a Pro
- * tenant holding a second number is REFUSED the downgrade until it is released,
- * so the second number is the one thing that does not stay as it is. The history
- * genuinely does survive, and is still promised; the number is not, because the
- * next click is where they would find out.
- *
- * The clause is conditional rather than counted on purpose. Answering it exactly
- * would need the live number and member counts threaded through three clients,
- * and a conditional is already true for everybody: the tenant who fits reads
- * past it, and the tenant who does not is warned before the 409 rather than by
- * it.
+ * One line before leaving: the price, the people and the numbers. That a second number has to
+ * go first, and when the switch happens, is said in the window the button opens.
  *
  * WHY THE PAUSED ANSWER HAS NOTHING TO PRESS. `change_plan` names the plan
  * switcher, and POST /v1/billing/change-plan refuses outright while
@@ -379,59 +365,38 @@ function tooExpensiveOffer(
   const pro = formatMoney(PLAN_PRICE_CENTS[currency].pro, currency, currency, locale);
   const numbers = PLAN_NUMBERS.starter;
 
-  /**
-   * True on both routes back, because both end at a Starter subscription built
-   * from the Starter prices — the schedule phase a downgrade writes, and the
-   * session a resubscribe checks out through. The metered allowances ride those
-   * same prices, so the fair-use sentence travels with the figure.
-   */
-  const price = say("settings.offerStarterPrice")
-    .replace("{starter}", starter)
-    .replace("{pro}", pro);
-
-  /**
-   * Seats and numbers, and so only for the phase whose route refuses them.
-   *
-   * The singular is ITS OWN KEY rather than an appended "s". French pluralises
-   * the noun and its article together, so a suffix cannot express it, and this
-   * is the kind of sentence that reads fine in English right up until it is
-   * translated.
-   */
-  const limits = say(
-    numbers === 1 ? "settings.offerStarterCoversOne" : "settings.offerStarterCovers",
-  )
-    .replace("{seats}", String(PLAN_SEATS.starter))
-    .replace("{numbers}", String(numbers));
-
-  /**
-   * Same heading as the unpaused answer, on purpose. It is a fact about the two
-   * plans and the pause does not touch it; a second heading would be a second
-   * string for three clients to hand-port and drift.
-   */
-  const seats = String(PLAN_SEATS.starter);
-
-  if (paused) {
+  if (phase === "grace") {
     return {
       reason: "too_expensive",
-      heading: say("settings.offerStarterHeading"),
-      body: `${price} ${limits} ${say("settings.offerStarterTailPaused").replace("{seats}", seats)}`,
-      action: null,
-      actionLabel: null,
+      heading: say("settings.offerStarterHeadingGrace"),
+      body: `${say("settings.offerStarterPrice")
+        .replace("{starter}", starter)
+        .replace("{pro}", pro)} ${say("settings.offerStarterTailGrace")}`,
+      action: "resubscribe_starter",
+      actionLabel: say("settings.offerComeBackOnStarter"),
     };
   }
 
-  return phase === "grace"
+  // The singular is its own key: French changes more than the noun.
+  const line = say(
+    numbers === 1 ? "settings.offerStarterCoversOne" : "settings.offerStarterCovers",
+  )
+    .replace("{starter}", starter)
+    .replace("{seats}", String(PLAN_SEATS.starter))
+    .replace("{numbers}", String(numbers));
+
+  return paused
     ? {
         reason: "too_expensive",
-        heading: say("settings.offerStarterHeadingGrace"),
-        body: `${price} ${say("settings.offerStarterTailGrace")}`,
-        action: "resubscribe_starter",
-        actionLabel: say("settings.offerComeBackOnStarter"),
+        heading: null,
+        body: `${line} ${say("settings.offerStarterTailPaused")}`,
+        action: null,
+        actionLabel: null,
       }
     : {
         reason: "too_expensive",
-        heading: say("settings.offerStarterHeading"),
-        body: `${price} ${limits} ${say("settings.offerStarterTail").replace("{seats}", seats)}`,
+        heading: null,
+        body: line,
         action: "change_plan",
         actionLabel: say("settings.planSwitchToStarter"),
       };

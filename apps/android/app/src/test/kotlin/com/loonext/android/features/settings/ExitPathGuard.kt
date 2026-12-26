@@ -152,8 +152,8 @@ internal object ExitPath {
         Escape(
             "a condition added to the exit's own call site",
             listOf(
-                "        if (company.subscriptionActive && !company.cancel_at_period_end) {\n            CancelCard(" to
-                    "        if (company.subscriptionActive && !company.cancel_at_period_end && pause.isRunning) {\n" +
+                "        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end) {\n            CancelCard(" to
+                    "        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end && pause.isRunning) {\n" +
                     "            CancelCard(",
             ),
         ),
@@ -189,8 +189,8 @@ internal object ExitPath {
                 "    StatusNotices(scope, company, canManage)" to
                     "    val checking = pause is PauseRead.Loading\n" +
                     "    StatusNotices(scope, company, canManage)",
-                "        if (company.subscriptionActive && !company.cancel_at_period_end) {\n            CancelCard(" to
-                    "        if (company.subscriptionActive && !company.cancel_at_period_end && !checking) {\n" +
+                "        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end) {\n            CancelCard(" to
+                    "        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end && !checking) {\n" +
                     "            CancelCard(",
             ),
         ),

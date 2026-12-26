@@ -424,7 +424,7 @@ class CancellationFlowTest {
                 "the reader can manage billing, and whether there is a live " +
                 "subscription that isn't ending already. Anything else withdraws the exit from " +
                 "somebody permanently, and no notice anywhere says it has happened.",
-            listOf("canManage", "company.subscriptionActive && !company.cancel_at_period_end"),
+            listOf("canManage", "(company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end"),
             open,
         )
     }

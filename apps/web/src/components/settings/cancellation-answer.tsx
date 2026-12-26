@@ -7,7 +7,7 @@ import {
   numberReleaseAt,
 } from "@loonext/shared";
 import type { CancellationOffer } from '@loonext/shared';
-import { ExternalLink, Info } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -30,7 +30,7 @@ import type { CompanyView, PlanId } from "@/lib/api/types";
  *
  * # What is in this file
  *
- *   CancellationAnswer  the note itself: a heading, a body, and at most one
+ *   CancellationAnswer  the note itself: maybe a heading, a body, and at most one
  *                       control. Given a `CancellationOffer` from
  *                       `@loonext/shared`, it renders it and nothing else.
  *   PlanEndedNotice     what happens to the number once the plan has ended,
@@ -57,12 +57,10 @@ import type { CompanyView, PlanId } from "@/lib/api/types";
  * copy for a null would be inventing the retention offer the shared module
  * exists to prevent, so this file has no fallback string anywhere in it.
  *
- * # Why it is a note and not a card
+ * # Why it is not a card
  *
- * Same muted, bordered block as `MissedWhileOff` directly above it on this
- * screen. Two supporting facts on one page in one visual language: the cards
- * are the workspace's own state, and these two are things we know that the
- * reader does not. A second SettingsCard here would read as a competing offer.
+ * It answers something said in the card it stands in, so it is plain text there. A box of its
+ * own would read as a competing offer.
  */
 
 /** The day the number goes back to the phone company, or null when nothing was cancelled. */
@@ -169,50 +167,25 @@ function OfferControl({
 }
 
 /**
- * The block every answer on this screen is drawn as: an icon, a heading, a body,
- * and at most one row of controls.
- *
- * Exported because #277's paid pause answers the seasonal reason in the SAME
- * place, in place of the offer below, and it has to be the same object visually
- * — the reader is looking at one answer to one question they just gave, and two
- * slightly different bordered notes in that slot would read as two competing
- * things. It is a layout and nothing else: no words, no controls, no decision
- * about when to appear. See `pause-plan.tsx` for the other caller.
- *
- * Muted and bordered, matching `MissedWhileOff` further up the same screen —
- * the cards are the workspace's own state, and these are things we know that the
- * reader does not. A SettingsCard here would read as a competing offer.
+ * One answer: at most a heading, a body and one row of controls. No border: it belongs to the
+ * card it stands in. The paid pause in `pause-plan.tsx` is drawn the same way.
  */
 export function AnswerNote({
   heading,
   body,
   children,
 }: {
-  heading: string;
+  heading: string | null;
   body: string;
-  /** The control row, or null when the words are the whole answer. */
   children?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-muted/40 px-4 py-3">
-      <div className="flex items-start gap-3">
-        <Info
-          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-          strokeWidth={1.75}
-          aria-hidden
-        />
-        {/* Heading and body are one thought, so they sit tight; the control is
-            a separate move, so it gets the wider gap. */}
-        <div className="space-y-3">
-          <div className="space-y-1">
-            <p className="text-sm font-medium">{heading}</p>
-            <p className="text-sm text-muted-foreground">{body}</p>
-          </div>
-          {children && (
-            <div className="flex flex-wrap items-center gap-2">{children}</div>
-          )}
-        </div>
+    <div className="space-y-3">
+      <div className="space-y-1">
+        {heading && <p className="text-sm font-medium">{heading}</p>}
+        <p className="text-sm text-muted-foreground">{body}</p>
       </div>
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }

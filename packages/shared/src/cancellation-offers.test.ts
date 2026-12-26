@@ -187,11 +187,9 @@ describe("too expensive, on Pro", () => {
   it("names Starter's real price, in the currency the workspace is charged", () => {
     const usd = offer({ reason: "too_expensive", billingCurrency: "usd" });
     expect(usd?.body).toContain("$29");
-    expect(usd?.body).toContain("$79");
 
     const cad = offer({ reason: "too_expensive", billingCurrency: "cad" });
     expect(cad?.body).toContain("$39");
-    expect(cad?.body).toContain("$109");
   });
 
   it("reads the figures from the price book rather than a literal", () => {
@@ -204,7 +202,6 @@ describe("too expensive, on Pro", () => {
       })!;
       const dollars = (cents: number) => String(cents / 100);
       expect(body).toContain(dollars(PLAN_PRICE_CENTS[currency].starter));
-      expect(body).toContain(dollars(PLAN_PRICE_CENTS[currency].pro));
     }
   });
 
@@ -238,15 +235,10 @@ describe("too expensive, on Pro", () => {
     // BEFORE PHASE ONLY, and the phase is spelled out rather than defaulted:
     // change-plan is the route that 409s over these, and it is the only one.
     const {body} = offer({ reason: "too_expensive", phase: "before" })!;
-    expect(body).toContain(`${PLAN_SEATS.starter} people`);
-    expect(body).toContain(`${PLAN_NUMBERS.starter} business number`);
-    // ...and agrees with itself about how many that is. `toContain` alone
-    // matches "1 business numbers" happily, which is the sort of thing that
-    // ships because every assertion around it is green.
+    expect(body).toContain(`${PLAN_SEATS.starter} team members`);
+    // The full stop is the point: "1 phone numbers" would pass without it.
     const plural = PLAN_NUMBERS.starter === 1 ? "" : "s";
-    expect(body).toContain(
-      `${PLAN_NUMBERS.starter} business number${plural}.`,
-    );
+    expect(body).toContain(`${PLAN_NUMBERS.starter} phone number${plural}.`);
   });
 
   it("names no seat or number limit in the grace phase, where nothing applies one", () => {
@@ -255,36 +247,23 @@ describe("too expensive, on Pro", () => {
     // draft — it counts neither members nor numbers — and
     // `checkout.session.completed` then un-suspends every suspended number with
     // no plan filter. A Pro workspace with two numbers and eight members can
-    // press a button captioned "covers 3 people and 1 business number" and land
+    // press a button captioned "3 team members and 1 phone number" and land
     // on Starter holding two and eight, so that caption may not be printed
     // here. The price still is: checkout charges it.
     const grace = offer({ reason: "too_expensive", phase: "grace" })!;
     const copy = `${grace.heading} ${grace.body} ${grace.actionLabel}`;
-    expect(copy).not.toContain(`${PLAN_SEATS.starter} people`);
-    expect(copy).not.toContain("business number");
+    expect(copy).not.toContain("team members");
+    expect(copy).not.toContain("phone number");
     expect(copy).not.toMatch(/\bseats?\b|\bcovers\b/i);
     expect(grace.body).toContain("$29");
   });
 
-  it("does not promise the second number survives the downgrade", () => {
-    // "your number and your message history stay exactly as they are" was true
-    // for a workspace that fits Starter and false for the one being spoken to:
-    // change-plan answers 409 "Release your extra phone number before
-    // downgrading to Starter". The history does survive and is still promised.
-    const {body} = offer({ reason: "too_expensive", phase: "before" })!;
+  it("is one line before leaving, with no heading over it", () => {
+    // What has to go first, and when the switch happens, is in the window the button opens.
+    const { heading, body } = offer({ reason: "too_expensive", phase: "before" })!;
+    expect(heading).toBeNull();
+    expect(body.match(/[.!?](\s|$)/g)).toHaveLength(1);
     expect(body).not.toContain("stay exactly as they are");
-    expect(body).toContain("message history comes with you");
-    expect(body).toContain("A second number does not");
-    expect(body).toContain("refused until you release it");
-    expect(body).toContain(`back inside ${PLAN_SEATS.starter} seats`);
-  });
-
-  it("quotes no allowance figure — those live in the fair-use policy", () => {
-    // #85/#121: the plan card on this same screen states allowances as a
-    // fair-use line and puts the concrete numbers only in the policy. A count
-    // here would be a second home for them.
-    const {body} = offer({ reason: "too_expensive" })!;
-    expect(body).toContain("fair-use policy");
     expect(body).not.toMatch(/\d{3,}/);
   });
 
@@ -297,13 +276,6 @@ describe("too expensive, on Pro", () => {
       action: "resubscribe_starter",
       actionLabel: "Come back on Starter",
     });
-  });
-
-  it("says when the switch lands, because it is not today", () => {
-    // A downgrade applies at period end via a subscription schedule.
-    expect(offer({ reason: "too_expensive", phase: "before" })?.body).toContain(
-      "end of your current billing period",
-    );
   });
 });
 
@@ -329,7 +301,6 @@ describe("too expensive, on Pro, while paused (#277)", () => {
     // have. What was refused is the click, not the fact.
     const {body} = paused();
     expect(body).toContain("$29");
-    expect(body).toContain("$79");
     for (const currency of ["usd", "cad"] as const) {
       const priced = offer({
         reason: "too_expensive",
@@ -337,7 +308,6 @@ describe("too expensive, on Pro, while paused (#277)", () => {
         billingCurrency: currency,
       })!.body;
       expect(priced).toContain(String(PLAN_PRICE_CENTS[currency].starter / 100));
-      expect(priced).toContain(String(PLAN_PRICE_CENTS[currency].pro / 100));
     }
   });
 
@@ -357,18 +327,14 @@ describe("too expensive, on Pro, while paused (#277)", () => {
     // enforces it" cuts the other way here: the path is unchanged, so the
     // figures stay.
     const {body} = paused();
-    expect(body).toContain(`${PLAN_SEATS.starter} people`);
-    expect(body).toContain(`${PLAN_NUMBERS.starter} business number`);
-    expect(body).toContain(`back inside ${PLAN_SEATS.starter} seats`);
+    expect(body).toContain(`${PLAN_SEATS.starter} team members`);
+    expect(body).toContain(`${PLAN_NUMBERS.starter} phone number`);
   });
 
-  it("heads it exactly as it heads the unpaused answer", () => {
-    // One string, not two: the heading is a fact about the two plans and the
-    // pause does not touch it. Three clients hand-port these, and a second
-    // heading is a second thing to drift.
-    expect(paused().heading).toBe(
-      offer({ reason: "too_expensive", phase: "before" })!.heading,
-    );
+  it("starts with the unpaused answer, word for word", () => {
+    const unpaused = offer({ reason: "too_expensive", phase: "before" })!;
+    expect(paused().heading).toBeNull();
+    expect(paused().body.startsWith(unpaused.body)).toBe(true);
   });
 
   it("still says nothing to a paused Starter workspace", () => {
@@ -444,7 +410,7 @@ describe("seasonal", () => {
     // fact that justified it stops being a guard and becomes a ceiling.
     for (const phase of ["before", "grace"] as CancellationOfferPhase[]) {
       const {heading} = offer({ reason: "seasonal", phase })!;
-      expect(heading.toLowerCase()).not.toMatch(
+      expect(heading!.toLowerCase()).not.toMatch(
         /while you are (gone|away|out)|until you (are back|return)|(whole|entire|all) (season|winter|year)|as long as/,
       );
     }
@@ -664,13 +630,13 @@ describe("what no offer may ever claim", () => {
     }
   });
 
-  it("produces a non-empty heading and body whenever it produces anything", () => {
+  it("never produces an empty heading or body when it produces anything", () => {
     for (const copy of allCopy()) {
       expect(copy.trim().length).toBeGreaterThan(0);
     }
     for (const reason of ["too_expensive", "seasonal", "missing_feature"]) {
       const result = offer({ reason });
-      expect(result?.heading.trim()).not.toBe("");
+      expect(result?.heading?.trim()).not.toBe("");
       expect(result?.body.trim()).not.toBe("");
       expect(result?.reason).toBe(reason);
     }
@@ -776,7 +742,8 @@ describe("every offer says itself in French too", () => {
       if (en === null || fr === null) continue;
       answered += 1;
       const where = `${input.reason}/${input.plan}/${input.phase}/paused=${input.paused}`;
-      expect(fr.heading, where).not.toBe(en.heading);
+      expect(fr.heading === null, where).toBe(en.heading === null);
+      if (en.heading !== null) expect(fr.heading, where).not.toBe(en.heading);
       expect(fr.body, where).not.toBe(en.body);
       // The control is a decision, not copy, and must not move with the words.
       expect(fr.action, where).toBe(en.action);

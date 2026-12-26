@@ -935,13 +935,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usageDelivered" to "Texts delivered",
         "settingsMore.usageNotDelivered" to "{count} didn't get through",
         "settingsMore.usageOnTheWay" to "{count} still on their way",
-        "settingsMore.usagePausesAt" to "Sending pauses at",
         "settingsMore.usageMessagesCount" to "{count} messages",
         "settingsMore.usageOnlyOwnerCap" to "Only the owner can change this",
         "settingsMore.usageCapNote" to "At the cap, sending and calling pause. Nothing is billed past it.",
         "settingsMore.usageCapMostExtra" to "At most {amount} extra a month.",
-        "settingsMore.usageCallsPauseAt" to "Calls pause at {count} minutes.",
-        "settingsMore.usageCapSaved" to "Sending now pauses at {count} messages.",
+        "settingsMore.usageCallsPauseAt" to "and {count} calling minutes",
+        "settingsMore.usageCapSaved" to "Your spending cap is now {count} messages.",
         "settingsMore.usagePausedTexts" to
             "Sending is paused until {date}. You reached your spending cap. Texts to you still " +
             "arrive.",
@@ -963,11 +962,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usageAlwaysFree" to "Always free",
         "settingsMore.usageCallingMinutes" to "Calling minutes",
         "settingsMore.usageExtraMinutes" to "Extra minutes",
-        "settingsMore.usageCallingPausesAt" to "Calling pauses at",
-        "settingsMore.usageMinutesCount" to "{count} minutes",
         "settingsMore.usageCounting" to
-            "A text counts as one message for every 160 characters, or 70 with emoji. A photo " +
-            "counts as three. Texts you receive are free.",
+            "A text counts as one message for every 160 characters, or 70 with emoji. A photo counts as three.",
         "settingsMore.usagePeriodRange" to "{start} to {end}",
         "settingsMore.usageThisPeriod" to "This period",
         "settingsMore.usageNone" to
@@ -1103,8 +1099,7 @@ object SettingsMoreStrings : AppStrings.Section {
         // here against that module character for character. Change one and the
         // guard fails, which is the point of it.
         "settingsMore.exportUsageAction" to "Export usage",
-        "settingsMore.exportUsageNote" to
-            "The file has no prices and is not a copy of your Stripe invoice.",
+        "settingsMore.exportUsageNote" to "The file has no prices and is not an invoice.",
 
         // -- The two refusals the settings screens raise themselves -----------
         // Everything the API refuses with arrives already phrased for a person
@@ -2111,13 +2106,13 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usageDelivered" to "Textos livrés",
         "settingsMore.usageNotDelivered" to "{count} ne sont pas passés",
         "settingsMore.usageOnTheWay" to "{count} encore en route",
-        "settingsMore.usagePausesAt" to "Pause des envois à",
         "settingsMore.usageMessagesCount" to "{count} messages",
         "settingsMore.usageOnlyOwnerCap" to "Seul le propriétaire peut changer ceci",
         "settingsMore.usageCapNote" to "Au plafond, les envois et les appels s'arrêtent. Rien n'est facturé au-delà.",
         "settingsMore.usageCapMostExtra" to "Au plus {amount} de plus par mois.",
-        "settingsMore.usageCallsPauseAt" to "Les appels s'arrêtent à {count} minutes.",
-        "settingsMore.usageCapSaved" to "Les envois s'arrêtent maintenant à {count} messages.",
+        "settingsMore.usageCallsPauseAt" to "et {count} minutes d'appel",
+        "settingsMore.usageCapSaved" to
+            "Votre plafond de dépenses est maintenant de {count} messages.",
         "settingsMore.usagePausedTexts" to
             "Les envois sont en pause jusqu'au {date}. Vous avez atteint votre plafond de " +
             "dépenses. Les textos entrants arrivent toujours.",
@@ -2142,11 +2137,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usageAlwaysFree" to "Toujours gratuits",
         "settingsMore.usageCallingMinutes" to "Minutes d'appel",
         "settingsMore.usageExtraMinutes" to "Minutes supplémentaires",
-        "settingsMore.usageCallingPausesAt" to "Pause des appels à",
-        "settingsMore.usageMinutesCount" to "{count} minutes",
         "settingsMore.usageCounting" to
-            "Un texto compte pour un message par tranche de 160 caractères, ou 70 avec des émojis. " +
-            "Une photo compte pour trois. Les textos reçus sont gratuits.",
+            "Un texto compte pour un message par tranche de 160 caractères, ou 70 avec des émojis. Une photo compte pour trois.",
         "settingsMore.usagePeriodRange" to "Du {start} au {end}",
         "settingsMore.usageThisPeriod" to "Cette période",
         "settingsMore.usageNone" to
@@ -2277,7 +2269,7 @@ object SettingsMoreStrings : AppStrings.Section {
 
         "settingsMore.exportUsageAction" to "Exporter l'utilisation",
         "settingsMore.exportUsageNote" to
-            "Le fichier ne contient aucun prix et n'est pas une copie de votre facture Stripe.",
+            "Le fichier ne contient aucun prix et n'est pas une facture.",
 
         // Copié de `thread.cantReachLoonext` : même refus, mêmes mots.
         "settingsMore.cantReachLoonext" to

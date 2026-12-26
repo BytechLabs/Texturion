@@ -150,22 +150,32 @@ private fun PeriodUsage(
     val multiplier = normalizeCapMultiplier(company.overageCapMultiplier)
     var isCapOpen by rememberSaveable { mutableStateOf(false) }
     val openCap = { isCapOpen = true }.takeIf { isOwner }
+    val onRaise = openCap.takeIf { multiplier < MAX_CAP_MULTIPLIER }
+    // While paused, the notice's "Raise the cap" opens the same window as the row.
+    val isRowLeftOut = onRaise != null && usage.status == UsageStatus.CAPPED &&
+        (messageCap(usage).isReached || minuteCap(usage)?.isReached == true)
 
     if (usage.status == UsageStatus.CAPPED) {
-        CapNotice(usage, onRaise = openCap.takeIf { multiplier < MAX_CAP_MULTIPLIER })
+        if (isRowLeftOut) {
+            SettingsRowAnchor("spending-cap") { CapNotice(usage, onRaise) }
+        } else {
+            CapNotice(usage, onRaise)
+        }
     }
 
     SettingsCard {
         FairUseRow(usage) { openExternal(context, FAIR_USE_URL) }
         DeliveryRow(usage)
-        HorizontalDivider()
-        SettingsRowAnchor("spending-cap") {
-            ItemRow(
-                title = t("settingsMore.usagePausesAt"),
-                detail = if (isOwner) null else plain(t("settingsMore.usageOnlyOwnerCap")),
-                value = t("settingsMore.usageMessagesCount", "count" to digits(messageCap(usage).cap)),
-                onOpen = openCap,
-            )
+        if (!isRowLeftOut) {
+            HorizontalDivider()
+            SettingsRowAnchor("spending-cap") {
+                ItemRow(
+                    title = t("settingsMore.spendingCap"),
+                    detail = if (isOwner) null else plain(t("settingsMore.usageOnlyOwnerCap")),
+                    value = t("settingsMore.usageMessagesCount", "count" to digits(messageCap(usage).cap)),
+                    onOpen = openCap,
+                )
+            }
         }
     }
 
@@ -211,7 +221,7 @@ private fun FairUseRow(usage: Usage, onOpen: () -> Unit) {
     val byEnd = if (isLoud) usage.overage_projection.projected_overage_cents else 0
 
     if (!isPast && byEnd == 0L) {
-        ItemRow(title = t("settingsMore.usageWithinFairUse"), onOpen = onOpen)
+        ItemRow(title = t("settingsMore.usageWithinFairUse"), isExternal = true, onOpen = onOpen)
         return
     }
     val detail = listOfNotNull(
@@ -236,6 +246,7 @@ private fun FairUseRow(usage: Usage, onOpen: () -> Unit) {
         detail = if (detail.isEmpty()) null else plain(detail.joinToString(" ")),
         detailLines = 3,
         leading = triangle,
+        isExternal = true,
         onOpen = onOpen,
     )
 }
@@ -404,7 +415,6 @@ private fun CapSheet(
         body = plain(t("settingsMore.usageCapNote")),
         onDismiss = onDismiss,
     ) {
-        ReadOnlyLine(t("settingsMore.usagePausesAt"))
         Text(pausesAt, style = MaterialTheme.typography.headlineSmall)
         if (usage.voice.cap_minutes != null) {
             ReadOnlyLine(
@@ -415,7 +425,7 @@ private fun CapSheet(
             )
         }
 
-        val label = t("settingsMore.usagePausesAt")
+        val label = t("settingsMore.spendingCap")
         Slider(
             value = proposed.toFloat(),
             onValueChange = { value -> proposed = Math.round(value * 2.0) / 2.0 },
@@ -552,13 +562,6 @@ private fun PeriodNumbers(usage: Usage) {
             title = t("settingsMore.usageExtraMinutes"),
             detail = plain(digits(voice.overage_minutes)),
             value = formatCents(voice.projected_overage_cents, locale),
-        )
-    }
-    voice.cap_minutes?.let { cap ->
-        HorizontalDivider()
-        ItemRow(
-            title = t("settingsMore.usageCallingPausesAt"),
-            value = t("settingsMore.usageMinutesCount", "count" to digits(cap)),
         )
     }
 }

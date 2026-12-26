@@ -208,12 +208,8 @@ export const appShellEn = {
    * The figures come from PLAN_PRICING (settings/billing/plan-facts.ts). Two
    * keys because the catalogue has no plural rules (see catalog.ts).
    */
-  planTermsOne:
-    "Texts and calls for {seats} team members and 1 phone number. Extra " +
-    "texts and calls are billed, up to the limit you set.",
-  planTermsMany:
-    "Texts and calls for {seats} team members and {numbers} phone numbers. " +
-    "Extra texts and calls are billed, up to the limit you set.",
+  planTermsOne: "Texts and calls for {seats} team members and 1 phone number. Extra texts and calls are billed, up to your spending cap.",
+  planTermsMany: "Texts and calls for {seats} team members and {numbers} phone numbers. Extra texts and calls are billed, up to your spending cap.",
   billingBadgePaused: "Paused",
   billingPlanEnds: "Your plan ends {date}. We hold your number until {release}.",
   billingPlanEndsUndated:
@@ -734,14 +730,8 @@ export const appShellFr: Translated<typeof appShellEn> = {
   billingOpening: "Ouverture…",
   billingPortalFailed:
     "Impossible d'ouvrir le portail de facturation. Réessayez.",
-  planTermsOne:
-    "Textos et appels pour {seats} membres de l'équipe et 1 numéro de " +
-    "téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à " +
-    "la limite que vous fixez.",
-  planTermsMany:
-    "Textos et appels pour {seats} membres de l'équipe et {numbers} numéros " +
-    "de téléphone. Les textos et appels supplémentaires sont facturés, " +
-    "jusqu'à la limite que vous fixez.",
+  planTermsOne: "Textos et appels pour {seats} membres de l'équipe et 1 numéro de téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à votre plafond de dépenses.",
+  planTermsMany: "Textos et appels pour {seats} membres de l'équipe et {numbers} numéros de téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à votre plafond de dépenses.",
   billingBadgePaused: "En pause",
   billingPlanEnds: "Votre forfait se termine le {date}. Nous gardons votre numéro jusqu'au {release}.",
   billingPlanEndsUndated:

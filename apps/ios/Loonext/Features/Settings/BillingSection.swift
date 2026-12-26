@@ -155,7 +155,8 @@ struct BillingSectionView: View {
         )
         if canManage {
             // Once a cancellation is scheduled, the notice at the top says so instead.
-            if company.subscriptionActive && !company.cancel_at_period_end {
+            // After a failed payment it stays: leaving is never harder than a new card.
+            if (company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end {
                 CancelCard(
                     scope: scope,
                     company: company,
@@ -193,7 +194,10 @@ struct BillingSectionView: View {
                 ModulesCard(scope: scope)
             }
             if company.plan != nil && company.subscriptionActive {
-                PrepaidYearCard(scope: scope, canBuy: company.billing_writes_enabled)
+                PrepaidYearCard(
+                    scope: scope,
+                    canBuy: company.billing_writes_enabled && !company.cancel_at_period_end
+                )
             }
             // #288/#399: the referral link, on the billing screen because the
             // reward is a month off the invoice, and behind the same
@@ -207,7 +211,9 @@ struct BillingSectionView: View {
             // because every card added there is height between a thumb and that
             // button. An invitation to go and recommend us is the last thing that
             // should stand between an owner and leaving.
-            if company.plan != nil && company.subscriptionActive {
+            //
+            // On an ending plan, "Keep my plan" is the only choice about it.
+            if company.plan != nil && company.subscriptionActive && !company.cancel_at_period_end {
                 ReferralCardSection(scope: scope)
             }
         } else {
@@ -294,6 +300,7 @@ private struct PaymentRow: View {
                     title: AppStrings.translate(appLocale, "settings.billingPortalTitle"),
                     value: portal.isOpening
                         ? AppStrings.translate(appLocale, "settings.billingOpening") : nil,
+                    isExternal: true,
                     onOpen: { portal.open(scope) }
                 )
                 .disabled(portal.isOpening)
@@ -619,7 +626,8 @@ private struct PlanCard: View {
                 .disabled(keepingPro)
         }
         if canManage && company.billing_writes_enabled
-            && company.subscriptionActive && company.pending_plan == nil {
+            && company.subscriptionActive && !company.cancel_at_period_end
+            && company.pending_plan == nil {
             Button(
                 t(
                     company.plan == "pro"
@@ -1250,11 +1258,8 @@ private struct MissedWhileOffNote: View {
 /// #481 — what a departing crew's customers are told, while we still hold the
 /// number.
 ///
-/// THE DEADLINE IS THE FEATURE. After release the number belongs to somebody
-/// else and nothing can answer from it, so this is not forwarding — it is
-/// "tell the people who text you, while we still can". The copy leads with when
-/// it stops, because an owner who believes this outlives their account has been
-/// misled at the worst possible moment.
+/// It stops when the number goes back to the phone company. The notice at the top
+/// of the screen has that date, so it isn't said again here.
 ///
 /// THE WORDS ARE THEIRS: an empty box with an example placeholder, never a
 /// draft. Writing the message IS the opt-in, so there is no separate switch to
@@ -1268,6 +1273,8 @@ private struct OffRampCard: View {
     let company: CompanyView
 
     private static let maxCharacters = 320
+    /// The count shows once the end is in sight, not from the first character.
+    private static let countFrom = 280
 
     @State private var draft = ""
     @State private var busy = false
@@ -1287,7 +1294,7 @@ private struct OffRampCard: View {
                SettingsRoleGate.canManageBilling(scope.role) {
                 SettingsCard(title: t("settings.offRampTitle"), anchor: "off-ramp") {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(blurb)
+                        Text(t("settings.offRampIntro"))
                             .font(.golos(12.5))
                             .foregroundStyle(BrandColor.muted600)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1306,16 +1313,16 @@ private struct OffRampCard: View {
                             }
                         }
 
-                        Text(
-                            trimmed.isEmpty
-                                ? t("settings.offRampEmpty")
-                                : t(
+                        if trimmed.count > Self.countFrom {
+                            Text(
+                                t(
                                     "settings.offRampCount",
                                     ["count": "\(trimmed.count)", "max": "\(Self.maxCharacters)"]
                                 )
-                        )
-                        .font(.golos(11.5))
-                        .foregroundStyle(BrandColor.muted600)
+                            )
+                            .font(.golos(11.5))
+                            .foregroundStyle(BrandColor.muted600)
+                        }
 
                         HStack(spacing: 12) {
                             Button(
@@ -1342,21 +1349,6 @@ private struct OffRampCard: View {
                 .task(id: saved) { draft = saved ?? "" }
             }
         }
-    }
-
-    /// Through `numberReleaseDay`, which is the one place on this screen the
-    /// release date is computed. This card used to add its own 30 days in its own
-    /// arithmetic; the notice above it names the same day, and two
-    /// independently-derived deadlines is one drift away from telling an owner
-    /// two different days they lose their number.
-    ///
-    /// Two whole paragraphs rather than one with a clause spliced into its
-    /// middle: the dated and undated readings put the date in different places in
-    /// French, and a splice fixes it where English wants it.
-    private var blurb: String {
-        numberReleaseDay(company.canceled_at, locale: appLocale)
-            .map { t("settings.offRampIntroDated", ["date": $0]) }
-            ?? t("settings.offRampIntro")
     }
 
     private func save(_ message: String?) async {
@@ -1639,25 +1631,7 @@ private struct CancellationReasonRow: View {
 
 // MARK: - Answering that reason (#277 follow-up)
 
-/// The muted note box the two answers share.
-///
-/// The same one `MissedWhileOffNote` uses at the top of this screen, and a NOTE
-/// rather than a card on purpose: the cards here are the workspace's own state,
-/// and these are things we know that the reader does not. A second SettingsCard
-/// would read as a competing offer on a screen somebody came to leave from.
-private extension View {
-    func cancellationNoteBox() -> some View {
-        frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(
-                BrandColor.inset,
-                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-            )
-    }
-}
-
-/// The words of one offer: heading and body, tight together because they are
+/// The words of one offer: a heading, when it has one, and the body, tight together because they are
 /// one thought. Every sentence comes from `cancellationOffer`, which reads the
 /// price book and the plan limits rather than restating them — there is no
 /// fallback string anywhere in this file, because a client that substituted its
@@ -1668,15 +1642,17 @@ private struct CancellationAnswerText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(offer.heading)
-                .font(.golos(13.5, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-                .fixedSize(horizontal: false, vertical: true)
+            if let heading = offer.heading {
+                Text(heading)
+                    .font(.golos(13.5, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 3)
+            }
             Text(offer.body)
                 .font(.golos(12))
                 .foregroundStyle(BrandColor.muted600)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 3)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1711,7 +1687,6 @@ private struct CancellationAnswerNote: View {
                     .padding(.top, 10)
             }
         }
-        .cancellationNoteBox()
         .sheet(isPresented: $changingPlan) {
             ChangePlanSheet(scope: scope, company: company) {
                 changingPlan = false
@@ -1816,7 +1791,7 @@ private struct PauseOfferNote: View {
                 .disabled(pending)
                 .padding(.top, 10)
         }
-        .cancellationNoteBox()
+        .frame(maxWidth: .infinity, alignment: .leading)
         // ON THE MODIFIER, not in the sheet's own Cancel button. A failure left
         // in `error` reappears the next time this sheet opens, so somebody who
         // hit a 409, backed out and came back would read last time's refusal
@@ -2102,7 +2077,6 @@ private struct WinbackNote: View {
                     registrationFeePaidAt: "2026-01-05T00:00:00Z"
                 ) {
                     CancellationAnswerText(offer: offer)
-                        .cancellationNoteBox()
                 }
             }
         }
@@ -2165,7 +2139,6 @@ private struct WinbackNote: View {
                         .buttonStyle(.secondary)
                         .padding(.top, 10)
                 }
-                .cancellationNoteBox()
             }
 
             if let offer = cancellationOffer(
@@ -2176,7 +2149,6 @@ private struct WinbackNote: View {
                 registrationFeePaidAt: "2026-01-05T00:00:00Z"
             ) {
                 CancellationAnswerText(offer: offer)
-                    .cancellationNoteBox()
             }
         }
         .padding(20)
@@ -2263,7 +2235,6 @@ private struct WinbackNote: View {
                     registrationFeePaidAt: nil
                 ) {
                     CancellationAnswerText(offer: offer)
-                        .cancellationNoteBox()
                 }
             }
         }

@@ -1534,6 +1534,16 @@ class IssueEvidenceScreenshotTest {
             waitForText("Something else")
         }
 
+    @Test @Config(qualifiers = "w390dp-h1300dp-xhdpi")
+    fun `billing with too expensive chosen light`() =
+        billing(
+            "billing-cancel-expensive", dark = false, waitFor = "Payment and invoices", heightDp = 1300,
+        ) {
+            pressRow("Tell us why")
+            compose.onNodeWithText("Too expensive").performScrollTo().performClick()
+            waitForText("Starter is $29 a month for 3 team members and 1 phone number.")
+        }
+
     @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi")
     fun `billing in French`() =
         billing("billing-fr", dark = false, waitFor = "Paiement et factures", locale = "fr-CA")
@@ -1555,12 +1565,12 @@ class IssueEvidenceScreenshotTest {
     )
 
     @Test fun `usage cap light`() = usage("usage-cap", dark = false) {
-        pressRow("Sending pauses at")
+        pressRow("Spending cap")
         waitForText("Save cap")
     }
 
     @Test fun `usage cap after moving it light`() = usage("usage-cap-changed", dark = false) {
-        pressRow("Sending pauses at")
+        pressRow("Spending cap")
         waitForText("Save cap")
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
             .performSemanticsAction(SemanticsActions.SetProgress) { it(5f) }
@@ -1569,7 +1579,7 @@ class IssueEvidenceScreenshotTest {
 
     @Test fun `usage export light`() = usage("usage-export", dark = false) {
         pressRow("Export usage")
-        waitForText("The file has no prices and is not a copy of your Stripe invoice.")
+        waitForText("The file has no prices and is not an invoice.")
     }
 
     @Test @Config(qualifiers = "w390dp-h1500dp-xhdpi")

@@ -285,20 +285,13 @@ export function CancelSubscriptionCard({
               // somebody selects it.
               value={selectedReason}
               onChange={setSelectedReason}
+              onClear={() => setSelectedReason(null)}
               ariaLabel={t("settings.cancelReasonGroupAria")}
               options={CANCELLATION_REASONS.map(({ code, labelKey }) => ({
                 value: code,
                 label: t(labelKey),
               }))}
             />
-
-            {selectedReason !== null && (
-              // A radio cannot be un-picked, and an answer given by accident
-              // would otherwise be recorded as a considered one.
-              <Button variant="outline" size="sm" onClick={() => setSelectedReason(null)}>
-                {t("settings.clearAction")}
-              </Button>
-            )}
 
             <div className="space-y-1">
               <Textarea

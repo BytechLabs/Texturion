@@ -149,7 +149,7 @@ function monthLabel(month: string, locale: string, long = false): string {
   );
 }
 
-/** G8: the months we have, up to six: petrol fill, tabular counts, month labels. */
+/** G8: the months we have, up to six. This month is dark, the ones before it are pale. */
 function HistoryBars({ history }: { history: UsageMonth[] }) {
   const t = useT();
   const max = Math.max(1, ...history.map((entry) => entry.segments));
@@ -163,7 +163,7 @@ function HistoryBars({ history }: { history: UsageMonth[] }) {
       })}
     >
       <div aria-hidden className="flex items-end gap-2 sm:gap-3">
-        {history.map((entry) => (
+        {history.map((entry, index) => (
           <div
             key={entry.month}
             className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
@@ -175,7 +175,8 @@ function HistoryBars({ history }: { history: UsageMonth[] }) {
               <div
                 className={cn(
                   "w-full rounded-t-sm transition-all duration-200 ease-out",
-                  entry.segments === 0 ? "h-0.5 bg-border" : "bg-chart-1",
+                  entry.segments > 0 && (index === history.length - 1 ? "bg-chart-1" : "bg-chart-1/45"),
+                  entry.segments === 0 && "h-0.5 bg-border",
                 )}
                 style={
                   entry.segments === 0
@@ -265,12 +266,6 @@ function UsageNumbers({ usage }: { usage: Usage }) {
                   title={t("settingsMore.usageExtraMinutes")}
                   detail={number(voice.overage_minutes)}
                   value={ownMoney(voice.projected_overage_cents ?? 0, usage.currency, t.locale)}
-                />
-              )}
-              {voice.cap_minutes !== null && (
-                <ItemRow
-                  title={t("settingsMore.usageCallingPausesAt")}
-                  value={t("settingsMore.usageMinutesCount", { count: number(voice.cap_minutes) })}
                 />
               )}
             </div>
@@ -374,30 +369,38 @@ function PeriodUsage({ usage, capMultiplier }: { usage: Usage; capMultiplier: nu
   const [isCapOpen, setIsCapOpen] = useState(false);
   const isOwner = role === "owner";
   const openCap = isOwner ? () => setIsCapOpen(true) : undefined;
+  const onRaise = capMultiplier < MAX_CAP_MULTIPLIER ? openCap : undefined;
+  const { messages, minutes } = capsOf(usage);
+  // While paused, the notice's "Raise the cap" opens the same window as the row.
+  const isRowLeftOut =
+    onRaise !== undefined &&
+    usage.status === "capped" &&
+    (messages.isReached || (minutes?.isReached ?? false));
 
   return (
     <div className="space-y-6">
       {usage.status === "capped" && (
-        <CapNotice
-          usage={usage}
-          onRaise={capMultiplier < MAX_CAP_MULTIPLIER ? openCap : undefined}
-        />
+        <div id={isRowLeftOut ? "spending-cap" : undefined}>
+          <CapNotice usage={usage} onRaise={onRaise} />
+        </div>
       )}
 
       <SettingsCard>
         <div className="-my-2 divide-y divide-border-subtle">
           <FairUseRow usage={usage} />
           <DeliveryRow usage={usage} />
-          <div id="spending-cap">
-            <ItemRow
-              title={t("settingsMore.usagePausesAt")}
-              detail={isOwner ? undefined : t("settingsMore.usageOnlyOwnerCap")}
-              value={t("settingsMore.usageMessagesCount", {
-                count: capsOf(usage).messages.cap.toLocaleString(t.locale),
-              })}
-              onOpen={openCap}
-            />
-          </div>
+          {!isRowLeftOut && (
+            <div id="spending-cap">
+              <ItemRow
+                title={t("appShell.usageSpendingCapTitle")}
+                detail={isOwner ? undefined : t("settingsMore.usageOnlyOwnerCap")}
+                value={t("settingsMore.usageMessagesCount", {
+                  count: messages.cap.toLocaleString(t.locale),
+                })}
+                onOpen={openCap}
+              />
+            </div>
+          )}
         </div>
       </SettingsCard>
 

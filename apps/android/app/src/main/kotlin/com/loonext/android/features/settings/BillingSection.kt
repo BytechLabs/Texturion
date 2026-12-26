@@ -223,7 +223,8 @@ fun BillingSection(
     // /v1/billing/held-numbers is owner-only. See [suspendedNumberNote].
     if (canManage) {
         // Once a cancellation is scheduled, the notice at the top says so instead.
-        if (company.subscriptionActive && !company.cancel_at_period_end) {
+        // After a failed payment it stays: leaving is never harder than putting a new card in.
+        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end) {
             CancelCard(scope, company, onRefreshCompany, onOpenHelp, pause, onPauseChanged)
         }
         // Below the way out: it arrives late, and above it would push that button away from a
@@ -241,7 +242,7 @@ fun BillingSection(
             ModulesCard(scope)
         }
         if (company.plan != null && company.subscriptionActive) {
-            PrepaidYearCard(scope, canBuy = company.billing_writes_enabled)
+            PrepaidYearCard(scope, canBuy = company.billing_writes_enabled && !company.cancel_at_period_end)
         }
         // #288/#399: the referral link, on the billing screen because the reward
         // is a month off the invoice, and behind the same billing.manage gate for
@@ -253,7 +254,8 @@ fun BillingSection(
         // may render above the way out, because every card added there is height
         // between a thumb and that button. An invitation to go and recommend us is
         // the last thing that should stand between an owner and leaving.
-        if (company.plan != null && company.subscriptionActive) {
+        // On an ending plan, "Keep my plan" is the only choice about it.
+        if (company.plan != null && company.subscriptionActive && !company.cancel_at_period_end) {
             ReferralCardSection(scope)
         }
     } else {
@@ -352,6 +354,7 @@ private fun PaymentRow(scope: SettingsScope, isAlone: Boolean = false) {
             title = t("settings.billingPortalTitle"),
             value = if (portal.isOpening) t("settings.billingOpening") else null,
             enabled = !portal.isOpening,
+            isExternal = true,
             onOpen = portal::open,
         )
         InlineError(portal.error)
@@ -575,11 +578,10 @@ private fun CancellationOfferNote(
     val pausedMessage = t("settings.pausePaused")
 
     Spacer(Modifier.height(20.dp))
-    Text(
-        pauseAnswer?.heading ?: offer!!.heading,
-        style = MaterialTheme.typography.titleSmall,
-    )
-    Spacer(Modifier.height(4.dp))
+    (pauseAnswer?.heading ?: offer?.heading)?.let { heading ->
+        Text(heading, style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(4.dp))
+    }
     Text(
         pauseAnswer?.body ?: offer!!.body,
         style = MaterialTheme.typography.bodySmall,
@@ -820,11 +822,8 @@ private fun DetailCounter(length: Int) {
  * #481 — what a departing crew's customers are told, while we still hold the
  * number.
  *
- * THE DEADLINE IS THE FEATURE. After release the number belongs to somebody
- * else and nothing can answer from it, so this is not forwarding — it is "tell
- * the people who text you, while we still can". The copy leads with when it
- * stops, because an owner who believes this outlives their account has been
- * misled at the worst possible moment.
+ * It stops when the number goes back to the phone company. The notice at the top of the screen
+ * has that date, so it isn't said again here.
  *
  * THE WORDS ARE THEIRS: an empty box with an example placeholder, never a
  * draft. Writing the message IS the opt-in, so there is no separate switch to
@@ -871,11 +870,7 @@ private fun OffRampCard(scope: SettingsScope, company: CompanyView) {
     Spacer(Modifier.height(10.dp))
     SettingsCard(title = t("settings.offRampTitle"), anchor = "off-ramp") {
         Text(
-            // Two whole sentences rather than a clause spliced mid-sentence: the
-            // date lands inside the subordinate clause, and French moves it.
-            releaseDate(company.canceled_at, LocalAppLocale.current)?.let { date ->
-                t("settings.offRampIntroDated", "date" to date)
-            } ?: t("settings.offRampIntro"),
+            t("settings.offRampIntro"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -885,23 +880,27 @@ private fun OffRampCard(scope: SettingsScope, company: CompanyView) {
             onValueChange = { if (it.length <= OFFRAMP_MAX) draft = it },
             enabled = !busy,
             minLines = 3,
-            placeholder = { Text(t("settings.offRampPlaceholder")) },
+            // A whole example message, so it has to look unwritten.
+            placeholder = {
+                Text(
+                    t("settings.offRampPlaceholder"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                )
+            },
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            if (trimmed.isEmpty()) {
-                t("settings.offRampEmpty")
-            } else {
+        if (trimmed.length > OFFRAMP_COUNT_FROM) {
+            Spacer(Modifier.height(6.dp))
+            Text(
                 t(
                     "settings.offRampCount",
                     "count" to trimmed.length.toString(),
                     "max" to OFFRAMP_MAX.toString(),
-                )
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Quiet: the notice at the top has the page's one filled button.
@@ -945,6 +944,9 @@ internal fun releaseDate(canceledAt: String?, locale: String?): String? = number
     ?.let { TimestampFormat.longDate(it, locale) }
 
 private const val OFFRAMP_MAX = 320
+
+/** The count shows once the end is in sight, not from the first character. */
+private const val OFFRAMP_COUNT_FROM = 280
 
 @Composable
 private fun MissedWhileOffNote(scope: SettingsScope, company: CompanyView) {
@@ -1111,8 +1113,10 @@ private fun CanceledSubscriptionCard(
     SettingsCard(anchor = "subscription") {
         if (offer != null) {
             Spacer(Modifier.height(10.dp))
-            Text(offer.heading, style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(4.dp))
+            offer.heading?.let { heading ->
+                Text(heading, style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(4.dp))
+            }
             Text(
                 offer.body,
                 style = MaterialTheme.typography.bodySmall,
@@ -1362,7 +1366,7 @@ private fun PlanCard(
         // the read landed, which is why the gate is `running` rather than "no
         // pause in hand". The paused note says the same thing in advance.
         if (canManage && company.billing_writes_enabled && company.subscriptionActive &&
-            (running || unknown) && company.pending_plan == null
+            !company.cancel_at_period_end && (running || unknown) && company.pending_plan == null
         ) {
             Box(Modifier.holdSpace(unknown)) {
                 ChangePlanControl(scope, company, onRefreshCompany)
@@ -1556,8 +1560,8 @@ private fun ChangePlanDialog(
     val activeNumbers = company.numbers.count { it.status != NumberStatus.RELEASED }
     // #392: the Starter allowances, not literals. A downgrade gate that
     // disagrees with the API blocks a plan change the server would allow — and
-    // a CHECKLIST that disagrees with the offer above it ("It covers 3 people
-    // and 1 business number") tells an owner two different things about the
+    // a CHECKLIST that disagrees with the offer above it ("3 team members
+    // and 1 phone number") tells an owner two different things about the
     // same plan across one tap.
     val numbersOk = activeNumbers <= STARTER_NUMBERS
     val seatsOk = (activeMembers ?: Int.MAX_VALUE) <= STARTER_SEATS

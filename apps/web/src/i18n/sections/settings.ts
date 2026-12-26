@@ -100,14 +100,12 @@ export const settingsEn = {
   offerSeasonalGraceBody: "It is still receiving texts, so nothing a customer sends is lost, though you cannot reply until you are back. That date is {days} days after the plan ended. Resubscribe before then and the number and your whole message history come back with you.",
   offerSeasonalGraceHeading: "Your number is still yours until the date above",
   offerSeasonalHeading: "Your number is held for {days} days after the plan ends",
-  offerStarterCovers: "It covers {seats} people and {numbers} business numbers.",
-  offerStarterCoversOne: "It covers {seats} people and {numbers} business number.",
-  offerStarterHeading: "Starter is the same product, priced for a smaller crew",
+  offerStarterCovers: "Starter is {starter} a month for {seats} team members and {numbers} phone numbers.",
+  offerStarterCoversOne: "Starter is {starter} a month for {seats} team members and {numbers} phone number.",
   offerStarterHeadingGrace: "There is a smaller plan to come back on",
   offerStarterPrice: "Starter is {starter} a month instead of {pro}, with smaller texting and calling allowances under the same fair-use policy.",
-  offerStarterTail: "The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from. A second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
   offerStarterTailGrace: "Come back on Starter and your number and your whole message history come with you.",
-  offerStarterTailPaused: "Your plan is paused, so this takes two steps in this order: resume first, then switch plans. The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from. A second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
+  offerStarterTailPaused: "Your plan is paused, so resume first, then switch plans.",
   planSwitchToStarter: "Switch to Starter",
 
 
@@ -136,7 +134,6 @@ export const settingsEn = {
 
   /* Shared across the settings screens. */
   saveFailed: "Couldn't save. Try again.",
-  clearAction: "Clear",
   opening: "Opening…",
 
   /* Sign-in methods. "Google" and "Apple" are product names and stay put. */
@@ -652,21 +649,19 @@ export const settingsFr: Translated<typeof settingsEn> = {
   offerGetHelp: "Obtenir de l'aide",
   offerMissingBody: "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. {promise}",
   offerMissingHeading: "Dites-nous ce qui manquait",
-  offerPausedSeasonalBody: "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause. Rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
+  offerPausedSeasonalBody: "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause. Rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Résilier plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
   offerPausedSeasonalHeading: "Votre forfait est déjà en pause, et cette conservation n'a aucune échéance",
   offerRegistrationFeePaid: " Vous avez déjà payé les frais d'inscription uniques, et ils sont facturés au plus une fois par espace de travail, à jamais. Revenir ne les facture pas de nouveau.",
   offerSeasonalBody: "Il continue de recevoir les textos tout du long, alors rien de ce qu'un client envoie n'est perdu. Vous ne pouvez pas répondre avant votre retour, et votre historique de messages reste en place. Les {days} jours courent après la fin du forfait : une saison tranquille plus longue dépasse donc la conservation, et le numéro retourne à la compagnie de téléphone.",
   offerSeasonalGraceBody: "Il reçoit encore les textos, alors rien de ce qu'un client envoie n'est perdu, même si vous ne pouvez pas répondre avant votre retour. Cette date tombe {days} jours après la fin du forfait. Réabonnez-vous avant, et le numéro ainsi que tout votre historique de messages reviennent avec vous.",
   offerSeasonalGraceHeading: "Votre numéro vous appartient encore jusqu'à la date ci-dessus",
   offerSeasonalHeading: "Votre numéro est conservé {days} jours après la fin du forfait",
-  offerStarterCovers: "Il couvre {seats} personnes et {numbers} numéros d'entreprise.",
-  offerStarterCoversOne: "Il couvre {seats} personnes et {numbers} numéro d'entreprise.",
-  offerStarterHeading: "Starter est le même produit, au prix d'une plus petite équipe",
+  offerStarterCovers: "Starter coûte {starter} par mois pour {seats} membres de l'équipe et {numbers} numéros de téléphone.",
+  offerStarterCoversOne: "Starter coûte {starter} par mois pour {seats} membres de l'équipe et {numbers} numéro de téléphone.",
   offerStarterHeadingGrace: "Il existe un forfait plus petit pour revenir",
   offerStarterPrice: "Starter coûte {starter} par mois au lieu de {pro}, avec des quantités de textos et d'appels plus petites, sous la même politique d'usage raisonnable.",
-  offerStarterTail: "Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi. Un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
   offerStarterTailGrace: "Revenez sur Starter et votre numéro ainsi que tout votre historique de messages vous suivent.",
-  offerStarterTailPaused: "Votre forfait est en pause : cela se fait donc en deux étapes, dans cet ordre. Reprenez d'abord, puis changez de forfait. Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi. Un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
+  offerStarterTailPaused: "Votre forfait est en pause : reprenez d'abord, puis changez de forfait.",
   planSwitchToStarter: "Passer à Starter",
 
 
@@ -693,7 +688,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
 
 
   saveFailed: "Impossible d'enregistrer. Réessayez.",
-  clearAction: "Effacer",
   opening: "Ouverture…",
 
   signInGoogleOrApple: "Google ou Apple",
@@ -730,11 +724,11 @@ export const settingsFr: Translated<typeof settingsEn> = {
   aiUsageNearCap:
     "Proche de la limite de ce mois-ci. Elle est réinitialisée le 1er.",
 
-  cancelTitle: "Annuler",
+  cancelTitle: "Résilier",
   cancelPortalFailed:
     "Impossible d'ouvrir le portail de facturation. Réessayez.",
   cancelExportFailed: "L'exportation n'a pas fonctionné. Réessayez.",
-  cancelReasonGroupAria: "Pourquoi vous annulez",
+  cancelReasonGroupAria: "Pourquoi vous résiliez",
   cancelDetailPlaceholder: "Autre chose à nous dire ?",
   cancelDetailAria: "Autre chose à nous dire (facultatif)",
   cancelCharactersLeft: "{count} caractères restants.",
@@ -749,9 +743,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "Votre forfait se poursuit jusqu'à la fin de la période de facturation. Nous gardons votre numéro {days} jours après la fin du forfait, puis il est libéré définitivement.",
   cancelQuestion: "Dites-nous pourquoi (facultatif)",
   cancelExportAction: "Exporter les contacts",
-  cancelAction: "Continuer vers l'annulation",
+  cancelAction: "Continuer vers la résiliation",
   cancelAdminConsequence:
-    "Seul le propriétaire peut annuler. Le forfait se poursuit alors jusqu'à la fin de la période de facturation, et nous gardons le numéro {days} jours après la fin du forfait.",
+    "Seul le propriétaire peut résilier. Le forfait se poursuit alors jusqu'à la fin de la période de facturation, et nous gardons le numéro {days} jours après la fin du forfait.",
 
   planEndedHeld: "Votre forfait est terminé. Nous gardons votre numéro jusqu'au {date}.",
   planEndedHoldOver:

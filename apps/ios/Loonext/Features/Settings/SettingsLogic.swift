@@ -1812,7 +1812,8 @@ enum CancellationOfferAction: Equatable, Sendable {
 struct CancellationOffer: Equatable, Sendable {
     /// The reason this answers, so a surface can key on it.
     let reason: String
-    let heading: String
+    /// Nil when the body says it all.
+    let heading: String?
     let body: String
     /// Nil when the words are the whole answer and there is nothing to press.
     let action: CancellationOfferAction?
@@ -1950,16 +1951,8 @@ func cancellationOffer(
 /// both, because both end at a Starter subscription built from the Starter
 /// prices.
 ///
-/// WHY THE BEFORE PHASE NAMES A REFUSAL. It used to end "your number and your
-/// message history stay exactly as they are", which is true for the workspace
-/// that fits Starter and false for exactly the workspace being spoken to: a Pro
-/// tenant holding a second number is REFUSED the downgrade until it is
-/// released. The history genuinely does survive and is still promised; the
-/// second number is not, because the next tap is where they would find out.
-///
-/// The smaller allowances are named without a figure, matching the plan card on
-/// this same screen: #85 and #121 put the concrete numbers only in the fair-use
-/// policy, and a count quoted here would be a second home for them.
+/// One line before leaving: the price, the people and the numbers. That a second number has to
+/// go first, and when the switch happens, is said in the sheet the button opens.
 ///
 /// WHY THE PAUSED ANSWER KEEPS THE WORDS AND DROPS THE BUTTON. While paused, the
 /// pause offer itself is over (`GET /v1/billing/pause` answers
@@ -1990,57 +1983,30 @@ private func tooExpensiveCancellationOffer(
     // the cents on a whole dollar, which is what `formatMoney` does too.
     let starter = formatMoneyIn(planPriceCents("starter", currency), currency, audience: currency, locale: locale)
     let pro = formatMoneyIn(planPriceCents("pro", currency), currency, audience: currency, locale: locale)
-    // True on both routes back: both end at a Starter subscription built from
-    // the Starter prices, and the metered allowances ride those same prices.
-    let price = t(
-        "settings.offerStarterPrice", ["starter": starter, "pro": pro]
-    )
-    // Seats and numbers, and so only for the phase whose route refuses them.
-    // The singular is its own key: French pluralises the noun and its article
-    // together, so an appended "s" cannot express it.
-    let limits = t(
-        starterNumbers == 1 ? "settings.offerStarterCoversOne" : "settings.offerStarterCovers",
-        ["seats": "\(starterSeats)", "numbers": "\(starterNumbers)"]
-    )
-
-    // Same heading as the unpaused answer, on purpose: it is a fact about the
-    // two plans and the pause does not touch it. A second heading would be a
-    // second string for three clients to hand-port and drift.
-    //
-    // Answered BEFORE the phase, which is safe because `cancellationOffer`
-    // narrows `paused` to the `before` phase before calling in: a paused
-    // workspace in the grace phase is a stale flag, not a state, and this branch
-    // never sees one.
-    if paused {
-        return CancellationOffer(
-            reason: "too_expensive",
-            heading: t("settings.offerStarterHeading"),
-            body: price + " " + limits + " "
-                + t("settings.offerStarterTailPaused", ["seats": "\(starterSeats)"]),
-            // No `resume` control either: Resume is already on the paused card
-            // at the top of this same screen, and a second one here would be
-            // this module growing a control.
-            action: nil,
-            actionLabel: nil
-        )
-    }
-
     if phase == .grace {
         return CancellationOffer(
             reason: "too_expensive",
             heading: t("settings.offerStarterHeadingGrace"),
-            body: price + " " + t("settings.offerStarterTailGrace"),
+            body: t("settings.offerStarterPrice", ["starter": starter, "pro": pro])
+                + " " + t("settings.offerStarterTailGrace"),
             action: .resubscribeStarter,
             actionLabel: t("settings.offerComeBackOnStarter")
         )
     }
+
+    // The singular is its own key: French changes more than the noun.
+    let line = t(
+        starterNumbers == 1 ? "settings.offerStarterCoversOne" : "settings.offerStarterCovers",
+        ["starter": starter, "seats": "\(starterSeats)", "numbers": "\(starterNumbers)"]
+    )
     return CancellationOffer(
         reason: "too_expensive",
-        heading: t("settings.offerStarterHeading"),
-        body: price + " " + limits + " "
-            + t("settings.offerStarterTail", ["seats": "\(starterSeats)"]),
-        action: .changePlan,
-        actionLabel: t("settings.planSwitchToStarter")
+        heading: nil,
+        body: paused ? line + " " + t("settings.offerStarterTailPaused") : line,
+        // No `resume` control either: Resume is already on the paused card at the top of this
+        // same screen.
+        action: paused ? nil : .changePlan,
+        actionLabel: paused ? nil : t("settings.planSwitchToStarter")
     )
 }
 

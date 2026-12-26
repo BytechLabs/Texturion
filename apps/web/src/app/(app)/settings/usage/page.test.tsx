@@ -90,13 +90,12 @@ afterEach(cleanup);
 
 /** #178: almost every period. Three plain rows and no meter. */
 describe("/settings/usage, a quiet period", () => {
-  it("says it is within fair use, links the policy and shows where sending pauses", () => {
+  it("says it is within fair use, links the policy and shows the spending cap", () => {
     const page = show(baseUsage());
     expect(
       screen.getByRole("link", { name: "Within fair use" }).getAttribute("href"),
     ).toBe("/legal/fair-use");
-    expect(page).toContain("Sending pauses at");
-    expect(page).toContain("1,500 messages");
+    expect(page).toContain("Spending cap1,500 messages");
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("meter")).toBeNull();
     expect(page).not.toContain("120");
@@ -110,7 +109,7 @@ describe("/settings/usage, a quiet period", () => {
 
   it("speaks in messages, never in multiples of the plan", () => {
     const page = show(baseUsage());
-    fireEvent.click(screen.getByRole("button", { name: /Sending pauses at/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Spending cap/ }));
     expect(`${page}${text()}`).not.toMatch(/\d\s?[×x]\b/);
   });
 
@@ -168,14 +167,14 @@ describe("/settings/usage, a quiet period", () => {
 });
 
 describe("/settings/usage, the spending cap", () => {
-  const open = () => fireEvent.click(screen.getByRole("button", { name: /Sending pauses at/ }));
+  const open = () => fireEvent.click(screen.getByRole("button", { name: /Spending cap/ }));
 
   it("opens from its row and saves the new pause point", () => {
     show(baseUsage());
     open();
     const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save cap" });
     expect(text()).toContain("Nothing is billed past it");
-    expect(text()).toContain("Calls pause at 7,500 minutes.");
+    expect(text()).toContain("1,500 messagesand 7,500 calling minutes");
     expect(save.disabled).toBe(true);
 
     const slider = screen.getByRole("slider");
@@ -183,7 +182,7 @@ describe("/settings/usage, the spending cap", () => {
     expect(slider.getAttribute("aria-valuetext")).toBe("1,500 messages");
     fireEvent.change(slider, { target: { value: "4" } });
     expect(slider.getAttribute("aria-valuetext")).toBe("2,000 messages");
-    expect(text()).toContain("Calls pause at 10,000 minutes.");
+    expect(text()).toContain("2,000 messagesand 10,000 calling minutes");
     // Moving it changes nothing until it is saved: this is money.
     expect(updateCompany).not.toHaveBeenCalled();
 
@@ -308,6 +307,19 @@ describe("/settings/usage, at the spending cap", () => {
     expect(notice()).toContain("1,400 of the 1,500 messages");
   });
 
+  it("leaves the cap to the notice while paused, unless it can't be raised there", () => {
+    const row = () => screen.queryByText("Spending cap");
+    show(baseUsage({ status: "capped", used_segments: 1500 }));
+    expect(row()).toBeNull();
+    expect(document.querySelector("#spending-cap")?.textContent).toContain("Raise the cap");
+    cleanup();
+    show(baseUsage({ status: "capped", used_segments: 1400 }));
+    expect(row()).not.toBeNull();
+    cleanup();
+    show(baseUsage({ status: "capped", used_segments: 1500 }), "member");
+    expect(row()).not.toBeNull();
+  });
+
   it("offers no raise to somebody who can't, or past the highest cap", () => {
     show(baseUsage({ status: "capped", used_segments: 1500 }), "member");
     expect(notice()).toContain("Sending is paused");
@@ -350,7 +362,8 @@ describe("/settings/usage, the numbers", () => {
     expect(page).toContain("120 of 2,500 included");
     // Files are free on every plan, so they aren't here (D34).
     expect(page).not.toContain("stored");
-    expect(page).toContain("Calling pauses at7,500 minutes");
+    // The spending cap has its own row above.
+    expect(page).not.toContain("7,500");
   });
 
   it("holds the months there are", () => {

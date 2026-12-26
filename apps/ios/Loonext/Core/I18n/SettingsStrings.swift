@@ -824,11 +824,9 @@ private let settingsBillingEn: [String: String] = [
     "settings.planNamePausedLine": "{name}, paused",
     "settings.planPillPaused": "Paused",
     "settings.planTermsMany":
-        "Texts and calls for {seats} team members and {numbers} phone numbers. "
-            + "Extra texts and calls are billed, up to the limit you set.",
+        "Texts and calls for {seats} team members and {numbers} phone numbers. Extra texts and calls are billed, up to your spending cap.",
     "settings.planTermsOne":
-        "Texts and calls for {seats} team members and 1 phone number. "
-            + "Extra texts and calls are billed, up to the limit you set.",
+        "Texts and calls for {seats} team members and 1 phone number. Extra texts and calls are billed, up to your spending cap.",
     "settings.planFairUse": "Fair use policy",
     "settings.planNextBill": "Next bill {date}.",
     "settings.planSwitchToStarter": "Switch to Starter",
@@ -904,19 +902,10 @@ private let settingsBillingEn: [String: String] = [
     "settings.dayOn": "on {date}",
 
     "settings.offRampTitle": "Tell your customers where you went",
-    "settings.offRampIntro":
-        "Anyone who texts your old number gets this back, once each. It stops when "
-        + "the number goes back to the phone company. After that we can't answer it, "
-        + "and texts to it reach whoever gets it next.",
-    "settings.offRampIntroDated":
-        "Anyone who texts your old number gets this back, once each. It stops on "
-        + "{date}, when the number goes back to the phone company. After that we "
-        + "can't answer it, and texts to it reach whoever gets it next.",
+    "settings.offRampIntro": "Anyone who texts your old number gets this back, once each.",
     "settings.offRampPlaceholder":
         "We've moved to (416) 555-0123. Call or text us there and we'll pick right up.",
-    "settings.offRampEmpty": "Nothing is sent until you write something here.",
-    "settings.offRampCount":
-        "{count} of {max} characters. Your words, sent as they are.",
+    "settings.offRampCount": "{count} of {max} characters.",
     "settings.offRampStart": "Start sending this",
     "settings.offRampTurnOff": "Turn off",
     "settings.offRampTurnedOff": "Turned off.",
@@ -966,13 +955,9 @@ private let settingsBillingFr: [String: String] = [
     "settings.planNamePausedLine": "{name}, en pause",
     "settings.planPillPaused": "En pause",
     "settings.planTermsMany":
-        "Textos et appels pour {seats} membres de l'équipe et {numbers} numéros "
-            + "de téléphone. Les textos et appels supplémentaires sont facturés, "
-            + "jusqu'à la limite que vous fixez.",
+        "Textos et appels pour {seats} membres de l'équipe et {numbers} numéros de téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à votre plafond de dépenses.",
     "settings.planTermsOne":
-        "Textos et appels pour {seats} membres de l'équipe et 1 numéro de "
-            + "téléphone. Les textos et appels supplémentaires sont facturés, "
-            + "jusqu'à la limite que vous fixez.",
+        "Textos et appels pour {seats} membres de l'équipe et 1 numéro de téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à votre plafond de dépenses.",
     "settings.planFairUse": "Politique d'utilisation équitable",
     "settings.planNextBill": "Prochaine facture le {date}.",
     "settings.planSwitchToStarter": "Passer à Starter",
@@ -1053,21 +1038,11 @@ private let settingsBillingFr: [String: String] = [
 
     "settings.offRampTitle": "Dites à vos clients où vous êtes allé",
     "settings.offRampIntro":
-        "Quiconque écrit à votre ancien numéro reçoit ceci en retour, une seule fois "
-        + "chacun. Cela s'arrête quand le numéro retourne à la compagnie de téléphone. "
-        + "Après quoi nous ne pouvons plus y répondre, et les textos qui y sont envoyés "
-        + "aboutissent chez la personne qui l'obtiendra ensuite.",
-    "settings.offRampIntroDated":
-        "Quiconque écrit à votre ancien numéro reçoit ceci en retour, une seule fois "
-        + "chacun. Cela s'arrête le {date}, quand le numéro retourne à la compagnie de "
-        + "téléphone. Après quoi nous ne pouvons plus y répondre, et les textos qui y "
-        + "sont envoyés aboutissent chez la personne qui l'obtiendra ensuite.",
+        "Toute personne qui texte votre ancien numéro reçoit ceci en retour, une seule fois.",
     "settings.offRampPlaceholder":
         "Nous avons déménagé au (416) 555-0123. Appelez-nous ou écrivez-nous là et "
         + "nous répondrons tout de suite.",
-    "settings.offRampEmpty": "Rien n'est envoyé tant que vous n'écrivez rien ici.",
-    "settings.offRampCount":
-        "{count} caractères sur {max}. Vos mots, envoyés tels quels.",
+    "settings.offRampCount": "{count} caractères sur {max}.",
     "settings.offRampStart": "Commencer à envoyer ceci",
     "settings.offRampTurnOff": "Désactiver",
     "settings.offRampTurnedOff": "Désactivé.",
@@ -1075,7 +1050,7 @@ private let settingsBillingFr: [String: String] = [
         "Enregistré. Nous l'enverrons une fois à chaque client qui vous écrit.",
     "settings.offRampSaveFailed": "Impossible d'enregistrer. Réessayez.",
 
-    "settings.cancelTitle": "Annuler",
+    "settings.cancelTitle": "Résilier",
     "settings.cancelWhyAsk": "Dites-nous pourquoi (facultatif)",
     "settings.cancelDetailLabel": "Autre chose à nous dire ?",
     "settings.cancelExportAction": "Exporter les clients",
@@ -1273,31 +1248,17 @@ private let settingsCoreEn: [String: String] = [
     "settings.offerSeasonalHeading":
         "Your number is held for {days} days after the plan ends",
     "settings.offerStarterCovers":
-        "It covers {seats} people and {numbers} business numbers.",
+        "Starter is {starter} a month for {seats} team members and {numbers} phone numbers.",
     "settings.offerStarterCoversOne":
-        "It covers {seats} people and {numbers} business number.",
-    "settings.offerStarterHeading":
-        "Starter is the same product, priced for a smaller crew",
+        "Starter is {starter} a month for {seats} team members and {numbers} phone number.",
     "settings.offerStarterHeadingGrace": "There is a smaller plan to come back on",
     "settings.offerStarterPrice":
         "Starter is {starter} a month instead of {pro}, with smaller "
             + "texting and calling allowances under the same fair-use policy.",
-    "settings.offerStarterTail":
-        "The switch takes effect at the end of your current billing "
-            + "period. Your message history comes with you, and so does the "
-            + "number you text from. A second number does not: the downgrade is "
-            + "refused until you release it, and until the crew is back inside "
-            + "{seats} seats.",
     "settings.offerStarterTailGrace":
         "Come back on Starter and your number and your whole message "
             + "history come with you.",
-    "settings.offerStarterTailPaused":
-        "Your plan is paused, so this takes two steps in this order: "
-            + "resume first, then switch plans. The switch takes effect at the "
-            + "end of your current billing period. Your message history comes "
-            + "with you, and so does the number you text from. A second number "
-            + "does not: the downgrade is refused until you release it, and "
-            + "until the crew is back inside {seats} seats.",
+    "settings.offerStarterTailPaused": "Your plan is paused, so resume first, then switch plans.",
     "settings.pauseComeBack": "Come back whenever the work does.",
     "settings.pauseComeBackOn": "Come back on {plan} whenever the work does.",
     "settings.pauseConfirmMessage":
@@ -1465,13 +1426,12 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.usageDelivered": "Texts delivered",
     "settingsMore.usageNotDelivered": "{count} didn't get through",
     "settingsMore.usageOnTheWay": "{count} still on their way",
-    "settingsMore.usagePausesAt": "Sending pauses at",
     "settingsMore.usageMessagesCount": "{count} messages",
     "settingsMore.usageOnlyOwnerCap": "Only the owner can change this",
     "settingsMore.usageCapNote": "At the cap, sending and calling pause. Nothing is billed past it.",
     "settingsMore.usageCapMostExtra": "At most {amount} extra a month.",
-    "settingsMore.usageCallsPauseAt": "Calls pause at {count} minutes.",
-    "settingsMore.usageCapSaved": "Sending now pauses at {count} messages.",
+    "settingsMore.usageCallsPauseAt": "and {count} calling minutes",
+    "settingsMore.usageCapSaved": "Your spending cap is now {count} messages.",
     "settingsMore.usagePausedTexts":
         "Sending is paused until {date}. You reached your spending cap. Texts to you still "
         + "arrive.",
@@ -1495,11 +1455,8 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.usageAlwaysFree": "Always free",
     "settingsMore.usageCallingMinutes": "Calling minutes",
     "settingsMore.usageExtraMinutes": "Extra minutes",
-    "settingsMore.usageCallingPausesAt": "Calling pauses at",
-    "settingsMore.usageMinutesCount": "{count} minutes",
     "settingsMore.usageCounting":
-        "A text counts as one message for every 160 characters, or 70 with emoji. A photo "
-        + "counts as three. Texts you receive are free.",
+        "A text counts as one message for every 160 characters, or 70 with emoji. A photo counts as three.",
     "settingsMore.usagePeriodRange": "{start} to {end}",
     "settingsMore.usageThisPeriod": "This period",
     "settingsMore.usageNone":
@@ -1546,7 +1503,7 @@ private let settingsCoreFr: [String: String] = [
         "Votre message d'absence dit aux clients de répondre {word}, un "
             + "mot que rien ne surveille. Utilisez plutôt {words}, ajoutez "
             + "{word} à vos mots d'urgence, ou retirez cette offre du message.",
-    "settings.cancelExitAction": "Continuer vers l'annulation",
+    "settings.cancelExitAction": "Continuer vers la résiliation",
     "settings.cancelReasonMissingFeature": "Il manque quelque chose dont j'ai besoin",
     "settings.cancelReasonNotUsing": "Je ne m'en sers pas",
     "settings.cancelReasonOther": "Autre chose",
@@ -1557,7 +1514,7 @@ private let settingsCoreFr: [String: String] = [
         + "gardons votre numéro {days} jours après la fin du forfait, puis il est libéré "
         + "définitivement.",
     "settings.cancelOwnerOnly":
-        "Seul le propriétaire peut annuler. Le forfait se poursuit alors jusqu'à la fin de "
+        "Seul le propriétaire peut résilier. Le forfait se poursuit alors jusqu'à la fin de "
         + "la période de facturation, et nous gardons le numéro {days} jours après la fin du "
         + "forfait.",
     "settings.cancelReasonTooExpensive": "Trop cher",
@@ -1666,7 +1623,7 @@ private let settingsCoreFr: [String: String] = [
             + "que cela change est de nous dire ce que c'était. {promise}",
     "settings.offerMissingHeading": "Dites-nous ce qui manquait",
     "settings.offerPausedSeasonalBody":
-        "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause. Rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
+        "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause. Rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Résilier plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
     "settings.offerPausedSeasonalHeading":
         "Votre forfait est déjà en pause, et cette conservation n'a aucune "
             + "échéance",
@@ -1683,34 +1640,19 @@ private let settingsCoreFr: [String: String] = [
     "settings.offerSeasonalHeading":
         "Votre numéro est conservé {days} jours après la fin du forfait",
     "settings.offerStarterCovers":
-        "Il couvre {seats} personnes et {numbers} numéros d'entreprise.",
+        "Starter coûte {starter} par mois pour {seats} membres de l'équipe et {numbers} numéros de téléphone.",
     "settings.offerStarterCoversOne":
-        "Il couvre {seats} personnes et {numbers} numéro d'entreprise.",
-    "settings.offerStarterHeading":
-        "Starter est le même produit, au prix d'une plus petite équipe",
+        "Starter coûte {starter} par mois pour {seats} membres de l'équipe et {numbers} numéro de téléphone.",
     "settings.offerStarterHeadingGrace": "Il existe un forfait plus petit pour revenir",
     "settings.offerStarterPrice":
         "Starter coûte {starter} par mois au lieu de {pro}, avec des "
             + "quantités de textos et d'appels plus petites, sous la même "
             + "politique d'usage raisonnable.",
-    "settings.offerStarterTail":
-        "Le changement prend effet à la fin de votre période de "
-            + "facturation en cours. Votre historique de messages vous suit, et "
-            + "le numéro d'où vous textez aussi. Un deuxième numéro, non : le "
-            + "passage au forfait inférieur est refusé tant que vous ne l'avez "
-            + "pas libéré, et tant que l'équipe n'est pas revenue sous les "
-            + "{seats} places.",
     "settings.offerStarterTailGrace":
         "Revenez sur Starter et votre numéro ainsi que tout votre "
             + "historique de messages vous suivent.",
     "settings.offerStarterTailPaused":
-        "Votre forfait est en pause : cela se fait donc en deux étapes, "
-            + "dans cet ordre. Reprenez d'abord, puis changez de forfait. Le "
-            + "changement prend effet à la fin de votre période de facturation "
-            + "en cours. Votre historique de messages vous suit, et le numéro "
-            + "d'où vous textez aussi. Un deuxième numéro, non : le passage au "
-            + "forfait inférieur est refusé tant que vous ne l'avez pas libéré, "
-            + "et tant que l'équipe n'est pas revenue sous les {seats} places.",
+        "Votre forfait est en pause : reprenez d'abord, puis changez de forfait.",
     "settings.pauseComeBack": "Revenez quand le travail revient.",
     "settings.pauseComeBackOn": "Revenez sur {plan} quand le travail revient.",
     "settings.pauseConfirmMessage":
@@ -1903,13 +1845,12 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.usageDelivered": "Textos livrés",
     "settingsMore.usageNotDelivered": "{count} ne sont pas passés",
     "settingsMore.usageOnTheWay": "{count} encore en route",
-    "settingsMore.usagePausesAt": "Pause des envois à",
     "settingsMore.usageMessagesCount": "{count} messages",
     "settingsMore.usageOnlyOwnerCap": "Seul le propriétaire peut changer ceci",
     "settingsMore.usageCapNote": "Au plafond, les envois et les appels s'arrêtent. Rien n'est facturé au-delà.",
     "settingsMore.usageCapMostExtra": "Au plus {amount} de plus par mois.",
-    "settingsMore.usageCallsPauseAt": "Les appels s'arrêtent à {count} minutes.",
-    "settingsMore.usageCapSaved": "Les envois s'arrêtent maintenant à {count} messages.",
+    "settingsMore.usageCallsPauseAt": "et {count} minutes d'appel",
+    "settingsMore.usageCapSaved": "Votre plafond de dépenses est maintenant de {count} messages.",
     "settingsMore.usagePausedTexts":
         "Les envois sont en pause jusqu'au {date}. Vous avez atteint votre plafond de "
         + "dépenses. Les textos entrants arrivent toujours.",
@@ -1934,11 +1875,8 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.usageAlwaysFree": "Toujours gratuits",
     "settingsMore.usageCallingMinutes": "Minutes d'appel",
     "settingsMore.usageExtraMinutes": "Minutes supplémentaires",
-    "settingsMore.usageCallingPausesAt": "Pause des appels à",
-    "settingsMore.usageMinutesCount": "{count} minutes",
     "settingsMore.usageCounting":
-        "Un texto compte pour un message par tranche de 160 caractères, ou 70 avec des "
-        + "émojis. Une photo compte pour trois. Les textos reçus sont gratuits.",
+        "Un texto compte pour un message par tranche de 160 caractères, ou 70 avec des émojis. Une photo compte pour trois.",
     "settingsMore.usagePeriodRange": "Du {start} au {end}",
     "settingsMore.usageThisPeriod": "Cette période",
     "settingsMore.usageNone":

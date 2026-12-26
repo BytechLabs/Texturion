@@ -2,7 +2,7 @@
 
 import { companySettingDefault } from "@loonext/shared";
 import type { BillingCurrency } from "@loonext/shared";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { CallEffectNote } from "@/components/settings/call-effect-note";
@@ -65,7 +65,6 @@ function CapForm({
 }: CapProps & { onSaved: () => void }) {
   const t = useT();
   const update = useUpdateCompany();
-  const sliderId = useId();
   const [proposed, setProposed] = useState(current);
   const [error, setError] = useState<string | null>(null);
 
@@ -104,23 +103,20 @@ function CapForm({
       </DialogHeader>
 
       <div>
-        <label htmlFor={sliderId} aria-live="polite">
-          <span className="block text-sm text-muted-foreground">
-            {t("settingsMore.usagePausesAt")}
-          </span>
-          <span className="block text-2xl font-semibold tabular-nums">{messagesAt(proposed)}</span>
+        <div aria-live="polite">
+          <p className="text-2xl font-semibold tabular-nums">{messagesAt(proposed)}</p>
           {includedMinutes !== null && (
-            <span className="mt-1 block text-sm text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               {t("settingsMore.usageCallsPauseAt", {
                 count: capSegments(includedMinutes, proposed).toLocaleString(t.locale),
               })}
-            </span>
+            </p>
           )}
-        </label>
+        </div>
 
         <input
-          id={sliderId}
           type="range"
+          aria-label={t("appShell.usageSpendingCapTitle")}
           min={MIN_CAP_MULTIPLIER}
           max={MAX_CAP_MULTIPLIER}
           step={CAP_STEP}

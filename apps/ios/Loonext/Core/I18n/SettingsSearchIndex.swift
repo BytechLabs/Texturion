@@ -199,7 +199,7 @@ enum SettingsSearchIndex {
             fr: ["Paiement et factures", "facturation", "carte de crédit", "carte", "reçus", "facture", "taxes", "mode de paiement"]),
         SettingsIndexEntry(section: "billing", anchor: "cancel-subscription", page: nil,
             en: ["Cancel", "cancel subscription", "stop billing", "end plan", "unsubscribe"],
-            fr: ["Annuler", "annuler l'abonnement", "arrêter la facturation", "résilier"]),
+            fr: ["Résilier", "annuler", "annuler l'abonnement", "arrêter la facturation"]),
         SettingsIndexEntry(section: "billing", anchor: "pause-plan", page: nil,
             en: ["Pause your plan", "pause", "seasonal", "winter break", "hold"],
             fr: ["Mettre le forfait en pause", "pause", "saisonnier", "suspendre"]),

@@ -874,11 +874,9 @@ private val BILLING_EN = mapOf(
     "settings.pauseOfferConfirmLabel" to "Pause for {price}/mo",
 
     "settings.planTermsOne" to
-        "Texts and calls for {seats} team members and 1 phone number. Extra texts and " +
-        "calls are billed, up to the limit you set.",
+        "Texts and calls for {seats} team members and 1 phone number. Extra texts and calls are billed, up to your spending cap.",
     "settings.planTermsMany" to
-        "Texts and calls for {seats} team members and {numbers} phone numbers. Extra " +
-        "texts and calls are billed, up to the limit you set.",
+        "Texts and calls for {seats} team members and {numbers} phone numbers. Extra texts and calls are billed, up to your spending cap.",
 
     "settings.cancelOwnerOnly" to
         "Only the owner can cancel. The plan then runs to the end of the billing period, and " +
@@ -938,19 +936,10 @@ private val BILLING_EN = mapOf(
     "settings.pauseResumed" to "You're back. Texting and calls work again.",
 
     "settings.offRampTitle" to "Tell your customers where you went",
-    "settings.offRampIntro" to
-        "Anyone who texts your old number gets this back, once each. It stops when " +
-        "the number goes back to the phone company. After that we can't answer it, " +
-        "and texts to it reach whoever gets it next.",
-    "settings.offRampIntroDated" to
-        "Anyone who texts your old number gets this back, once each. It stops on " +
-        "{date}, when the number goes back to the phone company. After that we can't " +
-        "answer it, and texts to it reach whoever gets it next.",
+    "settings.offRampIntro" to "Anyone who texts your old number gets this back, once each.",
     "settings.offRampPlaceholder" to
         "We've moved to (416) 555-0123. Call or text us there and we'll pick right up.",
-    "settings.offRampEmpty" to "Nothing is sent until you write something here.",
-    "settings.offRampCount" to
-        "{count} of {max} characters. Your words, sent as they are.",
+    "settings.offRampCount" to "{count} of {max} characters.",
     "settings.offRampStart" to "Start sending this",
     "settings.offRampTurnOff" to "Turn off",
     "settings.offRampTurnedOff" to "Turned off.",
@@ -1059,14 +1048,15 @@ private val BILLING_EN = mapOf(
     "settings.offerSeasonalGraceBody" to "It is still receiving texts, so nothing a customer sends is lost, though you cannot reply until you are back. That date is {days} days after the plan ended. Resubscribe before then and the number and your whole message history come back with you.",
     "settings.offerSeasonalGraceHeading" to "Your number is still yours until the date above",
     "settings.offerSeasonalHeading" to "Your number is held for {days} days after the plan ends",
-    "settings.offerStarterCovers" to "It covers {seats} people and {numbers} business numbers.",
-    "settings.offerStarterCoversOne" to "It covers {seats} people and {numbers} business number.",
-    "settings.offerStarterHeading" to "Starter is the same product, priced for a smaller crew",
+    "settings.offerStarterCovers" to
+        "Starter is {starter} a month for {seats} team members and {numbers} phone numbers.",
+    "settings.offerStarterCoversOne" to
+        "Starter is {starter} a month for {seats} team members and {numbers} phone number.",
     "settings.offerStarterHeadingGrace" to "There is a smaller plan to come back on",
     "settings.offerStarterPrice" to "Starter is {starter} a month instead of {pro}, with smaller texting and calling allowances under the same fair-use policy.",
-    "settings.offerStarterTail" to "The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from. A second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
     "settings.offerStarterTailGrace" to "Come back on Starter and your number and your whole message history come with you.",
-    "settings.offerStarterTailPaused" to "Your plan is paused, so this takes two steps in this order: resume first, then switch plans. The switch takes effect at the end of your current billing period. Your message history comes with you, and so does the number you text from. A second number does not: the downgrade is refused until you release it, and until the crew is back inside {seats} seats.",
+    "settings.offerStarterTailPaused" to
+        "Your plan is paused, so resume first, then switch plans.",
 
     "settings.planStateUnknownNote" to
         "We couldn't check your plan just now. Nothing about it has changed.",
@@ -1138,7 +1128,7 @@ private val BILLING_FR = mapOf(
     "settings.billingOpening" to "Ouverture…",
     "settings.billingPortalTitle" to "Paiement et factures",
 
-    "settings.cancelTitle" to "Annuler",
+    "settings.cancelTitle" to "Résilier",
 
     "settings.prepaidHeading" to "Vous avez une année prépayée {plan} en cours.",
     "settings.prepaidEndsPlain" to
@@ -1183,7 +1173,7 @@ private val BILLING_FR = mapOf(
         "{price} par mois au lieu de votre forfait, aussi longtemps que dure la " +
         "saison tranquille.",
     "settings.pauseOfferNoClock" to
-        "Annuler déclenche un compte à rebours de {days} jours sur votre numéro après la fin du forfait ; la pause ne déclenche aucun compte à rebours. Revenez au printemps et reprenez où vous en étiez.",
+        "Résilier déclenche un compte à rebours de {days} jours sur votre numéro après la fin du forfait ; la pause ne déclenche aucun compte à rebours. Revenez au printemps et reprenez où vous en étiez.",
     "settings.pauseOfferAction" to "Mettre en pause pour {amount} par mois",
     "settings.pauseOfferConfirmTitle" to "Mettre votre forfait en pause ?",
     "settings.pauseOfferConfirmBody" to
@@ -1193,16 +1183,12 @@ private val BILLING_FR = mapOf(
     "settings.pauseOfferConfirmLabel" to "Mettre en pause pour {price}/mois",
 
     "settings.planTermsOne" to
-        "Textos et appels pour {seats} membres de l'équipe et 1 numéro de téléphone. " +
-        "Les textos et appels supplémentaires sont facturés, jusqu'à la limite que " +
-        "vous fixez.",
+        "Textos et appels pour {seats} membres de l'équipe et 1 numéro de téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à votre plafond de dépenses.",
     "settings.planTermsMany" to
-        "Textos et appels pour {seats} membres de l'équipe et {numbers} numéros de " +
-        "téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à la " +
-        "limite que vous fixez.",
+        "Textos et appels pour {seats} membres de l'équipe et {numbers} numéros de téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à votre plafond de dépenses.",
 
     "settings.cancelOwnerOnly" to
-        "Seul le propriétaire peut annuler. Le forfait se poursuit alors jusqu'à la fin de la " +
+        "Seul le propriétaire peut résilier. Le forfait se poursuit alors jusqu'à la fin de la " +
         "période de facturation, et nous gardons le numéro {days} jours après la fin du " +
         "forfait.",
     "settings.cancelReasonTooExpensive" to "Trop cher",
@@ -1247,28 +1233,18 @@ private val BILLING_FR = mapOf(
     "settings.cancelExportAction" to "Exporter les clients",
     "settings.cancelExporting" to "Exportation…",
     "settings.cancelContactsExported" to "Clients exportés.",
-    "settings.cancelExitAction" to "Continuer vers l'annulation",
+    "settings.cancelExitAction" to "Continuer vers la résiliation",
     "settings.pausePaused" to "En pause. Votre numéro et votre historique sont intacts.",
     "settings.pauseResumed" to
         "Vous êtes de retour. Les textos et les appels fonctionnent de nouveau.",
 
     "settings.offRampTitle" to "Dites à vos clients où vous êtes allé",
     "settings.offRampIntro" to
-        "Quiconque écrit à votre ancien numéro reçoit ceci en retour, une seule fois " +
-        "chacun. Cela s'arrête quand le numéro retourne à la compagnie de téléphone. " +
-        "Après quoi nous ne pouvons plus y répondre, et les textos qui y sont envoyés " +
-        "aboutissent chez la personne qui l'obtiendra ensuite.",
-    "settings.offRampIntroDated" to
-        "Quiconque écrit à votre ancien numéro reçoit ceci en retour, une seule fois " +
-        "chacun. Cela s'arrête le {date}, quand le numéro retourne à la compagnie de " +
-        "téléphone. Après quoi nous ne pouvons plus y répondre, et les textos qui y " +
-        "sont envoyés aboutissent chez la personne qui l'obtiendra ensuite.",
+        "Toute personne qui texte votre ancien numéro reçoit ceci en retour, une seule fois.",
     "settings.offRampPlaceholder" to
         "Nous avons déménagé au (416) 555-0123. Appelez-nous ou écrivez-nous là et " +
         "nous répondrons tout de suite.",
-    "settings.offRampEmpty" to "Rien n'est envoyé tant que vous n'écrivez rien ici.",
-    "settings.offRampCount" to
-        "{count} caractères sur {max}. Vos mots, envoyés tels quels.",
+    "settings.offRampCount" to "{count} caractères sur {max}.",
     "settings.offRampStart" to "Commencer à envoyer ceci",
     "settings.offRampTurnOff" to "Désactiver",
     "settings.offRampTurnedOff" to "Désactivé.",
@@ -1355,26 +1331,27 @@ private val BILLING_FR = mapOf(
     "settings.offerGetHelp" to "Obtenir de l'aide",
     "settings.offerMissingBody" to "Si ce dont vous aviez besoin n'est pas là, le plus rapide pour que cela change est de nous dire ce que c'était. {promise}",
     "settings.offerMissingHeading" to "Dites-nous ce qui manquait",
-    "settings.offerPausedSeasonalBody" to "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause. Rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Annuler plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
+    "settings.offerPausedSeasonalBody" to "Votre numéro et tout votre historique de messages sont conservés aussi longtemps que vous restez en pause. Rien n'expire pendant la pause, et il n'y a aucune date de retour à respecter. Résilier plutôt met fin à la pause et démarre un compte à rebours : {days} jours après la fin du forfait, au terme duquel le numéro retourne à la compagnie de téléphone.",
     "settings.offerPausedSeasonalHeading" to "Votre forfait est déjà en pause, et cette conservation n'a aucune échéance",
     "settings.offerRegistrationFeePaid" to " Vous avez déjà payé les frais d'inscription uniques, et ils sont facturés au plus une fois par espace de travail, à jamais. Revenir ne les facture pas de nouveau.",
     "settings.offerSeasonalBody" to "Il continue de recevoir les textos tout du long, alors rien de ce qu'un client envoie n'est perdu. Vous ne pouvez pas répondre avant votre retour, et votre historique de messages reste en place. Les {days} jours courent après la fin du forfait : une saison tranquille plus longue dépasse donc la conservation, et le numéro retourne à la compagnie de téléphone.",
     "settings.offerSeasonalGraceBody" to "Il reçoit encore les textos, alors rien de ce qu'un client envoie n'est perdu, même si vous ne pouvez pas répondre avant votre retour. Cette date tombe {days} jours après la fin du forfait. Réabonnez-vous avant, et le numéro ainsi que tout votre historique de messages reviennent avec vous.",
     "settings.offerSeasonalGraceHeading" to "Votre numéro vous appartient encore jusqu'à la date ci-dessus",
     "settings.offerSeasonalHeading" to "Votre numéro est conservé {days} jours après la fin du forfait",
-    "settings.offerStarterCovers" to "Il couvre {seats} personnes et {numbers} numéros d'entreprise.",
-    "settings.offerStarterCoversOne" to "Il couvre {seats} personnes et {numbers} numéro d'entreprise.",
-    "settings.offerStarterHeading" to "Starter est le même produit, au prix d'une plus petite équipe",
+    "settings.offerStarterCovers" to
+        "Starter coûte {starter} par mois pour {seats} membres de l'équipe et {numbers} numéros de téléphone.",
+    "settings.offerStarterCoversOne" to
+        "Starter coûte {starter} par mois pour {seats} membres de l'équipe et {numbers} numéro de téléphone.",
     "settings.offerStarterHeadingGrace" to "Il existe un forfait plus petit pour revenir",
     "settings.offerStarterPrice" to "Starter coûte {starter} par mois au lieu de {pro}, avec des quantités de textos et d'appels plus petites, sous la même politique d'usage raisonnable.",
-    "settings.offerStarterTail" to "Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi. Un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
     "settings.offerStarterTailGrace" to "Revenez sur Starter et votre numéro ainsi que tout votre historique de messages vous suivent.",
-    "settings.offerStarterTailPaused" to "Votre forfait est en pause : cela se fait donc en deux étapes, dans cet ordre. Reprenez d'abord, puis changez de forfait. Le changement prend effet à la fin de votre période de facturation en cours. Votre historique de messages vous suit, et le numéro d'où vous textez aussi. Un deuxième numéro, non : le passage au forfait inférieur est refusé tant que vous ne l'avez pas libéré, et tant que l'équipe n'est pas revenue sous les {seats} places.",
+    "settings.offerStarterTailPaused" to
+        "Votre forfait est en pause : reprenez d'abord, puis changez de forfait.",
 
     "settings.planStateUnknownNote" to
         "Nous n'avons pas pu vérifier votre forfait pour l'instant. Rien n'a changé.",
     "settings.pausedCancelNote" to
-        "Votre forfait est en pause, donc les textos sont déjà désactivés. L'annulation met fin au forfait lui-même. Elle démarre aussi le compte à rebours pour votre numéro : {days} jours après la fin du forfait. C'est le compte à rebours qu'une pause empêche de démarrer.",
+        "Votre forfait est en pause, donc les textos sont déjà désactivés. La résiliation met fin au forfait lui-même. Elle démarre aussi le compte à rebours pour votre numéro : {days} jours après la fin du forfait. C'est le compte à rebours qu'une pause empêche de démarrer.",
 
     "settings.planSwitchToStarter" to "Passer à Starter",
     "settings.planUpgradeToPro" to "Passer à Pro",
