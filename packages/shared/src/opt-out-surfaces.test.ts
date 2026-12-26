@@ -62,7 +62,8 @@ function walk(dir: string): string[] {
  * furthest from the person, which is the opposite of the fix.
  */
 function code(source: string): string {
-  return source.replaceAll(/\/\*[\s\S]*?\*\//g, " ").replaceAll(/\/\/.*$/gm, " ");
+  // A string is kept whole: "image/*" opens no comment.
+  return source.replaceAll(/("(?:\\.|[^"\\\n])*")|\/\*[\s\S]*?\*\/|\/\/.*$/gm, (_, text) => text ?? " ");
 }
 
 /**
@@ -191,7 +192,7 @@ describe("#407 — every surface offering a revoke asks which kind it is", () =>
   it.each(offering.map((file) => [file.slice(REPO.length + 1)] as const))(
     "%s asks isCarrierEnforcedOptOut before offering it",
     (relative) => {
-      const source = code(readFileSync(join(REPO, relative), "utf8"));
+      const source = withBannerRules(join(REPO, relative), code(readFileSync(join(REPO, relative), "utf8")));
       // A CALL, not a mention. `toContain` stood here and was satisfied by
       // `import com.loonext.android.core.model.isCarrierEnforcedOptOut` on line
       // 125 of the Android thread sheet — so deleting every call site left this
@@ -204,6 +205,23 @@ describe("#407 — every surface offering a revoke asks which kind it is", () =>
       ).toMatch(/isCarrierEnforcedOptOut\s*\(/);
     },
   );
+
+  /**
+   * The notice over the message box is picked in one file on each client. That
+   * file asks which kind of opt-out it is and hands the screen `carrierBlocked`,
+   * so a screen that draws the notice is read together with it. Its own tests
+   * hold it to offering nothing when the carrier has the block.
+   */
+  function withBannerRules(file: string, source: string): string {
+    if (!/\bselectComposerBanner\s*\(|\bbanner\.carrierBlocked\b/.test(source)) return source;
+    const path = file.replaceAll("\\", "/");
+    const rules = [
+      ["/apps/web/", "apps/web/src/components/thread/composer-banner.ts"],
+      ["/apps/android/", "apps/android/app/src/main/kotlin/com/loonext/android/features/compose/ComposerBanner.kt"],
+      ["/apps/ios/", "apps/ios/Loonext/Features/Compose/ComposerBanner.swift"],
+    ].find(([client]) => path.includes(client));
+    return rules ? `${source}\n${code(readFileSync(join(REPO, rules[1]), "utf8"))}` : source;
+  }
 
   /**
    * #228: what a WEB surface says now lives in the catalogue, so read it there.
