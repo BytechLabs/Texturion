@@ -269,7 +269,7 @@ enum InboxStrings {
             "inbox.forYouTitle": "For you",
             "inbox.forYouAllNumbers": "All phone numbers",
             "inbox.forYouLineEmpty": "No work on this phone number.",
-            "inbox.forYouAllCaughtUp": "You're all caught up.",
+            "inbox.forYouAllCaughtUp": "No texts or tasks waiting for you",
             "inbox.forYouSectionSpamReview": "Marked spam, still texting",
             "inbox.forYouSectionUnassigned": "Unassigned tasks",
             "inbox.forYouOptOutHint": "May want to stop getting texts",
@@ -332,6 +332,7 @@ enum InboxStrings {
             // --- Quotes (#354 PipelineCard.swift) ----------------------------------------------
             "inbox.pipelineTitle": "Quotes won",
             "inbox.pipelineWindow": "last 30 days",
+            "inbox.pipelineWonOf": "{won} of {quoted}",
             "inbox.pipelineTooEarlyOne":
                 "{count} quote sent. Too early to call a win rate.",
             "inbox.pipelineTooEarlyMany":
@@ -711,7 +712,7 @@ enum InboxStrings {
             "inbox.forYouTitle": "Pour vous",
             "inbox.forYouAllNumbers": "Tous les numéros",
             "inbox.forYouLineEmpty": "Rien à traiter sur ce numéro.",
-            "inbox.forYouAllCaughtUp": "Vous êtes à jour.",
+            "inbox.forYouAllCaughtUp": "Aucun texto ni tâche ne vous attend",
             "inbox.forYouSectionSpamReview": "Marquées comme pourriel, textent encore",
             "inbox.forYouSectionUnassigned": "Tâches non assignées",
             "inbox.forYouOptOutHint": "Ne veut peut-être plus de textos",
@@ -772,6 +773,7 @@ enum InboxStrings {
             // --- Quotes (#354 PipelineCard.swift) ----------------------------------------------
             "inbox.pipelineTitle": "Devis acceptés",
             "inbox.pipelineWindow": "30 derniers jours",
+            "inbox.pipelineWonOf": "{won} sur {quoted}",
             "inbox.pipelineTooEarlyOne":
                 "{count} devis envoyé. Trop tôt pour parler d'un taux de réussite.",
             "inbox.pipelineTooEarlyMany":

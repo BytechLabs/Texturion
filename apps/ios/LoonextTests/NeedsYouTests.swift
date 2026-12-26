@@ -91,7 +91,7 @@ final class NeedRowsTests: XCTestCase {
 
     func testTheDayReadsFailedTextTodaysVisitTheNewCustomerThenTheRest() throws {
         let day = try ForYouFixture(now: now).forYou()
-        XCTAssertEqual(day.needsYou(now: now).map(\.id), ["c1", "t2", "c4", "t1", "c2", "c3"])
+        XCTAssertEqual(day.needsYou(now: now).map(\.id), ["c1", "t2", "c4", "t1", "c2", "c5", "c3"])
         XCTAssertEqual(day.waitingNotSent, 0)
     }
 

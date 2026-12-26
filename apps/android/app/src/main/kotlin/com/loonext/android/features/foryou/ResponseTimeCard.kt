@@ -250,29 +250,6 @@ private fun ResponseTimeBody(
         }
     }
 
-    if (report.unanswered > 0) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onOpenUnanswered)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                buildUnansweredLine(report.unanswered, locale),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                Icons.AutoMirrored.Outlined.ArrowForward,
-                contentDescription = null,
-                modifier = Modifier.size(IconSize.Small),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     // #540: a disclosure control that LOOKS like one.
     //
@@ -318,24 +295,17 @@ private fun ResponseTimeBody(
     if (open) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-            val missed = report.missed_callers
-            if (missed != null && missed.total > 0) {
-                Row(
-                    Modifier.fillMaxWidth().minimumInteractiveComponentSize().clickable(onClick = onOpenUnanswered),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        t(
-                            "inbox.responseMissedCallers",
-                            "total" to missed.total.toString(),
-                            "reached" to missed.reached.toString(),
-                            "unreached" to missed.unreached.toString(),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(IconSize.Small))
-                }
+            if (report.unanswered > 0) InboxRow(buildUnansweredLine(report.unanswered, locale), onOpenUnanswered)
+            report.missed_callers?.takeIf { it.total > 0 }?.let { missed ->
+                InboxRow(
+                    t(
+                        "inbox.responseMissedCallers",
+                        "total" to missed.total.toString(),
+                        "reached" to missed.reached.toString(),
+                        "unreached" to missed.unreached.toString(),
+                    ),
+                    onOpenUnanswered,
+                )
             }
             DetailRow(
                 t("inbox.responseSlowest"),
@@ -399,6 +369,18 @@ fun buildUnansweredLine(count: Int, locale: String): String = AppStrings.transla
     if (count == 1) "inbox.responseUnansweredOne" else "inbox.responseUnansweredMany",
     mapOf("count" to count.toString()),
 )
+
+/** A figure somebody can act on. The leads themselves are in the list at the top of the page. */
+@Composable
+private fun InboxRow(label: String, onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().minimumInteractiveComponentSize().clickable(onClick = onOpen),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(IconSize.Small))
+    }
+}
 
 @Composable
 private fun DetailRow(label: String, value: String, phoneNumber: String? = null) {

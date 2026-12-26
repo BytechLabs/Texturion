@@ -144,7 +144,11 @@ struct PipelineCard: View {
     }
 
     private var glance: String {
-        guard let rate = callableRate else { return "\(report.current.won)/\(report.current.quoted)" }
+        guard let rate = callableRate else {
+            return AppStrings.translate(appLocale, "inbox.pipelineWonOf", [
+                "won": String(report.current.won), "quoted": String(report.current.quoted),
+            ])
+        }
         return "\(rate)%"
     }
 

@@ -108,7 +108,7 @@ export function PipelineCard() {
     // four, presented as one.*
     <Section
       label={t("inbox.pipelineTitle")}
-      glance={showsRate(rate, insight) ? `${rate}%` : `${current.won}/${current.quoted}`}
+      glance={showsRate(rate, insight) ? `${rate}%` : t("inbox.pipelineWonOf", { won: current.won, quoted: current.quoted })}
       action={
         <span className="text-[11px] font-normal normal-case tracking-normal">
           {t("inbox.pipelineWindow")}

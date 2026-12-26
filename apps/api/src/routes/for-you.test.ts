@@ -117,11 +117,18 @@ function newestMessage(over: Record<string, unknown> = {}) {
   };
 }
 
+interface Preview {
+  id: string;
+  messages: ReturnType<typeof newestMessage>[];
+  calls?: { direction: string; outcome: string; started_at: string }[];
+  conversation_unread_basis?: { customer_said_at: string | null; crew_said_at: string | null } | null;
+}
+
 function forYouStub(
   role: MemberRole,
   payload: unknown,
   numberAccess: unknown[] = [],
-  previews: { id: string; messages: ReturnType<typeof newestMessage>[] }[] = [],
+  previews: Preview[] = [],
 ): SupabaseStub {
   const sb = supabaseStub(env);
   sb.on(
@@ -133,7 +140,9 @@ function forYouStub(
   sb.on("POST", "/rest/v1/rpc/member_number_levels", () => numberAccess);
   sb.on("POST", "/rest/v1/rpc/api_for_you", () => payload);
   sb.on("POST", "/rest/v1/rpc/api_for_you_by_line", () => payload);
-  sb.on("GET", "/rest/v1/conversations", () => previews);
+  sb.on("GET", "/rest/v1/conversations", () =>
+    previews.map((row) => ({ calls: [], conversation_unread_basis: null, ...row })),
+  );
   return sb;
 }
 
@@ -311,6 +320,48 @@ describe("GET /v1/for-you", () => {
     expect(query.get("messages.deleted_at")).toBe("is.null");
     expect(query.get("messages.limit")).toBe("1");
     expect(query.get("messages.order")).toBe("created_at.desc,id.desc");
+  });
+
+  it.each([
+    { what: "a missed call after the last text", outcome: "missed", said: "09:00", missed: { voicemail: false } },
+    { what: "a voicemail after it", outcome: "voicemail", said: "09:00", missed: { voicemail: true } },
+    { what: "a call somebody took", outcome: "answered", said: "09:00", missed: null },
+    { what: "a missed call they texted about since", outcome: "missed", said: "10:30", missed: null },
+  ])("says who is waiting because of $what", async ({ outcome, said, missed }) => {
+    const at = "2026-07-02T10:00:00+00:00";
+    const sb = forYouStub("member", MEMBER_PAYLOAD, [], [
+      {
+        id: WAITING.conversation_id,
+        messages: [newestMessage()],
+        calls: [{ direction: "inbound", outcome, started_at: at }],
+        conversation_unread_basis: { customer_said_at: `2026-07-02T${said}:00+00:00`, crew_said_at: null },
+      },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/for-you", { companyId: COMPANY_ID });
+    const body = await res.json<typeof MEMBER_PAYLOAD & { waiting_on_you: { missed_call: unknown }[] }>();
+
+    expect(body.waiting_on_you[0].missed_call).toEqual(missed && { at, ...missed });
+    const [{ url }] = sb.find("GET", "/rest/v1/conversations");
+    expect(url.searchParams.get("calls.deleted_at")).toBe("is.null");
+    expect(url.searchParams.get("calls.limit")).toBe("1");
+  });
+
+  it("says a missed call has been dealt with once the crew has answered", async () => {
+    const sb = forYouStub("member", MEMBER_PAYLOAD, [], [
+      {
+        id: WAITING.conversation_id,
+        messages: [newestMessage()],
+        calls: [{ direction: "inbound", outcome: "missed", started_at: "2026-07-02T10:00:00+00:00" }],
+        conversation_unread_basis: { customer_said_at: null, crew_said_at: "2026-07-02T10:05:00+00:00" },
+      },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/for-you", { companyId: COMPANY_ID });
+    const body = await res.json<{ waiting_on_you: { missed_call: unknown }[] }>();
+    expect(body.waiting_on_you[0].missed_call).toBeNull();
   });
 
   it("asks for no messages when no conversation is waiting", async () => {

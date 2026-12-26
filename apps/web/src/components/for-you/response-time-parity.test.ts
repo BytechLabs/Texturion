@@ -185,6 +185,7 @@ describe("#239 response-time copy is the same on every client", () => {
     // The gap this closes: web linked the row and both phones rendered the same
     // sentence inert, so the laptop offered a way to act on the leak and the
     // phone in the van did not.
+    // It is among the details now (D247): the leads themselves head the page.
     // The callback must be INVOKED as the row's action, not merely mentioned.
     // A bare /onOpenUnanswered/ was the first version of this and it could not
     // fail: the identifier also appears on the public parameter, on the forward
@@ -193,7 +194,7 @@ describe("#239 response-time copy is the same on every client", () => {
     // behind and the guard green.
     const DESTINATION: Record<string, RegExp> = {
       web: /href="\/inbox\?awaiting=true"/,
-      android: /clickable\(onClick = onOpenUnanswered\)/,
+      android: /InboxRow\(buildUnansweredLine\([^)]+\), onOpenUnanswered\)/,
       ios: /Button\(action: onOpenUnanswered\)/,
     };
     for (const [platform, path] of Object.entries(SOURCES)) {

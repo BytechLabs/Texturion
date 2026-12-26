@@ -18,10 +18,9 @@ export function RecentCallsSection() {
   const t = useT();
   const calls = useCalls();
   const loaded = calls.data?.pages[0]?.data ?? [];
-  const [latest] = loaded;
-  if (latest === undefined) return null;
+  if (loaded.length === 0) return null;
   return (
-    <Section label={t("inbox.forYouRecentCalls")} glance={<Timestamp at={latest.started_at} style="short" />}>
+    <Section label={t("inbox.forYouRecentCalls")}>
       {loaded.slice(0, RECENT_CALLS_SHOWN).map((call) => (
         <Row
           key={call.id}

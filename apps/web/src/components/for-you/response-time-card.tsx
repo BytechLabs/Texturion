@@ -119,6 +119,16 @@ function Row({
   );
 }
 
+/** A figure somebody can act on. The leads themselves are in the list at the top of the page. */
+function InboxLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="flex items-center gap-2 rounded-app-ctrl py-2 text-[13px] font-medium text-app-ink hover:underline">
+      <span className="flex-1">{children}</span>
+      <ArrowRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
+    </Link>
+  );
+}
+
 function NoLeadHeadline({ report, t }: { report: ResponseTimeReport; t: Translate }) {
   return (
     <div className="px-4 py-4 text-[13px] text-app-muted-2">
@@ -211,23 +221,6 @@ export function ResponseTimeCard() {
 
         )}
 
-        {/* The leak, named, and a way to act on it. */}
-        {report.data.unanswered > 0 && (
-          <Link
-            href="/inbox?awaiting=true"
-            className="flex items-center gap-2 border-t border-app-line-soft px-4 py-2.5 text-[13px] transition-colors duration-150 ease-out hover:bg-app-hover"
-          >
-            <span className="flex-1 text-app-ink">
-              {unansweredLine(report.data.unanswered, t)}
-            </span>
-            <ArrowRight
-              className="size-4 shrink-0 text-app-muted-2"
-              strokeWidth={1.75}
-              aria-hidden
-            />
-          </Link>
-        )}
-
         <div className="border-t border-app-line-soft">
           <button
             type="button"
@@ -241,16 +234,13 @@ export function ResponseTimeCard() {
           </button>
           {open && (
             <div className="border-t border-app-line-soft px-4 py-2">
+              {report.data.unanswered > 0 && (
+                <InboxLink href="/inbox?awaiting=true">{unansweredLine(report.data.unanswered, t)}</InboxLink>
+              )}
               {report.data.missed_callers && report.data.missed_callers.total > 0 && (
-                <Link
-                  href="/inbox?awaiting=only"
-                  className="flex items-center gap-2 rounded-app-ctrl py-2 text-[13px] font-medium text-app-ink hover:underline"
-                >
-                  <span className="flex-1">
-                    {t("inbox.responseMissedCallers", { ...report.data.missed_callers })}
-                  </span>
-                  <ArrowRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
-                </Link>
+                <InboxLink href="/inbox?awaiting=only">
+                  {t("inbox.responseMissedCallers", { ...report.data.missed_callers })}
+                </InboxLink>
               )}
               <Row
                 label={t("inbox.responseSlowest")}

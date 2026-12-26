@@ -283,7 +283,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouTitle" to "For you",
         "inbox.forYouAllNumbers" to "All phone numbers",
         "inbox.forYouLineEmpty" to "No work on this phone number.",
-        "inbox.forYouAllCaughtUp" to "You're all caught up.",
+        "inbox.forYouAllCaughtUp" to "No texts or tasks waiting for you",
         "inbox.forYouNotificationsAria" to "Notifications",
         "inbox.forYouSectionSpamReview" to "Marked spam, still texting",
         "inbox.forYouSectionUnassigned" to "Unassigned tasks",
@@ -341,6 +341,7 @@ object InboxStrings : AppStrings.Section {
         // --- The quote pipeline (#354) --------------------------------------------------
         "inbox.pipelineTitle" to "Quotes won",
         "inbox.pipelineWindow" to "last 30 days",
+        "inbox.pipelineWonOf" to "{won} of {quoted}",
         "inbox.pipelineTooEarlyOne" to "{count} quote sent. Too early to call a win rate.",
         "inbox.pipelineTooEarlyMany" to "{count} quotes sent. Too early to call a win rate.",
         /*
@@ -683,7 +684,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.forYouTitle" to "Pour vous",
         "inbox.forYouAllNumbers" to "Tous les numéros",
         "inbox.forYouLineEmpty" to "Rien à traiter sur ce numéro.",
-        "inbox.forYouAllCaughtUp" to "Vous êtes à jour.",
+        "inbox.forYouAllCaughtUp" to "Aucun texto ni tâche ne vous attend",
         "inbox.forYouNotificationsAria" to "Notifications",
         "inbox.forYouSectionSpamReview" to "Marquées comme pourriel, textent encore",
         "inbox.forYouSectionUnassigned" to "Tâches non assignées",
@@ -739,6 +740,7 @@ object InboxStrings : AppStrings.Section {
         // --- The quote pipeline ---------------------------------------------------------------------
         "inbox.pipelineTitle" to "Devis acceptés",
         "inbox.pipelineWindow" to "30 derniers jours",
+        "inbox.pipelineWonOf" to "{won} sur {quoted}",
         "inbox.pipelineTooEarlyOne" to
             "{count} devis envoyé. Trop tôt pour parler d'un taux de réussite.",
         "inbox.pipelineTooEarlyMany" to

@@ -43,6 +43,8 @@ struct WaitingCustomer {
     let isNew: Bool
     let contact: ContactSummary?
     let said: ConversationSnippet?
+    /// The call nobody took or returned, when that is why they wait.
+    let missed: ForYouMissedCall?
 }
 
 extension ForYouTask {
@@ -72,14 +74,14 @@ extension ForYou {
         rows += follow_ups.map { .reminder($0) }
         for row in waiting_on_you {
             rows.append(.waiting(WaitingCustomer(
-                conversationId: row.conversation_id, at: row.last_message_at,
-                isNew: row.status == "new", contact: row.contact, said: row.last_message
+                conversationId: row.conversation_id, at: row.missed_call?.at ?? row.last_message_at,
+                isNew: row.status == "new", contact: row.contact, said: row.last_message, missed: row.missed_call
             )))
         }
         for row in triage?.conversations ?? [] {
             rows.append(.waiting(WaitingCustomer(
-                conversationId: row.conversation_id, at: row.last_message_at,
-                isNew: row.status == "new", contact: row.contact, said: row.last_message
+                conversationId: row.conversation_id, at: row.missed_call?.at ?? row.last_message_at,
+                isNew: row.status == "new", contact: row.contact, said: row.last_message, missed: row.missed_call
             )))
         }
         return NeedsYou.inOrder(rows)

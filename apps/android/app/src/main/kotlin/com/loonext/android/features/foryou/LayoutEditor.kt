@@ -178,7 +178,9 @@ private fun ShownPanels(page: PageArrangement) {
                     .onSizeChanged { heights[id] = it.height }
                     .zIndex(if (held) 1f else 0f)
                     .graphicsLayer { translationY = if (held) offset else 0f }
-                    .background(if (held) MaterialTheme.colorScheme.surfaceContainerHigh else BottomSheetDefaults.ContainerColor),
+                    .background(
+                        if (held || menuOf == id) MaterialTheme.colorScheme.surfaceContainerHigh else BottomSheetDefaults.ContainerColor,
+                    ),
             ) {
                 if (index > 0) RowDivider()
                 ArrangeRow(id, sizes[id], page) {

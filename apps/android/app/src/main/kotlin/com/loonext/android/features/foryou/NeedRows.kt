@@ -7,6 +7,7 @@ import com.loonext.android.core.model.ContactSummary
 import com.loonext.android.core.model.ConversationSnippet
 import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.ForYouFollowUp
+import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.ForYouTextAlert
 import com.loonext.android.features.tasks.taskWhen
@@ -37,6 +38,8 @@ internal sealed interface NeedRow : Need {
         val isNew: Boolean,
         val contact: ContactSummary?,
         val said: ConversationSnippet?,
+        /** The call nobody took or returned, when that is why they wait. */
+        val missed: ForYouMissedCall? = null,
     ) : NeedRow {
         override val kind = if (isNew) NeedKind.LEAD else NeedKind.WAITING
     }
@@ -64,10 +67,12 @@ internal fun ForYou.needsYou(now: ZonedDateTime): List<NeedRow> = NeedsYou.inOrd
         my_tasks.filter { it.isForToday(now) }.mapTo(this) { NeedRow.Work(it, it.isVisitToday(now)) }
         follow_ups.mapTo(this) { NeedRow.Reminder(it) }
         waiting_on_you.mapTo(this) {
-            NeedRow.Waiting(it.conversation_id, it.last_message_at, it.status == "new", it.contact, it.last_message)
+            val at = it.missed_call?.at ?: it.last_message_at
+            NeedRow.Waiting(it.conversation_id, at, it.status == "new", it.contact, it.last_message, it.missed_call)
         }
         triage?.conversations.orEmpty().mapTo(this) {
-            NeedRow.Waiting(it.conversation_id, it.last_message_at, it.status == "new", it.contact, it.last_message)
+            val at = it.missed_call?.at ?: it.last_message_at
+            NeedRow.Waiting(it.conversation_id, at, it.status == "new", it.contact, it.last_message, it.missed_call)
         }
     },
 )

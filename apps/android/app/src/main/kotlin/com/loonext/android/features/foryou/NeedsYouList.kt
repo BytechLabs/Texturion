@@ -3,8 +3,10 @@ package com.loonext.android.features.foryou
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.PhoneMissed
 import androidx.compose.material.icons.outlined.SpeakerNotesOff
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Voicemail
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -18,6 +20,7 @@ import com.loonext.android.core.dashboard.NeedsYou
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.ForYouTextAlert
+import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.inbox.messagePreview
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.EmptyState
@@ -74,14 +77,7 @@ internal fun NeedsYouList(
                         onOpen = { onOpenConversation(need.id) },
                     )
 
-                    is NeedRow.Waiting -> PersonRow(
-                        name = need.contact?.name,
-                        phone = need.contact?.phone_e164,
-                        detail = plain(messagePreview(need.said)),
-                        at = need.at,
-                        chip = if (need.isNew) t("inbox.forYouNewLead") else null,
-                        onOpen = { onOpenConversation(need.id) },
-                    )
+                    is NeedRow.Waiting -> WaitingRow(need) { onOpenConversation(need.id) }
                 }
             }
         }
@@ -91,6 +87,27 @@ internal fun NeedsYouList(
             SeeAllRow(t("inbox.forYouMoreInInbox", "count" to notSent.toString()), onOpenInbox)
         }
     }
+}
+
+@Composable
+private fun WaitingRow(need: NeedRow.Waiting, onOpen: () -> Unit) {
+    val missed = need.missed
+    PersonRow(
+        name = need.contact?.name,
+        phone = need.contact?.phone_e164,
+        detail = when {
+            missed == null -> plain(messagePreview(need.said))
+            missed.voicemail -> plain(t("thread.sysLeftVoicemail"))
+            else -> plain(t("thread.sysMissedCall"))
+        },
+        detailColor = if (missed == null) MaterialTheme.colorScheme.onSurfaceVariant else missedInk(),
+        at = need.at,
+        chip = if (need.isNew) t("inbox.forYouNewLead") else null,
+        sign = missed?.let {
+            { RowSign(if (it.voicemail) Icons.Outlined.Voicemail else Icons.Outlined.PhoneMissed, missedInk()) }
+        },
+        onOpen = onOpen,
+    )
 }
 
 @Composable

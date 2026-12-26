@@ -190,30 +190,6 @@ struct ResponseTimeCard: View {
             .padding(.bottom, 10)
         }
 
-        // #508: the leak, named, and a way to act on it. The chevron is the
-        // promise that the row goes somewhere, so it appears only because the
-        // destination now exists.
-        if report.unanswered > 0 {
-            Divider().overlay(BrandColor.muted250)
-            Button(action: onOpenUnanswered) {
-                HStack(spacing: 8) {
-                    Text(responseUnansweredLine(report.unanswered, appLocale))
-                        .font(.golos(13))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "arrow.right")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                        .foregroundStyle(BrandColor.muted500)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(
-                AppStrings.translate(appLocale, "inbox.responseUnansweredHint")
-            )
-        }
-
         Divider().overlay(BrandColor.muted250)
         Button {
             open.toggle()
@@ -248,20 +224,14 @@ struct ResponseTimeCard: View {
         if open {
             Divider().overlay(BrandColor.muted250)
             VStack(alignment: .leading, spacing: 0) {
+                if report.unanswered > 0 {
+                    inboxRow(responseUnansweredLine(report.unanswered, appLocale))
+                }
                 if let missed = report.missed_callers, missed.total > 0 {
-                    Button(action: onOpenUnanswered) {
-                        HStack(spacing: 8) {
-                            Text(AppStrings.translate(appLocale, "inbox.responseMissedCallers", [
-                                "total": String(missed.total), "reached": String(missed.reached),
-                                "unreached": String(missed.unreached),
-                            ]))
-                            Spacer(minLength: 0)
-                            Image(systemName: "arrow.right").accessibilityHidden(true)
-                        }
-                        .font(.golos(13, weight: .medium))
-                        .padding(.vertical, 8)
-                    }
-                    .buttonStyle(.plain)
+                    inboxRow(AppStrings.translate(appLocale, "inbox.responseMissedCallers", [
+                        "total": String(missed.total), "reached": String(missed.reached),
+                        "unreached": String(missed.unreached),
+                    ]))
                 }
                 detailRow(
                     AppStrings.translate(appLocale, "inbox.responseSlowest"),
@@ -335,6 +305,22 @@ struct ResponseTimeCard: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
         }
+    }
+
+    /// A figure somebody can act on. The leads themselves are in the list at the top of the page.
+    private func inboxRow(_ said: String) -> some View {
+        Button(action: onOpenUnanswered) {
+            HStack(spacing: 8) {
+                Text(said)
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.right").accessibilityHidden(true)
+            }
+            .font(.golos(13, weight: .medium))
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(AppStrings.translate(appLocale, "inbox.responseUnansweredHint"))
     }
 
     @ViewBuilder

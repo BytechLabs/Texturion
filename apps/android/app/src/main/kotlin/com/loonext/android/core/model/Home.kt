@@ -16,7 +16,12 @@ data class ForYouWaiting(
     /** 0 a late task, 1 unread, 2 read and unanswered (lower = more urgent). */
     val urgency: Int = 2,
     val last_message: ConversationSnippet? = null,
+    val missed_call: ForYouMissedCall? = null,
 )
+
+/** A call nobody took or returned, with nothing said on either side since. */
+@Serializable
+data class ForYouMissedCall(val at: String, val voicemail: Boolean = false)
 
 /** A visit somebody else is going to. */
 @Serializable
@@ -112,6 +117,7 @@ data class ForYouTriageConversation(
     val last_message_at: String,
     val unread: Boolean = false,
     val last_message: ConversationSnippet? = null,
+    val missed_call: ForYouMissedCall? = null,
 )
 
 @Serializable

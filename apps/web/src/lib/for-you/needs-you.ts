@@ -49,7 +49,7 @@ export function needsYou(data: ForYou, now: Date): NeedRow[] {
     ...[...data.waiting_on_you, ...(data.triage?.conversations ?? [])].map((item) => ({
       kind: item.status === "new" ? "lead" as const : "waiting" as const,
       id: item.conversation_id,
-      at: item.last_message_at,
+      at: item.missed_call?.at ?? item.last_message_at,
       item,
     })),
   ]);

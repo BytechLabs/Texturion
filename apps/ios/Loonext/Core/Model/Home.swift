@@ -16,6 +16,13 @@ struct ForYouWaiting: Codable, Sendable {
     @Default<DefaultFalse> var unread: Bool
     @Default<DefaultUrgency> var urgency: Int
     var last_message: ConversationSnippet? = nil
+    var missed_call: ForYouMissedCall? = nil
+}
+
+/// A call nobody took or returned, with nothing said on either side since.
+struct ForYouMissedCall: Codable, Sendable {
+    let at: String
+    @Default<DefaultFalse> var voicemail: Bool
 }
 
 /// A visit somebody else is going to.
@@ -65,6 +72,7 @@ struct ForYouTriageConversation: Codable, Sendable {
     let last_message_at: String
     @Default<DefaultFalse> var unread: Bool
     var last_message: ConversationSnippet? = nil
+    var missed_call: ForYouMissedCall? = nil
 }
 
 struct ForYouTriageTask: Codable, QueuedTask {

@@ -321,7 +321,7 @@ export const inboxEn = {
   forYouTitle: "For you",
   forYouAllNumbers: "All phone numbers",
   forYouLineEmpty: "No work on this phone number.",
-  forYouAllCaughtUp: "You're all caught up.",
+  forYouAllCaughtUp: "No texts or tasks waiting for you",
   forYouSearchAria: "Search",
   forYouWhyOverdueSince: "Overdue since {when}",
   forYouWhyNoReply: "No reply since {when}",
@@ -388,6 +388,7 @@ export const inboxEn = {
   // --- The quote pipeline (pipeline-card.tsx) -------------------------------
   pipelineTitle: "Quotes won",
   pipelineWindow: "last 30 days",
+  pipelineWonOf: "{won} of {quoted}",
   pipelineTooEarlyOne: "{count} quote sent. Too early to call a win rate.",
   pipelineTooEarlyMany: "{count} quotes sent. Too early to call a win rate.",
   /* #228 — the insight the report card leads with. ONE open quote and MANY
@@ -811,7 +812,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouTitle: "Pour vous",
   forYouAllNumbers: "Tous les numéros",
   forYouLineEmpty: "Rien à traiter sur ce numéro.",
-  forYouAllCaughtUp: "Vous êtes à jour.",
+  forYouAllCaughtUp: "Aucun texto ni tâche ne vous attend",
   forYouSearchAria: "Rechercher",
   forYouWhyOverdueSince: "En retard, échéance {when}",
   forYouWhyNoReply: "Aucune réponse depuis {when}",
@@ -878,6 +879,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   // --- The quote pipeline ----------------------------------------------------
   pipelineTitle: "Devis acceptés",
   pipelineWindow: "30 derniers jours",
+  pipelineWonOf: "{won} sur {quoted}",
   pipelineTooEarlyOne:
     "{count} devis envoyé. Trop tôt pour parler d'un taux de réussite.",
   pipelineTooEarlyMany:

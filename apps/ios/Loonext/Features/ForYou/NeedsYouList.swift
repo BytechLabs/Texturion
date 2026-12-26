@@ -88,14 +88,23 @@ struct NeedsYouList: View {
     }
 
     private func waitingRow(_ customer: WaitingCustomer) -> some View {
-        PersonRow(
+        let missed: ForYouMissedCall? = customer.missed
+        let sign: RowSign? = missed.map { RowSign(symbol: $0.voicemail ? "recordingtape" : "phone.down", color: BrandColor.overdueAmber) }
+        return PersonRow(
             name: customer.contact?.name,
             phone: customer.contact?.phone_e164,
-            detail: plainText(messagePreview(customer.said, locale: appLocale)),
+            detail: plainText(whyTheyWait(customer)),
+            detailColor: missed == nil ? BrandColor.muted600 : BrandColor.overdueAmber,
             at: customer.at,
             chip: customer.isNew ? text("inbox.forYouNewLead") : nil,
+            sign: sign,
             onOpen: { actions.openConversation(customer.conversationId) }
         )
+    }
+
+    private func whyTheyWait(_ customer: WaitingCustomer) -> String {
+        guard let missed = customer.missed else { return messagePreview(customer.said, locale: appLocale) }
+        return missed.voicemail ? text("thread.sysLeftVoicemail") : text("thread.sysMissedCall")
     }
 }
 

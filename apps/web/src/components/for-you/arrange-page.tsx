@@ -99,7 +99,7 @@ export function ArrangePage({
             return (
               <li
                 key={id}
-                className={cn("flex min-h-14 items-center gap-1 bg-app-paper pl-1 pr-4", dragged?.id === id && "relative bg-app-hover app-shadow-float")}
+                className={cn("flex min-h-14 items-center gap-1 bg-app-paper pl-1 pr-4", menuOf === id && "bg-app-hover", dragged?.id === id && "relative bg-app-hover app-shadow-float")}
               >
                 <DropdownMenu open={menuOf === id} onOpenChange={(isOpen) => setMenuOf(isOpen ? id : null)}>
                   <DropdownMenuTrigger

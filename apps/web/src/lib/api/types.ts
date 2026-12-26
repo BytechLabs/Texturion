@@ -2712,6 +2712,12 @@ export interface NotificationPrefs {
 // guessed.
 // ---------------------------------------------------------------------------
 
+/** A call nobody took or returned, with nothing said on either side since. */
+export interface ForYouMissedCall {
+  at: string;
+  voicemail: boolean;
+}
+
 /** One conversation card in the /for-you "Waiting on you" section. */
 export interface ForYouWaiting {
   conversation_id: string;
@@ -2725,6 +2731,7 @@ export interface ForYouWaiting {
   urgency: number;
   /** Absent from an older Worker, null when nothing has been said yet. */
   last_message?: ConversationSnippet | null;
+  missed_call?: ForYouMissedCall | null;
 }
 
 export interface ForYouTextAlert {
@@ -2786,6 +2793,7 @@ export interface ForYouTriageConversation {
   unread: boolean;
   /** Absent from an older Worker, null when nothing has been said yet. */
   last_message?: ConversationSnippet | null;
+  missed_call?: ForYouMissedCall | null;
 }
 
 /** One unassigned task in the owner/admin "Needs an owner" strip. */

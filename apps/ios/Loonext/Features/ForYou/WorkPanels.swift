@@ -64,10 +64,7 @@ struct RecentCallsPanel: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        PanelSection(
-            AppStrings.translate(appLocale, "inbox.forYouRecentCalls"),
-            glance: calls.first.map { latest in timedText(locale: appLocale) { time in time(latest.started_at) } }
-        ) {
+        PanelSection(AppStrings.translate(appLocale, "inbox.forYouRecentCalls")) {
             ForEach(Array(calls.enumerated()), id: \.element.id) { index, call in
                 if index > 0 { RowDivider() }
                 row(call)

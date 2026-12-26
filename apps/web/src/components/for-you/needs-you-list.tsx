@@ -1,7 +1,7 @@
 "use client";
 
 import { firstNeeds, NEEDS_SHOWN } from "@loonext/shared";
-import { BellRing, Check, MessageCircleOff, TriangleAlert } from "lucide-react";
+import { BellRing, Check, MessageCircleOff, PhoneMissed, TriangleAlert, Voicemail } from "lucide-react";
 import { useState } from "react";
 
 import { Avatar, Row, SeeAll, ShowAll, Sign } from "@/components/for-you/row";
@@ -33,14 +33,20 @@ function TextAlertRow({ item }: { item: ForYouTextAlert }) {
 function WaitingRow({ item }: { item: ForYouWaiting | ForYouTriageConversation }) {
   const t = useT();
   const name = contactDisplayName(item.contact, t);
+  const { missed_call: missed, last_message: said } = item;
   return (
     <Row
       href={`/inbox/${item.conversation_id}`}
-      lead={<Avatar name={name} />}
+      lead={missed ? <Sign icon={missed.voicemail ? Voicemail : PhoneMissed} warn /> : <Avatar name={name} />}
       title={name}
       chip={item.status === "new" ? t("inbox.forYouNewLead") : undefined}
-      detail={item.last_message ? previewLine(previewFromSnippet(item.last_message), t) : null}
-      figure={<Timestamp at={item.last_message_at} style="short" />}
+      detail={
+        missed
+          ? t(missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall")
+          : said && previewLine(previewFromSnippet(said), t)
+      }
+      warn={Boolean(missed)}
+      figure={<Timestamp at={missed?.at ?? item.last_message_at} style="short" />}
     />
   );
 }

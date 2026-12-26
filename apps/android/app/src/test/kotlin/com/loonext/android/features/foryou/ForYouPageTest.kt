@@ -34,11 +34,15 @@ import com.loonext.android.core.dashboard.DashboardLayout
 import com.loonext.android.core.dashboard.DashboardLayouts
 import com.loonext.android.core.dashboard.LayoutEntry
 import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.model.ContactSummary
 import com.loonext.android.core.model.ForYou
+import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -144,6 +148,22 @@ class ForYouPageTest {
     }
 
     @Test
+    fun `a customer whose call nobody took is in the list, by when they called`() {
+        val day = fullDay()
+        val texted = day.forYou.waiting_on_you.first()
+        val called = texted.copy(
+            conversation_id = "c9",
+            contact = ContactSummary("p9", "Leo Martin", "+14155560155"),
+            missed_call = ForYouMissedCall(Instant.now().minus(40, ChronoUnit.MINUTES).toString()),
+        )
+        open(day.copy(forYou = day.forYou.copy(waiting_on_you = listOf(texted, called))))
+        assertShown("Leo Martin")
+        assertShown("Missed call")
+        assertGone("Maria Alvarez")
+        shoot("for-you-missed-call")
+    }
+
+    @Test
     fun `a line says how much is there and what is late, and opens where it stands`() {
         open()
         assertGone("Swap the kitchen faucet")
@@ -179,7 +199,7 @@ class ForYouPageTest {
     @Test
     fun `with nothing to do it says so once, and a line with nothing in it isn't there`() {
         open(ForYouContent(ForYou(totals = ForYouTotals())))
-        assertShown("You're all caught up.")
+        assertShown("No texts or tasks waiting for you")
         assertGone("Unassigned tasks")
         assertGone("Recent calls")
     }

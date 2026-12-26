@@ -64,7 +64,13 @@ fun PipelineCard(report: PipelineReportResponse, onOpenConversation: (String) ->
     val showsRate = rate != null && (report.insight != null || report.insight_key != null)
     PanelSection(
         t("inbox.pipelineTitle"),
-        glance = plainText(if (showsRate) "$rate%" else "${report.current.won}/${report.current.quoted}"),
+        glance = plainText(
+            if (showsRate) {
+                "$rate%"
+            } else {
+                t("inbox.pipelineWonOf", "won" to report.current.won.toString(), "quoted" to report.current.quoted.toString())
+            },
+        ),
         action = {
             Text(
                 t("inbox.pipelineWindow"),

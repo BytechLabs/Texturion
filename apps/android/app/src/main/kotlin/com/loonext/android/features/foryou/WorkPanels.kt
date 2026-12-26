@@ -16,7 +16,6 @@ import com.loonext.android.features.thread.LineAction
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.plainText
-import com.loonext.android.ui.common.timedText
 
 /** Tasks nobody has yet. There is no tick: the thing to do with one is give it to somebody. */
 @Composable
@@ -65,8 +64,7 @@ internal fun OtherTasksPanel(
 @Composable
 internal fun RecentCallsPanel(calls: List<Call>, onOpenConversation: (String) -> Unit, onOpenCalls: (() -> Unit)?) {
     val locale = LocalAppLocale.current
-    val latest = calls.firstOrNull()?.let { call -> timedText(locale) { time -> time(call.started_at) } }
-    PanelSection(t("inbox.forYouRecentCalls"), glance = latest) {
+    PanelSection(t("inbox.forYouRecentCalls")) {
         calls.forEachIndexed { index, call ->
             if (index > 0) RowDivider()
             val outcome = callOutcomeLabel(call, locale)

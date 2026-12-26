@@ -40,7 +40,7 @@ export function Section({
   figure?: React.ReactNode;
   /** The same for the line alone, where the open panel leads with it. */
   glance?: React.ReactNode;
-  /** Only for something wrong. */
+  /** Only for something late. */
   alert?: string | null;
   /** A control that changes what the panel shows. */
   action?: React.ReactNode;
@@ -67,7 +67,7 @@ export function Section({
           >
             <span className="min-w-0 flex-1">
               <span className="block text-[13.5px] font-medium text-app-ink">{label}</span>
-              {alert && <span className="mt-0.5 block text-[12px] font-medium text-app-clay">{alert}</span>}
+              {alert && <span className="mt-0.5 block text-[12px] font-medium text-warning">{alert}</span>}
             </span>
             <span className="min-w-0 max-w-[50%] truncate text-[13.5px] tabular-nums text-app-muted">
               {figure ?? (open ? null : glance)}
@@ -95,7 +95,7 @@ export function Section({
     <section id={id}>
       <h2 className={cn(SECTION_LABEL_CLASS, "flex items-baseline gap-2 px-1 pb-2")}>
         {label}
-        {alert && <span className="text-app-clay">{alert}</span>}
+        {alert && <span className="text-warning">{alert}</span>}
         {(action ?? figure) !== undefined && <span className="ml-auto tabular-nums">{action ?? figure}</span>}
       </h2>
       <div className={cn("overflow-hidden rounded-app-card border border-app-line bg-app-paper", body)}>

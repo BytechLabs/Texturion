@@ -305,6 +305,23 @@ describe("the list of what needs this member", () => {
     expect(screen.getAllByText("Wendy Lead")).toHaveLength(4);
   });
 
+  it("says when somebody waits because nobody took their call, by when they called", () => {
+    const at = (hour: number) => new Date(2026, 6, 2, hour).toISOString();
+    const texted = { ...waitingItem, last_message_at: at(9), last_message: said() };
+    state.forYou = queue({
+      waiting_on_you: [
+        texted,
+        { ...texted, conversation_id: "conv-2", missed_call: { at: at(11), voicemail: false } },
+        { ...texted, conversation_id: "conv-3", missed_call: { at: at(10), voicemail: true } },
+      ],
+    });
+    show();
+    const rows = screen.getAllByRole("link", { name: /Wendy Lead/ }).map((row) => row.textContent);
+    expect(rows[0]).toContain("Missed call");
+    expect(rows[1]).toContain("Left a voicemail");
+    expect(rows[2]).toContain("Water is coming through the ceiling");
+  });
+
   it("gives a new lead nobody has to everybody (#416)", () => {
     const { has_overdue_task: _late, urgency: _urgency, assigned_user_id: _who, ...unassigned } = waitingItem;
     state.forYou = queue({ triage: { conversations: [{ ...unassigned, status: "new" }], tasks: [] } });
@@ -341,7 +358,7 @@ describe("the list of what needs this member", () => {
     expect(text(show())).not.toContain("caught up");
     cleanup();
     state.pending = false;
-    expect(text(show())).toContain("You're all caught up.");
+    expect(text(show())).toContain("No texts or tasks waiting for you");
   });
 });
 
@@ -444,7 +461,7 @@ describe("a conversation marked as spam that doesn't look like it (#342)", () =>
   it("is a line even when nothing else needs anybody", () => {
     state.spamReview = [flagged()];
     const page = text(show());
-    expect(page).toContain("You're all caught up.");
+    expect(page).toContain("No texts or tasks waiting for you");
     expect(page).toContain("Marked spam, still texting");
   });
 

@@ -52,7 +52,7 @@ function taskDetail(task: Partial<ForYouTask>, t: Translate): React.ReactNode {
     // Its own line where the two don't fit on one, so an address is never cut to make room.
     <span className="flex flex-wrap gap-x-2.5">
       {timing && (
-        <span className={cn(timing.late && "font-medium text-app-clay")}>
+        <span className={cn(timing.late && "font-medium text-warning")}>
           {timing.booked && <CalendarClock className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={1.75} aria-hidden />}
           {timing.text}
         </span>
