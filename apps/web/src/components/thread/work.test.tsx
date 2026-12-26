@@ -235,3 +235,19 @@ it("offers the booking with the quote they said yes to, in the words of the line
   await expect(booked.panel.findByText("Repipe the bath")).resolves.toBeInstanceOf(Element);
   expect(booked.panel.queryByRole("button", { name: "Book the work" })).toBeNull();
 });
+
+it("makes every late amount stand out when they owe more than one, with no button to press for the wrong one", async () => {
+  const { bar, panel } = await show({
+    payments: [
+      owed(),
+      owed({ id: "p2", amount_cents: 85_000, description: "Deck repair" }),
+      owed({ id: "p3", amount_cents: 9500, description: "Filters", created_at: from(-1) }),
+    ],
+  });
+  await expect(bar.findByText("$1,395 owed")).resolves.toBeInstanceOf(Element);
+  const look = (words: RegExp) => panel.getByText(words).closest("li")?.className ?? "";
+  expect(look(/Water heater/)).toContain("bg-");
+  expect(look(/Deck repair/)).toContain("bg-");
+  expect(look(/Filters/)).not.toContain("bg-");
+  expect(panel.queryByRole("button", { name: "Remind them" })).toBeNull();
+});

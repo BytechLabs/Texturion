@@ -117,11 +117,4 @@ final class ThreadTagsLogicTests: XCTestCase {
         XCTAssertEqual(GalleryScope.conversation("c1").owner, "conversations")
         XCTAssertEqual(GalleryScope.contact("k1").owner, "contacts")
     }
-
-    func testSizeLabelCoversBytesKilobytesMegabytesAndTheUnknownCase() {
-        XCTAssertNil(gallerySizeLabel(nil))
-        XCTAssertEqual(gallerySizeLabel(312), "312 B")
-        XCTAssertEqual(gallerySizeLabel(48 * 1024), "48 KB")
-        XCTAssertEqual(gallerySizeLabel(Int(2.4 * 1024 * 1024)), "2.4 MB")
-    }
 }

@@ -389,7 +389,7 @@ function TaskDetailLoaded({
                 ) : marks}
               >
                 <FieldLink href={`/tasks/planner?day=${booked.day}`}>
-                  {t("tasks.bookedWhen", { when: formatWhen(booked, new Date(), t) })}
+                  {t(isVisitOver ? "thread.leadWasBooked" : "tasks.bookedWhen", { when: formatWhen(booked, new Date(), t) })}
                 </FieldLink>
               </FieldRow>
             )}

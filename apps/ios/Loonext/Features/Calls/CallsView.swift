@@ -1237,10 +1237,13 @@ struct VoicemailPlayerRow: View {
                 .tint(BrandColor.accentMark)
                 .disabled(player == nil)
 
-                Text("\(formatTimer(elapsedMs: positionMs)) / \(formatVoicemailLength(seconds))")
-                    .font(.golos(10.5, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted600)
-                    .monospacedDigit()
+                // From a task, how long it is isn't known until it plays.
+                if durationMs > 1 {
+                    Text("\(formatTimer(elapsedMs: positionMs)) / \(length)")
+                        .font(.golos(10.5, weight: .semibold))
+                        .foregroundStyle(BrandColor.muted600)
+                        .monospacedDigit()
+                }
             }
             .padding(.vertical, 6)
             .padding(.leading, 6)
@@ -1292,6 +1295,10 @@ struct VoicemailPlayerRow: View {
             player = nil
             playing = false
         }
+    }
+
+    private var length: String {
+        seconds > 0 ? formatVoicemailLength(seconds) : formatTimer(elapsedMs: durationMs)
     }
 
     private func togglePlayback() {

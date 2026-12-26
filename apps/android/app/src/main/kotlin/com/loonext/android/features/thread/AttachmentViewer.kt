@@ -23,7 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material3.Icon
@@ -76,11 +76,9 @@ import kotlinx.coroutines.withContext
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
-private const val DELETE_FILE = "delete"
-private val FILE_ACTIONS = listOf(
-    RecordAction("save", "thread.saveAttachment", ActionGroup.ATTACHMENTS),
-    RecordAction(DELETE_FILE, "thread.deleteFile", ActionGroup.DANGER, destructive = true),
-)
+private val SAVE_FILE = RecordAction("save", "thread.saveAttachment", ActionGroup.ATTACHMENTS)
+private val DELETE_FILE = RecordAction("delete", "thread.deleteFile", ActionGroup.DANGER, destructive = true)
+private val REPORT_FILE = RecordAction("report", "thread.reportThisFile", ActionGroup.DANGER, destructive = true)
 
 private const val MAX_ZOOM = 4f
 private const val ZOOM_STEP = 0.5f
@@ -312,6 +310,8 @@ internal fun AttachmentSaveButton(
     withLabel: Boolean = false,
     /** Puts save in a menu with delete. */
     onDelete: (() -> Unit)? = null,
+    /** Puts save in a menu with report. */
+    onReport: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -347,12 +347,12 @@ internal fun AttachmentSaveButton(
         SecondaryButton(onClick = onSave, enabled = !saving, compact = true) {
             Text(if (saving) t("thread.savingAttachment") else label)
         }
-    } else if (onDelete != null) {
+    } else if (onDelete != null || onReport != null) {
         var menuOpen by remember { mutableStateOf(false) }
         Box {
             IconButton(onClick = { menuOpen = true }, enabled = !saving) {
                 Icon(
-                    Icons.Outlined.MoreVert,
+                    Icons.Outlined.MoreHoriz,
                     contentDescription = t("thread.fileActions", "name" to fileName),
                     modifier = Modifier.size(IconSize.Default),
                 )
@@ -360,8 +360,18 @@ internal fun AttachmentSaveButton(
             RecordMenu(
                 expanded = menuOpen,
                 onDismiss = { menuOpen = false },
-                actions = FILE_ACTIONS,
-                onSelect = { actionId, _ -> if (actionId == DELETE_FILE) onDelete() else onSave() },
+                actions = listOfNotNull(
+                    SAVE_FILE,
+                    DELETE_FILE.takeIf { onDelete != null },
+                    REPORT_FILE.takeIf { onReport != null },
+                ),
+                onSelect = { actionId, _ ->
+                    when (actionId) {
+                        DELETE_FILE.id -> onDelete?.invoke()
+                        REPORT_FILE.id -> onReport?.invoke()
+                        else -> onSave()
+                    }
+                },
             )
         }
     } else {

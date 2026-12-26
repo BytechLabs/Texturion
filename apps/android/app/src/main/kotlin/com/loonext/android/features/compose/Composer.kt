@@ -131,7 +131,6 @@ import com.loonext.android.ui.common.AiOrbState
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.RowDivider
-import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.touchTarget
 import com.loonext.android.ui.common.userMessage
@@ -2025,7 +2024,7 @@ fun TemplatePickerSheet(
                 .padding(horizontal = 20.dp),
         ) {
             Text(
-                t("thread.templates"),
+                t("thread.savedReplies"),
                 style = MaterialTheme.typography.headlineMedium.copy(fontSize = 21.sp),
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -2062,7 +2061,6 @@ fun TemplatePickerSheet(
                                 it.name.contains(query.trim(), ignoreCase = true) ||
                                 it.body.contains(query.trim(), ignoreCase = true)
                         }
-                        SectionHeader(t("thread.savedReplies"), count = matches.size)
                         Surface(
                             shape = MaterialTheme.shapes.large,
                             color = MaterialTheme.colorScheme.surface,

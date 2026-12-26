@@ -268,14 +268,4 @@ final class TasksFormatTests: XCTestCase {
             "Sam updated this task"
         )
     }
-
-    // MARK: formatBytes
-
-    func testFormatBytes() {
-        XCTAssertEqual(formatBytes(nil), "")
-        XCTAssertEqual(formatBytes(512), "512 B")
-        XCTAssertEqual(formatBytes(2048), "2 KB")
-        XCTAssertEqual(formatBytes(1024 * 1024), "1.0 MB")
-        XCTAssertEqual(formatBytes(3_670_016), "3.5 MB")
-    }
 }

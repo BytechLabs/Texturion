@@ -4,7 +4,6 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.GalleryItem
 import com.loonext.android.features.compose.MmsKind
 import com.loonext.android.features.compose.mmsKindOf
-import java.util.Locale
 
 /**
  * The gallery's two views (web parity: an Images | Files toggle).
@@ -47,16 +46,3 @@ fun galleryItemLabel(item: GalleryItem, locale: String?): String =
                 else -> "thread.mmsKindFile"
             },
         )
-
-/** "312 B" / "48 KB" / "2.4 MB" — null when the size wasn't recorded. */
-fun gallerySizeLabel(sizeBytes: Long?): String? {
-    if (sizeBytes == null || sizeBytes < 0) return null
-    return when {
-        sizeBytes < 1024 -> "$sizeBytes B"
-        sizeBytes < 1024 * 1024 -> "${(sizeBytes + 512) / 1024} KB"
-        else -> {
-            val mb = sizeBytes / (1024.0 * 1024.0)
-            String.format(Locale.US, "%.1f MB", mb)
-        }
-    }
-}

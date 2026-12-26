@@ -35,10 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +47,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +66,6 @@ import com.loonext.android.features.compose.MmsKind
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.CenteredLoading
-import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
@@ -427,7 +423,7 @@ internal fun GalleryPhoto(
     )
 }
 
-/** One file or video: what it is, how big, when, and its save and report. */
+/** One file or video: what it is and when, with its save and report in one menu. */
 @Composable
 internal fun GalleryFileRow(
     item: GalleryItem,
@@ -458,12 +454,7 @@ internal fun GalleryFileRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val meta = timedText { time ->
-                listOfNotNull(
-                    gallerySizeLabel(item.size_bytes),
-                    time(item.created_at).takeIf { it.isNotEmpty() },
-                ).joinToString(", ")
-            }
+            val meta = timedText { time -> time(item.created_at) }
             Text(
                 meta.visible,
                 style = MaterialTheme.typography.labelSmall,
@@ -471,36 +462,13 @@ internal fun GalleryFileRow(
                 modifier = Modifier.spokenAs(meta),
             )
         }
-        if (!video) {
-            val type = item.content_type.orEmpty()
-            AttachmentSaveButton(
-                type,
-                item.file_name ?: attachmentFileName(type),
-                mintOriginal = { mintOriginal(item) },
-            )
-        }
-        var menuOpen by rememberSaveable(item.id) { mutableStateOf(false) }
-        Box {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(
-                    Icons.Default.MoreVert,
-                    contentDescription = t(
-                        "thread.fileActions",
-                        "name" to label,
-                    ),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(t("thread.reportThisFile")) },
-                    onClick = {
-                        menuOpen = false
-                        onReport(item)
-                    },
-                )
-            }
-        }
+        val type = item.content_type.orEmpty()
+        AttachmentSaveButton(
+            type,
+            item.file_name ?: attachmentFileName(type),
+            mintOriginal = { mintOriginal(item) },
+            onReport = { onReport(item) },
+        )
     }
 }
 

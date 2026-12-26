@@ -271,6 +271,8 @@ struct AttachmentSaveButton: View {
     var withLabel = false
     /// Puts save in a menu with delete.
     var onDelete: (@MainActor () -> Void)?
+    /// Puts save in a menu with report.
+    var onReport: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
     @State private var confirmDelete = false
@@ -284,12 +286,15 @@ struct AttachmentSaveButton: View {
             appLocale, failed ? "thread.mediaSaveFailed" : "thread.saveAttachment"
         )
         Group {
-            if onDelete != nil {
+            if onDelete != nil || onReport != nil {
                 Menu {
                     Button(action: startSaving) { Label(label, systemImage: "square.and.arrow.down") }
-                    Button(role: .destructive) { confirmDelete = true } label: {
-                        Label(AppStrings.translate(appLocale, "thread.deleteFile"), systemImage: "trash")
+                    if onDelete != nil {
+                        Button(role: .destructive) { confirmDelete = true } label: {
+                            Label(AppStrings.translate(appLocale, "thread.deleteFile"), systemImage: "trash")
+                        }
                     }
+                    if let onReport { GalleryReportButton(onReport: onReport) }
                 } label: {
                     face(
                         icon: failed ? "exclamationmark.circle" : "ellipsis",

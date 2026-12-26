@@ -634,7 +634,7 @@ private fun NewConversationLoaded(
                         )
                     }
                     SecondaryButton(onClick = { templatePickerOpen = true }, compact = true) {
-                        Text(t("thread.templates"))
+                        Text(t("thread.savedReply"))
                     }
                     SecondaryButton(onClick = { sendLaterOpen = true }, enabled = canSend, compact = true) {
                         Text(t("thread.sendLater"))

@@ -1613,8 +1613,10 @@ internal fun VoicemailPlayerRow(
                         )
                     }
                 }
-                Text(
-                    "${formatTimer(positionMs.toLong())} / ${formatVoicemailLength(seconds)}",
+                // From a task, how long it is isn't known until it plays.
+                val length = if (seconds > 0) formatVoicemailLength(seconds) else formatTimer(durationMs.toLong())
+                if (durationMs > 0) Text(
+                    "${formatTimer(positionMs.toLong())} / $length",
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -155,11 +155,12 @@ internal fun TaskFields(
     Column(modifier.fillMaxWidth()) {
         booking?.invoke()
         if (due != null) {
+            val late = !done && due.isPast(now.toLocalDateTime())
             FieldRow(Icons.Outlined.CalendarToday, action = dueMarks) {
                 FieldButton(
-                    text = t("contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
+                    text = t(if (late) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
                     onClick = { pick(Picking.Due) },
-                    color = if (!done && due.isPast(now.toLocalDateTime())) warningInk() else MaterialTheme.colorScheme.onSurface,
+                    color = if (late) warningInk() else MaterialTheme.colorScheme.onSurface,
                 )
             }
         }

@@ -440,13 +440,12 @@ enum ThreadStrings {
             "thread.presenceReplyingMany": "{count} people are replying…",
 
             // --- Saved replies (#274 / #475) ---------------------------------------------
-            "thread.templates": "Templates",
             "thread.savedReplies": "Saved replies",
             "thread.noTemplates": "No saved replies yet. Add them in Settings.",
             "thread.nothingMatches": "Nothing matches.",
             "thread.templateHint":
                 "Type / in the composer to open these inline. They are shared with the crew.",
-            "thread.searchTemplates": "Search templates…",
+            "thread.searchTemplates": "Search saved replies…",
             "thread.insert": "Insert",
 
             // --- Send later (#233 / #539) --------------------------------------------------
@@ -481,7 +480,7 @@ enum ThreadStrings {
             "thread.lateThereUnknown": "between 8pm and 8am",
             "thread.wait": "Wait",
             "thread.theirTimeAskFirst":
-                "It's {time} for this customer. We'll ask before sending this late.",
+                "It's {time} for this customer. We'll ask before sending.",
             "thread.theirTime": "It's {time} for them.",
 
             // ── #228 pass 2: the composer, the timeline's system lines,
@@ -1280,14 +1279,13 @@ enum ThreadStrings {
             "thread.presenceReplyingMany": "{count} personnes rédigent une réponse…",
 
             // --- Saved replies (#274 / #475) ---------------------------------------------
-            "thread.templates": "Modèles",
             "thread.savedReplies": "Réponses enregistrées",
             "thread.noTemplates": "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
             "thread.nothingMatches": "Aucun résultat.",
             "thread.templateHint":
                 "Tapez / dans la zone de rédaction pour les ouvrir. Ils sont partagés avec "
                 + "l'équipe",
-            "thread.searchTemplates": "Rechercher des modèles…",
+            "thread.searchTemplates": "Rechercher dans les réponses enregistrées…",
             "thread.insert": "Insérer",
 
             // --- Send later (#233 / #539) --------------------------------------------------
@@ -1323,7 +1321,7 @@ enum ThreadStrings {
             "thread.lateThereUnknown": "entre 20 h et 8 h",
             "thread.wait": "Attendre",
             "thread.theirTimeAskFirst":
-                "Il est {time} chez ce client. Nous demanderons avant d'envoyer si tard.",
+                "Il est {time} chez ce client. Nous demanderons avant d'envoyer.",
             "thread.theirTime": "Il est {time} chez lui.",
 
             // ── #228 pass 2: the composer, the timeline's system lines,

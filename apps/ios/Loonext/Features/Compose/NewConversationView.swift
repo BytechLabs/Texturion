@@ -643,7 +643,7 @@ private struct NewConversationLoaded: View {
             }
             .disabled(composer.photos.count >= maxPhotos)
             .accessibilityLabel(t("thread.addToMessage"))
-            Button(t("thread.templates")) { templatePickerOpen = true }
+            Button(t("thread.savedReply")) { templatePickerOpen = true }
                 .buttonStyle(.secondary)
                 .controlSize(.small)
             Button(t("thread.sendLater")) { sendLaterOpen = true }

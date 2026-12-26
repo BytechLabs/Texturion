@@ -1641,7 +1641,7 @@ struct TemplatePickerSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(t("thread.templates"))
+            Text(t("thread.savedReplies"))
                 .font(.display(21))
                 .foregroundStyle(BrandColor.ink)
             content

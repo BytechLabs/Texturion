@@ -257,7 +257,7 @@ export const inboxEn = {
     "Add a short message. The first text in a new conversation can't be just " +
     "an attachment.",
   composeLocalTimeQuiet:
-    "It's {time} for this customer. We'll ask before sending this late.",
+    "It's {time} for this customer. We'll ask before sending.",
   composeLocalTime: "It's {time} for them.",
   composeQuietTitle: "It's {time} for this customer.",
   composeQuietTitleUnknown: "It's late where this customer is.",
@@ -733,8 +733,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
     "Ajoutez un court message. Le premier texto d'une nouvelle conversation " +
     "ne peut pas être seulement une pièce jointe.",
   composeLocalTimeQuiet:
-    "Il est {time} chez ce client. Nous demanderons confirmation avant " +
-    "d'envoyer aussi tard.",
+    "Il est {time} chez ce client. Nous demanderons avant d'envoyer.",
   composeLocalTime: "Il est {time} chez lui.",
   composeQuietTitle: "Il est {time} chez ce client.",
   composeQuietTitleUnknown: "Il est tard là où se trouve ce client.",

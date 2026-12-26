@@ -2,7 +2,6 @@ package com.loonext.android.features.thread
 
 import com.loonext.android.core.model.GalleryItem
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Pure gallery helpers (#165): the Images|Files split and the file labels. */
@@ -54,13 +53,5 @@ class GalleryLogicTest {
         assertEquals("Photo", galleryItemLabel(item("x", "image"), "en"))
         assertEquals("File", galleryItemLabel(item("x", "file", source = "note", fileName = "  "), "en"))
         assertEquals("Fichier", galleryItemLabel(item("x", "file"), "fr-CA"))
-    }
-
-    @Test
-    fun `size label covers bytes kilobytes megabytes and the unknown case`() {
-        assertNull(gallerySizeLabel(null))
-        assertEquals("312 B", gallerySizeLabel(312))
-        assertEquals("48 KB", gallerySizeLabel(48 * 1024))
-        assertEquals("2.4 MB", gallerySizeLabel((2.4 * 1024 * 1024).toLong()))
     }
 }

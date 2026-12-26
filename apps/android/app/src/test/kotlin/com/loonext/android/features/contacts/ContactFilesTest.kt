@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
 import java.nio.IntBuffer
@@ -111,10 +112,12 @@ class ContactFilesTest {
             Thread.sleep(50)
             compose.waitForIdle()
         }
+        keep(name, compose.onRoot().captureToImage().asAndroidBitmap())
+    }
+
+    private fun keep(name: String, picture: Bitmap) {
         val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
-        file.outputStream().use {
-            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
+        file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test
@@ -131,6 +134,18 @@ class ContactFilesTest {
         // Back on the tab they left, not on Details.
         waitFor("See all photos and files")
         assertTrue(server.sent.none { "/v1/conversations/" in it && "attachments" in it })
+    }
+
+    @Test
+    fun `a file keeps save and report behind one button`() {
+        show(photos = 2)
+        waitFor("permit.pdf")
+        compose.onNodeWithContentDescription("Actions for permit.pdf").performClick()
+        waitFor("Save")
+        keep("customer-files-menu", compose.pictureOfAllWindows())
+        compose.onNodeWithText("Report this file").performClick()
+        waitFor("Report")
+        assertTrue(server.sent.none { "report" in it })
     }
 
     @Test

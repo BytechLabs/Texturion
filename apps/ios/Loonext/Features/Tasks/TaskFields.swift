@@ -143,7 +143,10 @@ struct TaskFields: View {
             TaskRowWithActions {
                 pressable(
                     "calendar.badge.clock",
-                    text("contactsTasks.bookedWhen", ["when": words(booked)]),
+                    text(
+                        actions.bookAgain == nil ? "contactsTasks.bookedWhen" : "thread.leadWasBooked",
+                        ["when": words(booked)]
+                    ),
                     action: openPlanner
                 )
             } actions: {
@@ -160,7 +163,10 @@ struct TaskFields: View {
             TaskRowWithActions {
                 pressable(
                     "calendar",
-                    text("contactsTasks.dueWhen", ["when": words(due.when)]),
+                    text(
+                        values.isOverdue ? "thread.leadWasDue" : "contactsTasks.dueWhen",
+                        ["when": words(due.when)]
+                    ),
                     color: values.isOverdue ? BrandColor.overdueAmber : BrandColor.ink
                 ) { sheet = .due }
             } actions: {

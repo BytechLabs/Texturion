@@ -486,13 +486,12 @@ object ThreadStrings : AppStrings.Section {
         "thread.presenceReplyingMany" to "{count} people are replying…",
 
         // --- Saved replies (#274 / #475) ----------------------------------------------
-        "thread.templates" to "Templates",
         "thread.savedReplies" to "Saved replies",
         "thread.noTemplates" to "No saved replies yet. Add them in Settings.",
         "thread.nothingMatches" to "Nothing matches.",
         "thread.templateHint" to
             "Type / in the composer to open these inline. They are shared with the crew.",
-        "thread.searchTemplates" to "Search templates…",
+        "thread.searchTemplates" to "Search saved replies…",
         "thread.insert" to "Insert",
 
         // --- Send later (#233 / #539) ---------------------------------------------------
@@ -544,7 +543,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.lateThereUnknown" to "between 8pm and 8am",
         "thread.wait" to "Wait",
         "thread.theirTimeAskFirst" to
-            "It's {time} for this customer. We'll ask before sending this late.",
+            "It's {time} for this customer. We'll ask before sending.",
         "thread.theirTime" to "It's {time} for them.",
 
         // --- The banner that stands in for the composer (#315/#363/#396/#423) ---
@@ -1327,14 +1326,13 @@ object ThreadStrings : AppStrings.Section {
         "thread.presenceReplyingMany" to "{count} personnes rédigent une réponse…",
 
         // --- Saved replies (#274 / #475) ----------------------------------------------
-        "thread.templates" to "Modèles",
         "thread.savedReplies" to "Réponses enregistrées",
         "thread.noTemplates" to "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
         "thread.nothingMatches" to "Aucun résultat.",
         "thread.templateHint" to
             "Tapez / dans la zone de rédaction pour les ouvrir. Ils sont partagés avec " +
             "l'équipe",
-        "thread.searchTemplates" to "Rechercher des modèles…",
+        "thread.searchTemplates" to "Rechercher dans les réponses enregistrées…",
         "thread.insert" to "Insérer",
 
         // --- Send later (#233 / #539) ---------------------------------------------------
@@ -1387,7 +1385,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.lateThereUnknown" to "entre 20 h et 8 h",
         "thread.wait" to "Attendre",
         "thread.theirTimeAskFirst" to
-            "Il est {time} chez ce client. Nous demanderons avant d'envoyer si tard.",
+            "Il est {time} chez ce client. Nous demanderons avant d'envoyer.",
         "thread.theirTime" to "Il est {time} chez lui.",
 
         // --- The banner that stands in for the composer -------------------------

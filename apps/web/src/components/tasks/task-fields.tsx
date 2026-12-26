@@ -133,7 +133,7 @@ export function TaskFields({
         <FieldRow icon={CalendarDays} action={dueMarks}>
           <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
             <FieldButton empty={!due} className={cn(overdue && "text-warning")}>
-              {due ? t("tasks.dueWhen", { when: formatWhen(dueWhen(due), now, t) }) : t("tasks.addDueDate")}
+              {due ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due), now, t) }) : t("tasks.addDueDate")}
             </FieldButton>
           </DueField>
         </FieldRow>

@@ -196,13 +196,3 @@ func taskEventSentence(
         return nil
     }
 }
-
-/// "512 B" / "12 KB" / "3.5 MB" for a file cell; nil size renders nothing.
-func formatBytes(_ bytes: Int?) -> String {
-    guard let bytes else { return "" }
-    if bytes >= 1024 * 1024 {
-        return String(format: "%.1f MB", Double(bytes) / 1024.0 / 1024.0)
-    }
-    if bytes >= 1024 { return "\(bytes / 1024) KB" }
-    return "\(bytes) B"
-}

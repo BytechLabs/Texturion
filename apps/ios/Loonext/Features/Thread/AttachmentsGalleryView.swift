@@ -59,15 +59,6 @@ func galleryItemLabel(_ item: GalleryItem, _ locale: String?) -> String {
     return AppStrings.translate(locale, "thread.fileAttachment")
 }
 
-/// "312 B" / "48 KB" / "2.4 MB" — nil when the size wasn't recorded.
-func gallerySizeLabel(_ sizeBytes: Int?) -> String? {
-    guard let sizeBytes, sizeBytes >= 0 else { return nil }
-    if sizeBytes < 1024 { return "\(sizeBytes) B" }
-    if sizeBytes < 1024 * 1024 { return "\((sizeBytes + 512) / 1024) KB" }
-    let mb = Double(sizeBytes) / (1024.0 * 1024.0)
-    return String(format: "%.1f MB", locale: Locale(identifier: "en_US_POSIX"), mb)
-}
-
 // MARK: - Screen
 
 /// "Photos & files": the gallery of a conversation, or of everything a customer
@@ -345,7 +336,7 @@ struct GalleryPhotoTile: View {
     }
 }
 
-/// One file or video: what it is, how big, when, and a way to save it.
+/// One file or video: what it is and when, with its save and report in one menu.
 @MainActor
 struct GalleryFileRow: View {
     let item: GalleryItem
@@ -373,34 +364,28 @@ struct GalleryFileRow: View {
                             .font(.golos(13.5, weight: .semibold))
                             .foregroundStyle(BrandColor.ink)
                             .lineLimit(1)
-                        sizeAndTime
+                        time
                     }
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if !isGalleryVideo(item) {
-                AttachmentSaveButton(
-                    fileName: item.file_name ?? attachmentFileName(item.content_type ?? ""),
-                    mintOriginal: {
-                        try await repo.attachmentUrl(
-                            companyId: companyId, attachmentId: item.id, variant: "original"
-                        ).url
-                    }
-                )
-            }
+            AttachmentSaveButton(
+                fileName: item.file_name ?? attachmentFileName(item.content_type ?? ""),
+                mintOriginal: {
+                    try await repo.attachmentUrl(
+                        companyId: companyId, attachmentId: item.id, variant: "original"
+                    ).url
+                },
+                onReport: onReport
+            )
         }
         .contextMenu { GalleryReportButton(onReport: onReport) }
     }
 
-    private var sizeAndTime: some View {
-        let meta = timedText(locale: appLocale) { time in
-            [gallerySizeLabel(item.size_bytes), time(item.created_at)]
-                .compactMap { $0 }
-                .filter { !$0.isEmpty }
-                .joined(separator: ", ")
-        }
+    private var time: some View {
+        let meta = timedText(locale: appLocale) { time in time(item.created_at) }
         return Text(meta.visible)
             .spokenAs(meta)
             .font(.golos(11))
@@ -423,7 +408,7 @@ struct GalleryFileRow: View {
 /// #317: the one secondary action a gallery item has. A thumbnail has no room for
 /// a button and long-press is what a phone user already reaches for, so the photo
 /// and the file behave identically.
-private struct GalleryReportButton: View {
+struct GalleryReportButton: View {
     let onReport: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -563,13 +548,8 @@ extension View {
             HStack(spacing: 12) {
                 Image(systemName: "doc")
                     .foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(galleryItemLabel(item, nil))
-                        .font(.golos(16))
-                    Text(gallerySizeLabel(item.size_bytes) ?? "")
-                        .font(.golos(12))
-                        .foregroundStyle(.secondary)
-                }
+                Text(galleryItemLabel(item, nil))
+                    .font(.golos(16))
             }
         }
     }

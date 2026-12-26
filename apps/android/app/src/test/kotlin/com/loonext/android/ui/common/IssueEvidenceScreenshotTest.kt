@@ -534,6 +534,10 @@ class IssueEvidenceScreenshotTest {
         press("Add a due date", then = "Next week")
     }
 
+    @Test fun `task-late light`() = task("task-late", dark = false, fields = listOf(
+        """"due_on":"${ZonedDateTime.now().minusDays(2).toLocalDate()}","assignee_ids":["usr_1"]""",
+    )) { compose.waitUntil(10_000) { compose.onAllNodes(hasText("Was due", substring = true)).fetchSemanticsNodes().isNotEmpty() } }
+
     @Test fun `task-repeat light`() = task("task-repeat", dark = false) { press("Repeat", then = "Every month") }
 
     @Test fun `task-waiting-notes light`() = taskWithWaitingNotes("task-waiting-notes", dark = false)

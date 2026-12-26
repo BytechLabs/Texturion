@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 
-import { fileLabel, formatBytes, groupByDate, itemsForTab, sourceLabel } from './gallery-grouping';
+import { fileLabel, groupByDate, itemsForTab, sourceLabel } from './gallery-grouping';
 import type { GalleryTab } from './gallery-grouping';
 import { AttachmentViewer } from "./attachment-viewer";
 
@@ -262,7 +262,6 @@ export function GalleryThumb({
 /** A file row (name, origin, size, date) with a signed-URL download. */
 export function GalleryFileRow({ item, onOpen }: { item: GalleryItem; onOpen: () => void }) {
   const t = useT();
-  const size = formatBytes(item.size_bytes);
   const video = mmsMediaKind(item.content_type) === "video";
   const label = fileLabel(item, t);
   const className = "flex w-full items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-app-hover";
@@ -274,8 +273,7 @@ export function GalleryFileRow({ item, onOpen }: { item: GalleryItem; onOpen: ()
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-foreground">{label}</span>
         <span className="block text-[11px] tabular-nums text-muted-foreground">
-          {sourceLabel(item.source, t)}
-          {size ? `, ${size}` : ""},{" "}
+          {sourceLabel(item.source, t)},{" "}
           <Timestamp at={item.created_at} style="short" />
         </span>
       </span>

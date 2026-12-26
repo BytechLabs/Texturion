@@ -792,7 +792,10 @@ private fun TaskDetailFields(
                 FieldRow(Icons.Outlined.EditCalendar, action = if (isVisitOver) bookAgain else marks) {
                     val at = bookedAt.atZone(now.zone)
                     FieldButton(
-                        text = t("contactsTasks.bookedWhen", "when" to formatWhen(TaskWhen(at.toLocalDate(), at, booked = true), now, locale)),
+                        text = t(
+                            if (isVisitOver) "thread.leadWasBooked" else "contactsTasks.bookedWhen",
+                            "when" to formatWhen(TaskWhen(at.toLocalDate(), at, booked = true), now, locale),
+                        ),
                         onClick = { onPlan(PlannerStart(day = bookedAt.atZone(workspaceZone).toLocalDate(), bookTask = null)) },
                     )
                 }

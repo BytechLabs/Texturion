@@ -169,7 +169,12 @@ export function MoneyLines({ lines, pressing }: { lines: MoneyLine[]; pressing: 
     <div>
       <ul>
         {(open ? lines : lines.slice(0, LINES_SHOWN)).map((line) => (
-          <Line key={line.id} line={line} lead={pressing?.id === line.id ? pressing : undefined} />
+          <Line
+            key={line.id}
+            line={line}
+            lead={pressing?.id === line.id ? pressing : undefined}
+            isOwed={pressing?.id === "owed" && line.tone === "late"}
+          />
         ))}
       </ul>
       {hidden > 0 && (
@@ -182,15 +187,20 @@ export function MoneyLines({ lines, pressing }: { lines: MoneyLine[]; pressing: 
   );
 }
 
-function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
+function Line({ line, lead, isOwed }: {
+  line: MoneyLine;
+  lead?: Pressing;
+  /** One of the amounts the conversation leads with, which stand out together and keep their own words. */
+  isOwed: boolean;
+}) {
   const t = useT();
   // Work they said yes to is green until it is booked, also where the conversation leads with something else.
-  const tone = lead?.tone ?? (line.toBook ? "good" : undefined);
+  const tone = lead?.tone ?? (isOwed ? "late" : (line.toBook ? "good" : undefined));
   const { title, detail } = lead && !lead.quiet ? lead : line;
   const Icon = line.icon;
   // Beside a row of amounts a button gets pressed for the wrong amount, so an amount keeps
   // it in the menu unless the conversation leads with it.
-  const showsStep = tone !== undefined;
+  const showsStep = tone !== undefined && !isOwed;
   const more = showsStep ? line.more : [...(line.main?.actions ?? []), ...line.more];
   const late = !tone && line.tone === "late" && "text-warning";
   const look = cn(
