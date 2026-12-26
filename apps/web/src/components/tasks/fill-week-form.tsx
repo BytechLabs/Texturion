@@ -105,13 +105,13 @@ export function FillWeekForm({ week, from, saving, onBook }: {
             )}
           </div>
         )}
-        {texts.length > 0 && (
-          <label className="flex min-h-9 items-center gap-2 text-sm">
-            <Checkbox checked={text} onCheckedChange={(checked) => setText(checked === true)} />
-            {t("tasks.planTextBooked")}
-          </label>
-        )}
-        <DialogFooter isPinned>
+        <DialogFooter isPinned className="flex-col">
+          {texts.length > 0 && (
+            <label className="mr-auto flex min-h-9 items-center gap-2 text-sm">
+              <Checkbox checked={text} onCheckedChange={(checked) => setText(checked === true)} />
+              {t("tasks.planTextBooked")}
+            </label>
+          )}
           <Button type="submit" size="sm" disabled={isError || isPlaceholderData || visits.length === 0 || saving}>
             {visits.length === 1 ? t("tasks.planBookAllOne") : t("tasks.planBookAllMany", { count: visits.length })}
           </Button>

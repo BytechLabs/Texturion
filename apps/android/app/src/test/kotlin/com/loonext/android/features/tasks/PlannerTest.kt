@@ -374,7 +374,7 @@ class PlannerTest {
         waitFor("Give to Dana")
         compose.waitUntil(10_000) { moveAsks.any { it["give_to"] == "dana" && it["person"] == "sam" } }
         compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Give to Dana").assertIsEnabled() }.isSuccess }
-        compose.onNodeWithText("Text the customers about the change").performScrollTo().assertIsOn().performClick()
+        compose.onNodeWithText("Text the customers about the change").assertIsOn().performClick()
         compose.onNodeWithText("Give to Dana").performClick()
         waitFor("Dana has these visits now.")
         assertEquals(listOf(TaskReminder("sink", on = false)), change(0).reminders)
@@ -452,7 +452,7 @@ class PlannerTest {
         show()
         openPaint()
         waitFor("Who")
-        compose.onNodeWithText("Text Maria about this visit").performScrollTo().assertIsOn().performClick()
+        compose.onNodeWithText("Text Maria about this visit").assertIsOn().performClick()
         inSheet("Book").performClick()
         waitForSent(1)
         assertEquals(listOf(TaskReminder("paint", on = false)), change(0).reminders)

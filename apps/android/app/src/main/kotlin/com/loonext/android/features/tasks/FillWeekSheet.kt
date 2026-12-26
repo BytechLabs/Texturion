@@ -88,6 +88,9 @@ internal fun FillWeekSheet(
         t("contactsTasks.planBookAllTitle"),
         onDismiss,
         footer = {
+            if (!booked?.texts.isNullOrEmpty()) {
+                SwitchRow(t("contactsTasks.planTextBooked"), textCustomers) { textCustomers = it }
+            }
             Button(
                 onClick = {
                     booked?.let {
@@ -140,9 +143,6 @@ internal fun FillWeekSheet(
                     }
                 }
             }
-        }
-        if (!booked?.texts.isNullOrEmpty()) {
-            SwitchRow(t("contactsTasks.planTextBooked"), textCustomers) { textCustomers = it }
         }
     }
 }

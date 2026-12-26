@@ -156,21 +156,21 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
             ]} />
           </div>
         )}
-        {customer && (
-          <label className="flex min-h-9 items-center gap-2 text-sm">
-            <Checkbox checked={text ?? customer.on} onCheckedChange={(checked) => setText(checked === true)} />
-            {customer.customer
-              ? t("tasks.planText", { name: customer.customer })
-              : t("tasks.planTextCustomer")}
-          </label>
-        )}
-        {editing && task?.repeats && (
-          <label className="flex min-h-9 items-center gap-2 text-sm">
-            <Checkbox checked={later} onCheckedChange={(checked) => setLater(checked === true)} />
-            {t("tasks.planLaterToo")}
-          </label>
-        )}
-        <DialogFooter isPinned className="flex-row items-center gap-2 sm:justify-between">
+        <DialogFooter isPinned className="flex-row flex-wrap items-center gap-2 sm:justify-between">
+          {customer && (
+            <label className="flex min-h-9 w-full items-center gap-2 text-sm">
+              <Checkbox checked={text ?? customer.on} onCheckedChange={(checked) => setText(checked === true)} />
+              {customer.customer
+                ? t("tasks.planText", { name: customer.customer })
+                : t("tasks.planTextCustomer")}
+            </label>
+          )}
+          {editing && task?.repeats && (
+            <label className="flex min-h-9 w-full items-center gap-2 text-sm">
+              <Checkbox checked={later} onCheckedChange={(checked) => setLater(checked === true)} />
+              {t("tasks.planLaterToo")}
+            </label>
+          )}
           {editing && task ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

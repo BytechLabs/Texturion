@@ -115,7 +115,7 @@ function DialogFooter({
       data-slot="dialog-footer"
       className={cn(
         "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-        isPinned && "sticky bottom-0 z-10 -mx-6 -mb-6 bg-background px-6 pt-3 pb-6",
+        isPinned && "sticky -bottom-6 z-10 -mx-6 -mb-6 bg-background px-6 pt-3 pb-6",
         className
       )}
       {...props}

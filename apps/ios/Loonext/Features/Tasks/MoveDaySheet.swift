@@ -66,13 +66,13 @@ struct MoveDaySheet: View {
                         dates: (ask.to ?? move?.to).map { [$0] } ?? [],
                         isOpen: { $0 >= opened.today && ($0 != date || ask.giveTo != nil) }
                     ) { ask.to = $0 }
-                    visits
                     if let move, !move.texts.isEmpty {
                         Toggle(text("contactsTasks.planTextCustomers"), isOn: $textsCustomers)
                             .font(.golos(15))
                             .foregroundStyle(BrandColor.ink)
                             .frame(minHeight: 44)
                     }
+                    visits
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)

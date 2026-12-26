@@ -137,6 +137,17 @@ internal fun BookingSheet(
             }
         },
         footer = {
+            if (customer != null) {
+                SwitchRow(
+                    label = customer.customer?.let { t("contactsTasks.planText", "name" to it) }
+                        ?: t("contactsTasks.planTextCustomer"),
+                    checked = text ?: customer.on,
+                    onChange = { text = it },
+                )
+            }
+            if (editing != null && task?.repeats == true) {
+                SwitchRow(t("contactsTasks.planLaterToo"), later) { later = it }
+            }
             InlineError(error)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (editing == null && task != null) {
@@ -216,17 +227,6 @@ internal fun BookingSheet(
                     fillWidth = true,
                 )
             }
-        }
-        if (customer != null) {
-            SwitchRow(
-                label = customer.customer?.let { t("contactsTasks.planText", "name" to it) }
-                    ?: t("contactsTasks.planTextCustomer"),
-                checked = text ?: customer.on,
-                onChange = { text = it },
-            )
-        }
-        if (editing != null && task?.repeats == true) {
-            SwitchRow(t("contactsTasks.planLaterToo"), later) { later = it }
         }
     }
 }

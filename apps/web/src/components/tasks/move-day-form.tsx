@@ -138,13 +138,13 @@ export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
             {move.visits.length === 0 && <li className="text-sm text-app-muted">{t("tasks.planMoveNone")}</li>}
           </ul>
         )}
-        {move && move.texts.length > 0 && (
-          <label className="flex min-h-9 items-center gap-2 text-sm">
-            <Checkbox checked={text} onCheckedChange={(checked) => setText(checked === true)} />
-            {t("tasks.planTextCustomers")}
-          </label>
-        )}
-        <DialogFooter isPinned>
+        <DialogFooter isPinned className="flex-col">
+          {move && move.texts.length > 0 && (
+            <label className="mr-auto flex min-h-9 items-center gap-2 text-sm">
+              <Checkbox checked={text} onCheckedChange={(checked) => setText(checked === true)} />
+              {t("tasks.planTextCustomers")}
+            </label>
+          )}
           <Button type="submit" size="sm" disabled={!isReady || saving}>
             {giveTo ? t("tasks.planGiveTo", { name: nameOf(giveTo) }) : t("tasks.planMove")}
           </Button>

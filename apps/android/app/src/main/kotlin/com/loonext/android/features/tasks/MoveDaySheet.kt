@@ -104,6 +104,9 @@ internal fun MoveDaySheet(
         t("contactsTasks.planMoveDayTitle", "day" to TimestampFormat.fullDay(LocalDate.parse(date), locale)),
         onDismiss,
         footer = {
+            if (!move?.texts.isNullOrEmpty()) {
+                SwitchRow(t("contactsTasks.planTextCustomers"), textCustomers) { textCustomers = it }
+            }
             Button(
                 onClick = { move?.let { onMove(it.change(textCustomers), message(it)) } },
                 enabled = isReady && !busy,
@@ -163,9 +166,6 @@ internal fun MoveDaySheet(
                     }
                 }
             }
-        }
-        if (!move?.texts.isNullOrEmpty()) {
-            SwitchRow(t("contactsTasks.planTextCustomers"), textCustomers) { textCustomers = it }
         }
     }
 }

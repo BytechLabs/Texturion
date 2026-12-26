@@ -27,13 +27,13 @@ struct FillWeekSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     peopleSection
-                    visits
                     if let booked, !booked.texts.isEmpty {
                         Toggle(text("contactsTasks.planTextBooked"), isOn: $textsCustomers)
                             .font(.golos(15))
                             .foregroundStyle(BrandColor.ink)
                             .frame(minHeight: 44)
                     }
+                    visits
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)
