@@ -256,7 +256,7 @@ final class ConversationPicturesTests: XCTestCase {
                     onRetryMoney: {},
                     actions: WorkPanelActions(
                         onRetryTasks: {}, onTaskDone: { _ in }, onNewTask: {}, onOpenTask: { _ in },
-                        onAddNote: {}, onOpenNote: { _ in }, onOpenGallery: {}, onOpenHistory: {}, onOpenDetails: {}
+                        onOpenNote: { _ in }, onOpenGallery: {}, onOpenHistory: {}, onOpenDetails: {}
                     )
                 ) { EmptyView() }
             }

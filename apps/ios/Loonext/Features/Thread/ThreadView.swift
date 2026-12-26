@@ -577,10 +577,6 @@ private struct ThreadBody: View {
                 )
             },
             onOpenTask: { AppRouter.shared.openTaskId = $0 },
-            onAddNote: {
-                panels = []
-                composer.mode = .note
-            },
             onOpenNote: { jump(to: $0) },
             onOpenGallery: { galleryOpen = true },
             onOpenHistory: { open(.history) },

@@ -255,7 +255,8 @@ private struct LeadWords {
                 owed.reduce(0) { $0 + $1.amount_cents }, currency, audience: currency, locale: locale
             )
             return LeadLine(
-                id: row.id,
+                // About all of them, so no one amount carries its colour.
+                id: owed.count > 1 ? "owed" : row.id,
                 isQuiet: kind.isQuiet,
                 tone: kind.isQuiet ? .plain : .late,
                 title: t("payments.owes", ["amount": whole(sum)]),

@@ -64,7 +64,6 @@ import {
   loadFailedSend,
   loadSendAttempt,
   onComposerDraftRestored,
-  onNoteRequested,
   onSendAgain,
   restoreComposerDraft,
   saveDraft,
@@ -790,11 +789,6 @@ export function Composer({
     attachments.length, conversationId, createNote.isPending, noteOnly,
     noteStage.files.length, send.isPending, t, textareaRef,
   ]);
-  useEffect(() => onNoteRequested(conversationId, () => {
-    setMode("note");
-    // On a phone the panel that asked is still giving way to the conversation.
-    setTimeout(() => textareaRef.current?.focus(), 50);
-  }), [conversationId, textareaRef]);
   // #690: `#` in a NOTE offers tasks, customers and conversations. The picker
   // below is rendered for notes only; a text to a customer never gets one.
   const noteRefs = useReferenceTrigger(() => draftRef.current.text, setText);

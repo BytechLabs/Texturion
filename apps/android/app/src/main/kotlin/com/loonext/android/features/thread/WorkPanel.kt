@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -35,7 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -66,13 +70,10 @@ internal fun whoLines(detail: ConversationDetail, contact: Contact?): List<Strin
     ).filter { it.isNotBlank() }
 }
 
-/** Notes shown before "Show more". */
-private const val NOTES_SHOWN = 3
-
 /**
- * Everything about a customer that isn't a text (D245): the money, the tasks
- * and the notes, under who they are, then the ways to the rest. The name and
- * the line under it both open it. What that line leads with carries the same
+ * Everything about a customer that isn't a text (D245): the money and the
+ * tasks, under who they are, then the ways to the rest, their notes first. The
+ * name and the line under it both open it. What that line leads with carries the same
  * colour here.
  *
  * Mirrors apps/web/src/components/thread/work-panel.tsx.
@@ -90,8 +91,6 @@ internal fun WorkPanel(
     onTaskDone: (Task) -> Unit,
     onNewTask: () -> Unit,
     onOpenTask: ((taskId: String) -> Unit)?,
-    /** Turns the box under the texts into a note. */
-    onAddNote: () -> Unit,
     onOpenNote: (noteId: String) -> Unit,
     onOpenGallery: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -138,29 +137,15 @@ internal fun WorkPanel(
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-        if (work.notes.isNotEmpty() || canWrite) {
-            val addNote = t("thread.addNote")
-            WorkSection(t("thread.workNotes"), addNote, listOf(LineAction(addNote, onSelect = onAddNote)).takeIf { canWrite }.orEmpty()) {
-                val open = work.notes.filter { it.done_at == null }
-                var showsAll by rememberSaveable { mutableStateOf(false) }
-                val hidden = work.notes.size - minOf(open.size, NOTES_SHOWN)
-                (if (showsAll) work.notes else open.take(NOTES_SHOWN)).forEach { note ->
+        if (work.notes.isNotEmpty()) {
+            var showsNotes by rememberSaveable { mutableStateOf(false) }
+            FoldRow(t("thread.workNotes"), work.notes.size, showsNotes) { showsNotes = !showsNotes }
+            if (showsNotes) {
+                work.notes.forEach { note ->
                     NoteLine(note, names[note.sent_by_user_id] ?: t("thread.teammate"), toneOf(note.id)) { onOpenNote(note.id) }
                 }
-                if (hidden > 0) {
-                    FoldButton(
-                        when {
-                            showsAll -> t("payments.showLess")
-                            open.size > NOTES_SHOWN -> t("payments.showMore", "count" to "$hidden")
-                            else -> t("thread.showDone", "count" to "$hidden")
-                        },
-                        showsAll,
-                    ) { showsAll = !showsAll }
-                }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-
         if (hasFiles) MoreRow(t("thread.photosAndFiles"), onOpen = onOpenGallery)
         MoreRow(t("thread.whatHappened"), onOpen = onOpenHistory)
     }
@@ -309,6 +294,31 @@ private fun NoteLine(note: Message, author: String, tone: LeadTone?, onOpen: () 
                 modifier = Modifier.spokenTimeOf(note.created_at),
             )
         }
+    }
+}
+
+/** A list that opens where it stands, and how many are in it. */
+@Composable
+private fun FoldRow(label: String, count: Int, open: Boolean, onClick: () -> Unit) {
+    val toggle = { onClick(); true }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (open) collapse(action = toggle) else expand(action = toggle) }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text("$count", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(
+            if (open) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(IconSize.Default),
+        )
     }
 }
 

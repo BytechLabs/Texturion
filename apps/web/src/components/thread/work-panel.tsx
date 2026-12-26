@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, ChevronRight, Pin, Plus } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronRight, Pin, Plus } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -31,14 +31,11 @@ import { useT } from "@/i18n/provider";
 import type { ChecklistTask, Message } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-/** Notes shown before "Show more". */
-const NOTES_SHOWN = 3;
-
 const ROW = "flex w-full items-center gap-3 px-4 text-left transition-colors hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 /**
- * Everything about a customer that isn't a text (D245): the money, the tasks
- * and the notes, under who they are, then the ways to the rest. On a computer
+ * Everything about a customer that isn't a text (D245): the money and the
+ * tasks, under who they are, then the ways to the rest, their notes first. On a computer
  * it sits beside the conversation; on a phone the name and the line under it
  * both open it. What that line leads with carries the same colour here.
  */
@@ -49,7 +46,6 @@ export function WorkPanel({
   money,
   canAddTasks,
   hasFiles,
-  onAddNote,
   onJump,
   onOpenGallery,
   onOpenHistory,
@@ -62,8 +58,6 @@ export function WorkPanel({
   money: Money;
   canAddTasks: boolean;
   hasFiles: boolean;
-  /** Turns the box under the texts into a note. Absent for somebody who can't write one. */
-  onAddNote?: () => void;
   onJump: (noteId: string) => void;
   onOpenGallery: () => void;
   onOpenHistory: () => void;
@@ -74,12 +68,9 @@ export function WorkPanel({
   // What can wait is an ordinary row here.
   const lead = work.lead?.quiet ? null : work.lead;
   const [showsDone, setShowsDone] = useState(false);
-  const [allNotes, setAllNotes] = useState(false);
+  const [showsNotes, setShowsNotes] = useState(false);
   const open = tasks.filter((task) => !task.done);
   const done = tasks.filter((task) => task.done);
-  const openNotes = work.notes.filter((note) => !note.done_at);
-  const notes = allNotes ? work.notes : openNotes.slice(0, NOTES_SHOWN);
-  const hiddenNotes = work.notes.length - Math.min(openNotes.length, NOTES_SHOWN);
   const hasMoney = money.lines.length > 0 || money.actions.length > 0 || money.failed;
 
   return (
@@ -122,25 +113,23 @@ export function WorkPanel({
         </div>
       </Section>
 
-      {(work.notes.length > 0 || onAddNote) && (
-        <Section
-          title={t("thread.workNotes")}
-          add={onAddNote && [{ id: "note", label: t("thread.addNote"), onSelect: () => onAddNote() }]}
-        >
-          <ul>
-            {notes.map((note) => (
-              <NoteRow key={note.id} note={note} tone={lead?.id === note.id ? lead.tone : undefined} onOpen={() => onJump(note.id)} />
-            ))}
-          </ul>
-          {hiddenNotes > 0 && (
-            <Button type="button" variant="ghost" size="sm" className="ml-1" aria-expanded={allNotes} onClick={() => setAllNotes(!allNotes)}>
-              {allNotes ? t("payments.showLess") : t(openNotes.length > NOTES_SHOWN ? "payments.showMore" : "thread.showDone", { count: String(hiddenNotes) })}
-            </Button>
-          )}
-        </Section>
-      )}
-
       <div className="pt-1">
+        {work.notes.length > 0 && (
+          <>
+            <button type="button" aria-expanded={showsNotes} onClick={() => setShowsNotes(!showsNotes)} className={cn(ROW, "min-h-11 text-[14px] text-app-ink")}>
+              <span className="min-w-0 flex-1">{t("thread.workNotes")}</span>
+              <span className="text-app-muted tabular-nums">{work.notes.length}</span>
+              <ChevronDown className={cn("size-4 shrink-0 text-app-muted-2 transition-transform duration-150", showsNotes && "rotate-180")} strokeWidth={1.75} aria-hidden />
+            </button>
+            {showsNotes && (
+              <ul className="pb-2">
+                {work.notes.map((note) => (
+                  <NoteRow key={note.id} note={note} tone={lead?.id === note.id ? lead.tone : undefined} onOpen={() => onJump(note.id)} />
+                ))}
+              </ul>
+            )}
+          </>
+        )}
         {hasFiles && <More label={t("thread.photosAndFiles")} onOpen={onOpenGallery} />}
         <More label={t("thread.whatHappened")} onOpen={onOpenHistory} />
       </div>
@@ -248,7 +237,7 @@ function TaskRow({
         checked={task.done}
         onCheckedChange={(value) => onDone(value === true)}
         aria-label={t(task.done ? "contacts.markNotDone" : "contacts.markDone")}
-        className={cn("tap-target relative mt-0.5", tone && "border-current")}
+        className={cn("tap-target relative mt-0.5", tone && "border-current bg-transparent dark:bg-transparent")}
       />
       <span className="pointer-events-none min-w-0 flex-1 basis-36">
         <span className={cn("line-clamp-2 break-words text-[14px] font-medium", task.done && "font-normal line-through opacity-65")}>{task.title}</span>

@@ -289,8 +289,9 @@ class ConversationScreenTest {
         assertFalse(shows("Mark paid"))
         press("$1,650 owed")
         waitFor("Repipe")
-        press("Mark paid")
-        press("Cash")
+        assertFalse("no one button stands for two amounts", shows("Mark paid"))
+        press("Water heater, second half")
+        press("Paid in cash")
         waitUntil { server.sent.any { it.startsWith("POST /v1/payment-requests/p1/paid") } }
     }
 
@@ -307,20 +308,10 @@ class ConversationScreenTest {
     @Test fun `a note in the list goes back to its place among the texts`() {
         show(full())
         press("owed for")
-        waitFor("Notes")
+        press("Notes")
         press("Gate code changed to 7730")
         waitUntil { !shows("What happened") }
         assertTrue(shows("Note from Sam Rivera"))
-    }
-
-    @Test fun `the plus beside Notes turns the box into a note, and back`() {
-        show(full())
-        press("owed for")
-        waitFor("Notes")
-        press("Add a note")
-        waitFor("Note, only your crew sees it")
-        press("Back to texting")
-        waitUntil { !shows("Note, only your crew sees it") }
     }
 
     @Test fun `the texts show once somebody says something, and their menu says the rest`() {

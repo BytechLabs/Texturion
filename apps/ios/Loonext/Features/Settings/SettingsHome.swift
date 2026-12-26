@@ -178,7 +178,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         // A card is what somebody pays US with; a dollar sign is money coming
         // IN. The neighbouring rows have to be told apart at a glance, which is
         // the whole reason they are neighbours.
-        case .payments: "dollarsign.circle"
+        case .payments: "banknote"
         case .notifications: "bell"
         case .account: "person.crop.circle"
         case .devices: "laptopcomputer.and.iphone"

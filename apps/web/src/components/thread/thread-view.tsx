@@ -46,7 +46,6 @@ import {
   THREAD_PANEL_PARAM,
   THREAD_TASK_PARAM,
 } from "@/lib/inbox/thread-href";
-import { requestNote } from "@/lib/messaging/composer-drafts";
 import { updateSearch } from "@/lib/url/search-state";
 import { useIsBelowMd } from "@/lib/use-is-below-md";
 import { useHasPanelBeside } from "@/lib/use-is-xl";
@@ -467,10 +466,6 @@ function ThreadLoaded({
       money={money}
       canAddTasks={canWrite}
       hasFiles={hasFiles}
-      onAddNote={canWrite ? () => {
-        if (covers) showPanel(null, "replace");
-        requestNote(conversationId);
-      } : undefined}
       onJump={jumpTo}
       onOpenGallery={() => setGalleryOpen(true)}
       onOpenHistory={() => openFromWork("history")}

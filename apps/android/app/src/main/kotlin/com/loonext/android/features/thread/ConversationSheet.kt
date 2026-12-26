@@ -366,7 +366,7 @@ private fun SheetNote(text: String) {
 }
 
 @Composable
-private fun SheetActionRow(
+internal fun SheetActionRow(
     icon: ImageVector,
     label: String,
     destructive: Boolean = false,

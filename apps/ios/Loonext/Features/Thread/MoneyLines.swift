@@ -64,11 +64,7 @@ struct MoneyLines: View {
         let hidden = lines.count - linesShown
         VStack(alignment: .leading, spacing: 0) {
             ForEach(showsAll ? lines : Array(lines.prefix(linesShown))) { line in
-                MoneyLineRow(
-                    line: line,
-                    isFirst: line.id == lines.first?.id,
-                    tone: pressing?.id == line.id ? pressing?.tone : nil
-                )
+                MoneyLineRow(line: line, tone: pressing?.id == line.id ? pressing?.tone : nil)
             }
             if hidden > 0 {
                 FoldButton(
@@ -85,14 +81,14 @@ struct MoneyLines: View {
 
 private struct MoneyLineRow: View {
     let line: MoneyLine
-    let isFirst: Bool
     let tone: LeadTone?
 
     @Environment(\.appLocale) private var appLocale
 
-    /// One button in view: the other lines keep their next step in the menu.
+    /// Only what the conversation leads with has its button. Beside a row of amounts one
+    /// button gets pressed for the wrong amount, so the others keep it in the menu.
     private var step: NextStep? {
-        (isFirst || tone != nil) && !line.withTask ? line.main : nil
+        tone != nil && !line.withTask ? line.main : nil
     }
 
     private var more: [LineAction] {

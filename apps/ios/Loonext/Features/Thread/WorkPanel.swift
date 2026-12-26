@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Notes shown before "Show more".
-private let notesShown = 3
-
 /// Their number when the name isn't it, their address and what is worth knowing about them.
 func whoLines(_ detail: ConversationDetail, contact: Contact?) -> [String] {
     let phone = formatPhone(detail.contact_phone_e164 ?? detail.contact.phone_e164)
@@ -21,16 +18,14 @@ struct WorkPanelActions {
     let onTaskDone: @MainActor (TaskItem) -> Void
     let onNewTask: @MainActor () -> Void
     let onOpenTask: @MainActor (_ taskId: String) -> Void
-    /// Turns the box under the texts into a note.
-    let onAddNote: @MainActor () -> Void
     let onOpenNote: @MainActor (_ noteId: String) -> Void
     let onOpenGallery: @MainActor () -> Void
     let onOpenHistory: @MainActor () -> Void
     let onOpenDetails: @MainActor () -> Void
 }
 
-/// Everything about a customer that isn't a text (D245): the money, the tasks and the
-/// notes, under who they are, then the ways to the rest. The name and the line under it
+/// Everything about a customer that isn't a text (D245): the money and the tasks, under
+/// who they are, then the ways to the rest, their notes first. The name and the line under it
 /// both open it. What that line leads with carries the same colour here.
 ///
 /// Mirrors `apps/web/src/components/thread/work-panel.tsx`.
@@ -48,7 +43,7 @@ struct WorkPanel<MoneyForm: View>: View {
     @ViewBuilder let moneyForm: MoneyForm
 
     @State private var showsDone = false
-    @State private var showsAllNotes = false
+    @State private var showsNotes = false
     @Environment(\.appLocale) private var appLocale
 
     /// What can wait is an ordinary row here.
@@ -75,10 +70,7 @@ struct WorkPanel<MoneyForm: View>: View {
             }
             taskSection
             Divider()
-            if !work.notes.isEmpty || canWrite {
-                noteSection
-                Divider()
-            }
+            if !work.notes.isEmpty { notes }
             if hasFiles { MoreRow(label: t("thread.photosAndFiles"), onOpen: actions.onOpenGallery) }
             MoreRow(label: t("thread.whatHappened"), onOpen: actions.onOpenHistory)
         }
@@ -125,28 +117,18 @@ struct WorkPanel<MoneyForm: View>: View {
         )
     }
 
-    private var noteSection: some View {
-        let open = work.notes.filter { $0.done_at == nil }
-        let hidden = work.notes.count - min(open.count, notesShown)
-        let addNote = LineAction(id: "note", label: t("thread.addNote"), onSelect: actions.onAddNote)
-        return WorkSection(title: t("thread.workNotes"), addLabel: addNote.label, add: canWrite ? [addNote] : []) {
-            ForEach(showsAllNotes ? work.notes : Array(open.prefix(notesShown)), id: \.id) { note in
+    @ViewBuilder
+    private var notes: some View {
+        FoldRow(label: t("thread.workNotes"), count: work.notes.count, isOpen: $showsNotes)
+        if showsNotes {
+            ForEach(work.notes, id: \.id) { note in
                 NoteLine(
                     note: note,
                     author: note.sent_by_user_id.flatMap { memberNames[$0] } ?? t("thread.teammate"),
                     tone: tone(of: note.id)
                 ) { actions.onOpenNote(note.id) }
             }
-            if hidden > 0 {
-                FoldButton(label: moreNotes(open: open.count, hidden: hidden), isOpen: $showsAllNotes)
-                    .workFold()
-            }
         }
-    }
-
-    private func moreNotes(open: Int, hidden: Int) -> String {
-        if showsAllNotes { return t("payments.showLess") }
-        return t(open > notesShown ? "payments.showMore" : "thread.showDone", ["count": String(hidden)])
     }
 
     private func couldNotRead(_ retry: @escaping @MainActor () -> Void) -> some View {
@@ -330,6 +312,33 @@ extension FoldButton {
         controlSize(.small)
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
+    }
+}
+
+/// A list that opens where it stands, and how many are in it.
+private struct FoldRow: View {
+    let label: String
+    let count: Int
+    @Binding var isOpen: Bool
+
+    var body: some View {
+        Button { isOpen.toggle() } label: {
+            HStack(spacing: 8) {
+                Text(label).foregroundStyle(BrandColor.ink)
+                Spacer(minLength: 8)
+                Text(String(count)).foregroundStyle(BrandColor.muted500)
+                Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                    .font(.scaled(IconSize.small, weight: .medium))
+                    .foregroundStyle(BrandColor.muted500)
+                    .accessibilityHidden(true)
+            }
+            .font(.golos(15))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

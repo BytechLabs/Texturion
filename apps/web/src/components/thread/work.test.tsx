@@ -57,7 +57,6 @@ const note = (id: string, hours: number, over: Record<string, unknown> = {}) =>
   said(id, hours, { direction: "note", status: null, body: "Gate code is 7730", sent_by_user_id: "sam", ...over });
 
 const onJump = vi.fn();
-const onAddNote = vi.fn();
 
 function Screen({ onToggle }: { onToggle: () => void }) {
   const money = useMoney({ conversationId: "c1", contactLocale: null, onOpenForm: () => {} });
@@ -70,7 +69,7 @@ function Screen({ onToggle }: { onToggle: () => void }) {
       <div data-testid="bar"><WorkBar lead={work.lead} onOpen={onToggle} /></div>
       <div data-testid="panel">
         <WorkPanel
-          who={["(415) 556-0111", "1214 Cypress Ave"]} conversationId="c1" work={work} money={money} canAddTasks hasFiles onAddNote={onAddNote} onJump={onJump}
+          who={["(415) 556-0111", "1214 Cypress Ave"]} conversationId="c1" work={work} money={money} canAddTasks hasFiles onJump={onJump}
           onOpenGallery={vi.fn()} onOpenHistory={vi.fn()} onOpenDetails={vi.fn()}
         />
       </div>
@@ -114,7 +113,6 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   onJump.mockReset();
-  onAddNote.mockReset();
   openTask.mockReset();
 });
 
@@ -164,9 +162,10 @@ it("says everything they owe when that is more than one amount", async () => {
   const { bar, panel } = await show({ payments: [owed(), owed({ id: "p2", amount_cents: 120_000, description: "Repipe", created_at: from(-24), allowed_actions: ["mark_paid"] })] });
   await expect(bar.findByText("$1,650 owed")).resolves.toBeInstanceOf(Element);
   expect(bar.getByText("Water heater, and 1 more")).toBeInstanceOf(Element);
-  // Which one was paid is asked where each is listed.
-  expect(bar.queryByRole("button", { name: "Mark paid" })).toBeNull();
-  expect(panel.getAllByRole("button", { name: "Mark paid" })).toHaveLength(1);
+  // No one button stands for two amounts: each is pressed to say it was paid.
+  expect(screen.queryByRole("button", { name: "Mark paid" })).toBeNull();
+  fireEvent.keyDown(panel.getByRole("button", { name: /^More for \$1,200 owed/ }), { key: "Enter" });
+  expect(screen.getByRole("menuitem", { name: "Paid in cash" })).toBeInstanceOf(Element);
 });
 
 it("shows a teammate's note that has gone out of sight, and takes you to it", async () => {
@@ -195,15 +194,16 @@ it("lists the money, the tasks and the notes, each thing once", async () => {
   expect(panel.getByText("Old job")).toBeInstanceOf(Element);
   // A note that became a task is that task.
   expect(panel.queryByText(/Swap the heater when/)).toBeNull();
+  fireEvent.click(panel.getByRole("button", { name: /^Notes/ }));
   fireEvent.click(panel.getByRole("button", { name: /Gate code is 7730/ }));
   expect(onJump).toHaveBeenCalledWith("n1");
 });
 
-it("folds the finished notes away behind the open ones", async () => {
+it("keeps the notes folded, with the finished ones last", async () => {
   const { panel } = await show({ messages: [note("n1", -40, { body: "Handled", done_at: from(-39) }), note("n2", -41, { body: "Dog is loose" })] });
-  await panel.findByText("Dog is loose");
-  expect(panel.queryByText("Handled")).toBeNull();
-  fireEvent.click(panel.getByRole("button", { name: "Show 1 done" }));
+  const notes = await panel.findByRole("button", { name: "Notes 2" });
+  expect(panel.queryByText("Dog is loose")).toBeNull();
+  fireEvent.click(notes);
   const rows = panel.getAllByRole("button", { name: /Handled|Dog is loose/ }).map((row) => row.textContent);
   expect(rows[0]).toContain("Dog is loose");
 });
@@ -218,10 +218,4 @@ it("offers the booking with the work they said yes to, not twice", async () => {
   const booked = await show({ quotes: [quote({ task: { id: "t9", booked: true } })], tasks: [{ ...wanted, scheduled_at: from(30) }] });
   await expect(booked.panel.findByText("Repipe the bath")).resolves.toBeInstanceOf(Element);
   expect(booked.panel.queryByRole("button", { name: "Book the work" })).toBeNull();
-});
-
-it("offers a note where the notes are", async () => {
-  const { panel } = await show({ messages: [note("n1", -40)] });
-  fireEvent.click(await panel.findByRole("button", { name: "Add a note" }));
-  expect(onAddNote).toHaveBeenCalledOnce();
 });

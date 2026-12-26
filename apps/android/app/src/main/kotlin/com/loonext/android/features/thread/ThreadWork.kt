@@ -310,7 +310,8 @@ private class LeadWords(
         val owed = money.payments.filter { it.state == PaymentState.REQUESTED || it.can("mark_paid") }
         if (owed.size > 1 || kind.quiet) {
             return LeadLine(
-                id = row.id,
+                // About all of them, so no one amount carries its colour.
+                id = if (owed.size > 1) "owed" else row.id,
                 quiet = kind.quiet,
                 tone = if (kind.quiet) LeadTone.PLAIN else LeadTone.LATE,
                 title = t("payments.owes", "amount" to amount(owed.sumOf { it.amount_cents }, row.money)),

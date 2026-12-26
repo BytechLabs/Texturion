@@ -13,7 +13,8 @@ import { cn } from "@/lib/utils";
  * somebody now, with the one button for it, in a colour that says which kind it
  * is, and slides in when that changes. With nothing pressing it says quietly
  * what comes next, and with nothing open it isn't there. Its words open the
- * customer's page, as the name over it does.
+ * customer's page, as the name over it does. A long button, as in French, goes
+ * under them rather than cutting them short.
  */
 export function WorkBar({ lead, onOpen }: { lead: LeadLine | null; onOpen: () => void }) {
   const t = useT();
@@ -21,7 +22,7 @@ export function WorkBar({ lead, onOpen }: { lead: LeadLine | null; onOpen: () =>
   return (
     <div
       className={cn(
-        "relative flex min-h-12 shrink-0 items-center gap-2 border-b border-app-line px-4 py-2 transition-colors",
+        "relative flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-app-line px-4 py-2 transition-colors",
         LEAD_TONES[lead.tone],
       )}
     >
@@ -31,7 +32,7 @@ export function WorkBar({ lead, onOpen }: { lead: LeadLine | null; onOpen: () =>
         onClick={onOpen}
         className="absolute inset-0 transition-colors hover:bg-app-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       />
-      <span key={lead.id} className="app-motion-message-in pointer-events-none min-w-0 flex-1" role="status">
+      <span key={lead.id} className="app-motion-message-in pointer-events-none min-w-0 flex-1 basis-52" role="status">
         <span className={cn("line-clamp-2 break-words tabular-nums leading-snug", lead.quiet ? "text-[14px]" : "text-[15px] font-semibold")}>
           {lead.title}
           {/* Beside the words, as it is beside the name, so it isn't taken for more of the button. */}

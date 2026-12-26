@@ -325,7 +325,7 @@ func paymentLine(_ request: PaymentRequest, changer: PaymentChanger?, locale: St
 
 private func paymentSymbol(_ state: PaymentRequestState) -> String {
     switch state {
-    case .requested, .expired: return "dollarsign.circle"
+    case .requested, .expired: return "banknote"
     case .paid: return "checkmark.seal"
     case .cancelled: return "nosign"
     case .refunded, .disputed: return "exclamationmark.triangle"

@@ -176,7 +176,8 @@ export function useWork({
       if (owed.length > 1 || quiet) {
         const total = owed.reduce((sum, row) => sum + row.amount_cents, 0);
         return {
-          id: about,
+          // About all of them, so no one amount carries its colour.
+          id: owed.length > 1 ? "owed" : about,
           quiet,
           tone: quiet ? "plain" : "late",
           title: t("payments.owes", { amount: money({ amount_cents: total, currency: payment.currency }, t) }),

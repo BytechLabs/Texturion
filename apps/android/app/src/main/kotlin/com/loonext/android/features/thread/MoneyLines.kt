@@ -106,8 +106,8 @@ internal fun MoneyLines(lines: List<MoneyLine>, pressing: LeadLine?, modifier: M
     val sorted = lines.sortedBy { it.rank }
     val hidden = sorted.size - LINES_SHOWN
     Column(modifier.fillMaxWidth()) {
-        (if (open) sorted else sorted.take(LINES_SHOWN)).forEachIndexed { index, line ->
-            Line(line, first = index == 0, tone = pressing?.takeIf { it.id == line.id }?.tone)
+        (if (open) sorted else sorted.take(LINES_SHOWN)).forEach { line ->
+            Line(line, tone = pressing?.takeIf { it.id == line.id }?.tone)
         }
         if (hidden > 0) {
             FoldButton(
@@ -133,9 +133,10 @@ internal fun FoldButton(label: String, open: Boolean, onClick: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Line(line: MoneyLine, first: Boolean, tone: LeadTone?) {
-    // One button in view: the other lines keep their next step in the menu.
-    val showsStep = (first || tone != null) && !line.withTask
+private fun Line(line: MoneyLine, tone: LeadTone?) {
+    // Only what the conversation leads with has its button. Beside a row of amounts one
+    // button gets pressed for the wrong amount, so the others keep it in the menu.
+    val showsStep = tone != null && !line.withTask
     val more = if (showsStep || line.withTask) line.more else line.main?.actions.orEmpty() + line.more
     val colors = tone?.colors()
     val quiet = colors?.ink ?: MaterialTheme.colorScheme.onSurfaceVariant

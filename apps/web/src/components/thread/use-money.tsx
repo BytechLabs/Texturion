@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronUp, HandCoins, ReceiptText } from "lucide-react";
+import { Banknote, ChevronDown, ChevronUp, ReceiptText } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -124,7 +124,7 @@ export function useMoney({
     actions.push({
       id: "payment",
       label: t(payouts.data.readiness === "ready" ? "payments.askAction" : "payments.recordAction"),
-      icon: HandCoins,
+      icon: Banknote,
       onSelect: () => start("payment"),
     });
   }
@@ -165,8 +165,8 @@ export function MoneyLines({ lines, pressing }: { lines: MoneyLine[]; pressing: 
   return (
     <div>
       <ul>
-        {(open ? lines : lines.slice(0, LINES_SHOWN)).map((line, index) => (
-          <Line key={line.id} line={line} first={index === 0} tone={pressing?.id === line.id ? pressing.tone : undefined} />
+        {(open ? lines : lines.slice(0, LINES_SHOWN)).map((line) => (
+          <Line key={line.id} line={line} tone={pressing?.id === line.id ? pressing.tone : undefined} />
         ))}
       </ul>
       {hidden > 0 && (
@@ -179,11 +179,12 @@ export function MoneyLines({ lines, pressing }: { lines: MoneyLine[]; pressing: 
   );
 }
 
-function Line({ line, first, tone }: { line: MoneyLine; first: boolean; tone?: LeadTone }) {
+function Line({ line, tone }: { line: MoneyLine; tone?: LeadTone }) {
   const t = useT();
   const Icon = line.icon;
-  // One button in view: the other lines keep their next step in the menu.
-  const showsStep = (first || tone !== undefined) && !line.withTask;
+  // Only what the conversation leads with has its button. Beside a row of amounts one
+  // button gets pressed for the wrong amount, so the others keep it in the menu.
+  const showsStep = tone !== undefined && !line.withTask;
   const more = showsStep || line.withTask ? line.more : [...(line.main?.actions ?? []), ...line.more];
   const look = cn(
     "flex min-w-0 flex-1 basis-52 items-center gap-2.5 px-4 py-2 text-left",

@@ -751,7 +751,7 @@ struct ThreadComposerView: View {
                         Button(action: onAskForPayment) {
                             Label(
                                 t(canCharge ? "payments.askAction" : "payments.recordAction"),
-                                systemImage: "dollarsign.circle"
+                                systemImage: "banknote"
                             )
                         }
                     }

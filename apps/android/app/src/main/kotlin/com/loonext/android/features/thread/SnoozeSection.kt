@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -42,7 +45,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import com.loonext.android.core.time.TimestampFormat
-import java.time.format.FormatStyle
 
 /**
  * #293 — "needs attention, but on Thursday", in the thread's actions sheet.
@@ -75,11 +77,28 @@ fun SnoozeSection(
     zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val haptics = rememberHaptics()
+    val locale = LocalAppLocale.current
     // Which ladder the picker is completing. Null = closed.
     var pickerKind by remember { mutableStateOf<String?>(null) }
+    // Which ladder is open. Both are folded until asked for, as Mute is.
+    var choosing by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf("") }
     val snoozedUntil = detail.snoozed_until?.takeIf { isSnoozed(it) }
     val isFollowUp = detail.snooze_kind == DeferralKind.FOLLOW_UP
+
+    val times = @Composable { kind: String, choices: List<Pair<String, Long>> ->
+        choices.forEach { (label, at) ->
+            SnoozeRow(label, trailing = clockOf(at, zone)) {
+                haptics.tap()
+                controller.snooze(Instant.ofEpochMilli(at).toString(), kind = kind)
+                onDismiss()
+            }
+        }
+        SnoozeRow(t("thread.pickADate")) {
+            note = ""
+            pickerKind = kind
+        }
+    }
 
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -90,7 +109,7 @@ fun SnoozeSection(
                 // Already deferred: the header line says when it comes back so
                 // the one action below is unambiguous.
                 val lead = SnoozeLead.of(detail.snooze_kind)
-                SnoozeNote(snoozeReturnLabel(snoozedUntil, lead, LocalAppLocale.current, zone = zone))
+                SnoozeNote(snoozeReturnLabel(snoozedUntil, lead, locale, zone = zone))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SnoozeRow(
                     if (isFollowUp) t("thread.cancelReminder")
@@ -101,42 +120,21 @@ fun SnoozeSection(
                     onDismiss()
                 }
             } else {
-                SnoozeNote(t("thread.snoozeUntil"), hint = t("thread.snoozeHint"))
-                snoozePresets(zone = zone, locale = LocalAppLocale.current).forEach { preset ->
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SnoozeRow(preset.label, trailing = clockOf(preset.at, zone)) {
-                        haptics.tap()
-                        controller.snooze(Instant.ofEpochMilli(preset.at).toString())
-                        onDismiss()
-                    }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SnoozeRow(t("thread.pickADate")) {
-                    note = ""
-                    pickerKind = DeferralKind.SNOOZE
-                }
-
                 // #293: a SECOND ladder, not a second label on the first.
                 // "This afternoon" is a sensible time to pick a thread back up
-                // and a meaningless time to chase a quote — one ladder for both
-                // would put three useless options in front of whichever job you
-                // were actually doing.
-                SnoozeNote(t("thread.remindMeToChase"))
-                followUpPresets(zone = zone, locale = LocalAppLocale.current).forEach { preset ->
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SnoozeRow(preset.label, trailing = clockOf(preset.at, zone)) {
-                        haptics.tap()
-                        controller.snooze(
-                            Instant.ofEpochMilli(preset.at).toString(),
-                            kind = DeferralKind.FOLLOW_UP,
-                        )
-                        onDismiss()
-                    }
+                // and a meaningless time to chase a quote.
+                SheetActionRow(Icons.Outlined.Alarm, t("thread.snoozeUntil"), supporting = t("thread.snoozeHint")) {
+                    choosing = DeferralKind.SNOOZE.takeIf { choosing != it }
+                }
+                if (choosing == DeferralKind.SNOOZE) {
+                    times(DeferralKind.SNOOZE, snoozePresets(zone = zone, locale = locale).map { it.label to it.at })
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SnoozeRow(t("thread.pickADate")) {
-                    note = ""
-                    pickerKind = DeferralKind.FOLLOW_UP
+                SheetActionRow(Icons.Outlined.NotificationsActive, t("thread.remindMeToChase")) {
+                    choosing = DeferralKind.FOLLOW_UP.takeIf { choosing != it }
+                }
+                if (choosing == DeferralKind.FOLLOW_UP) {
+                    times(DeferralKind.FOLLOW_UP, followUpPresets(zone = zone, locale = locale).map { it.label to it.at })
                 }
             }
         }
@@ -219,9 +217,9 @@ fun SnoozeSection(
 private fun clockOf(atMillis: Long, zone: ZoneId): String =
     TimestampFormat.clock(Instant.ofEpochMilli(atMillis), zone)
 
-/** A section heading inside the sheet — says something, does nothing. */
+/** When it comes back. It says something and does nothing. */
 @Composable
-private fun SnoozeNote(text: String, hint: String? = null) {
+private fun SnoozeNote(text: String) {
     Column(Modifier.padding(horizontal = 15.dp, vertical = 11.dp)) {
         Text(
             text,
@@ -231,14 +229,6 @@ private fun SnoozeNote(text: String, hint: String? = null) {
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // #710: what Snooze does, since Mute below sounds like the same thing.
-        if (hint != null) {
-            Text(
-                hint,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 

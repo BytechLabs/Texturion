@@ -1457,10 +1457,6 @@ private fun ThreadLoaded(
                                 onTaskDone = controller::toggleTaskDone,
                                 onNewTask = { newTaskOpen = true },
                                 onOpenTask = onOpenTask,
-                                onAddNote = {
-                                    onPanels(emptyList())
-                                    composer.mode = ComposerMode.Note
-                                },
                                 onOpenNote = ::jumpTo,
                                 onOpenGallery = onOpenGallery,
                                 onOpenHistory = { open(ThreadPanel.HISTORY) },

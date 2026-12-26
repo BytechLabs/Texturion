@@ -1,4 +1,4 @@
-import { BadgeCheck, Ban, Bell, HandCoins, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Ban, Banknote, Bell, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { formatMoney, PAID_BY_HAND, paymentRequestCancellable, paymentRequestLabel, roleHasCapability } from "@loonext/shared";
@@ -40,8 +40,8 @@ export function isWorthShowing(
 }
 
 const ICONS: Record<PaymentRequestState, LucideIcon> = {
-  requested: HandCoins,
-  expired: HandCoins,
+  requested: Banknote,
+  expired: Banknote,
   paid: BadgeCheck,
   cancelled: Ban,
   refunded: TriangleAlert,

@@ -74,7 +74,7 @@ class QuoteRowTest {
     private fun more() = compose.onNodeWithText("Quote for $480").performClick()
 
     @Test
-    fun `three lines show with one button, and the others open from under them`() {
+    fun `three lines show, and each opens what can be done with it`() {
         compose.setContent {
             LoonextTheme {
                 MoneyLines(
@@ -92,15 +92,16 @@ class QuoteRowTest {
         compose.onNodeWithText("1 more").performClick()
         compose.onNodeWithText("Fourth").performClick()
         compose.onNodeWithText("Go with Fourth").performClick()
-        compose.onNodeWithText("Go").performClick()
-        assertEquals(listOf("Fourth", "First"), pressed)
+        compose.onNodeWithText("Go").assertDoesNotExist()
+        assertEquals(listOf("Fourth"), pressed)
     }
 
     @Test
-    fun `an open quote can be followed up and changed, and the rest is behind one button`() {
+    fun `an open quote can be followed up and changed by pressing it`() {
         show(quote(QuoteStatus.SENT, listOf("remind", "revise", "withdraw", "decline")))
+        compose.onNodeWithText("Send a reminder").assertDoesNotExist()
+        more()
         compose.onNodeWithText("Send a reminder").performClick()
-        compose.onNodeWithText("Change").assertDoesNotExist()
         more()
         compose.onNodeWithText("Change").performClick()
         more()

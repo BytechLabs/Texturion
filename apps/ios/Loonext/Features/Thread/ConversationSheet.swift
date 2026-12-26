@@ -27,6 +27,8 @@ struct ConversationSheet: View {
     /// dismissing the actions sheet cannot take the picker with it. The value
     /// is WHICH ladder it is completing; nil is closed.
     @State private var snoozePickerKind: DeferralKind?
+    /// Which ladder is open. Both are folded until asked for, as Mute is.
+    @State private var choosingTime: DeferralKind?
 
     /// #694: the mute durations are open in the sheet.
     @State private var choosingMute = false
@@ -263,46 +265,25 @@ struct ConversationSheet: View {
                     onDismiss()
                 }
             } else {
-                sheetNote(
+                sheetRow(
                     AppStrings.translate(appLocale, "thread.snoozeUntil"),
-                    hint: AppStrings.translate(appLocale, "thread.snoozeHint")
-                )
-                ForEach(snoozePresets(locale: appLocale)) { preset in
-                    RowDivider()
-                    sheetRow(preset.label, trailing: presetClock(preset.at)) {
-                        controller.snooze(untilISO: snoozeInstantISO(preset.at))
-                        onDismiss()
-                    }
+                    icon: "alarm",
+                    supporting: AppStrings.translate(appLocale, "thread.snoozeHint")
+                ) { choose(.snooze) }
+                if choosingTime == .snooze {
+                    times(.snooze, snoozePresets(locale: appLocale).map { TimeChoice(label: $0.label, at: $0.at) })
                 }
                 RowDivider()
-                sheetRow(
-                    AppStrings.translate(appLocale, "thread.pickADate"),
-                    icon: "calendar"
-                ) { snoozePickerKind = .snooze }
-
                 // #293: a SECOND ladder, not a second label on the first.
                 // "This afternoon" is a sensible time to pick a thread back up
-                // and a meaningless time to chase a quote — one ladder for both
-                // would put three useless options in front of whichever job you
-                // were actually doing.
-                sheetNote(
-                    AppStrings.translate(appLocale, "thread.remindMeToChase")
-                )
-                ForEach(followUpPresets(locale: appLocale)) { preset in
-                    RowDivider()
-                    sheetRow(preset.label, trailing: presetClock(preset.at)) {
-                        controller.snooze(
-                            untilISO: snoozeInstantISO(preset.at),
-                            kind: .followUp
-                        )
-                        onDismiss()
-                    }
-                }
-                RowDivider()
+                // and a meaningless time to chase a quote.
                 sheetRow(
-                    AppStrings.translate(appLocale, "thread.pickADate"),
-                    icon: "calendar"
-                ) { snoozePickerKind = .followUp }
+                    AppStrings.translate(appLocale, "thread.remindMeToChase"),
+                    icon: "bell.badge"
+                ) { choose(.followUp) }
+                if choosingTime == .followUp {
+                    times(.followUp, followUpPresets(locale: appLocale).map { TimeChoice(label: $0.label, at: $0.at) })
+                }
             }
         }
         .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -319,6 +300,21 @@ struct ConversationSheet: View {
         }
     }
 
+    private func choose(_ kind: DeferralKind) {
+        choosingTime = choosingTime == kind ? nil : kind
+    }
+
+    @ViewBuilder
+    private func times(_ kind: DeferralKind, _ choices: [TimeChoice]) -> some View {
+        ForEach(choices, id: \.label) { choice in
+            sheetRow(choice.label, trailing: presetClock(choice.at)) {
+                controller.snooze(untilISO: snoozeInstantISO(choice.at), kind: kind)
+                onDismiss()
+            }
+        }
+        sheetRow(AppStrings.translate(appLocale, "thread.pickADate")) { snoozePickerKind = kind }
+    }
+
     private func presetClock(_ date: Date) -> String {
         TimestampFormat.clock(date)
     }
@@ -330,23 +326,14 @@ struct ConversationSheet: View {
     /// is not ours to take at all. Same metrics as its tappable sibling so the
     /// sheet keeps its rhythm; muted, smaller and wrapping so it never reads as
     /// pressable.
-    ///
-    /// #710: `hint` is a second, quieter line saying what the section does.
-    private func sheetNote(_ text: String, hint: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(text)
-                .font(.golos(11.5))
-                .foregroundStyle(BrandColor.muted500)
-            if let hint {
-                Text(hint)
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted500)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 15)
-        .padding(.vertical, 13)
+    private func sheetNote(_ text: String) -> some View {
+        Text(text)
+            .font(.golos(11.5))
+            .foregroundStyle(BrandColor.muted500)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 13)
     }
 
     /// #465: these rows were text-only, so assign, pin and spam all read as one
@@ -423,4 +410,10 @@ struct ConversationSheet: View {
         }
         .buttonStyle(.plain)
     }
+}
+
+/// One rung of either ladder: when it comes back, in words.
+private struct TimeChoice {
+    let label: String
+    let at: Date
 }
