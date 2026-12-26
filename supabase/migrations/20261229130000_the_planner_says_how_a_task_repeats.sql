@@ -19,3 +19,6 @@ $old$,
           s.ends_kind, s.ends_on, s.ends_after, s.paused, s.remind_customer, s.stopped_at
         from public.task_series s where s.id = t.series_id) rule) as series,
 $new$);
+
+-- Every migration can run in one session, where this would still be there for the next.
+drop function pg_temp.reword(regprocedure, text, text);
