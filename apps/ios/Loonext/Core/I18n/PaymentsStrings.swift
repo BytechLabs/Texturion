@@ -11,7 +11,7 @@ enum PaymentsStrings {
         name: "PaymentsStrings",
         en: [
             "payments.askAction": "Ask for payment",
-            "payments.recordAction": "Money owed or paid",
+            "payments.recordAction": "New payment",
             "payments.workDone": "Work done",
             "payments.alreadyPaid": "Already paid",
             "payments.stillOwed": "They still owe it",
@@ -143,7 +143,7 @@ enum PaymentsStrings {
         ],
         frCA: [
             "payments.askAction": "Demander un paiement",
-            "payments.recordAction": "Montant dû ou payé",
+            "payments.recordAction": "Nouveau paiement",
             "payments.workDone": "Travaux effectués",
             "payments.alreadyPaid": "Déjà payé",
             "payments.stillOwed": "Reste à payer",

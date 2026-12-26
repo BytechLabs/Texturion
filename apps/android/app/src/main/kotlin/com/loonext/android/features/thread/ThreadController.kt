@@ -49,6 +49,7 @@ import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -295,6 +296,25 @@ class ThreadController(
 
     /** Says what happened, with the way back beside it. */
     fun offerUndo(text: String, undo: () -> Unit) = notify(text, say("thread.undo"), action = undo)
+
+    /** Work they said yes to now has a day. */
+    fun booked(news: String, undo: suspend () -> Unit) {
+        taskChangedTick++
+        scope.launch { refreshTasks() }
+        offerUndo(news) {
+            scope.launch {
+                try {
+                    undo()
+                    taskChangedTick++
+                    refreshTasks()
+                } catch (cause: CancellationException) {
+                    throw cause
+                } catch (cause: Exception) {
+                    notify(cause.userMessageForReader())
+                }
+            }
+        }
+    }
 
     /** One of our own sentences, in the reader's language. See [locale]. */
     private fun say(key: String, vararg vars: Pair<String, String>): String =

@@ -10,9 +10,6 @@ import com.loonext.android.features.compose.ComposerBanner
 import com.loonext.android.features.compose.bannerFix
 import com.loonext.android.features.compose.nextCap
 import com.loonext.android.features.compose.offersCallInstead
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import com.loonext.android.features.tasks.Planner
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.SettingsSection
 import com.loonext.android.features.settings.describeCapChange
@@ -117,6 +114,7 @@ import com.loonext.android.features.compose.bannerKind
 import com.loonext.android.features.settings.openExternal
 import com.loonext.android.ui.common.LocalOpenTrash
 import com.loonext.android.features.settings.SupportMessageSheet
+import com.loonext.android.features.tasks.BookTaskSheet
 import com.loonext.android.features.tasks.ReferenceSource
 import com.loonext.android.features.tasks.ReferenceTarget
 import com.loonext.android.features.tasks.rememberReferenceSource
@@ -751,24 +749,15 @@ private fun ThreadLoaded(
     // D223: an accepted quote leads to its booking and to being paid.
     var bookingTask by remember(controller.conversationId) { mutableStateOf<String?>(null) }
     bookingTask?.let { taskId ->
-        Dialog(
-            onDismissRequest = { bookingTask = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            Planner(
-                graph = graph,
-                companyId = companyId,
-                role = role,
-                meUserId = me.user_id,
-                timezone = controller.company?.timezone,
-                bookTask = taskId,
-                onClose = { bookingTask = null },
-                onOpenTask = {
-                    bookingTask = null
-                    onOpenTask?.invoke(it)
-                },
-            )
-        }
+        BookTaskSheet(
+            graph = graph,
+            companyId = companyId,
+            taskId = taskId,
+            timezone = controller.company?.timezone,
+            onClose = { bookingTask = null },
+            onOpenTask = { onOpenTask?.invoke(it) },
+            onSaved = controller::booked,
+        )
     }
 
     val callOrAskForMic: () -> Unit = {
@@ -1350,7 +1339,6 @@ private fun ThreadLoaded(
                     readOnly = viewerReadOnly,
                     onNewQuote = money.newQuote,
                     onAskForPayment = money.askForPayment,
-                    canCharge = money.canCharge,
                     onTyping = {
                         // #302: throttled, because the keystroke rate is not the
                         // broadcast rate. The window is extended on every keystroke; the

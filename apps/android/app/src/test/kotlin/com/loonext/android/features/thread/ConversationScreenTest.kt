@@ -263,6 +263,14 @@ class ConversationScreenTest {
     }
 
     @Test fun `a yes with no day leads, and is booked from the line or its own task`() {
+        val today = LocalDate.now()
+        val days = (0L until 14).map { today.minusDays(today.dayOfWeek.value - 1L).plusDays(it) }
+        val open = days.joinToString(",") { """"$it":{"off":false,"start":"08:00","end":"17:00","free":"08:00"}""" }
+        val people = listOf(ME to "Jordan Lee", SAM to "Sam Rivera").joinToString(",") { (id, name) -> """{"id":"$id","name":"$name","days":{$open}}""" }
+        val week = """{"today":"$today","days":[${days.joinToString(",") { "\"$it\"" }}],"people":[$people],"tasks":[{"id":"t1","title":"Replace the water heater",
+            "assignee_ids":["$SAM"],"customer_text":{"customer":"Maria","on":true,"from":"2000-01-01T00:00"}}],"bookings":[]}"""
+        server.answer("GET /v1/planner", week)
+        server.answer("PUT /v1/planner/bookings", """{"week":$week,"undo":{}}""")
         show(
             Given(
                 firstTexts, payments = listOf(owed()), quotes = listOf(quote("accepted", """{"id":"t1","booked":false}""")),
@@ -275,8 +283,12 @@ class ConversationScreenTest {
         waitFor("Send the invoice")
         shoot("thread-work-said-yes")
         press("Book the work")
-        waitFor("Replace the water heater")
+        waitFor("Who")
         shoot("thread-book-the-work")
+        press("Book")
+        waitFor("Undo")
+        assertTrue("booked from here", shows("Booked Sam Rivera"))
+        assertTrue("and still with the customer", shows("Send the invoice"))
     }
 
     @Test fun `picture of a task that is late`() {

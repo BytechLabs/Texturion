@@ -369,8 +369,6 @@ fun ThreadComposer(
     onNewQuote: (() -> Unit)? = null,
     /** Opens the payment form. Null where nobody here can ask. */
     onAskForPayment: (() -> Unit)? = null,
-    /** Whether a card can pay it, or it can only be written down. */
-    canCharge: Boolean = false,
     /**
      * #302: called on each keystroke of a REPLY so teammates on this thread can
      * see somebody is answering. Throttled by the caller — the keystroke rate is
@@ -1208,7 +1206,7 @@ fun ThreadComposer(
                             }
                             if (onAskForPayment != null) {
                                 DropdownMenuItem(
-                                    text = { Text(t(if (canCharge) "payments.askAction" else "payments.recordAction")) },
+                                    text = { Text(t("payments.recordAction")) },
                                     leadingIcon = {
                                         Icon(Icons.Outlined.Payments, contentDescription = null)
                                     },

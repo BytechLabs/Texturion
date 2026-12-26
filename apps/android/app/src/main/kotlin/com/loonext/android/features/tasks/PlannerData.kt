@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import android.icu.text.ListFormatter
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.DayHours
@@ -16,6 +17,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
+import java.util.Locale
 import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
@@ -406,6 +408,27 @@ internal fun PlannerTask.customerToText(dates: List<String>, start: String, edit
     if (editing?.date == first && editing.start == start) return null
     return customer_text?.takeIf { "${first}T$start" > it.from }
 }
+
+/** "Sam is booked for Thu, Jan 2." */
+internal fun bookedMessage(choice: BookingChoice, week: PlannerWeek, locale: String): String {
+    val days = choice.dates.singleOrNull()?.let { TimestampFormat.weekdayDate(LocalDate.parse(it), false, locale) }
+        ?: AppStrings.translate(locale, "contactsTasks.planDayCount", mapOf("count" to choice.dates.size.toString()))
+    if (choice.assigneeIds.isEmpty()) {
+        return AppStrings.translate(locale, "contactsTasks.planBookedNobody", mapOf("when" to days))
+    }
+    val names = choice.assigneeIds.map { id ->
+        week.people.firstOrNull { it.id == id }?.name ?: AppStrings.translate(locale, "contactsTasks.teammate")
+    }
+    val who = ListFormatter.getInstance(Locale.forLanguageTag(locale)).format(names)
+    return AppStrings.translate(locale, "contactsTasks.planBooked", mapOf("who" to who, "when" to days))
+}
+
+/** [message], and what else came of it: every repeat booked like this, or a text to the customer. */
+internal fun SavedBookings.news(message: String, locale: String): String = listOfNotNull(
+    message,
+    AppStrings.translate(locale, "contactsTasks.planEveryTime").takeIf { repeated },
+    text?.let { textNews(it, locale) },
+).joinToString(" ")
 
 internal fun textNews(
     text: VisitText,

@@ -1,6 +1,5 @@
 import { Bell, CalendarCheck, CircleCheck, CircleX, Clock, Eye, FileText, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -14,6 +13,7 @@ import {
 } from "@loonext/shared";
 import type { QuoteStatus } from "@loonext/shared";
 
+import { BookTaskDialog } from "@/components/tasks/book-task-dialog";
 import type { LineAction, MoneyLine } from "@/components/thread/use-money";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -88,9 +88,9 @@ export function useQuoteLines({
   draftOpen: boolean;
   onCloseDraft: () => void;
   onAskForPayment: (prefill: { amountCents: number; description: string }) => void;
-}): { lines: MoneyLine[]; panel: ReactNode } {
+}): { lines: MoneyLine[]; panel: ReactNode; dialog: ReactNode } {
   const t = useT();
-  const router = useRouter();
+  const [bookingTask, setBookingTask] = useState<string | null>(null);
   const { locale } = useLocale();
   const quotes = useQuotes(conversationId);
   const create = useCreateQuote(conversationId);
@@ -218,7 +218,7 @@ export function useQuoteLines({
     const steps: LineAction[] = [];
     const step = (id: string, label: string, onSelect: () => void, destructive = false) =>
       steps.push({ id, label, onSelect, destructive });
-    if (toBook) step("book", t("quotes.bookWork"), () => router.push(`/tasks/planner?book=${toBook}`));
+    if (toBook) step("book", t("quotes.bookWork"), () => setBookingTask(toBook));
     if (allows("send")) step("send", t("quotes.sendFor", { amount: price }), () => textCustomer(send, quote.id));
     if (allows("remind")) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
     if (status === "accepted" && canSend && account.data) {
@@ -403,7 +403,11 @@ export function useQuoteLines({
     </div>
   );
 
-  return { lines: rows.map(toLine), panel };
+  return {
+    lines: rows.map(toLine),
+    panel,
+    dialog: bookingTask && <BookTaskDialog taskId={bookingTask} onClose={() => setBookingTask(null)} />,
+  };
 }
 
 function iconOf(status: QuoteStatus, booked: boolean, reminded: boolean): LucideIcon {

@@ -88,8 +88,7 @@ extension ThreadMoney {
         }
         // The form draws once the workspace's own answer is in, so the way to it waits too.
         if isAccountRead {
-            let key = canCharge ? "payments.askAction" : "payments.recordAction"
-            actions.append(LineAction(id: "ask", label: AppStrings.translate(locale, key)) {
+            actions.append(LineAction(id: "ask", label: AppStrings.translate(locale, "payments.recordAction")) {
                 state.isAsking = true
             })
         }

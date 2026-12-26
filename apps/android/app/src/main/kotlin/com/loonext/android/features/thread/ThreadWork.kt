@@ -75,8 +75,6 @@ internal class ThreadMoney(
     val lines: List<MoneyLine> = emptyList(),
     val newQuote: (() -> Unit)? = null,
     val askForPayment: (() -> Unit)? = null,
-    /** Whether a card can pay it, or it can only be written down. */
-    val canCharge: Boolean = false,
     val failed: Boolean = false,
     val retry: () -> Unit = {},
     /** The form that is open, and the questions a line asks. */
@@ -86,7 +84,7 @@ internal class ThreadMoney(
     val actions: List<LineAction>
         @Composable get() = listOfNotNull(
             newQuote?.let { LineAction(t("quotes.newQuote"), onSelect = it) },
-            askForPayment?.let { LineAction(t(if (canCharge) "payments.askAction" else "payments.recordAction"), onSelect = it) },
+            askForPayment?.let { LineAction(t("payments.recordAction"), onSelect = it) },
         )
 }
 
@@ -164,7 +162,6 @@ internal fun rememberThreadMoney(
             quoting = false
             asking = true
         }) else null,
-        canCharge = canCharge == true,
         failed = payments.failed || quotes.failed,
         retry = {
             if (payments.failed) payments.retry()

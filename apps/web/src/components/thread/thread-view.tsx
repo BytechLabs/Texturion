@@ -477,6 +477,7 @@ function ThreadLoaded({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 overflow-hidden">
+      {money.dialog}
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-app-thread">
         <ThreadHeader
           conversation={conversation}

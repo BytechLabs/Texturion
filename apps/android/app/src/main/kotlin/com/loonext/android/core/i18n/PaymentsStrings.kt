@@ -12,7 +12,7 @@ package com.loonext.android.core.i18n
 object PaymentsStrings : AppStrings.Section {
     override val en = mapOf(
         "payments.askAction" to "Ask for payment",
-        "payments.recordAction" to "Money owed or paid",
+        "payments.recordAction" to "New payment",
         "payments.workDone" to "Work done",
         "payments.alreadyPaid" to "Already paid",
         "payments.stillOwed" to "They still owe it",
@@ -131,7 +131,7 @@ object PaymentsStrings : AppStrings.Section {
 
     override val frCA = mapOf(
         "payments.askAction" to "Demander un paiement",
-        "payments.recordAction" to "Montant dû ou payé",
+        "payments.recordAction" to "Nouveau paiement",
         "payments.workDone" to "Travaux effectués",
         "payments.alreadyPaid" to "Déjà payé",
         "payments.stillOwed" to "Reste à payer",

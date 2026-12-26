@@ -486,6 +486,14 @@ private struct ThreadBody: View {
         )
     }
 
+    private func bookSheet(_ taskId: String) -> some View {
+        BookTaskSheet(
+            graph: graph, companyId: companyId, me: me, taskId: taskId,
+            onOpenTask: { AppRouter.shared.openTaskId = $0 },
+            onSaved: controller.booked
+        )
+    }
+
     private func readWork(
         _ detail: ConversationDetail, money: ThreadMoney, names: [String: String]
     ) -> ThreadWork {
@@ -895,11 +903,7 @@ private struct ThreadBody: View {
                     )
                 }
             }
-            .fullScreenCover(item: $bookingTask) { booking in
-                Planner(graph: graph, companyId: companyId, me: me, initialTask: booking.id) { taskId in
-                    AppRouter.shared.openTaskId = taskId
-                }
-            }
+            .sheet(item: $bookingTask) { bookSheet($0.id) }
             .fullScreenCover(isPresented: $galleryOpen) {
                 AttachmentsGalleryView(
                     repo: controller.repo,
@@ -1795,7 +1799,6 @@ private struct ThreadBody: View {
             searchReferences: referenceSearchClosure(graph: graph, companyId: detail.company_id),
             onNewQuote: onNewQuote,
             onAskForPayment: onAskForPayment,
-            canCharge: moneyState.payments?.canCharge == true,
             onSetTheirTimezone: onSetTheirTimezone
         )
         return pane.confirmDialog(

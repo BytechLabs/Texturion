@@ -471,7 +471,7 @@ private struct AskForPaymentSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(t(canCharge ? "payments.askAction" : "payments.recordAction"))
+                Text(t("payments.recordAction"))
                     .font(.golos(17, weight: .semibold))
                     .foregroundStyle(BrandColor.ink)
                 Spacer(minLength: 8)

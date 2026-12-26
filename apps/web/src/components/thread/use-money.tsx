@@ -73,6 +73,8 @@ export interface Money {
   actions: MoneyAction[];
   /** What a line or an action opened: a form, or a question. */
   panel: ReactNode;
+  /** What a line opened over the conversation. */
+  dialog: ReactNode;
   failed: boolean;
   retry: () => void;
 }
@@ -123,7 +125,7 @@ export function useMoney({
   if (payouts.data) {
     actions.push({
       id: "payment",
-      label: t(payouts.data.readiness === "ready" ? "payments.askAction" : "payments.recordAction"),
+      label: t("payments.recordAction"),
       icon: Banknote,
       onSelect: () => start("payment"),
     });
@@ -145,6 +147,7 @@ export function useMoney({
         />
       </>
     ),
+    dialog: quotes.dialog,
     failed: requests.isLoadingError || quoteList.isLoadingError,
     retry: () => {
       void requests.refetch();

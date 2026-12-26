@@ -248,6 +248,26 @@ final class ThreadController {
         )
     }
 
+    /// Work they said yes to now has a day.
+    func booked(_ news: String, undo: @escaping @MainActor () async throws -> Void) {
+        workMoved()
+        notifyUndoable(news) {
+            Task {
+                do {
+                    try await undo()
+                    self.workMoved()
+                } catch {
+                    self.notify(error.userMessage)
+                }
+            }
+        }
+    }
+
+    private func workMoved() {
+        taskChangedTick += 1
+        Task { await self.refreshTasks() }
+    }
+
     /// UI-originated notices (copy confirmations, picker rejections) ride the
     /// same toast channel as controller notices.
     func notifyExternally(

@@ -189,6 +189,7 @@ export const keys = {
     /** #690: what the `#T-142` chips in a piece of text say right now. */
     references: (companyId: string, wanted: string) =>
       [companyId, "tasks", "references", wanted] as const,
+    checklists: (companyId: string) => [companyId, "tasks", "checklist"] as const,
     /** The conversation checklist (T5.2) — one thread's live tasks. */
     checklist: (companyId: string, conversationId: string) =>
       [companyId, "tasks", "checklist", conversationId] as const,
