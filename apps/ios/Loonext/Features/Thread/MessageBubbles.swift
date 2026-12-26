@@ -176,7 +176,7 @@ struct MessageBubble: View {
                             MainActor.assumeIsolated { onSelectPhone(number) }
                             return .handled
                         })
-                        .accessibilityLabel("\(authorPrefix) \(message.body)", isEnabled: !hasPhoneLinks)
+                        .voiceOverLabel(hasPhoneLinks ? nil : "\(authorPrefix) \(message.body)")
                 }
             }
 
@@ -853,3 +853,16 @@ private func fixtureMessage(_ id: String, _ direction: String, _ body: String, s
     return try! JSONDecoder().decode(Message.self, from: Data(json.utf8))
 }
 #endif
+
+private extension View {
+    /// Leaves what VoiceOver reads alone when there is no label. SwiftUI's own switch for
+    /// this needs iOS 18.
+    @ViewBuilder
+    func voiceOverLabel(_ label: String?) -> some View {
+        if let label {
+            accessibilityLabel(Text(verbatim: label))
+        } else {
+            self
+        }
+    }
+}
