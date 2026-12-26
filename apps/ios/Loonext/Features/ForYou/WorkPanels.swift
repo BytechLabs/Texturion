@@ -64,7 +64,10 @@ struct RecentCallsPanel: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        PanelSection(AppStrings.translate(appLocale, "inbox.forYouRecentCalls")) {
+        PanelSection(
+            AppStrings.translate(appLocale, "inbox.forYouRecentCalls"),
+            glance: calls.first.map { latest in timedText(locale: appLocale) { time in time(latest.started_at) } }
+        ) {
             ForEach(Array(calls.enumerated()), id: \.element.id) { index, call in
                 if index > 0 { RowDivider() }
                 row(call)
@@ -79,7 +82,7 @@ struct RecentCallsPanel: View {
         return PersonRow(
             name: names.first(where: { !$0.isBlank }),
             phone: call.caller_e164,
-            detail: TimedText(visible: outcome, spoken: outcome),
+            detail: plainText(outcome),
             detailColor: isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.muted600,
             at: call.started_at,
             onOpen: { open(call) }

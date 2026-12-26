@@ -14,7 +14,6 @@ struct ForYouWaiting: Codable, Sendable {
     let assigned_user_id: String?
     let last_message_at: String
     @Default<DefaultFalse> var unread: Bool
-    @Default<DefaultFalse> var has_overdue_task: Bool
     @Default<DefaultUrgency> var urgency: Int
     var last_message: ConversationSnippet? = nil
 }

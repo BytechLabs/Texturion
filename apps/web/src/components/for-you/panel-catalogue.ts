@@ -15,19 +15,7 @@ export const PANEL_LABEL_KEYS: Record<LayoutPanelId, MessageKey> = {
   lead_sources: "domain.panelLeadSources",
 };
 
-/** #736: what each panel answers, shown where a member chooses one to add. */
-export const PANEL_NOTE_KEYS: Record<LayoutPanelId, MessageKey> = {
-  unassigned: "inbox.forYouPanelNoteUnassigned",
-  tasks: "inbox.forYouPanelNoteTasks",
-  money_owed: "inbox.forYouPanelNoteOwed",
-  outstanding_quotes: "inbox.forYouPanelNoteQuotes",
-  recent_calls: "domain.panelRecentCallsNote",
-  response_time: "domain.panelResponseTimeNote",
-  pipeline: "domain.panelPipelineNote",
-  satisfaction: "domain.panelSatisfactionNote",
-  lead_sources: "domain.panelLeadSourcesNote",
-};
-
+/** #736: how a panel shows, in the words of the list that arranges them. */
 export const PANEL_SIZE_KEYS: Record<PanelSize, MessageKey> = {
   line: "inbox.forYouSizeLine",
   third: "inbox.forYouSizeThird",

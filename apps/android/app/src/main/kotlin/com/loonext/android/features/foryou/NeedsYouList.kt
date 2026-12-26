@@ -25,6 +25,7 @@ import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.TimedText
+import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.common.timedText
 
 /**
@@ -76,8 +77,7 @@ internal fun NeedsYouList(
                     is NeedRow.Waiting -> PersonRow(
                         name = need.contact?.name,
                         phone = need.contact?.phone_e164,
-                        detail = if (need.late) plain(t("inbox.forYouWhyOverdueTask")) else plain(messagePreview(need.said)),
-                        detailColor = if (need.late) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+                        detail = plain(messagePreview(need.said)),
                         at = need.at,
                         chip = if (need.isNew) t("inbox.forYouNewLead") else null,
                         onOpen = { onOpenConversation(need.id) },
@@ -108,4 +108,4 @@ private fun TextAlertRow(alert: ForYouTextAlert, onOpen: () -> Unit) {
 }
 
 /** A line with no time in it reads the way it looks. */
-private fun plain(text: String): TimedText? = text.takeIf { it.isNotEmpty() }?.let { TimedText(it, it) }
+private fun plain(text: String): TimedText? = text.takeIf { it.isNotEmpty() }?.let(::plainText)

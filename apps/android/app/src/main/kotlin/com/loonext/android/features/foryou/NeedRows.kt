@@ -19,9 +19,10 @@ internal sealed interface NeedRow : Need {
         override val id get() = item.conversation_id
     }
 
-    data class Work(val item: ForYouTask) : NeedRow {
-        override val kind = NeedKind.TASK
+    data class Work(val item: ForYouTask, val isVisitToday: Boolean) : NeedRow {
+        override val kind = if (isVisitToday) NeedKind.VISIT else NeedKind.TASK
         override val id get() = item.task_id
+        override val at get() = item.scheduled_at
     }
 
     data class Reminder(val item: ForYouFollowUp) : NeedRow {
@@ -33,12 +34,11 @@ internal sealed interface NeedRow : Need {
     data class Waiting(
         override val id: String,
         override val at: String,
-        override val late: Boolean,
         val isNew: Boolean,
         val contact: ContactSummary?,
         val said: ConversationSnippet?,
     ) : NeedRow {
-        override val kind = NeedKind.WAITING
+        override val kind = if (isNew) NeedKind.LEAD else NeedKind.WAITING
     }
 }
 
@@ -50,17 +50,24 @@ internal fun ForYouTask.isForToday(now: ZonedDateTime): Boolean {
     return time.day <= now.toLocalDate()
 }
 
+/** Booked for today, so somebody is expected. */
+private fun ForYouTask.isVisitToday(now: ZonedDateTime): Boolean {
+    if (calendar_hold || teammate_visit != null) return false
+    val time = taskWhen(scheduled_at, due_on, due_at, now) ?: return false
+    return time.booked && time.day == now.toLocalDate()
+}
+
 /** D247: everything that needs this member today, in the order to deal with it. */
 internal fun ForYou.needsYou(now: ZonedDateTime): List<NeedRow> = NeedsYou.inOrder(
     buildList {
         text_alerts.mapTo(this) { NeedRow.TextAlert(it) }
-        my_tasks.filter { it.isForToday(now) }.mapTo(this) { NeedRow.Work(it) }
+        my_tasks.filter { it.isForToday(now) }.mapTo(this) { NeedRow.Work(it, it.isVisitToday(now)) }
         follow_ups.mapTo(this) { NeedRow.Reminder(it) }
         waiting_on_you.mapTo(this) {
-            NeedRow.Waiting(it.conversation_id, it.last_message_at, it.has_overdue_task, it.status == "new", it.contact, it.last_message)
+            NeedRow.Waiting(it.conversation_id, it.last_message_at, it.status == "new", it.contact, it.last_message)
         }
         triage?.conversations.orEmpty().mapTo(this) {
-            NeedRow.Waiting(it.conversation_id, it.last_message_at, late = false, it.status == "new", it.contact, it.last_message)
+            NeedRow.Waiting(it.conversation_id, it.last_message_at, it.status == "new", it.contact, it.last_message)
         }
     },
 )

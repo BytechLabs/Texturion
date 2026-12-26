@@ -8,6 +8,7 @@ import com.loonext.android.features.tasks.formatWhen
 import com.loonext.android.features.tasks.taskWhen
 import com.loonext.android.features.tasks.visitWhen
 import com.loonext.android.ui.common.TimedText
+import com.loonext.android.ui.common.plainText
 import java.time.ZonedDateTime
 
 internal data class QueuedTaskTiming(val text: TimedText, val late: Boolean, val booked: Boolean = false)
@@ -21,7 +22,7 @@ internal fun queuedTaskTiming(task: QueuedTask, now: ZonedDateTime, locale: Stri
 
     if (task.calendar_hold) {
         val hold = say("contactsTasks.calendarHold")
-        return QueuedTaskTiming(TimedText(hold, hold), late = true)
+        return QueuedTaskTiming(plainText(hold), late = true)
     }
     val teammate = task.teammate_visit
     val visit = teammate?.let { visitWhen(it.starts_at, now) }

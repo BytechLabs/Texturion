@@ -119,7 +119,7 @@ struct ResponseTimeCard: View {
     var body: some View {
         PanelSection(
             AppStrings.translate(appLocale, "inbox.responseTimeTitle"),
-            glance: report?.median_seconds.map { ResponseTimeFormat.format($0) },
+            glance: report?.median_seconds.map { plainText(ResponseTimeFormat.format($0)) },
             action: { ReportWindowControl(days: days, onSelect: onWindow) }
         ) {
             if let report {
@@ -156,34 +156,6 @@ struct ResponseTimeCard: View {
         } else {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
-                    // #540: how much of the week actually got answered, as a shape.
-                    // The laptop has had this since the dashboard overhaul and the
-                    // phones did not, which read as two different products. Absent
-                    // when there were no new customers in the window, because an
-                    // empty ring beside a dash is a picture of nothing.
-                    if report.leads > 0 {
-                        ProportionRing(
-                            value: Double(report.answered),
-                            total: Double(report.leads),
-                            label: AppStrings.translate(
-                                appLocale,
-                                "inbox.responseRingAria",
-                                [
-                                    "answered": String(report.answered),
-                                    "leads": String(report.leads),
-                                ]
-                            ),
-                            color: BrandColor.accentMark,
-                            // #540: the same mark web draws — 40, with the count
-                            // inside it. At 20 the arc is an icon, and there is no
-                            // room for the figure that says what it is counting.
-                            size: 40,
-                            centre: String(report.answered)
-                        )
-                    }
-                    Image(systemName: "clock")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                        .foregroundStyle(BrandColor.muted500)
                     Text(ResponseTimeFormat.format(report.median_seconds))
                         .font(.golos(24, weight: .semibold))
                         .monospacedDigit()

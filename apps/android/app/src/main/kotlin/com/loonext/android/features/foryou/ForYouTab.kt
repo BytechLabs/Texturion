@@ -292,7 +292,7 @@ fun ForYouTab(
     // the same reason as the hidden set.
     val serverLayout = DashboardLayouts.normalise(membership?.dashboard_layout)
     var layout by remember(companyId, serverLayout) { mutableStateOf(serverLayout) }
-    var editing by rememberSaveable { mutableStateOf(false) }
+    var arranging by rememberSaveable { mutableStateOf(false) }
     var layoutFailed by remember { mutableStateOf(false) }
     var announcement by remember { mutableStateOf("") }
 
@@ -407,7 +407,6 @@ fun ForYouTab(
         locale = locale,
         saveLayout = ::saveLayout,
         saveHidden = ::saveHidden,
-        announce = { announcement = it },
     )
     val loaded = state as? LoadState.Ready
     val header: @Composable () -> Unit = {
@@ -417,8 +416,7 @@ fun ForYouTab(
             lines = lineOptions,
             line = selectedLine?.let { LineOption(it.id, phoneLineName(it)) },
             onLine = { lineId = it },
-            editing = editing && loaded != null,
-            onArrange = if (loaded == null) null else ({ editing = it }),
+            onArrange = if (loaded == null) null else ({ arranging = true }),
         )
     }
 
@@ -479,8 +477,6 @@ fun ForYouTab(
                 ),
                 actions = actions,
                 arrangement = arrangement,
-                editing = editing,
-                layoutFailed = layoutFailed,
                 oneLine = selectedLine != null,
                 header = header,
                 banner = {
@@ -528,6 +524,7 @@ fun ForYouTab(
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            if (arranging) ArrangeSheet(arrangement, layoutFailed, onClose = { arranging = false })
             LayoutAnnouncement(announcement)
             AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }

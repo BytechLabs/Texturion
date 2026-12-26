@@ -49,28 +49,25 @@ class DashboardLayoutsTest {
     }
 
     @Test
-    fun `moves a panel through the order and stops at the ends`() {
+    fun `puts a panel where another stands`() {
         assertEquals(
             listOf("unassigned", "recent_calls", "tasks"),
-            ids(DashboardLayouts.move(base, "recent_calls", -1)),
+            ids(DashboardLayouts.moveTo(base, "recent_calls", "tasks")),
         )
-        assertSame(base, DashboardLayouts.move(base, "unassigned", -1))
         assertEquals(
             listOf("tasks", "recent_calls", "unassigned"),
-            ids(DashboardLayouts.move(base, "unassigned", 9)),
+            ids(DashboardLayouts.moveTo(base, "unassigned", "recent_calls")),
         )
-        assertSame(base, DashboardLayouts.move(base, "pipeline", 1))
+        assertSame(base, DashboardLayouts.moveTo(base, "pipeline", "tasks"))
+        assertSame(base, DashboardLayouts.moveTo(base, "tasks", "tasks"))
     }
 
     @Test
-    fun `keeps open, removes, and adds one line at the end without doubling`() {
-        assertEquals(LayoutEntry("tasks", "full"), DashboardLayouts.resize(base, "tasks", "full").panels[1])
+    fun `shows a panel where it stands, and one that wasn't there at the end`() {
+        assertEquals(LayoutEntry("tasks", "full"), DashboardLayouts.show(base, "tasks", "full").panels[1])
         val without = DashboardLayouts.remove(base, "tasks")
         assertEquals(listOf("unassigned", "recent_calls"), ids(without))
-        val added = DashboardLayouts.add(without, "tasks")
-        assertEquals(listOf("unassigned", "recent_calls", "tasks"), ids(added))
-        assertEquals(LayoutEntry("tasks", DashboardLayouts.LINE), added.panels.last())
-        assertSame(base, DashboardLayouts.add(base, "tasks"))
+        assertEquals(LayoutEntry("tasks", DashboardLayouts.LINE), DashboardLayouts.show(without, "tasks", DashboardLayouts.LINE).panels.last())
     }
 
     @Test
@@ -81,11 +78,10 @@ class DashboardLayoutsTest {
     }
 
     @Test
-    fun `every panel has a name and a note in both languages`() {
+    fun `every panel has a name in both languages`() {
         for (id in DashboardLayouts.PANEL_IDS) {
             for (locale in listOf(null, "fr")) {
                 assertTrue(DashboardLayouts.label(id, locale).length > 2)
-                assertTrue(DashboardLayouts.note(id, locale).endsWith("."))
             }
         }
     }

@@ -47,13 +47,9 @@ final class DashboardPanelsTests: XCTestCase {
         XCTAssertTrue(DashboardPanels.isVisible(["pipeline"], .satisfaction))
     }
 
-    func testEveryPanelHasANameAndAReason() {
+    func testEveryPanelHasAName() {
         for panel in DashboardPanels.Panel.allCases {
             XCTAssertGreaterThan(DashboardPanels.label(panel).count, 2)
-            XCTAssertTrue(
-                DashboardPanels.note(panel).hasSuffix("."),
-                "the note for \(panel.rawValue) is not a sentence"
-            )
         }
     }
 

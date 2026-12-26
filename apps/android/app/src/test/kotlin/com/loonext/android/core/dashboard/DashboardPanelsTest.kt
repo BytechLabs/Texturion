@@ -61,12 +61,9 @@ class DashboardPanelsTest {
     }
 
     @Test
-    fun `every panel has a name and a reason`() {
-        // A switch with no label is a switch nobody touches, and a name with no
-        // reason is a guess for anybody who has not read both cards it could mean.
+    fun `every panel has a name`() {
         for (panel in DashboardPanels.Panel.entries) {
             assertTrue(DashboardPanels.label(panel).length > 2)
-            assertTrue(DashboardPanels.note(panel).endsWith("."))
         }
     }
 

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { LineAction } from "@/components/thread/use-money";
 import { useT } from "@/i18n/provider";
+import { cn } from "@/lib/utils";
 
 /** How many show until somebody asks for the rest. */
 export const MENU_ROWS_SHOWN = 5;
@@ -69,14 +70,18 @@ export function MenuRow({
   );
 }
 
-/** What has happened since it went out, with the same sign wherever a row says it. */
-export function MenuRowSign({ says }: { says: "reminded" | "opened" }) {
+/**
+ * What has happened since it went out, with the same sign wherever a row says
+ * it. The sign stands alone where the words are needed for something else.
+ */
+export function MenuRowSign({ says, children }: { says: "reminded" | "opened"; children?: React.ReactNode }) {
   const t = useT();
   const Icon = says === "reminded" ? Bell : Eye;
   return (
     <span className="inline-flex items-center gap-1">
       <Icon className="size-3" strokeWidth={1.75} aria-hidden />
-      {t(`quotes.${says}`)}
+      <span className={cn(children && "sr-only")}>{t(`quotes.${says}`)}</span>
+      {children}
     </span>
   );
 }

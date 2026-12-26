@@ -3,6 +3,10 @@ import Foundation
 /// What needs the member, in the order to deal with it.
 enum NeedKind: String, CaseIterable, Sendable {
     case textAlert = "text_alert"
+    /// A task booked for today.
+    case visit
+    /// A new customer nobody has answered.
+    case lead
     case task
     case reminder
     case waiting
@@ -10,12 +14,10 @@ enum NeedKind: String, CaseIterable, Sendable {
 
 protocol Need {
     var kind: NeedKind { get }
-    /// The conversation, or the task for a task.
+    /// The conversation, or the task for a visit and a task.
     var id: String { get }
-    /// When the customer last said something. Only read for `waiting`.
+    /// When a visit starts, or when a customer who waits last said something.
     var at: String? { get }
-    /// A teammate's task on the conversation is late. Only read for `waiting`.
-    var late: Bool { get }
 }
 
 /// D247: the list at the top of For you. The hand-port of
@@ -31,30 +33,34 @@ enum NeedsYou {
         var rows: [Row] = []
         for kind in NeedKind.allCases {
             let ofKind = needs.filter { $0.kind == kind }
-            for need in kind == .waiting ? newestFirst(ofKind) : ofKind {
-                let thing = kind == .task ? "task" : "conversation"
+            for need in sorted(ofKind, kind) {
+                let thing = kind == .task || kind == .visit ? "task" : "conversation"
                 if listed.insert("\(thing) \(need.id)").inserted { rows.append(need) }
             }
         }
         return rows
     }
 
-    /// The few to show first. Every kind there is keeps a place among them.
+    /// The few to show first. Today's visits all show, however many there are, because
+    /// somebody who thinks the day is over goes home. Every other kind there is keeps a place.
     static func first<Row: Need>(_ inOrder: [Row], limit: Int = shown) -> [Row] {
         guard inOrder.count > limit else { return inOrder }
         var kept = Set(NeedKind.allCases.compactMap { kind in inOrder.firstIndex(where: { $0.kind == kind }) })
+        kept.formUnion(inOrder.indices.filter { inOrder[$0].kind == .visit })
         for index in inOrder.indices where kept.count < limit { kept.insert(index) }
         return kept.sorted().map { inOrder[$0] }
     }
 
-    /// So an old "thanks!" nobody answered never hides a new lead. Late ones lead.
-    private static func newestFirst<Row: Need>(_ needs: [Row]) -> [Row] {
-        needs.enumerated()
+    /// Visits run through the day. Customers run newest first, so an old "thanks!" nobody
+    /// answered never hides this morning's.
+    private static func sorted<Row: Need>(_ needs: [Row], _ kind: NeedKind) -> [Row] {
+        guard kind == .visit || kind == .lead || kind == .waiting else { return needs }
+        return needs.enumerated()
             .sorted { left, right in
-                if left.element.late != right.element.late { return left.element.late }
-                let (said, saidNext) = (time(left.element), time(right.element))
+                let (one, next) = (time(left.element), time(right.element))
                 // `sorted` may reorder equals, so the order they came in breaks a tie.
-                return said == saidNext ? left.offset < right.offset : said > saidNext
+                if one == next { return left.offset < right.offset }
+                return kind == .visit ? one < next : one > next
             }
             .map(\.element)
     }

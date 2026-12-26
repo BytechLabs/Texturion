@@ -60,19 +60,20 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
     val sending = changer?.remindingId == row.id
     val reminded = row.reminded_at != null && !row.can("remind")
     val since = parseServerTime(row.created_at)?.let { Duration.between(it, Instant.now()).toDays().coerceAtLeast(1) } ?: 1
-    val overdue = !sending && !reminded && isLate(row)
+    val overdue = !sending && isLate(row)
     MenuRow(
         title = row.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) } ?: row.description,
         detail = row.description.takeIf { row.contact != null },
         amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current),
         note = when {
             sending -> t("quotes.sending")
-            reminded -> t("quotes.reminded")
             overdue -> t(if (since == 1L) "payments.forDay" else "payments.forDays", "days" to since.toString())
+            reminded -> t("quotes.reminded")
             else -> null
         },
         noteColor = if (overdue) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
         sign = if (reminded && !sending) Icons.Outlined.Notifications else null,
+        signSays = if (reminded && overdue) t("quotes.reminded") else null,
         busy = changer?.busyId == row.id,
         onOpen = onOpen,
         actions = buildList {

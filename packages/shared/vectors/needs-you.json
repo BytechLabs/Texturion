@@ -6,15 +6,17 @@
     "first": []
   },
   {
-    "name": "texts that didn't go, then tasks, reminders and customers waiting",
+    "name": "texts that didn't go, then visits, new customers, tasks, reminders and customers waiting",
     "needs": [
       { "kind": "waiting", "id": "c1", "at": "2026-11-12T09:00:00Z" },
       { "kind": "reminder", "id": "c2" },
       { "kind": "task", "id": "t1" },
+      { "kind": "lead", "id": "c4", "at": "2026-11-12T07:00:00Z" },
+      { "kind": "visit", "id": "t2", "at": "2026-11-12T14:00:00Z" },
       { "kind": "text_alert", "id": "c3" }
     ],
-    "order": ["c3", "t1", "c2", "c1"],
-    "first": ["c3", "t1", "c2", "c1"]
+    "order": ["c3", "t2", "c4", "t1", "c2", "c1"],
+    "first": ["c3", "t2", "c4", "t1", "c2", "c1"]
   },
   {
     "name": "a conversation there for two reasons is listed once, for the first of them",
@@ -38,30 +40,56 @@
     "first": ["same", "same"]
   },
   {
-    "name": "customers waiting run newest first, after one whose task is late",
+    "name": "visits run through the day, whatever order they came in",
+    "needs": [
+      { "kind": "visit", "id": "afternoon", "at": "2026-11-12T16:00:00-05:00" },
+      { "kind": "visit", "id": "morning", "at": "2026-11-12T14:00:00Z" },
+      { "kind": "visit", "id": "noon", "at": "2026-11-12T17:00:00Z" }
+    ],
+    "order": ["morning", "noon", "afternoon"],
+    "first": ["morning", "noon", "afternoon"]
+  },
+  {
+    "name": "customers run newest first, the new ones before the rest",
     "needs": [
       { "kind": "waiting", "id": "old", "at": "2026-10-20T09:00:00Z" },
       { "kind": "waiting", "id": "new", "at": "2026-11-12T09:00:00Z" },
-      { "kind": "waiting", "id": "late", "at": "2026-11-01T09:00:00Z", "late": true },
-      { "kind": "waiting", "id": "newest", "at": "2026-11-12T04:30:00-05:00" }
+      { "kind": "waiting", "id": "newest", "at": "2026-11-12T04:30:00-05:00" },
+      { "kind": "lead", "id": "lead before", "at": "2026-11-10T09:00:00Z" },
+      { "kind": "lead", "id": "lead", "at": "2026-11-11T09:00:00Z" }
     ],
-    "order": ["late", "newest", "new", "old"],
-    "first": ["late", "newest", "new", "old"]
+    "order": ["lead", "lead before", "newest", "new", "old"],
+    "first": ["lead", "lead before", "newest", "new", "old"]
   },
   {
     "name": "five show, and every kind keeps a place among them",
     "needs": [
       { "kind": "text_alert", "id": "c1" },
+      { "kind": "lead", "id": "c5", "at": "2026-11-12T09:00:00Z" },
       { "kind": "task", "id": "t1" },
       { "kind": "task", "id": "t2" },
       { "kind": "task", "id": "t3" },
-      { "kind": "task", "id": "t4" },
       { "kind": "reminder", "id": "c2" },
       { "kind": "waiting", "id": "c3", "at": "2026-11-12T09:00:00Z" },
       { "kind": "waiting", "id": "c4", "at": "2026-11-12T08:00:00Z" }
     ],
-    "order": ["c1", "t1", "t2", "t3", "t4", "c2", "c3", "c4"],
-    "first": ["c1", "t1", "t2", "c2", "c3"]
+    "order": ["c1", "c5", "t1", "t2", "t3", "c2", "c3", "c4"],
+    "first": ["c1", "c5", "t1", "c2", "c3"]
+  },
+  {
+    "name": "no visit today is ever left out, and nor is a customer who is waiting",
+    "needs": [
+      { "kind": "visit", "id": "t1", "at": "2026-11-12T08:00:00Z" },
+      { "kind": "visit", "id": "t2", "at": "2026-11-12T09:00:00Z" },
+      { "kind": "visit", "id": "t3", "at": "2026-11-12T10:00:00Z" },
+      { "kind": "visit", "id": "t4", "at": "2026-11-12T11:00:00Z" },
+      { "kind": "visit", "id": "t5", "at": "2026-11-12T12:00:00Z" },
+      { "kind": "visit", "id": "t6", "at": "2026-11-12T13:00:00Z" },
+      { "kind": "waiting", "id": "c1", "at": "2026-11-12T09:00:00Z" },
+      { "kind": "waiting", "id": "c2", "at": "2026-11-12T08:00:00Z" }
+    ],
+    "order": ["t1", "t2", "t3", "t4", "t5", "t6", "c1", "c2"],
+    "first": ["t1", "t2", "t3", "t4", "t5", "t6", "c1"]
   },
   {
     "name": "with one kind, the first five of it",

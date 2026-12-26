@@ -86,12 +86,6 @@ export function normaliseDashboardLayout<Id extends string = LayoutPanelId>(
   return { panels: clean };
 }
 
-/** The panels a layout leaves off, in catalogue order: what "Add a panel" offers. */
-export function panelsNotInLayout(layout: DashboardLayout): LayoutPanelId[] {
-  const on = new Set(layout.panels.map((entry) => entry.id));
-  return LAYOUT_PANEL_IDS.filter((id) => !on.has(id));
-}
-
 export interface PanelBox {
   id: string;
   /** Columns wanted, 1 to 3; more than the screen has is clamped. */
@@ -153,13 +147,8 @@ export function placePanels(
   return { placements, height };
 }
 
-/** One line, a third, two thirds, full, then back: the one size control. */
-export function nextPanelSize(size: PanelSize): PanelSize {
-  return PANEL_SIZES[(PANEL_SIZES.indexOf(size) + 1) % PANEL_SIZES.length];
-}
-
 /** Moves a panel `delta` places through the order, stopping at either end. */
-export function movePanel(
+function movePanel(
   layout: DashboardLayout,
   id: LayoutPanelId,
   delta: number,
@@ -186,22 +175,12 @@ export function movePanelTo(
   return movePanel(layout, id, to - from);
 }
 
-export function resizePanel(
-  layout: DashboardLayout,
-  id: LayoutPanelId,
-  size: PanelSize,
-): DashboardLayout {
-  return {
-    panels: layout.panels.map((entry) => (entry.id === id ? { ...entry, size } : entry)),
-  };
-}
-
 export function removePanel(layout: DashboardLayout, id: LayoutPanelId): DashboardLayout {
   return { panels: layout.panels.filter((entry) => entry.id !== id) };
 }
 
-/** Adds a panel at the end, as a line; a panel already on the page stays where it is. */
-export function addPanel(layout: DashboardLayout, id: LayoutPanelId): DashboardLayout {
-  if (layout.panels.some((entry) => entry.id === id)) return layout;
-  return { panels: [...layout.panels, { id, size: "line" }] };
+/** Shows a panel as a line or at a width: where it stands, or at the end when it wasn't on the page. */
+export function showPanel(layout: DashboardLayout, id: LayoutPanelId, size: PanelSize): DashboardLayout {
+  if (!layout.panels.some((entry) => entry.id === id)) return { panels: [...layout.panels, { id, size }] };
+  return { panels: layout.panels.map((entry) => (entry.id === id ? { ...entry, size } : entry)) };
 }

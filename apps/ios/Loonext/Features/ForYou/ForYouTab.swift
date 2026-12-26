@@ -59,7 +59,7 @@ struct ForYouTab: View {
     /// the default, which an optional alone can't tell from not having chosen.
     @State private var layoutOverride: DashboardLayout?
     @State private var layoutSeeded = false
-    @State private var editing = false
+    @State private var arranging = false
     @State private var layoutFailed = false
 
     private var responseDays: Int { pickedDays ?? 30 }
@@ -207,9 +207,14 @@ struct ForYouTab: View {
             lines: options,
             line: selectedLine.map { LineOption(id: $0.id, label: phoneLineName($0)) },
             onLine: { lineSelection = QueueScope(companyId: companyId, lineId: $0) },
-            editing: editing && showsPage,
             canArrange: showsPage,
-            onArrange: { editing = $0 }
+            onArrange: { arranging = true }
+        )
+    }
+
+    private var arrangement: PageArrangement {
+        PageArrangement(
+            stored: layout, hidden: hidden, locale: appLocale, saveLayout: saveLayout, saveHidden: saveHidden
         )
     }
 
@@ -217,16 +222,7 @@ struct ForYouTab: View {
         ForYouPage(
             content: content(forYou),
             actions: actions,
-            arrangement: PageArrangement(
-                stored: layout,
-                hidden: hidden,
-                locale: appLocale,
-                saveLayout: saveLayout,
-                saveHidden: saveHidden,
-                announce: announce
-            ),
-            editing: editing,
-            layoutFailed: layoutFailed,
+            arrangement: arrangement,
             oneLine: selectedLine != nil,
             header: header,
             decisions: decisions,
@@ -248,6 +244,7 @@ struct ForYouTab: View {
                 )
             }
         )
+        .sheet(isPresented: $arranging) { ArrangeSheet(page: arrangement, failed: layoutFailed) }
     }
 
     private func content(_ forYou: ForYou) -> ForYouContent {

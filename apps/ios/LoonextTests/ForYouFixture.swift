@@ -165,11 +165,14 @@ struct ForYouFixture {
         try JSONDecoder().decode(T.self, from: Data(json.utf8))
     }
 
+    func arrangement(_ layout: DashboardLayout?, locale: String = "en") -> PageArrangement {
+        PageArrangement(stored: layout, hidden: [], locale: locale, saveLayout: { _, _ in }, saveHidden: { _ in })
+    }
+
     /// The page with nothing wired up. `lines` is off for a company with one number.
     func page(
         _ content: ForYouContent,
         layout: DashboardLayout? = nil,
-        editing: Bool = false,
         lines: Bool = true,
         locale: String = "en",
         askingForReferral: Bool = false
@@ -200,12 +203,7 @@ struct ForYouFixture {
                 pickReportDays: { _ in },
                 payments: nil
             ),
-            arrangement: PageArrangement(
-                stored: layout, hidden: [], locale: locale,
-                saveLayout: { _, _ in }, saveHidden: { _ in }, announce: { _ in }
-            ),
-            editing: editing,
-            layoutFailed: false,
+            arrangement: arrangement(layout, locale: locale),
             oneLine: false,
             header: ForYouHeader(
                 unread: true,
@@ -213,9 +211,8 @@ struct ForYouFixture {
                 lines: options,
                 line: nil,
                 onLine: { _ in },
-                editing: editing,
                 canArrange: true,
-                onArrange: { _ in }
+                onArrange: {}
             ),
             onRefresh: {},
             banner: { EmptyView() },

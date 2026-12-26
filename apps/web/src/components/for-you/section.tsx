@@ -69,7 +69,9 @@ export function Section({
               <span className="block text-[13.5px] font-medium text-app-ink">{label}</span>
               {alert && <span className="mt-0.5 block text-[12px] font-medium text-app-clay">{alert}</span>}
             </span>
-            <span className="min-w-0 max-w-[50%] truncate text-[13.5px] tabular-nums text-app-muted">{figure ?? glance}</span>
+            <span className="min-w-0 max-w-[50%] truncate text-[13.5px] tabular-nums text-app-muted">
+              {figure ?? (open ? null : glance)}
+            </span>
             <ChevronDown
               className={cn("size-4 shrink-0 text-app-muted-2 transition-transform duration-150", open && "rotate-180")}
               strokeWidth={1.75}

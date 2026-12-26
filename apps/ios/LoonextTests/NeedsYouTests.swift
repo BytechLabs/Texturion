@@ -8,9 +8,8 @@ final class NeedsYouTests: XCTestCase {
         let kind: NeedKind
         let id: String
         let at: String?
-        let late: Bool
 
-        private enum CodingKeys: String, CodingKey { case kind, id, at, late }
+        private enum CodingKeys: String, CodingKey { case kind, id, at }
 
         init(from decoder: Decoder) throws {
             let row = try decoder.container(keyedBy: CodingKeys.self)
@@ -18,7 +17,6 @@ final class NeedsYouTests: XCTestCase {
             kind = try XCTUnwrap(NeedKind(rawValue: wire), wire)
             id = try row.decode(String.self, forKey: .id)
             at = try row.decodeIfPresent(String.self, forKey: .at)
-            late = try row.decodeIfPresent(Bool.self, forKey: .late) ?? false
         }
     }
 
@@ -44,7 +42,7 @@ final class NeedsYouTests: XCTestCase {
 
     func testEverySharedExample() throws {
         let all = try examples()
-        XCTAssertEqual(all.count, 7)
+        XCTAssertEqual(all.count, 9)
         for example in all {
             let inOrder = NeedsYou.inOrder(example.needs)
             XCTAssertEqual(inOrder.map(\.id), example.order, example.name)
@@ -91,9 +89,9 @@ final class NeedRowsTests: XCTestCase {
         )
     }
 
-    func testTheDayReadsFailedTextTasksReminderThenTheNewestCustomer() throws {
+    func testTheDayReadsFailedTextTodaysVisitTheNewCustomerThenTheRest() throws {
         let day = try ForYouFixture(now: now).forYou()
-        XCTAssertEqual(day.needsYou(now: now).map(\.id), ["c1", "t1", "t2", "c2", "c4", "c3"])
+        XCTAssertEqual(day.needsYou(now: now).map(\.id), ["c1", "t2", "c4", "t1", "c2", "c3"])
         XCTAssertEqual(day.waitingNotSent, 0)
     }
 

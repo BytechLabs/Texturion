@@ -347,6 +347,9 @@ fun Modifier.spokenTimeOf(iso: String): Modifier {
  */
 class TimedText(val visible: String, val spoken: String)
 
+/** A line with no time in it, which is said as it is drawn. */
+fun plainText(said: String) = TimedText(said, said)
+
 /**
  * Builds a line twice, once with each time as the screen draws it and once as a screen reader
  * says it. [build] gets `time` and writes it wherever the line wants a time; [label] is how the

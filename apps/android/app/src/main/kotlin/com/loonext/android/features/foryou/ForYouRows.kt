@@ -142,6 +142,7 @@ internal fun RowSign(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.
 internal fun TaskQueueRow(task: QueuedTask, onClick: () -> Unit, onDone: (() -> Unit)? = null) {
     val timing = queuedTaskTiming(task, ZonedDateTime.now(), LocalAppLocale.current)
     val place = queuedTaskPlace(task)
+    val largeText = LocalDensity.current.fontScale > 1.3f
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier
@@ -159,7 +160,7 @@ internal fun TaskQueueRow(task: QueuedTask, onClick: () -> Unit, onDone: (() -> 
                 task.title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1,
+                maxLines = if (largeText) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -179,7 +180,7 @@ internal fun TaskQueueRow(task: QueuedTask, onClick: () -> Unit, onDone: (() -> 
                     }
                 }
                 if (place.isNotEmpty()) {
-                    Text(place, style = small, color = quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(place, style = small, color = quiet, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -202,6 +203,8 @@ internal fun MenuRow(
     noteColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     /** Stands before [note], so it doesn't read as a date. */
     sign: ImageVector? = null,
+    /** What [sign] means, where [note] says something else. */
+    signSays: String? = null,
     busy: Boolean = false,
 ) {
     val small = MaterialTheme.typography.bodySmall
@@ -246,7 +249,7 @@ internal fun MenuRow(
                 )
                 if (note != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        sign?.let { Icon(it, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Small)) }
+                        sign?.let { Icon(it, contentDescription = signSays, tint = quiet, modifier = Modifier.size(IconSize.Small)) }
                         Text(note, style = small, color = noteColor)
                     }
                 }

@@ -33,7 +33,7 @@ struct PanelLines<Panel: View>: View {
 struct PanelSection<Action: View, Content: View>: View {
     private let label: String
     private let figure: String?
-    private let glance: String?
+    private let glance: TimedText?
     private let alert: String?
     private let action: Action?
     private let content: Content
@@ -50,7 +50,7 @@ struct PanelSection<Action: View, Content: View>: View {
     init(
         _ label: String,
         figure: String? = nil,
-        glance: String? = nil,
+        glance: TimedText? = nil,
         alert: String? = nil,
         @ViewBuilder action: () -> Action,
         @ViewBuilder content: () -> Content
@@ -99,11 +99,12 @@ struct PanelSection<Action: View, Content: View>: View {
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let said = figure ?? glance {
-                    Text(said)
+                if let said = figure.map(plainText) ?? glance, figure != nil || !isOpen {
+                    Text(said.visible)
                         .font(.golos(13.5))
                         .monospacedDigit()
                         .lineLimit(1)
+                        .accessibilityLabel(said.spoken)
                 }
                 Image(systemName: "chevron.down")
                     .font(.scaled(IconSize.small, weight: .medium))
@@ -152,7 +153,7 @@ extension PanelSection where Action == EmptyView {
     init(
         _ label: String,
         figure: String? = nil,
-        glance: String? = nil,
+        glance: TimedText? = nil,
         alert: String? = nil,
         @ViewBuilder content: () -> Content
     ) {

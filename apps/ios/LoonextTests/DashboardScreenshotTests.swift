@@ -114,8 +114,8 @@ final class DashboardScreenshotTests: XCTestCase {
         try await keepPictures("for you with panels kept open", height: 1900) { _ in
             fixture.page(day, layout: self.keptOpen("unassigned", "money_owed", "response_time"))
         }
-        try await keepPictures("for you being arranged", height: 1000) { _ in
-            fixture.page(day, layout: self.keptOpen("money_owed"), editing: true)
+        try await keepPictures("for you being arranged", height: 844) { _ in
+            ArrangeSheet(page: fixture.arrangement(self.keptOpen("money_owed")), failed: false)
         }
         let nothing = ForYouContent(forYou: try JSONDecoder().decode(ForYou.self, from: Data("{}".utf8)))
         try await keepPictures("for you with nothing to do", height: 844) { _ in
@@ -126,7 +126,7 @@ final class DashboardScreenshotTests: XCTestCase {
     /// The usual page, less its last two, with these open where they stand.
     private func keptOpen(_ ids: String...) -> DashboardLayout {
         ids.reduce(DashboardLayout(panels: Array(DashboardLayouts.standard.panels.dropLast(2)))) { layout, id in
-            DashboardLayouts.resize(layout, id: id, size: DashboardLayouts.open)
+            DashboardLayouts.show(layout, id: id, size: DashboardLayouts.open)
         }
     }
 

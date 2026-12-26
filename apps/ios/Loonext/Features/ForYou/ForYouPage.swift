@@ -49,10 +49,9 @@ struct ForYouHeader: View {
     let lines: [LineOption]
     let line: LineOption?
     let onLine: @MainActor (String?) -> Void
-    let editing: Bool
     /// There is a page to arrange.
     let canArrange: Bool
-    let onArrange: @MainActor (Bool) -> Void
+    let onArrange: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
@@ -87,10 +86,7 @@ struct ForYouHeader: View {
 
     @ViewBuilder
     private var options: some View {
-        if editing {
-            Button(text("inbox.forYouDoneEditing")) { onArrange(false) }
-                .buttonStyle(.filled)
-        } else if !lines.isEmpty {
+        if !lines.isEmpty {
             Menu {
                 ForEach(lines, id: \.id) { option in
                     Button { onLine(option.id) } label: {
@@ -103,7 +99,7 @@ struct ForYouHeader: View {
                 }
                 if canArrange {
                     Divider()
-                    Button(text("inbox.forYouEditLayout")) { onArrange(true) }
+                    Button(text("inbox.forYouEditLayout")) { onArrange() }
                 }
             } label: {
                 PaperIconButton.icon(systemImage: "slider.horizontal.3", foreground: BrandColor.ink)
@@ -111,7 +107,7 @@ struct ForYouHeader: View {
             .buttonStyle(.plain)
             .accessibilityLabel(text("inbox.forYouPageOptions"))
         } else if canArrange {
-            PaperIconButton(systemImage: "slider.horizontal.3", label: text("inbox.forYouEditLayout")) { onArrange(true) }
+            PaperIconButton(systemImage: "slider.horizontal.3", label: text("inbox.forYouEditLayout")) { onArrange() }
         }
     }
 
@@ -128,6 +124,14 @@ struct ForYouHeader: View {
     }
 }
 
+/// Lines that share a card, or one panel that stays open.
+private struct PanelCard: Identifiable {
+    var panels: [String]
+    let isLines: Bool
+
+    var id: String { panels[0] }
+}
+
 /// The page everybody lands on (D247): one list of what needs this member today,
 /// then a line for each thing worth a look, which opens where it stands. Mirrors
 /// `apps/web/src/components/for-you/for-you-view.tsx`.
@@ -137,8 +141,6 @@ struct ForYouPage<Banner: View, Referral: View>: View {
     let content: ForYouContent
     let actions: ForYouActions
     let arrangement: PageArrangement
-    let editing: Bool
-    let layoutFailed: Bool
     /// Showing one phone number's work.
     let oneLine: Bool
     let header: ForYouHeader
@@ -155,14 +157,10 @@ struct ForYouPage<Banner: View, Referral: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Self.gap) {
                 header
-                if editing {
-                    ArrangePanels(page: arrangement, failed: layoutFailed)
-                } else {
-                    banner
-                    panels(now: Date())
-                    // #288: after the work, so the ask lands as earned.
-                    referral
-                }
+                banner
+                panels(now: Date())
+                // #288: after the work, so the ask lands as earned.
+                referral
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)
@@ -189,24 +187,31 @@ struct ForYouPage<Banner: View, Referral: View>: View {
                 : AppStrings.translate(appLocale, "inbox.forYouAllCaughtUp"),
             actions: actions
         )
-        let lines = lineIds(now: now)
-        if !lines.isEmpty {
-            PanelLines(ids: lines) { id in panel(id, now: now) }
+        ForEach(cards(now: now)) { card in
+            if card.isLines {
+                PanelLines(ids: card.panels) { id in panel(id, now: now) }
+            } else {
+                panel(card.id, now: now)
+            }
         }
-        ForEach(arrangedIds(asLines: false, now: now), id: \.self) { id in panel(id, now: now) }
     }
 
-    private func lineIds(now: Date) -> [String] {
-        var ids: [String] = []
-        if decisions?.open.isEmpty == false { ids.append("schedule_decisions") }
-        if !content.spamReview.isEmpty { ids.append("spam_review") }
-        return ids + arrangedIds(asLines: true, now: now)
-    }
-
-    private func arrangedIds(asLines: Bool, now: Date) -> [String] {
-        arrangement.shown
-            .filter { ($0.size == DashboardLayouts.line) == asLines && saysSomething($0.id, now: now) }
-            .map(\.id)
+    /// The page's own order: lines that follow one another share a card, and one kept open
+    /// stands alone. What can't be arranged comes first, whatever this member did with the rest.
+    private func cards(now: Date) -> [PanelCard] {
+        var lines: [String] = []
+        if decisions?.open.isEmpty == false { lines.append("schedule_decisions") }
+        if !content.spamReview.isEmpty { lines.append("spam_review") }
+        var cards: [PanelCard] = lines.isEmpty ? [] : [PanelCard(panels: lines, isLines: true)]
+        for entry in arrangement.shown where saysSomething(entry.id, now: now) {
+            let isLine = entry.size == DashboardLayouts.line
+            if isLine, let last = cards.last, last.isLines {
+                cards[cards.count - 1].panels.append(entry.id)
+            } else {
+                cards.append(PanelCard(panels: [entry.id], isLines: isLine))
+            }
+        }
+        return cards
     }
 
     private func laterTasks(_ now: Date) -> [ForYouTask] {

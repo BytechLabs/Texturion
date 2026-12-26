@@ -35,9 +35,9 @@ class NeedRowsTest {
     }
 
     @Test
-    fun `the day reads failed text, tasks, reminder, then the newest customer`() {
+    fun `the day reads failed text, today's visit, the new customer, late task, reminder, then who waits`() {
         val day = fullDay(now)
-        assertEquals(listOf("c1", "t1", "t2", "c2", "c4", "c3"), day.forYou.needsYou(now).map { it.id })
+        assertEquals(listOf("c1", "t2", "c4", "t1", "c2", "c3"), day.forYou.needsYou(now).map { it.id })
         assertEquals(0, day.forYou.waitingNotSent)
     }
 

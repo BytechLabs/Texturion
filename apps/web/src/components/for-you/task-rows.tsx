@@ -49,15 +49,16 @@ function taskDetail(task: Partial<ForYouTask>, t: Translate): React.ReactNode {
   const place = [task.customer, task.address].filter(Boolean).join(", ");
   if (!timing && !place) return null;
   return (
-    <>
+    // Its own line where the two don't fit on one, so an address is never cut to make room.
+    <span className="flex flex-wrap gap-x-2.5">
       {timing && (
-        <span className={cn("mr-2.5", timing.late && "font-medium text-app-clay")}>
+        <span className={cn(timing.late && "font-medium text-app-clay")}>
           {timing.booked && <CalendarClock className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={1.75} aria-hidden />}
           {timing.text}
         </span>
       )}
-      {place}
-    </>
+      {place && <span className="min-w-0 truncate">{place}</span>}
+    </span>
   );
 }
 

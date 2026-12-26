@@ -1,28 +1,26 @@
 "use client";
 
 import {
-  addPanel,
   DEFAULT_DASHBOARD_LAYOUT,
-  LAYOUT_PANEL_IDS,
-  movePanel,
   movePanelTo,
-  nextPanelSize,
   normaliseHiddenPanels,
   removePanel,
-  resizePanel,
+  showPanel,
 } from "@loonext/shared";
-import type { DashboardLayout, LayoutPanelId } from "@loonext/shared";
+import type { DashboardLayout, LayoutEntry, LayoutPanelId } from "@loonext/shared";
 import { Search } from "lucide-react";
 import { Fragment, useState } from "react";
 
+import { ArrangePage } from "@/components/for-you/arrange-page";
+import type { Arranging } from "@/components/for-you/arrange-page";
 import { BentoLayout } from "@/components/for-you/bento-layout";
-import type { BentoCell, BentoEditing } from "@/components/for-you/bento-layout";
+import type { BentoCell } from "@/components/for-you/bento-layout";
 import { CalendarAttentionPanel } from "@/components/for-you/calendar-attention-panel";
 import { LeadSourcesCard } from "@/components/for-you/lead-sources-card";
 import { MoneyOwedSection } from "@/components/for-you/money-owed-section";
 import { NeedsYouList } from "@/components/for-you/needs-you-list";
 import { OutstandingQuotesSection } from "@/components/for-you/outstanding-quotes-section";
-import { DoneArranging, isHideablePanel, LayoutToolbar, OnlyThisLine, PageOptions } from "@/components/for-you/page-layout";
+import { isHideablePanel, OnlyThisLine, PageOptions } from "@/components/for-you/page-layout";
 import { PANEL_LABEL_KEYS, PANEL_SIZE_KEYS } from "@/components/for-you/panel-catalogue";
 import { PipelineCard } from "@/components/for-you/pipeline-card";
 import { RecentCallsSection } from "@/components/for-you/recent-calls-section";
@@ -71,7 +69,8 @@ export function ForYouView() {
   const companyId = useCompanyId();
   const { lines } = usePhoneLine();
   const [chosen, setChosen] = useState<{ companyId: string; id: string | null }>({ companyId, id: null });
-  const [editing, setEditing] = useState(false);
+  const [arranging, setArranging] = useState(false);
+  const { entries, arrange, announcement } = usePageLayout();
   const lineOptions =
     lines.length > 1
       ? [
@@ -103,16 +102,12 @@ export function ForYouView() {
             <span className="lg:hidden">
               <NotificationBell />
             </span>
-            {editing ? (
-              <DoneArranging onDone={() => setEditing(false)} />
-            ) : (
-              <PageOptions
-                lines={lineOptions}
-                line={line}
-                onLine={chooseLine}
-                onArrange={forYou.data ? () => setEditing(true) : undefined}
-              />
-            )}
+            <PageOptions
+              lines={lineOptions}
+              line={line}
+              onLine={chooseLine}
+              onArrange={forYou.data ? () => setArranging(true) : undefined}
+            />
           </>
         }
       />
@@ -133,8 +128,12 @@ export function ForYouView() {
         <LoadError message={t("inbox.forYouLoadFailed")} onRetry={() => void forYou.refetch()} />
       )}
       {forYou.data && !forYou.isError && (
-        <ForYouPage data={forYou.data} editing={editing} oneLine={line !== undefined} />
+        <ForYouPage data={forYou.data} entries={entries} oneLine={line !== undefined} />
       )}
+      <ArrangePage open={arranging} onClose={() => setArranging(false)} entries={entries} {...arrange} />
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
     </PageFrame>
   );
 }
@@ -166,11 +165,10 @@ function CalendarDecisions() {
   );
 }
 
-function ForYouPage({ data, editing, oneLine }: { data: ForYou; editing: boolean; oneLine: boolean }) {
+function ForYouPage({ data, entries, oneLine }: { data: ForYou; entries: readonly LayoutEntry[]; oneLine: boolean }) {
   const t = useT();
   const now = new Date(useNow());
   const attention = useCalendarAttention();
-  const { entries, arrange, announcement } = usePageLayout();
 
   const { totals, triage } = data;
   const later = data.my_tasks.filter((task) => !isForToday(task, now));
@@ -196,6 +194,7 @@ function ForYouPage({ data, editing, oneLine }: { data: ForYou; editing: boolean
   const cells: BentoCell[] = [
     {
       id: "needs",
+      size: "needs",
       node: (
         <NeedsYouList
           needs={needsYou(data, now)}
@@ -204,23 +203,21 @@ function ForYouPage({ data, editing, oneLine }: { data: ForYou; editing: boolean
         />
       ),
     },
-    {
-      id: "lines",
-      node: (
-        <PanelLines>
-          <CalendarDecisions />
-          <SpamReviewSection />
-          {!editing && entries.filter(({ size }) => size === "line").map(({ id }) => <Fragment key={id}>{panels[id]}</Fragment>)}
-        </PanelLines>
-      ),
-    },
-    ...entries
-      .filter(({ size }) => editing || size !== "line")
-      .map(({ id, size }) => ({
-        id,
-        size,
-        node: panels[id],
-      })),
+    ...inOrder(entries).map((group, index): BentoCell =>
+      Array.isArray(group)
+        ? {
+            id: `lines ${group[0] ?? ""}`,
+            size: "line",
+            node: (
+              <PanelLines>
+                {index === 0 && <CalendarDecisions />}
+                {index === 0 && <SpamReviewSection />}
+                {group.map((id) => <Fragment key={id}>{panels[id]}</Fragment>)}
+              </PanelLines>
+            ),
+          }
+        : { ...group, node: panels[group.id] },
+    ),
   ];
 
   return (
@@ -232,21 +229,27 @@ function ForYouPage({ data, editing, oneLine }: { data: ForYou; editing: boolean
           onRetry={() => void attention.refetch()}
         />
       )}
-      {editing && (
-        <LayoutToolbar
-          addable={LAYOUT_PANEL_IDS.filter((id) => !entries.some((entry) => entry.id === id))}
-          onAdd={(id) => arrange.onAdd(id)}
-          onReset={() => arrange.onReset()}
-        />
-      )}
-      <BentoLayout cells={cells} editing={editing ? arrange : undefined} />
+      <BentoLayout cells={cells} />
       {/* #288: after the work, so the ask lands as earned. */}
       <ReferralAsk />
-      <p className="sr-only" aria-live="polite">
-        {announcement}
-      </p>
     </div>
   );
+}
+
+/**
+ * What follows the list of needs, in its order: the lines that follow each
+ * other share a card, and a panel that stays open keeps its place between them.
+ * The first card is always there, for what can't be arranged.
+ */
+function inOrder(entries: readonly LayoutEntry[]): (LayoutPanelId[] | LayoutEntry)[] {
+  const groups: (LayoutPanelId[] | LayoutEntry)[] = [[]];
+  for (const entry of entries) {
+    const last = groups.at(-1);
+    if (entry.size !== "line") groups.push(entry);
+    else if (Array.isArray(last)) last.push(entry.id);
+    else groups.push([entry.id]);
+  }
+  return groups;
 }
 
 /** #736: the panels this member has on the page, and every way to change that. */
@@ -265,37 +268,28 @@ function usePageLayout() {
     saveLayout.mutate(next);
     setAnnouncement(message);
   };
-  const moved = (next: DashboardLayout, id: LayoutPanelId) =>
-    commit(
-      next,
-      t("inbox.forYouPanelMoved", {
-        panel: name(id),
-        position: next.panels.findIndex((entry) => entry.id === id) + 1,
-        count: next.panels.length,
-      }),
-    );
-
-  const arrange: BentoEditing & { onAdd: (id: LayoutPanelId) => void; onReset: () => void } = {
-    onMove: (id, delta) => moved(movePanel(layout, id, delta), id),
-    onMoveTo: (id, target) => moved(movePanelTo(layout, id, target), id),
-    onResize: (id) => {
-      const current = layout.panels.find((entry) => entry.id === id);
-      if (!current) return;
-      const size = nextPanelSize(current.size);
+  const arrange: Arranging = {
+    onMoveTo: (id, target) => {
+      const next = movePanelTo(layout, id, target);
       commit(
-        resizePanel(layout, id, size),
-        t("inbox.forYouPanelResized", { panel: name(id), size: t(PANEL_SIZE_KEYS[size]) }),
+        next,
+        t("inbox.forYouPanelMoved", {
+          panel: name(id),
+          position: next.panels.findIndex((entry) => entry.id === id) + 1,
+          count: next.panels.length,
+        }),
       );
     },
-    onRemove: (id) => {
-      commit(removePanel(layout, id), t("inbox.forYouPanelRemoved", { panel: name(id) }));
-      // The phones still read the hidden set, so they put it away too.
-      if (isHideablePanel(id) && !hidden.includes(id)) {
-        saveHidden.mutate(normaliseHiddenPanels([...hidden, id]));
+    onShow: (id, shows) => {
+      if (shows === "hidden") {
+        commit(removePanel(layout, id), t("inbox.forYouPanelRemoved", { panel: name(id) }));
+        // The phones still read the hidden set, so they put it away too.
+        if (isHideablePanel(id) && !hidden.includes(id)) {
+          saveHidden.mutate(normaliseHiddenPanels([...hidden, id]));
+        }
+        return;
       }
-    },
-    onAdd: (id) => {
-      commit(addPanel(layout, id), t("inbox.forYouPanelAdded", { panel: name(id) }));
+      commit(showPanel(layout, id, shows), t("inbox.forYouPanelShows", { panel: name(id), size: t(PANEL_SIZE_KEYS[shows]) }));
       if (isHideablePanel(id) && hidden.includes(id)) {
         saveHidden.mutate(hidden.filter((panel) => panel !== id));
       }

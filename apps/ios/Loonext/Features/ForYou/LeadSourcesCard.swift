@@ -39,7 +39,7 @@ struct LeadSourcesCard: View {
     var body: some View {
         PanelSection(
             AppStrings.translate(appLocale, "inbox.leadSourcesTitle"),
-            glance: leadSourceRows(report, locale: appLocale).first?.name
+            glance: leadSourceRows(report, locale: appLocale).first.map { plainText($0.name) }
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 if let count = report.new_customer {

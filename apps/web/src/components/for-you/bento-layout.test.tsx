@@ -35,7 +35,7 @@ function cells(): BentoCell[] {
 /** The frame (outer div) that carries one panel. */
 function frameOf(root: HTMLElement, name: string): HTMLElement {
   const node = root.querySelector<HTMLElement>(`[data-panel="${name}"]`);
-  return node!.parentElement!.parentElement!;
+  return node!.parentElement!;
 }
 
 beforeEach(() => {
@@ -43,7 +43,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function measurePanel(
     this: HTMLElement,
   ) {
-    const node = this.firstElementChild?.firstElementChild as HTMLDivElement | null | undefined;
+    const node = this.firstElementChild as HTMLDivElement | null | undefined;
     const name = node?.dataset.panel;
     let width = 0;
     let height = 0;

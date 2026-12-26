@@ -15,7 +15,6 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -109,9 +108,8 @@ internal fun ForYouHeader(
     lines: List<LineOption>,
     line: LineOption?,
     onLine: (String?) -> Unit,
-    editing: Boolean,
     /** Null until there is a page to arrange. */
-    onArrange: ((Boolean) -> Unit)?,
+    onArrange: (() -> Unit)?,
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -128,10 +126,8 @@ internal fun ForYouHeader(
             )
             if (unread) AttentionDot(Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 9.dp))
         }
-        if (editing) {
-            Button(onClick = { onArrange?.invoke(false) }) { Text(t("inbox.forYouDoneEditing")) }
-        } else if (lines.isEmpty()) {
-            if (onArrange != null) PaperIconButton(Icons.Outlined.Tune, t("inbox.forYouEditLayout"), onClick = { onArrange(true) })
+        if (lines.isEmpty()) {
+            if (onArrange != null) PaperIconButton(Icons.Outlined.Tune, t("inbox.forYouEditLayout"), onClick = onArrange)
         } else {
             Box {
                 var isOpen by remember { mutableStateOf(false) }
@@ -159,7 +155,7 @@ internal fun ForYouHeader(
                             text = { Text(t("inbox.forYouEditLayout")) },
                             onClick = {
                                 isOpen = false
-                                onArrange(true)
+                                onArrange()
                             },
                         )
                     }
@@ -191,8 +187,6 @@ internal fun ForYouPage(
     content: ForYouContent,
     actions: ForYouActions,
     arrangement: PageArrangement,
-    editing: Boolean,
-    layoutFailed: Boolean,
     /** Showing one phone number's work. */
     oneLine: Boolean,
     header: @Composable () -> Unit,
@@ -205,26 +199,21 @@ internal fun ForYouPage(
     referral: @Composable () -> Unit = {},
 ) {
     val now = ZonedDateTime.now()
-    val lines = buildList<Pair<String, @Composable () -> Unit>> {
-        scheduleDecisions?.let { add("schedule_decisions" to it) }
+    // What can't be arranged comes first, whatever this member did with the rest.
+    val notArranged = buildList<Panel> {
+        scheduleDecisions?.let { add(Panel("schedule_decisions", isLine = true, it)) }
         if (content.spamReview.isNotEmpty()) {
-            add("spam_review" to { SpamReviewPanel(content.spamReview, actions.openConversation, actions.answerSpamReview) })
-        }
-        for (entry in arrangement.shown.filter { it.size == DashboardLayouts.LINE }) {
-            panel(entry.id, content, actions, now)?.let { add(entry.id to it) }
+            val review = @Composable { SpamReviewPanel(content.spamReview, actions.openConversation, actions.answerSpamReview) }
+            add(Panel("spam_review", isLine = true, review))
         }
     }
-    val kept = arrangement.shown
-        .filter { it.size != DashboardLayouts.LINE }
-        .mapNotNull { entry -> panel(entry.id, content, actions, now)?.let { entry.id to it } }
+    val panels = notArranged + arrangement.shown.mapNotNull { entry ->
+        panel(entry.id, content, actions, now)?.let { Panel(entry.id, isLine = entry.size == DashboardLayouts.LINE, it) }
+    }
 
     // How wide this gets on a tablet is the shell's business (#180).
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp)) {
         item(key = "header") { header() }
-        if (editing) {
-            item(key = "arrange") { ArrangePanels(arrangement, layoutFailed, Modifier.padding(top = GAP)) }
-            return@LazyColumn
-        }
         item(key = "banner") { banner() }
         if (onRetryDecisions != null) {
             item(key = "decisions-failed") {
@@ -243,11 +232,29 @@ internal fun ForYouPage(
                 modifier = Modifier.padding(top = GAP),
             )
         }
-        if (lines.isNotEmpty()) item(key = "lines") { PanelLines(lines, Modifier.padding(top = GAP)) }
-        items(kept, key = { it.first }) { (_, panel) -> Box(Modifier.padding(top = GAP)) { panel() } }
+        items(panels.asCards(), key = { it.first().id }) { card ->
+            if (card.first().isLine) {
+                PanelLines(card, Modifier.padding(top = GAP))
+            } else {
+                Box(Modifier.padding(top = GAP)) { card.first().draw() }
+            }
+        }
         // #288: after the work, so the ask lands as earned.
         item(key = "referral") { referral() }
     }
+}
+
+/** One thing the page shows after the list of needs. */
+internal class Panel(val id: String, val isLine: Boolean, val draw: @Composable () -> Unit)
+
+/** The page's own order: lines that follow one another share a card, and one kept open stands alone. */
+private fun List<Panel>.asCards(): List<List<Panel>> {
+    val cards = mutableListOf<MutableList<Panel>>()
+    for (panel in this) {
+        val last = cards.lastOrNull()
+        if (panel.isLine && last?.first()?.isLine == true) last += panel else cards += mutableListOf(panel)
+    }
+    return cards
 }
 
 /** One panel, or null when it has nothing to say. */

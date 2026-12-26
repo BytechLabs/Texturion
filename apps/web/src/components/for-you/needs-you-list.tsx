@@ -33,16 +33,13 @@ function TextAlertRow({ item }: { item: ForYouTextAlert }) {
 function WaitingRow({ item }: { item: ForYouWaiting | ForYouTriageConversation }) {
   const t = useT();
   const name = contactDisplayName(item.contact, t);
-  const late = "has_overdue_task" in item && item.has_overdue_task;
-  const said = item.last_message ? previewLine(previewFromSnippet(item.last_message), t) : null;
   return (
     <Row
       href={`/inbox/${item.conversation_id}`}
       lead={<Avatar name={name} />}
       title={name}
       chip={item.status === "new" ? t("inbox.forYouNewLead") : undefined}
-      detail={late ? t("inbox.forYouWhyOverdueTask") : said}
-      warn={late}
+      detail={item.last_message ? previewLine(previewFromSnippet(item.last_message), t) : null}
       figure={<Timestamp at={item.last_message_at} style="short" />}
     />
   );
@@ -54,6 +51,7 @@ function NeedLine({ need }: { need: NeedRow }) {
     case "text_alert": {
       return <TextAlertRow item={need.item} />;
     }
+    case "visit":
     case "task": {
       return <MyTaskRow task={need.item} />;
     }
@@ -71,6 +69,7 @@ function NeedLine({ need }: { need: NeedRow }) {
         />
       );
     }
+    case "lead":
     case "waiting": {
       return <WaitingRow item={need.item} />;
     }
@@ -106,10 +105,11 @@ export function NeedsYouList({
           {shown.map((need) => (
             <NeedLine key={`${need.kind}:${need.id}`} need={need} />
           ))}
-          {shown.length < needs.length && (
+          {shown.length < needs.length ? (
             <ShowAll count={needs.length + notSent} onShow={() => setAll(true)} />
+          ) : (
+            notSent > 0 && <SeeAll label={t("inbox.forYouMoreInInbox", { count: notSent })} href="/inbox" />
           )}
-          {all && notSent > 0 && <SeeAll label={t("inbox.forYouMoreInInbox", { count: notSent })} href="/inbox" />}
         </div>
       )}
     </div>

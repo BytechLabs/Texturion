@@ -45,7 +45,7 @@ struct NeedsYouList: View {
     private func row(_ need: NeedRow) -> some View {
         switch need {
         case .textAlert(let alert): textAlertRow(alert)
-        case .work(let task):
+        case .visit(let task), .work(let task):
             TaskQueueRow(
                 task: task,
                 onDone: { actions.completeTask(task) },
@@ -62,7 +62,7 @@ struct NeedsYouList: View {
         return PersonRow(
             name: alert.contact.name,
             phone: alert.contact.phone_e164,
-            detail: plain(text(isOptOut ? "inbox.forYouOptOutHint" : "inbox.rowNotDelivered")),
+            detail: plainText(text(isOptOut ? "inbox.forYouOptOutHint" : "inbox.rowNotDelivered")),
             detailColor: color,
             sign: RowSign(symbol: isOptOut ? "text.bubble" : "exclamationmark.triangle", color: color),
             onOpen: { actions.openConversation(alert.conversation_id) }
@@ -81,7 +81,7 @@ struct NeedsYouList: View {
 
     /// What they wrote down, which three days later is the only thing that says what to do.
     private func reason(_ reminder: ForYouFollowUp) -> TimedText {
-        if let note = reminder.note, !note.isBlank { return plain(note) }
+        if let note = reminder.note, !note.isBlank { return plainText(note) }
         return timedText(locale: appLocale) { time in
             text("inbox.forYouWhyNoReply", ["when": time(reminder.last_message_at)])
         }
@@ -91,19 +91,12 @@ struct NeedsYouList: View {
         PersonRow(
             name: customer.contact?.name,
             phone: customer.contact?.phone_e164,
-            detail: plain(
-                customer.late
-                    ? text("inbox.forYouWhyOverdueTask")
-                    : messagePreview(customer.said, locale: appLocale)
-            ),
-            detailColor: customer.late ? BrandColor.overdueAmber : BrandColor.muted600,
+            detail: plainText(messagePreview(customer.said, locale: appLocale)),
             at: customer.at,
             chip: customer.isNew ? text("inbox.forYouNewLead") : nil,
             onOpen: { actions.openConversation(customer.conversationId) }
         )
     }
-
-    private func plain(_ said: String) -> TimedText { TimedText(visible: said, spoken: said) }
 }
 
 private extension NeedRow {

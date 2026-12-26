@@ -42,18 +42,21 @@ import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SectionLabel
+import com.loonext.android.ui.common.TimedText
+import com.loonext.android.ui.common.plainText
+import com.loonext.android.ui.common.spokenAs
 
 private val LocalAsLine = staticCompositionLocalOf { false }
 
 /** D247: the panels nobody keeps open, a line each in one card. Pass only the ones with something in them. */
 @Composable
-internal fun PanelLines(panels: List<Pair<String, @Composable () -> Unit>>, modifier: Modifier = Modifier) {
+internal fun PanelLines(panels: List<Panel>, modifier: Modifier = Modifier) {
     PaperCard(modifier.fillMaxWidth()) {
         CompositionLocalProvider(LocalAsLine provides true) {
-            panels.forEachIndexed { index, (id, panel) ->
-                key(id) {
+            panels.forEachIndexed { index, panel ->
+                key(panel.id) {
                     if (index > 0) RowDivider()
-                    panel()
+                    panel.draw()
                 }
             }
         }
@@ -71,7 +74,7 @@ internal fun PanelSection(
     /** What it adds up to. */
     figure: String? = null,
     /** The same for the line alone, where the open panel leads with it. */
-    glance: String? = null,
+    glance: TimedText? = null,
     /** Only for something wrong. */
     alert: String? = null,
     /** A control that changes what the panel shows. */
@@ -80,7 +83,7 @@ internal fun PanelSection(
 ) {
     if (LocalAsLine.current) {
         var isOpen by rememberSaveable { mutableStateOf(false) }
-        LineHeading(label, figure ?: glance, alert, isOpen) { isOpen = !isOpen }
+        LineHeading(label, figure?.let(::plainText) ?: glance.takeIf { !isOpen }, alert, isOpen) { isOpen = !isOpen }
         if (isOpen) {
             RowDivider()
             Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
@@ -112,7 +115,7 @@ internal fun PanelSection(
 }
 
 @Composable
-private fun LineHeading(label: String, figure: String?, alert: String?, isOpen: Boolean, onPress: () -> Unit) {
+private fun LineHeading(label: String, figure: TimedText?, alert: String?, isOpen: Boolean, onPress: () -> Unit) {
     val toggle = { onPress(); true }
     Row(
         Modifier
@@ -136,14 +139,14 @@ private fun LineHeading(label: String, figure: String?, alert: String?, isOpen: 
         }
         if (figure != null) {
             Text(
-                figure,
+                figure.visible,
                 style = MaterialTheme.typography.bodyMedium,
                 color = quiet,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.End,
                 // A long source or two currencies leaves the name its half.
-                modifier = Modifier.widthIn(max = 150.dp),
+                modifier = Modifier.widthIn(max = 150.dp).spokenAs(figure),
             )
         }
         Icon(

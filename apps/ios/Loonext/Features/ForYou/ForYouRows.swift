@@ -215,7 +215,9 @@ struct MenuRow: View {
     private func latest(_ note: MenuRowNote) -> some View {
         HStack(spacing: 3) {
             if let symbol = note.symbol {
-                Image(systemName: symbol).accessibilityHidden(true)
+                Image(systemName: symbol)
+                    .accessibilityLabel(note.symbolSays ?? "")
+                    .accessibilityHidden(note.symbolSays == nil)
             }
             Text(note.text)
         }
@@ -228,6 +230,8 @@ struct MenuRow: View {
 struct MenuRowNote {
     let text: String
     var symbol: String?
+    /// What the symbol means, where the text says something else.
+    var symbolSays: String?
     var color = BrandColor.muted600
 }
 

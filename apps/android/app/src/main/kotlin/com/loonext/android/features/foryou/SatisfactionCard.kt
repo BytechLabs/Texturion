@@ -1,14 +1,13 @@
 package com.loonext.android.features.foryou
 
-import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.clickable
-import com.loonext.android.ui.common.SecondaryButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.TrendingDown
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material3.HorizontalDivider
@@ -21,13 +20,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.format.SatisfactionFormat
@@ -35,7 +33,10 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.SatisfactionReport
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.ProportionRing
+import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.theme.accentMark
 
 /**
@@ -105,7 +106,7 @@ fun SatisfactionCard(
 ) {
     PanelSection(
         t("inbox.satisfactionTitle"),
-        glance = report?.average?.let { "${SatisfactionFormat.format(it)}/5" },
+        glance = report?.average?.let { plainText("${SatisfactionFormat.format(it)}/5") },
         action = { ReportWindow(days, onWindow) },
     ) {
         when {

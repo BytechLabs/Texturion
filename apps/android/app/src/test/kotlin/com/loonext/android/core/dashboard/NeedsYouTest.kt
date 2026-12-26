@@ -13,7 +13,6 @@ class NeedsYouTest {
         val kind: String,
         val id: String,
         val at: String? = null,
-        val late: Boolean = false,
     )
 
     @Serializable
@@ -28,16 +27,15 @@ class NeedsYouTest {
         override val kind: NeedKind,
         override val id: String,
         override val at: String?,
-        override val late: Boolean,
     ) : Need
 
     @Test
     fun `every shared example`() {
         val examples = Json.decodeFromString<List<Example>>(sharedFile("packages/shared/vectors/needs-you.json"))
-        assertEquals(7, examples.size)
+        assertEquals(9, examples.size)
         for (example in examples) {
             val needs = example.needs.map { row ->
-                Listed(NeedKind.entries.single { it.wire == row.kind }, row.id, row.at, row.late)
+                Listed(NeedKind.entries.single { it.wire == row.kind }, row.id, row.at)
             }
             val inOrder = NeedsYou.inOrder(needs)
             assertEquals(example.name, example.order, inOrder.map { it.id })

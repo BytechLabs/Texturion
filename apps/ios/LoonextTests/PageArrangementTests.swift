@@ -18,8 +18,7 @@ final class PageArrangementTests: XCTestCase {
                 self.layout = next
                 self.heard.append(said)
             },
-            saveHidden: { self.hidden = $0 },
-            announce: { self.heard.append($0) }
+            saveHidden: { self.hidden = $0 }
         )
     }
 
@@ -27,39 +26,39 @@ final class PageArrangementTests: XCTestCase {
         DashboardLayout(panels: ids.map { DashboardLayoutEntry(id: $0, size: DashboardLayouts.line) })
     }
 
-    func testAnArrowMovesPastAPanelThatIsPutAway() {
+    func testAPanelIsPutWhereAnotherStandsPastOneThatIsHidden() {
         layout = lines("unassigned", "pipeline", "tasks")
         hidden = ["pipeline"]
-        page.move("tasks", by: -1)
+        page.move("tasks", to: "unassigned")
         XCTAssertEqual(layout, lines("tasks", "unassigned", "pipeline"))
-        XCTAssertEqual(heard, ["My other tasks moved to position 1 of 3"])
-        page.move("tasks", by: -1)
+        XCTAssertEqual(heard, ["My other tasks moved to position 1 of 2"])
+        page.move("tasks", to: "tasks")
         XCTAssertEqual(heard.count, 1)
     }
 
     func testAPanelStaysOpenUntilItIsALineAgain() {
-        page.keepOpen("recent_calls", true)
+        page.show("recent_calls", size: DashboardLayouts.open)
         XCTAssertEqual(layout?.panels.first { $0.id == "recent_calls" }?.size, DashboardLayouts.open)
-        page.keepOpen("recent_calls", false)
+        page.show("recent_calls", size: DashboardLayouts.line)
         XCTAssertEqual(layout, DashboardLayouts.standard)
+        XCTAssertEqual(heard, ["Recent calls, now Open", "Recent calls, now One line"])
     }
 
-    func testTakenOffAndPutBackLandsAtTheEnd() {
-        page.takeOff("response_time")
+    func testAHiddenPanelComesBackAtTheEnd() {
+        page.hide("response_time")
         XCTAssertEqual(hidden, ["response_time"])
-        XCTAssertEqual(page.addable, ["response_time"])
-        page.putBack("response_time")
+        XCTAssertEqual(page.notShown, ["response_time"])
+        page.show("response_time", size: DashboardLayouts.line)
         XCTAssertEqual(hidden, [])
         XCTAssertEqual(layout?.panels.last?.id, "response_time")
-        XCTAssertEqual(page.addable, [])
+        XCTAssertEqual(page.notShown, [])
     }
 
-    func testAPanelPutAwayInSettingsComesBackWhereItWas() {
+    func testAPanelHiddenByAnOlderAppComesBackWhereItWas() {
         hidden = ["pipeline"]
-        page.putBack("pipeline")
+        page.show("pipeline", size: DashboardLayouts.line)
         XCTAssertEqual(hidden, [])
-        XCTAssertNil(layout)
-        XCTAssertEqual(heard.count, 1)
+        XCTAssertEqual(layout, DashboardLayouts.standard)
     }
 
     func testStartingAgainShowsEverything() {

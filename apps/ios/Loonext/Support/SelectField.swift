@@ -45,6 +45,8 @@ struct SelectField<Value: Hashable>: View {
     var fillsWidth: Bool
     /// A header choice uses the paper icon button and speaks the selected value.
     var triggerIcon: String?
+    /// The words and the arrow alone, for a list with one on every row.
+    var quiet: Bool
     let onSelect: @MainActor (Value) -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -57,6 +59,7 @@ struct SelectField<Value: Hashable>: View {
         showsDetail: Bool = true,
         fillsWidth: Bool = false,
         triggerIcon: String? = nil,
+        quiet: Bool = false,
         onSelect: @escaping @MainActor (Value) -> Void
     ) {
         self.options = options
@@ -66,6 +69,7 @@ struct SelectField<Value: Hashable>: View {
         self.showsDetail = showsDetail
         self.fillsWidth = fillsWidth
         self.triggerIcon = triggerIcon
+        self.quiet = quiet
         self.onSelect = onSelect
     }
 
@@ -104,6 +108,16 @@ struct SelectField<Value: Hashable>: View {
             if let triggerIcon {
                 PaperIconButton.icon(systemImage: triggerIcon, foreground: BrandColor.muted700)
                     .contentShape(Circle())
+            } else if quiet {
+                HStack(spacing: 4) {
+                    Text(chosen?.title ?? "").font(.golos(15))
+                    Image(systemName: "chevron.down")
+                        .font(.scaled(IconSize.small, weight: .medium))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(BrandColor.muted600)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
             } else {
                 SelectTrigger(text: chosen?.title ?? "", fillsWidth: fillsWidth)
             }

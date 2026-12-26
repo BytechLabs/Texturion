@@ -2,9 +2,8 @@
 
 import { DASHBOARD_PANEL_IDS } from "@loonext/shared";
 import type { DashboardPanelId, LayoutPanelId } from "@loonext/shared";
-import { Check, LayoutGrid, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { LayoutGrid, SlidersHorizontal, X } from "lucide-react";
 
-import { PANEL_LABEL_KEYS, PANEL_NOTE_KEYS } from "@/components/for-you/panel-catalogue";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -87,60 +86,7 @@ export function OnlyThisLine({ label, onClear }: { label: string; onClear: () =>
   );
 }
 
-/** Arranging is on: the one filled button, where it was turned on. */
-export function DoneArranging({ onDone }: { onDone: () => void }) {
-  const t = useT();
-  return (
-    <Button size="sm" onClick={() => onDone()}>
-      <Check className="size-4" strokeWidth={1.75} aria-hidden />
-      {t("inbox.forYouDoneEditing")}
-    </Button>
-  );
-}
-
 /** #540's hidden set is still honoured for the five panels the phones can put away. */
 export function isHideablePanel(id: LayoutPanelId): id is DashboardPanelId {
   return (DASHBOARD_PANEL_IDS as readonly string[]).includes(id);
-}
-
-/** #736: what arranging the page offers beyond each panel's own controls. */
-export function LayoutToolbar({
-  addable,
-  onAdd,
-  onReset,
-}: {
-  addable: readonly LayoutPanelId[];
-  onAdd: (id: LayoutPanelId) => void;
-  onReset: () => void;
-}) {
-  const t = useT();
-  return (
-    <div className="flex flex-wrap items-center gap-2 rounded-app-card border border-dashed border-app-line bg-app-inset px-4 py-3">
-      <p className="mr-auto min-w-0 text-[13px] text-app-muted">{t("inbox.forYouEditingHint")}</p>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm">
-            <Plus className="size-4" strokeWidth={1.75} aria-hidden />
-            {t("inbox.forYouAddPanel")}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-72">
-          {addable.length === 0 ? (
-            <DropdownMenuItem disabled>{t("inbox.forYouAddPanelNone")}</DropdownMenuItem>
-          ) : (
-            addable.map((id) => (
-              <DropdownMenuItem key={id} onSelect={() => onAdd(id)} className="flex-col items-start gap-0.5">
-                <span className="text-[13px] font-medium text-app-ink">{t(PANEL_LABEL_KEYS[id])}</span>
-                <span className="text-[12px] text-app-muted">{t(PANEL_NOTE_KEYS[id])}</span>
-              </DropdownMenuItem>
-            ))
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Button variant="ghost" size="sm" onClick={onReset}>
-        <RotateCcw className="size-4" strokeWidth={1.75} aria-hidden />
-        {t("inbox.forYouResetLayout")}
-      </Button>
-    </div>
-  );
 }

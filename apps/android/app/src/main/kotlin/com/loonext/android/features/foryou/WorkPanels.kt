@@ -14,8 +14,9 @@ import com.loonext.android.features.calls.isActionableMiss
 import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.thread.LineAction
 import com.loonext.android.ui.common.RowDivider
-import com.loonext.android.ui.common.TimedText
 import com.loonext.android.ui.common.formatPhone
+import com.loonext.android.ui.common.plainText
+import com.loonext.android.ui.common.timedText
 
 /** Tasks nobody has yet. There is no tick: the thing to do with one is give it to somebody. */
 @Composable
@@ -64,14 +65,15 @@ internal fun OtherTasksPanel(
 @Composable
 internal fun RecentCallsPanel(calls: List<Call>, onOpenConversation: (String) -> Unit, onOpenCalls: (() -> Unit)?) {
     val locale = LocalAppLocale.current
-    PanelSection(t("inbox.forYouRecentCalls")) {
+    val latest = calls.firstOrNull()?.let { call -> timedText(locale) { time -> time(call.started_at) } }
+    PanelSection(t("inbox.forYouRecentCalls"), glance = latest) {
         calls.forEachIndexed { index, call ->
             if (index > 0) RowDivider()
             val outcome = callOutcomeLabel(call, locale)
             PersonRow(
                 name = call.contact_name?.ifBlank { null } ?: call.caller_name?.ifBlank { null },
                 phone = call.caller_e164,
-                detail = TimedText(outcome, outcome),
+                detail = plainText(outcome),
                 detailColor = if (isActionableMiss(call)) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
                 at = call.started_at,
                 onOpen = { call.conversation_id?.let(onOpenConversation) ?: onOpenCalls?.invoke() },

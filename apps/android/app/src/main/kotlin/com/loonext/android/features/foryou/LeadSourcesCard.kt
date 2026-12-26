@@ -1,6 +1,5 @@
 package com.loonext.android.features.foryou
 
-import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,15 +21,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalDensity
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.LeadSourceReport
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.common.rememberHaptics
 
 /**
@@ -75,7 +76,7 @@ fun LeadSourcesCard(
 
     PanelSection(
         t("inbox.leadSourcesTitle"),
-        glance = visibleRows(report, locale).firstOrNull()?.first,
+        glance = visibleRows(report, locale).firstOrNull()?.let { plainText(it.first) },
     ) {
         Column(Modifier.padding(16.dp)) {
             report.new_customer?.let { count ->

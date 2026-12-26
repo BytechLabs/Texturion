@@ -50,7 +50,7 @@ export function MoneyOwedSection() {
             {t(days === 1 ? "payments.forDay" : "payments.forDays", { days: String(days) })}
           </span>
         );
-        const said = row.reminded_at && !can("remind") ? <MenuRowSign says="reminded" /> : since;
+        const said = row.reminded_at && !can("remind") ? <MenuRowSign says="reminded">{since}</MenuRowSign> : since;
         return (
           <MenuRow
             key={row.id}

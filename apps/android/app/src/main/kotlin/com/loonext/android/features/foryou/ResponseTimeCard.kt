@@ -1,11 +1,6 @@
 package com.loonext.android.features.foryou
 
-import com.loonext.android.ui.common.CopyablePhoneNumber
-import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.clickable
-import com.loonext.android.ui.common.SegmentedSize
-import com.loonext.android.ui.common.Segment
-import com.loonext.android.ui.common.SegmentedControl
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.TrendingDown
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material3.HorizontalDivider
@@ -26,13 +21,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.format.ResponseTimeFormat
@@ -40,9 +34,13 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ResponseTimeReport
-import com.loonext.android.ui.common.ProportionRing
+import com.loonext.android.ui.common.CopyablePhoneNumber
+import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.Segment
+import com.loonext.android.ui.common.SegmentedControl
+import com.loonext.android.ui.common.SegmentedSize
 import com.loonext.android.ui.common.formatPhone
-import com.loonext.android.ui.theme.accentMark
+import com.loonext.android.ui.common.plainText
 
 /**
  * #239 — the response-time panel, Paper & Olive.
@@ -128,7 +126,7 @@ fun ResponseTimeCard(
 ) {
     PanelSection(
         t("inbox.responseTimeTitle"),
-        glance = report?.median_seconds?.let(ResponseTimeFormat::format),
+        glance = report?.median_seconds?.let { plainText(ResponseTimeFormat.format(it)) },
         action = { ReportWindow(days, onWindow) },
     ) {
         when {
@@ -189,46 +187,12 @@ private fun ResponseTimeBody(
         NoLeadHeadline(report)
     } else Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            // #540: how much of the week actually got answered, as a shape. The
-            // laptop has had this since the dashboard overhaul and the phones did
-            // not, which read as two different products. Absent when there were no
-            // new customers in the window, because an empty ring beside a dash is
-            // a picture of nothing.
-            if (report.leads > 0) {
-                ProportionRing(
-                    value = report.answered.toFloat(),
-                    total = report.leads.toFloat(),
-                    label = t(
-                        "inbox.responseRingAria",
-                        "answered" to report.answered.toString(),
-                        "leads" to report.leads.toString(),
-                    ),
-                    color = accentMark(),
-                    // #540: the same mark web draws — 40, with the count
-                    // inside it. At 22 the arc is an icon, and there is no room
-                    // for the figure that says what it is counting.
-                    size = 40.dp,
-                    centre = report.answered.toString(),
-                    modifier = Modifier.padding(bottom = 2.dp),
-                )
-            }
-            Icon(
-                Icons.Outlined.Schedule,
-                contentDescription = null,
-                // #540: PADDING FIRST, THEN SIZE. Compose applies modifiers
-                // outside-in, so `.size(IconSize.Small).padding(start = 7.dp)` gave the
-                // glyph 15 - 7 = 8dp to draw a clock face in — it rendered as an
-                // unrecognisable dot beside the number. Found by looking at a
-                // screenshot; a compile and every existing test were happy.
-                modifier = Modifier.padding(start = 7.dp, bottom = 2.dp).size(IconSize.Small),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Text(
                 ResponseTimeFormat.format(report.median_seconds),
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = FontWeight.SemiBold,
                 ),
-                modifier = Modifier.padding(start = 7.dp, end = 6.dp),
+                modifier = Modifier.padding(end = 6.dp),
             )
             Text(
                 t("inbox.responseToAnswer"),

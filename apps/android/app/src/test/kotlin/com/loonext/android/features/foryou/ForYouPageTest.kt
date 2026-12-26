@@ -11,28 +11,37 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.loonext.android.core.dashboard.DashboardLayout
 import com.loonext.android.core.dashboard.DashboardLayouts
 import com.loonext.android.core.dashboard.LayoutEntry
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.ForYouTotals
+import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,7 +60,7 @@ class ForYouPageTest {
     private val pressed = mutableListOf<String>()
     private var layout by mutableStateOf<DashboardLayout?>(null)
     private var hidden by mutableStateOf(emptyList<String>())
-    private var editing by mutableStateOf(false)
+    private var arranging by mutableStateOf(false)
     private var line by mutableStateOf<String?>(null)
 
     private val lines = listOf(
@@ -87,12 +96,12 @@ class ForYouPageTest {
             ) {
                 LoonextTheme(darkTheme = dark) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        val arrangement = PageArrangement(layout, hidden, locale, { next, _ -> layout = next }, { hidden = it })
+                        if (arranging) ArrangeSheet(arrangement, failed = false, onClose = { arranging = false })
                         ForYouPage(
                             content = content,
                             actions = actions,
-                            arrangement = PageArrangement(layout, hidden, locale, { next, _ -> layout = next }, { hidden = it }, {}),
-                            editing = editing,
-                            layoutFailed = false,
+                            arrangement = arrangement,
                             oneLine = line != null,
                             header = {
                                 ForYouHeader(
@@ -101,8 +110,7 @@ class ForYouPageTest {
                                     lines = if (withLines) lines else emptyList(),
                                     line = lines.firstOrNull { it.id != null && it.id == line },
                                     onLine = { line = it },
-                                    editing = editing,
-                                    onArrange = { editing = it },
+                                    onArrange = { arranging = true },
                                 )
                             },
                         )
@@ -120,15 +128,20 @@ class ForYouPageTest {
 
     @Test
     fun `the list leads with what went wrong, and the rest is one press away`() {
-        open()
+        val day = fullDay()
+        val another = day.forYou.waiting_on_you.first().copy(conversation_id = "c9", contact = null)
+        open(day.copy(forYou = day.forYou.copy(waiting_on_you = day.forYou.waiting_on_you + another)))
         assertShown("Not delivered")
+        assertShown("New lead")
         assertShown("Send Dana the estimate")
         assertShown("Chase the deck quote")
-        assertShown("New lead")
-        assertGone("Maria Alvarez")
-        press("Show all 6")
-        press("Maria Alvarez")
-        assertEquals(listOf("conversation c3"), pressed)
+        assertShown("Maria Alvarez")
+        assertGone("Unknown")
+        scrollTo("Show all 7")
+        press("Show all 7")
+        scrollTo("Unknown")
+        press("Unknown")
+        assertEquals(listOf("conversation c9"), pressed)
     }
 
     @Test
@@ -177,7 +190,6 @@ class ForYouPageTest {
         val day = fullDay()
         val totals = day.forYou.totals!!.copy(waiting_on_you = 31, triage_tasks = 40)
         open(day.copy(forYou = day.forYou.copy(totals = totals)))
-        press("Show all 36")
         scrollTo("30 more in your inbox")
         press("30 more in your inbox")
         scrollTo("Unassigned tasks")
@@ -197,40 +209,66 @@ class ForYouPageTest {
         assertEquals(null, line)
     }
 
-    @Test
-    fun `a panel can be moved, kept open, taken off and put back`() {
+    private fun arrange() {
         open(withLines = false)
-        compose.onNodeWithContentDescription("Edit layout").performClick()
-        assertGone("Send Dana the estimate")
-        compose.onNodeWithContentDescription("Move My other tasks earlier").performClick()
-        assertEquals(listOf("tasks", "unassigned"), layout!!.panels.take(2).map { it.id })
+        compose.onNodeWithContentDescription("Arrange this page").performClick()
+        compose.waitForIdle()
+    }
 
-        compose.onNodeWithContentDescription("Options for Recent calls").performClick()
-        press("Keep it open")
-        assertEquals(DashboardLayouts.OPEN, layout!!.panels.first { it.id == "recent_calls" }.size)
-
-        compose.onNodeWithContentDescription("Options for Response time").performClick()
-        press("Take it off the page")
-        assertEquals(listOf("response_time"), hidden)
-        scrollTo("How fast new customers got an answer this week.")
-        press("Response time")
-        assertEquals(emptyList<String>(), hidden)
-        assertEquals("response_time", layout!!.panels.last().id)
-
-        compose.onNodeWithText("Done").performClick()
-        assertShown("Send Dana the estimate")
-        assertGone("Swap the kitchen faucet")
-        scrollTo("View all calls")
+    /** Opens the choice beside a panel, and picks from it. */
+    private fun show(panel: String, now: String, next: String) {
+        compose.onNodeWithContentDescription("How $panel shows: $now").performScrollTo().performClick()
+        compose.onNode(hasText(next) and hasAnyAncestor(isPopup())).performClick()
+        compose.waitForIdle()
     }
 
     @Test
-    fun `an arrow moves past a panel that is put away`() {
+    fun `a panel can stay open, be hidden and come back`() {
+        arrange()
+        show("Recent calls", "One line", "Open")
+        assertEquals(DashboardLayouts.OPEN, layout!!.panels.first { it.id == "recent_calls" }.size)
+        show("Response time", "One line", "Hidden")
+        assertEquals(listOf("response_time"), hidden)
+        show("Response time", "Hidden", "One line")
+        assertEquals(emptyList<String>(), hidden)
+        assertEquals("response_time", layout!!.panels.last().id)
+        press("Reset to default")
+        assertEquals(null, layout)
+    }
+
+    @Test
+    fun `a panel dragged past the next one takes its place`() {
+        arrange()
+        compose.onNodeWithContentDescription("Move Unassigned tasks").performTouchInput {
+            down(center)
+            repeat(6) { moveBy(Offset(0f, 12.dp.toPx())) }
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(listOf("tasks", "unassigned", "money_owed"), layout!!.panels.take(3).map { it.id })
+    }
+
+    @Test
+    fun `a screen reader moves a panel too, past one that is hidden`() {
         layout = DashboardLayout(listOf("unassigned", "pipeline", "tasks").map { LayoutEntry(it, DashboardLayouts.LINE) })
         hidden = listOf("pipeline")
-        editing = true
-        open(withLines = false)
-        compose.onNodeWithContentDescription("Move My other tasks earlier").performClick()
+        arrange()
+        val actions = compose.onNodeWithContentDescription("Move My other tasks").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Move up"), actions.map { it.label })
+        compose.runOnUiThread { actions.single().action() }
         assertEquals(listOf("tasks", "unassigned", "pipeline"), layout!!.panels.map { it.id })
+    }
+
+    @Test
+    fun `one kept open stands where it was put, between the lines`() {
+        layout = DashboardLayout(
+            listOf("unassigned" to DashboardLayouts.LINE, "recent_calls" to DashboardLayouts.OPEN, "tasks" to DashboardLayouts.LINE)
+                .map { LayoutEntry(it.first, it.second) },
+        )
+        open()
+        fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Unassigned tasks") < top("View all calls"))
+        assertTrue(top("View all calls") < top("My other tasks"))
     }
 
     private fun shoot(name: String) {
@@ -238,6 +276,12 @@ class ForYouPageTest {
         File(dir, "$name.png").outputStream().use {
             compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
+    }
+
+    /** With the sheet or menu that is over it. */
+    private fun shootAll(name: String) {
+        val dir = File("build/screenshots/evidence").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { compose.pictureOfAllWindows().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test
@@ -287,9 +331,9 @@ class ForYouPageTest {
         layout = DashboardLayout(
             DashboardLayouts.DEFAULT.panels.dropLast(2).map { if (it.id == "money_owed") it.copy(size = DashboardLayouts.OPEN) else it },
         )
-        editing = true
+        arranging = true
         open()
-        shoot("for-you-edit-light")
+        shootAll("for-you-arrange")
     }
 
     @Test
@@ -307,6 +351,6 @@ class ForYouPageTest {
         open()
         compose.onNodeWithContentDescription("Page options").performClick()
         compose.waitForIdle()
-        shoot("for-you-options")
+        shootAll("for-you-options")
     }
 }

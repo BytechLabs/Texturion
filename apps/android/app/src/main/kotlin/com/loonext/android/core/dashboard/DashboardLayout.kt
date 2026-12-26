@@ -17,7 +17,7 @@ import kotlinx.serialization.Serializable
  */
 object DashboardLayouts {
 
-    /** Stable ids, in catalogue order: what "Add a panel" offers. */
+    /** Stable ids, in catalogue order. */
     val PANEL_IDS: List<String> = listOf(
         "unassigned",
         "tasks",
@@ -56,28 +56,24 @@ object DashboardLayouts {
         return DashboardLayout(clean)
     }
 
-    /** Moves a panel `delta` places, stopping at either end. */
-    fun move(layout: DashboardLayout, id: String, delta: Int): DashboardLayout {
+    /** Puts a panel where another stands. */
+    fun moveTo(layout: DashboardLayout, id: String, target: String): DashboardLayout {
         val from = layout.panels.indexOfFirst { it.id == id }
-        if (from == -1) return layout
-        val to = (from + delta).coerceIn(0, layout.panels.size - 1)
-        if (to == from) return layout
+        val to = layout.panels.indexOfFirst { it.id == target }
+        if (from == -1 || to == -1 || from == to) return layout
         val panels = layout.panels.toMutableList()
-        val entry = panels.removeAt(from)
-        panels.add(to, entry)
+        panels.add(to, panels.removeAt(from))
         return DashboardLayout(panels)
     }
 
-    fun resize(layout: DashboardLayout, id: String, size: String): DashboardLayout =
-        DashboardLayout(layout.panels.map { if (it.id == id) it.copy(size = size) else it })
+    /** Shows a panel as a line or open: where it stands, or at the end when it wasn't on the page. */
+    fun show(layout: DashboardLayout, id: String, size: String): DashboardLayout {
+        if (layout.panels.none { it.id == id }) return DashboardLayout(layout.panels + LayoutEntry(id, size))
+        return DashboardLayout(layout.panels.map { if (it.id == id) it.copy(size = size) else it })
+    }
 
     fun remove(layout: DashboardLayout, id: String): DashboardLayout =
         DashboardLayout(layout.panels.filter { it.id != id })
-
-    /** Adds one line at the end; a panel already on the page stays where it is. */
-    fun add(layout: DashboardLayout, id: String): DashboardLayout =
-        if (layout.panels.any { it.id == id }) layout
-        else DashboardLayout(layout.panels + LayoutEntry(id, LINE))
 
     /**
      * The five panels the #540 hidden set can name. A hideable panel in that set
@@ -92,9 +88,6 @@ object DashboardLayouts {
     fun label(id: String, locale: String? = null): String =
         AppStrings.translate(locale, LABEL_KEYS[id] ?: "inbox.forYouTitle")
 
-    fun note(id: String, locale: String? = null): String =
-        AppStrings.translate(locale, NOTE_KEYS[id] ?: "inbox.forYouTitle")
-
     val LABEL_KEYS: Map<String, String> = mapOf(
         "unassigned" to "inbox.forYouSectionUnassigned",
         "tasks" to "inbox.forYouSectionTasks",
@@ -105,18 +98,6 @@ object DashboardLayouts {
         "pipeline" to "domain.panelPipeline",
         "satisfaction" to "domain.panelSatisfaction",
         "lead_sources" to "domain.panelLeadSources",
-    )
-
-    val NOTE_KEYS: Map<String, String> = mapOf(
-        "unassigned" to "inbox.forYouPanelNoteUnassigned",
-        "tasks" to "inbox.forYouPanelNoteTasks",
-        "money_owed" to "inbox.forYouPanelNoteOwed",
-        "outstanding_quotes" to "inbox.forYouPanelNoteQuotes",
-        "recent_calls" to "domain.panelRecentCallsNote",
-        "response_time" to "domain.panelResponseTimeNote",
-        "pipeline" to "domain.panelPipelineNote",
-        "satisfaction" to "domain.panelSatisfactionNote",
-        "lead_sources" to "domain.panelLeadSourcesNote",
     )
 }
 

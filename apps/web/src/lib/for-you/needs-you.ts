@@ -14,9 +14,9 @@ import type {
 /** One row of the list at the top of For you. */
 export type NeedRow =
   | { kind: "text_alert"; id: string; item: ForYouTextAlert }
-  | { kind: "task"; id: string; item: ForYouTask }
+  | { kind: "visit" | "task"; id: string; at?: string | null; item: ForYouTask }
   | { kind: "reminder"; id: string; item: ForYouFollowUp }
-  | { kind: "waiting"; id: string; at: string; late: boolean; item: ForYouWaiting | ForYouTriageConversation };
+  | { kind: "lead" | "waiting"; id: string; at: string; item: ForYouWaiting | ForYouTriageConversation };
 
 /** Late, today, or to sort out. A visit only a teammate is going to is theirs. */
 export function isForToday(task: ForYouTask, now: Date): boolean {
@@ -26,19 +26,32 @@ export function isForToday(task: ForYouTask, now: Date): boolean {
   return when !== null && when.day <= dayKey(now);
 }
 
+/** Booked for today, so somebody is expected. */
+function isVisitToday(task: ForYouTask, now: Date): boolean {
+  const when = task.calendar_hold || task.teammate_visit ? null : taskWhen(task, now);
+  return when !== null && when.booked && when.day === dayKey(now);
+}
+
 /** D247: everything that needs this member today, in the order to deal with it. */
 export function needsYou(data: ForYou, now: Date): NeedRow[] {
-  const waiting = (item: ForYouWaiting | ForYouTriageConversation, late: boolean) =>
-    ({ kind: "waiting", id: item.conversation_id, at: item.last_message_at, late, item }) as const;
   return needsInOrder<NeedRow>([
     ...(data.text_alerts ?? []).map((item) => ({ kind: "text_alert" as const, id: item.conversation_id, item })),
     ...data.my_tasks
       .filter((task) => isForToday(task, now))
-      .map((item) => ({ kind: "task" as const, id: item.task_id, item })),
+      .map((item) => ({
+        kind: isVisitToday(item, now) ? "visit" as const : "task" as const,
+        id: item.task_id,
+        at: item.scheduled_at,
+        item,
+      })),
     ...(data.follow_ups ?? []).map((item) => ({ kind: "reminder" as const, id: item.conversation_id, item })),
-    ...data.waiting_on_you.map((item) => waiting(item, item.has_overdue_task)),
-    // Nobody has these yet, so anybody's answer will do.
-    ...(data.triage?.conversations ?? []).map((item) => waiting(item, false)),
+    // Theirs, and the ones nobody has yet, where anybody's answer will do.
+    ...[...data.waiting_on_you, ...(data.triage?.conversations ?? [])].map((item) => ({
+      kind: item.status === "new" ? "lead" as const : "waiting" as const,
+      id: item.conversation_id,
+      at: item.last_message_at,
+      item,
+    })),
   ]);
 }
 

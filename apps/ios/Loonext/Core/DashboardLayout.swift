@@ -21,7 +21,7 @@ struct DashboardLayout: Codable, Sendable, Equatable {
 
 enum DashboardLayouts {
 
-    /// Stable ids, in catalogue order: what "Add a panel" offers.
+    /// Stable ids, in catalogue order.
     static let panelIds: [String] = [
         "unassigned",
         "tasks",
@@ -64,33 +64,29 @@ enum DashboardLayouts {
         return DashboardLayout(panels: clean)
     }
 
-    /// Moves a panel `delta` places, stopping at either end.
-    static func move(_ layout: DashboardLayout, id: String, delta: Int) -> DashboardLayout {
-        guard let from = layout.panels.firstIndex(where: { $0.id == id }) else { return layout }
-        let to = min(layout.panels.count - 1, max(0, from + delta))
-        if to == from { return layout }
+    /// Puts a panel where another stands.
+    static func move(_ layout: DashboardLayout, id: String, to target: String) -> DashboardLayout {
+        guard let from = layout.panels.firstIndex(where: { $0.id == id }),
+              let to = layout.panels.firstIndex(where: { $0.id == target }),
+              from != to
+        else { return layout }
         var panels = layout.panels
         let entry = panels.remove(at: from)
         panels.insert(entry, at: to)
         return DashboardLayout(panels: panels)
     }
 
-    static func resize(_ layout: DashboardLayout, id: String, size: String) -> DashboardLayout {
-        DashboardLayout(
-            panels: layout.panels.map {
-                $0.id == id ? DashboardLayoutEntry(id: $0.id, size: size) : $0
-            }
-        )
+    /// Shows a panel as a line or open: where it stands, or at the end when it wasn't on the page.
+    static func show(_ layout: DashboardLayout, id: String, size: String) -> DashboardLayout {
+        let entry = DashboardLayoutEntry(id: id, size: size)
+        guard layout.panels.contains(where: { $0.id == id }) else {
+            return DashboardLayout(panels: layout.panels + [entry])
+        }
+        return DashboardLayout(panels: layout.panels.map { $0.id == id ? entry : $0 })
     }
 
     static func remove(_ layout: DashboardLayout, id: String) -> DashboardLayout {
         DashboardLayout(panels: layout.panels.filter { $0.id != id })
-    }
-
-    /// Adds one line at the end; a panel already on the page stays where it is.
-    static func add(_ layout: DashboardLayout, id: String) -> DashboardLayout {
-        if layout.panels.contains(where: { $0.id == id }) { return layout }
-        return DashboardLayout(panels: layout.panels + [DashboardLayoutEntry(id: id, size: line)])
     }
 
     /// The five panels the #540 hidden set can name. A hideable panel in that
@@ -107,10 +103,6 @@ enum DashboardLayouts {
         AppStrings.translate(locale, labelKeys[id] ?? "inbox.forYouTitle")
     }
 
-    static func note(_ id: String, locale: String? = nil) -> String {
-        AppStrings.translate(locale, noteKeys[id] ?? "inbox.forYouTitle")
-    }
-
     static let labelKeys: [String: String] = [
         "unassigned": "inbox.forYouSectionUnassigned",
         "tasks": "inbox.forYouSectionTasks",
@@ -121,17 +113,5 @@ enum DashboardLayouts {
         "pipeline": "domain.panelPipeline",
         "satisfaction": "domain.panelSatisfaction",
         "lead_sources": "domain.panelLeadSources",
-    ]
-
-    static let noteKeys: [String: String] = [
-        "unassigned": "inbox.forYouPanelNoteUnassigned",
-        "tasks": "inbox.forYouPanelNoteTasks",
-        "money_owed": "inbox.forYouPanelNoteOwed",
-        "outstanding_quotes": "inbox.forYouPanelNoteQuotes",
-        "recent_calls": "domain.panelRecentCallsNote",
-        "response_time": "domain.panelResponseTimeNote",
-        "pipeline": "domain.panelPipelineNote",
-        "satisfaction": "domain.panelSatisfactionNote",
-        "lead_sources": "domain.panelLeadSourcesNote",
     ]
 }

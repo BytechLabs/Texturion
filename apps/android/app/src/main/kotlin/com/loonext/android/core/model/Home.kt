@@ -13,7 +13,6 @@ data class ForYouWaiting(
     val assigned_user_id: String? = null,
     val last_message_at: String,
     val unread: Boolean = false,
-    val has_overdue_task: Boolean = false,
     /** 0 a late task, 1 unread, 2 read and unanswered (lower = more urgent). */
     val urgency: Int = 2,
     val last_message: ConversationSnippet? = null,

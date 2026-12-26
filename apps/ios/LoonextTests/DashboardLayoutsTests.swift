@@ -43,30 +43,30 @@ final class DashboardLayoutsTests: XCTestCase {
         XCTAssertTrue(DashboardLayouts.standard.panels.allSatisfy { $0.size == DashboardLayouts.line })
     }
 
-    func testMovingStopsAtTheEnds() {
+    func testAPanelIsPutWhereAnotherStands() {
         XCTAssertEqual(
-            ids(DashboardLayouts.move(base, id: "recent_calls", delta: -1)),
+            ids(DashboardLayouts.move(base, id: "recent_calls", to: "tasks")),
             ["unassigned", "recent_calls", "tasks"]
         )
-        XCTAssertEqual(DashboardLayouts.move(base, id: "unassigned", delta: -1), base)
         XCTAssertEqual(
-            ids(DashboardLayouts.move(base, id: "unassigned", delta: 9)),
+            ids(DashboardLayouts.move(base, id: "unassigned", to: "recent_calls")),
             ["tasks", "recent_calls", "unassigned"]
         )
-        XCTAssertEqual(DashboardLayouts.move(base, id: "pipeline", delta: 1), base)
+        XCTAssertEqual(DashboardLayouts.move(base, id: "pipeline", to: "tasks"), base)
+        XCTAssertEqual(DashboardLayouts.move(base, id: "tasks", to: "tasks"), base)
     }
 
-    func testKeepingOpenRemovingAndAddingOneLineWithoutDoubling() {
+    func testAPanelShowsWhereItStandsAndOneThatWasNotThereAtTheEnd() {
         XCTAssertEqual(
-            DashboardLayouts.resize(base, id: "tasks", size: "full").panels[1],
+            DashboardLayouts.show(base, id: "tasks", size: "full").panels[1],
             DashboardLayoutEntry(id: "tasks", size: "full")
         )
         let without = DashboardLayouts.remove(base, id: "tasks")
         XCTAssertEqual(ids(without), ["unassigned", "recent_calls"])
-        let added = DashboardLayouts.add(without, id: "tasks")
-        XCTAssertEqual(ids(added), ["unassigned", "recent_calls", "tasks"])
-        XCTAssertEqual(added.panels.last?.size, DashboardLayouts.line)
-        XCTAssertEqual(DashboardLayouts.add(base, id: "tasks"), base)
+        XCTAssertEqual(
+            DashboardLayouts.show(without, id: "tasks", size: DashboardLayouts.line).panels.last,
+            DashboardLayoutEntry(id: "tasks", size: DashboardLayouts.line)
+        )
     }
 
     func testAHideablePanelInTheHiddenSetIsHiddenAndTasksNeverAre() {
@@ -75,14 +75,10 @@ final class DashboardLayoutsTests: XCTestCase {
         XCTAssertFalse(DashboardLayouts.isHideable("unassigned"))
     }
 
-    func testEveryPanelHasANameAndANoteInBothLanguages() {
+    func testEveryPanelHasANameInBothLanguages() {
         for id in DashboardLayouts.panelIds {
             for locale in [nil, "fr"] as [String?] {
                 XCTAssertGreaterThan(DashboardLayouts.label(id, locale: locale).count, 2)
-                XCTAssertTrue(
-                    DashboardLayouts.note(id, locale: locale).hasSuffix("."),
-                    "the note for \(id) is not a sentence"
-                )
             }
         }
     }

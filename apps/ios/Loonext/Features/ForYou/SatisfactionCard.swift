@@ -76,7 +76,7 @@ struct SatisfactionCard: View {
     var body: some View {
         PanelSection(
             AppStrings.translate(appLocale, "inbox.satisfactionTitle"),
-            glance: report?.average.map { "\(SatisfactionFormat.format($0))/5" },
+            glance: report?.average.map { plainText("\(SatisfactionFormat.format($0))/5") },
             action: { ReportWindowControl(days: days, onSelect: onWindow) }
         ) {
             if let report {

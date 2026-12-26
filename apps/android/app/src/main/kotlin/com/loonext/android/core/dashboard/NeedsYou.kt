@@ -6,6 +6,12 @@ import java.time.Instant
 /** What needs the member, in the order to deal with it. */
 enum class NeedKind(val wire: String) {
     TEXT_ALERT("text_alert"),
+
+    /** A task booked for today. */
+    VISIT("visit"),
+
+    /** A new customer nobody has answered. */
+    LEAD("lead"),
     TASK("task"),
     REMINDER("reminder"),
     WAITING("waiting"),
@@ -14,14 +20,11 @@ enum class NeedKind(val wire: String) {
 interface Need {
     val kind: NeedKind
 
-    /** The conversation, or the task for a task. */
+    /** The conversation, or the task for a visit and a task. */
     val id: String
 
-    /** When the customer last said something. Only read for [NeedKind.WAITING]. */
+    /** When a visit starts, or when a customer who waits last said something. */
     val at: String? get() = null
-
-    /** A teammate's task on the conversation is late. Only read for [NeedKind.WAITING]. */
-    val late: Boolean get() = false
 }
 
 /**
@@ -38,19 +41,27 @@ object NeedsYou {
         NeedKind.entries
             .flatMap { kind ->
                 val ofKind = needs.filter { it.kind == kind }
-                if (kind != NeedKind.WAITING) {
-                    ofKind
-                } else {
-                    // Newest first, so an old "thanks!" nobody answered never hides a new lead.
-                    ofKind.sortedWith(compareByDescending<T> { it.late }.thenByDescending { parseServerTime(it.at) ?: Instant.MIN })
+                when (kind) {
+                    NeedKind.VISIT -> ofKind.sortedBy { parseServerTime(it.at) ?: Instant.MAX }
+
+                    // Newest first, so an old "thanks!" nobody answered never hides this morning's.
+                    NeedKind.LEAD, NeedKind.WAITING -> ofKind.sortedByDescending { parseServerTime(it.at) ?: Instant.MIN }
+
+                    else -> ofKind
                 }
             }
-            .distinctBy { (it.kind == NeedKind.TASK) to it.id }
+            .distinctBy { (it.kind == NeedKind.TASK || it.kind == NeedKind.VISIT) to it.id }
 
-    /** The few to show first. Every kind there is keeps a place among them. */
+    /**
+     * The few to show first. Today's visits all show, however many there are,
+     * because somebody who thinks the day is over goes home. Every other kind
+     * there is keeps a place.
+     */
     fun <T : Need> first(inOrder: List<T>, limit: Int = SHOWN): List<T> {
         if (inOrder.size <= limit) return inOrder
-        val kept = NeedKind.entries.mapNotNull { kind -> inOrder.firstOrNull { it.kind == kind } }.toMutableList()
+        val kept = inOrder.filterIndexed { index, need ->
+            need.kind == NeedKind.VISIT || inOrder.indexOfFirst { it.kind == need.kind } == index
+        }.toMutableList()
         inOrder.filterNot { it in kept }.take((limit - kept.size).coerceAtLeast(0)).let(kept::addAll)
         return inOrder.filter { it in kept }
     }

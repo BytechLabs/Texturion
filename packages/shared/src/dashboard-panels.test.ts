@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   DASHBOARD_PANEL_IDS,
   DASHBOARD_PANEL_LABELS,
-  DASHBOARD_PANEL_NOTES,
   DASHBOARD_PANELS_DEFAULT,
   isPanelVisible,
   normaliseHiddenPanels,
@@ -75,19 +74,15 @@ describe("dashboard panels (#540)", () => {
     expect(isPanelVisible(["pipeline"], "satisfaction")).toBe(true);
   });
 
-  it("names and explains every panel", () => {
+  it("names every panel", () => {
     // A switch with no label is a switch nobody touches, and a missing entry
     // would render as an empty row rather than as a crash. Since #228 these
     // tables hold catalogue KEYS, so the check is that every id has one on
     // both sides — the words themselves are checked below, in both languages.
     for (const id of DASHBOARD_PANEL_IDS) {
       expect(DASHBOARD_PANEL_LABELS[id]?.length).toBeGreaterThan(2);
-      expect(DASHBOARD_PANEL_NOTES[id]?.length).toBeGreaterThan(2);
     }
     expect(Object.keys(DASHBOARD_PANEL_LABELS).toSorted()).toEqual(
-      [...DASHBOARD_PANEL_IDS].toSorted(),
-    );
-    expect(Object.keys(DASHBOARD_PANEL_NOTES).toSorted()).toEqual(
       [...DASHBOARD_PANEL_IDS].toSorted(),
     );
   });
@@ -95,23 +90,12 @@ describe("dashboard panels (#540)", () => {
   it("reads in both languages (#228)", () => {
     for (const id of DASHBOARD_PANEL_IDS) {
       const label = DASHBOARD_PANEL_LABELS[id];
-      const note = DASHBOARD_PANEL_NOTES[id];
       for (const [language, table] of [
         ["English", WEB_EN],
         ["French", WEB_FR],
       ] as const) {
         expect(look(table, label), `${language} for ${label}`).not.toBe("");
-        // A sentence, so it ends like one — the notes sit under the names and a
-        // fragment there reads as truncation. True of the French too.
-        expect(look(table, note), `${language} for ${note}`).toMatch(/\.$/);
       }
-      // Only the notes. A one-word label can legitimately be identical in
-      // both languages — "Satisfaction" is the French for it — so asserting a
-      // difference there would be asserting a worse translation. A whole
-      // sentence coinciding is always the English left in place.
-      expect(look(WEB_FR, note), `${note} is not translated`).not.toBe(
-        look(WEB_EN, note),
-      );
     }
   });
 

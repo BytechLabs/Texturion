@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addPanel, DEFAULT_DASHBOARD_LAYOUT, LAYOUT_PANEL_IDS, movePanel, movePanelTo, nextPanelSize, normaliseDashboardLayout, panelsNotInLayout, placePanels, removePanel, resizePanel, STORED_PANEL_IDS } from './dashboard-layout';
+import { DEFAULT_DASHBOARD_LAYOUT, LAYOUT_PANEL_IDS, movePanelTo, normaliseDashboardLayout, placePanels, removePanel, showPanel, STORED_PANEL_IDS } from './dashboard-layout';
 import type { PanelBox, PanelPlacement } from './dashboard-layout';
 
 const GAP = 24;
@@ -122,7 +122,6 @@ describe("#736 the stored layout", () => {
   });
 
   it("starts with one line for every panel", () => {
-    expect(panelsNotInLayout(DEFAULT_DASHBOARD_LAYOUT)).toEqual([]);
     expect(DEFAULT_DASHBOARD_LAYOUT.panels.map((p) => p.id)).toEqual([...LAYOUT_PANEL_IDS]);
     expect(new Set(DEFAULT_DASHBOARD_LAYOUT.panels.map((p) => p.size))).toEqual(new Set(["line"]));
   });
@@ -144,12 +143,6 @@ describe("#736 arranging the page", () => {
   };
   const ids = (layout: { panels: { id: string }[] }) => layout.panels.map((p) => p.id);
 
-  it("moves a panel through the order and stops at the ends", () => {
-    expect(ids(movePanel(base, "recent_calls", -1))).toEqual(["unassigned", "recent_calls", "tasks"]);
-    expect(ids(movePanel(base, "unassigned", -1))).toEqual(ids(base));
-    expect(ids(movePanel(base, "unassigned", 9))).toEqual(["tasks", "recent_calls", "unassigned"]);
-  });
-
   it("drops a dragged panel where the target stood", () => {
     expect(ids(movePanelTo(base, "recent_calls", "unassigned"))).toEqual([
       "recent_calls",
@@ -158,13 +151,10 @@ describe("#736 arranging the page", () => {
     ]);
   });
 
-  it("cycles width, removes, and adds at the end without doubling", () => {
-    expect(nextPanelSize("line")).toBe("third");
-    expect(nextPanelSize("full")).toBe("line");
-    expect(resizePanel(base, "tasks", "full").panels[1]).toEqual({ id: "tasks", size: "full" });
+  it("shows one at a width where it stands, takes one off, and puts it back at the end", () => {
+    expect(showPanel(base, "tasks", "full").panels[1]).toEqual({ id: "tasks", size: "full" });
     const without = removePanel(base, "tasks");
     expect(ids(without)).toEqual(["unassigned", "recent_calls"]);
-    expect(addPanel(without, "tasks").panels.at(-1)).toEqual({ id: "tasks", size: "line" });
-    expect(addPanel(base, "tasks")).toBe(base);
+    expect(showPanel(without, "tasks", "line").panels.at(-1)).toEqual({ id: "tasks", size: "line" });
   });
 });

@@ -7,13 +7,14 @@
  */
 import { DEFAULT_DASHBOARD_LAYOUT } from "@loonext/shared";
 import type { DashboardLayout } from "@loonext/shared";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dayKey } from "@/components/tasks/day-keys";
 import type { CalendarAttentionItem } from "@/lib/api/calendar";
 import type { Call, ConversationSnippet, ForYou, ForYouTask, SpamReviewItem } from "@/lib/api/types";
 import { ForYouView } from "./for-you-view";
+import { chooseOption } from "@/test/simple-select-driver";
 
 // Hoisted mock state the hooks read; tests seed it before rendering.
 const state: {
@@ -280,15 +281,12 @@ describe("the list of what needs this member", () => {
         { conversation_id: "conv-b", kind: "text_failed", contact: { id: "b", name: "Bea", phone_e164: "+14155550101" } },
       ],
       follow_ups: [followUpItem, { ...followUpItem, conversation_id: "conv-g", note: null }],
-      waiting_on_you: [{ ...waitingItem, has_overdue_task: true, last_message: said() }],
     });
     show();
     expect(link(/Al.*May want to stop getting texts/)).toBe("/inbox/conv-a");
     expect(link(/Bea.*Not delivered/)).toBe("/inbox/conv-b");
     expect(link(/Frank Quote.*chase the quote/)).toBe("/inbox/conv-f");
     expect(link(/Frank Quote.*No reply since/)).toBe("/inbox/conv-g");
-    expect(link(/Wendy Lead.*Has an overdue task/)).toBe("/inbox/conv-w");
-    expect(screen.queryByText(/Water is coming/)).toBeNull();
   });
 
   it("says what a waiting customer wants, and what the crew said last", () => {
@@ -528,7 +526,7 @@ describe("one phone number's work", () => {
     state.lines = [LINES[0]];
     show();
     expect(screen.queryByRole("button", { name: /^Page options$/ })).toBeNull();
-    expect(line(/^Edit layout$/)).toBeInstanceOf(Element);
+    expect(line(/^Arrange this page$/)).toBeInstanceOf(Element);
   });
 });
 
@@ -564,25 +562,49 @@ describe("a page the member arranged (#736)", () => {
     expect(text(show())).toContain("Wendy Lead");
   });
 
-  it("changes a line to an open panel, takes one off, and is done", () => {
+  const howItShows = (panel: string) => screen.getByRole("combobox", { name: `How ${panel} shows` });
+  const lastSaved = () => (world.saved.at(-1) as DashboardLayout).panels;
+
+  it("changes how one shows, and takes one off, from one list", () => {
     seeded();
     show();
-    fireEvent.click(line(/^Edit layout$/));
-    fireEvent.click(line(/^Change the size of Recent calls, now one line$/));
-    fireEvent.click(line(/^Take My other tasks off your page$/));
-    const [resized, removed] = world.saved as DashboardLayout[];
-    expect(resized.panels.find(({ id }) => id === "recent_calls")?.size).toBe("third");
-    expect(removed.panels).toHaveLength(DEFAULT_DASHBOARD_LAYOUT.panels.length - 1);
-    fireEvent.click(line(/^Done$/));
-    expect(line(/^Edit layout$/)).toBeInstanceOf(Element);
+    fireEvent.click(line(/^Arrange this page$/));
+    expect(screen.getAllByRole("button", { name: /^Move / })).toHaveLength(DEFAULT_DASHBOARD_LAYOUT.panels.length);
+    chooseOption(howItShows("Recent calls"), "third");
+    expect(lastSaved().find(({ id }) => id === "recent_calls")?.size).toBe("third");
+    chooseOption(howItShows("My other tasks"), "hidden");
+    expect(lastSaved()).toHaveLength(DEFAULT_DASHBOARD_LAYOUT.panels.length - 1);
   });
 
-  it("names every line while arranging, and nothing on the page can be pressed", () => {
+  it("puts one that is hidden back, at the end", () => {
     seeded();
-    const container = show();
-    fireEvent.click(line(/^Edit layout$/));
-    const names = within(container).getAllByRole("img", { name: /^Drag / });
-    expect(names).toHaveLength(DEFAULT_DASHBOARD_LAYOUT.panels.length);
-    expect(container.querySelectorAll("[inert]")).not.toHaveLength(0);
+    state.layout = { panels: [{ id: "tasks", size: "line" }] };
+    show();
+    fireEvent.click(line(/^Arrange this page$/));
+    expect(howItShows("Recent calls").dataset.value).toBe("hidden");
+    chooseOption(howItShows("Recent calls"), "line");
+    expect(lastSaved()).toEqual([{ id: "tasks", size: "line" }, { id: "recent_calls", size: "line" }]);
+  });
+
+  it("offers widths only where there is room for them, and keeps one a computer chose", () => {
+    seeded();
+    state.layout = { panels: [{ id: "recent_calls", size: "full" }] };
+    show();
+    fireEvent.click(line(/^Arrange this page$/));
+    expect(howItShows("Recent calls").textContent).toBe("Open");
+    cleanup();
+    state.computer = true;
+    show();
+    fireEvent.click(line(/^Arrange this page$/));
+    expect(howItShows("Recent calls").textContent).toBe("Open, full width");
+  });
+
+  it("moves one with the arrow keys", () => {
+    seeded();
+    state.layout = { panels: [{ id: "tasks", size: "line" }, { id: "recent_calls", size: "line" }] };
+    show();
+    fireEvent.click(line(/^Arrange this page$/));
+    fireEvent.keyDown(line(/^Move Recent calls$/), { key: "ArrowUp" });
+    expect(lastSaved().map(({ id }) => id)).toEqual(["recent_calls", "tasks"]);
   });
 });

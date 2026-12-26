@@ -23,6 +23,7 @@ import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.ShareBar
 import com.loonext.android.ui.common.ShareSegment
+import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.theme.accentMark
 
 /**
@@ -63,7 +64,7 @@ fun PipelineCard(report: PipelineReportResponse, onOpenConversation: (String) ->
     val showsRate = rate != null && (report.insight != null || report.insight_key != null)
     PanelSection(
         t("inbox.pipelineTitle"),
-        glance = if (showsRate) "$rate%" else "${report.current.won}/${report.current.quoted}",
+        glance = plainText(if (showsRate) "$rate%" else "${report.current.won}/${report.current.quoted}"),
         action = {
             Text(
                 t("inbox.pipelineWindow"),

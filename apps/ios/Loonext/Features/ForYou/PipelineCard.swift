@@ -151,7 +151,7 @@ struct PipelineCard: View {
     var body: some View {
         PanelSection(
             AppStrings.translate(appLocale, "inbox.pipelineTitle"),
-            glance: glance,
+            glance: plainText(glance),
             action: {
                 Text(AppStrings.translate(appLocale, "inbox.pipelineWindow"))
                     .font(.golos(10.5))
