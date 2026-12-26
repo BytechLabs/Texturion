@@ -326,7 +326,7 @@ private struct FoldRow: View {
             HStack(spacing: 8) {
                 Text(label).foregroundStyle(BrandColor.ink)
                 Spacer(minLength: 8)
-                Text(String(count)).foregroundStyle(BrandColor.muted500)
+                CountPill(count)
                 Image(systemName: isOpen ? "chevron.up" : "chevron.down")
                     .font(.scaled(IconSize.small, weight: .medium))
                     .foregroundStyle(BrandColor.muted500)

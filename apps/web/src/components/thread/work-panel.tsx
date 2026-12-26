@@ -19,6 +19,7 @@ import { taskLine } from "@/components/thread/use-work";
 import type { Work } from "@/components/thread/use-work";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CountPill } from "@/components/ui/count-pill";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -118,7 +119,7 @@ export function WorkPanel({
           <>
             <button type="button" aria-expanded={showsNotes} onClick={() => setShowsNotes(!showsNotes)} className={cn(ROW, "min-h-11 text-[14px] text-app-ink")}>
               <span className="min-w-0 flex-1">{t("thread.workNotes")}</span>
-              <span className="text-app-muted tabular-nums">{work.notes.length}</span>
+              <CountPill>{work.notes.length}</CountPill>
               <ChevronDown className={cn("size-4 shrink-0 text-app-muted-2 transition-transform duration-150", showsNotes && "rotate-180")} strokeWidth={1.75} aria-hidden />
             </button>
             {showsNotes && (

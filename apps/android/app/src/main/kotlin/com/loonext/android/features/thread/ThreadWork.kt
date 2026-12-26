@@ -205,7 +205,7 @@ internal fun rememberThreadWork(
     val all = (controller.conversationTasks as? LoadState.Ready)?.value.orEmpty()
     @Composable
     fun row(task: Task, time: TaskWhen?, group: TaskGroup?) =
-        TaskRow(task, time, late = group == TaskGroup.Overdue, line = taskLine(time, crewOf(task), now, locale))
+        TaskRow(task, time, late = group == TaskGroup.Overdue, line = taskLine(time, late = group == TaskGroup.Overdue, crewOf(task), now, locale))
     val grouped = groupTasks(all.filterNot { it.done }, now)
     val open = grouped.flatMap { (group, rows) -> rows.map { row(it.task, it.time, group) } }
     val today = grouped.firstOrNull { it.group == TaskGroup.Today }?.rows.orEmpty().associate { it.task.id to it.time?.at }
@@ -411,11 +411,13 @@ private fun onMyWayStep(controller: ThreadController, onText: suspend (String) -
     )
 }
 
-/** "Booked Thu 9 AM, Sam", "Due tomorrow", or only who has it. */
+/** "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. */
 @Composable
-private fun taskLine(time: TaskWhen?, crew: List<String>, now: ZonedDateTime, locale: String): String {
+private fun taskLine(time: TaskWhen?, late: Boolean, crew: List<String>, now: ZonedDateTime, locale: String): String {
+    val booked = if (late) "thread.leadWasBooked" else "contactsTasks.bookedWhen"
+    val due = if (late) "thread.leadWasDue" else "contactsTasks.dueWhen"
     val day = time?.let {
-        t(if (it.booked) "contactsTasks.bookedWhen" else "contactsTasks.dueWhen", "when" to formatWhen(it, now, locale))
+        t(if (it.booked) booked else due, "when" to formatWhen(it, now, locale))
     }
     return listOfNotNull(day, joinNames(crew, locale)).joinToString(", ")
 }

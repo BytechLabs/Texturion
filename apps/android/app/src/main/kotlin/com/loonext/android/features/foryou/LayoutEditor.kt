@@ -53,6 +53,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.features.thread.ActionMenu
 import com.loonext.android.features.thread.LineAction
 import com.loonext.android.ui.common.AppSheet
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
@@ -185,11 +186,8 @@ private fun ShownPanels(page: PageArrangement) {
                 if (index > 0) RowDivider()
                 ArrangeRow(id, sizes[id], page) {
                     Box {
-                        Icon(
-                            Icons.Outlined.DragIndicator,
-                            contentDescription = move,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
+                        Box(
+                            Modifier
                                 .clip(CircleShape)
                                 .clickable(enabled = saved.size > 1, role = Role.DropdownList) { menuOf = id }
                                 .draggable(
@@ -205,9 +203,16 @@ private fun ShownPanels(page: PageArrangement) {
                                         if (target != null && target != id) page.moveTo(id, target)
                                     },
                                 )
-                                .size(48.dp)
-                                .padding(14.dp),
-                        )
+                                .size(48.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Outlined.DragIndicator,
+                                contentDescription = move,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(IconSize.Default),
+                            )
+                        }
                         ActionMenu(menuOf == id, onDismiss = { menuOf = null }, listOfNotNull(up, down))
                     }
                 }

@@ -53,6 +53,7 @@ import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.ui.common.CountPill
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
@@ -312,7 +313,7 @@ private fun FoldRow(label: String, count: Int, open: Boolean, onClick: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text("$count", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        CountPill(count)
         Icon(
             if (open) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
             contentDescription = null,

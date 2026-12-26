@@ -263,10 +263,12 @@ export function useWork({
   };
 }
 
-/** "Booked Thu 9 AM, Sam", "Due tomorrow", or only who has it. */
+/** "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. */
 export function taskLine(task: ChecklistTask, crew: string, now: Date, t: Translate): string {
   const when = taskWhen(task, now);
-  const day = when && t(when.booked ? "tasks.bookedWhen" : "tasks.dueWhen", { when: formatWhen(when, now, t) });
+  const isOver = !task.done && taskGroup(task, when, now) === "overdue";
+  const [booked, due] = isOver ? ["thread.leadWasBooked", "thread.leadWasDue"] as const : ["tasks.bookedWhen", "tasks.dueWhen"] as const;
+  const day = when && t(when.booked ? booked : due, { when: formatWhen(when, now, t) });
   return [day, crew].filter(Boolean).join(", ");
 }
 

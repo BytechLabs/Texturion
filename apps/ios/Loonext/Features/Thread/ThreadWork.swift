@@ -210,11 +210,13 @@ private struct LeadWords {
 
     private func step(of id: String) -> NextStep? { money.lines.first { $0.id == id }?.main }
 
-    /// "Booked Thu 9 AM, Sam", "Due tomorrow", or only who has it.
+    /// "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it.
     func task(_ task: TaskItem, when: TaskWhen?, isLate: Bool) -> WorkTask {
+        let booked = isLate ? "thread.leadWasBooked" : "contactsTasks.bookedWhen"
+        let due = isLate ? "thread.leadWasDue" : "contactsTasks.dueWhen"
         let day = when.map {
             t(
-                $0.booked ? "contactsTasks.bookedWhen" : "contactsTasks.dueWhen",
+                $0.booked ? booked : due,
                 ["when": formatWhen($0, now: state.now, underHeading: false, locale: locale)]
             )
         }
