@@ -70,7 +70,7 @@ enum TaskBulkChange: Equatable, Sendable {
     }
 }
 
-/// Shown while selecting tasks. An action ends the selection, and so does Cancel.
+/// Shown while selecting tasks. An action ends the selection, and so does the X.
 struct TaskBulkBar: View {
     /// The open tasks on the page, which "Select all" takes.
     let tasks: [TaskItem]
@@ -83,87 +83,74 @@ struct TaskBulkBar: View {
     let onChange: @MainActor (TaskBulkChange) -> Void
 
     @Environment(\.appLocale) private var appLocale
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var selected: Set<String> { selection ?? [] }
+    private var hasSelected: Bool { !selected.isEmpty }
+    private var hasDone: Bool { !selected.isSubset(of: tasks.map(\.id)) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            countRow
-            WrappingRows(spacing: 8) {
-                Button(text("contactsTasks.markDone")) { onChange(.markDone) }
-                    .buttonStyle(.filled)
-                    .controlSize(.large)
-                if showsPeople {
-                    Button(text("contactsTasks.assign"), action: onAssign)
-                        .buttonStyle(.secondary)
-                        .controlSize(.large)
+        SelectionBar(
+            count: selected.count,
+            onLeave: { selection = nil },
+            main: .button(
+                title: AppStrings.translate(appLocale, "contactsTasks.bulkMarkDone"),
+                systemImage: "checkmark",
+                isEnabled: hasSelected
+            ) { onChange(.markDone) },
+            isBusy: saving
+        ) {
+            RecordMenuContent(actions: actions, onSelect: run)
+            if hasSelected, !tags.isEmpty {
+                TagsMenu(
+                    tags: tags,
+                    selectedTagIds: tasks.filter { selected.contains($0.id) }.map { $0.labelList.map(\.id) }
+                ) { tag, isAdding in
+                    onChange(isAdding ? .addTag(tag.id) : .removeTag(tag.id))
                 }
-                moreMenu
             }
-            .disabled(selected.isEmpty || saving)
-        }
-        .font(.golos(14, weight: .medium))
-    }
-
-    private var countRow: some View {
-        let large = dynamicTypeSize.isAccessibilitySize
-        let layout = large
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-            : AnyLayout(HStackLayout(spacing: 16))
-        return layout {
-            Text(text("contactsTasks.selectedCount", ["count": String(selected.count)]))
-                .foregroundStyle(BrandColor.ink)
-                .monospacedDigit()
-            if !tasks.allSatisfy({ selected.contains($0.id) }) {
-                Button(text("contactsTasks.selectAll", ["count": String(tasks.count)])) {
-                    selection = Set(tasks.map(\.id))
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .frame(minHeight: 44)
-            }
-            if !large { Spacer(minLength: 0) }
-            Button(text("common.cancel")) { selection = nil }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .frame(minHeight: 44)
-        }
-        .disabled(saving)
-    }
-
-    private var moreMenu: some View {
-        Menu(text("contactsTasks.bulkMore")) { moreActions }
-            .menuStyle(.button)
-            .buttonStyle(.secondary)
-            .controlSize(.large)
-    }
-
-    @ViewBuilder
-    private var moreActions: some View {
-        Button(text("contactsTasks.markNotDone")) { onChange(.markNotDone) }
-        if showsPeople {
-            Button(text("contactsTasks.unassign")) { onChange(.unassign) }
-        }
-        Menu(text("contactsTasks.bulkSetPriority")) {
-            ForEach(TaskPriority.rankedForMenus) { priority in
-                Button(text(priority.labelKey)) { onChange(.setPriority(priority)) }
-            }
-        }
-        if !tags.isEmpty {
-            TagsMenu(
-                tags: tags,
-                selectedTagIds: tasks.filter { selected.contains($0.id) }.map { $0.labelList.map(\.id) }
-            ) { tag, isAdding in
-                onChange(isAdding ? .addTag(tag.id) : .removeTag(tag.id))
-            }
-        }
-        if canDelete {
-            Button(text("common.delete"), role: .destructive) { onChange(.delete) }
+            RecordMenuContent(
+                actions: [
+                    RecordAction(
+                        id: "delete", labelKey: "common.delete", group: .danger,
+                        allowed: hasSelected && canDelete, destructive: true
+                    ),
+                ],
+                onSelect: run
+            )
         }
     }
 
-    private func text(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
+    private var actions: [RecordAction] {
+        [
+            RecordAction(
+                id: "select-all", labelKey: "contactsTasks.selectAll", group: .primary,
+                allowed: tasks.contains { !selected.contains($0.id) }, count: tasks.count
+            ),
+            action("assign", "contactsTasks.assign", allowed: showsPeople),
+            action("unassign", "contactsTasks.unassign", allowed: showsPeople),
+            action(
+                "priority", "contactsTasks.bulkSetPriority",
+                choices: TaskPriority.rankedForMenus.map { RecordSubAction(id: $0.rawValue, labelKey: $0.labelKey) }
+            ),
+            action("not-done", "contactsTasks.markNotDone", allowed: hasDone),
+        ]
+    }
+
+    private func action(
+        _ id: String, _ labelKey: String, allowed: Bool = true, choices: [RecordSubAction] = []
+    ) -> RecordAction {
+        RecordAction(id: id, labelKey: labelKey, group: .state, allowed: hasSelected && allowed, submenu: choices)
+    }
+
+    private func run(_ actionId: String, _ choiceId: String?) {
+        switch actionId {
+        case "select-all": selection = Set(tasks.map(\.id))
+        case "assign": onAssign()
+        case "unassign": onChange(.unassign)
+        case "priority":
+            if let priority = choiceId.flatMap(TaskPriority.init(rawValue:)) { onChange(.setPriority(priority)) }
+        case "not-done": onChange(.markNotDone)
+        default: onChange(.delete)
+        }
     }
 }

@@ -341,6 +341,7 @@ private val DEVICES_EN = mapOf(
     "settings.deviceIos" to "iPhone or iPad",
     "settings.deviceUnknown" to "Unrecognised device",
     "settings.devicesLastActive" to "Last active {when}",
+    "settings.deviceSignIns" to "{count} sign-ins, last active {when}",
     "settings.devicesSignOut" to "Sign out",
     "settings.devicesSignedOutThatOne" to "Signed that device out.",
     "settings.devicesSignOutEverywhere" to "Sign out everywhere else",
@@ -356,12 +357,10 @@ private val DEVICES_EN = mapOf(
     "settings.devicesSignedOutOne" to "Signed out 1 device.",
     "settings.devicesSignedOutMany" to "Signed out {count} devices.",
     "settings.devicesCrewTitle" to "Your team's devices",
-    "settings.devicesCrewNoneSignedIn" to "Nobody else is signed in.",
     "settings.devicesCrewCount" to "{count} devices, last active {when}",
     "settings.devicesCrewCountOne" to "{count} device, last active {when}",
     "settings.devicesCrewMemberFallback" to "A teammate",
     "settings.devicesSignMemberOutTitle" to "Sign {name} out?",
-    "settings.devicesSignMemberOutAria" to "Sign out {name}",
     "settings.devicesSignMemberOutBody" to
         "They are signed out on every device and stop getting your customers' " +
         "messages. They stay on the team and can sign back in.",
@@ -385,6 +384,7 @@ private val DEVICES_FR = mapOf(
     "settings.deviceIos" to "iPhone ou iPad",
     "settings.deviceUnknown" to "Appareil non reconnu",
     "settings.devicesLastActive" to "Dernière activité {when}",
+    "settings.deviceSignIns" to "{count} connexions, dernière activité {when}",
     "settings.devicesSignOut" to "Déconnecter",
     "settings.devicesSignedOutThatOne" to "Cet appareil a été déconnecté.",
     "settings.devicesSignOutEverywhere" to "Déconnecter partout ailleurs",
@@ -400,12 +400,10 @@ private val DEVICES_FR = mapOf(
     "settings.devicesSignedOutOne" to "1 appareil déconnecté.",
     "settings.devicesSignedOutMany" to "{count} appareils déconnectés.",
     "settings.devicesCrewTitle" to "Les appareils de votre équipe",
-    "settings.devicesCrewNoneSignedIn" to "Personne d'autre n'est connecté.",
     "settings.devicesCrewCount" to "{count} appareils, dernière activité {when}",
     "settings.devicesCrewCountOne" to "{count} appareil, dernière activité {when}",
     "settings.devicesCrewMemberFallback" to "Un coéquipier",
     "settings.devicesSignMemberOutTitle" to "Déconnecter {name} ?",
-    "settings.devicesSignMemberOutAria" to "Déconnecter {name}",
     "settings.devicesSignMemberOutBody" to
         "Cette personne est déconnectée de tous ses appareils et ne reçoit plus les " +
         "messages de vos clients. Elle reste dans l'équipe et peut se reconnecter.",
@@ -749,6 +747,7 @@ private val CALLING_FR = mapOf(
  */
 private val HELD_EN = mapOf(
     "settings.heldThisNumber" to "This number",
+    "settings.heldGetInTouch" to "Get in touch",
     "settings.heldBringBackPriced" to "Bring it back for {price}",
     "settings.heldBringBack" to "Bring it back",
     "settings.heldBringBackTitle" to "Bring {number} back?",
@@ -762,6 +761,7 @@ private val HELD_EN = mapOf(
 
 private val HELD_FR = mapOf(
     "settings.heldThisNumber" to "Ce numéro",
+    "settings.heldGetInTouch" to "Nous joindre",
     "settings.heldBringBackPriced" to "Le réactiver pour {price}",
     "settings.heldBringBack" to "Le réactiver",
     "settings.heldBringBackTitle" to "Réactiver {number} ?",
@@ -1663,44 +1663,10 @@ private val HOLD_COPY_EN = mapOf(
 
     "settings.heldPlanNoteOne" to
         "{subject} is on hold. Your plan covers fewer numbers than you're " +
-        "holding. {kept} The ways to bring it back are on the Numbers screen, on " +
-        "the number's own card.",
+        "holding. {kept} Press it on the Numbers screen to bring it back.",
     "settings.heldPlanNoteMany" to
         "{subject} are on hold. Your plan covers fewer numbers than you're " +
-        "holding. {kept} The ways to bring them back are on the Numbers screen, on " +
-        "each number's own card.",
-
-    "settings.heldNoteAllowance" to
-        "This number is on hold. Your plan covers fewer numbers than you're " +
-        "holding. {kept}",
-    "settings.heldAskOwnerAllowance" to
-        "Ask an owner or admin. The ways to bring it back are under Billing.",
-    "settings.heldNotePastDue" to
-        "This number is on hold because the last payment didn't go through. {kept} " +
-        "It comes back as soon as the payment method is updated.",
-    "settings.heldFixPastDue" to "Update it under Settings › Billing.",
-    "settings.heldAskOwnerPastDue" to "Ask an owner or admin to update it under Billing.",
-    "settings.heldNoteCanceled" to
-        "This number is on hold because the subscription is canceled. {kept} It " +
-        "comes back when the subscription does.",
-    "settings.heldFixCanceled" to "Resubscribe under Settings › Billing.",
-    "settings.heldAskOwnerCanceled" to "Ask an owner or admin to resubscribe under Billing.",
-    "settings.heldNoteUnknown" to "This number is on hold. {kept}",
-    "settings.heldFixUnknown" to "Settings › Billing has the ways to bring it back.",
-
-
-    "settings.heldRoutePaidOrPro" to
-        "Bring it back as a paid extra number for {price}, or move to Pro under " +
-        "Settings › Billing. Either brings it straight back.",
-    "settings.heldRoutePaid" to
-        "Bring it back as a paid extra number for {price} and it works again " +
-        "straight away.",
-    "settings.heldRouteHardCap" to
-        "Starter tops out at {cap} numbers, so this one needs Pro. The plan " +
-        "switch is under Settings › Billing.",
-    "settings.heldRouteHelpOne" to "Get in touch and we'll bring it back.",
-    "settings.heldRouteBilling" to
-        "The ways to bring it back are under Settings › Billing.",
+        "holding. {kept} Press one on the Numbers screen to bring it back.",
 
     "settings.changePlanScheduled" to
         "Switch to Starter scheduled for the end of this period.",
@@ -1725,53 +1691,12 @@ private val HOLD_COPY_FR = mapOf(
 
     "settings.heldPlanNoteOne" to
         "{subject} est en attente. Votre forfait couvre moins de numéros que " +
-        "vous en avez. {kept} Les façons de le récupérer se trouvent à " +
-        "l'écran Numéros, sur la fiche du numéro.",
+        "vous en avez. {kept} Pour le récupérer, touchez-le à l'écran " +
+        "Numéros.",
     "settings.heldPlanNoteMany" to
         "{subject} sont en attente. Votre forfait couvre moins de numéros que " +
-        "vous en avez. {kept} Les façons de les récupérer se trouvent à " +
-        "l'écran Numéros, sur la fiche de chaque numéro.",
-
-    "settings.heldNoteAllowance" to
-        "Ce numéro est en attente. Votre forfait couvre moins de numéros que " +
-        "vous en avez. {kept}",
-    "settings.heldAskOwnerAllowance" to
-        "Demandez à un propriétaire ou à un administrateur. Les " +
-        "façons de le récupérer sont sous Facturation.",
-    "settings.heldNotePastDue" to
-        "Ce numéro est en attente parce que le dernier paiement n'a pas été " +
-        "accepté. {kept} Il revient dès que le mode de paiement est mis à jour.",
-    "settings.heldFixPastDue" to
-        "Mettez-le à jour sous Paramètres › Facturation.",
-    "settings.heldAskOwnerPastDue" to
-        "Demandez à un propriétaire ou à un administrateur de le mettre à " +
-        "jour sous Facturation.",
-    "settings.heldNoteCanceled" to
-        "Ce numéro est en attente parce que l'abonnement est annulé. {kept} Il " +
-        "revient quand l'abonnement revient.",
-    "settings.heldFixCanceled" to
-        "Réabonnez-vous sous Paramètres › Facturation.",
-    "settings.heldAskOwnerCanceled" to
-        "Demandez à un propriétaire ou à un administrateur de se réabonner " +
-        "sous Facturation.",
-    "settings.heldNoteUnknown" to "Ce numéro est en attente. {kept}",
-    "settings.heldFixUnknown" to
-        "Paramètres › Facturation contient les façons de le récupérer.",
-
-
-    "settings.heldRoutePaidOrPro" to
-        "Récupérez-le comme numéro supplémentaire payant à {price}, " +
-        "ou passez à Pro sous Paramètres › Facturation. Les deux le " +
-        "ramènent immédiatement.",
-    "settings.heldRoutePaid" to
-        "Récupérez-le comme numéro supplémentaire payant à {price} " +
-        "et il refonctionne immédiatement.",
-    "settings.heldRouteHardCap" to
-        "Starter plafonne à {cap} numéros : celui-ci exige donc Pro. Le " +
-        "changement de forfait est sous Paramètres › Facturation.",
-    "settings.heldRouteHelpOne" to "Écrivez-nous et nous le ramènerons.",
-    "settings.heldRouteBilling" to
-        "Les façons de le récupérer sont sous Paramètres › Facturation.",
+        "vous en avez. {kept} Pour en récupérer un, touchez-le à l'écran " +
+        "Numéros.",
 
     "settings.changePlanScheduled" to
         "Passage à Starter prévu pour la fin de cette période.",
@@ -1887,8 +1812,8 @@ private val REGISTRATION_FR = mapOf(
 
 private val LEAD_SOURCES_EN = mapOf(
     "settings.leadSourcesTitle" to "Where customers come from",
-    "settings.leadSourcesDescription" to
-        "Put a source on a number and its calls and texts are counted for you.",
+    "settings.numberSourceTitle" to "Where its customers come from",
+    "settings.numberSourceNote" to "Its calls and texts are counted for you.",
     "settings.leadSourcesEmpty" to
         "Add the places you advertise to see how many customers each one brings.",
     "settings.leadSourceNotTracked" to "Not tracked",
@@ -1908,8 +1833,8 @@ private val LEAD_SOURCES_EN = mapOf(
 
 private val LEAD_SOURCES_FR = mapOf(
     "settings.leadSourcesTitle" to "D'où viennent les clients",
-    "settings.leadSourcesDescription" to
-        "Attribuez une source à un numéro : ses appels et ses textos sont comptés pour vous.",
+    "settings.numberSourceTitle" to "D'où viennent ses clients",
+    "settings.numberSourceNote" to "Ses appels et ses textos sont comptés pour vous.",
     "settings.leadSourcesEmpty" to
         "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
     "settings.leadSourceNotTracked" to "Non suivi",
@@ -1929,6 +1854,7 @@ private val LEAD_SOURCES_FR = mapOf(
 
 private val SIGN_IN_EN = mapOf(
     "settings.emailRelayNote" to "Apple made this address and forwards it to your own email.",
+    "settings.emailConfirmBoth" to "We'll ask you to confirm from both your old and new inbox.",
     "settings.passwordSet" to "Password set.",
     "settings.signInGoogleOrApple" to "Google or Apple",
 )
@@ -1936,6 +1862,8 @@ private val SIGN_IN_EN = mapOf(
 private val SIGN_IN_FR = mapOf(
     "settings.emailRelayNote" to
         "Apple a créé cette adresse et la transfère à votre propre courriel.",
+    "settings.emailConfirmBoth" to
+        "Nous vous demanderons de confirmer à partir de vos deux boîtes de réception, l'ancienne et la nouvelle.",
     "settings.passwordSet" to "Mot de passe défini.",
     "settings.signInGoogleOrApple" to "Google ou Apple",
 )

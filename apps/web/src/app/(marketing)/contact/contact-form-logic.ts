@@ -155,7 +155,7 @@ export function messageForErrorCode(
   if (code === "validation_failed" || status === 422 || status === 400) {
     return copy.validationFailed;
   }
-  return copy.serverError.replace("{email}", SUPPORT_EMAIL);
+  return copy.serverError;
 }
 
 export interface ContactSubmitConfig {

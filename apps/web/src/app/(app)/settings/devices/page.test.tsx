@@ -2,9 +2,8 @@
  * @vitest-environment happy-dom
  *
  * #236 - the signed-in devices page: the device in your hand is marked so you
- * do not try to sign it out, a long list stays short until it is asked for, and
- * signing a teammate out is offered once per person because it signs them out
- * everywhere.
+ * do not try to sign it out, sign-ins that read the same share a line, and
+ * pressing a line asks before anything is signed out.
  */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,11 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeviceSession, WorkspaceSession } from "@/lib/api/sessions";
 import DevicesSettingsPage from "./page";
 
-const { mine, crew, people, viewer, signOutMember } = vi.hoisted(() => ({
+const { mine, crew, people, viewer, signOutMine, signOutMember } = vi.hoisted(() => ({
   mine: { rows: [] as DeviceSession[] },
   crew: { rows: [] as WorkspaceSession[] },
   people: { rows: [] as Record<string, unknown>[] },
   viewer: { role: "owner", userId: "u-1", companyId: "c-1" },
+  signOutMine: vi.fn(),
   signOutMember: vi.fn(),
 }));
 
@@ -59,12 +59,13 @@ vi.mock("@/lib/company/provider", () => ({
 vi.mock("@/lib/api/sessions", () => ({
   useMySessions: () => query(mine.rows),
   useWorkspaceSessions: () => query(crew.rows),
-  useRevokeMySession: () => ({ isPending: false, mutate: vi.fn() }),
+  useRevokeMySession: () => ({ isPending: false, mutate: signOutMine }),
   useRevokeMemberSessions: () => ({ isPending: false, mutate: signOutMember }),
 }));
 vi.mock("@/lib/api/team", () => ({ useMembers: () => query(people.rows) }));
 
 beforeEach(() => {
+  signOutMine.mockReset();
   signOutMember.mockReset();
   viewer.role = "owner";
   viewer.userId = "u-1";
@@ -93,11 +94,36 @@ function card(title: string) {
 }
 
 describe("your devices", () => {
-  it("marks the device in your hand and offers no button for it", () => {
+  it("marks the device in your hand, which cannot be pressed", () => {
     render(<DevicesSettingsPage />);
     const devices = card("Your devices");
-    expect(devices.getByText("This device")).toBeInstanceOf(Element);
-    expect(devices.getAllByRole("button", { name: "Sign out" })).toHaveLength(1);
+    expect(devices.getByText("This device").closest("button")).toBeNull();
+    expect(devices.getByText("Android app").closest("button")).toBeInstanceOf(Element);
+    expect(devices.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
+  it("asks before signing a device out, and says where it was", () => {
+    render(<DevicesSettingsPage />);
+    fireEvent.click(screen.getByRole("button", { name: /^Android app/ }));
+    const dialog = within(screen.getByRole("dialog", { name: "Android app" }));
+    expect(dialog.getByText("Toronto, Ontario, CA")).toBeInstanceOf(Element);
+    expect(dialog.getByText(/^Last active/)).toBeInstanceOf(Element);
+    expect(signOutMine).not.toHaveBeenCalled();
+
+    fireEvent.click(dialog.getByRole("button", { name: "Sign out" }));
+    expect(signOutMine.mock.calls[0][0]).toEqual({ sessionIds: ["s-phone"] });
+  });
+
+  it("shares one line between sign-ins that read the same, and signs them all out", () => {
+    mine.rows = [
+      ...mine.rows,
+      device("s-old-phone", { client: "android", last_active_at: "2026-07-02T18:00:00.000Z" }),
+    ];
+    render(<DevicesSettingsPage />);
+    expect(screen.getByText(/^2 sign-ins, last active/)).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: /^Android app/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(signOutMine.mock.calls[0][0]).toEqual({ sessionIds: ["s-phone", "s-old-phone"] });
   });
 
   it("names the app and never shows the text a browser or phone sends about itself", () => {
@@ -108,13 +134,15 @@ describe("your devices", () => {
   });
 
   it("shows five and the rest on request", () => {
-    mine.rows = Array.from({ length: 9 }, (_, index) => device(`s-${index}`, { current: index === 0 }));
+    mine.rows = Array.from({ length: 9 }, (_, index) =>
+      device(`s-${index}`, { current: index === 0, location: `Place ${index}` }),
+    );
     render(<DevicesSettingsPage />);
     const devices = card("Your devices");
-    expect(devices.getAllByRole("button", { name: "Sign out" })).toHaveLength(4);
+    expect(devices.getAllByRole("button", { name: /^Web browser/ })).toHaveLength(4);
 
     fireEvent.click(devices.getByRole("button", { name: "Show all 9" }));
-    expect(devices.getAllByRole("button", { name: "Sign out" })).toHaveLength(8);
+    expect(devices.getAllByRole("button", { name: /^Web browser/ })).toHaveLength(8);
     expect(devices.queryByRole("button", { name: "Show all 9" })).toBeNull();
   });
 });
@@ -123,15 +151,18 @@ describe("your team's devices", () => {
   it("has one row per teammate, latest first, without the person reading", () => {
     render(<DevicesSettingsPage />);
     const team = card("Your team's devices");
-    const buttons = team.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
-    expect(buttons).toEqual(["Sign out Avery Admin", "Sign out Riley Tech"]);
+    const names = team.getAllByRole("button").map((row) => row.textContent);
+    expect(names).toEqual([
+      expect.stringContaining("Avery Admin"),
+      expect.stringContaining("Riley Tech"),
+    ]);
     expect(team.getByText(/^2 devices, last active/)).toBeInstanceOf(Element);
     expect(team.getByText(/^1 device, last active/)).toBeInstanceOf(Element);
   });
 
   it("says it signs them out everywhere before it does", () => {
     render(<DevicesSettingsPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Sign out Riley Tech" }));
+    fireEvent.click(screen.getByRole("button", { name: /Riley Tech/ }));
     expect(screen.getByText(/signed out on every device/)).toBeInstanceOf(Element);
     expect(signOutMember).not.toHaveBeenCalled();
 
@@ -156,6 +187,12 @@ describe("your team's devices", () => {
     viewer.role = "owner";
     people.rows = [person("1", "Sam Owner", "owner")];
     rerender(<DevicesSettingsPage />);
+    expect(screen.queryByRole("heading", { name: "Your team's devices" })).toBeNull();
+  });
+
+  it("is left out while nobody else is signed in", () => {
+    crew.rows = [];
+    render(<DevicesSettingsPage />);
     expect(screen.queryByRole("heading", { name: "Your team's devices" })).toBeNull();
   });
 });

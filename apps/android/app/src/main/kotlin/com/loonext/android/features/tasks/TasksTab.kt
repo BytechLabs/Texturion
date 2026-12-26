@@ -53,12 +53,12 @@ import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.RefreshBox
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.ScreenTitle
-import com.loonext.android.ui.common.SelectionBar
 import com.loonext.android.ui.common.cappedAtLargeText
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberCsvSave
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.showUndo
+import com.loonext.android.ui.common.stepsAside
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.valueOrNull
 import java.time.ZonedDateTime
@@ -253,6 +253,7 @@ fun TasksTab(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 TasksHeader(
+                    isPicking = selection != null,
                     onPlanner = { plannerOpen = true },
                     onSelect = { selection = emptySet() }.takeIf { selection == null && !openTasks.isNullOrEmpty() },
                     onExport = { csv.start("tasks.csv") }.takeIf { MemberRole.has(role, Capability.CONTACTS_BULK) },
@@ -338,20 +339,20 @@ fun TasksTab(
         } else {
             val doneTasks = done.valueOrNull()?.data.orEmpty().takeIf { showDone }.orEmpty()
             val picked = (openTasks.orEmpty() + doneTasks).filter { it.id in chosen }.distinctBy { it.id }
-            SelectionBar(onHeight = { barHeight = it }, Modifier.padding(horizontal = 18.dp)) {
-                TaskBulkBar(
-                    picked = picked,
-                    openTasks = openTasks.orEmpty(),
-                    people = people.takeIf { showPeople },
-                    meUserId = me.user_id,
-                    canDelete = canDelete,
-                    saving = savingBulk,
-                    loadTags = { mutations.tags(companyId).data },
-                    onSelectAll = { selection = openTasks.orEmpty().map { it.id }.toSet() },
-                    onCancel = { selection = null },
-                    onChange = { changePicked(picked, it) },
-                )
-            }
+            TaskBulkBar(
+                picked = picked,
+                openTasks = openTasks.orEmpty(),
+                people = people.takeIf { showPeople },
+                meUserId = me.user_id,
+                canDelete = canDelete,
+                saving = savingBulk,
+                loadTags = { mutations.tags(companyId).data },
+                onSelectAll = { selection = openTasks.orEmpty().map { it.id }.toSet() },
+                onLeave = { selection = null },
+                onChange = { changePicked(picked, it) },
+                onHeight = { barHeight = it },
+                modifier = Modifier.padding(horizontal = 18.dp),
+            )
         }
         AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = maxOf(76.dp, barHeight)))
     }
@@ -401,6 +402,7 @@ fun TasksTab(
 /** [onSelect] is null when there is nothing to pick, and [onExport] for someone who may not export. */
 @Composable
 private fun TasksHeader(
+    isPicking: Boolean,
     onPlanner: () -> Unit,
     onSelect: (() -> Unit)?,
     onExport: (() -> Unit)?,
@@ -413,8 +415,8 @@ private fun TasksHeader(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ScreenTitle(t("contactsTasks.tasksTitle"), Modifier.weight(1f))
-        PaperIconButton(Icons.Outlined.EditCalendar, t("contactsTasks.planner"), onClick = onPlanner)
-        Box {
+        PaperIconButton(Icons.Outlined.EditCalendar, t("contactsTasks.planner"), onClick = onPlanner, Modifier.stepsAside(isPicking))
+        Box(Modifier.stepsAside(isPicking)) {
             PaperIconButton(Icons.Outlined.MoreVert, t("thread.more"), onClick = { menuOpen = true })
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 DropdownMenuItem(

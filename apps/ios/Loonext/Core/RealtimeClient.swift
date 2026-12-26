@@ -161,6 +161,12 @@ actor RealtimeClient {
         for continuation in presenceObservers.values { continuation.yield(presenceByTopic) }
     }
 
+    /// Internal so what `endSession` forgets is testable without a websocket.
+    func receivePresence(topic: String, state: JSONValue?) {
+        presenceByTopic[topic] = applyPresenceState(Self.foundationObject(state))
+        publishPresence()
+    }
+
     /// #302: the presence sibling of a number topic. Derived from
     /// `numberTopic` so the two can never disagree about which number they are
     /// for — that agreement is the basis of the authorization, which resolves
@@ -400,6 +406,17 @@ actor RealtimeClient {
         resetAllSequences()
     }
 
+    /// The session ended, as opposed to the app going to the background: leave
+    /// every channel and forget who was here and what the channels said.
+    func endSession() {
+        disconnect()
+        accessToken = nil
+        userId = nil
+        joinedPresenceTopics = []
+        presenceByTopic = [:]
+        publishPresence()
+    }
+
     private func restart() {
         connectLoop?.cancel()
         heartbeat?.cancel()
@@ -522,8 +539,7 @@ actor RealtimeClient {
         if let topic, topic.hasSuffix(":presence") {
             switch event {
             case "presence_state":
-                presenceByTopic[topic] = applyPresenceState(Self.foundationObject(payload))
-                publishPresence()
+                receivePresence(topic: topic, state: payload)
                 return
             case "presence_diff":
                 presenceByTopic[topic] = applyPresenceDiff(

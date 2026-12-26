@@ -1,5 +1,7 @@
 package com.loonext.android.features.settings
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -7,7 +9,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -26,9 +33,12 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.RecordAction
+import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
@@ -92,10 +102,17 @@ internal fun WorkspaceExportCard(scope: SettingsScope) {
                 modifier = Modifier.heightIn(min = BUTTON_HEIGHT).wrapContentHeight(),
             )
             row != null && row.files.isNotEmpty() -> {
-                Downloads(row)
-                SecondaryButton(onClick = ::start, enabled = !starting, compact = true) {
-                    Text(t("settingsMore.exportDataAgain"))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DownloadButton(row.files)
+                    MakeAgainMenu(isEnabled = !starting, onMakeAgain = ::start)
                 }
+                ReadOnlyLine(
+                    t(
+                        "settingsMore.exportDataKept",
+                        "made" to TimestampFormat.calendarDate(row.completed_at, locale),
+                        "deleted" to TimestampFormat.calendarDate(row.expires_at, locale),
+                    ),
+                )
             }
             else -> {
                 InlineError((latest as? LoadState.Failed)?.message)
@@ -108,37 +125,64 @@ internal fun WorkspaceExportCard(scope: SettingsScope) {
     }
 }
 
+/** One button. A workspace too big for one zip opens a menu of its parts. */
 @Composable
-private fun Downloads(row: DataExport) {
+private fun DownloadButton(files: List<DataExportFile>) {
     val context = LocalContext.current
-    val locale = LocalAppLocale.current
-    row.files.forEachIndexed { index, file ->
-        SecondaryButton(onClick = { openExternal(context, file.url) }) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        SecondaryButton(
+            onClick = { if (files.size == 1) openExternal(context, files.single().url) else isOpen = true },
+        ) {
             Icon(Icons.Outlined.Download, contentDescription = null, Modifier.size(IconSize.Default))
             Spacer(Modifier.width(6.dp))
-            Text(downloadLabel(file.size_bytes ?: 0, index + 1, row.files.size))
+            Text(if (files.size == 1) downloadLabel(files.single()) else t("settingsMore.exportDataDownload"))
+        }
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            files.forEachIndexed { index, file ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            t(
+                                "settingsMore.exportDataDownloadPart",
+                                "number" to "${index + 1}",
+                                "total" to "${files.size}",
+                                "size" to formatBytes(file.size_bytes ?: 0),
+                            ),
+                        )
+                    },
+                    onClick = {
+                        isOpen = false
+                        openExternal(context, file.url)
+                    },
+                )
+            }
         }
     }
-    ReadOnlyLine(
-        t(
-            "settingsMore.exportDataKept",
-            "made" to TimestampFormat.calendarDate(row.completed_at, locale),
-            "deleted" to TimestampFormat.calendarDate(row.expires_at, locale),
-        ),
-    )
 }
 
 @Composable
-private fun downloadLabel(bytes: Long, number: Int, total: Int): String {
-    val size = formatBytes(bytes)
-    return when {
-        total > 1 -> t(
-            "settingsMore.exportDataDownloadPart",
-            "number" to number.toString(),
-            "total" to total.toString(),
-            "size" to size,
+private fun MakeAgainMenu(isEnabled: Boolean, onMakeAgain: () -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { isOpen = true }, enabled = isEnabled) {
+            Icon(Icons.Outlined.MoreVert, contentDescription = t("recordMenu.moreActions"))
+        }
+        RecordMenu(
+            expanded = isOpen,
+            onDismiss = { isOpen = false },
+            actions = listOf(RecordAction("again", "settingsMore.exportDataAgain", ActionGroup.STATE)),
+            onSelect = { _, _ -> onMakeAgain() },
         )
-        bytes < SIZE_WORTH_SAYING -> t("settingsMore.exportDataDownload")
-        else -> t("settingsMore.exportDataDownloadSize", "size" to size)
+    }
+}
+
+@Composable
+private fun downloadLabel(file: DataExportFile): String {
+    val bytes = file.size_bytes ?: 0
+    return if (bytes < SIZE_WORTH_SAYING) {
+        t("settingsMore.exportDataDownload")
+    } else {
+        t("settingsMore.exportDataDownloadSize", "size" to formatBytes(bytes))
     }
 }

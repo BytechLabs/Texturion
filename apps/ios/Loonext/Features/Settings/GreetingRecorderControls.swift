@@ -49,8 +49,9 @@ func freeGreetingName(_ base: String, recordings: [VoicemailGreeting]) -> String
 }
 
 /**
- #309: record a greeting on this phone or over a call. Saving one puts it to work for `use`
- straight away, and only a take that can be played back can be saved.
+ #309: record a greeting on this phone, or over a call once recording has started or the
+ microphone is blocked. Saving one puts it to work for `use` straight away, and only a take that
+ can be played back can be saved.
 
  The web twin is `apps/web/src/components/settings/greeting-recorder.tsx`.
  */
@@ -67,6 +68,7 @@ struct GreetingRecorderControls: View {
     @State private var recording = false
     @State private var pending = false
     @State private var error: String?
+    @State private var micFailed = false
     @State private var phoneCall: PhoneCall?
     @State private var callError: String?
     @State private var deleting: VoicemailGreeting?
@@ -103,9 +105,13 @@ struct GreetingRecorderControls: View {
             } else if recordings.count >= maxGreetings {
                 fullControls
             } else {
-                startControls
+                Button(t(hasEarlier ? "settingsMore.recordAnother" : use.recordKey)) { record() }
+                    .buttonStyle(.secondary)
             }
             InlineError(error)
+            if recording || micFailed {
+                LinkButton(t("settingsMore.recordOnPhone")) { recordByPhone() }
+            }
         }
         .padding(.top, 12)
         .onDisappear { recorder.discard() }
@@ -149,24 +155,6 @@ struct GreetingRecorderControls: View {
             enabled: !pending,
             onSelect: { id in deleting = recordings.first { $0.id == id } }
         )
-    }
-
-    private var startControls: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { startButtons }
-            VStack(alignment: .leading, spacing: 8) { startButtons }
-        }
-    }
-
-    @ViewBuilder
-    private var startButtons: some View {
-        Button(t(hasEarlier ? "settingsMore.recordAnother" : use.recordKey)) { record() }
-            .buttonStyle(.secondary)
-        Button(t("settingsMore.recordOnPhone")) {
-            callError = nil
-            phoneCall = PhoneCall(name: suggestedName)
-        }
-        .buttonStyle(.secondary)
     }
 
     @ViewBuilder
@@ -271,6 +259,16 @@ struct GreetingRecorderControls: View {
         let refusal = recorder.start(callInProgress: false)
         error = refusal?.message(appLocale)
         recording = refusal == nil
+        micFailed = refusal != nil
+    }
+
+    private func recordByPhone() {
+        recorder.discard()
+        recording = false
+        micFailed = false
+        error = nil
+        callError = nil
+        phoneCall = PhoneCall(name: suggestedName)
     }
 
     private func stop() {

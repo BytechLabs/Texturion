@@ -556,12 +556,19 @@ struct SettingsRepository: Sendable {
         try await api.get("/v1/sessions")
     }
 
-    /// Sign one device out.
-    func revokeMySession(sessionId: String) async throws -> SessionRevokeResult {
-        try await api.post(
-            "/v1/sessions/revoke",
-            body: JSONValue.object(["session_id": .string(sessionId)])
-        )
+    /// Sign one device out, which may be several sign-ins.
+    func revokeMySessions(_ sessionIds: [String]) async throws {
+        for id in sessionIds {
+            do {
+                let _: SessionRevokeResult = try await api.post(
+                    "/v1/sessions/revoke",
+                    body: JSONValue.object(["session_id": .string(id)])
+                )
+            } catch let error as ApiError where error.code == ApiErrorCode.notFound {
+                // Already gone is what was asked for.
+                continue
+            }
+        }
     }
 
     /// Sign out everywhere EXCEPT this phone. There is deliberately no "and
@@ -1273,13 +1280,14 @@ struct SettingsRepository: Sendable {
     /// builds its own URLRequest with the same bearer and decodes failures
     /// through the same SPEC §7 envelope.
     private func multipartPut(
-        path: String,
+        path: ApiPath,
         companyId: String,
         parts: [DocumentUpload],
         /// The READER's language, carried in from the view that started the
         /// upload. Defaulted to nil for the reason `freshAccessToken` gives.
         locale: String? = nil
     ) async throws -> Data {
+        guard let url = path.url(on: baseURL) else { throw ApiError.noSuchAddress }
         let token = try await freshAccessToken(locale: locale)
         let boundary = "loonext-\(UUID().uuidString)"
         var body = Data()
@@ -1298,7 +1306,7 @@ struct SettingsRepository: Sendable {
         }
         body.append(Data("--\(boundary)--\r\n".utf8))
 
-        var request = URLRequest(url: baseURL.appending(path: path))
+        var request = URLRequest(url: url)
         request.httpMethod = "PUT"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(companyId, forHTTPHeaderField: "X-Company-Id")

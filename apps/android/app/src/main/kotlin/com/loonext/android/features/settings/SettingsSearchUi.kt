@@ -1,8 +1,5 @@
 package com.loonext.android.features.settings
 
-import androidx.compose.foundation.clickable
-import com.loonext.android.ui.common.PaperCard
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -18,17 +15,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.ItemRow
+import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.RowDivider
 
 /** #719: the longest search a person is offered a field for. */
 internal const val SETTINGS_SEARCH_MAX = 60
 
+/** The section a setting is in, or that section's group when the setting has the section's own name. */
+internal fun settingPlace(label: String, section: String, group: String): String? =
+    listOf(section, group).firstOrNull { !it.equals(label, ignoreCase = true) }
 
 /**
- * What the search found: each setting with where it lives, "Group › Section".
+ * What the search found: each setting with where it lives.
  * A tap opens the section scrolled to the setting.
  */
 @Composable
@@ -51,27 +52,13 @@ internal fun SettingsSearchResults(
     PaperCard(Modifier.fillMaxWidth()) {
         results.forEachIndexed { index, result ->
             if (index > 0) RowDivider()
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpen(result.section, result.entry.anchor) }
-                    .padding(horizontal = 15.dp, vertical = 11.dp),
-            ) {
-                Text(
-                    result.label,
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
-                )
-                Text(
-                    t(
-                        "settingsMore.searchPath",
-                        "group" to t(result.group.titleKey),
-                        "section" to t(result.section.titleKey),
-                    ),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 1.dp),
-                )
-            }
+            ItemRow(
+                title = result.label,
+                modifier = Modifier.padding(horizontal = 15.dp),
+                detail = settingPlace(result.label, t(result.section.titleKey), t(result.group.titleKey))
+                    ?.let(::plain),
+                onOpen = { onOpen(result.section, result.entry.anchor) },
+            )
         }
     }
 }

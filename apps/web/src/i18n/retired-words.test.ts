@@ -130,7 +130,6 @@ const JOB_OTHER_MEANINGS: Record<string, string> = {
   "misc.photosIntro": "a page the customer reads",
   "misc.photosTruncated": "a page the customer reads",
   "onboarding.textingDefaultSample2": "a sample text to a customer",
-  "settingsMore.tagLockHint": "mid-job",
 };
 
 describe("English says task, not job", () => {

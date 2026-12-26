@@ -343,6 +343,7 @@ class SoftphoneManager private constructor(
                 throw cause
             } catch (_: Exception) {
                 delay(1_500)
+                if (core.companyId == null) return@launch
                 try {
                     core.onIncomingCallPush(session, callerHint, content.transferId)
                 } catch (cause: CancellationException) {
@@ -391,18 +392,32 @@ class SoftphoneManager private constructor(
         }
     }
 
+    /** The session ended: hang up, stop ringing, and leave the phone line until [start]. */
+    fun stop() {
+        scope.launch {
+            runCatching { core.stop() }.onFailure { Telemetry.captureNonFatal("softphone-stop", it) }
+            runCatching { registry.disconnectAll() }
+            runCatching { CallForegroundService.stop(appContext) }
+        }
+    }
+
     fun retryNow() = core.retryNow()
 
     fun clearError() = core.clearError()
 
     /**
-     * Push-to-wake / notification-tap wake (calls-v3 §10.2). Also registers the
-     * OS incoming call so a tray-fallback / cold-start tap lands the OS UI, not
-     * an empty calls list. conflict/not_found are swallowed by contract.
+     * The wake for a tapped notification or link (calls-v3 §10.2). It asks the
+     * server to ring this device and shows nothing until the server does.
+     * conflict/not_found are swallowed by contract.
      */
     suspend fun onIncomingCallPush(sessionId: String, callerHint: String? = null, transferId: String? = null) {
-        runCatching { registerIncomingWake(sessionId, CallNotifier.unknownCaller(), callerHint.orEmpty(), transferId) }
-        core.onIncomingCallPush(sessionId, callerHint, transferId)
+        core.onIncomingCallPush(sessionId, callerHint, transferId) {
+            if (transferId != null) {
+                runCatching {
+                    registerIncomingWake(sessionId, CallNotifier.unknownCaller(), callerHint.orEmpty(), transferId)
+                }
+            }
+        }
     }
 
     private fun registerIncomingWake(sessionId: String, callerName: String, callerNumber: String, transferId: String?) {

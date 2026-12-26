@@ -491,6 +491,7 @@ fun SettingsHome(
                                 company,
                                 onRefreshCompany = { refreshKey++ },
                                 onOpenPlans = { onOpenSection(SettingsSection.Billing) },
+                                onOpenHelp = { onOpenSection(SettingsSection.Help) },
                             )
 
                             SettingsSection.Usage -> UsageSection(
@@ -573,68 +574,70 @@ internal fun SettingsIndex(
     // #180: the hub already scrolls at any height; condense the inter-card
     // rhythm on short/landscape viewports so more of the list clears the fold.
     val compact = isCompactHeight()
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp)
-            // The route title lives in the host's header slot (#200); the hub
-            // opens straight onto the identity card.
-            .padding(top = 6.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 13.dp),
-    ) {
-        IdentityCard(company, me, role)
-        // Directly under the identity card and above everything else: tight
-        // spacing because it belongs to "you are signed in as this person", which
-        // is the thought somebody is having when they hand the phone on.
-        HandOverPhoneRow(onHandOver = onHandOver, unsentCount = unsentCount)
-        // #515: a handover addressed to the reader, above the section list
-        // they may not be able to use. The index is the one surface every role
-        // reaches — it is the whole app for a bookkeeper — and the named
-        // backup owner is routinely a plain member with no Team row. Draws
-        // nothing when nothing is theirs.
-        ownershipPrompt()
+    Column(Modifier.fillMaxSize()) {
         // #719: finds a setting by what it does ("time zone"), not by guessing
-        // which section holds it. Results replace the list while there is a query.
+        // which section holds it. It stays in place while the list scrolls, and
+        // the results replace the list while there is a query.
         SearchField(
             value = query,
             onValueChange = { query = it },
             placeholder = t("settingsMore.searchPlaceholder"),
             clearLabel = t("settingsMore.searchClear"),
             maxLength = SETTINGS_SEARCH_MAX,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
         )
-        if (query.isNotBlank()) {
-            SettingsSearchResults(query, role, onOpen = onOpenSetting)
-            return@Column
-        }
-        usage?.let { UsageStatusCard(it, onOpen = { onOpen(SettingsSection.Usage) }) }
-        // #461: a member saw every section and could act on almost none of
-        // them. The list is now what is theirs.
-        // #727: under group headings, and a group with nothing they can open
-        // is left out.
-        // #321: computed once for the list. Read from prefs rather than the
-        // server — a marker is a courtesy, and the failure mode of the local
-        // version is one extra dot on a second device.
-        val rowContext = LocalContext.current
-        val whatsNewMarker = remember(company.created_at) {
-            hasUnseenWhatsNew(readWhatsNewSeen(rowContext), company.created_at)
-        }
-        groupedSettingsSections(role).forEach { (group, sections) ->
-            Column {
-                SectionHeader(t(group.titleKey))
-                PaperCard(Modifier.fillMaxWidth()) {
-                    sections.forEachIndexed { index, section ->
-                        if (index > 0) RowDivider()
-                        SettingsIndexRow(
-                            section,
-                            onOpen,
-                            showMarker = whatsNewMarker,
-                        )
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp)
+                .padding(top = 6.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 13.dp),
+        ) {
+            if (query.isNotBlank()) {
+                SettingsSearchResults(query, role, onOpen = onOpenSetting)
+                return@Column
+            }
+            IdentityCard(company, me, role)
+            // Directly under the identity card and above everything else: tight
+            // spacing because it belongs to "you are signed in as this person", which
+            // is the thought somebody is having when they hand the phone on.
+            HandOverPhoneRow(onHandOver = onHandOver, unsentCount = unsentCount)
+            // #515: a handover addressed to the reader, above the section list
+            // they may not be able to use. The index is the one surface every role
+            // reaches — it is the whole app for a bookkeeper — and the named
+            // backup owner is routinely a plain member with no Team row. Draws
+            // nothing when nothing is theirs.
+            ownershipPrompt()
+            usage?.let { UsageStatusCard(it, onOpen = { onOpen(SettingsSection.Usage) }) }
+            // #461: a member saw every section and could act on almost none of
+            // them. The list is now what is theirs.
+            // #727: under group headings, and a group with nothing they can open
+            // is left out.
+            // #321: computed once for the list. Read from prefs rather than the
+            // server — a marker is a courtesy, and the failure mode of the local
+            // version is one extra dot on a second device.
+            val rowContext = LocalContext.current
+            val whatsNewMarker = remember(company.created_at) {
+                hasUnseenWhatsNew(readWhatsNewSeen(rowContext), company.created_at)
+            }
+            groupedSettingsSections(role).forEach { (group, sections) ->
+                Column {
+                    SectionHeader(t(group.titleKey))
+                    PaperCard(Modifier.fillMaxWidth()) {
+                        sections.forEachIndexed { index, section ->
+                            if (index > 0) RowDivider()
+                            SettingsIndexRow(
+                                section,
+                                onOpen,
+                                showMarker = whatsNewMarker,
+                            )
+                        }
                     }
                 }
             }
+            VersionFooter()
         }
-        VersionFooter()
     }
 }
 

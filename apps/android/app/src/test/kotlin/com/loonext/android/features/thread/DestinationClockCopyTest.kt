@@ -66,7 +66,7 @@ class DestinationClockCopyTest {
         assertEquals("It's about 9pm where they are, going by their area code.", theirTimeLine(clock()))
         // Our own clock must not read as the customer's.
         assertEquals(
-            "It's about 9pm at your business. We don't know their timezone.",
+            "It's about 9pm at your business. We don't know their time zone.",
             theirTimeLine(clock(source = "company")),
         )
     }

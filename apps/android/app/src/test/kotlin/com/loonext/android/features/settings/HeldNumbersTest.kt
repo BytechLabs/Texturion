@@ -10,7 +10,6 @@ import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.SubscriptionStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -157,18 +156,9 @@ class HeldNumbersTest {
         assertTrue("got: $note", note.contains("covers fewer numbers"))
     }
 
-    /**
-     * THE HALF SOMEBODY COULD PLAN A BUSINESS AROUND BEING WRONG ABOUT, in every
-     * branch.
-     *
-     * A held number still receives. The owner who reads "on hold" and concludes
-     * the line is dead tells customers to use a different number, or starts a
-     * port they did not need. What is actually true — still ours, still ringing,
-     * history intact — has to be in the words, not implied by the absence of the
-     * word "released".
-     */
+    /** A number on hold still receives, and nobody should tell customers to use another one. */
     @Test
-    fun `every cause says what has NOT happened`() {
+    fun `every cause says what still works, in two sentences`() {
         listOf(
             SubscriptionStatus.ACTIVE,
             SubscriptionStatus.PAST_DUE,
@@ -178,18 +168,9 @@ class HeldNumbersTest {
         ).forEach { status ->
             listOf(true, false).forEach { canManage ->
                 val note = suspendedNumberNote(status, canManage)
-                assertTrue(
-                    "$status/$canManage must say it has not been given up: $note",
-                    note.contains("hasn't been given up"),
-                )
-                assertTrue(
-                    "$status/$canManage must say it still receives: $note",
-                    note.contains("texts and calls still reach it"),
-                )
-                assertFalse(
-                    "nothing was released and no branch may say so: $note",
-                    note.contains("released") || note.contains("given back"),
-                )
+                assertTrue("$status/$canManage: $note", note.contains("still gets texts and calls"))
+                assertTrue("$status/$canManage: $note", note.contains("can't send or answer"))
+                assertTrue("$status/$canManage: $note", note.split(". ").size <= 2)
             }
         }
     }
@@ -199,43 +180,17 @@ class HeldNumbersTest {
     fun `a failed payment is still called a failed payment`() {
         listOf(SubscriptionStatus.PAST_DUE, SubscriptionStatus.UNPAID).forEach { status ->
             val note = suspendedNumberNote(status, canManageBilling = true)
-            assertTrue(
-                "$status must still name the payment: $note",
-                note.contains("payment didn't go through"),
-            )
-            assertTrue("got: $note", note.contains("Update it under Settings › Billing"))
+            assertTrue("$status: $note", note.contains("payment didn't go through"))
         }
     }
 
-    /** A cancelled workspace resubscribes; it does not buy an extra number. */
     @Test
-    fun `a cancelled subscription is answered by resubscribing`() {
+    fun `a cancelled subscription is named as the cause`() {
         val note = suspendedNumberNote(SubscriptionStatus.CANCELED, canManageBilling = true)
         assertTrue("got: $note", note.contains("subscription is canceled"))
-        assertTrue("got: $note", note.contains("Resubscribe"))
     }
 
-    /**
-     * An owner on a live subscription is pointed NOWHERE by the note, because
-     * the routes and the button render directly under it from the server's own
-     * answer. A pointer to Billing beside a button that does the thing here
-     * would be the screen contradicting itself.
-     */
-    @Test
-    fun `an owner reading the live-subscription note is not sent somewhere else`() {
-        val note = suspendedNumberNote(SubscriptionStatus.ACTIVE, canManageBilling = true)
-        assertFalse(
-            "the routes render under this note; pointing at another screen as " +
-                "well is the card arguing with itself: $note",
-            note.contains("Billing"),
-        )
-    }
-
-    /**
-     * A member cannot reach any /v1/billing route, so nothing renders under the
-     * note for them — which makes the note the only thing they get, and it has
-     * to name who can act.
-     */
+    /** They get no button, so the note is all they have. */
     @Test
     fun `somebody who cannot change billing is told who to ask, in every state`() {
         listOf(
@@ -246,10 +201,7 @@ class HeldNumbersTest {
             "incomplete",
         ).forEach { status ->
             val note = suspendedNumberNote(status, canManageBilling = false)
-            assertTrue(
-                "$status leaves a member with a dead line and nobody to ask: $note",
-                note.contains("Ask an owner or admin"),
-            )
+            assertTrue("$status: $note", note.contains("Ask an owner or admin"))
         }
     }
 
@@ -275,14 +227,13 @@ class HeldNumbersTest {
     @Test
     fun `a suspension that belongs to the cancellation offers nothing to buy`() {
         val state = held(reason = HeldNumberReason.SUBSCRIPTION_INACTIVE)
-        assertNull(heldNumberRoutes(state, heldId, "US\$7/mo"))
+        assertEquals(WayBack.SeeBilling, wayBack(company(), state, heldId, "US\$7/mo"))
         assertFalse(canBringBack(state, heldId, "US\$7/mo"))
     }
 
     /** A number the response does not list is not this response's business. */
     @Test
     fun `a number the server did not name is left alone`() {
-        assertNull(heldNumberRoutes(held(), "some-other-number", "US\$7/mo"))
         assertFalse(canBringBack(held(), "some-other-number", "US\$7/mo"))
     }
 
@@ -370,130 +321,49 @@ class HeldNumbersTest {
         assertFalse(canBringBack(held(), heldId, price = null))
     }
 
-    // -- the routes back ------------------------------------------------------
+    // -- the way back ---------------------------------------------------------
 
-    /**
-     * EVERY BRANCH ENDS IN SOMETHING TO DO. A hold we pay $1.10/mo of carrier
-     * rent on, that the owner cannot end from the product, is worse than the
-     * defect it replaced. Iterated over the whole cross-product rather than
-     * spot-checked, because the branch that would come back empty is by
-     * definition the one nobody thought about.
-     */
-    @Test
-    fun `no combination of answers produces a hold with no way out`() {
-        listOf(true, false).forEach { canReinstate ->
-            listOf(true, false).forEach { canUpgrade ->
-                listOf("US\$7/mo", null).forEach { price ->
-                    listOf(9, null).forEach { cap ->
-                        listOf(1, null).forEach { included ->
-                            val routes = heldNumberRoutes(
-                                held(
-                                    canReinstate = canReinstate,
-                                    canUpgrade = canUpgrade,
-                                    maxTotal = cap,
-                                    included = included,
-                                ),
-                                heldId,
-                                price,
-                            )
-                            assertTrue(
-                                "reinstate=$canReinstate upgrade=$canUpgrade " +
-                                    "price=$price cap=$cap included=$included left the " +
-                                    "reader with nothing to do: `$routes`",
-                                (routes?.length ?: 0) > 30,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+    private fun way(state: HeldNumbers? = held(), price: String? = "US\$7/mo", company: CompanyView = company()) =
+        wayBack(company, state, heldId, price)
 
-    /** Starter has two ways back and both are named, with the price on the paid one. */
     @Test
-    fun `a Starter workspace is offered both routes, and the paid one carries its price`() {
-        val routes = heldNumberRoutes(held(), heldId, "US\$7/mo")!!
-        assertTrue("got: $routes", routes.contains("paid extra number for US\$7/mo"))
-        assertTrue("got: $routes", routes.contains("move to Pro"))
+    fun `a number the server would sell now is bought back here`() {
+        assertEquals(WayBack.BuyHere, way())
         assertTrue(canBringBack(held(), heldId, "US\$7/mo"))
+        assertTrue(mayUpgradeInstead(company(), held(), heldId, "US\$7/mo"))
+        val pro = held(plan = "pro", canUpgrade = false, maxTotal = null)
+        assertEquals(WayBack.BuyHere, way(pro))
+        assertFalse("there is no plan above Pro", mayUpgradeInstead(company(), pro, heldId, "US\$7/mo"))
     }
 
-    /** Pro has no plan above it, so it is never told to move to one. */
+    /** The cap is worked out from three served figures: this client's own cap is 2. */
     @Test
-    fun `a Pro workspace is offered the paid route only`() {
-        val routes = heldNumberRoutes(
-            held(plan = "pro", canUpgrade = false, maxTotal = null),
-            heldId,
-            "US\$7/mo",
-        )!!
-        assertTrue("got: $routes", routes.contains("paid extra number for US\$7/mo"))
-        assertFalse(
-            "there is no plan above Pro to move to: $routes",
-            routes.contains("Pro"),
-        )
+    fun `a plan that can take no more numbers leads to the bigger one`() {
+        assertEquals(WayBack.Upgrade, way(held(canReinstate = false, included = 3, paidExtras = 6, maxTotal = 9)))
     }
 
-    /**
-     * AT THE HARD CAP, PRO IS THE ONLY ANSWER — and the cap is worked out from
-     * three SERVED figures rather than from `STARTER_MAX_TOTAL_NUMBERS`.
-     *
-     * Nine is the point of the fixture: this client's own cap is 2, so an
-     * implementation reaching for a Kotlin constant would print "2 numbers" here
-     * and fail.
-     */
+    /** A pause or a scheduled change refuses the bigger plan too, so none is promised. */
     @Test
-    fun `Starter at its cap names the cap the server sent`() {
-        val routes = heldNumberRoutes(
-            held(canReinstate = false, included = 3, paidExtras = 6, maxTotal = 9),
-            heldId,
-            "US\$7/mo",
-        )!!
-        assertTrue("the served cap must be named: $routes", routes.contains("9 numbers"))
-        assertFalse(
-            "no paid route may be offered when the server has refused it: $routes",
-            routes.contains("US\$7/mo"),
-        )
+    fun `a refusal we cannot explain leads to billing`() {
+        assertEquals(WayBack.SeeBilling, way(held(canReinstate = false, included = 3, paidExtras = 1, maxTotal = 9)))
     }
 
-    /**
-     * BELOW THE CAP AND STILL REFUSED, the client says it does not know why.
-     *
-     * `can_reinstate` is false for several reasons this response cannot show — a
-     * paused plan, a scheduled plan change, an environment with no extra-number
-     * price — and the plan switch is refused for the first two as well. Naming
-     * Pro here would draw the only pressable route to a 409 on the whole screen,
-     * which is the objection the cancellation offer already records for its own
-     * paused branch.
-     *
-     * FOUR HELD AGAINST A CAP OF NINE, and the pair of numbers is the assertion.
-     * A first version of this used 1 and 9, which every wrong cap predicate also
-     * satisfies — an implementation testing `included + paid_extras >= 2`
-     * (Starter's real cap, hardcoded) passed it while claiming "tops out at 9"
-     * for any workspace holding two. Four is over that literal and under the
-     * served figure, so only a predicate reading `max_total` gets here.
-     */
     @Test
-    fun `a refusal we cannot explain names the screen rather than a route`() {
-        val routes = heldNumberRoutes(
-            held(canReinstate = false, included = 3, paidExtras = 1, maxTotal = 9),
-            heldId,
-            "US\$7/mo",
-        )!!
-        assertTrue("got: $routes", routes.contains("under Settings › Billing"))
-        assertFalse("no route may be promised: $routes", routes.contains("Pro"))
-        assertFalse("and no price: $routes", routes.contains("US\$7/mo"))
-    }
-
-    /**
-     * A price the server did not name closes the paid route, even when the
-     * server said the route is open. Both halves are required: a button reading
-     * "Bring it back · null" is not a control.
-     */
-    @Test
-    fun `no price means no paid route, whatever can_reinstate says`() {
-        val routes = heldNumberRoutes(held(canReinstate = true), heldId, price = null)!!
-        assertFalse("got: $routes", routes.contains("paid extra"))
+    fun `nothing is sold without a price`() {
+        assertEquals(WayBack.SeeBilling, way(price = null))
         assertFalse(canBringBack(held(canReinstate = true), heldId, price = null))
+    }
+
+    @Test
+    fun `a failed read or a subscription that isn't running leads to billing`() {
+        assertEquals(WayBack.SeeBilling, way(state = null))
+        val pastDue = company().copy(subscription_status = SubscriptionStatus.PAST_DUE)
+        assertEquals(WayBack.SeeBilling, way(company = pastDue))
+    }
+
+    @Test
+    fun `with buying off in the apps the way back is to ask us`() {
+        assertEquals(WayBack.AskUs, way(company = company().copy(billing_writes_enabled = false)))
     }
 
     // -- the upgrade's own sentence -------------------------------------------
@@ -578,8 +448,8 @@ class HeldNumbersTest {
             src.contains("suspendedNumberNote(") && src.contains("company.subscription_status"),
         )
         assertTrue(
-            "…and draw the routes and the buy-back button under it",
-            src.contains("HeldNumberActions(scope, company, number, held, onChanged)"),
+            "…and draw the way back under it",
+            src.contains("HeldNumberActions("),
         )
         assertTrue(
             "the read must be gated on a suspended row existing — a workspace " +
@@ -971,7 +841,6 @@ class HeldNumbersTest {
         assertNull(empty.reason)
         assertTrue(empty.held.isEmpty())
         assertFalse(empty.can_reinstate)
-        assertNull(heldNumberRoutes(empty, heldId, "US\$7/mo"))
-        assertNotNull(heldNumberRoutes(held(), heldId, "US\$7/mo"))
+        assertEquals(WayBack.SeeBilling, wayBack(company(), empty, heldId, "US\$7/mo"))
     }
 }

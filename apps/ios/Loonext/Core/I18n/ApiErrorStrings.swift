@@ -231,9 +231,9 @@ enum ApiErrorStrings {
             "apiRefusals.numberRetryInProgress":
                 "A retry is already in progress.",
             "apiRefusals.portDocumentsRequired":
-                "Upload the signed LOA and a recent bill before submitting the transfer.",
+                "Upload the signed authorization and a recent bill before submitting the transfer.",
             "apiRefusals.portResubmitDocumentsRequired":
-                "Upload the signed LOA and a recent bill before resubmitting the transfer.",
+                "Upload the signed authorization and a recent bill before resubmitting the transfer.",
             "apiRefusals.portResubmitNeedsFix":
                 "Only a port that needs a fix can be resubmitted.",
             "apiRefusals.portWirelessPinRequired":
@@ -245,7 +245,7 @@ enum ApiErrorStrings {
             "apiRefusals.teamAlreadyMember":
                 "Already a member of this company.",
             "apiRefusals.teamInviteNoLongerValid":
-                "This invite is no longer valid (accepted, revoked, or expired).",
+                "This invite has expired or was already used. Ask your team for a new one.",
             "apiRefusals.teamInvitePlanChanged":
                 "Your plan changed. Try the invite again.",
             "apiRefusals.teamInviteScheduledSeatLimit":
@@ -654,7 +654,7 @@ enum ApiErrorStrings {
             "apiRefusals.teamAlreadyMember":
                 "Cette personne est déjà membre de cet espace de travail.",
             "apiRefusals.teamInviteNoLongerValid":
-                "Cette invitation a été acceptée ou révoquée, ou elle a expiré.",
+                "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle à votre équipe.",
             "apiRefusals.teamInvitePlanChanged":
                 "Votre forfait a changé. Réessayez d’envoyer l’invitation.",
             "apiRefusals.teamInviteScheduledSeatLimit":

@@ -41,9 +41,9 @@ function show(hasPassword: boolean, linkedAccounts: LinkedAccount[]) {
   return invalidate;
 }
 
-/** Opens the form, types the password and presses its button. */
+/** Presses the row, types the password and presses the form's button. */
 function submitNewPassword(buttonName: string) {
-  fireEvent.click(screen.getByRole("button", { name: buttonName }));
+  fireEvent.click(screen.getByRole("button", { name: /^Password/ }));
   fireEvent.change(screen.getByLabelText("New password"), { target: { value: NEW_PASSWORD } });
   fireEvent.click(screen.getByRole("button", { name: buttonName }));
 }
@@ -66,13 +66,13 @@ function sendCode(code: string) {
 describe("the password row", () => {
   it("offers a first password to somebody who only signs in with Google", () => {
     show(false, ["google"]);
-    expect(screen.getByRole("button", { name: "Add a password" })).toBeInstanceOf(Element);
     expect(screen.getByText("You sign in with Google.")).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: /^Password/ }));
+    expect(screen.getByRole("dialog", { name: "Add a password" })).toBeInstanceOf(Element);
   });
 
   it("names the other way in for somebody with both", () => {
     show(true, ["google", "apple"]);
-    expect(screen.getByRole("button", { name: "Change password" })).toBeInstanceOf(Element);
     expect(screen.getByText("You can also sign in with Google or Apple.")).toBeInstanceOf(Element);
   });
 
@@ -81,10 +81,11 @@ describe("the password row", () => {
     expect(screen.queryByText(/sign in with/)).toBeNull();
   });
 
-  it("asks for the new password once, and only after Change is pressed", () => {
+  it("asks for the new password once, and only after the row is pressed", () => {
     show(true, []);
     expect(screen.queryByLabelText("New password")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Password/ }));
+    expect(screen.getByRole("dialog", { name: "Change password" })).toBeInstanceOf(Element);
     expect(document.querySelectorAll('input[type="password"]')).toHaveLength(1);
   });
 

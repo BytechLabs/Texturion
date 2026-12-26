@@ -230,9 +230,9 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.numberRetryInProgress" to
             "A retry is already in progress.",
         "apiRefusals.portDocumentsRequired" to
-            "Upload the signed LOA and a recent bill before submitting the transfer.",
+            "Upload the signed authorization and a recent bill before submitting the transfer.",
         "apiRefusals.portResubmitDocumentsRequired" to
-            "Upload the signed LOA and a recent bill before resubmitting the transfer.",
+            "Upload the signed authorization and a recent bill before resubmitting the transfer.",
         "apiRefusals.portResubmitNeedsFix" to
             "Only a port that needs a fix can be resubmitted.",
         "apiRefusals.portWirelessPinRequired" to
@@ -244,7 +244,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamAlreadyMember" to
             "Already a member of this company.",
         "apiRefusals.teamInviteNoLongerValid" to
-            "This invite is no longer valid (accepted, revoked, or expired).",
+            "This invite has expired or was already used. Ask your team for a new one.",
         "apiRefusals.teamInvitePlanChanged" to
             "Your plan changed. Try the invite again.",
         "apiRefusals.teamInviteScheduledSeatLimit" to
@@ -652,7 +652,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamAlreadyMember" to
             "Cette personne est déjà membre de cet espace de travail.",
         "apiRefusals.teamInviteNoLongerValid" to
-            "Cette invitation a été acceptée ou révoquée, ou elle a expiré.",
+            "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle à votre équipe.",
         "apiRefusals.teamInvitePlanChanged" to
             "Votre forfait a changé. Réessayez d’envoyer l’invitation.",
         "apiRefusals.teamInviteScheduledSeatLimit" to

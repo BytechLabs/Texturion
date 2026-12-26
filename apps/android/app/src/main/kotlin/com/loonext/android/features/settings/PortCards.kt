@@ -7,7 +7,6 @@ import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,26 +23,31 @@ import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
@@ -52,6 +55,11 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.RejectionDomain
+import com.loonext.android.core.model.needsHumanHelp
+import com.loonext.android.core.model.readRejection
+import com.loonext.android.core.model.resubmissionWait
+import com.loonext.android.ui.common.AppSheet
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.assertAboveIme
 import com.loonext.android.ui.common.formatPhone
@@ -90,20 +98,19 @@ internal data class PortForm(
     val adminArea: String = "",
     val postalCode: String = "",
 ) {
-    fun isComplete(wireless: Boolean): Boolean =
+    /** [onFile] is what we already have and never show back, so it may stay blank. */
+    fun isComplete(asksForPin: Boolean, onFile: Set<String> = emptySet()): Boolean =
         entityName.isNotBlank() && authPersonName.isNotBlank() &&
-            accountNumber.isNotBlank() && street.isNotBlank() &&
+            (accountNumber.isNotBlank() || "account_number" in onFile) && street.isNotBlank() &&
             locality.isNotBlank() && adminArea.isNotBlank() && postalCode.isNotBlank() &&
-            (!wireless || pinPasscode.isNotBlank())
+            (!asksForPin || pinPasscode.isNotBlank() || "pin_passcode" in onFile)
 
-    /** The shared fields of POST and PUT /v1/port-requests bodies. */
-    fun fieldsJson(wireless: Boolean): JsonObject = buildJsonObject {
+    /** The shared fields of POST and PUT /v1/port-requests bodies. One left out stays as it is. */
+    fun fieldsJson(asksForPin: Boolean): JsonObject = buildJsonObject {
         put("entity_name", entityName.trim())
         put("auth_person_name", authPersonName.trim())
-        put("account_number", accountNumber.trim())
-        if (wireless) {
-            put("pin_passcode", pinPasscode.trim())
-        }
+        if (accountNumber.isNotBlank()) put("account_number", accountNumber.trim())
+        if (asksForPin && pinPasscode.isNotBlank()) put("pin_passcode", pinPasscode.trim())
         put("service_street", street.trim())
         put("service_locality", locality.trim())
         put("service_admin_area", adminArea.trim())
@@ -118,299 +125,302 @@ internal data class PortForm(
     }
 }
 
+/** A carrier turns down an address as a whole, and we only know to point at its first line. */
+private val ADDRESS_REST = listOf("service_locality", "service_admin_area", "service_postal_code")
+
+private val DOCUMENT_KINDS = listOf("loa", "invoice")
+
+/**
+ * What the form opens on: everything refused or still missing. The rest is right, and waits behind
+ * one line. Null when the refusal names nothing in the form, which then shows it all.
+ */
+internal fun whatToFix(port: PortRequest): Set<String>? {
+    val refused = portFixes(port).keys.ifEmpty { return null }
+    return buildSet {
+        addAll(refused)
+        if ("service_street" in refused) addAll(ADDRESS_REST)
+        if (!port.has_account_number) add("account_number")
+        if (port.is_wireless && !port.has_pin) add("pin_passcode")
+        if (!port.has_loa) add("loa")
+        if (!port.has_invoice) add("invoice")
+    }
+}
+
+/** What to do about each thing the carrier turned down, by the field or file it is about. */
+internal fun portFixes(port: PortRequest, locale: String? = null): Map<String, String> =
+    readRejection(RejectionDomain.PORT, port.rejection_reason, locale).known
+        .mapNotNull { guidance -> guidance.field?.let { it to guidance.fix } }
+        .toMap()
+
 @Composable
 internal fun PortFormFields(
     form: PortForm,
     onForm: (PortForm) -> Unit,
-    wireless: Boolean,
+    asksForPin: Boolean,
     country: String,
     enabled: Boolean,
-    // #319: the field a carrier rejection concerns, routed here by the notice
-    // above. Nine fields and no direction is how somebody resubmits the same
-    // mistake and buys another multi-day carrier review.
+    /** What to do about a field, by the names the shared catalogue sends a refusal to. */
+    fixes: Map<String, String> = emptyMap(),
+    onFile: Set<String> = emptySet(),
     focusField: String? = null,
-    onFocusHandled: () -> Unit = {},
+    shows: (key: String) -> Boolean = { true },
 ) {
-    val regionLabel = if (country == "US") {
-        t("settingsMore.stateLabel")
-    } else {
-        t("settingsMore.provinceLabel")
-    }
-    val postalLabel = if (country == "US") {
-        t("settingsMore.zipLabel")
-    } else {
-        t("settingsMore.postalLabel")
-    }
-    // Keyed by the same field names the shared catalogue routes to, so the
-    // vectors that pin the routing also pin what this can reach.
-    val focusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    val focus = remember { FocusRequester() }
 
     @Composable
-    fun field(
-        value: String,
-        label: String,
-        onChange: (String) -> Unit,
-        keyboard: KeyboardType = KeyboardType.Text,
-        key: String? = null,
-    ) {
-        val requester = key?.let { name ->
-            remember(name) { FocusRequester() }.also { focusRequesters[name] = it }
-        }
+    fun field(value: String, label: String, key: String, onChange: (String) -> Unit) {
+        if (!shows(key)) return
+        val fix = fixes[key]
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp)
-                .let { if (requester != null) it.focusRequester(requester) else it },
+                .then(if (key == focusField) Modifier.focusRequester(focus) else Modifier),
             singleLine = true,
             enabled = enabled,
             label = { Text(label) },
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+            isError = fix != null,
+            supportingText = when {
+                fix != null -> ({ RefusedHelp(fix) })
+                key in onFile -> ({ Text(t("settingsMore.portFixAccountOnFile")) })
+                else -> null
+            },
         )
     }
 
-    // The requesters exist by the time effects run, so unlike the registration
-    // form there is nothing to expand first — these fields are always composed.
-    LaunchedEffect(focusField) {
-        val target = focusField ?: return@LaunchedEffect
-        // requestFocus throws if the node is gone (a field the wireless branch
-        // does not render). Losing the cursor is a worse-than-nothing outcome,
-        // not a crash-worthy one.
-        runCatching { focusRequesters[target]?.requestFocus() }
-        onFocusHandled()
+    val isWindowFocused = LocalWindowInfo.current.isWindowFocused
+    var hasFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(focusField, isWindowFocused) {
+        if (focusField == null || hasFocused) return@LaunchedEffect
+        // Asked again when the dialog gets its own focus, which puts the cursor in the first field.
+        hasFocused = isWindowFocused
+        // Throws where the target isn't one of these fields: it is one of the files.
+        runCatching { focus.requestFocus() }
     }
 
-    Text(
-        t("settingsMore.portFormIntro"),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 8.dp),
-    )
-    field(
-        form.entityName,
-        t("settingsMore.accountHolder"),
-        { onForm(form.copy(entityName = it)) },
-        key = "entity_name",
-    )
-    field(
-        form.authPersonName,
-        t("settingsMore.authorizedPerson"),
-        { onForm(form.copy(authPersonName = it)) },
-        key = "auth_person_name",
-    )
-    field(
-        form.accountNumber,
-        t("settingsMore.accountNumber"),
-        { onForm(form.copy(accountNumber = it)) },
-        key = "account_number",
-    )
-    if (wireless) {
-        Text(
-            t("settingsMore.portWirelessNote"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        field(
-            form.pinPasscode,
-            t("settingsMore.transferPin"),
-            { onForm(form.copy(pinPasscode = it)) },
-        )
+    // General advice, for whoever has nothing more exact to go on.
+    if (fixes.isEmpty()) ReadOnlyLine(t("settingsMore.portFormIntro"), Modifier.padding(bottom = 8.dp))
+    field(form.entityName, t("settingsMore.accountHolder"), key = "entity_name") {
+        onForm(form.copy(entityName = it))
+    }
+    field(form.authPersonName, t("settingsMore.authorizedPerson"), key = "auth_person_name") {
+        onForm(form.copy(authPersonName = it))
+    }
+    field(form.accountNumber, t("settingsMore.accountNumber"), key = "account_number") {
+        onForm(form.copy(accountNumber = it))
+    }
+    if (asksForPin) {
+        if (fixes.isEmpty()) ReadOnlyLine(t("settingsMore.portWirelessNote"), Modifier.padding(top = 4.dp))
+        field(form.pinPasscode, t("settingsMore.transferPin"), key = "pin_passcode") {
+            onForm(form.copy(pinPasscode = it))
+        }
+    }
+    field(form.street, t("settingsMore.streetAddress"), key = "service_street") {
+        onForm(form.copy(street = it))
+    }
+    field(form.locality, t("settingsMore.city"), key = "service_locality") {
+        onForm(form.copy(locality = it))
     }
     field(
-        form.street,
-        t("settingsMore.streetAddress"),
-        { onForm(form.copy(street = it)) },
-        key = "service_street",
-    )
-    field(form.locality, t("settingsMore.city"), { onForm(form.copy(locality = it)) })
-    field(form.adminArea, regionLabel, { onForm(form.copy(adminArea = it)) })
-    field(form.postalCode, postalLabel, { onForm(form.copy(postalCode = it)) })
+        form.adminArea,
+        t(if (country == "US") "settingsMore.stateLabel" else "settingsMore.provinceLabel"),
+        key = "service_admin_area",
+    ) { onForm(form.copy(adminArea = it)) }
+    field(
+        form.postalCode,
+        t(if (country == "US") "settingsMore.zipLabel" else "settingsMore.postalLabel"),
+        key = "service_postal_code",
+    ) { onForm(form.copy(postalCode = it)) }
 }
 
 // ---------------------------------------------------------------------------
-// One card per transfer still under way
+// One number on its way from another carrier
 // ---------------------------------------------------------------------------
 
+/** PORT_DATED_ADVICE in packages/shared/src/porting.ts. What can lose the number goes first. */
+private val PORT_DATED_ADVICE = listOf("settingsMore.cutoverKeepOld", "settingsMore.cutoverTextsTrail")
+
+/** What pressing a transfer opened. One at a time, as for a number. */
+private enum class PortPanel { Details, Fix, Cancel, Help }
+
+/** A number on its way here. Pressing it opens where it stands. */
 @Composable
-internal fun PortCard(
+internal fun PortRow(
     scope: SettingsScope,
     port: PortRequest,
+    /** The app's banner is about this one, so its button opens it. */
+    isNamedByBanner: Boolean,
     onChanged: () -> Unit,
 ) {
-    val canManage = SettingsRoleGate.canManageNumbers(scope.role)
-    val canCancel = SettingsRoleGate.canCancelPort(scope.role)
-    var fixing by remember { mutableStateOf(false) }
-    // #319: which form field the rejection notice asked the fix dialog to focus.
-    var focusField by remember { mutableStateOf<String?>(null) }
-    var cancelling by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var actionError by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
-    val locale = LocalAppLocale.current
-
-    SettingsCard(
-        title = formatPhone(port.phone_e164),
-        description = t("settingsMore.portTransferring"),
-        phoneNumber = port.phone_e164,
-    ) {
-        PortStepper(portSteps(port))
-        portStateLine(port, locale)?.let { ReadOnlyLine(it, Modifier.padding(top = 10.dp)) }
-        if (port.status == PortStatus.EXCEPTION) {
-            Spacer(Modifier.height(8.dp))
-            // #319: the carrier's token, translated into what happened and the
-            // one thing to change, with a jump to the field it concerns. The
-            // catalogue and this component both shipped with #352 and were
-            // wired to registration only — a rejected transfer still read out
-            // "LOA_MISMATCH" and left the customer to guess.
-            RejectionNotice(
-                domain = RejectionDomain.PORT,
-                reason = port.rejection_reason,
-                submissionCount = port.submission_count,
-                onGoToField = { field ->
-                    // The form lives behind a dialog here, so "take me to it"
-                    // has to open the dialog before it can reach the field.
-                    focusField = field
-                    fixing = true
-                },
-                helpScope = scope,
-            )
-        }
-        if (port.bridge_number_e164 != null && port.messaging_port_status != "ported") {
-            CopyablePhoneNumber(
-                number = port.bridge_number_e164,
-                label = t(
-                    "settingsMore.bridgeNumber",
-                    "number" to formatPhone(port.bridge_number_e164),
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
-        if (port.status in PRE_CUTOVER_STATUSES) {
-            Spacer(Modifier.height(8.dp))
-            PreCutoverChecklist()
-        }
-
-        // Documents: needed while draft (first submit) or exception (resubmit).
-        // #722: each control below also needs the server's list to offer its action.
-        if (canManage && (port.status == PortStatus.DRAFT || port.status == PortStatus.EXCEPTION) &&
-            port.allowed_actions.allows("edit")
-        ) {
-            Spacer(Modifier.height(8.dp))
-            PortDocumentsRow(scope, port, onChanged)
-        }
-        if (!canManage && port.status == PortStatus.DRAFT) {
-            ReadOnlyLine(t("settingsMore.portOwnerSubmits"), Modifier.padding(top = 6.dp))
-        }
-        if (!canManage && port.status == PortStatus.EXCEPTION) {
-            ReadOnlyLine(t("settingsMore.portAskOwnerToFix"), Modifier.padding(top = 6.dp))
-        }
-
-        val canSubmit = canManage && port.status == PortStatus.DRAFT && port.has_loa && port.has_invoice &&
-            port.allowed_actions.allows("submit")
-        val canResubmit = canManage && port.status == PortStatus.EXCEPTION &&
-            port.allowed_actions.allows("fix_and_resubmit")
-        InlineError(actionError)
-        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (canSubmit) {
-                Button(
-                    onClick = {
-                        busy = true
-                        actionError = null
-                        coroutines.launch {
-                            try {
-                                scope.repo.submitPort(scope.companyId, port.id)
-                                scope.showMessage(
-                                    AppStrings.translate(
-                                        locale,
-                                        "settingsMore.transferSubmitted",
-                                    ),
-                                )
-                                onChanged()
-                            } catch (cause: Exception) {
-                                actionError = cause.userMessage(locale)
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
-                    enabled = !busy,
-                ) {
-                    Text(
-                        if (busy) {
-                            t("settingsMore.submitting")
-                        } else {
-                            t("settingsMore.submitTransfer")
-                        },
-                    )
-                }
-            }
-            if (canResubmit) {
-                Button(
-                    onClick = { fixing = true },
-                    enabled = !busy,
-                ) { Text(t("settingsMore.fixResubmit")) }
-            }
-            if (canCancel && port.status != PortStatus.PORTED && port.allowed_actions.allows("cancel")) {
-                SecondaryButton(
-                    onClick = { cancelling = true },
-                    enabled = !busy,
-                    color = MaterialTheme.colorScheme.error,
-                    compact = !canSubmit && !canResubmit,
-                ) { Text(t("settingsMore.cancelTransfer")) }
-            }
+    val opensItself = isNamedByBanner && LocalSettingsAnchor.current == NEEDS_YOU_ANCHOR
+    var panel by remember { mutableStateOf<PortPanel?>(null) }
+    var hasOpenedItself by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(opensItself) {
+        if (opensItself && !hasOpenedItself) {
+            hasOpenedItself = true
+            panel = PortPanel.Details
         }
     }
+    // Kept here, so closing the form to look for something doesn't ask for a file twice.
+    var sent by remember(port.submission_count) { mutableStateOf(emptyMap<String, String>()) }
+    val close = { panel = null }
 
-    if (fixing) {
-        FixPortDialog(
+    ItemRow(
+        title = formatPhone(port.phone_e164),
+        copyValue = port.phone_e164,
+        detail = plain(portRowLine(port, LocalAppLocale.current)),
+        detailLines = Int.MAX_VALUE,
+        state = {
+            if (portNeedsSomebody(port)) {
+                ActionNeededPill()
+            } else {
+                StatusPill(t("settingsMore.portMoving"), PillTone.Neutral)
+            }
+        },
+        onOpen = { panel = PortPanel.Details },
+    )
+
+    when (panel) {
+        null -> Unit
+        PortPanel.Details -> PortSheet(scope, port, onOpen = { panel = it }, onDismiss = close, onChanged = onChanged)
+        PortPanel.Fix -> FixPortSheet(
             scope = scope,
             port = port,
-            focusField = focusField,
-            onDismiss = {
-                fixing = false
-                focusField = null
-            },
-            onDone = {
-                fixing = false
-                focusField = null
-                onChanged()
-            },
+            sent = sent,
+            onSent = { sent = it },
+            onDismiss = close,
+            onChanged = onChanged,
+        )
+        PortPanel.Cancel -> CancelPortDialog(scope, port, onDismiss = close, onChanged = onChanged)
+        PortPanel.Help -> SupportMessageSheet(
+            graph = scope.graph,
+            companyId = scope.companyId,
+            title = t("settingsMore.getHelp"),
+            about = "port_rejected",
+            showMessage = scope.showMessage,
+            onDismiss = close,
         )
     }
-    if (cancelling) {
-        ConfirmDialog(
-            title = t("settingsMore.cancelTransferTitle"),
-            body = t("settingsMore.cancelTransferBody"),
-            confirmLabel = t("settingsMore.cancelTransfer"),
-            destructive = true,
-            pending = busy,
-            error = actionError,
-            dismissLabel = t("settingsMore.keepItGoing"),
-            onDismiss = { cancelling = false },
-            onConfirm = {
-                busy = true
-                actionError = null
-                coroutines.launch {
-                    try {
-                        scope.repo.cancelPort(scope.companyId, port.id)
-                        cancelling = false
-                        scope.showMessage(
-                            AppStrings.translate(locale, "settingsMore.transferCancelled"),
-                        )
-                        onChanged()
-                    } catch (cause: Exception) {
-                        actionError = cause.userMessage(locale)
-                    } finally {
-                        busy = false
+}
+
+/** Where a transfer stands, what is wrong with it, and what can be done about it. */
+@Composable
+private fun PortSheet(
+    scope: SettingsScope,
+    port: PortRequest,
+    onOpen: (PortPanel) -> Unit,
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    val isRejected = port.status == PortStatus.EXCEPTION
+    val isDraft = port.status == PortStatus.DRAFT
+    // #722: each action also needs the server's list to offer it.
+    val canManage = SettingsRoleGate.canManageNumbers(scope.role)
+    val canFix = isRejected && canManage && port.allowed_actions.allows("fix_and_resubmit")
+    val canSubmit = isDraft && canManage && port.allowed_actions.allows("submit")
+    val canCancel = SettingsRoleGate.canCancelPort(scope.role) &&
+        port.status != PortStatus.PORTED && port.allowed_actions.allows("cancel")
+    // By the second refusal they can't tell what is wrong from what we have shown them.
+    val offersHelp = isRejected && needsHumanHelp(port.submission_count)
+
+    AppSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            CopyablePhoneNumber(
+                port.phone_e164,
+                label = formatPhone(port.phone_e164),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            PortStepper(portSteps(port))
+            if (isRejected) SignedReason(RejectionDomain.PORT, port.rejection_reason)
+            portStateLine(port, LocalAppLocale.current)?.let { line ->
+                if (port.assignment_blocked) {
+                    WithWarningSign { Text(line, style = MaterialTheme.typography.bodyMedium) }
+                } else {
+                    Text(line, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (port.status in PORT_DATED_STATUSES) {
+                PORT_DATED_ADVICE.forEach { Text(t(it), style = MaterialTheme.typography.bodyMedium) }
+            }
+            if (port.bridge_number_e164 != null && port.messaging_port_status != "ported") {
+                CopyablePhoneNumber(
+                    number = port.bridge_number_e164,
+                    label = t("settingsMore.bridgeNumber", "number" to formatPhone(port.bridge_number_e164)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (canSubmit) SubmitPort(scope, port, onChanged)
+            if (isDraft && !canManage) ReadOnlyLine(t("settingsMore.portOwnerSubmits"))
+            if (isRejected && !canManage) ReadOnlyLine(t("settingsMore.portAskOwnerToFix"))
+            if (canFix) {
+                Button(onClick = { onOpen(PortPanel.Fix) }) { Text(t("settingsMore.fixResubmit")) }
+            }
+            if (offersHelp || canCancel) {
+                Column {
+                    val divider = @Composable { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+                    if (offersHelp) {
+                        divider()
+                        ItemRow(t("settingsMore.getHelp"), onOpen = { onOpen(PortPanel.Help) })
+                    }
+                    if (canCancel) {
+                        divider()
+                        ItemRow(t("settingsMore.cancelTransfer"), onOpen = { onOpen(PortPanel.Cancel) })
                     }
                 }
-            },
-        )
+            }
+        }
     }
+}
+
+@Composable
+private fun CancelPortDialog(
+    scope: SettingsScope,
+    port: PortRequest,
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    var pending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val coroutines = rememberCoroutineScope()
+    val locale = LocalAppLocale.current
+    ConfirmDialog(
+        title = t("settingsMore.cancelTransferTitle"),
+        body = t("settingsMore.cancelTransferBody"),
+        confirmLabel = t("settingsMore.cancelTransfer"),
+        destructive = true,
+        pending = pending,
+        error = error,
+        dismissLabel = t("settingsMore.keepItGoing"),
+        onDismiss = onDismiss,
+        onConfirm = {
+            pending = true
+            error = null
+            coroutines.launch {
+                try {
+                    scope.repo.cancelPort(scope.companyId, port.id)
+                    scope.showMessage(AppStrings.translate(locale, "settingsMore.transferCancelled"))
+                    onDismiss()
+                    onChanged()
+                } catch (cause: Exception) {
+                    error = cause.userMessage(locale)
+                } finally {
+                    pending = false
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -419,7 +429,7 @@ private fun PortStepper(steps: List<PortStep>) {
         steps.forEach { step ->
             val label = t(step.labelKey)
             val spoken = label + t(step.state.spokenKey)
-            val isAhead = step.state == PortStepState.Todo
+            val isDone = step.state == PortStepState.Done
             Row(
                 modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
                 verticalAlignment = Alignment.CenterVertically,
@@ -431,17 +441,21 @@ private fun PortStepper(steps: List<PortStep>) {
                         PortStepState.Todo -> Icons.Outlined.RadioButtonUnchecked
                     },
                     contentDescription = null,
-                    tint = if (isAhead) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
+                    tint = when (step.state) {
+                        PortStepState.Done -> MaterialTheme.colorScheme.onSurface
+                        PortStepState.Active -> MaterialTheme.colorScheme.onSurfaceVariant
+                        PortStepState.Todo -> MaterialTheme.colorScheme.outline
+                    },
                     modifier = Modifier.size(IconSize.Default),
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
                     label,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (isAhead) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
+                    color = if (isDone) {
                         MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
             }
@@ -449,93 +463,65 @@ private fun PortStepper(steps: List<PortStep>) {
     }
 }
 
-/**
- * In flight, and the switch hasn't happened yet — the only window where this
- * advice can still be acted on. Not `draft` (nothing is in flight), not
- * `exception` (the rejection notice owns that card and a checklist under it
- * buries the fix), not `ported`/`cancelled`/`cancel-pending` (too late, or moot).
- *
- * `in-process` is here even though it is not one of the three statuses #319
- * names, because it is where a submitted transfer actually sits: routes/
- * porting.ts moves draft → in-process on submit, and exception → in-process on
- * resubmit. Leaving it out would hide the checklist for most of the wait.
- */
-/**
- * #248: `internal` rather than private so a test can compare it to the shared
- * module at RUNTIME. The first attempt read this set out of the source with a
- * regex and got nothing — these are constants, not string literals — which is the
- * fragility that makes a source lint the wrong tool when the real values are
- * reachable.
- */
-internal val PRE_CUTOVER_STATUSES = setOf(
-    PortStatus.SUBMITTED,
-    PortStatus.IN_PROCESS,
-    PortStatus.FOC_DATE_CONFIRMED,
-    PortStatus.ACTIVATION_IN_PROGRESS,
-)
-
-/**
- * #319 — fixed copy, fixed order, identical on every client. The order is the
- * point: cancelling the old service early is the one mistake that can genuinely
- * lose the number, so it goes first and nothing gets added after the fourth.
- *
- * This existed only in the marketing blog post (port-business-number-without-
- * going-dark), which is exactly where a customer already inside the product
- * never looks — they see "transfer in progress" and no instructions.
- */
+/** The two files a transfer needs, and the button that sends them, before it has been sent once. */
 @Composable
-private fun preCutoverSteps(): List<Pair<String, String>> = listOf(
-    t("settingsMore.cutoverKeepOld") to t("settingsMore.cutoverKeepOldDetail"),
-    t("settingsMore.cutoverExport") to t("settingsMore.cutoverExportDetail"),
-    t("settingsMore.cutoverTellCrew") to t("settingsMore.cutoverTellCrewDetail"),
-    t("settingsMore.cutoverTextsTrail") to t("settingsMore.cutoverTextsTrailDetail"),
-)
+private fun SubmitPort(scope: SettingsScope, port: PortRequest, onChanged: () -> Unit) {
+    var sent by remember { mutableStateOf(emptyMap<String, String>()) }
+    var uploading by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val coroutines = rememberCoroutineScope()
+    val locale = LocalAppLocale.current
 
-/**
- * Quiet guidance, not an alarm. It must not out-shout where the transfer is, so
- * this borrows RejectionNotice's nested-block shape (same
- * radius, same insets) with the neutral container instead of the error one —
- * nothing here has gone wrong, and a red panel on a healthy transfer reads as
- * one that hasn't.
- */
-@Composable
-private fun PreCutoverChecklist() {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(
-                t("settingsMore.beforeSwitch"),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-            )
-            preCutoverSteps().forEachIndexed { index, (lead, detail) ->
-                // 3dp inside an item, 10dp between them: the sentence belongs
-                // to the lead above it, not to the item below. Without the gap
-                // four pairs read as one paragraph and the order stops meaning
-                // anything.
-                Spacer(Modifier.height(if (index == 0) 8.dp else 10.dp))
-                Text(
-                    lead,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+    Column {
+        PortDocuments(
+            scope, port, uploading,
+            onUploading = { uploading = it },
+            sent = sent,
+            onSent = { sent = it },
+            onChanged = onChanged,
+        )
     }
+    InlineError(error)
+    Button(
+        onClick = {
+            pending = true
+            error = null
+            coroutines.launch {
+                try {
+                    scope.repo.submitPort(scope.companyId, port.id)
+                    scope.showMessage(AppStrings.translate(locale, "settingsMore.transferSubmitted"))
+                    onChanged()
+                } catch (cause: Exception) {
+                    error = cause.userMessage(locale)
+                } finally {
+                    pending = false
+                }
+            }
+        },
+        enabled = !pending && !uploading && port.has_loa && port.has_invoice,
+    ) { Text(t(if (pending) "settingsMore.submitting" else "settingsMore.submitTransfer")) }
 }
 
+/**
+ * The signed authorization and the bill. A file is sent as soon as it is chosen, so one can be
+ * replaced without touching the rest. The caller holds [uploading], to keep its own button back.
+ */
 @Composable
-private fun PortDocumentsRow(scope: SettingsScope, port: PortRequest, onChanged: () -> Unit) {
-    var uploading by remember { mutableStateOf(false) }
+private fun PortDocuments(
+    scope: SettingsScope,
+    port: PortRequest,
+    uploading: Boolean,
+    onUploading: (Boolean) -> Unit,
+    /** The names of the files sent since the page opened, by which one each is. */
+    sent: Map<String, String>,
+    onSent: (Map<String, String>) -> Unit,
+    onChanged: () -> Unit,
+    fixes: Map<String, String> = emptyMap(),
+    kinds: List<String> = DOCUMENT_KINDS,
+) {
+    var replacing by remember { mutableStateOf<String?>(null) }
+    var sending by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
@@ -543,76 +529,69 @@ private fun PortDocumentsRow(scope: SettingsScope, port: PortRequest, onChanged:
     val picker = rememberDocumentPicker(
         accepts = DocumentRules.Transfer,
         onPicked = { upload ->
-            uploading = true
+            onUploading(true)
+            sending = upload.fieldName
             error = null
             coroutines.launch {
                 try {
-                    scope.repo.uploadPortDocuments(
-                        scope.companyId, port.id, listOf(upload), locale,
-                    )
-                    scope.showMessage(
-                        AppStrings.translate(
-                            locale,
-                            if (upload.fieldName == "loa") {
-                                "settingsMore.loaUploaded"
-                            } else {
-                                "settingsMore.billUploaded"
-                            },
-                        ),
-                    )
+                    scope.repo.uploadPortDocuments(scope.companyId, port.id, listOf(upload), locale)
+                    onSent(sent + (upload.fieldName to upload.fileName))
+                    replacing = null
                     onChanged()
                 } catch (cause: Exception) {
                     error = cause.userMessage(locale)
                 } finally {
-                    uploading = false
+                    sending = null
+                    onUploading(false)
                 }
             }
         },
         onError = { message -> error = message },
     )
 
-    ReadOnlyLine(t("settingsMore.portDocsNote"))
-    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SecondaryButton(
-            onClick = { picker.pick("loa") },
-            enabled = !uploading,
-            compact = true,
-        ) {
-            Text(
-                if (port.has_loa) {
-                    t("settingsMore.replaceLoa")
-                } else {
-                    t("settingsMore.uploadLoa")
-                },
-            )
-        }
-        SecondaryButton(
-            onClick = { picker.pick("invoice") },
-            enabled = !uploading,
-            compact = true,
-        ) {
-            Text(
-                if (port.has_invoice) {
-                    t("settingsMore.replaceBill")
-                } else {
-                    t("settingsMore.uploadBill")
-                },
-            )
-        }
-        if (port.country == "CA") {
-            SecondaryButton(onClick = { openExternal(context, CANADIAN_LOA_TEMPLATE_URL) }, compact = true) {
-                Text(t("settingsMore.portDocCaTemplate"))
-            }
-        }
-    }
-    if (uploading) {
-        Text(
-            t("settingsMore.uploading"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
+    // One the carrier turned down has to be sent again.
+    fun isOnFile(kind: String) =
+        (if (kind == "loa") port.has_loa else port.has_invoice) && (kind !in fixes || kind in sent)
+
+    // What a file has to be is for whoever is about to look for one.
+    val choosing = kinds.filter { !isOnFile(it) || it == replacing }
+
+    @Composable
+    fun file(kind: String, label: String) {
+        if (kind !in kinds) return
+        val isChoosing = kind in choosing
+        val buttonName = t(
+            if (isChoosing) "settingsMore.portDocChooseAria" else "settingsMore.portDocReplaceAria",
+            "label" to label,
         )
+        SettingRow(
+            label = label,
+            hint = if (kind == sending) {
+                t("settingsMore.uploading")
+            } else {
+                sent[kind] ?: t(if (isOnFile(kind)) "settingsMore.portDocOnFile" else "settingsMore.portDocNoFile")
+            },
+            control = {
+                SecondaryButton(
+                    onClick = { if (isChoosing) picker.pick(kind) else replacing = kind },
+                    enabled = !uploading,
+                    compact = true,
+                    modifier = Modifier.semantics { contentDescription = buttonName },
+                ) { Text(t(if (isChoosing) "settingsMore.portDocChoose" else "settingsMore.portDocReplace")) }
+            },
+        ) { fixes[kind].takeIf { kind !in sent }?.let { RefusedHelp(it) } }
+        if (kind == choosing.lastOrNull()) ReadOnlyLine(t("settingsMore.portDocsNote"))
+        if (kind == "loa" && isChoosing && port.country == "CA") {
+            SecondaryButton(
+                onClick = { openExternal(context, CANADIAN_LOA_TEMPLATE_URL) },
+                compact = true,
+                modifier = Modifier.padding(top = 8.dp),
+            ) { Text(t("settingsMore.portDocCaTemplate")) }
+        }
     }
+
+    file("loa", t("settingsMore.portDocLoaLabel"))
+    file("invoice", t("settingsMore.portDocInvoiceLabel"))
     InlineError(error)
 }
 
@@ -687,7 +666,7 @@ internal fun StartPortDialog(
                     PortFormFields(
                         form = form,
                         onForm = { form = it },
-                        wireless = wireless,
+                        asksForPin = wireless,
                         country = verdict.country ?: company.country,
                         enabled = !pending,
                     )
@@ -786,89 +765,115 @@ internal fun StartPortDialog(
 // Fix-and-resubmit dialog (exception → PUT, then POST /resubmit)
 // ---------------------------------------------------------------------------
 
+/** What was refused, open at the first of it, with the rest of the transfer behind one line. */
 @Composable
-private fun FixPortDialog(
+private fun FixPortSheet(
     scope: SettingsScope,
     port: PortRequest,
-    // #319: the field the notice on the card sent them here for, if any.
-    focusField: String?,
+    sent: Map<String, String>,
+    onSent: (Map<String, String>) -> Unit,
     onDismiss: () -> Unit,
-    onDone: () -> Unit,
+    onChanged: () -> Unit,
 ) {
-    var form by remember {
-        mutableStateOf(
-            PortForm(
-                entityName = port.entity_name,
-                authPersonName = port.auth_person_name,
-                accountNumber = "",
-                street = port.service_street,
-                locality = port.service_locality,
-                adminArea = port.service_admin_area,
-                postalCode = port.service_postal_code,
-            ),
+    val saved = remember {
+        PortForm(
+            entityName = port.entity_name,
+            authPersonName = port.auth_person_name,
+            street = port.service_street,
+            locality = port.service_locality,
+            adminArea = port.service_admin_area,
+            postalCode = port.service_postal_code,
         )
     }
+    var form by remember { mutableStateOf(saved) }
+    var uploading by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var focus by remember { mutableStateOf(focusField) }
+    var showsRest by remember { mutableStateOf(false) }
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
+    val fixes = portFixes(port, locale)
+    // Read once: a missing file that has been added stays where it was.
+    val toFix = remember { whatToFix(port) }
+    val hasDocuments = port.has_loa && port.has_invoice
+    val hasNewDocuments = DOCUMENT_KINDS.all { it !in fixes || it in sent }
+    val asksForPin = port.is_wireless || "pin_passcode" in fixes
+    // One the carrier turned down has to be typed again, or the same wrong one goes out.
+    val onFile = setOfNotNull(
+        "account_number".takeIf { port.has_account_number },
+        "pin_passcode".takeIf { port.has_pin },
+    ) - fixes.keys
 
-    AlertDialog(
+    @Composable
+    fun part(shows: (String) -> Boolean) {
+        PortFormFields(
+            form = form,
+            onForm = { form = it },
+            asksForPin = asksForPin,
+            country = port.country,
+            enabled = !pending,
+            fixes = fixes,
+            onFile = onFile,
+            focusField = fixes.keys.firstOrNull()?.takeIf(shows),
+            shows = shows,
+        )
+        PortDocuments(
+            scope, port, uploading,
+            onUploading = { uploading = it },
+            sent = sent,
+            onSent = onSent,
+            onChanged = onChanged,
+            fixes = fixes,
+            kinds = DOCUMENT_KINDS.filter(shows),
+        )
+    }
+
+    AppSheet(
         onDismissRequest = { if (!pending) onDismiss() },
-        title = { Text(t("settingsMore.fixResubmit")) },
-        text = {
-            // #199: platform-positioned dialog window + debug guard on the
-            // port form fields.
-            Column(Modifier.verticalScroll(rememberScrollState()).assertAboveIme("dialog")) {
-                // #319: the same translation the card shows, kept in view while
-                // they retype, in place of the bare carrier token that used to
-                // head this dialog.
-                RejectionNotice(
-                    domain = RejectionDomain.PORT,
-                    reason = port.rejection_reason,
-                    submissionCount = port.submission_count,
-                    onGoToField = { focus = it },
+        sheetState = rememberModalBottomSheetState(
+            skipPartiallyExpanded = true,
+            confirmValueChange = { it != SheetValue.Hidden || !pending },
+        ),
+        closesOnTouch = !pending && !uploading && form == saved,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+        ) {
+            Text(
+                t("settingsMore.fixResubmit"),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 8.dp).semantics { heading() },
+            )
+            part { toFix == null || it in toFix }
+            if (toFix != null) {
+                FoldButton(
+                    label = t("settingsMore.portOtherDetails"),
+                    isOpen = showsRest,
+                    onToggle = { showsRest = !showsRest },
+                    modifier = Modifier.padding(top = 16.dp),
+                    compact = true,
                 )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    t("settingsMore.reenterSecrets"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 6.dp),
-                )
-                PortFormFields(
-                    form = form,
-                    onForm = { form = it },
-                    wireless = port.is_wireless,
-                    country = port.country,
-                    enabled = !pending,
-                    focusField = focus,
-                    onFocusHandled = { focus = null },
-                )
-                InlineError(error)
+                if (showsRest) part { it !in toFix }
             }
-        },
-        confirmButton = {
+            ReadOnlyLine(
+                if (hasDocuments) resubmissionWait(RejectionDomain.PORT, locale) else t("settingsMore.portRowDocuments"),
+                Modifier.padding(vertical = 12.dp),
+            )
+            InlineError(error)
             Button(
                 onClick = {
                     pending = true
                     error = null
                     coroutines.launch {
                         try {
-                            scope.repo.updatePort(
-                                scope.companyId,
-                                port.id,
-                                form.fieldsJson(port.is_wireless),
-                            )
+                            scope.repo.updatePort(scope.companyId, port.id, form.fieldsJson(asksForPin))
                             scope.repo.resubmitPort(scope.companyId, port.id)
-                            scope.showMessage(
-                                AppStrings.translate(
-                                    locale,
-                                    "settingsMore.transferResubmitted",
-                                ),
-                            )
-                            onDone()
+                            scope.showMessage(AppStrings.translate(locale, "settingsMore.transferResubmitted"))
+                            onDismiss()
+                            onChanged()
                         } catch (cause: Exception) {
                             error = cause.userMessage(locale)
                         } finally {
@@ -876,19 +881,9 @@ private fun FixPortDialog(
                         }
                     }
                 },
-                enabled = !pending && form.isComplete(port.is_wireless),
-            ) {
-                Text(
-                    if (pending) {
-                        t("settingsMore.resubmitting")
-                    } else {
-                        t("settingsMore.resubmit")
-                    },
-                )
-            }
-        },
-        dismissButton = {
-            SecondaryButton(onClick = onDismiss, enabled = !pending) { Text(t("common.cancel")) }
-        },
-    )
+                enabled = !pending && !uploading && hasDocuments && hasNewDocuments &&
+                    form.isComplete(asksForPin, onFile),
+            ) { Text(t(if (pending) "settingsMore.resubmitting" else "settingsMore.resubmit")) }
+        }
+    }
 }

@@ -109,7 +109,6 @@ class RetiredWordsTest {
     private val jobOtherMeanings = mapOf(
         "domain.rejectRegAddressFix" to "a job-site address",
         "settingsMore.inviteNotePlaceholder" to "a sample note from an owner",
-        "settingsMore.tagLockSupporting" to "mid-job",
     )
 
     @Test

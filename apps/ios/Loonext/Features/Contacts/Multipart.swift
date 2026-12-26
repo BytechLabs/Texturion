@@ -16,7 +16,7 @@ struct MultipartClient: Sendable {
     /// response body on 2xx; throws `ApiError` with the decoded envelope code
     /// otherwise (unauthorized when the session can't be refreshed).
     func postFile(
-        path: String,
+        path: ApiPath,
         companyId: String,
         fields: [(name: String, value: String)],
         fileField: String,
@@ -90,13 +90,14 @@ struct MultipartClient: Sendable {
     }
 
     private func send(
-        path: String,
+        path: ApiPath,
         companyId: String,
         boundary: String,
         body: Data,
         token: String
     ) async throws -> Raw {
-        var request = URLRequest(url: baseURL.appending(path: path))
+        guard let url = path.url(on: baseURL) else { throw ApiError.noSuchAddress }
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(companyId, forHTTPHeaderField: "X-Company-Id")

@@ -2,6 +2,7 @@ package com.loonext.android.telephony
 
 import com.loonext.android.core.model.WebRtcToken
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.net.pathSegment
 import kotlinx.serialization.Serializable
 
 /**
@@ -277,32 +278,32 @@ class HttpCallsApi(private val api: ApiClient) : CallsApi {
     )
 
     override suspend fun resolveByLeg(companyId: String, legCcid: String): LegResolution =
-        api.get("/v1/calls/live/by-leg/$legCcid", companyId = companyId)
+        api.get("/v1/calls/live/by-leg/${pathSegment(legCcid)}", companyId = companyId)
 
     override suspend fun liveFacts(companyId: String, sessionId: String): LiveCallFacts =
-        api.get("/v1/calls/live/$sessionId", companyId = companyId)
+        api.get("/v1/calls/live/${pathSegment(sessionId)}", companyId = companyId)
 
     override suspend fun sessionState(companyId: String, sessionId: String): LiveSessionState =
-        api.get("/v1/calls/live/$sessionId/state", companyId = companyId)
+        api.get("/v1/calls/live/${pathSegment(sessionId)}/state", companyId = companyId)
 
     override suspend fun transferTargets(companyId: String, sessionId: String): TransferTargets =
-        api.get("/v1/calls/live/$sessionId/targets", companyId = companyId)
+        api.get("/v1/calls/live/${pathSegment(sessionId)}/targets", companyId = companyId)
 
     override suspend fun startConsult(companyId: String, sessionId: String, targetUserId: String): TransferAck =
-        api.post("/v1/calls/live/$sessionId/consult", TransferBody(targetUserId), companyId = companyId)
+        api.post("/v1/calls/live/${pathSegment(sessionId)}/consult", TransferBody(targetUserId), companyId = companyId)
 
     override suspend fun completeConsult(companyId: String, sessionId: String): TransferAck =
-        api.post("/v1/calls/live/$sessionId/consult/complete", companyId = companyId)
+        api.post("/v1/calls/live/${pathSegment(sessionId)}/consult/complete", companyId = companyId)
 
     override suspend fun cancelConsult(companyId: String, sessionId: String): TransferAck =
-        api.post("/v1/calls/live/$sessionId/consult/cancel", companyId = companyId)
+        api.post("/v1/calls/live/${pathSegment(sessionId)}/consult/cancel", companyId = companyId)
 
     override suspend fun blindTransfer(
         companyId: String,
         sessionId: String,
         targetUserId: String,
     ): TransferAck = api.post(
-        "/v1/calls/live/$sessionId/transfer",
+        "/v1/calls/live/${pathSegment(sessionId)}/transfer",
         TransferBody(targetUserId),
         companyId = companyId,
     )
@@ -313,13 +314,13 @@ class HttpCallsApi(private val api: ApiClient) : CallsApi {
         noLocalLeg: Boolean,
         transferId: String?,
     ): RingAck = api.post(
-        if (transferId == null) "/v1/calls/live/$sessionId/ring-me" else "/v1/calls/live/$sessionId/transfer/ring-me",
+        if (transferId == null) "/v1/calls/live/${pathSegment(sessionId)}/ring-me" else "/v1/calls/live/${pathSegment(sessionId)}/transfer/ring-me",
         RingMeBody(no_local_leg = noLocalLeg, transfer_id = transferId),
         companyId = companyId,
     )
 
     override suspend fun decline(companyId: String, sessionId: String): DeclineAck =
-        api.post("/v1/calls/live/$sessionId/decline", companyId = companyId)
+        api.post("/v1/calls/live/${pathSegment(sessionId)}/decline", companyId = companyId)
 
     override suspend fun declineMine(companyId: String): DeclineMineAck =
         api.post("/v1/calls/live/decline-mine", companyId = companyId)

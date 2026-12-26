@@ -1,9 +1,6 @@
 package com.loonext.android.features.settings
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import com.loonext.android.core.model.allows
 import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
@@ -25,12 +22,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,7 +44,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -69,13 +65,15 @@ import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.ownership.HandoverConfirmation
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.Capability
+import com.loonext.android.ui.common.AppSheet
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
-import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
@@ -87,6 +85,9 @@ import java.util.UUID
 /** `source` of a landline that only texts through Loonext. */
 private const val HOSTED_SOURCE = "hosted"
 
+/** The number the app's banner names, for the link that leads here. */
+const val NEEDS_YOU_ANCHOR = "needs-you"
+
 /** Everything the numbers screen shows, loaded together. */
 private data class NumbersData(
     val numbers: List<PhoneNumberSummary>,
@@ -96,8 +97,8 @@ private data class NumbersData(
 )
 
 /**
- * Numbers (#157): the workspace's own numbers first, then whatever is still on
- * its way (transfers, landlines, US registration), then one card to add another.
+ * Numbers (#157): one list of the workspace's numbers and the ones moving here, then whatever
+ * else is under way (landlines, US registration), then one card to add another.
  * Realtime `number.updated` / `registration.updated` / `port.updated` events
  * refetch (payloads are ID-only by design).
  */
@@ -107,8 +108,10 @@ fun NumbersSection(
     company: CompanyView,
     onRefreshCompany: () -> Unit,
     onOpenPlans: () -> Unit,
+    onOpenHelp: () -> Unit,
 ) {
     var refreshKey by remember { mutableIntStateOf(0) }
+    val sources = rememberLeadSources(scope)
     // #176 cache-first: the whole numbers surface paints instantly from
     // StoreCache after the first in-process fetch; realtime and mutation
     // refreshKey bumps revalidate silently.
@@ -226,26 +229,55 @@ fun NumbersSection(
                     ReadOnlyLine(t("settingsMore.noNumberYet"))
                 }
             }
-            numbersWithCard(inUse).forEach { number ->
-                NumberCard(
-                    scope = scope,
-                    company = company,
-                    number = number,
-                    held = held,
-                    offersOwnSettings = inUse.size > 1 || number.has_own_settings ?: true,
-                    onChanged = refresh,
-                )
+            val need = company.needs_you
+            val isUnfinished = isRegistrationUnfinished(company, data.registration)
+            val isRegistrationStuck = need?.kind?.startsWith("registration_") == true
+            if (isRegistrationStuck) {
+                RegistrationBlock(scope, company, data.registration, pause, onChanged = refresh)
             }
-            data.ports.filter { isTransferOpen(it, inUse) }.forEach { port ->
-                PortCard(scope, port, onChanged = refresh)
-            }
-            data.textEnablements.filter(::isLandlineOrderOpen).forEach { order ->
-                TextEnableCard(scope, order, onChanged = refresh)
+            val (stuckPorts, movingPorts) = bannerNumberFirst(data.ports, need) { it.phone_e164 }
+                .filter { isTransferOpen(it, inUse) }
+                .partition(::portNeedsSomebody)
+            val (stuckLandlines, movingLandlines) = bannerNumberFirst(data.textEnablements, need) { it.phone_e164 }
+                .filter(::isLandlineOrderOpen)
+                .partition(::landlineNeedsSomebody)
+            // What waits for somebody comes before the numbers that work, and the one the
+            // app's banner names first of all. One on its way in goes last.
+            val activeCount = inUse.count { it.status == NumberStatus.ACTIVE }
+            val (unpicked, working) = numbersWithCard(inUse).partition(::needsNumberChoice)
+            val rows = stuckLandlines + stuckPorts + unpicked + working + movingPorts + movingLandlines
+            if (rows.isNotEmpty()) {
+                PaperCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        rows.forEachIndexed { index, row ->
+                            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            when (row) {
+                                // Keyed: what is open stays open when a transfer moves in the list.
+                                is PortRequest -> key(row.id) {
+                                    PortRow(scope, row, row.phone_e164 == need?.number, onChanged = refresh)
+                                }
+                                is TextEnablementOrder -> key(row.id) {
+                                    LandlineRow(scope, row, row.phone_e164 == need?.number, onChanged = refresh)
+                                }
+                                is PhoneNumberSummary -> NumberRow(
+                                    scope = scope,
+                                    company = company,
+                                    number = row,
+                                    held = held,
+                                    offersOwnSettings = inUse.size > 1 || row.has_own_settings ?: true,
+                                    sources = sources?.takeIf { it.asksAboutNumbers(activeCount) },
+                                    onOpenPlans = onOpenPlans,
+                                    onOpenHelp = onOpenHelp,
+                                    onChanged = refresh,
+                                )
+                            }
+                        }
+                    }
+                }
             }
             // Directly under the numbers while it is what stops them texting,
             // and out of the way once it is done.
-            val isUnfinished = isRegistrationUnfinished(company, data.registration)
-            if (isUnfinished) {
+            if (isUnfinished && !isRegistrationStuck) {
                 RegistrationBlock(scope, company, data.registration, pause, onChanged = refresh)
             }
             // #286: what this member cannot reach, and why. Draws nothing for
@@ -264,8 +296,8 @@ fun NumbersSection(
                     onCompanyUpdated = { onRefreshCompany() },
                 )
             }
-            LeadSourceSettingsCard(scope, data.numbers)
-            if (!isUnfinished) {
+            sources?.let { LeadSourceSettingsCard(it) }
+            if (!isUnfinished && !isRegistrationStuck) {
                 RegistrationBlock(scope, company, data.registration, pause, onChanged = refresh)
             }
         }
@@ -273,11 +305,15 @@ fun NumbersSection(
 }
 
 // ---------------------------------------------------------------------------
-// Per-number card
+// One number the workspace has
 // ---------------------------------------------------------------------------
 
+/** What pressing a number opened. One at a time: opening the next closes the one before. */
+private enum class NumberPanel { Actions, Access, Identity, Hours, Source, Release, BringBack, Choose }
+
+/** One number. Pressing it opens what can be done with it. */
 @Composable
-private fun NumberCard(
+private fun NumberRow(
     scope: SettingsScope,
     company: CompanyView,
     number: PhoneNumberSummary,
@@ -288,183 +324,202 @@ private fun NumberCard(
      * number they are the workspace's settings a second time.
      */
     offersOwnSettings: Boolean,
+    /** Null when nobody is asked where this number's customers come from. */
+    sources: LeadSourceList?,
+    onOpenPlans: () -> Unit,
+    onOpenHelp: () -> Unit,
     onChanged: () -> Unit,
 ) {
     val locale = LocalAppLocale.current
-    val canManage = SettingsRoleGate.canManageNumbers(scope.role)
-    val canRelease = SettingsRoleGate.canReleaseNumber(scope.role)
-    // #523: the hold this card may be about, worked out once. The control and
-    // the confirmation both read it, and the one thing worse than no Release
-    // button on a held number is one whose dialog describes a different number.
+    // #523: the hold this row may be about, worked out once. The control and
+    // the confirmation both read it, so they are about the same state.
     val heldOverAllowance =
         number.status == NumberStatus.SUSPENDED && company.subscriptionActive
-    var releasing by remember { mutableStateOf(false) }
-    var managingAccess by remember { mutableStateOf(false) }
-    var managingIdentity by remember { mutableStateOf(false) }
-    var managingHours by remember { mutableStateOf(false) }
-    var choosing by remember { mutableStateOf(false) }
+    // #722: and the server's list must offer the remediation.
+    val choosable = SettingsRoleGate.canManageNumbers(scope.role) && needsNumberChoice(number) &&
+        number.allowed_actions.allows("remediate")
+    var panel by remember { mutableStateOf<NumberPanel?>(null) }
+    val close = { panel = null }
 
-    val display = number.number_e164?.let(::formatPhone)
-        ?: number.requested_area_code?.let { t("settingsMore.areaCodeIs", "areaCode" to it) }
-        ?: t("settingsMore.yourNumber")
+    ItemRow(
+        title = number.number_e164?.let(::formatPhone)
+            ?: number.requested_area_code?.let { t("settingsMore.areaCodeIs", "areaCode" to it) }
+            ?: t("settingsMore.yourNumber"),
+        copyValue = number.number_e164,
+        detail = when (number.status) {
+            NumberStatus.ACTIVE -> number.health?.let { t("settingsMore.numberUnreliable") }
+            NumberStatus.PROVISIONING ->
+                provisioningWaitCopy(number.created_at, System.currentTimeMillis(), locale)
+            NumberStatus.PROVISION_FAILED -> failedNumberCopy(number, locale)
+            else -> null
+        }?.let(::plain),
+        detailLines = Int.MAX_VALUE,
+        state = { NumberStatusPill(number) },
+        onOpen = when {
+            choosable -> ({ panel = NumberPanel.Choose })
+            number.number_e164 != null -> ({ panel = NumberPanel.Actions })
+            else -> null
+        },
+    )
 
-    SettingsCard(title = display, phoneNumber = number.number_e164) {
-        NumberStatusPill(number)
-        // #366: a crew bigger than one call can ring. Shown to EVERY member,
-        // because the person who most needs it is the one wondering why their
-        // phone rings less than a colleague's.
-        ringCeilingLine(number)?.let { ReadOnlyLine(it) }
-        when (number.status) {
-            NumberStatus.ACTIVE -> {
-                // #235: a carrier is filtering this line. Only the confident
-                // 'degraded' state exists, because a maybe-degraded warning on a
-                // thin sample is how a false alarm becomes a cancellation.
-                if (number.health != null) {
-                    Text(
-                        t("settingsMore.numberUnreliable"),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    ReadOnlyLine(numberHealthCopy(number.health, locale))
-                }
-                if (number.source == HOSTED_SOURCE) {
-                    ReadOnlyLine(t("settingsMore.addNumberLandlineNote"))
-                }
-            }
-
-            // #523: WHY it is on hold. The note is drawn for EVERY role off the
-            // company view. The ways back under it need `billing.manage` and the
-            // server's answer, so they are absent for anybody else rather than
-            // being a control that refuses. See [HeldNumberActions].
-            NumberStatus.SUSPENDED -> {
-                ReadOnlyLine(
-                    suspendedNumberNote(
-                        company.subscription_status,
-                        SettingsRoleGate.canManageBilling(scope.role),
-                        locale,
-                    ),
-                )
-                HeldNumberActions(scope, company, number, held, onChanged)
-            }
-
-            NumberStatus.PROVISIONING -> ReadOnlyLine(
-                provisioningWaitCopy(number.created_at, System.currentTimeMillis(), locale),
-            )
-
-            NumberStatus.PROVISION_FAILED -> {
-                ReadOnlyLine(failedNumberCopy(number, locale))
-                // #722: and the server's list must offer the remediation.
-                if (canManage && needsNumberChoice(number) && number.allowed_actions.allows("remediate")) {
-                    SecondaryButton(
-                        onClick = { choosing = true },
-                        modifier = Modifier.padding(top = 8.dp),
-                    ) { Text(t("settingsMore.chooseNumber")) }
-                }
-            }
-        }
-
-        // #523: RELEASE IS NOT AN ACTIVE-ONLY ACTION, and gating the whole row on
-        // `active` meant a held number could not be given up from this phone at
-        // all. Releasing it is the only way to stop us paying its carrier rent,
-        // the only way to free the Starter slot, and the only way to satisfy the
-        // Pro-to-Starter downgrade gate — so a mobile-only owner was stuck with a
-        // line they could neither use nor end. The route has always allowed it:
-        // `DELETE /v1/numbers/:id` refuses only a row that is already released.
-        //
-        // ONLY WHILE THE SUBSCRIPTION IS LIVE, which is the #523 hold exactly.
-        // The other thing that suspends a number is a failed payment, and the
-        // answer there is the card — offering to give a number up for good as
-        // the way out of a card problem is a button somebody presses in a panic
-        // and cannot undo. `suspendedNumberNote` already tells them what to fix.
-        //
-        // Configuring is still active-only. "How this line answers", "When this
-        // line is open" and "Who can use this number" all describe a line that
-        // is answering, and a held one is not.
-        val configurable = canManage && number.status == NumberStatus.ACTIVE
-        val releasable =
-            mayReleaseNumber(number.status, number.number_e164, company.subscriptionActive)
-
-        if (configurable || (releasable && canRelease)) {
-            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (configurable) {
-                    SecondaryButton(onClick = { managingAccess = true }, compact = true) {
-                        Text(t("settingsMore.whoCanUse"))
-                    }
-                }
-                if (configurable && offersOwnSettings) {
-                    SecondaryButton(onClick = { managingIdentity = true }, compact = true) {
-                        Text(t("settingsMore.numberIdentityTitle"))
-                    }
-                    SecondaryButton(onClick = { managingHours = true }, compact = true) {
-                        Text(t("settingsMore.numberHoursTitle"))
-                    }
-                }
-                if (releasable && canRelease) {
-                    SecondaryButton(onClick = { releasing = true }, compact = true, color = MaterialTheme.colorScheme.error) {
-                        Text(
-                            t(
-                                if (number.source == HOSTED_SOURCE) {
-                                    "settingsMore.hostedRemoveTexting"
-                                } else {
-                                    "settingsMore.release"
-                                },
-                            ),
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    if (releasing && number.number_e164 != null) {
-        ReleaseNumberDialog(
-            scope = scope,
-            number = number,
-            // Told, never re-derived here: the dialog's words and the control
-            // that opens it have to be about the same state, and the one thing
-            // worse than no Release button on a held number is one whose
-            // confirmation describes a different number.
-            heldOverAllowance = heldOverAllowance,
-            onDismiss = { releasing = false },
-            onReleased = {
-                releasing = false
-                onChanged()
-            },
-        )
-    }
-    if (managingIdentity) {
-        NumberIdentityDialog(
-            scope = scope,
-            number = number,
-            onDismiss = { managingIdentity = false },
-            onChanged = onChanged,
-        )
-    }
-    if (managingHours) {
-        NumberHoursDialog(
-            scope = scope,
-            number = number,
-            onDismiss = { managingHours = false },
-            onChanged = onChanged,
-        )
-    }
-    if (managingAccess) {
-        NumberAccessDialog(
-            scope = scope,
-            number = number,
-            onDismiss = { managingAccess = false },
-        )
-    }
-    if (choosing) {
-        RemediateNumberFlow(
+    when (panel) {
+        null -> Unit
+        NumberPanel.Actions -> NumberSheet(
             scope = scope,
             company = company,
             number = number,
-            onDismiss = { choosing = false },
-            onDone = {
-                choosing = false
+            held = held,
+            offersOwnSettings = offersOwnSettings,
+            sources = sources,
+            onOpen = { panel = it },
+            onOpenPlans = {
+                close()
+                onOpenPlans()
+            },
+            onOpenHelp = {
+                close()
+                onOpenHelp()
+            },
+            onDismiss = close,
+        )
+        NumberPanel.Access -> NumberAccessDialog(scope = scope, number = number, onDismiss = close)
+        NumberPanel.Identity ->
+            NumberIdentityDialog(scope = scope, number = number, onDismiss = close, onChanged = onChanged)
+        NumberPanel.Hours ->
+            NumberHoursDialog(scope = scope, number = number, onDismiss = close, onChanged = onChanged)
+        NumberPanel.Source -> sources?.let {
+            NumberSourceSheet(number.id, it, onChosen = { panel = NumberPanel.Actions }, onDismiss = close)
+        }
+        NumberPanel.Release -> ReleaseNumberDialog(
+            scope = scope,
+            number = number,
+            heldOverAllowance = heldOverAllowance,
+            onDismiss = close,
+            onReleased = {
+                close()
                 onChanged()
             },
         )
+        NumberPanel.BringBack -> held?.let { heldNumberPrice(it, company, locale) }?.let { price ->
+            BringBackNumberDialog(scope, number, price, onDismiss = close, onChanged = onChanged)
+        }
+        NumberPanel.Choose -> RemediateNumberFlow(
+            scope = scope,
+            company = company,
+            number = number,
+            onDismiss = close,
+            onDone = {
+                close()
+                onChanged()
+            },
+        )
+    }
+}
+
+/** What a number's row opens: what is worth knowing about it, and what can be done with it. */
+@Composable
+private fun NumberSheet(
+    scope: SettingsScope,
+    company: CompanyView,
+    number: PhoneNumberSummary,
+    held: HeldNumbers?,
+    offersOwnSettings: Boolean,
+    sources: LeadSourceList?,
+    onOpen: (NumberPanel) -> Unit,
+    onOpenPlans: () -> Unit,
+    onOpenHelp: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val locale = LocalAppLocale.current
+    // Who may use it, how it answers and when it is open all describe a number
+    // that is answering, and one on hold is not.
+    val configurable = SettingsRoleGate.canManageNumbers(scope.role) && number.status == NumberStatus.ACTIVE
+    // #523: a held number can be given up too, or its owner is stuck with a line
+    // they can neither use nor end. Not while the payment is the problem: the
+    // answer there is the card.
+    val releasable =
+        mayReleaseNumber(number.status, number.number_e164, company.subscriptionActive)
+    val canRelease = SettingsRoleGate.canReleaseNumber(scope.role)
+    val divider = @Composable { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+
+    AppSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+        ) {
+            CopyablePhoneNumber(
+                number.number_e164,
+                label = formatPhone(number.number_e164),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (number.status == NumberStatus.ACTIVE) {
+                // #235: a carrier is filtering this line.
+                if (number.health != null) {
+                    Text(t("settingsMore.numberUnreliable"), style = MaterialTheme.typography.bodyMedium)
+                    ReadOnlyLine(numberHealthCopy(number.health, locale))
+                }
+                if (number.source == HOSTED_SOURCE) ReadOnlyLine(t("settingsMore.addNumberLandlineNote"))
+            }
+            // #523: why it is on hold, for every role. The ways back need
+            // `billing.manage` and the server's answer.
+            val isOnHold = number.status == NumberStatus.SUSPENDED
+            val canManageBilling = SettingsRoleGate.canManageBilling(scope.role)
+            if (isOnHold) {
+                ReadOnlyLine(suspendedNumberNote(company.subscription_status, canManageBilling, locale))
+            }
+            if (isOnHold && canManageBilling) {
+                HeldNumberActions(
+                    company,
+                    number,
+                    held,
+                    onBringBack = { onOpen(NumberPanel.BringBack) },
+                    onOpenPlans = onOpenPlans,
+                    onOpenHelp = onOpenHelp,
+                )
+            }
+            // #366: a crew bigger than one call can ring. Shown to EVERY member,
+            // because the person who most needs it is the one wondering why their
+            // phone rings less than a colleague's.
+            ringCeilingLine(number)?.let { ReadOnlyLine(it) }
+            Spacer(Modifier.height(4.dp))
+            val price = held?.let { heldNumberPrice(it, company, locale) }
+            if (isOnHold && mayUpgradeInstead(company, held, number.id, price)) {
+                ItemRow(t("settings.planUpgradeToPro"), onOpen = onOpenPlans)
+                divider()
+            }
+            if (configurable) {
+                ItemRow(t("settingsMore.whoCanUse"), onOpen = { onOpen(NumberPanel.Access) })
+                if (offersOwnSettings) {
+                    divider()
+                    ItemRow(t("settingsMore.numberIdentityTitle"), onOpen = { onOpen(NumberPanel.Identity) })
+                    divider()
+                    ItemRow(t("settingsMore.numberHoursTitle"), onOpen = { onOpen(NumberPanel.Hours) })
+                }
+            }
+            if (sources != null && number.status == NumberStatus.ACTIVE) {
+                if (configurable) divider()
+                ItemRow(
+                    t("settings.numberSourceTitle"),
+                    value = sources.active.sourceOf(number.id)?.name ?: t("settings.leadSourceNotTracked"),
+                    onOpen = { onOpen(NumberPanel.Source) },
+                )
+            }
+            if (releasable && canRelease) {
+                if (configurable) divider()
+                ItemRow(
+                    t(
+                        if (number.source == HOSTED_SOURCE) {
+                            "settingsMore.hostedRemoveTexting"
+                        } else {
+                            "settingsMore.release"
+                        },
+                    ),
+                    onOpen = { onOpen(NumberPanel.Release) },
+                )
+            }
+        }
     }
 }
 
@@ -473,19 +528,19 @@ private fun NumberCard(
 private fun NumberStatusPill(number: PhoneNumberSummary) {
     when (number.status) {
         NumberStatus.ACTIVE -> return
-        NumberStatus.SUSPENDED -> StatusPill(t("settingsMore.statusOnHold"), PillTone.Warn)
+        NumberStatus.SUSPENDED ->
+            StatusPill(t("settingsMore.statusOnHold"), PillTone.Neutral, icon = Icons.Outlined.Pause)
         NumberStatus.PROVISION_FAILED ->
             if (!needsNumberChoice(number)) {
-                StatusPill(t("settingsMore.statusSettingUp"), PillTone.Warn)
+                StatusPill(t("settingsMore.statusSettingUp"), PillTone.Neutral)
             } else if (number.failure_reason == "timeout") {
-                StatusPill(t("settingsMore.statusActionNeeded"), PillTone.Warn)
+                ActionNeededPill()
             } else {
                 StatusPill(t("settingsMore.statusFailed"), PillTone.Bad)
             }
 
-        else -> StatusPill(t("settingsMore.statusSettingUp"), PillTone.Warn)
+        else -> StatusPill(t("settingsMore.statusSettingUp"), PillTone.Neutral)
     }
-    Spacer(Modifier.height(8.dp))
 }
 
 // ---------------------------------------------------------------------------
@@ -933,31 +988,33 @@ internal fun AddNumberCard(
 
     SettingsCard(title = t("settingsMore.addNumber"), anchor = "add-number") {
         if (blockedReason == null) {
-            NumberWayRow(
+            ItemRow(
                 title = t("settingsMore.addNumberNew"),
-                note = if (extraPrice == null) {
-                    t("settingsMore.addNumberNewIncluded")
-                } else {
-                    t("settingsMore.addNumberNewPrice", "price" to extraPrice)
-                },
-                onClick = { open = NumberWay.New },
+                detail = plain(
+                    if (extraPrice == null) {
+                        t("settingsMore.addNumberNewIncluded")
+                    } else {
+                        t("settingsMore.addNumberNewPrice", "price" to extraPrice)
+                    },
+                ),
+                onOpen = { open = NumberWay.New },
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         if (hasFreeNumber) {
             SettingsRowAnchor(anchor = "port-number") {
-                NumberWayRow(
+                ItemRow(
                     title = t("settingsMore.bringNumber"),
-                    note = t("settingsMore.addNumberBringNote"),
-                    onClick = { open = NumberWay.Transfer },
+                    detail = plain(t("settingsMore.addNumberBringNote")),
+                    onOpen = { open = NumberWay.Transfer },
                 )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRowAnchor(anchor = "text-enable") {
-                NumberWayRow(
+                ItemRow(
                     title = t("settingsMore.addNumberLandline"),
-                    note = t("settingsMore.addNumberLandlineNote"),
-                    onClick = { open = NumberWay.Landline },
+                    detail = plain(t("settingsMore.addNumberLandlineNote")),
+                    onOpen = { open = NumberWay.Landline },
                 )
             }
         } else {
@@ -997,29 +1054,6 @@ internal fun AddNumberCard(
             },
         )
         null -> Unit
-    }
-}
-
-@Composable
-private fun NumberWayRow(title: String, note: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            ReadOnlyLine(note, Modifier.padding(top = 2.dp))
-        }
-        Spacer(Modifier.width(8.dp))
-        Icon(
-            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.size(IconSize.Default),
-        )
     }
 }
 

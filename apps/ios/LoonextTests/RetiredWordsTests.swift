@@ -123,7 +123,6 @@ final class RetiredWordsTests: XCTestCase {
     /// Key to why "job" is the right word there: the work itself, not the record.
     private let jobOtherMeanings: [String: String] = [
         "domain.rejectRegAddressFix": "a job-site address",
-        "settingsMore.tagLockSupporting": "mid-job",
     ]
 
     private func saysJob(_ value: String) -> Bool {

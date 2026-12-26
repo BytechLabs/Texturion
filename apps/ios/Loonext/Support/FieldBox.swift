@@ -2,13 +2,15 @@ import SwiftUI
 
 extension View {
     /// A text field's box, with the field's name above it so the name stays in view while typing.
-    func fieldBox(_ label: String) -> some View {
-        modifier(FieldBox(label: label))
+    /// `isRefused` draws it as wrong; say why right under it.
+    func fieldBox(_ label: String, isRefused: Bool = false) -> some View {
+        modifier(FieldBox(label: label, isRefused: isRefused))
     }
 }
 
 private struct FieldBox: ViewModifier {
     let label: String
+    let isRefused: Bool
 
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 44
 
@@ -27,7 +29,7 @@ private struct FieldBox: ViewModifier {
                 .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(BrandColor.insetDeep, lineWidth: 1)
+                        .strokeBorder(isRefused ? BrandColor.destructive : BrandColor.insetDeep, lineWidth: 1)
                 )
         }
     }

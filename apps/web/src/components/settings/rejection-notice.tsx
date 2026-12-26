@@ -1,8 +1,9 @@
 "use client";
 
+import { AlertTriangle, CircleAlert } from "lucide-react";
 import { useCallback } from "react";
 
-import { explainRejection, needsHumanHelp, RESUBMISSION_WAIT_KEY } from '@loonext/shared';
+import { needsHumanHelp, readRejection, RESUBMISSION_WAIT_KEY } from '@loonext/shared';
 import type { RejectionDomain } from '@loonext/shared';
 
 import { ReportProblemButton } from "@/components/support/report-problem-button";
@@ -10,60 +11,89 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
 import { reducedMotionScrollBehavior } from "@/lib/motion";
 
+/** What a carrier turned down and what to change, in plain words. A code is never shown. */
+export function RejectionReason({
+  domain,
+  reason,
+}: {
+  domain: RejectionDomain;
+  reason: string | null;
+}) {
+  const t = useT();
+  const { known, said } = readRejection(domain, reason);
+  return (
+    <>
+      {known.map((guidance) => (
+        <div key={guidance.whatKey}>
+          <p className="text-sm font-medium">{t(guidance.whatKey)}</p>
+          <p className="text-sm text-muted-foreground">{t(guidance.fixKey)}</p>
+        </div>
+      ))}
+      {known.length === 0 && (
+        <div>
+          <p className="text-sm font-medium">{t("settingsMore.rejectionUnknownWhat")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("settingsMore.rejectionUnknownFix")}
+          </p>
+        </div>
+      )}
+      {said !== null && (
+        <p className="text-sm break-words text-muted-foreground">
+          {t("settingsMore.rejectionCarrierSaid", { reason: said })}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The same with a sign beside it, where the page has none of its own. */
+export function SignedReason(props: { domain: RejectionDomain; reason: string | null }) {
+  return (
+    <div className="flex items-start gap-2.5">
+      <AlertTriangle
+        className="mt-0.5 size-4 shrink-0 text-warning"
+        strokeWidth={1.75}
+        aria-hidden
+      />
+      <div className="min-w-0 space-y-3">
+        <RejectionReason {...props} />
+      </div>
+    </div>
+  );
+}
+
+/** What to do about a field or a file the carrier turned down, right under it. */
+export function RefusedHelp({ id, children }: { id?: string; children: React.ReactNode }) {
+  return (
+    <p id={id} className="flex items-start gap-1.5 text-[13px] text-destructive">
+      <CircleAlert className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+      {children}
+    </p>
+  );
+}
+
 /**
- * #352 — what a rejected customer reads, and the one thing they do next.
- *
- * `docs/DESIGN.md` G7 has always required *"rejection reason in plain language
- * + 'Fix and resubmit' form"*. The form shipped; the plain language did not.
- * What a customer saw was the carrier's own token — `BRAND_LEGAL_NAME_MISMATCH`
- * — followed immediately by seventeen fields and the claim that it takes two
- * minutes.
- *
- * DESIGN NOTES, because each part is answering a specific failure:
- *
- * **Two sentences, in G10's shape** (*"what happened + what to do, one sentence
- * each"*). The old copy had only the first half, in a vocabulary written for
- * registration professionals.
- *
- * **A jump to the field.** A customer who has just been told no and is handed a
- * seventeen-field form is being asked to hold far more than the three or four
- * things anyone can hold at once, so the most likely outcome is that they
- * re-enter what they already had and buy another multi-day carrier review with
- * it. The button is the whole fix for that: it moves them to the one input that
- * was wrong.
- *
- * **The carrier's own words stay on screen.** Demoted, never hidden. When the
- * catalogue does not recognise a reason the raw text is all the customer has,
- * and #352 is explicit that showing it beats a generic sentence *"that hides
- * it"*. Keeping it visible in BOTH cases also means a support conversation can
- * quote the same string the customer is looking at.
- *
- * **The wait is stated.** *"A second wait of unknown length after a rejection,
- * with no stated ceiling, is where people give up."*
- *
- * **The second rejection offers a person, not a form.** By then the customer has
- * demonstrated they cannot tell from what we have shown them what is wrong, and
- * a third solo attempt costs them another carrier review to learn the same
- * thing.
+ * What a rejected registration says above its form, and the one thing to do next: a
+ * jump to the field that was wrong. The wait is stated, because a second one of unknown
+ * length is where people give up, and the second refusal offers a person.
  */
 export function RejectionNotice({
-  domain,
   reason,
   submissionCount,
   formRef,
 }: {
-  domain: RejectionDomain;
   reason: string | null;
   submissionCount: number | null;
   /** The fix form, so a field can be focused without a global query. */
   formRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const t = useT();
-  const guidance = explainRejection(domain, reason);
+  const field = readRejection("registration", reason).known.find(
+    (guidance) => guidance.field,
+  )?.field;
   const stuck = needsHumanHelp(submissionCount);
 
   const goToField = useCallback(() => {
-    const field = guidance?.field;
     if (!field) return;
     const input = formRef.current?.querySelector<HTMLElement>(
       `[name="${CSS.escape(field)}"]`,
@@ -76,39 +106,19 @@ export function RejectionNotice({
       block: "center",
     });
     input.focus({ preventScroll: true });
-  }, [guidance?.field, formRef]);
+  }, [field, formRef]);
 
   return (
-    <div className="space-y-2 rounded-md bg-warning/10 px-3 py-2">
-      <p className="text-sm font-medium">
-        {guidance
-          ? t(guidance.whatKey)
-          : /* Said whichever way round, because the same component serves both
-               and "registration" on a port rejection would read as the wrong
-               thing failing. Two keys rather than a noun dropped into one
-               sentence: French declines the article with the noun. */
-            (domain === "port"
-            ? t("settingsMore.rejectionUnknownPort")
-            : t("settingsMore.rejectionUnknownRegistration"))}
-      </p>
-      <p className="text-sm">
-        {guidance ? t(guidance.fixKey) : t("settingsMore.rejectionUnknownFix")}
+    <div className="space-y-3">
+      <SignedReason domain="registration" reason={reason} />
+
+      <p className="text-[13px] text-muted-foreground">
+        {t(RESUBMISSION_WAIT_KEY.registration)}
       </p>
 
-      {/* Carrier-authored: unbounded, and frequently one long token. */}
-      {reason ? (
-        <p className="break-words text-xs text-muted-foreground">
-          {t("settingsMore.rejectionCarrierSaid", { reason })}
-        </p>
-      ) : null}
-
-      <p className="text-xs text-muted-foreground">
-        {t(RESUBMISSION_WAIT_KEY[domain])}
-      </p>
-
-      {(guidance?.field || stuck) && (
-        <div className="flex flex-wrap gap-2 pt-1">
-          {guidance?.field ? (
+      {(field || stuck) && (
+        <div className="flex flex-wrap gap-2">
+          {field ? (
             <Button size="sm" variant="secondary" onClick={goToField}>
               {t("settingsMore.rejectionTakeMeToIt")}
             </Button>
@@ -118,7 +128,7 @@ export function RejectionNotice({
             // of it — somebody who now knows what to change should not have to
             // wait for us to reply before changing it.
             <ReportProblemButton
-              about={`${domain}_rejected`}
+              about="registration_rejected"
               label={t("settingsMore.rejectionGetHelp")}
             />
           ) : null}

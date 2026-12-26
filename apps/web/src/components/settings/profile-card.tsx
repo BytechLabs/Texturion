@@ -5,7 +5,7 @@ import type { Locale } from "@loonext/shared";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import type { SubmitEvent } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { SettingsCard } from "@/components/settings/section";
@@ -99,7 +99,6 @@ function LanguageRow() {
       id="your-language"
       htmlFor="your-language-select"
       label={t("account.language")}
-      hint={t("account.languageHint")}
       control={
         <SimpleSelect
           id="your-language-select"
@@ -159,10 +158,25 @@ function ThemeRow() {
   );
 }
 
-/** #694: WCAG 2.1.4, single-key shortcuts can be turned off. */
+const WIDER_THAN_A_PHONE = "(min-width: 768px)";
+
+function onWidthChange(notify: () => void) {
+  const query = window.matchMedia(WIDER_THAN_A_PHONE);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
+
+/** #694: WCAG 2.1.4, single-key shortcuts can be turned off. A phone has no keys to press. */
 function ShortcutsRow() {
   const t = useT();
   const [enabled, setEnabled] = useSingleKeyShortcuts();
+  const isWide = useSyncExternalStore(
+    onWidthChange,
+    () => window.matchMedia(WIDER_THAN_A_PHONE).matches,
+    () => false,
+  );
+  if (!isWide) return null;
+
   return (
     <SettingRow
       id="shortcuts"

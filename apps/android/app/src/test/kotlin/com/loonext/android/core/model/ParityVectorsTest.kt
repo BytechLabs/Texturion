@@ -102,6 +102,10 @@ class ParityVectorsTest {
         val reason: String,
         val recognised: Boolean,
         val field: String? = null,
+        /** How many objections it holds that we can explain. Null for a landline's. */
+        val explained: Int? = null,
+        /** What is left of the carrier's own words. */
+        val said: String? = null,
     )
 
     @Serializable
@@ -176,10 +180,18 @@ class ParityVectorsTest {
             val domain = when (case.domain) {
                 "registration" -> RejectionDomain.REGISTRATION
                 "port" -> RejectionDomain.PORT
+                "texting" -> null
                 else -> throw AssertionError("unknown domain ${case.domain}")
             }
-            val guidance = explainRejection(domain, case.reason)
             val label = "${case.domain}/${case.reason.take(40)}"
+            val guidance = if (domain == null) {
+                explainTextingFailure(case.reason)
+            } else {
+                val reading = readRejection(domain, case.reason)
+                assertEquals("$label: explained", case.explained, reading.known.size)
+                assertEquals("$label: said", case.said, reading.said)
+                explainRejection(domain, case.reason)
+            }
             assertEquals("$label: recognised", case.recognised, guidance != null)
             assertEquals("$label: field", case.field, guidance?.field)
             if (guidance != null) {

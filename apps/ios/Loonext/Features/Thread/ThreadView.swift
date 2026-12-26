@@ -1379,7 +1379,9 @@ private struct ThreadBody: View {
     private func presenceStrip(detail: ConversationDetail) -> some View {
         let topic = RealtimeClient.presenceTopic(detail.company_id, detail.phone_number_id)
         let viewers = viewersOf(
-            entries: presenceEntries(presenceByTopic[topic] ?? [:]),
+            entries: teammateEntries(
+                presenceEntries(presenceByTopic[topic] ?? [:]), members: controller.members
+            ),
             conversationId: detail.id,
             selfUserId: me.user_id,
             now: Int(presenceNow * 1000),

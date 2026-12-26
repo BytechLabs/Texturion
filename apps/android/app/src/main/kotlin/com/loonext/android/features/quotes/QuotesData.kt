@@ -1,5 +1,6 @@
 package com.loonext.android.features.quotes
 
+import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
@@ -198,7 +199,7 @@ class QuotesRepository(private val api: ApiClient) {
     )
 
     suspend fun send(companyId: String, quoteId: String): SentQuote =
-        api.post("/v1/quotes/$quoteId/send", companyId = companyId)
+        api.post("/v1/quotes/${pathSegment(quoteId)}/send", companyId = companyId)
 
     suspend fun edit(
         companyId: String,
@@ -207,17 +208,17 @@ class QuotesRepository(private val api: ApiClient) {
         description: String,
         expiresAt: String,
     ): Quote = api.patch(
-        "/v1/quotes/$quoteId",
+        "/v1/quotes/${pathSegment(quoteId)}",
         body = EditQuoteBody(amountCents, description, expiresAt),
         companyId = companyId,
     )
 
     suspend fun deleteDraft(companyId: String, quoteId: String) {
-        api.delete("/v1/quotes/$quoteId", companyId = companyId)
+        api.delete("/v1/quotes/${pathSegment(quoteId)}", companyId = companyId)
     }
 
     suspend fun decide(companyId: String, quoteId: String, action: String, reason: String?) {
-        val path = "/v1/quotes/$quoteId/$action"
+        val path = "/v1/quotes/${pathSegment(quoteId)}/${pathSegment(action)}"
         if (reason == null) {
             api.post<Map<String, Boolean>>(path, companyId = companyId)
         } else {

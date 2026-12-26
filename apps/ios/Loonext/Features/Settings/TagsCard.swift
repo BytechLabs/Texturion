@@ -13,8 +13,8 @@ import SwiftUI
 /// counts, and the dead ones are all at the bottom with zero.
 ///
 /// *Applying: Meaningful Highlights & Context — the count IS the insight here,
-/// so it is the thing the eye lands on. Zen of Clarity — one row per tag, one
-/// action, and the merge picker only appears once somebody asks for it.*
+/// so it is the thing the eye lands on. Zen of Clarity — one plain row per tag,
+/// and what can be done with it opens when the row is pressed.*
 @MainActor
 struct TagsCard: View {
     let scope: SettingsScope
@@ -24,6 +24,9 @@ struct TagsCard: View {
     @State private var state: LoadState<[TagUsage]> = .loading
     @State private var refreshKey = 0
     @State private var merging: TagUsage?
+    @State private var editing: TagUsage?
+    /// The merge waits for the tag's own sheet to close: one is never over another.
+    @State private var mergesNext: TagUsage?
 
     private var repo: MessagingRepository { MessagingRepository(api: scope.graph.api) }
     private var canManage: Bool {
@@ -69,34 +72,58 @@ struct TagsCard: View {
         if rows.isEmpty {
             EmptyView()
         } else {
-            VStack(alignment: .leading, spacing: 6) {
-                if canManage {
-                    TagLockCard(
-                        scope: scope,
-                        company: company,
-                        onCompanyUpdated: onCompanyUpdated
-                    )
-                }
-                SettingsCard(
-                    title: AppStrings.translate(appLocale, "settingsMore.tagsTitle"),
-                    description: AppStrings.translate(appLocale, "settingsMore.tagsDesc")
-                ) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(rows.enumerated()), id: \.element.tag_id) { index, row in
-                            if index > 0 { RowDivider() }
-                            TagUsageRow(
-                                scope: scope,
-                                row: row,
-                                canManage: canManage,
-                                canMerge: canManage && rows.count > 1,
-                                onMerge: { merging = row },
-                                onChanged: { refreshKey += 1 }
-                            )
-                        }
+            SettingsCard(
+                title: AppStrings.translate(appLocale, "settingsMore.tagsTitle"),
+                anchor: "tags",
+                description: AppStrings.translate(appLocale, "settingsMore.tagsDesc")
+            ) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.element.tag_id) { index, row in
+                        if index > 0 { RowDivider() }
+                        ItemRow(
+                            title: row.name,
+                            detail: tagDetail(row, locale: appLocale),
+                            detailLines: 4,
+                            onOpen: opening(row)
+                        )
+                    }
+                    if canManage {
+                        RowDivider()
+                        TagLockRow(
+                            scope: scope,
+                            company: company,
+                            onCompanyUpdated: onCompanyUpdated
+                        )
                     }
                 }
             }
+            .sheet(item: $editing, onDismiss: startMerge) { tag in
+                TagSheet(
+                    scope: scope,
+                    tag: tag,
+                    canMerge: rows.count > 1,
+                    onMerge: {
+                        mergesNext = tag
+                        editing = nil
+                    },
+                    onSaved: {
+                        editing = nil
+                        refreshKey += 1
+                    },
+                    onDismiss: { editing = nil }
+                )
+            }
         }
+    }
+
+    private func opening(_ tag: TagUsage) -> (@MainActor () -> Void)? {
+        guard canManage else { return nil }
+        return { editing = tag }
+    }
+
+    private func startMerge() {
+        merging = mergesNext
+        mergesNext = nil
     }
 
     private func load() async {
@@ -113,84 +140,68 @@ struct TagsCard: View {
     }
 }
 
-/// One tag: what it is called, what it means, and how much it is used.
-///
-/// # Why the description is editable from HERE and nowhere else
-///
-/// A description answers "does this mean the same thing as that one?", and this
-/// list is the only screen where somebody asks that question. Putting the editor
-/// behind a separate tag screen would mean the answer gets written somewhere
-/// other than where it is needed.
-///
-/// *Applying: Zen of Clarity — the editor opens on the row, not a permanent
-/// field per tag; forty always-open inputs would bury the counts that are the
-/// point of the list.*
+/// How much a tag is used, and what it means when somebody has said.
+private func tagDetail(_ row: TagUsage, locale: String?) -> TimedText {
+    // Last used beside the count: a tag with forty uses and nothing since March is a
+    // category the crew has stopped believing in, and the count alone cannot say that.
+    timedText(locale: locale) { time in
+        let usage = usesLabel(row.uses, locale) + lastUsedSuffix(row.last_used, locale, time: time)
+        guard let description = row.description, !description.isEmpty else { return usage }
+        return usage + "\n" + description
+    }
+}
+
+/// What can be done with one tag: say what it means, or fold it into another.
 @MainActor
-private struct TagUsageRow: View {
+private struct TagSheet: View {
     let scope: SettingsScope
-    let row: TagUsage
-    let canManage: Bool
+    let tag: TagUsage
     let canMerge: Bool
     let onMerge: @MainActor () -> Void
-    let onChanged: @MainActor () -> Void
+    let onSaved: @MainActor () -> Void
+    let onDismiss: @MainActor () -> Void
 
-    @State private var editing = false
-    @State private var draft = ""
+    @State private var draft: String
     @State private var saving = false
     @State private var error: String?
 
-    private var repo: MessagingRepository { MessagingRepository(api: scope.graph.api) }
-
     @Environment(\.appLocale) private var appLocale
 
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
+    init(
+        scope: SettingsScope,
+        tag: TagUsage,
+        canMerge: Bool,
+        onMerge: @escaping @MainActor () -> Void,
+        onSaved: @escaping @MainActor () -> Void,
+        onDismiss: @escaping @MainActor () -> Void
+    ) {
+        self.scope = scope
+        self.tag = tag
+        self.canMerge = canMerge
+        self.onMerge = onMerge
+        self.onSaved = onSaved
+        self.onDismiss = onDismiss
+        _draft = State(initialValue: tag.description ?? "")
+    }
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.name)
-                        .font(.golos(13.5))
-                        .foregroundStyle(BrandColor.ink)
-                    // Last used beside the count: a tag with forty uses and nothing
-                    // since March is a category the crew has stopped believing in,
-                    // and the count alone cannot say that.
-                    let usage = timedText(locale: appLocale) { time in
-                        usesLabel(row.uses, appLocale)
-                            + lastUsedSuffix(row.last_used, appLocale, time: time)
-                    }
-                    Text(usage.visible)
-                        .spokenAs(usage)
-                        .font(.golos(11))
-                        .foregroundStyle(BrandColor.muted500)
-                }
-                Spacer(minLength: 8)
-                if canManage {
-                    Button(
-                        t(
-                            row.description?.isEmpty == false
-                                ? "settingsMore.edit"
-                                : "settingsMore.describe"
-                        )
-                    ) {
-                        draft = row.description ?? ""
-                        editing.toggle()
-                    }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                }
-                if canMerge {
-                    Button(t("settingsMore.merge")) { onMerge() }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                }
-            }
-
-            if editing {
-                TextField(t("settingsMore.tagDescribePlaceholder"), text: $draft)
-                    .font(.golos(12.5))
+            Text(tag.name)
+                .font(.golos(17, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    FieldLabel(t("settingsMore.tagDescriptionLabel"))
+                    TextField(
+                        t("settingsMore.tagDescriptionLabel"),
+                        text: $draft,
+                        prompt: Text(verbatim: ""),
+                        axis: .vertical
+                    )
                     .textFieldStyle(.roundedBorder)
                     .disabled(saving)
                     .padding(.top, 6)
@@ -199,27 +210,33 @@ private struct TagUsageRow: View {
                             draft = String(next.prefix(tagDescriptionMax))
                         }
                     }
-                HStack(spacing: 8) {
-                    Button(saving ? t("common.saving") : t("common.save")) { save() }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .disabled(saving)
-                    Button(t("common.cancel")) { editing = false }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .disabled(saving)
+                    InlineError(error)
+                    if canMerge {
+                        Button(t("settingsMore.merge")) { onMerge() }
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
+                            .disabled(saving)
+                            .padding(.top, 14)
+                    }
                 }
-                .padding(.top, 4)
-            } else if let description = row.description, !description.isEmpty {
-                Text(description)
-                    .font(.golos(11.5))
-                    .foregroundStyle(BrandColor.muted600)
-                    .padding(.top, 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-
-            InlineError(error)
+            .padding(.top, 14)
+            HStack {
+                Button(t("common.cancel")) { onDismiss() }
+                    .buttonStyle(.secondary)
+                    .disabled(saving)
+                Spacer()
+                Button(saving ? t("common.saving") : t("common.save")) { save() }
+                    .buttonStyle(.filled)
+                    .disabled(saving)
+            }
+            .padding(.top, 16)
         }
-        .padding(.vertical, 10)
+        .padding(20)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(saving)
     }
 
     private func save() {
@@ -227,13 +244,12 @@ private struct TagUsageRow: View {
         saving = true
         Task {
             do {
-                _ = try await repo.describeTag(
+                _ = try await MessagingRepository(api: scope.graph.api).describeTag(
                     companyId: scope.companyId,
-                    tagId: row.tag_id,
+                    tagId: tag.tag_id,
                     description: draft
                 )
-                editing = false
-                onChanged()
+                onSaved()
             } catch {
                 self.error = error.userMessage
             }
@@ -411,7 +427,7 @@ extension String {
 /// thread does not categorise it in the notes instead, they leave it
 /// uncategorised, and the workspace loses the data it turned this on to protect.
 @MainActor
-private struct TagLockCard: View {
+private struct TagLockRow: View {
     let scope: SettingsScope
     let company: CompanyView
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
@@ -426,10 +442,7 @@ private struct TagLockCard: View {
     }
 
     var body: some View {
-        SettingsCard(
-            title: t("settingsMore.tagLockTitle"),
-            description: t("settingsMore.tagLockDesc")
-        ) {
+        SettingsRowAnchor(anchor: "tag-lock") {
             LabeledToggleRow(
                 label: t("settingsMore.tagLockLabel"),
                 supporting: t("settingsMore.tagLockSupporting"),
@@ -438,11 +451,7 @@ private struct TagLockCard: View {
             ) { next in
                 save(next)
             }
-
-            if company.tags_locked {
-                Spacer().frame(height: 6)
-                ReadOnlyLine(t("settingsMore.tagLockedNote"))
-            }
+            .padding(.top, 6)
 
             InlineError(error)
         }

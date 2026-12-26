@@ -11,8 +11,8 @@ import {
   isEmpty,
   isRowSelected,
   selectAllMatching,
+  selectionCount,
   selectionIds,
-  selectionLabel,
   selectLoaded,
   toggleRow,
   undoBulkCalls,
@@ -33,7 +33,7 @@ const en = makeTranslate("en");
 const fr = makeTranslate("fr-CA");
 
 describe("selection modes are not interchangeable", () => {
-  it("starts empty, and empty hides the bar", () => {
+  it("starts empty", () => {
     expect(isEmpty(EMPTY_SELECTION)).toBe(true);
     expect(isEmpty(selectLoaded(LOADED))).toBe(false);
     expect(isEmpty(selectAllMatching())).toBe(false);
@@ -60,18 +60,15 @@ describe("selection modes are not interchangeable", () => {
   });
 });
 
-describe("labels never invent a total", () => {
+describe("counts never invent a total", () => {
   it("counts exactly, when it knows", () => {
-    expect(selectionLabel(selectLoaded(["a"]))).toBe("1 selected");
-    expect(selectionLabel(selectLoaded(LOADED))).toBe("3 selected");
+    expect(selectionCount(selectLoaded(["a"]))).toBe(1);
+    expect(selectionCount(selectLoaded(LOADED))).toBe(3);
   });
 
   it("says no number at all in filter mode", () => {
-    // The honest phrasing. A confident figure here would be the page count
-    // masquerading as the total.
-    const label = selectionLabel(selectAllMatching());
-    expect(label).toBe("All matching this filter");
-    expect(label).not.toMatch(/\d/);
+    // A figure here would be the page count masquerading as the total.
+    expect(selectionCount(selectAllMatching())).toBeNull();
   });
 });
 

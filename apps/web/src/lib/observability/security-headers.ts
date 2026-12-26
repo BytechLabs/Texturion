@@ -43,17 +43,9 @@ export const SECURITY_HEADERS: readonly { key: string; value: string }[] = [
    *                       Stripe and OAuth flows are redirects rather than
    *                       cross-origin form posts.
    *
-   * STILL ABSENT FROM THIS HEADER, deliberately: `script-src`. It needs a
-   * per-request nonce, and nothing static can carry one — so it lives in
-   * `csp.ts` and is emitted by middleware as a SECOND, report-only header. Two
-   * CSP headers are not a compromise: a browser enforces every policy it is
-   * given, so if that one is ever dropped the product is exactly as protected
-   * as this line makes it.
-   *
-   * It is not half-shipped here because the only way to make a `script-src`
-   * pass on this app without a nonce is `unsafe-inline`, and a policy that
-   * permits what it exists to forbid is worse than an honest short one — it
-   * reads as protection in every audit that greps for the header.
+   * No `script-src` here: it needs a value made for each response, so
+   * `script-policy.ts` adds it as a second header. A browser enforces every
+   * policy it is given.
    */
   {
     key: "Content-Security-Policy",
@@ -109,3 +101,24 @@ export const SECURITY_HEADERS: readonly { key: string; value: string }[] = [
     value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
   },
 ];
+
+/** The name script-policy.ts sends its reports under. */
+export const REPORT_GROUP = "posthog";
+
+/** The share of reports PostHog keeps. */
+const REPORT_SAMPLE_RATE = 0.1;
+
+/**
+ * The `Reporting-Endpoints` header, naming PostHog's CSP endpoint. The policy
+ * itself is written later, in the Worker, but only the build knows the key.
+ */
+export function reportingEndpoints(
+  posthogKey: string | undefined,
+): { key: string; value: string }[] {
+  if (!posthogKey) return [];
+  const query = `token=${encodeURIComponent(posthogKey)}&sample_rate=${REPORT_SAMPLE_RATE}`;
+  return [{
+    key: "Reporting-Endpoints",
+    value: `${REPORT_GROUP}="https://us.i.posthog.com/report/?${query}"`,
+  }];
+}

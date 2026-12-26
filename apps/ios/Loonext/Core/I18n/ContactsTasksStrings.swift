@@ -113,10 +113,9 @@ enum ContactsTasksStrings {
             "contactsTasks.emptyFiltered": "No tasks match.",
             "contactsTasks.showAllTasks": "Show all tasks",
             "contactsTasks.selectTasks": "Select tasks",
-            "contactsTasks.selectedCount": "{count} selected",
             "contactsTasks.selectAll": "Select all {count}",
+            "contactsTasks.bulkMarkDone": "Mark done",
             "contactsTasks.selectRow": "Select {title}",
-            "contactsTasks.bulkMore": "More",
             "contactsTasks.taskHeading": "Task",
             "contactsTasks.clearSearch": "Clear search",
             "contactsTasks.tabOpen": "Open",
@@ -317,7 +316,7 @@ enum ContactsTasksStrings {
             // languages today and are still two different sentences.
             "contactsTasks.done": "Done",
             "contactsTasks.change": "Change",
-            "contactsTasks.changeTimezone": "Change timezone",
+            "contactsTasks.changeTimezone": "Change time zone",
             "contactsTasks.working": "Working…",
             "contactsTasks.saveFailed": "Couldn't save. Check your connection.",
             "contactsTasks.optional": "Optional",
@@ -563,8 +562,6 @@ enum ContactsTasksStrings {
 
             // Several contacts at once
             "contactsTasks.selectContact": "Select",
-            "contactsTasks.contactsSelected": "{count} selected",
-            "contactsTasks.selectAllContacts": "Select all {count}",
             "contactsTasks.contactsTaggedOne": "{tag} added to 1 contact.",
             "contactsTasks.contactsTaggedMany": "{tag} added to {count} contacts.",
             "contactsTasks.contactsUntaggedOne": "{tag} removed from 1 contact.",
@@ -946,10 +943,9 @@ enum ContactsTasksStrings {
             "contactsTasks.emptyFiltered": "Aucune tâche ne correspond.",
             "contactsTasks.showAllTasks": "Afficher toutes les tâches",
             "contactsTasks.selectTasks": "Sélectionner des tâches",
-            "contactsTasks.selectedCount": "Sélection : {count}",
             "contactsTasks.selectAll": "Tout sélectionner ({count})",
+            "contactsTasks.bulkMarkDone": "Terminer",
             "contactsTasks.selectRow": "Sélectionner {title}",
-            "contactsTasks.bulkMore": "Plus",
             "contactsTasks.taskHeading": "Tâche",
             "contactsTasks.clearSearch": "Effacer la recherche",
             "contactsTasks.tabOpen": "Ouvertes",
@@ -1397,8 +1393,6 @@ enum ContactsTasksStrings {
 
             // Plusieurs clients à la fois
             "contactsTasks.selectContact": "Sélectionner",
-            "contactsTasks.contactsSelected": "Sélection : {count}",
-            "contactsTasks.selectAllContacts": "Tout sélectionner ({count})",
             "contactsTasks.contactsTaggedOne": "Étiquette {tag} ajoutée à 1 client.",
             "contactsTasks.contactsTaggedMany": "Étiquette {tag} ajoutée à {count} clients.",
             "contactsTasks.contactsUntaggedOne": "Étiquette {tag} retirée de 1 client.",

@@ -5,12 +5,10 @@ import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -27,18 +25,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Template
+import com.loonext.android.core.time.TimestampBucket
+import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.core.time.timestampShape
 import com.loonext.android.features.compose.MergeFields
-import com.loonext.android.features.compose.estimateSegments
+import com.loonext.android.features.compose.segmentMeter
 import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
@@ -50,6 +52,8 @@ import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Templates (parity with apps/web settings/templates): saved replies the crew
@@ -74,17 +78,6 @@ private const val TEMPLATE_BODY_MAX = 2000
 /** Mirrors templates_category_len: a label, not a sentence. */
 private const val TEMPLATE_CATEGORY_MAX = 40
 
-/**
- * The merge variables the editor offers come from the shared port (#274).
- *
- * They resolve server-side at send time (apps/api merge.ts →
- * applyMergeFields), so a saved body keeps the raw {token} and the preview
- * below the field shows what actually ships. The list was duplicated in three
- * editors before; a token offered here and not on the laptop meant a template
- * somebody could write on a phone and then not maintain.
- */
-private val TEMPLATE_VARIABLES = MergeFields.VARIABLES
-
 @Composable
 fun TemplatesSection(
     scope: SettingsScope,
@@ -92,6 +85,7 @@ fun TemplatesSection(
     onCompanyUpdated: (CompanyView) -> Unit,
 ) {
     val repo = remember(scope.graph) { MessagingRepository(scope.graph.api) }
+    val canCurate = MemberRole.has(scope.role, Capability.SETTINGS_MANAGE)
     // #228: the list load runs in a LaunchedEffect, so its failure sentence is
     // composed where `t` cannot be called.
     val locale = LocalAppLocale.current
@@ -162,29 +156,24 @@ fun TemplatesSection(
                                         color = MaterialTheme.colorScheme.outlineVariant,
                                     )
                                 }
-                                TemplateListRow(
-                                    template = template,
-                                    onEdit = {
-                                        editing = template
-                                        editorOpen = true
-                                    },
-                                    onDelete = { deleting = template },
+                                val edit = {
+                                    editing = template
+                                    editorOpen = true
+                                }
+                                ItemRow(
+                                    title = template.name,
+                                    detail = plain(MergeFields.nameMergeFields(template.body, locale)),
+                                    onOpen = edit.takeIf { canCurate },
                                 )
                             }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Button(onClick = {
-                        editing = null
-                        editorOpen = true
-                    }) {
-                        Text(
-                            if (templates.isEmpty()) {
-                                t("settingsMore.createFirstTemplate")
-                            } else {
-                                t("settingsMore.newTemplate")
-                            },
-                        )
+                    if (canCurate) {
+                        Spacer(Modifier.height(10.dp))
+                        Button(onClick = {
+                            editing = null
+                            editorOpen = true
+                        }) { Text(t("settingsMore.newTemplate")) }
                     }
                 }
             }
@@ -206,6 +195,10 @@ fun TemplatesSection(
             onSaved = {
                 editorOpen = false
                 refreshKey++
+            },
+            onDelete = {
+                editorOpen = false
+                deleting = editing
             },
         )
     }
@@ -230,73 +223,35 @@ fun TemplatesSection(
     }
 }
 
-/** Name, the first lines of the body, and when it last changed. */
-@Composable
-private fun TemplateListRow(
-    template: Template,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(template.name, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                template.body,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val updated = updatedLine(template.updated_at, template.updated_by_name)
-            Text(
-                updated.visible,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp).spokenAs(updated),
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        SecondaryButton(onClick = onEdit, compact = true) { Text(t("settingsMore.edit")) }
-        Spacer(Modifier.width(8.dp))
-        SecondaryButton(onClick = onDelete, compact = true) { Text(t("common.delete")) }
+/** "just now" or "8 minutes ago", where a list would say "8m"; null past the first hour. */
+internal fun minutesAgoInWords(iso: String, locale: String?, now: Instant = Instant.now()): String? {
+    val at = parseServerTime(iso) ?: return null
+    val shape = timestampShape(at.toEpochMilli(), now.toEpochMilli(), ZoneId.systemDefault())
+    return when {
+        shape.bucket == TimestampBucket.NOW -> AppStrings.translate(locale, "thread.agoJustNow")
+        shape.bucket != TimestampBucket.MINUTES_AGO -> null
+        shape.minutes == 1 -> AppStrings.translate(locale, "thread.agoOneMinute")
+        else -> AppStrings.translate(
+            locale, "thread.agoMinutes", mapOf("count" to shape.minutes.toString()),
+        )
     }
 }
 
-/**
- * The drawn time speaks two dialects — durations ("now", "5m", "3h", "2d") and
- * calendar dates ("Jul 8") — and only a duration reads right before "ago".
- */
+/** "Updated 8 minutes ago by Dana". */
 @Composable
-private fun updatedLine(iso: String, editor: String? = null): TimedText {
+private fun updatedLine(iso: String, editor: String?): TimedText {
+    val locale = LocalAppLocale.current
     val stamp = timedText { time -> time(iso) }
-    // The words are chosen from the drawn label; the spoken line swaps only the time in.
-    val relative = stamp.visible
-    // Tested BEFORE the words, so the "no edit to attribute" branch below is
-    // decided by the state rather than by comparing two translated sentences —
-    // which is the version that quietly stops working in French.
-    val unknown = relative.isEmpty()
-    @Composable
+    val inWords = minutesAgoInWords(iso, locale)
     fun say(time: String): String {
-        val base = when {
-            unknown -> t("settingsMore.savedReply")
-            relative == "now" -> t("settingsMore.updatedJustNow")
-            relative.last() in "mhd" -> t("settingsMore.updatedAgo", "ago" to time)
-            else -> t("settingsMore.updatedOn", "when" to time)
-        }
-        // #419: not a permission — visibility. A template is the only object here
-        // where one person's edit changes what everyone else says to customers,
-        // and in a crew of ten "Sam changed this on Tuesday" settles the question
-        // before it becomes a dispute. "Saved reply" takes no byline: there is no
-        // edit to attribute.
-        if (editor.isNullOrBlank() || unknown) return base
-        return t("settingsMore.updatedBy", "line" to base, "editor" to editor)
+        val line = AppStrings.translate(locale, "settingsMore.updatedOn", mapOf("when" to time))
+        // Who changed it: one person's edit changes what everyone else says to customers.
+        if (editor.isNullOrBlank()) return line
+        return AppStrings.translate(
+            locale, "settingsMore.updatedBy", mapOf("line" to line, "editor" to editor),
+        )
     }
-    return TimedText(say(stamp.visible), say(stamp.spoken))
+    return TimedText(say(inWords ?: stamp.visible), say(inWords ?: stamp.spoken))
 }
 
 /** Create ([template] null) or edit a saved reply — the web dialog's twin. */
@@ -316,6 +271,8 @@ private fun TemplateEditorDialog(
     existingCategories: List<String>,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
+    /** Closes this editor and asks about deleting [template]. */
+    onDelete: () -> Unit,
 ) {
     var name by remember(template) { mutableStateOf(template?.name.orEmpty()) }
     var body by remember(template) { mutableStateOf(template?.body.orEmpty()) }
@@ -330,35 +287,39 @@ private fun TemplateEditorDialog(
 
     val trimmedName = name.trim()
     val trimmedBody = body.trim()
-    // #415: count the string the preview below already builds, not the raw
-    // template. A saved reply is WHERE merge fields are used, so this surface
-    // had the largest version of the composer's bug — and it asserted "per
-    // send", which the raw body cannot support.
-    //
-    // Nothing is invented here: the sample first name and the real company
-    // name are the same pair the preview has always shown. The count is still
-    // an estimate, because the real customer's name is not this one — but it
-    // is an estimate of the right shape, and it catches the case that actually
-    // bites, which is an accented or apostrophe-bearing company name flipping
-    // the whole message to UCS-2 and cutting per-part capacity from 160 to 70.
-    val estimate = estimateSegments(
-        applyMergeFields(
-            text = trimmedBody,
-            contactName = SAMPLE_FIRST_NAME,
-            businessName = company.name,
-        ),
+    // Exactly the send-time substitution, so what you see is what ships. #274: every
+    // token resolved, because an unresolved {address} renders as nothing, which is
+    // exactly what a broken token looks like.
+    val preview = MergeFields.previewTemplate(
+        text = trimmedBody,
+        businessName = company.name,
+        ourNumberE164 = company.numbers.firstOrNull { it.status == "active" }?.number_e164,
     )
+    // Counted on the words that go out: an accent in the business's name more than
+    // halves what fits in one part.
+    val meter = segmentMeter(preview, locale = locale)
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = {
-            Text(
-                if (template == null) {
-                    t("settingsMore.newTemplate")
-                } else {
-                    t("settingsMore.editTemplate")
-                },
-            )
+            Column {
+                Text(
+                    if (template == null) {
+                        t("settingsMore.newTemplate")
+                    } else {
+                        t("settingsMore.editTemplate")
+                    },
+                )
+                if (template != null) {
+                    val updated = updatedLine(template.updated_at, template.updated_by_name)
+                    Text(
+                        updated.visible,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.spokenAs(updated),
+                    )
+                }
+            }
         },
         text = {
             // #180: the dialog body scrolls so the preview below the fields is
@@ -383,21 +344,10 @@ private fun TemplateEditorDialog(
                     enabled = !saving,
                     label = { Text(t("settingsMore.templateMessage")) },
                     placeholder = { Text(t("settingsMore.templateMessageSample")) },
-                    supportingText = {
-                        Text(
-                            t(
-                                "settingsMore.templateCounter",
-                                "used" to "${body.length}",
-                                "max" to "$TEMPLATE_BODY_MAX",
-                            ) + if (estimate.segments == 1) {
-                                t("settingsMore.oneSegmentPerSend")
-                            } else {
-                                t(
-                                    "settingsMore.segmentsPerSend",
-                                    "count" to "${estimate.segments}",
-                                )
-                            },
-                        )
+                    supportingText = if (meter.visible) {
+                        { Text(meter.label) }
+                    } else {
+                        null
                     },
                 )
                 Spacer(Modifier.height(10.dp))
@@ -412,11 +362,12 @@ private fun TemplateEditorDialog(
                     singleLine = true,
                     enabled = !saving,
                     label = { Text(t("settingsMore.templateCategory")) },
-                    placeholder = { Text(t("settingsMore.templateCategorySample")) },
                 )
-                if (existingCategories.isNotEmpty()) {
+                // The one already in the field is not offered again under it.
+                val offered = existingCategories.filter { it != category.trim() }
+                if (offered.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        existingCategories.forEach { existing ->
+                        offered.forEach { existing ->
                             SecondaryButton(
                                 onClick = {
                                     haptics.tap()
@@ -438,7 +389,7 @@ private fun TemplateEditorDialog(
                 // last ones off a phone, and a variable you cannot see is a
                 // variable that does not exist.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TEMPLATE_VARIABLES.forEach { (token, label, _) ->
+                    MergeFields.VARIABLES.forEach { (token, nameKey) ->
                         SecondaryButton(
                             onClick = {
                                 haptics.tap()
@@ -446,26 +397,25 @@ private fun TemplateEditorDialog(
                             },
                             enabled = !saving,
                             compact = true,
-                        ) { Text(label) }
+                        ) { Text(t(nameKey)) }
                     }
                 }
                 if (trimmedBody.isNotEmpty()) {
-                    // Exactly the send-time substitution, so what you see is
-                    // what ships. #274: every token resolved, because an
-                    // unresolved {address} renders as nothing — which is
-                    // exactly what a broken token looks like.
                     PreviewBubble(
                         label = t("settingsMore.previewFor", "name" to SAMPLE_FIRST_NAME),
-                        text = MergeFields.previewTemplate(
-                            text = trimmedBody,
-                            businessName = company.name,
-                            ourNumberE164 = company.numbers
-                                .firstOrNull { it.status == "active" }
-                                ?.number_e164,
-                        ),
+                        text = preview,
                     )
                 }
                 InlineError(error)
+                if (template != null) {
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton(
+                        onClick = onDelete,
+                        enabled = !saving,
+                        color = MaterialTheme.colorScheme.error,
+                        compact = true,
+                    ) { Text(t("common.delete")) }
+                }
             }
         },
         confirmButton = {

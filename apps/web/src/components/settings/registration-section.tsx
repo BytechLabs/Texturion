@@ -1,7 +1,7 @@
 "use client";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { billingCurrencyOf } from "@loonext/shared";
+import { billingCurrencyOf, readRejection } from "@loonext/shared";
 import { Check, CircleDashed, PauseCircle } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -437,6 +437,9 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
         : null);
   const deactivated = campaign?.deactivated_at !== null && campaign !== null;
   const suspended = !rejectedRow && campaign?.status === "suspended";
+  const suspension = readRejection("registration", campaign?.rejection_reason);
+  const suspendedReason =
+    suspension.known.map((guidance) => t(guidance.whatKey)).join(" ") || suspension.said;
   const isDraft =
     !rejectedRow &&
     (brand?.status === "draft" || campaign?.status === "draft");
@@ -479,9 +482,9 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
           <div className="space-y-1 rounded-md bg-warning/10 px-3 py-2 text-sm">
             <p className="font-medium">{t("settingsMore.regSuspended")}</p>
             <p>{t("settingsMore.regSuspendedDetail")}</p>
-            {campaign.rejection_reason && (
+            {suspendedReason && (
               <p className="break-words">
-                {t("settingsMore.regSuspendedReason", { reason: campaign.rejection_reason })}
+                {t("settingsMore.regSuspendedReason", { reason: suspendedReason })}
               </p>
             )}
           </div>
@@ -515,11 +518,7 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
 
         {rejectedRow && (
           <div className="space-y-3">
-            {/* #352: the carrier's token translated into what happened and the
-                one thing to change, with a jump to the field it concerns. The
-                raw reason stays on screen, demoted. */}
             <RejectionNotice
-              domain="registration"
               reason={rejectedRow.rejection_reason}
               submissionCount={rejectedRow.submission_count}
               formRef={fixFormRef}

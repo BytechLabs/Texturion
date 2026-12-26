@@ -22,8 +22,6 @@ const SRC = join(import.meta.dirname, "..", "..");
 const EXCEPTIONS: Record<string, string> = {
   "components/settings/delete-account-row.tsx":
     "typed confirmation: the owner types a word before the button unlocks",
-  "components/settings/text-enable-card.tsx":
-    "code entry: the footer belongs to a verification-code form",
   "components/settings/two-factor-row.tsx":
     "code entry and recovery-code steps of the 2FA enrolment wizard",
 };
@@ -51,12 +49,16 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/settings/change-plan-dialog.tsx":
     "plan change: proration notices and a prepaid-year acknowledgement",
   "components/settings/choose-number-dialog.tsx": "picker: a business number",
+  "components/settings/email-row.tsx": "form: a new email address",
   "components/settings/greeting-recorder.tsx": "form: a phone number to call",
   "components/settings/number-access-dialog.tsx": "form: who may use a number",
   "components/settings/number-hours-dialog.tsx": "form: a number's hours",
   "components/settings/number-identity-dialog.tsx": "form: a number's name",
+  "components/settings/password-row.tsx": "form: a new password",
+  "components/settings/port-fix-form.tsx": "form: what the old carrier turned down",
   "components/settings/provision-number-dialog.tsx": "form: area code and number search",
-  "components/settings/tag-management-card.tsx": "merge picker: the tag to fold into",
+  "components/settings/tag-management-card.tsx":
+    "form: what a tag means, and a picker for the tag to fold it into",
   "components/settings/two-factor-row.tsx": "enrolment wizard steps",
   "components/tasks/booking-form.tsx": "form: who, which days and what time",
   "components/tasks/task-planning-ui.tsx": "form: a repeat rule",

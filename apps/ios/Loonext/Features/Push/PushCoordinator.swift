@@ -107,6 +107,20 @@ final class PushCoordinator: NSObject {
         }
     }
 
+    /// The session ended: nothing about its customers stays on the lock screen,
+    /// and this phone stops being sent more. Signing out has already dropped the
+    /// device token; a session the server ended has not.
+    static func endSession() {
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+        setAppBadge(0)
+        PushHooks.endSession()
+        if PushRegistrar.hasRegisteredToken, let api = shared.actionGraph?.api {
+            Task { await shared.ensureRegistrar(api: api).unregister() }
+        }
+    }
+
     static func clearConversationNotifications(_ conversationId: String) {
         Task { await clearNotifications(tags: conversationNotificationTags(conversationId)) }
     }

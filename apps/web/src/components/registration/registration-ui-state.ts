@@ -29,7 +29,6 @@ export interface NumberRowInput {
   /** Honest-status inputs for a provision_failed row (§4.4 truthful copy). */
   failure_reason?: ProvisionFailureReason | null;
   provision_attempts?: number;
-  requested_area_code?: string | null;
   /** Immutable creation time — drives the progressive provisioning wait copy. */
   created_at?: string | null;
 }
@@ -37,7 +36,6 @@ export interface NumberRowInput {
 export interface RegistrationRowInput {
   status: RegistrationStatus;
   sole_proprietor: boolean;
-  rejection_reason: string | null;
   deactivated_at: string | null;
 }
 
@@ -70,11 +68,11 @@ export type RegistrationUiState =
    * number. Distinct from the transient number_delayed so the banner + checklist
    * stop lying ("you don't need to do anything") and offer the real action.
    */
-  | { kind: "number_action_needed"; areaCode: string | null }
+  | { kind: "number_action_needed" }
   /** No live number except a hosted text-enablement in carrier review (days). */
   | { kind: "number_hosted_review" }
   | { kind: "otp_pending" }
-  | { kind: "rejected"; reason: string | null }
+  | { kind: "rejected" }
   /** The carriers stopped a registration they had approved. */
   | { kind: "suspended" }
   | { kind: "registration_pending" }
@@ -154,22 +152,12 @@ export function deriveRegistrationUiState(
       // Out of inventory or out of automatic attempts → the retry loop can't
       // help; the user must pick another number. Otherwise it's a transient
       // failure the cron is still retrying (honest "taking a little longer").
-      const actionable = failed.find(
+      const needsChoice = failed.some(
         (n) =>
           n.failure_reason === "no_inventory" ||
           (n.provision_attempts ?? 0) >= 5,
       );
-      return actionable
-        ? {
-            kind: "number_action_needed",
-            // Only a real no-inventory failure names the area code; a 'timeout'
-            // flip must read the honest generic "couldn't finish" line.
-            areaCode:
-              actionable.failure_reason === "no_inventory"
-                ? (actionable.requested_area_code ?? null)
-                : null,
-          }
-        : { kind: "number_delayed" };
+      return { kind: needsChoice ? "number_action_needed" : "number_delayed" };
     }
     const provisioning = input.numbers.find(
       (n) => n.status === "provisioning",
@@ -193,13 +181,7 @@ export function deriveRegistrationUiState(
 
   // §4.4 R4: either row rejected → fix-and-resubmit banner.
   if (campaign?.status === "rejected" || brand?.status === "rejected") {
-    return {
-      kind: "rejected",
-      reason:
-        (campaign?.status === "rejected"
-          ? campaign.rejection_reason
-          : brand?.rejection_reason) ?? null,
-    };
+    return { kind: "rejected" };
   }
 
   if (campaign?.status === "suspended") return { kind: "suspended" };

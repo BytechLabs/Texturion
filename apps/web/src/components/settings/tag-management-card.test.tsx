@@ -1,4 +1,6 @@
 /**
+ * @vitest-environment happy-dom
+ *
  * #298 — the tag list, and the sentence an admin reads before an irreversible
  * merge.
  *
@@ -6,10 +8,11 @@
  * whole reason it exists ("cleanup is impossible without being able to see the
  * problem"), and the merge confirmation is the only thing between an admin and
  * an operation that cannot be undone by retyping a name — so those two get the
- * assertions. The mutation plumbing is covered where it lives.
+ * assertions, with the way in to them: pressing the row.
  */
+import { cleanup, fireEvent, render as mount, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TagManagementCard } from "./tag-management-card";
 
 type Row = {
@@ -21,17 +24,22 @@ type Row = {
 };
 
 const state: { rows: Row[]; locked: boolean } = { rows: [], locked: false };
+const { updateTag } = vi.hoisted(() => ({ updateTag: vi.fn() }));
 
 vi.mock("@/lib/api/tags", () => ({
   useTagUsage: () => ({ data: { data: state.rows }, isPending: false }),
   useMergeTags: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useUpdateTag: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateTag: () => ({ mutate: updateTag, isPending: false }),
 }));
 vi.mock("@/lib/api/companies", () => ({
   useCompany: () => ({ data: { id: "co-1", tags_locked: state.locked } }),
   useUpdateCompany: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
+afterEach(() => {
+  cleanup();
+  updateTag.mockReset();
+});
 
 function render(
   next: Partial<typeof state> & { canManage?: boolean } = {},
@@ -82,15 +90,10 @@ describe("#298 the usage list", () => {
     expect(render({ rows: [] })).toBe("");
   });
 
-  it("offers no merge to somebody who cannot curate", () => {
+  it("is plain rows, with nothing to press, for somebody who cannot curate", () => {
     const html = render({ canManage: false });
     expect(html).toContain("Warranty");
-    expect(html).not.toContain("Merge");
-  });
-
-  it("offers no merge when there is nothing to merge INTO", () => {
-    const html = render({ rows: [{ tag_id: "t1", name: "Warranty", uses: 3 }] });
-    expect(html).not.toContain("Merge");
+    expect(html).not.toContain("<button");
   });
 
   it("shows what a tag MEANS, and when it was last used", () => {
@@ -102,36 +105,52 @@ describe("#298 the usage list", () => {
     expect(html).toContain("last ");
   });
 
-  it("labels the pencil by what it will actually do", () => {
-    // The glyph is the same either way, so the label carries the difference:
-    // writing the first description is a different act from changing one, and
-    // a screen reader user has only the label to tell them which.
-    const html = render();
-    expect(html).toContain('aria-label="Edit the description for Warranty"');
-    expect(html).toContain('aria-label="Describe Wrnty"');
+  it("says what a tag means from its row, and repeats no button down the list", () => {
+    render();
+    mount(<TagManagementCard canManage />);
+    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Warranty/ }));
+    fireEvent.change(screen.getByLabelText("What does this one mean?"), {
+      target: { value: "Free return visits" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(updateTag.mock.calls[0][0]).toEqual({
+      tagId: "t1",
+      patch: { description: "Free return visits" },
+    });
+  });
+
+  it("closes the tag before it asks which tag to keep", () => {
+    render();
+    mount(<TagManagementCard canManage />);
+    fireEvent.click(screen.getByRole("button", { name: /^Wrnty/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+    expect(screen.getByText("Merge “Wrnty” into another tag")).toBeInstanceOf(Element);
+    expect(screen.queryByLabelText("What does this one mean?")).toBeNull();
+  });
+
+  it("offers no merge when there is nothing to merge INTO", () => {
+    render({ rows: [{ tag_id: "t1", name: "Warranty", uses: 3 }] });
+    mount(<TagManagementCard canManage />);
+    fireEvent.click(screen.getByRole("button", { name: /^Warranty/ }));
+    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
   });
 });
 
 describe("#298 the creation lock", () => {
-  it("is offered to a curator and says the crew keeps using what exists", () => {
-    // The line that stops this becoming a taxonomy nobody follows: a tech who
-    // cannot categorise a conversation leaves it uncategorised, so the restriction
-    // has to be on INVENTING a tag and the copy has to say so up front.
-    const html = render();
-    expect(html).toContain("Only owners and admins can create tags");
-    expect(html).toContain("Everyone can still use every tag you already have");
+  it("is one switch in the tag list, which says the crew keeps using what exists", () => {
+    render();
+    mount(<TagManagementCard canManage />);
+    const lock = screen.getByRole("switch", { name: "Only owners and admins can create tags" });
+    expect(lock.closest("section")?.id).toBe("tags");
+    expect(screen.getByText("Everyone can still use the tags you have.")).toBeInstanceOf(Element);
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
   });
 
   it("is not shown to somebody who could not act on it", () => {
     expect(render({ canManage: false })).not.toContain(
       "Only owners and admins can create tags",
     );
-  });
-
-  it("names the cost once it is on", () => {
-    // Loss Aversion, inverted: the cost of a locked list is invisible from
-    // this screen, because it lands on a tech mid-job and never reports back.
-    expect(render({ locked: true })).toContain("leave the conversation");
-    expect(render({ locked: false })).not.toContain("leave the conversation");
   });
 });

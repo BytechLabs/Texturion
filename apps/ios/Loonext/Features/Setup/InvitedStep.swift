@@ -28,6 +28,25 @@ struct InvitedStep: View {
     }
 
     var body: some View {
+        Group {
+            if setup.isInviteRefused { refused } else { invited }
+        }
+        .refreshable { await onRefresh() }
+    }
+
+    private var refused: some View {
+        SetupPage(title: text("shell.inviteConflictTitle"), onSignOut: onSignOut) {
+            Text(setup.failure ?? "")
+                .font(.golos(15))
+                .foregroundStyle(BrandColor.ink)
+            PrimaryButton(title: text("shell.checkInvitesAgain"), enabled: true) {
+                Task { await onRefresh() }
+            }
+            LinkButton(text("shell.setUpOwnBusiness"), action: onSetUpOwn)
+        }
+    }
+
+    private var invited: some View {
         SetupPage(title: text("shell.invitedTitle"), onSignOut: onSignOut) {
             if setup.me.display_name.isBlank {
                 TextField(text("shell.authName"), text: $name, prompt: Text(verbatim: ""))
@@ -38,9 +57,8 @@ struct InvitedStep: View {
                 joinButton(invite)
             }
             InlineError(setup.failure)
-            SetupButton(title: text("shell.setUpOwnBusiness"), action: onSetUpOwn)
+            LinkButton(text("shell.setUpOwnBusiness"), action: onSetUpOwn)
         }
-        .refreshable { await onRefresh() }
     }
 
     @ViewBuilder

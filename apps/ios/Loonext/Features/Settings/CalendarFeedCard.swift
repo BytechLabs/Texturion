@@ -6,7 +6,9 @@ import SwiftUI
 struct CalendarFeedCard: View {
     let scope: SettingsScope
 
-    private enum Question: String, Identifiable {
+    /// The one sheet that is open. The next takes the place of the one before it.
+    private enum CalendarSheet: String, Identifiable {
+        case link
         case rotate
         case revoke
 
@@ -16,7 +18,7 @@ struct CalendarFeedCard: View {
     @State private var state: LoadState<CalendarFeedStatus> = .loading
     /// The server keeps only a hash, so this is the one time the link can be shown.
     @State private var url: String?
-    @State private var asking: Question?
+    @State private var sheet: CalendarSheet?
     @State private var working = false
     @State private var error: String?
 
@@ -33,49 +35,64 @@ struct CalendarFeedCard: View {
     }
 
     private var card: some View {
-        SettingsCard(
-            title: t("calendarFeed.sectionTitle"), anchor: "calendar",
-            description: t("calendarFeed.sectionDescription")
-        ) {
-            VStack(alignment: .leading, spacing: 8) {
-                if let url {
-                    NewCalendarLink(url: url)
-                } else {
-                    switch state {
-                    case .loading:
-                        ProgressView().controlSize(.small)
-                    case .failed(let message):
-                        LoadError(message: message, variant: .inline) { Task { await load() } }
-                    case .ready(let status):
-                        if status.active {
-                            live(status)
-                        } else {
-                            Button(t("calendarFeed.create")) { Task { await createLink() } }
-                                .buttonStyle(.secondary)
-                                .disabled(working)
-                            ErrorLine(error: error)
-                        }
-                    }
+        SettingsCard(title: t("calendarFeed.sectionTitle"), anchor: "calendar") {
+            VStack(alignment: .leading, spacing: 0) {
+                switch state {
+                case .loading:
+                    ItemRow(title: t("calendarFeed.linkTitle"))
+                case .failed(let message):
+                    LoadError(message: message, variant: .inline) { Task { await load() } }
+                case .ready(let status):
+                    ItemRow(
+                        title: t("calendarFeed.linkTitle"),
+                        value: t(isOn(status) ? "account.on" : "account.off"),
+                        onOpen: { show(.link) }
+                    )
                 }
             }
         }
         .task { await load() }
-        .sheet(item: $asking) { question in confirmation(question) }
+        .sheet(item: $sheet) { current in
+            switch current {
+            case .link: linkSheet
+            case .rotate: confirmation(isRotating: true)
+            case .revoke: confirmation(isRotating: false)
+            }
+        }
     }
 
-    private func live(_ status: CalendarFeedStatus) -> some View {
-        let checked = lastChecked(status)
-        return VStack(alignment: .leading, spacing: 8) {
-            ReadOnlyLine(checked.visible)
-                .spokenAs(checked)
-            WrappingRows(spacing: 8, lineSpacing: 8) {
-                Button(t("calendarFeed.rotate")) { ask(.rotate) }
-                    .buttonStyle(.secondary)
-                Button(t("calendarFeed.revoke")) { ask(.revoke) }
-                    .buttonStyle(.secondary(BrandColor.destructive))
+    private func isOn(_ status: CalendarFeedStatus) -> Bool {
+        url != nil || status.active
+    }
+
+    /// The link and what can be done with it.
+    @ViewBuilder
+    private var linkSheet: some View {
+        if let url {
+            SettingSheet(title: t("calendarFeed.linkTitle"), message: t("calendarFeed.linkPrivate")) {
+                NewCalendarLink(url: url)
+                turnOffRow.padding(.top, 8)
             }
-            .controlSize(.small)
+        } else if case .ready(let status) = state {
+            if status.active {
+                SettingSheet(title: t("calendarFeed.linkTitle"), message: lastChecked(status)) {
+                    ItemRow(title: t("calendarFeed.rotate"), onOpen: { show(.rotate) })
+                    RowDivider()
+                    turnOffRow
+                }
+            } else {
+                SettingSheet(title: t("calendarFeed.linkTitle"), message: t("calendarFeed.sectionDescription")) {
+                    Button(t("calendarFeed.create")) { Task { await createLink() } }
+                        .buttonStyle(.filled)
+                        .disabled(working)
+                    ErrorLine(error: error)
+                }
+            }
         }
+    }
+
+    private var turnOffRow: some View {
+        ItemRow(title: t("calendarFeed.revoke"), onOpen: { show(.revoke) })
     }
 
     private func lastChecked(_ status: CalendarFeedStatus) -> TimedText {
@@ -89,9 +106,8 @@ struct CalendarFeedCard: View {
         }
     }
 
-    private func confirmation(_ question: Question) -> some View {
-        let isRotating = question == .rotate
-        return ConfirmSheet(
+    private func confirmation(isRotating: Bool) -> some View {
+        ConfirmSheet(
             title: t(isRotating ? "calendarFeed.rotateTitle" : "calendarFeed.revokeTitle"),
             message: t(isRotating ? "calendarFeed.rotateBody" : "calendarFeed.revokeBody"),
             confirmLabel: t(isRotating ? "calendarFeed.rotate" : "calendarFeed.revoke"),
@@ -107,13 +123,13 @@ struct CalendarFeedCard: View {
                     }
                 }
             },
-            onDismiss: { asking = nil }
+            onDismiss: { sheet = nil }
         )
     }
 
-    private func ask(_ question: Question) {
+    private func show(_ next: CalendarSheet) {
         error = nil
-        asking = question
+        sheet = next
     }
 
     private func load() async {
@@ -134,7 +150,7 @@ struct CalendarFeedCard: View {
         do {
             let minted = try await scope.repo.createCalendarFeed(scope.companyId)
             url = minted.url
-            asking = nil
+            sheet = .link
         } catch {
             self.error = t("calendarFeed.failed")
         }
@@ -147,7 +163,8 @@ struct CalendarFeedCard: View {
         do {
             _ = try await scope.repo.revokeCalendarFeed(scope.companyId)
             await load()
-            asking = nil
+            url = nil
+            sheet = nil
         } catch {
             self.error = t("calendarFeed.failed")
         }
@@ -214,11 +231,6 @@ private struct NewCalendarLink: View {
                 }
                 .buttonStyle(.secondary)
             }
-            ReadOnlyLine(t("calendarFeed.linkPrivate"))
-                // The button that made the link is gone, so this says that it worked.
-                .onAppear {
-                    AccessibilityNotification.Announcement(t("calendarFeed.linkPrivate")).post()
-                }
             if let trouble {
                 ErrorLine(error: trouble)
                 Button(t("calendarFeed.linkCheckAgain")) { checks += 1 }
@@ -226,6 +238,10 @@ private struct NewCalendarLink: View {
                     .controlSize(.small)
                     .disabled(checking)
             }
+        }
+        // The button that made the link is gone, so this says that it worked.
+        .onAppear {
+            AccessibilityNotification.Announcement(t("calendarFeed.linkPrivate")).post()
         }
         .task(id: checks) {
             checking = true

@@ -67,7 +67,7 @@ internal fun MoveNumberStep(
         PortFormFields(
             form = form,
             onForm = { form = it },
-            wireless = isWireless,
+            asksForPin = isWireless,
             country = moving.check.country ?: company.country,
             enabled = !saving,
         )

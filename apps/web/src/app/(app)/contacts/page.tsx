@@ -33,6 +33,7 @@ export default function ContactsPage() {
   const canImport = role === "owner" || role === "admin";
   const canExport = roleHasCapability(role, "contacts.bulk");
   const [importSource, setImportSource] = useState<ImportSource>(null);
+  const [picking, setPicking] = useState(false);
   const { query, tagId } = contactsViewFromSearch(useSearchParams());
 
   // The empty-state action stays a single obvious "Import CSV" — the fuller
@@ -48,6 +49,7 @@ export default function ContactsPage() {
     <PageFrame className="space-y-6">
       <PageHeader
         title={t("appShell.contactsTitle")}
+        picking={picking}
         secondary={
           <ContactsActions
             canImport={canImport}
@@ -64,7 +66,7 @@ export default function ContactsPage() {
           Somebody who does not know they have duplicates will not navigate to
           a page about them — being shown is the whole mechanism. */}
       <DuplicateContactsCard canMerge={canImport} />
-      <ContactsTable emptyAction={emptyImportButton} />
+      <ContactsTable emptyAction={emptyImportButton} onPickingChange={setPicking} />
     </PageFrame>
   );
 }

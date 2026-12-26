@@ -27,7 +27,6 @@ struct ContactSelectionBar: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private var isBusy: Bool { isWorking || isExporting }
     private var single: Contact? { picked.count == 1 ? picked.first : nil }
     private var canTag: Bool { MemberRole.has(role, Capability.conversationsNote) }
     private var canExport: Bool { MemberRole.has(role, Capability.contactsBulk) }
@@ -37,22 +36,16 @@ struct ContactSelectionBar: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            topRow
-            HStack(spacing: 8) {
-                if canTag, !tags.isEmpty { tagsMenu }
-                if canExport {
-                    BulkActionButton(
-                        title: t("contactsTasks.exportCsv"), disabled: isBusy, action: onExport
-                    )
-                }
-                if picked.count < shownCount {
-                    BulkActionButton(
-                        title: t("contactsTasks.selectAllContacts", ["count": String(shownCount)]),
-                        disabled: isBusy,
-                        action: onSelectAll
-                    )
-                }
+        SelectionBar(
+            count: picked.count,
+            onLeave: onClear,
+            main: canTag && !tags.isEmpty ? .tags(tagsMenu) : nil,
+            isBusy: isWorking || isExporting,
+            menuLabel: menuLabel,
+            hasMenu: single != nil || listActions.contains(where: \.allowed)
+        ) {
+            RecordMenuContent(actions: (single.map(actionsForOne) ?? []) + listActions) { actionId, _ in
+                run(actionId)
             }
         }
         .confirmDialog(
@@ -64,64 +57,44 @@ struct ContactSelectionBar: View {
         )
     }
 
-    private var topRow: some View {
-        HStack(spacing: 10) {
-            Button(action: onClear) {
-                Image(systemName: "xmark")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(isBusy)
-            .accessibilityLabel(t("inbox.bulkClearSelectionAria"))
-
-            Text(t("contactsTasks.contactsSelected", ["count": String(picked.count)]))
-                .font(.golos(13, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-
-            Spacer()
-
-            if isBusy { ProgressView() }
-            if single != nil || canMerge || canDelete { moreMenu }
-        }
+    /// What the list adds to the menu of one contact, and all there is for several.
+    private var listActions: [RecordAction] {
+        [
+            RecordAction(
+                id: "select-all", labelKey: "contactsTasks.selectAll", group: .primary,
+                allowed: picked.count < shownCount, count: shownCount
+            ),
+            RecordAction(
+                id: "export-csv", labelKey: "contactsTasks.exportCsv", group: .primary, allowed: canExport
+            ),
+            RecordAction(id: "merge", labelKey: "contactsTasks.merge", group: .state, allowed: canMerge),
+            RecordAction(
+                id: "delete", labelKey: "common.delete", group: .danger,
+                allowed: canDelete && single == nil, destructive: true
+            ),
+        ]
     }
 
-    private var moreMenu: some View {
-        Menu {
+    private func run(_ actionId: String) {
+        switch actionId {
+        case "select-all": onSelectAll()
+        case "export-csv": onExport()
+        case "merge": mergePicked()
+        default:
             if let single {
-                RecordMenuContent(
-                    actions: actionsForOne(single),
-                    onSelect: { actionId, _ in onActionForOne(actionId, single) }
-                )
+                onActionForOne(actionId, single)
             } else {
-                if canMerge {
-                    Button(t("contactsTasks.merge"), action: mergePicked)
-                }
-                if canDelete {
-                    Button(t("common.delete"), role: .destructive) { isConfirmingDelete = true }
-                }
+                isConfirmingDelete = true
             }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.scaled(IconSize.small, weight: .semibold))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
         }
-        .disabled(isBusy)
-        .accessibilityLabel(moreActionsLabel)
     }
 
-    private var tagsMenu: some View {
+    private var tagsMenu: TagsMenu {
         TagsMenu(tags: tags, selectedTagIds: picked.map { ($0.tags ?? []).map(\.id) }, onToggle: changeTag)
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .bulkActionPill()
-            .disabled(isBusy)
     }
 
-    private var moreActionsLabel: String {
-        guard let single else { return t("inbox.bulkMoreAria") }
+    private var menuLabel: String? {
+        guard let single else { return nil }
         let name = single.name ?? ""
         return t("recordMenu.moreActionsFor", ["name": name.isBlank ? formatPhone(single.phone_e164) : name])
     }

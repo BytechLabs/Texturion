@@ -66,8 +66,13 @@ describe("/contact — the work-order page", () => {
   });
 
   it("keeps a pre-filled mailto as the fallback link (not the primary path)", () => {
-    expect(formHtml).toContain("mailto:support@loonext.com");
-    expect(formHtml).toMatch(/Prefer your own email app/i);
+    expect(formHtml).toContain("mailto:support@loonext.com?subject=");
+  });
+
+  it("gives the support address once", () => {
+    for (const html of [pageHtml, frenchPageHtml]) {
+      expect(html.match(/>support@loonext\.com</g)).toHaveLength(1);
+    }
   });
 
   it("routes to security disclosure and status with real links", () => {

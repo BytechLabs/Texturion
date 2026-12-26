@@ -84,8 +84,6 @@ const paymentsEn = {
   amountTooLarge: "The largest payment we can take by text is {amount}.",
   amountNotWhole: "Enter an amount in dollars and cents.",
   settingsTitle: "Getting paid",
-  settingsDescription:
-    "Ask a customer for a deposit or a final payment, right in the conversation.",
   askAction: "Ask for payment",
   amountLabel: "Amount",
   descriptionLabel: "What for",
@@ -219,8 +217,6 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   amountTooLarge: "Le plus gros paiement que nous pouvons prendre par texto est de {amount}.",
   amountNotWhole: "Entrez un montant en dollars et en cents.",
   settingsTitle: "Encaisser les paiements",
-  settingsDescription:
-    "Demandez un acompte ou le paiement final à un client, directement dans la conversation.",
   askAction: "Demander un paiement",
   amountLabel: "Montant",
   descriptionLabel: "Pour quoi",

@@ -75,6 +75,11 @@ function renderSection(locale: "en" | "fr-CA" = "en") {
 
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
+function setUp() {
+  press("Calendar link Off");
+  press("Set up my calendar");
+}
+
 beforeEach(() => {
   mocks.role = "owner";
   mocks.canConnect = false;
@@ -98,34 +103,36 @@ describe("#744 the one Calendar section", () => {
     expect(useCalendarFeed).not.toHaveBeenCalled();
   });
 
-  it("offers one button where no calendar can be connected", () => {
+  it("is one row where no calendar can be connected", () => {
     renderSection();
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Set up my calendar",
+      "Calendar linkOff",
     ]);
   });
 
-  it("offers the link as a second choice where a calendar can be connected", () => {
+  it("keeps the link as a second choice where a calendar can be connected", () => {
     mocks.canConnect = true;
     renderSection();
     expect(screen.getByRole("button", { name: "Connect Google Calendar" })).toBeInstanceOf(Element);
     expect(screen.queryByRole("button", { name: "Set up my calendar" })).toBeNull();
-    press("Use a calendar link instead");
+    press("Calendar link Off");
     expect(screen.getByRole("button", { name: "Set up my calendar" })).toBeInstanceOf(Element);
   });
 
-  it("keeps a link already in use in view where a calendar can be connected", () => {
-    mocks.canConnect = true;
+  it("says that a link is in use, and keeps what can be done with it behind the row", () => {
     mocks.feedActive = true;
     renderSection();
-    expect(screen.queryByRole("button", { name: "Use a calendar link instead" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Turn it off" })).toBeNull();
+    press("Calendar link On");
+    expect(screen.queryByText(/hasn't picked it up yet/)).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Get a new link" })).toBeInstanceOf(Element);
     expect(screen.getByRole("button", { name: "Turn it off" })).toBeInstanceOf(Element);
   });
 
   it("says the status couldn't load instead of offering to set it up again", () => {
     mocks.feedFailed = true;
     renderSection();
-    expect(screen.queryByRole("button", { name: "Set up my calendar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Calendar link/ })).toBeNull();
     press("Try again");
     expect(mocks.retry).toHaveBeenCalledOnce();
   });
@@ -133,14 +140,14 @@ describe("#744 the one Calendar section", () => {
   it("speaks French", () => {
     renderSection("fr-CA");
     expect(screen.getByRole("heading", { name: "Calendrier" })).toBeInstanceOf(Element);
-    expect(screen.getByRole("button", { name: "Configurer mon calendrier" })).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Lien de calendrier Désactivé" })).toBeInstanceOf(Element);
   });
 });
 
 describe("a new calendar link", () => {
   it("can be added to Google with one press", async () => {
     renderSection();
-    press("Set up my calendar");
+    setUp();
     await waitFor(() => expect(mocks.check).toHaveBeenCalledWith(mocks.createUrl));
     expect(screen.getByRole("link", { name: "Add to Google Calendar" }).getAttribute("href")).toContain(
       encodeURIComponent("webcal://api.example.com/calendar/tok/schedule.ics"),
@@ -154,18 +161,20 @@ describe("a new calendar link", () => {
   it("asks first when it would stop the one in use", () => {
     mocks.feedActive = true;
     renderSection();
+    press("Calendar link On");
     press("Get a new link");
     expect(mocks.created).not.toHaveBeenCalled();
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Get a new link" }),
     );
     expect(mocks.created).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText("Link for other calendar apps")).toBeInstanceOf(Element);
   });
 
   it("says when it doesn't answer, and can be checked again", async () => {
     mocks.check.mockResolvedValueOnce({ state: "error", status: 404 });
     renderSection();
-    press("Set up my calendar");
+    setUp();
     await waitFor(() => expect(screen.queryByText(/error 404/)).not.toBeNull());
 
     press("Check again");
@@ -176,7 +185,7 @@ describe("a new calendar link", () => {
   it("says when it can't be reached at all", async () => {
     mocks.check.mockResolvedValueOnce({ state: "unreachable" });
     renderSection();
-    press("Set up my calendar");
+    setUp();
     await waitFor(() => expect(screen.queryByText(/Could not reach this link/)).not.toBeNull());
   });
 });
@@ -185,6 +194,7 @@ describe("turning the calendar off", () => {
   it("asks first", () => {
     mocks.feedActive = true;
     renderSection();
+    press("Calendar link On");
     press("Turn it off");
     expect(mocks.revoke).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Turn it off" }));

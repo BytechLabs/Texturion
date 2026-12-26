@@ -6,6 +6,8 @@ import com.loonext.android.core.auth.SupabaseAuth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import mockwebserver3.MockResponse
@@ -205,6 +207,69 @@ class ApiClientTest {
         }
         assertTrue(sessions.cleared)
         assertNull(sessions.flow.value)
+    }
+
+    @Test
+    fun `a session the server has ended is cleared`() = runTest {
+        repeat(2) {
+            api.enqueue(MockResponse(code = 401, body = """{"error":{"code":"unauthorized","message":"nope"}}"""))
+        }
+        gotrue.enqueue(
+            MockResponse(
+                body = """{"access_token":"token-2","refresh_token":"refresh-2",
+                    "expires_in":3600,"user":{"id":"user-1","email":"a@b.c"}}""",
+            ),
+        )
+        try {
+            client().get<Pong>("/v1/me")
+            fail("expected ApiException")
+        } catch (e: ApiException) {
+            assertEquals(ApiErrorCode.UNAUTHORIZED, e.code)
+        }
+        assertTrue(sessions.cleared)
+    }
+
+    @Test
+    fun `a second step still to do leaves the session alone`() = runTest {
+        for (code in listOf("mfa_required", "mfa_challenge_required", "mfa_reprove_required")) {
+            api.enqueue(MockResponse(code = 403, body = """{"error":{"code":"$code","message":"nope"}}"""))
+            try {
+                client().get<Pong>("/v1/me")
+                fail("expected ApiException")
+            } catch (e: ApiException) {
+                assertEquals(code, e.code)
+            }
+        }
+        assertFalse(sessions.cleared)
+        assertEquals(0, gotrue.requestCount)
+    }
+
+    @Test
+    fun `a late refusal does not end a newer sign-in`() = runTest {
+        api.dispatcher = object : mockwebserver3.Dispatcher() {
+            override fun dispatch(request: mockwebserver3.RecordedRequest): MockResponse {
+                if (request.headers["Authorization"] == "Bearer token-2") sessions.flow.value = liveSession("token-3")
+                return MockResponse(code = 401, body = """{"error":{"code":"unauthorized","message":"nope"}}""")
+            }
+        }
+        gotrue.enqueue(
+            MockResponse(
+                body = """{"access_token":"token-2","refresh_token":"refresh-2",
+                    "expires_in":3600,"user":{"id":"user-1","email":"a@b.c"}}""",
+            ),
+        )
+        val client = client()
+        var signedOut = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { client.signedOut.collect { signedOut++ } }
+        try {
+            client.get<Pong>("/v1/me")
+            fail("expected ApiException")
+        } catch (e: ApiException) {
+            assertEquals(ApiErrorCode.UNAUTHORIZED, e.code)
+        }
+        assertFalse(sessions.cleared)
+        assertEquals(0, signedOut)
+        assertEquals("token-3", sessions.flow.value?.accessToken)
     }
 
     @Test

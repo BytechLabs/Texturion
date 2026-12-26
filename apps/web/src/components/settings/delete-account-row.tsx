@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { SettingRow } from "@/components/settings/setting-row";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ItemRow } from "@/components/ui/item-row";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/provider";
 import { useAccountDeletionPreview, useDeleteAccount } from "@/lib/api/account";
@@ -27,55 +26,58 @@ import { useActiveCompany } from "@/lib/company/provider";
 /** Deleting your own account (#346). An owner first hands over or closes what they own. */
 export function DeleteAccountRow() {
   const t = useT();
-  const { role } = useActiveCompany();
   const me = useMe();
   const [open, setOpen] = useState(false);
 
   if (!me.data) return null;
-  const owned = me.data.memberships.filter((membership) => membership.role === "owner");
-
-  if (owned.length > 0) {
-    const workspaces = new Intl.ListFormat(t.locale).format(owned.map(({ name }) => name));
-    return (
-      <SettingRow
-        id="delete-account"
-        label={t("account.yourAccount")}
-        hint={t(owned.length === 1 ? "account.ownsOne" : "account.ownsMany", { workspaces })}
-      >
-        {role === "owner" && (
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link href="/settings/team#ownership">{t("account.changeOwner")}</Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/settings/workspace#close-workspace">{t("account.closeWorkspace")}</Link>
-            </Button>
-          </div>
-        )}
-      </SettingRow>
-    );
-  }
+  const owned = me.data.memberships
+    .filter((membership) => membership.role === "owner")
+    .map(({ name }) => name);
 
   return (
-    <SettingRow
-      id="delete-account"
-      label={t("account.yourAccount")}
-      hint={t("account.deleteHint")}
-      control={
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-destructive hover:text-destructive"
-          onClick={() => setOpen(true)}
-        >
-          {t("account.deleteAccount")}
-        </Button>
-      }
-    >
+    <div id="delete-account">
+      <ItemRow title={t("account.deleteAccount")} onOpen={() => setOpen(true)} />
       <Dialog open={open} onOpenChange={setOpen}>
-        {open && <DeleteAccountDialog onClose={() => setOpen(false)} />}
+        {open &&
+          (owned.length > 0 ? (
+            <OwnerFirstDialog owned={owned} />
+          ) : (
+            <DeleteAccountDialog onClose={() => setOpen(false)} />
+          ))}
       </Dialog>
-    </SettingRow>
+    </div>
+  );
+}
+
+/** What an owner does before their account can be deleted. */
+function OwnerFirstDialog({ owned }: { owned: string[] }) {
+  const t = useT();
+  const router = useRouter();
+  const { role } = useActiveCompany();
+  const workspaces = new Intl.ListFormat(t.locale).format(owned);
+
+  return (
+    <DialogContent className="sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle>{t("account.deleteAccount")}</DialogTitle>
+        <DialogDescription>
+          {t(owned.length === 1 ? "account.ownsOne" : "account.ownsMany", { workspaces })}
+        </DialogDescription>
+      </DialogHeader>
+      {/* Both pages are about the workspace that is open now. */}
+      {role === "owner" && (
+        <div className="divide-y divide-border-subtle">
+          <ItemRow
+            title={t("account.changeOwner")}
+            onOpen={() => router.push("/settings/team#ownership")}
+          />
+          <ItemRow
+            title={t("account.closeWorkspace")}
+            onOpen={() => router.push("/settings/workspace#close-workspace")}
+          />
+        </div>
+      )}
+    </DialogContent>
   );
 }
 

@@ -85,7 +85,7 @@ object AuthStrings : AppStrings.Section {
         "auth.newPasswordFailed" to "Couldn't save your password. Try again shortly.",
         "auth.errInvalidCredentials" to "That email or password isn't right. Try again.",
         "auth.errEmailTaken" to "You already have an account with this email. Sign in instead.",
-        "auth.errWeakPassword" to "That password is easy to guess or has leaked online. Choose a different one with at least 8 characters.",
+        "auth.errWeakPassword" to "Choose another password: this one has leaked online.",
         "auth.errSamePassword" to "That's already your password. Pick a new one.",
         "auth.errCodeRefused" to
             "That code isn't right or has expired. Check it, or send a new one.",
@@ -196,8 +196,7 @@ object AuthStrings : AppStrings.Section {
             "Impossible d'enregistrer votre mot de passe. Réessayez dans un instant.",
         "auth.errInvalidCredentials" to "Ce courriel ou ce mot de passe n'est pas le bon. Réessayez.",
         "auth.errEmailTaken" to "Vous avez déjà un compte avec ce courriel. Connectez-vous plutôt.",
-        "auth.errWeakPassword" to
-            "Ce mot de passe est facile à deviner ou a fuité en ligne. Choisissez-en un autre d'au moins 8 caractères.",
+        "auth.errWeakPassword" to "Choisissez un autre mot de passe : celui-ci a fuité en ligne.",
         "auth.errSamePassword" to "C'est déjà votre mot de passe. Choisissez-en un nouveau.",
         "auth.errCodeRefused" to
             "Ce code n'est pas le bon ou a expiré. Vérifiez-le ou envoyez-en un nouveau.",

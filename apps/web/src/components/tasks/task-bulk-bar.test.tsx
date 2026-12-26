@@ -36,13 +36,23 @@ function renderBar(selected: string[] = ["a"]) {
   return onSelectionChange;
 }
 
-const openMore = () => fireEvent.keyDown(screen.getByRole("button", { name: "More" }), { key: "Enter" });
+const openMore = () => fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
 
-it("selects every task on the page, and Cancel ends selecting", () => {
+it("shows leave, one main action and the menu, and nothing else to press", () => {
+  renderBar();
+  expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+    "Clear selection",
+    "Mark done",
+    "More actions",
+  ]);
+});
+
+it("selects every task on the page, and the X ends selecting", () => {
   const onSelectionChange = renderBar();
-  fireEvent.click(screen.getByRole("button", { name: "Select all 2" }));
+  openMore();
+  fireEvent.click(screen.getByText("Select all 2"));
   expect(onSelectionChange).toHaveBeenCalledWith(new Set(["a", "b"]));
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
   expect(onSelectionChange).toHaveBeenLastCalledWith(null);
 });
 
@@ -56,11 +66,14 @@ it("lies over the foot of the list", () => {
 it("waits for something to be selected", () => {
   renderBar([]);
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Mark done" }).disabled).toBe(true);
+  openMore();
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Select all 2"]);
 });
 
 it("adds everyone ticked in one request", () => {
   renderBar();
-  fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+  openMore();
+  fireEvent.click(screen.getByText("Assign"));
   const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Add to tasks" });
   expect(apply.disabled).toBe(true);
   fireEvent.click(screen.getByRole("option", { name: "Ana" }));
@@ -72,12 +85,14 @@ it("adds everyone ticked in one request", () => {
 it("does not offer to assign when there is only one person", () => {
   state.people = 1;
   renderBar();
-  expect(screen.queryByRole("button", { name: "Assign" })).toBeNull();
+  openMore();
+  expect(screen.queryByText("Assign")).toBeNull();
 });
 
 it("sets a priority from More", () => {
   renderBar();
   openMore();
+  fireEvent.click(screen.getByText("Set priority"));
   fireEvent.click(screen.getByText("Urgent"));
   expect(mutate.mock.calls[0][0]).toEqual({ action: "set_priority", priority: "urgent", ids: ["a"] });
 });
@@ -97,6 +112,18 @@ it("offers Delete only to someone who may delete records", () => {
   state.canDelete = false;
   renderBar();
   openMore();
-  expect(screen.getByText("Mark not done")).toBeDefined();
+  expect(screen.getByText("Set priority")).toBeDefined();
   expect(screen.queryByText("Delete")).toBeNull();
+});
+
+it("offers Mark not done only when a done task is picked", () => {
+  renderBar();
+  openMore();
+  expect(screen.queryByText("Mark not done")).toBeNull();
+  cleanup();
+  // The bar is given the open tasks, so this one is done.
+  renderBar(["a", "done-1"]);
+  openMore();
+  fireEvent.click(screen.getByText("Mark not done"));
+  expect(mutate.mock.calls[0][0]).toEqual({ action: "mark_undone", ids: ["a", "done-1"] });
 });

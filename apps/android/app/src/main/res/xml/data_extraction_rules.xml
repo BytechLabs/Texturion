@@ -10,8 +10,12 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="datastore" />
+        <exclude domain="file" path="outbox-media" />
+        <exclude domain="sharedpref" path="loonext_push.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore" />
+        <exclude domain="file" path="outbox-media" />
+        <exclude domain="sharedpref" path="loonext_push.xml" />
     </device-transfer>
 </data-extraction-rules>

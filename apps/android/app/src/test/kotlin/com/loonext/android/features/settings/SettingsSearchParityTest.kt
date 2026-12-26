@@ -103,8 +103,11 @@ class SettingsSearchParityTest {
 
     @Test
     fun `the lock and mobile data are found, and what only the website has is not`() {
-        for (word in listOf("lock", "face id", "fingerprint")) {
+        for (word in listOf("lock", "face", "face id", "fingerprint", "passcode")) {
             assertTrue(word, searchPhoneSettings(word, "en", "member").any { it.entry.anchor == "app-lock" })
+        }
+        for (word in listOf("verrou", "empreinte", "code")) {
+            assertTrue(word, searchPhoneSettings(word, "fr-CA", "member").any { it.entry.anchor == "app-lock" })
         }
         assertTrue(searchPhoneSettings("mobile data", "en", "member").any { it.entry.anchor == "mobile-data" })
         assertTrue(searchPhoneSettings("keyboard shortcuts", "en", "owner").isEmpty())
@@ -127,6 +130,13 @@ class SettingsSearchParityTest {
         assertEquals(SettingsGroup.Messages, away.group)
         val hours = searchPhoneSettings("opening hours", "en", "owner").first { it.entry.anchor == "business-hours" }
         assertEquals(SettingsSection.Hours, hours.section)
+    }
+
+    @Test
+    fun `a result says where it lives, and never repeats its own name`() {
+        assertEquals("Devices", settingPlace("Lock the app", "Devices", "Your account"))
+        assertEquals("Phone", settingPlace("Numbers", "Numbers", "Phone"))
+        assertEquals(null, settingPlace("Billing", "Billing", "billing"))
     }
 
     @Test

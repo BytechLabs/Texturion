@@ -70,7 +70,7 @@ class ReportModelsDecodeTest {
     fun `a model class is either serializable or named as local-only`() {
         val localOnly = setOf(
             "VoicemailIntakeLine", "RegistrationProgress", "RegistrationStage",
-            "RejectionGuidance", "RejectionDomain", "CarrierFailureReason",
+            "RejectionGuidance", "RejectionDomain", "RejectionReading", "CarrierFailureReason",
             "TaskAddressInput", "CarrierStanding", "SendFailureAction",
         )
         val declaration = Regex("""^(?:data class|enum class|sealed class|sealed interface|class)\s+(\w+)""")

@@ -44,7 +44,6 @@ import com.loonext.android.features.thread.OutboxWork
 import com.loonext.android.features.thread.QueuedSend
 import com.loonext.android.push.APP_ORIGIN
 import com.loonext.android.push.ChannelIds
-import com.loonext.android.push.PUSH_NOTIFICATION_ID
 import com.loonext.android.push.PushContent
 import com.loonext.android.push.PushHooks
 import com.loonext.android.push.outboxNoticeTag
@@ -54,6 +53,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -252,6 +252,8 @@ class AppGraph(
         SessionEnded.onEnded {
             storeCache.clear()
             notificationsReadState.clear()
+            realtime.disconnect()
+            SoftphoneManager.peek()?.stop()
             appScope.launch(Dispatchers.Main.immediate) { taskNoteUploads.clear() }
             // #183 part 3: tear down the Connected-Apps account so the
             // "Call/Text with Loonext" rows leave with the session.
@@ -259,15 +261,7 @@ class AppGraph(
                 com.loonext.android.features.contacts.sync.LoonextContactsAccount
                     .remove(android.accounts.AccountManager.get(app))
             }
-            appScope.launch {
-                runCatching { OutboxWork.cancel(app) }
-                val rows = runCatching { outbox.store.all() }.getOrDefault(emptyList())
-                outbox.store.clear()
-                val manager = NotificationManagerCompat.from(app)
-                rows.forEach { row ->
-                    manager.cancel(outboxNoticeTag(row.conversationId), PUSH_NOTIFICATION_ID)
-                }
-            }
+            appScope.launch { clearLeftovers() }
         }
         // #176 warmer: the moment a company is active, prime every tab's
         // default query so even the first tap after launch paints instantly.
@@ -301,6 +295,21 @@ class AppGraph(
         appScope.launch {
             api.tokenRefreshed.collect { token -> realtime.setAuth(token) }
         }
+    }
+
+    /** What a signed-in person leaves on the phone, apart from the session itself. */
+    private suspend fun clearLeftovers() {
+        runCatching { OutboxWork.cancel(app) }
+        runCatching { ComposerDrafts(app).clearAll() }
+        runCatching { outbox.store.clear() }
+        runCatching { NotificationManagerCompat.from(app).cancelAll() }
+        runCatching { pushRegistrar.forget() }
+    }
+
+    /** The phone can stop the app between the end of a session and [clearLeftovers]. */
+    internal fun clearLeftoversWhenSignedOut(): Job = appScope.launch {
+        val signedOut = runCatching { sessionStore.current() == null }.getOrDefault(false)
+        if (signedOut) clearLeftovers()
     }
 
     internal fun startOutbox() {
@@ -366,6 +375,7 @@ class LoonextApp : Application() {
         File(filesDir, "diag").deleteRecursively()
         graph = AppGraph(this)
         com.loonext.android.push.ensureChannels(this)
+        graph.clearLeftoversWhenSignedOut()
         graph.startOutbox()
     }
 }

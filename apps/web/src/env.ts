@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+// Without this zod tries `new Function` once per page, and the script policy
+// reports it (lib/observability/script-policy.ts). Every form page reads this
+// module before its first check.
+z.config({ jitless: true });
+
 const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),

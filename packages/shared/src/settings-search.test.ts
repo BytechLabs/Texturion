@@ -39,9 +39,14 @@ describe("#719 settings search", () => {
   it("SS-2b: each client finds only the settings it has", () => {
     const onPhone = (query: string) =>
       searchSettings(query, "en", everything, "phone").map((r) => r.entry.anchor);
-    for (const word of ["lock", "face id"]) {
+    for (const word of ["lock", "face", "face id", "fingerprint", "passcode"]) {
       expect(onPhone(word), word).toContain("app-lock");
       expect(anchorsOf(word), word).not.toContain("app-lock");
+    }
+    const inFrench = (query: string) =>
+      searchSettings(query, "fr", everything, "phone").map((r) => r.entry.anchor);
+    for (const word of ["verrou", "empreinte", "code"]) {
+      expect(inFrench(word), word).toContain("app-lock");
     }
     expect(onPhone("mobile data")).toContain("mobile-data");
     expect(onPhone("keyboard shortcuts")).toEqual([]);

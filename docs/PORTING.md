@@ -754,7 +754,10 @@ Loonext submits them for carrier approval before US texting can activate.
 
 ### 8.2 Settings → Numbers port-status UI (state machine rendered plainly)
 
-A port card renders the §1 state machine as a 4-step human tracker (not the raw Telnyx enum). Live via
+A transfer is a row in the same list as the other numbers: the number, one line saying what is wrong or
+where it is, and "Action needed" when it waits for somebody. Every other one says "Moving", in grey, with the day it
+moves or what it waits for under it. Stuck ones come first and ones on their way last. Pressing it opens the details, which render the §1 state machine as a 4-step human tracker (not the
+raw Telnyx enum). Live via
 the existing Realtime broadcast on `phone_numbers`/(new) `port_requests` updates (add a
 `port.updated {port_request_id, status, messaging_port_status}` broadcast trigger mirroring the
 `registration.updated` trigger in SPEC §8):
@@ -767,10 +770,16 @@ the existing Realtime broadcast on `phone_numbers`/(new) `port_requests` updates
 | Texting live | `messaging_port_status='ported'` and the 10DLC assignment isn't blocked |
 
 The first step that isn't done is the one under way, except in `exception`, where nothing is. One
-sentence under the steps says what is happening now (§9). In `exception` the rejection notice says it,
-with **Fix and resubmit**.
+sentence under the steps says what is happening now (§9). In `exception` it is each thing that was wrong
+and what to do about it, with **Fix and resubmit**. That opens one form with the details and both
+documents, at the first thing that was wrong. A refused account number, PIN or document has to be given
+again, since we can't show the saved one. A document is saved as soon as it is chosen; the details are
+sent with the resubmission. **Cancel transfer** is a quiet row under everything else.
 
-The card goes once the number can text: from then on the number's own card speaks for it (D211). It also
+Once there is a date (`foc-date-confirmed`, `activation-in-progress`) the details also say to keep the old
+service until the number moves, and that texts may take an extra day.
+
+The row goes once the number can text: from then on the number's own card speaks for it (D211). It also
 goes when the transfer is cancelled, or when the number is on hold or given up.
 
 It shows the **bridge number** (if any) until texting is live. The bridge number has a card of its own,
@@ -790,7 +799,7 @@ false urgency, no "instant."
 | Portability check fails | "We can't transfer {number} to Loonext — {reason}. You can start with a new local number instead, and forward your old one for now." |
 | Submitted (`in-process`/`submitted`) | "Transfer in progress. We've sent the request to your current carrier — they usually respond within a couple of business days. Your number still works on your old carrier for now." |
 | Exception (fixable) | "Your carrier flagged something on the transfer: {rejection_reason}. Fix it and resubmit — it usually takes a couple of minutes, and there's no fee to try again." + **Fix and resubmit** |
-| FOC confirmed | "Locked in. Your number switches to Loonext on **{foc_date}**. Nothing works differently until then; we'll email you when it switches." |
+| FOC confirmed | "Your number moves to Loonext on **{foc_date}**. We'll email you when it does." |
 | Number switched, messaging activating | "Your number moved to Loonext. We're turning on texting now — usually about 10 minutes, occasionally a business day or two. We'll email you the moment it's ready." |
 | Messaging exception | "Your number moved over, but texting is taking a bit longer — your old provider hasn't released the texting routing yet. We're escalating with the carrier on your behalf; this usually clears within a business day or two and there's nothing you need to do." (Verified: Telnyx's Messaging Ops team auto-escalates the NetNumber-ID release; the customer does NOT contact the old provider here. Contrast the "10DLC assignment failed post-port" row below, which IS customer-actionable — a different failure.) |
 | Texting live (`ported`) | Nothing: the transfer's card goes, and the number's own card is left (D211). |
@@ -975,6 +984,5 @@ no-numbers state the Settings surface already handles, not a porting state.
 
 ### What the customer sees
 
-Nothing about the checklist in §8.2 (it gates on the in-flight statuses only,
-so it disappears the moment the transfer stops), and the transfer's card goes too (D211). The bridge
+Nothing: the transfer's row goes, and its advice with it (D211). The bridge
 email above is sent when one applies.

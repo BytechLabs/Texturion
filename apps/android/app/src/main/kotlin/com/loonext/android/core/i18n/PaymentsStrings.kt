@@ -11,7 +11,6 @@ package com.loonext.android.core.i18n
  */
 object PaymentsStrings : AppStrings.Section {
     override val en = mapOf(
-        "payments.settingsTitle" to "Getting paid",
         "payments.askAction" to "Ask for payment",
         "payments.amountLabel" to "Amount",
         "payments.descriptionLabel" to "What for",
@@ -104,7 +103,6 @@ object PaymentsStrings : AppStrings.Section {
     )
 
     override val frCA = mapOf(
-        "payments.settingsTitle" to "Encaisser les paiements",
         "payments.askAction" to "Demander un paiement",
         "payments.amountLabel" to "Montant",
         "payments.descriptionLabel" to "Pour quoi",

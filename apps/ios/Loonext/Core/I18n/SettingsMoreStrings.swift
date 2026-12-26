@@ -162,6 +162,13 @@ private let settingsMoreNumbersEn: [String: String] = [
     "settingsMore.statusFailed": "Couldn't set up",
     "settingsMore.statusSettingUp": "Setting up",
     "settingsMore.statusOnHold": "On hold",
+    "settingsMore.numberHoldAllowance": "Your plan covers fewer numbers than you have.",
+    "settingsMore.numberHoldPastDue": "The last payment didn't go through.",
+    "settingsMore.numberHoldCanceled": "The subscription is canceled.",
+    "settingsMore.numberHoldStillGets":
+        "This number still gets texts and calls, but you can't send or answer from it.",
+    "settingsMore.numberHoldAskOwner": "Ask an owner or admin to bring it back.",
+    "settingsMore.numberHoldSeeHow": "See how to bring it back",
     "settingsMore.teammate": "Teammate",
     "settingsMore.thisNumber": "this number",
     "settingsMore.typeToConfirm": "Type {text} to confirm",
@@ -222,6 +229,15 @@ private let settingsMoreNumbersFr: [String: String] = [
     "settingsMore.statusFailed": "Configuration impossible",
     "settingsMore.statusSettingUp": "Configuration en cours",
     "settingsMore.statusOnHold": "En attente",
+    "settingsMore.numberHoldAllowance": "Votre forfait couvre moins de numéros que vous en avez.",
+    "settingsMore.numberHoldPastDue": "Le dernier paiement n'a pas été accepté.",
+    "settingsMore.numberHoldCanceled": "L'abonnement est annulé.",
+    "settingsMore.numberHoldStillGets":
+        "Ce numéro reçoit encore les textos et les appels, mais vous ne pouvez "
+        + "pas envoyer ni répondre.",
+    "settingsMore.numberHoldAskOwner":
+        "Demandez à un propriétaire ou à un administrateur de le récupérer.",
+    "settingsMore.numberHoldSeeHow": "Voir comment le récupérer",
     "settingsMore.teammate": "Coéquipier",
     "settingsMore.thisNumber": "ce numéro",
     "settingsMore.typeToConfirm": "Tapez {text} pour confirmer",
@@ -242,15 +258,21 @@ private let settingsMorePortEn: [String: String] = [
     "settingsMore.accountHolder": "Account holder",
     "settingsMore.accountNumber": "Account number",
     "settingsMore.authorizedPerson": "Authorized person",
-    "settingsMore.beforeSwitch": "Before your number switches",
     "settingsMore.bridgeNumber": "Temporary number while you wait: {number}.",
     "settingsMore.bringNumber": "Bring your existing number",
-    "settingsMore.portTransferring": "Transferring to Loonext",
     "settingsMore.portSwitchDateUnknown": "your switch-over date",
     "settingsMore.portStepSubmittedLabel": "Transfer requested",
     "settingsMore.portStepDateConfirmedLabel": "Switch-over date confirmed",
     "settingsMore.portStepNumberSwitchedLabel": "Number switched",
     "settingsMore.portStepTextingLiveLabel": "Texting live",
+    "settingsMore.portRowAssignmentBlocked": "Your old texting provider still holds it",
+    "settingsMore.portRowReady": "Ready to submit",
+    "settingsMore.portRowDocuments": "Add your authorization and a recent bill",
+    "settingsMore.portRowProblems": "{count} things to fix",
+    "settingsMore.portRowDate": "{date}",
+    "settingsMore.portRowWaiting": "Waiting for your current carrier",
+    "settingsMore.portRowTexting": "Turning on texting",
+    "settingsMore.portMoving": "Moving",
     "settingsMore.portStepDone": ", done",
     "settingsMore.portStepInProgress": ", in progress",
     "settingsMore.portStepUpcoming": ", upcoming",
@@ -258,9 +280,7 @@ private let settingsMorePortEn: [String: String] = [
         "Transfer in progress. We've sent the request to your current carrier. They usually "
         + "respond within a couple of business days. Your number still works on your old "
         + "carrier for now.",
-    "settingsMore.portStateFocConfirmed":
-        "Locked in. Your number switches to Loonext on {date}. Nothing works differently "
-        + "until then. We'll email you when it switches.",
+    "settingsMore.portStateFocConfirmed": "Your number moves to Loonext on {date}. We'll email you when it does.",
     "settingsMore.portStateNumberSwitched":
         "Your number moved to Loonext. We're turning on texting now, usually about 10 "
         + "minutes, occasionally a business day or two. We'll email you the moment it's ready.",
@@ -274,7 +294,7 @@ private let settingsMorePortEn: [String: String] = [
         + "carrier campaign, then we'll finish connecting it. We'll retry automatically once "
         + "they do.",
     "settingsMore.portStateDocumentsPending":
-        "Almost there. Upload your signed authorization (LOA) and a recent bill, then submit "
+        "Almost there. Upload your signed authorization and a recent bill, then submit "
         + "the transfer to your carrier.",
     "settingsMore.portOwnerSubmits":
         "An owner or admin uploads the documents and submits the transfer.",
@@ -289,6 +309,8 @@ private let settingsMorePortEn: [String: String] = [
     "settingsMore.city": "City",
     "settingsMore.enterFullNanp": "Enter a full 10-digit US or Canadian number.",
     "settingsMore.fixResubmit": "Fix and resubmit",
+    "settingsMore.portFixAccountOnFile": "On file, leave blank to keep it",
+    "settingsMore.portOtherDetails": "Other details",
     "settingsMore.keepItGoing": "Keep it going",
     "settingsMore.mayNotText":
         "Heads up: this number may not support texting after the transfer. "
@@ -296,16 +318,21 @@ private let settingsMorePortEn: [String: String] = [
     "settingsMore.notPortable": "That number can't be transferred automatically.",
     "settingsMore.numberToTransfer": "Number to transfer",
     "settingsMore.phoneSample": "(416) 555-0182",
-    "settingsMore.portDocsNote": "PDF, PNG, or JPEG, up to 10 MB each.",
+    "settingsMore.portDocsNote": "PDF, PNG, or JPEG, up to 10 MB.",
+    "settingsMore.portDocLoaLabel": "Signed authorization",
+    "settingsMore.portDocInvoiceLabel": "Recent bill",
+    "settingsMore.portDocOnFile": "On file",
+    "settingsMore.portDocNoFile": "No file chosen",
+    "settingsMore.portDocReplace": "Replace",
+    "settingsMore.portDocChoose": "Choose",
+    "settingsMore.portDocReplaceAria": "Replace file: {label}",
+    "settingsMore.portDocChooseAria": "Choose file: {label}",
     "settingsMore.portDocCaTemplate": "Download the Canadian authorization template",
     "settingsMore.portFormIntro":
         "Enter these exactly as they appear on your current carrier's bill. "
         + "Mismatches are the top cause of rejections.",
     "settingsMore.portWirelessNote":
         "Get the transfer PIN for this mobile number from your current carrier.",
-    "settingsMore.reenterSecrets":
-        "The account number and PIN are never shown back for security. "
-        + "Re-enter them.",
     "settingsMore.streetAddress": "Street address",
     "settingsMore.transferCancelled": "Transfer cancelled.",
     "settingsMore.transferCreated": "Transfer created. Upload the two documents to submit it.",
@@ -325,15 +352,21 @@ private let settingsMorePortFr: [String: String] = [
     "settingsMore.accountHolder": "Titulaire du compte",
     "settingsMore.accountNumber": "Numéro de compte",
     "settingsMore.authorizedPerson": "Personne autorisée",
-    "settingsMore.beforeSwitch": "Avant la bascule de votre numéro",
     "settingsMore.bridgeNumber": "Numéro temporaire pendant l'attente : {number}.",
     "settingsMore.bringNumber": "Amener votre numéro actuel",
-    "settingsMore.portTransferring": "Transfert vers Loonext en cours",
     "settingsMore.portSwitchDateUnknown": "votre date de basculement",
     "settingsMore.portStepSubmittedLabel": "Transfert demandé",
     "settingsMore.portStepDateConfirmedLabel": "Date de basculement confirmée",
     "settingsMore.portStepNumberSwitchedLabel": "Numéro basculé",
     "settingsMore.portStepTextingLiveLabel": "Textos en service",
+    "settingsMore.portRowAssignmentBlocked": "Votre ancien fournisseur de textos le retient encore",
+    "settingsMore.portRowReady": "Prêt à envoyer",
+    "settingsMore.portRowDocuments": "Ajoutez votre autorisation et une facture récente",
+    "settingsMore.portRowProblems": "{count} choses à corriger",
+    "settingsMore.portRowDate": "Le {date}",
+    "settingsMore.portRowWaiting": "Réponse attendue de votre fournisseur actuel",
+    "settingsMore.portRowTexting": "Activation des textos",
+    "settingsMore.portMoving": "En transfert",
     "settingsMore.portStepDone": ", terminé",
     "settingsMore.portStepInProgress": ", en cours",
     "settingsMore.portStepUpcoming": ", à venir",
@@ -341,9 +374,7 @@ private let settingsMorePortFr: [String: String] = [
         "Transfert en cours. Nous avons envoyé la demande à votre fournisseur actuel. Il "
         + "répond habituellement en deux jours ouvrables. Votre numéro fonctionne encore chez "
         + "votre ancien fournisseur pour l'instant.",
-    "settingsMore.portStateFocConfirmed":
-        "C'est confirmé. Votre numéro passe à Loonext le {date}. Rien ne change d'ici là. "
-        + "Nous vous écrirons au moment du basculement.",
+    "settingsMore.portStateFocConfirmed": "Votre numéro passe à Loonext le {date}. Nous vous écrirons à ce moment-là.",
     "settingsMore.portStateNumberSwitched":
         "Votre numéro est passé à Loonext. Nous activons les textos, généralement en une "
         + "dizaine de minutes, parfois en un ou deux jours ouvrables. Nous vous écrirons dès "
@@ -358,7 +389,7 @@ private let settingsMorePortFr: [String: String] = [
         + "{number} de sa campagne, puis nous terminerons le raccordement. Nous réessaierons "
         + "automatiquement dès que ce sera fait.",
     "settingsMore.portStateDocumentsPending":
-        "Presque terminé. Téléversez votre autorisation signée (LOA) et une facture récente, "
+        "Presque terminé. Téléversez votre autorisation signée et une facture récente, "
         + "puis envoyez le transfert à votre fournisseur.",
     "settingsMore.portOwnerSubmits":
         "Un propriétaire ou un administrateur téléverse les documents et envoie le transfert.",
@@ -375,6 +406,8 @@ private let settingsMorePortFr: [String: String] = [
     "settingsMore.enterFullNanp":
         "Entrez un numéro américain ou canadien complet à 10 chiffres.",
     "settingsMore.fixResubmit": "Corriger et soumettre de nouveau",
+    "settingsMore.portFixAccountOnFile": "Au dossier, laissez vide pour le conserver",
+    "settingsMore.portOtherDetails": "Autres renseignements",
     "settingsMore.keepItGoing": "Poursuivre",
     "settingsMore.mayNotText":
         "À noter : ce numéro pourrait ne pas prendre les textos après le "
@@ -382,7 +415,15 @@ private let settingsMorePortFr: [String: String] = [
     "settingsMore.notPortable": "Ce numéro ne peut pas être transféré automatiquement.",
     "settingsMore.numberToTransfer": "Numéro à transférer",
     "settingsMore.phoneSample": "(416) 555-0182",
-    "settingsMore.portDocsNote": "PDF, PNG ou JPEG, 10 Mo au maximum chacun.",
+    "settingsMore.portDocsNote": "PDF, PNG ou JPEG, 10 Mo au maximum.",
+    "settingsMore.portDocLoaLabel": "Autorisation signée",
+    "settingsMore.portDocInvoiceLabel": "Facture récente",
+    "settingsMore.portDocOnFile": "Au dossier",
+    "settingsMore.portDocNoFile": "Aucun fichier choisi",
+    "settingsMore.portDocReplace": "Remplacer",
+    "settingsMore.portDocChoose": "Choisir",
+    "settingsMore.portDocReplaceAria": "Remplacer le fichier : {label}",
+    "settingsMore.portDocChooseAria": "Choisir un fichier : {label}",
     "settingsMore.portDocCaTemplate": "Télécharger le modèle d'autorisation canadien",
     "settingsMore.portFormIntro":
         "Entrez ces renseignements exactement comme ils apparaissent sur la "
@@ -390,9 +431,6 @@ private let settingsMorePortFr: [String: String] = [
         + "cause de refus.",
     "settingsMore.portWirelessNote":
         "Demandez à votre fournisseur actuel le NIP de transfert de ce numéro de cellulaire.",
-    "settingsMore.reenterSecrets":
-        "Le numéro de compte et le NIP ne sont jamais réaffichés, par "
-        + "sécurité. Entrez-les de nouveau.",
     "settingsMore.streetAddress": "Adresse",
     "settingsMore.transferCancelled": "Transfert annulé.",
     "settingsMore.transferCreated":
@@ -505,7 +543,7 @@ private let settingsMoreIdentityFr: [String: String] = [
 // --------------------------------------------------------------------------
 
 private let settingsMoreHoursEn: [String: String] = [
-    "settingsMore.chooseTimezone": "Choose a timezone",
+    "settingsMore.chooseTimezone": "Choose a time zone",
     "settingsMore.roleLabel": "Role",
     "settingsMore.inheritSame": "Same as your workspace",
     "settingsMore.inheritSameNamed": "Same as your workspace ({value})",
@@ -515,7 +553,7 @@ private let settingsMoreHoursEn: [String: String] = [
         + "alone and it follows your workspace.",
     "settingsMore.numberHoursTitle": "When this number is open",
     "settingsMore.openHours": "Open hours",
-    "settingsMore.timezone": "Timezone",
+    "settingsMore.timezone": "Time zone",
 ]
 
 private let settingsMoreHoursFr: [String: String] = [
@@ -986,28 +1024,16 @@ private let settingsMoreIosDocsFr: [String: String] = [
 private let settingsMoreIosRejectionEn: [String: String] = [
     "settingsMore.carrierSaid": "The carrier said: {reason}",
     "settingsMore.getHelp": "Get help from us",
-    "settingsMore.rejectionUnknownFix":
-        "Check the details below against your official registration "
-        + "paperwork, and reply to us if nothing looks wrong.",
-    "settingsMore.rejectionUnknownWhat":
-        "The carrier turned down this {subject} and did not say why in a "
-        + "way we can translate.",
-    "settingsMore.subjectRegistration": "registration",
-    "settingsMore.subjectTransfer": "transfer",
+    "settingsMore.rejectionUnknownFix": "Check your details against your paperwork, and write to us if nothing looks wrong.",
+    "settingsMore.rejectionUnknownWhat": "The carrier turned this down without a clear reason.",
     "settingsMore.takeMeToIt": "Take me to it",
 ]
 
 private let settingsMoreIosRejectionFr: [String: String] = [
     "settingsMore.carrierSaid": "Le fournisseur a dit : {reason}",
     "settingsMore.getHelp": "Obtenir de l'aide",
-    "settingsMore.rejectionUnknownFix":
-        "Comparez les renseignements ci-dessous avec vos documents "
-        + "officiels d'entreprise, et répondez-nous si tout semble correct.",
-    "settingsMore.rejectionUnknownWhat":
-        "Le fournisseur a refusé ce {subject} sans en donner la raison "
-        + "d'une façon que nous pouvons traduire.",
-    "settingsMore.subjectRegistration": "inscription",
-    "settingsMore.subjectTransfer": "transfert",
+    "settingsMore.rejectionUnknownFix": "Comparez vos renseignements à vos documents, et écrivez-nous si tout semble correct.",
+    "settingsMore.rejectionUnknownWhat": "Le fournisseur a refusé la demande sans raison claire.",
     "settingsMore.takeMeToIt": "M'y amener",
 ]
 
@@ -1222,7 +1248,6 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.searchPlaceholder": "Search settings",
     "settingsMore.searchClear": "Clear search",
     "settingsMore.searchEmpty": "No setting matches \"{query}\".",
-    "settingsMore.searchPath": "{group} › {section}",
     "settingsMore.groupWorkspace": "Business",
     "settingsMore.groupMessages": "Messages",
     "settingsMore.groupPhone": "Calls and numbers",
@@ -1240,7 +1265,7 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.sectionWhatsNew": "What's new",
     "settingsMore.sectionWhatsNewBlurb": "What shipped recently, and where to find it",
     "settingsMore.sectionWorkspace": "Workspace",
-    "settingsMore.sectionWorkspaceBlurb": "Name, business identification, timezone",
+    "settingsMore.sectionWorkspaceBlurb": "Name, business identification, time zone",
 ]
 
 private let settingsMoreIosHomeFr: [String: String] = [
@@ -1314,7 +1339,6 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.searchPlaceholder": "Rechercher dans les paramètres",
     "settingsMore.searchClear": "Effacer la recherche",
     "settingsMore.searchEmpty": "Aucun paramètre ne correspond à « {query} ».",
-    "settingsMore.searchPath": "{group} › {section}",
     "settingsMore.groupWorkspace": "Entreprise",
     "settingsMore.groupMessages": "Messages",
     "settingsMore.groupPhone": "Appels et numéros",
@@ -1372,6 +1396,7 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
     "settingsMore.tfaAddPasskey": "Add a passkey",
     "settingsMore.tfaAddAuthenticator": "Add an authenticator app",
     "settingsMore.tfaUsePasskey": "Use a passkey",
+    "settingsMore.tfaUseAuthenticator": "Use an authenticator app",
     "settingsMore.tfaPasskeyFactorName": "Passkey on iPhone",
     "settingsMore.tfaPasskeyFailed":
         "Couldn't add a passkey. Try again, or use an authenticator app.",
@@ -1443,6 +1468,7 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
     "settingsMore.tfaAddPasskey": "Ajouter une clé d'accès",
     "settingsMore.tfaAddAuthenticator": "Ajouter une application d'authentification",
     "settingsMore.tfaUsePasskey": "Utiliser une clé d'accès",
+    "settingsMore.tfaUseAuthenticator": "Utiliser une application d'authentification",
     "settingsMore.tfaPasskeyFactorName": "Clé d'accès sur iPhone",
     "settingsMore.tfaPasskeyFailed":
         "Impossible d'ajouter une clé d'accès. Réessayez, ou utilisez une " +
@@ -1640,8 +1666,6 @@ private let settingsMoreIosTeamFr: [String: String] = [
 ]
 
 private let settingsMoreIosTagsEn: [String: String] = [
-    "settingsMore.describe": "Describe",
-    "settingsMore.edit": "Edit",
     "settingsMore.merge": "Merge",
     "settingsMore.mergeBody":
         "Every conversation tagged \"{tag}\" keeps its place under the tag "
@@ -1651,19 +1675,10 @@ private let settingsMoreIosTagsEn: [String: String] = [
     "settingsMore.mergeTitle": "Merge \"{tag}\" into another tag",
     "settingsMore.mergedInto": "Merged into \"{target}\".",
     "settingsMore.merging": "Merging…",
-    "settingsMore.tagDescribePlaceholder": "What does this one mean?",
+    "settingsMore.tagDescriptionLabel": "What does this one mean?",
     "settingsMore.tagLastUsed": ", last {ago}",
-    "settingsMore.tagLockDesc":
-        "Anyone on the crew can add a tag by default. Lock it once your "
-        + "list is the list.",
     "settingsMore.tagLockLabel": "Only owners and admins can create tags",
-    "settingsMore.tagLockSupporting":
-        "Everyone can still use every tag you already have. This only stops "
-        + "new ones being invented mid-job.",
-    "settingsMore.tagLockTitle": "Who can create tags",
-    "settingsMore.tagLockedNote":
-        "A tech who needs a category you do not have will leave the conversation "
-        + "untagged rather than ask. Check the list below now and then.",
+    "settingsMore.tagLockSupporting": "Everyone can still use the tags you have.",
     "settingsMore.tagNeverUsed": "never used",
     "settingsMore.tagOneThread": "1 conversation",
     "settingsMore.tagThreads": "{count} conversations",
@@ -1674,8 +1689,6 @@ private let settingsMoreIosTagsEn: [String: String] = [
 ]
 
 private let settingsMoreIosTagsFr: [String: String] = [
-    "settingsMore.describe": "Décrire",
-    "settingsMore.edit": "Modifier",
     "settingsMore.merge": "Fusionner",
     "settingsMore.mergeBody":
         "Chaque conversation étiquetée « {tag} » garde sa place sous "
@@ -1686,21 +1699,12 @@ private let settingsMoreIosTagsFr: [String: String] = [
     "settingsMore.mergeTitle": "Fusionner « {tag} » avec une autre étiquette",
     "settingsMore.mergedInto": "Fusionnée avec « {target} ».",
     "settingsMore.merging": "Fusion…",
-    "settingsMore.tagDescribePlaceholder": "Qu'est-ce que celle-ci veut dire ?",
+    "settingsMore.tagDescriptionLabel": "Qu'est-ce que celle-ci veut dire ?",
     "settingsMore.tagLastUsed": ", dernière fois {ago}",
-    "settingsMore.tagLockDesc":
-        "Par défaut, toute l'équipe peut ajouter une étiquette. Verrouillez "
-        + "une fois que votre liste est la bonne.",
     "settingsMore.tagLockLabel":
         "Seuls les propriétaires et les admins peuvent créer des étiquettes",
     "settingsMore.tagLockSupporting":
-        "Tout le monde peut encore utiliser les étiquettes existantes. Cela "
-        + "empêche seulement d'en inventer de nouvelles en plein travail.",
-    "settingsMore.tagLockTitle": "Qui peut créer des étiquettes",
-    "settingsMore.tagLockedNote":
-        "Un technicien qui a besoin d'une catégorie que vous n'avez pas "
-        + "laissera la conversation sans étiquette plutôt que de demander. "
-        + "Revoyez la liste ci-dessous de temps en temps.",
+        "Tout le monde peut encore utiliser les étiquettes existantes.",
     "settingsMore.tagNeverUsed": "jamais utilisée",
     "settingsMore.tagOneThread": "1 conversation",
     "settingsMore.tagThreads": "{count} conversations",
@@ -1712,7 +1716,6 @@ private let settingsMoreIosTagsFr: [String: String] = [
 ]
 
 private let settingsMoreIosTemplatesEn: [String: String] = [
-    "settingsMore.createFirstTemplate": "Create your first template",
     "settingsMore.createTemplate": "Create template",
     "settingsMore.deleteTemplateBody":
         "It disappears from the composer's Templates picker for the whole "
@@ -1725,14 +1728,9 @@ private let settingsMoreIosTemplatesEn: [String: String] = [
     "settingsMore.noTemplatesYet":
         "No templates yet. Save a reply you send often, then insert it from "
         + "Templates in the composer.",
-    "settingsMore.oneSegmentPerSend": "1 segment per send",
     "settingsMore.previewFor": "Preview for {name}",
     "settingsMore.savedReplies": "Saved replies",
-    "settingsMore.savedReply": "Saved reply",
-    "settingsMore.segmentsPerSend": "{count} segments per send",
     "settingsMore.templateCategory": "Category (optional)",
-    "settingsMore.templateCategorySample": "Quoting",
-    "settingsMore.templateCounter": "{used}/{max}, ",
     "settingsMore.templateCreated": "Template created.",
     "settingsMore.templateDeleted": "Template deleted.",
     "settingsMore.templateMessage": "Message",
@@ -1746,15 +1744,12 @@ private let settingsMoreIosTemplatesEn: [String: String] = [
         + "sends.",
     "settingsMore.templatesIntro":
         "Replies you type all the time, saved once. Tap Templates in the "
-        + "composer to insert one. Anyone on the crew can add or change them.",
-    "settingsMore.updatedAgo": "Updated {ago}",
+        + "composer to insert one.",
     "settingsMore.updatedBy": "{line} by {editor}",
-    "settingsMore.updatedJustNow": "Updated just now",
     "settingsMore.updatedOn": "Updated {when}",
 ]
 
 private let settingsMoreIosTemplatesFr: [String: String] = [
-    "settingsMore.createFirstTemplate": "Créer votre premier modèle",
     "settingsMore.createTemplate": "Créer le modèle",
     "settingsMore.deleteTemplateBody":
         "Il disparaît du sélecteur Modèles du composeur pour toute "
@@ -1767,14 +1762,9 @@ private let settingsMoreIosTemplatesFr: [String: String] = [
     "settingsMore.noTemplatesYet":
         "Aucun modèle pour l'instant. Enregistrez une réponse que vous "
         + "envoyez souvent, puis insérez-la depuis Modèles dans le composeur.",
-    "settingsMore.oneSegmentPerSend": "1 segment par envoi",
     "settingsMore.previewFor": "Aperçu pour {name}",
     "settingsMore.savedReplies": "Réponses enregistrées",
-    "settingsMore.savedReply": "Réponse enregistrée",
-    "settingsMore.segmentsPerSend": "{count} segments par envoi",
     "settingsMore.templateCategory": "Catégorie (facultatif)",
-    "settingsMore.templateCategorySample": "Soumissions",
-    "settingsMore.templateCounter": "{used}/{max}, ",
     "settingsMore.templateCreated": "Modèle créé.",
     "settingsMore.templateDeleted": "Modèle supprimé.",
     "settingsMore.templateMessage": "Message",
@@ -1789,12 +1779,9 @@ private let settingsMoreIosTemplatesFr: [String: String] = [
         + "de l'envoi.",
     "settingsMore.templatesIntro":
         "Les réponses que vous tapez tout le temps, enregistrées une fois. "
-        + "Touchez Modèles dans le composeur pour en insérer une. Toute "
-        + "l'équipe peut en ajouter ou les modifier.",
-    "settingsMore.updatedAgo": "Mis à jour {ago}",
+        + "Touchez Modèles dans le composeur pour en insérer une.",
     "settingsMore.updatedBy": "{line} par {editor}",
-    "settingsMore.updatedJustNow": "Mis à jour à l'instant",
-    "settingsMore.updatedOn": "Mis à jour le {when}",
+    "settingsMore.updatedOn": "Mis à jour {when}",
 ]
 
 private let settingsMoreIosGreetingEn: [String: String] = [
@@ -1816,7 +1803,7 @@ private let settingsMoreIosGreetingEn: [String: String] = [
     "settingsMore.greetingSavedAfterHours": "Callers now hear your recording after hours.",
     "settingsMore.hearItBack": "Play",
     "settingsMore.micRefused":
-        "Allow the microphone in iOS Settings and try again, or record by phone.",
+        "Allow the microphone in iOS Settings and try again.",
     "settingsMore.micUnavailable":
         "The microphone is not available. Close any call and try again.",
     "settingsMore.nameIt": "Name",
@@ -1854,7 +1841,7 @@ private let settingsMoreIosGreetingFr: [String: String] = [
         "Vos appelants entendent maintenant votre enregistrement en dehors des heures.",
     "settingsMore.hearItBack": "Écouter",
     "settingsMore.micRefused":
-        "Autorisez le microphone dans les Réglages et réessayez, ou enregistrez par téléphone.",
+        "Autorisez le microphone dans les Réglages et réessayez.",
     "settingsMore.micUnavailable":
         "Le microphone n'est pas disponible. Terminez tout appel et "
         + "réessayez.",
@@ -1877,7 +1864,7 @@ private let settingsMoreIosGreetingFr: [String: String] = [
 ]
 
 private let settingsMoreIosTextEnableEn: [String: String] = [
-    "settingsMore.callMeInstead": "Call me instead",
+    "settingsMore.hostedCallWithCode": "Call with a code",
     "settingsMore.codeComingByCall": "You'll get a call at your number with the code.",
     "settingsMore.codeSentBySms": "Code sent by text to your number.",
     "settingsMore.fullStop": ".",
@@ -1893,7 +1880,7 @@ private let settingsMoreIosTextEnableEn: [String: String] = [
         "Waiting on carrier review, typically a few business days. Calls keep working with "
         + "your current carrier the whole time.",
     "settingsMore.hostedStateActionRequired":
-        "The carrier needs your signed authorization (LOA) and a recent bill before it can "
+        "The carrier needs your signed authorization and a recent bill before it can "
         + "continue.",
     "settingsMore.hostedStateInProgress":
         "Your documents are with the carrier for review. Nothing to do; texting turns on "
@@ -1902,10 +1889,14 @@ private let settingsMoreIosTextEnableEn: [String: String] = [
         "The carrier couldn't complete this. Check your documents and resubmit.",
     "settingsMore.hostedOwnerUploads": "An owner or admin uploads the authorization and bill.",
     "settingsMore.hostedAskOwnerToFix": "Ask an owner or admin to fix the documents and resubmit.",
-    "settingsMore.hostedDocsNote": "PDF only, under 5 MB each.",
+    "settingsMore.hostedDocsNote":
+        "PDF only, under 5 MB each. The letter must be signed in the last 90 days, and "
+        + "the bill less than 30 days old.",
+    "settingsMore.hostedVerifyTitle": "Verify you own this number",
+    "settingsMore.hostedVerifyWhen": "Only if the carrier asks for proof.",
     "settingsMore.hostedVerifyBody":
-        "If the carrier asks for proof, get a one-time code at {number} (by text, or an "
-        + "automated call if it can't receive texts) and enter it below.",
+        "A one-time code goes to {number}. A landline that can't get texts gets it by an "
+        + "automated call.",
     "settingsMore.hostedResubmitted": "Resubmitted. We'll run it past the carrier again.",
     "settingsMore.hostedRemoveTitle": "Remove texting from {number}?",
     "settingsMore.hostedRemoveBody":
@@ -1929,7 +1920,7 @@ private let settingsMoreIosTextEnableEn: [String: String] = [
     "settingsMore.replaceLoa": "Replace authorization",
     "settingsMore.resubmit": "Resubmit",
     "settingsMore.resubmitting": "Resubmitting…",
-    "settingsMore.textMeTheCode": "Text me the code",
+    "settingsMore.hostedTextACode": "Text a code",
     "settingsMore.uploadBill": "Upload bill",
     "settingsMore.uploadLoa": "Upload authorization",
     "settingsMore.verificationCode": "Verification code",
@@ -1937,7 +1928,7 @@ private let settingsMoreIosTextEnableEn: [String: String] = [
 ]
 
 private let settingsMoreIosTextEnableFr: [String: String] = [
-    "settingsMore.callMeInstead": "Appelez-moi plutôt",
+    "settingsMore.hostedCallWithCode": "Appeler avec un code",
     "settingsMore.codeComingByCall": "Vous recevrez un appel à votre numéro avec le code.",
     "settingsMore.codeSentBySms": "Code envoyé par texto à votre numéro.",
     "settingsMore.fullStop": ".",
@@ -1955,7 +1946,7 @@ private let settingsMoreIosTextEnableFr: [String: String] = [
         + "appels continuent de fonctionner avec votre fournisseur actuel pendant tout ce "
         + "temps.",
     "settingsMore.hostedStateActionRequired":
-        "Le fournisseur a besoin de votre autorisation signée (LOA) et d'une facture récente "
+        "Le fournisseur a besoin de votre autorisation signée et d'une facture récente "
         + "avant de pouvoir continuer.",
     "settingsMore.hostedStateInProgress":
         "Vos documents sont chez le fournisseur pour examen. Rien à faire ; les textos "
@@ -1968,11 +1959,14 @@ private let settingsMoreIosTextEnableFr: [String: String] = [
     "settingsMore.hostedAskOwnerToFix":
         "Demandez à un propriétaire ou à un administrateur de corriger les documents et de "
         + "renvoyer la demande.",
-    "settingsMore.hostedDocsNote": "PDF seulement, moins de 5 Mo chacun.",
+    "settingsMore.hostedDocsNote":
+        "PDF seulement, moins de 5 Mo chacun. La lettre doit être signée dans les 90 "
+        + "derniers jours et la facture dater de moins de 30 jours.",
+    "settingsMore.hostedVerifyTitle": "Vérifiez que ce numéro vous appartient",
+    "settingsMore.hostedVerifyWhen": "Seulement si le fournisseur demande une preuve.",
     "settingsMore.hostedVerifyBody":
-        "Si le fournisseur demande une preuve, obtenez un code à usage unique au {number} "
-        + "(par texto, ou par appel automatisé si la ligne ne reçoit pas de textos) et "
-        + "entrez-le ci-dessous.",
+        "Un code à usage unique est envoyé au {number}. Une ligne qui ne reçoit pas de "
+        + "textos le reçoit par appel automatisé.",
     "settingsMore.hostedResubmitted":
         "Demande renvoyée. Nous la soumettrons de nouveau au fournisseur.",
     "settingsMore.hostedRemoveTitle": "Retirer les textos du {number} ?",
@@ -1998,7 +1992,7 @@ private let settingsMoreIosTextEnableFr: [String: String] = [
     "settingsMore.replaceLoa": "Remplacer l'autorisation",
     "settingsMore.resubmit": "Soumettre de nouveau",
     "settingsMore.resubmitting": "Nouvelle soumission…",
-    "settingsMore.textMeTheCode": "Envoyez-moi le code par texto",
+    "settingsMore.hostedTextACode": "Envoyer un code par texto",
     "settingsMore.uploadBill": "Téléverser la facture",
     "settingsMore.uploadLoa": "Téléverser l'autorisation",
     "settingsMore.verificationCode": "Code de vérification",
@@ -2201,48 +2195,22 @@ private let settingsMoreIosRegistrationFr: [String: String] = [
 ]
 
 private let settingsMoreIosPortEn: [String: String] = [
-    "settingsMore.billUploaded": "Carrier bill uploaded.",
     "settingsMore.checkNumber": "Check the number",
     "settingsMore.createTransfer": "Create the transfer",
     "settingsMore.creating": "Creating…",
-    "settingsMore.cutoverExport": "Export your message history.",
-    "settingsMore.cutoverExportDetail": "The number moves, your old conversations do not.",
-    "settingsMore.cutoverKeepOld": "Keep your old service active.",
-    "settingsMore.cutoverKeepOldDetail":
-        "Cancelling before the transfer finishes can release the number "
-        + "back to the carrier, and that is the one way to genuinely lose it.",
-    "settingsMore.cutoverTellCrew": "Tell the crew the switch date.",
-    "settingsMore.cutoverTellCrewDetail":
-        "From that morning, calls and texts arrive in this inbox instead of "
-        + "the old one.",
-    "settingsMore.cutoverTextsTrail": "Expect texting to trail calls.",
-    "settingsMore.cutoverTextsTrailDetail":
-        "Voice and texting can finish on different clocks, so texts may "
-        + "take an extra day. We will tell you when both are live.",
+    "settingsMore.cutoverKeepOld":
+        "Keep your old service until your number moves. Cancelling it early can lose you the number.",
+    "settingsMore.cutoverTextsTrail": "Texts may take an extra day.",
     "settingsMore.submitTransfer": "Submit transfer",
 ]
 
 private let settingsMoreIosPortFr: [String: String] = [
-    "settingsMore.billUploaded": "Facture du fournisseur téléversée.",
     "settingsMore.checkNumber": "Vérifier le numéro",
     "settingsMore.createTransfer": "Créer le transfert",
     "settingsMore.creating": "Création…",
-    "settingsMore.cutoverExport": "Exportez votre historique de messages.",
-    "settingsMore.cutoverExportDetail":
-        "Le numéro change de main, pas vos anciennes conversations.",
-    "settingsMore.cutoverKeepOld": "Gardez votre ancien service actif.",
-    "settingsMore.cutoverKeepOldDetail":
-        "Annuler avant la fin du transfert peut rendre le numéro au "
-        + "fournisseur, et c'est la seule façon de le perdre pour de bon.",
-    "settingsMore.cutoverTellCrew": "Dites la date de bascule à l'équipe.",
-    "settingsMore.cutoverTellCrewDetail":
-        "À partir de ce matin-là, les appels et les textos arrivent dans "
-        + "cette boîte de réception plutôt que dans l'ancienne.",
-    "settingsMore.cutoverTextsTrail": "Les textos peuvent suivre les appels avec du retard.",
-    "settingsMore.cutoverTextsTrailDetail":
-        "La voix et les textos peuvent se terminer à des moments différents : "
-        + "les textos peuvent prendre une journée de plus. Nous vous dirons "
-        + "quand les deux seront actifs.",
+    "settingsMore.cutoverKeepOld":
+        "Gardez votre ancien service jusqu'au transfert. L'annuler avant peut vous faire perdre le numéro.",
+    "settingsMore.cutoverTextsTrail": "Les textos peuvent prendre une journée de plus.",
     "settingsMore.submitTransfer": "Soumettre le transfert",
 ]
 

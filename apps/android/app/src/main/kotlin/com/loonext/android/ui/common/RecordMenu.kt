@@ -130,7 +130,12 @@ internal fun ColumnScope.RecordMenuItems(
             }
             val tint = if (action.destructive) MaterialTheme.colorScheme.error else Color.Unspecified
             DropdownMenuItem(
-                text = { Text(t(action.labelKey), color = tint) },
+                text = {
+                    Text(
+                        if (action.count == null) t(action.labelKey) else t(action.labelKey, "count" to "${action.count}"),
+                        color = tint,
+                    )
+                },
                 enabled = action.enabled,
                 modifier = if (action.checked != null) {
                     // A state with no role read "not checked, Done, double-tap to toggle":

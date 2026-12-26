@@ -9,6 +9,7 @@ import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { LoadError } from "@/components/ui/load-error";
 import { RecordContextMenu } from "@/components/ui/record-menu";
 import { ResultsStatus } from "@/components/ui/results-status";
+import { PICKED_ROW_CLASS, useReportPicking } from "@/components/ui/selection-bar";
 import { useT } from "@/i18n/provider";
 import { flattenPages } from "@/lib/api/pagination";
 import { TASK_PAGE_LIMIT, useAllTasks, usePrefetchTask, useTasks } from "@/lib/api/tasks";
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 
 import { useTaskRowActions } from "./task-actions";
 import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox } from "./task-atoms";
+import { taskAssigneeIds } from "./task-assignees";
 import { TaskBulkBar } from "./task-bulk-bar";
 import { EmptyTasks } from "./task-empty";
 import { taskCallerName } from "./task-format";
@@ -49,11 +51,14 @@ export function TaskList({
   onChange,
   selection,
   onSelectionChange,
+  onPickingChange,
 }: {
   state: TaskPageState;
   onChange: (next: TaskPageState) => void;
   selection: Selection;
   onSelectionChange: (next: Selection | ((current: Selection) => Selection)) => void;
+  /** Whether the bar for the picked rows is showing. */
+  onPickingChange?: (picking: boolean) => void;
 }) {
   const t = useT();
   const filters = toTaskFilters(state);
@@ -64,6 +69,7 @@ export function TaskList({
     if (!next.delete(taskId)) next.add(taskId);
     return next;
   }), [onSelectionChange]);
+  useReportPicking(selection !== null && !open.isPending && !open.isError, onPickingChange);
 
   if (open.isPending) return <ListSkeleton rows={6} checkbox lines={2} className="space-y-4 px-2 pt-2" />;
   if (open.isError) {
@@ -246,7 +252,12 @@ function TaskRowView({
 
   return (
     <RecordContextMenu actions={actions}>
-      <li className="group/task relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-app-ctrl px-2 py-2 transition-colors duration-150 ease-out hover:bg-app-hover md:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+      <li
+        className={cn(
+          "group/task relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-app-ctrl px-2 py-2 transition-colors duration-150 ease-out hover:bg-app-hover md:grid-cols-[auto_minmax(0,1fr)_auto_auto]",
+          selected && PICKED_ROW_CLASS,
+        )}
+      >
         {selected === null ? (
           <TaskDoneCheckbox task={task} className="z-10 self-start" />
         ) : (
@@ -293,7 +304,11 @@ function TaskRowView({
         {showPeople && (
           <div
             inert={selecting}
-            className="z-10 col-start-3 row-span-2 row-start-1 flex justify-end md:col-start-4 md:w-20"
+            className={cn(
+              "z-10 col-start-3 row-span-2 row-start-1 flex justify-end md:col-start-4 md:w-20",
+              // While picking, the bar assigns. The space stays, so nothing moves.
+              selecting && taskAssigneeIds(task).length === 0 && "invisible",
+            )}
           >
             <InlineAssignee task={task} />
           </div>

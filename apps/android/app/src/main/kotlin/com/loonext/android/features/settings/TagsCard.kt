@@ -1,23 +1,20 @@
 package com.loonext.android.features.settings
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Button
 import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
 import com.loonext.android.ui.common.InlineError
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,7 +24,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
@@ -38,10 +34,12 @@ import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.TagUsage
 import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.TimedText
+import com.loonext.android.ui.common.assertAboveIme
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
@@ -63,8 +61,8 @@ import kotlinx.serialization.json.put
  * counts, and the dead ones are all at the bottom with zero.
  *
  * *Applying: Meaningful Highlights & Context — the count IS the insight here,
- * so it is the thing the eye lands on. Zen of Clarity — one row per tag, one
- * action, and the merge picker only appears once somebody asks for it.*
+ * so it is the thing the eye lands on. Zen of Clarity — one plain row per tag,
+ * and what can be done with it opens when the row is pressed.*
  */
 @Composable
 fun TagsCard(
@@ -79,6 +77,7 @@ fun TagsCard(
     val locale = LocalAppLocale.current
     var refreshKey by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf<LoadState<List<TagUsage>>>(LoadState.Loading) }
+    var editing by remember { mutableStateOf<TagUsage?>(null) }
     var merging by remember { mutableStateOf<TagUsage?>(null) }
 
     LaunchedEffect(scope.companyId, refreshKey) {
@@ -103,10 +102,8 @@ fun TagsCard(
         is LoadState.Ready -> {
             val rows = current.value
             if (rows.isNotEmpty()) {
-                if (canManage) {
-                    TagLockCard(scope, company, onCompanyUpdated)
-                }
                 SettingsCard(
+                    anchor = "tags",
                     title = t("settingsMore.tagsTitle"),
                     description = t("settingsMore.tagsDesc"),
                 ) {
@@ -114,17 +111,36 @@ fun TagsCard(
                         if (index > 0) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
-                        TagUsageRow(
-                            scope = scope,
-                            repo = repo,
-                            row = row,
-                            canManage = canManage,
-                            canMerge = canManage && rows.size > 1,
-                            onMerge = { merging = row },
-                            onChanged = { refreshKey++ },
+                        ItemRow(
+                            title = row.name,
+                            detail = tagDetail(row),
+                            detailLines = 3,
+                            onOpen = { editing = row }.takeIf { canManage },
                         )
                     }
+                    if (canManage) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        TagLockRow(scope, company, onCompanyUpdated)
+                    }
                 }
+            }
+
+            editing?.let { tag ->
+                TagDialog(
+                    scope = scope,
+                    repo = repo,
+                    tag = tag,
+                    canMerge = rows.size > 1,
+                    onDismiss = { editing = null },
+                    onMerge = {
+                        editing = null
+                        merging = tag
+                    },
+                    onSaved = {
+                        editing = null
+                        refreshKey++
+                    },
+                )
             }
 
             merging?.let { from ->
@@ -144,121 +160,80 @@ fun TagsCard(
     }
 }
 
-/**
- * One tag: what it is called, what it means, and how much it is used.
- *
- * # Why the description is editable from HERE and nowhere else
- *
- * A description answers "does this mean the same thing as that one?", and this
- * list is the only screen where somebody asks that question. Putting the editor
- * behind a separate tag screen would mean the answer gets written somewhere
- * other than where it is needed.
- *
- * *Applying: Zen of Clarity — the editor is a pencil that opens on the row, not
- * a permanent field per tag; forty always-open inputs would bury the counts
- * that are the point of the list.*
- */
+/** How much a tag is used, and what it means when somebody has said. */
 @Composable
-private fun TagUsageRow(
+private fun tagDetail(row: TagUsage): TimedText {
+    val uses = usesLabel(row.uses)
+    val description = row.description?.takeIf { it.isNotBlank() }
+    // Last used beside the count: a tag with forty uses and nothing since March is
+    // a category the crew has stopped believing in, and the count alone cannot say that.
+    return timedText { time ->
+        listOfNotNull(uses + lastUsedSuffix(row.last_used, time), description).joinToString("\n")
+    }
+}
+
+/** What can be done with one tag: say what it means, or fold it into another. */
+@Composable
+private fun TagDialog(
     scope: SettingsScope,
     repo: MessagingRepository,
-    row: TagUsage,
-    canManage: Boolean,
+    tag: TagUsage,
     canMerge: Boolean,
+    onDismiss: () -> Unit,
     onMerge: () -> Unit,
-    onChanged: () -> Unit,
+    onSaved: () -> Unit,
 ) {
-    var editing by remember(row.tag_id) { mutableStateOf(false) }
-    var draft by remember(row.tag_id) { mutableStateOf(row.description.orEmpty()) }
+    var draft by remember(tag.tag_id) { mutableStateOf(tag.description.orEmpty()) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     // #228: the save failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
     val coroutines = rememberCoroutineScope()
 
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(row.name, style = MaterialTheme.typography.bodyLarge)
-                val uses = usesLabel(row.uses)
-                // Last used beside the count: a tag with forty uses and nothing
-                // since March is a category the crew has stopped believing in,
-                // and the count alone cannot say that.
-                val usage = timedText { time -> uses + lastUsedSuffix(row.last_used, time) }
-                Text(
-                    usage.visible,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.spokenAs(usage),
-                )
-            }
-            if (canManage) {
-                Spacer(Modifier.width(8.dp))
-                SecondaryButton(compact = true, onClick = {
-                    draft = row.description.orEmpty()
-                    editing = !editing
-                }) {
-                    Text(
-                        if (row.description.isNullOrBlank()) {
-                            t("settingsMore.describe")
-                        } else {
-                            t("settingsMore.edit")
-                        },
-                    )
-                }
-            }
-            if (canMerge) {
-                Spacer(Modifier.width(8.dp))
-                SecondaryButton(compact = true, onClick = onMerge) { Text(t("settingsMore.merge")) }
-            }
-        }
-
-        if (editing) {
-            Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
-                value = draft,
-                onValueChange = { if (it.length <= TAG_DESCRIPTION_MAX) draft = it },
-                placeholder = { Text(t("settingsMore.tagDescribePlaceholder")) },
-                singleLine = true,
-                enabled = !saving,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SecondaryButton(
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text(tag.name) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).assertAboveIme("dialog")) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { if (it.length <= TAG_DESCRIPTION_MAX) draft = it },
+                    label = { Text(t("settingsMore.tagDescriptionLabel")) },
                     enabled = !saving,
-                    onClick = {
-                        error = null
-                        saving = true
-                        coroutines.launch {
-                            try {
-                                repo.describeTag(scope.companyId, row.tag_id, draft.trim())
-                                editing = false
-                                onChanged()
-                            } catch (cause: Exception) {
-                                error = cause.userMessage(locale)
-                            } finally {
-                                saving = false
-                            }
-                        }
-                    },
-                    compact = true,
-                ) { Text(if (saving) t("common.saving") else t("common.save")) }
-                SecondaryButton(compact = true, enabled = !saving, onClick = { editing = false }) {
-                    Text(
-                        t("common.cancel"),
-                    )
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                InlineError(error)
+                if (canMerge) {
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton(compact = true, enabled = !saving, onClick = onMerge) {
+                        Text(t("settingsMore.merge"))
+                    }
                 }
             }
-        } else if (!row.description.isNullOrBlank()) {
-            Text(
-                row.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-        InlineError(error)
-    }
+        },
+        confirmButton = {
+            Button(
+                enabled = !saving,
+                onClick = {
+                    error = null
+                    saving = true
+                    coroutines.launch {
+                        try {
+                            repo.describeTag(scope.companyId, tag.tag_id, draft.trim())
+                            onSaved()
+                        } catch (cause: Exception) {
+                            error = cause.userMessage(locale)
+                        } finally {
+                            saving = false
+                        }
+                    }
+                },
+            ) { Text(if (saving) t("common.saving") else t("common.save")) }
+        },
+        dismissButton = {
+            SecondaryButton(onClick = onDismiss, enabled = !saving) { Text(t("common.cancel")) }
+        },
+    )
 }
 
 /** Mirrors tags_description_len: a sentence, not a policy. */
@@ -394,7 +369,7 @@ private fun MergeTagDialog(
  * uncategorised, and the workspace loses the data it turned this on to protect.
  */
 @Composable
-private fun TagLockCard(
+private fun TagLockRow(
     scope: SettingsScope,
     company: CompanyView,
     onCompanyUpdated: (CompanyView) -> Unit,
@@ -405,15 +380,13 @@ private fun TagLockCard(
     // #228: the save failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
 
-    SettingsCard(
-        title = t("settingsMore.tagLockTitle"),
-        description = t("settingsMore.tagLockDesc"),
-    ) {
+    SettingsRowAnchor(anchor = "tag-lock") {
         LabeledSwitchRow(
             label = t("settingsMore.tagLockLabel"),
             supporting = t("settingsMore.tagLockSupporting"),
             checked = company.tags_locked,
             enabled = !saving,
+            modifier = Modifier.padding(top = 6.dp),
             onCheckedChange = { next ->
                 error = null
                 saving = true
@@ -429,10 +402,6 @@ private fun TagLockCard(
                 }
             },
         )
-        if (company.tags_locked) {
-            Spacer(Modifier.height(6.dp))
-            ReadOnlyLine(t("settingsMore.tagLockedNote"))
-        }
         InlineError(error)
     }
 }

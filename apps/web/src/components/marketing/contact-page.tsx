@@ -12,7 +12,6 @@ import {
   LEGAL_ENTITY_NAME,
   MAILING_ADDRESS,
   SECURITY_EMAIL,
-  SUPPORT_EMAIL,
 } from "@/lib/marketing/business";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
 
@@ -41,8 +40,7 @@ function ContactLink({
  * plus the founder reply promise. The form POSTs to the PUBLIC POST /contact
  * endpoint (apps/api/src/routes/contact.ts), which forwards the message to the
  * support inbox and acknowledges the sender, so the reply promise stays
- * literally true. A pre-filled mailto remains as a fallback for people who
- * prefer their own mail client.
+ * literally true. The support address stands under the form, once.
  *
  * ## D138 — one body, two routes
  *
@@ -85,20 +83,6 @@ export function ContactPageBody({ locale = "en" }: { locale?: MarketingLocale })
           </FrCard>
 
           <div className="space-y-6">
-            <FrCard well className="p-6">
-              <h2 className="fr-h3 text-[color:var(--fr-ink)]">
-                {copy.supportHeading}
-              </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-[color:var(--fr-ink-70)]">
-                {copy.supportBody}
-              </p>
-              <p className="mt-2">
-                <ContactLink href={`mailto:${SUPPORT_EMAIL}`}>
-                  {SUPPORT_EMAIL}
-                </ContactLink>
-              </p>
-            </FrCard>
-
             <FrCard well className="p-6">
               <h2 className="fr-h3 text-[color:var(--fr-ink)]">
                 {copy.securityHeading}

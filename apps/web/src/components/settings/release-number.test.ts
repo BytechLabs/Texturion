@@ -92,8 +92,7 @@ describe("releaseNumberBody — the promise it must not make under a hold", () =
     // The whole defect, asserted across every hold there is rather than the one
     // that prompted it — a third `NumberHoldState` must not quietly reopen it.
     const holds: NumberHoldState[] = [
-      { kind: "over_allowance", allowance: 1 },
-      { kind: "over_allowance", allowance: null },
+      { kind: "over_allowance" },
       { kind: "subscription_inactive" },
       { kind: "unknown" },
     ];
@@ -108,7 +107,7 @@ describe("releaseNumberBody — the promise it must not make under a hold", () =
     // Bringing the number back leaves the line working and its control is a
     // link away on the same card. Somebody who reached the irreversible button
     // by process of elimination should be told there was no elimination to do.
-    const body = releaseNumberBody({ kind: "over_allowance", allowance: 1 });
+    const body = releaseNumberBody({ kind: "over_allowance" });
     expect(body).toContain("rather than by bringing it back");
     expect(body).toContain("stops being over its allowance");
     expect(body).toContain("what you pay doesn't change");
@@ -129,7 +128,7 @@ describe("releaseNumberBody — the promise it must not make under a hold", () =
     // catches.
     const bodies = [
       releaseNumberBody(null),
-      releaseNumberBody({ kind: "over_allowance", allowance: 1 }),
+      releaseNumberBody({ kind: "over_allowance" }),
       releaseNumberBody({ kind: "subscription_inactive" }),
       releaseNumberBody({ kind: "unknown" }),
     ];
