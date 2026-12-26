@@ -65,6 +65,7 @@ describe("invite acceptance", () => {
   it.each([
     ["conflict", "This invite can't be used", "link", "Open Loonext"],
     ["not_found", "This invite link doesn't work", "link", "Open Loonext"],
+    ["validation_failed", "This invite link doesn't work", "link", "Open Loonext"],
     ["forbidden", "This invite belongs to another email", "button", "Use a different account"],
     ["internal_error", "Something went wrong", "button", "Try again"],
   ] as const)("titles a %s refusal with what happened, over one thing to do", async (code, title, role, next) => {

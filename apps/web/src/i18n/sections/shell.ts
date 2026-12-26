@@ -217,7 +217,7 @@ export const shellEn = {
   paletteDescription:
     "Jump to a conversation, contact, task, file, template, or page, or act " +
     "on the open conversation",
-  paletteSearchPlaceholder: "Search conversations, contacts, tasks, files…",
+  paletteSearchPlaceholder: "Search everything",
   noMatches: "No matches.",
   searching: "Searching…",
   searchFailed: "Couldn't search. Check your connection and try again.",
@@ -635,8 +635,7 @@ export const shellFr: Translated<typeof shellEn> = {
   paletteDescription:
     "Accédez à une conversation, un contact, une tâche, un fichier, un " +
     "modèle ou une page, ou agissez sur la conversation ouverte",
-  paletteSearchPlaceholder:
-    "Rechercher conversations, contacts, tâches, fichiers…",
+  paletteSearchPlaceholder: "Rechercher partout",
   noMatches: "Aucun résultat.",
   searching: "Recherche…",
   searchFailed:
