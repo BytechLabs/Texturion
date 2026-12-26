@@ -17,10 +17,13 @@ import { cn } from "@/lib/utils";
  */
 export function HeaderMoreMenu({
   children,
+  name,
   className,
   onCloseAutoFocus,
 }: {
   children: React.ReactNode;
+  /** What the menu acts on, for a pane that sits beside another with a menu of its own. */
+  name?: string;
   className?: string;
   /** For an item that hides this menu's button, which can't take the focus back. */
   onCloseAutoFocus?: (event: Event) => void;
@@ -33,7 +36,7 @@ export function HeaderMoreMenu({
           variant="ghost"
           size="icon-sm"
           className={cn("-mx-1.5", className)}
-          aria-label={t("thread.moreActions")}
+          aria-label={name ? t("recordMenu.moreActionsFor", { name }) : t("thread.moreActions")}
         >
           <MoreHorizontal strokeWidth={1.75} aria-hidden />
         </Button>

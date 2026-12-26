@@ -92,7 +92,8 @@ const page = () => (
   </QueryClientProvider>
 );
 
-const openMenu = () => fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+const openMenu = (name = "More actions for Inbox") =>
+  fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
 const box = (name: string) => screen.getByRole("checkbox", { name: `Select conversation with ${name}` });
 const isPicked = (name: string) => box(name).getAttribute("aria-checked") === "true";
 
@@ -112,7 +113,7 @@ it("starts from the header's menu with nothing picked, and the X gives the heade
   expect(bar.getByRole<HTMLButtonElement>("button", { name: "Close" }).disabled).toBe(true);
   expect(screen.queryByRole("link", { name: "New text" })).toBeNull();
 
-  openMenu();
+  openMenu("More actions");
   const items = await screen.findAllByRole("menuitem");
   expect(items.map((item) => item.textContent)).toEqual(["Select all 2 loaded"]);
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });

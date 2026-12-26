@@ -163,7 +163,7 @@ export function InboxPane({
             >
               <Search className="size-4" strokeWidth={1.75} aria-hidden />
             </Button>
-            <HeaderMoreMenu onCloseAutoFocus={focusSelectionBar}>
+            <HeaderMoreMenu name={t("inbox.title")} onCloseAutoFocus={focusSelectionBar}>
               <DropdownMenuItem
                 className="min-h-11 md:min-h-8"
                 disabled={!canPick}
