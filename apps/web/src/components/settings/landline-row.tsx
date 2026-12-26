@@ -61,7 +61,7 @@ function LandlineDocuments({
   const [loa, setLoa] = useState<File | null>(null);
   const [bill, setBill] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const isChosen = Boolean(loa || bill);
+  const isChosen = loa !== null || bill !== null;
   // No tick on papers the carrier may have turned down.
   const isRefused = order.status !== "pending";
 
