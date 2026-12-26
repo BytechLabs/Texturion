@@ -34,8 +34,7 @@ export const settingsMoreEn = {
   /* #228 — the usage export. Both phones have had these three; the web
      read the English off packages/shared. */
   exportUsageAction: "Export usage",
-  exportUsageBlurb: "Your texts, calls and storage for a period, as a file for whoever does your books.",
-  exportUsageNote: "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
+  exportUsageNote: "The file has no prices and is not an invoice.",
   /*
    * #244 — the on-call card's heading. Both phones read it from settingsMore.onCallTitle; the shared module held the English.
    */
@@ -182,25 +181,11 @@ export const settingsMoreEn = {
   /* Tell your customers where you went (#481) */
   offRampTitle: "Tell your customers where you went",
   offRampLead: "Anyone who texts your old number gets this back, once each.",
-  offRampHoldEndedOn: "The hold ended on",
-  offRampStopsOn: "It stops on",
-  offRampAfterEnded:
-    ". We are not holding the number for you any more. Once it goes back to " +
-    "the phone company we can't answer it, and texts to it reach whoever gets " +
-    "it next.",
-  offRampAfterUpcoming:
-    ", when the number goes back to the phone company. After that we can't " +
-    "answer it, and texts to it reach whoever gets it next.",
-  offRampNoDate:
-    "It stops when the number goes back to the phone company. After that we " +
-    "can't answer it, and texts to it reach whoever gets it next.",
   offRampPlaceholder:
     "We've moved to (416) 555-0123. Call or text us there and we'll pick " +
     "right up.",
   offRampAria: "Message sent to customers who text your old number",
-  offRampNothingSent: "Nothing is sent until you write something here.",
-  offRampCharacterCount:
-    "{count} of {max} characters. Your words, sent as they are.",
+  offRampCharacterCount: "{count} of {max} characters.",
   offRampTurnOff: "Turn off",
   offRampStartSending: "Start sending this",
 
@@ -473,10 +458,6 @@ export const settingsMoreEn = {
   quietFromAria: "Quiet from",
   quietUntilAria: "Quiet until",
   quietTo: "to",
-
-  /* The referral card (#399). Its other words are in domain.ts, shared with the ask. */
-  referralMonthsEarnedOne: "{count} free month earned so far.",
-  referralMonthsEarnedMany: "{count} free months earned so far.",
 
   /* A carrier said no (#352) */
   rejectionUnknownWhat: "The carrier turned this down without a clear reason.",
@@ -849,18 +830,36 @@ export const settingsMoreEn = {
     "Couldn't add texting to this number. Try again in a moment.",
 
   /* What the workspace is storing (#121/D34) */
-  storageReceived: "Attachments received",
-  storageSent: "Attachments sent",
-  storageNotes: "Files your crew added",
-  storageVoicemail: "Voicemail recordings",
-  storageOther: "Other files",
-  storageEmpty:
-    "Nothing stored yet. Attachments in and out, files your crew adds, and " +
-    "voicemail recordings are all free on every plan.",
-  storageTotal: "{size} stored",
-  storageFree: "Free on every plan",
-  storageBarAria: "Storage: {parts}. Free on every plan.",
-  storageBarPart: "{size} {kind}",
+
+  /* Settings, Usage. */
+  usageWithinFairUse: "Within fair use",
+  usageOnPacePast: "On pace to go past your plan",
+  usagePastPlan: "Past what your plan includes",
+  usageExtraSoFar: "{amount} extra so far.",
+  usageExtraByEnd: "About {amount} extra by the end of the period.",
+  usageDelivered: "Texts delivered",
+  usageNotDelivered: "{count} didn't get through",
+  usageOnTheWay: "{count} still on their way",
+  usageMessagesCount: "{count} messages",
+  usageOnlyOwnerCap: "Only the owner can change this",
+  usageCapNote: "At the cap, sending and calling pause. Nothing is billed past it.",
+  usageCallsPauseAt: "and {count} calling minutes",
+  usageCapMostExtra: "At most {amount} extra a month.",
+  usageCapSaved: "Your spending cap is now {count} messages.",
+  usagePausedTexts: "Sending is paused until {date}. You reached your spending cap. Texts to you still arrive.",
+  usagePausedCalls: "Calling is paused until {date}. You reached your spending cap. Missed callers still get your text-back.",
+  usagePausedBoth: "Sending and calling are paused until {date}. You reached your spending cap. Texts to you still arrive, and missed callers still get your text-back.",
+  usageNearCapMessages: "Sending pauses soon. You used {used} of the {cap} messages your spending cap allows.",
+  usageNearCapMinutes: "Calling pauses soon. You used {used} of the {cap} minutes your spending cap allows.",
+  usageRaiseCap: "Raise the cap",
+  usageSent: "Messages sent",
+  usageOfIncluded: "{used} of {included} included",
+  usageExtraMessages: "Extra messages",
+  usageReceived: "Messages received",
+  usageAlwaysFree: "Always free",
+  usageCallingMinutes: "Calling minutes",
+  usageExtraMinutes: "Extra minutes",
+  usageCounting: "A text counts as one message for every 160 characters, or 70 with emoji. A photo counts as three.",
 
   /* The timezone picker (D15) */
   timezoneSearchPlaceholder: "Search time zones…",
@@ -1061,8 +1060,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   extraNumberStarterCap: "Le forfait Starter s'arrête à {max} numéros (1 inclus + 1 supplémentaire). Passez à Pro pour en avoir plus.",
   extraNumberCurrency: "Les numéros supplémentaires sont facturés en dollars américains et ne peuvent pas encore être ajoutés à un abonnement facturé dans une autre devise. Écrivez au soutien et nous arrangerons cela.",
   exportUsageAction: "Exporter l'utilisation",
-  exportUsageBlurb: "Vos textos, vos appels et votre stockage pour une période, sous forme de fichier pour la personne qui tient vos livres.",
-  exportUsageNote: "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas une copie de votre facture Stripe.",
+  exportUsageNote: "Le fichier ne contient aucun prix et n'est pas une facture.",
   onCallTitle: "De garde",
 
 
@@ -1215,27 +1213,11 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   offRampLead:
     "Toute personne qui texte votre ancien numéro reçoit ceci en retour, une " +
     "seule fois.",
-  offRampHoldEndedOn: "La retenue a pris fin le",
-  offRampStopsOn: "Cela s'arrête le",
-  offRampAfterEnded:
-    ". Nous ne retenons plus le numéro pour vous. Une fois qu'il est retourné " +
-    "à la compagnie de téléphone, nous ne pouvons plus y répondre, et les " +
-    "textos qui y sont envoyés se rendent à la personne qui l'obtient ensuite.",
-  offRampAfterUpcoming:
-    ", quand le numéro retourne à la compagnie de téléphone. Après cela, nous " +
-    "ne pouvons plus y répondre, et les textos qui y sont envoyés se rendent " +
-    "à la personne qui l'obtient ensuite.",
-  offRampNoDate:
-    "Cela s'arrête quand le numéro retourne à la compagnie de téléphone. " +
-    "Après cela, nous ne pouvons plus y répondre, et les textos qui y sont " +
-    "envoyés se rendent à la personne qui l'obtient ensuite.",
   offRampPlaceholder:
     "Nous avons déménagé au (416) 555-0123. Appelez-nous ou textez-nous là " +
     "et nous répondrons tout de suite.",
   offRampAria: "Message envoyé aux clients qui textent votre ancien numéro",
-  offRampNothingSent: "Rien n'est envoyé tant que vous n'écrivez rien ici.",
-  offRampCharacterCount:
-    "{count} caractères sur {max}. Vos mots, envoyés tels quels.",
+  offRampCharacterCount: "{count} caractères sur {max}.",
   offRampTurnOff: "Désactiver",
   offRampStartSending: "Commencer à l'envoyer",
 
@@ -1505,8 +1487,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   quietUntilAria: "Silence jusqu'à",
   quietTo: "à",
 
-  referralMonthsEarnedOne: "{count} mois gratuit obtenu jusqu'à maintenant.",
-  referralMonthsEarnedMany: "{count} mois gratuits obtenus jusqu'à maintenant.",
 
   rejectionUnknownWhat: "Le fournisseur a refusé la demande sans raison claire.",
   rejectionUnknownFix: "Comparez vos renseignements à vos documents, et écrivez-nous si tout semble correct.",
@@ -1900,20 +1880,35 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   textEnableStartFailed:
     "Impossible d'ajouter les textos à ce numéro. Réessayez dans un moment.",
 
-  storageReceived: "Pièces jointes reçues",
-  storageSent: "Pièces jointes envoyées",
-  storageNotes: "Fichiers ajoutés par votre équipe",
-  storageVoicemail: "Enregistrements de boîte vocale",
-  storageOther: "Autres fichiers",
-  storageEmpty:
-    "Rien de stocké pour l'instant. Les pièces jointes reçues et envoyées, " +
-    "les fichiers ajoutés par votre équipe et les enregistrements de boîte vocale sont " +
-    "gratuits sur tous les forfaits.",
-  storageTotal: "{size} stockés",
-  storageFree: "Gratuit sur tous les forfaits",
-  storageBarAria:
-    "Stockage : {parts}. Gratuit sur tous les forfaits.",
-  storageBarPart: "{size} de {kind}",
+
+  usageWithinFairUse: "Dans les limites de l'utilisation équitable",
+  usageOnPacePast: "En voie de dépasser votre forfait",
+  usagePastPlan: "Au-delà de ce que votre forfait inclut",
+  usageExtraSoFar: "{amount} de plus jusqu'ici.",
+  usageExtraByEnd: "Environ {amount} de plus d'ici la fin de la période.",
+  usageDelivered: "Textos livrés",
+  usageNotDelivered: "{count} ne sont pas passés",
+  usageOnTheWay: "{count} encore en route",
+  usageMessagesCount: "{count} messages",
+  usageOnlyOwnerCap: "Seul le propriétaire peut changer ceci",
+  usageCapNote: "Au plafond, les envois et les appels s'arrêtent. Rien n'est facturé au-delà.",
+  usageCallsPauseAt: "et {count} minutes d'appel",
+  usageCapMostExtra: "Au plus {amount} de plus par mois.",
+  usageCapSaved: "Votre plafond de dépenses est maintenant de {count} messages.",
+  usagePausedTexts: "Les envois sont en pause jusqu'au {date}. Vous avez atteint votre plafond de dépenses. Les textos entrants arrivent toujours.",
+  usagePausedCalls: "Les appels sont en pause jusqu'au {date}. Vous avez atteint votre plafond de dépenses. Les appelants manqués reçoivent toujours votre texto de rappel.",
+  usagePausedBoth: "Les envois et les appels sont en pause jusqu'au {date}. Vous avez atteint votre plafond de dépenses. Les textos entrants arrivent toujours, et les appelants manqués reçoivent toujours votre texto de rappel.",
+  usageNearCapMessages: "Les envois s'arrêtent bientôt. Vous avez utilisé {used} des {cap} messages que permet votre plafond de dépenses.",
+  usageNearCapMinutes: "Les appels s'arrêtent bientôt. Vous avez utilisé {used} des {cap} minutes que permet votre plafond de dépenses.",
+  usageRaiseCap: "Relever le plafond",
+  usageSent: "Messages envoyés",
+  usageOfIncluded: "{used} sur {included} inclus",
+  usageExtraMessages: "Messages supplémentaires",
+  usageReceived: "Messages reçus",
+  usageAlwaysFree: "Toujours gratuits",
+  usageCallingMinutes: "Minutes d'appel",
+  usageExtraMinutes: "Minutes supplémentaires",
+  usageCounting: "Un texto compte pour un message par tranche de 160 caractères, ou 70 avec des émojis. Une photo compte pour trois.",
 
   timezoneSearchPlaceholder: "Rechercher un fuseau horaire…",
   timezoneNoMatch: "Aucun fuseau horaire ne correspond.",

@@ -200,8 +200,8 @@ class CancellationFlowTest {
      * half begins, nothing may stand between the card rendering and the button
      * that leaves: no second early return, no conditional statement, no flag
      * that has to be flipped first. The number that has to hold is one action
-     * from landing on the billing screen, which is what the "Change card or
-     * invoices" button beside it costs.
+     * from landing on the billing screen, which is what the "Payment and
+     * invoices" row above it costs.
      */
     @Test
     fun `the way out is on the card from the first frame, with nothing tapped first`() {
@@ -268,7 +268,7 @@ class CancellationFlowTest {
         val cardIndent = Regex("(?m)^([ \\t]*)if \\(!SettingsRoleGate").find(body)
             ?.groupValues?.get(1)?.length ?: -1
         assertTrue("could not read the card's own statement indentation", cardIndent > 0)
-        val leaveButton = Regex("(?m)^([ \\t]*)Button\\(").findAll(body)
+        val leaveButton = Regex("(?m)^([ \\t]*)SecondaryButton\\(").findAll(body)
             .lastOrNull { it.range.first < confirm }
         assertTrue(
             "could not find the leave button's declaration. If it was reformatted, " +
@@ -410,7 +410,7 @@ class CancellationFlowTest {
      *
      * So: an ALLOWLIST OF TWO, not a search for suspect conditions. There are
      * exactly two reasons this card may be absent — the reader cannot manage
-     * billing, and there is no live subscription to cancel — and any third
+     * billing, and there is nothing left to cancel — and any third
      * condition, of any shape, takes the way out away from somebody. A list of
      * forbidden conditions could always be added to; a list of the two permitted
      * ones cannot be walked past.
@@ -422,9 +422,9 @@ class CancellationFlowTest {
             "a condition was added between landing on the billing screen and the " +
                 "card that carries the way out. Only two may stand there: whether " +
                 "the reader can manage billing, and whether there is a live " +
-                "subscription to cancel. Anything else withdraws the exit from " +
+                "subscription that isn't ending already. Anything else withdraws the exit from " +
                 "somebody permanently, and no notice anywhere says it has happened.",
-            listOf("canManage", "company.subscriptionActive"),
+            listOf("canManage", "(company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end"),
             open,
         )
     }
@@ -654,18 +654,28 @@ class CancellationFlowTest {
     }
 
     @Test
-    fun `the export offer and the confirm button are on the same card`() {
+    fun `the question comes before the way out, and what we answer after it`() {
         val body = cancelCard()
-        val export = body.indexOf("csv.start(")
         val confirm = body.indexOf(ExitPath.EXIT_KEY)
-        assertTrue("the cancel card must offer the contacts export", export > 0)
-        assertTrue("and the confirm button lives on the same card", confirm > 0)
         assertTrue(
-            "the export is offered before the way out, so the last thing somebody " +
-                "sees before the handoff is their own customer list rather than a " +
-                "link they will never come back for",
-            export < confirm,
+            "the button leaves the app, so a question under it is never answered",
+            body.indexOf("ReasonQuestion(") in 0..confirm,
         )
+        assertTrue(
+            "the question must arrive folded, or it pushes the way out down the page",
+            reasonQuestion().contains("var open by rememberSaveable { mutableStateOf(false) }"),
+        )
+        listOf("pausedCancelNote(", "CancellationOfferNote(").forEach { below ->
+            assertTrue("$below must stay under the button that leaves", body.indexOf(below) > confirm)
+        }
+        assertFalse("nothing on this card is louder than leaving", Regex("(?m)^\\s*Button\\(").containsMatchIn(body))
+    }
+
+    /** Somebody winding down still needs their customer list, from the day the end is set. */
+    @Test
+    fun `a scheduled cancellation offers the contacts export`() {
+        assertTrue(composable("StatusNotices").contains("ExportContactsButton(scope)"))
+        assertTrue(composable("ExportContactsButton").contains("csv.start("))
     }
 
     @Test
@@ -693,10 +703,8 @@ class CancellationFlowTest {
     }
 
     @Test
-    fun `only the question folds, never the export or the way out`() {
-        val question = reasonQuestion()
-        assertFalse(question.contains("csv."))
-        assertFalse(question.contains(ExitPath.EXIT_KEY))
+    fun `only the question folds, never the way out`() {
+        assertFalse(reasonQuestion().contains(ExitPath.EXIT_KEY))
     }
 
     // -- helpers -------------------------------------------------------------

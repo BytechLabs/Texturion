@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   EXPORT_USAGE_ACTION,
-  EXPORT_USAGE_BLURB,
   EXPORT_USAGE_NOTE,
   lastCompleteMonth,
   USAGE_EXPORT_CAPABILITY,
@@ -96,17 +95,10 @@ describe("the words and the gate", () => {
   });
 
   it("says what the file is not, where the decision is made", () => {
-    expect(look(WEB_EN, EXPORT_USAGE_NOTE)).toContain(
-      "not a copy of your Stripe invoice",
-    );
+    expect(look(WEB_EN, EXPORT_USAGE_NOTE)).toContain("is not an invoice");
     // The same disclaimer in French. A bookkeeper expecting an invoice is the
     // person this sentence exists for, and they do not stop existing in Quebec.
-    expect(look(WEB_FR, EXPORT_USAGE_NOTE)).toMatch(/pas une copie de votre facture/i);
-  });
-
-  it("names no customer data in the promise it makes", () => {
-    expect(look(WEB_EN, EXPORT_USAGE_BLURB)).toContain("texts, calls and storage");
-    expect(look(WEB_FR, EXPORT_USAGE_BLURB)).toMatch(/textos.*appels.*stockage/i);
+    expect(look(WEB_FR, EXPORT_USAGE_NOTE)).toMatch(/n'est pas une facture/i);
   });
 
   it("has an action label short enough for a phone row, in both languages", () => {

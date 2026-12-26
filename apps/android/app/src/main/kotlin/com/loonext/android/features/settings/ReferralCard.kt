@@ -1,8 +1,6 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,9 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
@@ -35,12 +31,10 @@ import com.loonext.android.ui.common.spokenTimeOf
  * PARITY. Same words and same states as web's `referral-card.tsx` and iOS's
  * `ReferralCard.swift`.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ReferralCard(view: ReferralsView, onCopied: () -> Unit) {
+fun ReferralCard(view: ReferralsView) {
     val locale = LocalAppLocale.current
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
     SettingsCard(title = t(ReferralShare.TITLE_KEY), anchor = "referral") {
         Text(
             t(ReferralShare.REWARD_LINE_KEY),
@@ -48,38 +42,8 @@ fun ReferralCard(view: ReferralsView, onCopied: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(12.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(onClick = { ReferralShare.share(context, view, locale) }) {
-                Text(t(ReferralShare.ACTION_KEY))
-            }
-            view.link?.let { link ->
-                SecondaryButton(
-                    onClick = {
-                        clipboard.setText(AnnotatedString(link))
-                        onCopied()
-                    },
-                ) {
-                    Text(t(ReferralShare.COPY_KEY))
-                }
-            }
-        }
-
-        if (view.rewarded_this_year > 0) {
-            Spacer(Modifier.height(12.dp))
-            // Two whole sentences rather than a stem plus "month"/"months":
-            // French agrees its adjective as well as its noun, so the singular
-            // and the plural differ by more than one letter at the end.
-            Text(
-                if (view.rewarded_this_year == 1) {
-                    t("settingsMore.freeMonthEarned")
-                } else {
-                    t(
-                        "settingsMore.freeMonthsEarned",
-                        "count" to "${view.rewarded_this_year}",
-                    )
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        SecondaryButton(onClick = { ReferralShare.share(context, view, locale) }) {
+            Text(t(ReferralShare.ACTION_KEY))
         }
 
         if (view.referrals.isNotEmpty()) Spacer(Modifier.height(12.dp))

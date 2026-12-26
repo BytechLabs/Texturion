@@ -48,10 +48,10 @@ afterEach(() => {
 
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
-async function show() {
+async function show(canBuy = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { container } = render(
-    <QueryClientProvider client={client}><PrepaidYearCard /></QueryClientProvider>,
+    <QueryClientProvider client={client}><PrepaidYearCard canBuy={canBuy} /></QueryClientProvider>,
   );
   await wait(0);
   return container;
@@ -83,6 +83,10 @@ it.each([
   expect((await show()).textContent).toBe("");
 });
 
+it("offers no year on a plan that is ending", async () => {
+  expect((await show(false)).textContent).toBe("");
+});
+
 it("shows nothing when the offer can't be read", async () => {
   api.fetch.mockRejectedValue(new Error("offline"));
   expect((await show()).textContent).toBe("");
@@ -90,7 +94,7 @@ it("shows nothing when the offer can't be read", async () => {
 
 it("says until when a paid year runs, and offers no second one", async () => {
   api.fetch.mockResolvedValue({ ...OFFER, eligible: false, open: YEAR });
-  await show();
+  await show(false);
   expect(screen.getByRole("heading").textContent).toBe("Your plan is paid until March 4, 2027");
   expect(screen.queryByRole("button")).toBeNull();
 });

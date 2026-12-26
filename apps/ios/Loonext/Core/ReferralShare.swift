@@ -21,9 +21,6 @@ enum ReferralShare {
 
     static let actionKey = "domain.referralAction"
 
-    /// Copies the link alone, for somebody writing their own message.
-    static let copyKey = "domain.referralCopy"
-
     static let askDismissKey = "domain.referralAskDismiss"
 
     /// The four states a referral passes through, in the words the referrer reads.

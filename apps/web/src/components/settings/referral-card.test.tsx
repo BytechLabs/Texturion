@@ -68,7 +68,13 @@ describe("the referral card", () => {
     });
   });
 
+  it("has one button, and shares where the browser can", () => {
+    render(<ReferralCard />);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([SHARE]);
+  });
+
   it("copies only the link and says so", async () => {
+    browserCanShare(false);
     render(<ReferralCard />);
     fireEvent.click(screen.getByRole("button", { name: COPY }));
 
@@ -77,6 +83,7 @@ describe("the referral card", () => {
   });
 
   it("says when the browser refused to copy", async () => {
+    browserCanShare(false);
     writeText.mockRejectedValue(new Error("blocked"));
     render(<ReferralCard />);
     fireEvent.click(screen.getByRole("button", { name: COPY }));
@@ -106,7 +113,7 @@ describe("the referral card", () => {
     expect(container.textContent).not.toContain("earned");
   });
 
-  it("lists what has come of the link", () => {
+  it("lists what has come of the link, and counts nothing the rows already say", () => {
     referrals.data = referralsView({
       referrals: [
         { id: "r1", created_at: "2026-11-21T12:00:00Z", stage: "rewarded" },
@@ -115,7 +122,7 @@ describe("the referral card", () => {
     });
     const { container } = render(<ReferralCard />);
     expect(container.querySelector("li")?.textContent).toContain("Free month applied");
-    expect(container.textContent).toContain("1 free month earned so far.");
+    expect(container.textContent).not.toContain("earned");
   });
 
   it("shows nothing while it loads or when it failed", () => {

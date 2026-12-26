@@ -30,27 +30,13 @@ export function ReferralCard() {
 
   if (!data) return null;
 
-  const earned = data.rewarded_this_year;
-
   return (
     <SettingsCard id="referral" title={say(REFERRAL_SHARE_TITLE)}>
       <div className="space-y-4">
         <p className="max-w-prose text-sm text-muted-foreground">
           {say(REFERRAL_REWARD_LINE)}
         </p>
-        <div className="flex flex-wrap gap-2">
-          <ReferralShare link={data.link} code={data.code} />
-        </div>
-        {earned > 0 && (
-          <p className="text-sm">
-            {t(
-              earned === 1
-                ? "settingsMore.referralMonthsEarnedOne"
-                : "settingsMore.referralMonthsEarnedMany",
-              { count: earned },
-            )}
-          </p>
-        )}
+        <ReferralShare variant="outline" link={data.link} code={data.code} />
         {data.referrals.length > 0 && (
           <ul className="space-y-1.5">
             {data.referrals.map((row) => (

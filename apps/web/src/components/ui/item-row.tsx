@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
@@ -19,6 +19,7 @@ export function ItemRow({
   href,
   isCurrent = false,
   isExpanded,
+  isExternal = false,
   disabled = false,
   className,
 }: {
@@ -34,10 +35,13 @@ export function ItemRow({
   isCurrent?: boolean;
   /** Set on a row that unfolds what is under it: whether that shows now. */
   isExpanded?: boolean;
+  /** The row leaves for another website. */
+  isExternal?: boolean;
   disabled?: boolean;
   className?: string;
 }) {
-  const Arrow = isExpanded === undefined ? ChevronRight : ChevronDown;
+  let Arrow = isExpanded === undefined ? ChevronRight : ChevronDown;
+  if (isExternal) Arrow = ExternalLink;
   const content = (
     <>
       {leading}

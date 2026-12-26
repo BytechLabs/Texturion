@@ -80,7 +80,8 @@ private struct AnchorHighlight: ViewModifier {
 }
 
 struct SettingsCard<Content: View>: View {
-    let title: String
+    /// Left out by a card of rows, which name themselves.
+    let title: String?
     /// #719: this card's id in the settings index (see SettingsSearch.swift).
     var anchor: String?
     var description: String?
@@ -88,7 +89,7 @@ struct SettingsCard<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     init(
-        title: String,
+        title: String? = nil,
         anchor: String? = nil,
         description: String? = nil,
         phoneNumber: String? = nil,
@@ -103,25 +104,65 @@ struct SettingsCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CopyablePhoneNumber(number: phoneNumber, label: title)
-                .font(.golos(15, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-            if let description {
-                Text(description)
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted600)
-                    .padding(.top, 2)
+            if let title {
+                CopyablePhoneNumber(number: phoneNumber, label: title)
+                    .font(.golos(15, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                if let description {
+                    Text(description)
+                        .font(.golos(12))
+                        .foregroundStyle(BrandColor.muted600)
+                        .padding(.top, 2)
+                }
+                Spacer().frame(height: 12)
             }
-            Spacer().frame(height: 12)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, title == nil ? 6 : 16)
         .modifier(AnchorHighlight(anchor: anchor, resting: BrandColor.paper, cornerRadius: 22))
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
         // The section's scroll view looks cards up by this id.
         .modifier(SettingsAnchorId(anchor: anchor))
+    }
+}
+
+/// What needs somebody on this settings screen now: the triangle, one line and what to press.
+struct AttentionNotice<Buttons: View>: View {
+    let text: String
+    let hasButtons: Bool
+    @ViewBuilder let buttons: () -> Buttons
+
+    init(_ text: String, hasButtons: Bool, @ViewBuilder buttons: @escaping () -> Buttons) {
+        self.text = text
+        self.hasButtons = hasButtons
+        self.buttons = buttons
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.scaled(IconSize.small))
+                    .foregroundStyle(BrandColor.overdueAmber)
+                    .accessibilityHidden(true)
+                Text(text)
+                    .font(.golos(15))
+                    .foregroundStyle(BrandColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if hasButtons {
+                WrappingRows(spacing: 8) { buttons() }
+                    .padding(.top, 10)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(BrandColor.amberBg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
     }
 }
 

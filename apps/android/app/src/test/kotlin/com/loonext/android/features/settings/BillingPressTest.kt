@@ -38,6 +38,7 @@ import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -247,7 +248,7 @@ class BillingPressTest {
      * column, because the exit is below the fold on a phone and a guard that
      * only holds on a tall screen is not testing the screen anybody has.
      */
-    private fun render(role: String = MemberRole.OWNER) {
+    private fun render(role: String = MemberRole.OWNER, company: CompanyView = company()) {
         val scope = SettingsScope(
             graph = graph,
             repo = repository(),
@@ -263,7 +264,7 @@ class BillingPressTest {
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    BillingSection(scope, company(), onRefreshCompany = {})
+                    BillingSection(scope, company, onRefreshCompany = {})
                 }
             }
         }
@@ -399,6 +400,25 @@ class BillingPressTest {
         pauseRead = { answeredPause(pausedAt = null) }
         render()
         pressTheExit()
+    }
+
+    @Test
+    fun `the exit reaches Stripe after a failed payment`() {
+        render(company = company().copy(subscription_status = SubscriptionStatus.PAST_DUE))
+        pressTheExit()
+    }
+
+    @Test
+    fun `a plan that is ending offers no other choice about it`() {
+        pauseRead = { answeredPause(pausedAt = null) }
+        render(company = company().copy(cancel_at_period_end = true))
+        await("the plan card never settled") {
+            compose.onAllNodesWithText(planTerms(facts)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Keep my plan").assertHasClickAction()
+        compose.onNodeWithText("Switch to Starter").assertDoesNotExist()
+        compose.onNodeWithText(ExitPath.EXIT_LABEL).assertDoesNotExist()
+        assertFalse("nobody is asked to refer others while leaving", called("GET /v1/referrals"))
     }
 
     @Test

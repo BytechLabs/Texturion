@@ -1,6 +1,5 @@
 package com.loonext.android.features.settings
 
-import android.content.ClipboardManager
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -34,14 +33,13 @@ class ReferralCardTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private var copies = 0
     private var answers = 0
 
     private fun showCard(view: ReferralsView, locale: String = MessageLocale.EN) {
         compose.setContent {
             LoonextTheme {
                 CompositionLocalProvider(LocalAppLocale provides locale) {
-                    ReferralCard(view, onCopied = { copies++ })
+                    ReferralCard(view)
                 }
             }
         }
@@ -71,20 +69,8 @@ class ReferralCardTest {
     }
 
     @Test
-    fun `copying takes only the link`() {
-        showCard(ReferralsView(code = "ABCD2345", link = LINK))
-        compose.onNodeWithText("Copy link").performClick()
-        compose.runOnIdle {
-            val clipboard = compose.activity.getSystemService(ClipboardManager::class.java)
-            assertEquals(LINK, clipboard.primaryClip?.getItemAt(0)?.text.toString())
-            assertEquals(1, copies)
-        }
-    }
-
-    @Test
-    fun `without a link the code is shared and there is nothing to copy`() {
+    fun `without a link the code is shared`() {
         showCard(ReferralsView(code = "ABCD2345"))
-        compose.onNodeWithText("Copy link").assertDoesNotExist()
         compose.onNodeWithText("Share your link").performClick()
         assertEquals(true, shared()?.endsWith("Use my code ABCD2345 when you sign up."))
     }
@@ -101,7 +87,6 @@ class ReferralCardTest {
         )
         compose.onNodeWithText("Free month applied").assertIsDisplayed()
         compose.onNodeWithContentDescription("Nov 21, 2024", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("1 free month earned so far.").assertIsDisplayed()
     }
 
     @Test

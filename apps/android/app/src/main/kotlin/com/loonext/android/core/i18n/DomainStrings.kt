@@ -526,7 +526,6 @@ object DomainStrings : AppStrings.Section {
         "domain.referralStageRewarded" to "Free month applied",
         "domain.referralStageVoided" to "Not counted",
         "domain.referralAction" to "Share your link",
-        "domain.referralCopy" to "Copy link",
         // A plain button of equal weight: a prompt asking for a favour has no
         // business making "no" hard to find.
         "domain.referralAskDismiss" to "Not now",
@@ -1137,7 +1136,6 @@ object DomainStrings : AppStrings.Section {
         "domain.referralStageRewarded" to "Mois gratuit appliqué",
         "domain.referralStageVoided" to "Non comptabilisée",
         "domain.referralAction" to "Partager votre lien",
-        "domain.referralCopy" to "Copier le lien",
         "domain.referralAskDismiss" to "Pas maintenant",
         "domain.referralCodeFallback" to "Utilisez mon code {code} à votre inscription.",
         "domain.referralAskHeadlineOne" to "Vous avez répondu à 1 client ce mois-ci.",

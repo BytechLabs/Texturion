@@ -7,6 +7,7 @@ import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.Invite
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
+import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.RejectionDomain
@@ -254,64 +255,25 @@ fun capLabel(multiplier: Double?): String {
 fun capSegments(includedSegments: Long, multiplier: Double?): Long =
     Math.round(includedSegments * normalizeCapMultiplier(multiplier))
 
-/**
- * #178: which meter runs hot in the 'pacing' state. Compares each meter's use
- * of its own allowance; names both only when both are past their included
- * amounts. Always a plural noun phrase, so "are" follows.
- *
- * #228 SPLIT THE DECISION FROM THE WORD, and it is one function rather than
- * two copies of the comparison on purpose — a rule written twice is a rule that
- * drifts, and this one decides what a customer is told about their bill.
- */
-fun pacingSubjectKey(usage: Usage): String {
-    val messages =
-        if (usage.included_segments > 0) {
-            usage.used_segments.toDouble() / usage.included_segments
-        } else {
-            0.0
-        }
-    val minutes =
-        if (usage.voice.included_minutes > 0) {
-            usage.voice.used_minutes.toDouble() / usage.voice.included_minutes
-        } else {
-            0.0
-        }
-    return when {
-        messages >= 1.0 && minutes >= 1.0 -> "settingsMore.pacingBoth"
-        minutes > messages -> "settingsMore.pacingMinutes"
-        else -> "settingsMore.pacingMessages"
+private fun shareOf(used: Long, included: Long): Double =
+    if (included > 0) used.toDouble() / included else 0.0
+
+/** What this period used of a cap. The server counts seconds, so its word on [isReached] wins. */
+data class CapUse(val used: Long, val cap: Long, val isReached: Boolean = used >= cap) {
+    val share: Double get() = shareOf(used, cap)
+}
+
+/** A null message cap is old data and means the ceiling (#42). */
+fun messageCap(usage: Usage): CapUse {
+    val cap = usage.cap_segments ?: capSegments(usage.included_segments, null)
+    return CapUse(usage.used_segments, cap, usage.sending_capped ?: (usage.used_segments >= cap))
+}
+
+/** Null when calling has no cap. */
+fun minuteCap(usage: Usage): CapUse? =
+    usage.voice.cap_minutes?.takeIf { it > 0 }?.let { cap ->
+        CapUse(usage.voice.used_minutes, cap, usage.calling_capped ?: (usage.voice.used_minutes >= cap))
     }
-}
-
-/**
- * The same answer in words, for one locale. Pass null outside composition and
- * it reads English, which is what every caller did before there was a choice.
- */
-fun pacingSubject(usage: Usage, locale: String? = null): String =
-    AppStrings.translate(locale, pacingSubjectKey(usage))
-
-/** #178 'capped': how far along the owner-set spending cap the hotter meter is. */
-fun capUseRatio(usage: Usage): Double {
-    val capSegments = usage.cap_segments
-    val messages =
-        if (capSegments != null && capSegments > 0) {
-            usage.used_segments.toDouble() / capSegments
-        } else {
-            0.0
-        }
-    val capMinutes = usage.voice.cap_minutes
-    val minutes =
-        if (capMinutes != null && capMinutes > 0) {
-            usage.voice.used_minutes.toDouble() / capMinutes
-        } else {
-            0.0
-        }
-    return maxOf(messages, minutes)
-}
-
-/** Whole-percent cap use for display, clamped to 100. */
-fun capUsePercent(usage: Usage): Int =
-    (capUseRatio(usage) * 100).toInt().coerceIn(0, 100)
 
 data class CapChange(
     val requiresConfirmation: Boolean,
@@ -321,8 +283,9 @@ data class CapChange(
     val summary: String,
 )
 
-/** Group digits like JS toLocaleString ("2,500"). */
-fun groupDigits(value: Long): String = String.format(Locale.US, "%,d", value)
+/** "2,500", and "2 500" in French. */
+fun groupDigits(value: Long, locale: String? = null): String =
+    String.format(if (locale == MessageLocale.FR_CA) Locale.CANADA_FRENCH else Locale.US, "%,d", value)
 
 /**
  * Confirm-dialog copy for a cap change — mirrors describeCapChange in the
@@ -352,9 +315,9 @@ fun describeCapChange(
             locale,
             if (atCeiling) "settings.capRaisedToCeiling" else "settings.capRaised",
             mapOf(
-                "next" to groupDigits(nextTotal),
-                "current" to groupDigits(currentTotal),
-                "included" to groupDigits(includedSegments),
+                "next" to groupDigits(nextTotal, locale),
+                "current" to groupDigits(currentTotal, locale),
+                "included" to groupDigits(includedSegments, locale),
             ),
         )
         return CapChange(requiresConfirmation = true, title = title, summary = summary)
@@ -365,7 +328,7 @@ fun describeCapChange(
         summary = AppStrings.translate(
             locale,
             "settings.capLowered",
-            mapOf("next" to groupDigits(nextTotal)),
+            mapOf("next" to groupDigits(nextTotal, locale)),
         ),
     )
 }
@@ -1181,7 +1144,8 @@ enum class CancellationOfferAction { ChangePlan, ResubscribeStarter, OpenHelp }
 data class CancellationOffer(
     /** The reason this answers, so a screen can key its state on it. */
     val reason: String,
-    val heading: String,
+    /** Null when the body says it all. */
+    val heading: String?,
     val body: String,
     /** Null when the words are the whole answer and there is nothing to press. */
     val action: CancellationOfferAction? = null,
@@ -1228,12 +1192,8 @@ private fun resolveBillingCurrency(billingCurrency: String?, country: String?): 
  *           and number allowances are NOT stated there. The price still is:
  *           checkout charges it.
  *
- * WHY THE BEFORE PHASE NAMES A REFUSAL. It used to end "your number and your
- * message history stay exactly as they are", which is true for a workspace that
- * fits Starter and false for exactly the one being spoken to: a Pro tenant
- * holding a second number is REFUSED the downgrade until it is released, so the
- * second number is the one thing that does not stay as it is. The history
- * genuinely does survive and is still promised.
+ * One line before leaving: the price, the people and the numbers. That a second number has to
+ * go first, and when the switch happens, is said in the dialog the button opens.
  *
  * WHY THE PAUSED ANSWER HAS NOTHING TO PRESS. [CancellationOfferAction.ChangePlan]
  * names the plan switcher, and POST /v1/billing/change-plan refuses outright
@@ -1270,63 +1230,42 @@ private fun tooExpensiveOffer(
     val pro = formatMoney(prices.getValue("pro"), currency, locale = locale)
     val numbers = STARTER_NUMBERS
 
-    // True on both routes back, because both end at a Starter subscription
-    // built from the Starter prices — the schedule phase a downgrade writes,
-    // and the session a resubscribe checks out through.
-    val price = AppStrings.translate(
-        locale,
-        "settings.offerStarterPrice",
-        mapOf("starter" to starter, "pro" to pro),
-    )
-
-    /**
-     * Seats and numbers, and so only for the phase whose route refuses them.
-     *
-     * #228: the singular is ITS OWN KEY rather than an appended "s". French
-     * pluralises the noun and its article together, so a suffix cannot express
-     * it — this is the kind of sentence that reads fine in English right up
-     * until somebody translates it.
-     */
-    val limits = AppStrings.translate(
-        locale,
-        if (numbers == 1) "settings.offerStarterCoversOne" else "settings.offerStarterCovers",
-        mapOf("seats" to STARTER_SEATS.toString(), "numbers" to numbers.toString()),
-    )
-
-    // Same heading as the unpaused answer, on purpose. It is a fact about the
-    // two plans and the pause does not touch it; a second heading would be a
-    // second string for three clients to hand-port and drift.
-    if (paused) {
-        return CancellationOffer(
-            reason = "too_expensive",
-            heading = AppStrings.translate(locale, "settings.offerStarterHeading"),
-            body = "$price $limits " + AppStrings.translate(
-                locale,
-                "settings.offerStarterTailPaused",
-                mapOf("seats" to STARTER_SEATS.toString()),
-            ),
-            action = null,
-            actionLabel = null,
+    if (phase == CancellationOfferPhase.Grace) {
+        val price = AppStrings.translate(
+            locale,
+            "settings.offerStarterPrice",
+            mapOf("starter" to starter, "pro" to pro),
         )
-    }
-
-    return if (phase == CancellationOfferPhase.Grace) {
-        CancellationOffer(
+        return CancellationOffer(
             reason = "too_expensive",
             heading = AppStrings.translate(locale, "settings.offerStarterHeadingGrace"),
             body = "$price " + AppStrings.translate(locale, "settings.offerStarterTailGrace"),
             action = CancellationOfferAction.ResubscribeStarter,
             actionLabel = AppStrings.translate(locale, "settings.offerComeBackOnStarter"),
         )
+    }
+
+    // The singular is its own key: French changes more than the noun.
+    val line = AppStrings.translate(
+        locale,
+        if (numbers == 1) "settings.offerStarterCoversOne" else "settings.offerStarterCovers",
+        mapOf(
+            "starter" to starter,
+            "seats" to STARTER_SEATS.toString(),
+            "numbers" to numbers.toString(),
+        ),
+    )
+    return if (paused) {
+        CancellationOffer(
+            reason = "too_expensive",
+            heading = null,
+            body = "$line " + AppStrings.translate(locale, "settings.offerStarterTailPaused"),
+        )
     } else {
         CancellationOffer(
             reason = "too_expensive",
-            heading = AppStrings.translate(locale, "settings.offerStarterHeading"),
-            body = "$price $limits " + AppStrings.translate(
-                locale,
-                "settings.offerStarterTail",
-                mapOf("seats" to STARTER_SEATS.toString()),
-            ),
+            heading = null,
+            body = line,
             action = CancellationOfferAction.ChangePlan,
             actionLabel = AppStrings.translate(locale, "settings.planSwitchToStarter"),
         )

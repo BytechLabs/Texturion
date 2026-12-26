@@ -11541,6 +11541,18 @@ Every row of the settings list had a sentence under its name. Most were cut off 
 - The page the button opens says it in full, so the line isn't there.
 - On a computer the line sits over the page in Settings, so the list of pages never moves.
 
+## D251 - Billing and Usage at a glance (amends D199)
+
+Both pages explained themselves at length, and what mattered most came last or had no button.
+
+- **What needs somebody is one notice on top, with the way out of it filled**: "Update card", "Keep my plan", "Resubscribe" or "Raise the cap". Only people who can do it get the button.
+- "Payment and invoices" is always there for whoever manages billing, also when a payment failed or the plan has ended.
+- **Cancelling is one press**, also after a payment failed. The optional question comes before the button, folded, because the button leaves the app. A plan that is ending offers only "Keep my plan".
+- **Usage says where the period stands in words**, and what it costs extra so far. It says "past what your plan includes" as soon as the numbers do. How much is used and included stays behind "Show the numbers".
+- It is called the spending cap everywhere, and its window says the most it could cost in a month.
+- Storage isn't shown. It is free on every plan (D34).
+- **Referring another business has one button.** "Share your link" opens the share sheet, which can copy too. A browser without one gets "Copy link" instead.
+
 ## D253 - blocked numbers, keys, devices and the audit log are rows (amends D190, D213, D215, D239)
 
 - **A row says who or what and when.** Pressing it shows the rest and what can be done: who blocked a number and why, what a key may do, where a device was. There is no count of sign-ins.

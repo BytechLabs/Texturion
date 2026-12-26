@@ -70,7 +70,6 @@ class OneFilledPrimaryGuardTest {
                 "features/settings/CloseWorkspaceCard.kt",
                 "features/settings/DeveloperPages.kt",
                 "features/settings/GreetingRecorderControls.kt",
-                "features/settings/UsageSection.kt",
                 "features/setup/InvitedStep.kt",
                 "features/setup/PlanStep.kt",
             ),

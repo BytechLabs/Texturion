@@ -566,11 +566,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "Extra texts, extra numbers and add-ons are still billed each month.",
         "settingsMore.prepaidYearPayAction" to "Pay {price}",
 
-        // -- Referrals -------------------------------------------------------
-        // The card's other words are in DomainStrings, shared with the ask.
-        "settingsMore.freeMonthEarned" to "1 free month earned so far.",
-        "settingsMore.freeMonthsEarned" to "{count} free months earned so far.",
-
         // -- Appointment reminders -------------------------------------------
         "settingsMore.remindersTitle" to "Appointment reminders",
         "settingsMore.remindersDesc" to "A text to the customer before each appointment.",
@@ -646,9 +641,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.groupDevelopers" to "Developers",
         "settingsMore.groupSupport" to "Help and what's new",
         "settingsMore.sectionWhatsNew" to "What's new",
-        "settingsMore.pacingMessages" to "Messages",
-        "settingsMore.pacingMinutes" to "Calling minutes",
-        "settingsMore.pacingBoth" to "Messages and calling minutes",
 
         // -- Tags ------------------------------------------------------------
         "settingsMore.tagsTitle" to "Tags",
@@ -775,7 +767,6 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- Text-enabling a landline ----------------------------------------
         // The two ways a sentence above continues once the carrier's own reason
         // is or is not there. The reason itself is never translated.
-        "settingsMore.fullStop" to ".",
         "settingsMore.plainBillUploaded" to "Bill uploaded.",
         "settingsMore.codeSentBySms" to "Code sent by text to your number.",
         "settingsMore.codeComingByCall" to
@@ -908,14 +899,10 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.graceNoneYou" to "You don't have it yet.",
 
         // -- The usage export ------------------------------------------------
-        // EXPORT_USAGE_ACTION / _BLURB / _NOTE stay in `UsageExportCard` — they
-        // are asserted against `packages/shared/src/usage-export.ts`.
-        "settingsMore.usageExportTitle" to "Usage export",
         "settingsMore.exportFrom" to "From",
         "settingsMore.exportTo" to "To",
         "settingsMore.exportAlreadyBuilding" to
             "Another one is still being put together. Ask again once it's ready.",
-        "settingsMore.startIt" to "Start it",
         "settingsMore.export" to "Export",
         "settingsMore.download" to "Download",
         "settingsMore.exportQueued" to "Queued.",
@@ -940,25 +927,47 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportDataAgain" to "Make a new one",
 
         // -- Usage -----------------------------------------------------------
-        "settingsMore.usageTitle" to "Usage",
+        "settingsMore.usageWithinFairUse" to "Within fair use",
+        "settingsMore.usageOnPacePast" to "On pace to go past your plan",
+        "settingsMore.usagePastPlan" to "Past what your plan includes",
+        "settingsMore.usageExtraSoFar" to "{amount} extra so far.",
+        "settingsMore.usageExtraByEnd" to "About {amount} extra by the end of the period.",
+        "settingsMore.usageDelivered" to "Texts delivered",
+        "settingsMore.usageNotDelivered" to "{count} didn't get through",
+        "settingsMore.usageOnTheWay" to "{count} still on their way",
+        "settingsMore.usageMessagesCount" to "{count} messages",
+        "settingsMore.usageOnlyOwnerCap" to "Only the owner can change this",
+        "settingsMore.usageCapNote" to "At the cap, sending and calling pause. Nothing is billed past it.",
+        "settingsMore.usageCapMostExtra" to "At most {amount} extra a month.",
+        "settingsMore.usageCallsPauseAt" to "and {count} calling minutes",
+        "settingsMore.usageCapSaved" to "Your spending cap is now {count} messages.",
+        "settingsMore.usagePausedTexts" to
+            "Sending is paused until {date}. You reached your spending cap. Texts to you still " +
+            "arrive.",
+        "settingsMore.usagePausedCalls" to
+            "Calling is paused until {date}. You reached your spending cap. Missed callers still " +
+            "get your text-back.",
+        "settingsMore.usagePausedBoth" to
+            "Sending and calling are paused until {date}. You reached your spending cap. Texts to " +
+            "you still arrive, and missed callers still get your text-back.",
+        "settingsMore.usageNearCapMessages" to
+            "Sending pauses soon. You used {used} of the {cap} messages your spending cap allows.",
+        "settingsMore.usageNearCapMinutes" to
+            "Calling pauses soon. You used {used} of the {cap} minutes your spending cap allows.",
+        "settingsMore.usageRaiseCap" to "Raise the cap",
+        "settingsMore.usageSent" to "Messages sent",
+        "settingsMore.usageOfIncluded" to "{used} of {included} included",
+        "settingsMore.usageExtraMessages" to "Extra messages",
+        "settingsMore.usageReceived" to "Messages received",
+        "settingsMore.usageAlwaysFree" to "Always free",
+        "settingsMore.usageCallingMinutes" to "Calling minutes",
+        "settingsMore.usageExtraMinutes" to "Extra minutes",
+        "settingsMore.usageCounting" to
+            "A text counts as one message for every 160 characters, or 70 with emoji. A photo counts as three.",
+        "settingsMore.usagePeriodRange" to "{start} to {end}",
+        "settingsMore.usageThisPeriod" to "This period",
         "settingsMore.usageNone" to
             "No usage yet. Finish setup under Billing to pick a plan and get your number.",
-        "settingsMore.usageQuiet" to
-            "Well within fair use this month. Almost every crew stays inside " +
-            "what their plan covers, and we reach out early if usage ever " +
-            "paces past it.",
-        "settingsMore.seeFairUse" to "See the fair use policy",
-        "settingsMore.headsUp" to "Heads up",
-        "settingsMore.pacingBody" to
-            "{subject} are pacing past what your plan includes this period.",
-        "settingsMore.pacingProjection" to
-            " At the current pace, that adds about {amount} in overage to your " +
-            "next invoice.",
-        "settingsMore.pacingReassurance" to
-            "This is the early flag, not a surprise bill. Your spending cap " +
-            "below is the backstop: sending and calling pause there, and " +
-            "nothing bills past it.",
-        "settingsMore.atCapTitle" to "At your spending cap",
         "settingsMore.callEffectOne" to "This touched {count} call in the last {days} days.",
         "settingsMore.callEffectOther" to "This touched {count} calls in the last {days} days.",
         "settingsMore.callEffectView" to "See them",
@@ -966,91 +975,20 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.choiceChangedFromDefault" to "Changed from the default, which is {default}.",
         "settingsMore.choiceOn" to "on",
         "settingsMore.choiceOff" to "off",
-        "settingsMore.nearCapTitle" to "Approaching your spending cap",
-        "settingsMore.atCapBody" to
-            "You've reached the spending cap you set. Sending and calling " +
-            "are paused until you raise the cap. Nothing bills past it.",
-        "settingsMore.nearCapBody" to
-            "You've used {percent}% of the spending cap you set. At the cap, " +
-            "sending and calling pause until you raise it. Nothing bills past it.",
         "settingsMore.spendingCap" to "Spending cap",
-        "settingsMore.spendingCapDesc" to
-            "Your protection against surprise bills. The cap is a " +
-            "multiple of your included usage. At the cap, sending and calling " +
-            "pause until you raise it. Nothing bills past it.",
-        "settingsMore.capReadOnly" to
-            "Spending cap: {cap} your included usage. Only the account owner can " +
-            "change it.",
-        "settingsMore.sendingPausesAt" to "Sending pauses at",
-        "settingsMore.messagesThisPeriod" to "messages this period",
-        "settingsMore.oneTimesIncluded" to "1x included",
-        "settingsMore.capMax" to "{cap} max",
         "settingsMore.saveCap" to "Save cap",
-        "settingsMore.setTheCap" to "Set the cap",
-        "settingsMore.capSetTo" to "Spending cap set to {cap}.",
         "settingsMore.usedOfCap" to "{used} of {cap}",
         "settingsMore.off" to "Off",
         "settingsMore.aiNearLimit" to "Close to this month's limit. It resets on the 1st.",
-        "settingsMore.storageReceived" to "Attachments received",
-        "settingsMore.storageSent" to "Attachments sent",
-        "settingsMore.storageNotes" to "Files your crew added",
-        "settingsMore.storageVoicemail" to "Voicemail recordings",
-        "settingsMore.storageOther" to "Other files",
-        "settingsMore.storedFree" to "{size} stored. Free on every plan.",
-        "settingsMore.details" to "Details",
-        "settingsMore.detailsBlurb" to "The raw numbers, month by month, if you want them.",
-        "settingsMore.hideNumbers" to "Hide the numbers",
         "settingsMore.showNumbers" to "Show the numbers",
-        "settingsMore.storage" to "Storage",
         "settingsMore.louThisMonth" to "Lou this month",
-        "settingsMore.louThisMonthLine" to
-            "What Lou has drafted, filled in, and written down. Each resets on the 1st.",
-        "settingsMore.lastSixMonths" to "Last 6 months",
-        "settingsMore.lastSixMonthsLine" to "Outbound messages by calendar month.",
+        "settingsMore.messagesByMonth" to "Messages by month",
         "settingsMore.howCounted" to "How messages are counted",
-        "settingsMore.howCountedLine" to
-            "A text up to 160 characters counts as one message; longer texts " +
-            "split into 160-character segments (70 with emoji or accents). " +
-            "A photo message counts as three. Incoming messages are always free.",
-        "settingsMore.messages" to "Messages",
-        "settingsMore.messagesUsed" to
-            "{used} of {included} included messages used{range}.",
-        "settingsMore.commaRange" to ", {range}",
-        "settingsMore.messagesOverage" to
-            "{over} over your included amount: {amount} in overage on your next invoice.",
-        "settingsMore.messagesNoOverage" to "No overage this period. $0.00 extra so far.",
-        "settingsMore.messagesPauseAt" to "Sending pauses at {count} messages",
-        "settingsMore.messagesPauseMax" to
-            ", the maximum, which is 10 times your included messages.",
-        "settingsMore.messagesInbound" to
-            "{count} messages received this period. Inbound is always free.",
-        "settingsMore.callingMinutes" to "Calling minutes",
-        "settingsMore.minutesUsed" to "{used} of {included} included minutes used.",
-        "settingsMore.minutesOverage" to
-            "{extra} extra minutes so far: {amount} on your next invoice.",
-        "settingsMore.minutesBilled" to
-            "Past your included minutes, extra minutes bill at 1¢ each. Calling " +
-            "pauses at your spending cap, never mid-call.",
-        "settingsMore.minutesNotBilled" to "Extra minutes aren't billed on your plan.",
         "settingsMore.countryUs" to "United States",
         "settingsMore.countryCa" to "Canada",
         "settingsMore.countryElsewhere" to "Elsewhere",
-        "settingsMore.deliveryTitle" to "Are your texts arriving?",
-        "settingsMore.deliveryDesc" to
-            "Carrier-reported delivery this period. A carrier confirming it " +
-            "took the message is not the same as someone reading it, so this is the " +
-            "most we can honestly tell you.",
-        "settingsMore.deliveryDelivered" to "{count} confirmed delivered",
-        "settingsMore.deliveryFailed" to ", {count} didn't get through",
-        "settingsMore.deliveryPending" to ", {count} still on their way",
-        "settingsMore.deliveryByCountry" to "{country}: {figure}",
         "settingsMore.deliveryCounts" to "{delivered} of {total}",
         "settingsMore.deliveryPercent" to "{percent}%",
-        "settingsMore.deliveryFailureNote" to
-            "A text that doesn't get through is usually a disconnected number " +
-            "or a handset that has been off for days. Open the conversation " +
-            "and the message itself says what the carrier reported.",
-        "settingsMore.deliveryNothingBounced" to "Nothing has bounced this period.",
 
         // -- A greeting in the owner's own voice ------------------------------
         "settingsMore.takeWontPlay" to "That recording would not play back. Record it again.",
@@ -1150,16 +1088,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tfaFactorName" to "Loonext on Android",
 
         // -- The usage export, moved out of `UsageExportCard` (#228) ----------
-        // These three are the words `packages/shared/src/usage-export.ts` owns
+        // These two are the words `packages/shared/src/usage-export.ts` owns
         // for all three clients, and `UsageExportCardTest` compares the English
         // here against that module character for character. Change one and the
         // guard fails, which is the point of it.
         "settingsMore.exportUsageAction" to "Export usage",
-        "settingsMore.exportUsageBlurb" to
-            "Your texts, calls and storage for a period, as a file for whoever does " +
-            "your books.",
-        "settingsMore.exportUsageNote" to
-            "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
+        "settingsMore.exportUsageNote" to "The file has no prices and is not an invoice.",
 
         // -- The two refusals the settings screens raise themselves -----------
         // Everything the API refuses with arrives already phrased for a person
@@ -1780,10 +1714,6 @@ object SettingsMoreStrings : AppStrings.Section {
             "restent facturés chaque mois.",
         "settingsMore.prepaidYearPayAction" to "Payer {price}",
 
-        // -- Referrals -------------------------------------------------------
-        "settingsMore.freeMonthEarned" to "1 mois gratuit obtenu jusqu'ici.",
-        "settingsMore.freeMonthsEarned" to "{count} mois gratuits obtenus jusqu'ici.",
-
         // -- Appointment reminders -------------------------------------------
         "settingsMore.remindersTitle" to "Rappels de rendez-vous",
         "settingsMore.remindersDesc" to "Un texto au client avant chaque rendez-vous.",
@@ -1862,9 +1792,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.groupDevelopers" to "Développeurs",
         "settingsMore.groupSupport" to "Aide et nouveautés",
         "settingsMore.sectionWhatsNew" to "Nouveautés",
-        "settingsMore.pacingMessages" to "Les textos",
-        "settingsMore.pacingMinutes" to "Les minutes d'appel",
-        "settingsMore.pacingBoth" to "Les textos et les minutes d'appel",
 
         // -- Tags ------------------------------------------------------------
         "settingsMore.tagsTitle" to "Étiquettes",
@@ -1995,7 +1922,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.templateDeleted" to "Modèle supprimé.",
 
         // -- Text-enabling a landline ----------------------------------------
-        "settingsMore.fullStop" to ".",
         "settingsMore.plainBillUploaded" to "Facture téléversée.",
         "settingsMore.codeSentBySms" to "Code envoyé par texto à votre numéro.",
         "settingsMore.codeComingByCall" to
@@ -2138,12 +2064,10 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.graceNoneYou" to "Vous ne l'avez pas encore.",
 
         // -- The usage export ------------------------------------------------
-        "settingsMore.usageExportTitle" to "Exportation de l'utilisation",
         "settingsMore.exportFrom" to "Du",
         "settingsMore.exportTo" to "Au",
         "settingsMore.exportAlreadyBuilding" to
             "Une autre est encore en préparation. Redemandez une fois qu'elle sera prête.",
-        "settingsMore.startIt" to "Lancer",
         "settingsMore.export" to "Exportation",
         "settingsMore.download" to "Télécharger",
         "settingsMore.exportQueued" to "En file d'attente.",
@@ -2169,27 +2093,52 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportDataAgain" to "En créer une nouvelle",
 
         // -- Usage -----------------------------------------------------------
-        "settingsMore.usageTitle" to "Utilisation",
+        "settingsMore.usageWithinFairUse" to "Dans les limites de l'utilisation équitable",
+        "settingsMore.usageOnPacePast" to "En voie de dépasser votre forfait",
+        "settingsMore.usagePastPlan" to "Au-delà de ce que votre forfait inclut",
+        "settingsMore.usageExtraSoFar" to "{amount} de plus jusqu'ici.",
+        "settingsMore.usageExtraByEnd" to "Environ {amount} de plus d'ici la fin de la période.",
+        "settingsMore.usageDelivered" to "Textos livrés",
+        "settingsMore.usageNotDelivered" to "{count} ne sont pas passés",
+        "settingsMore.usageOnTheWay" to "{count} encore en route",
+        "settingsMore.usageMessagesCount" to "{count} messages",
+        "settingsMore.usageOnlyOwnerCap" to "Seul le propriétaire peut changer ceci",
+        "settingsMore.usageCapNote" to "Au plafond, les envois et les appels s'arrêtent. Rien n'est facturé au-delà.",
+        "settingsMore.usageCapMostExtra" to "Au plus {amount} de plus par mois.",
+        "settingsMore.usageCallsPauseAt" to "et {count} minutes d'appel",
+        "settingsMore.usageCapSaved" to
+            "Votre plafond de dépenses est maintenant de {count} messages.",
+        "settingsMore.usagePausedTexts" to
+            "Les envois sont en pause jusqu'au {date}. Vous avez atteint votre plafond de " +
+            "dépenses. Les textos entrants arrivent toujours.",
+        "settingsMore.usagePausedCalls" to
+            "Les appels sont en pause jusqu'au {date}. Vous avez atteint votre plafond de " +
+            "dépenses. Les appelants manqués reçoivent toujours votre texto de rappel.",
+        "settingsMore.usagePausedBoth" to
+            "Les envois et les appels sont en pause jusqu'au {date}. Vous avez atteint votre " +
+            "plafond de dépenses. Les textos entrants arrivent toujours, et les appelants manqués " +
+            "reçoivent toujours votre texto de rappel.",
+        "settingsMore.usageNearCapMessages" to
+            "Les envois s'arrêtent bientôt. Vous avez utilisé {used} des {cap} messages que permet " +
+            "votre plafond de dépenses.",
+        "settingsMore.usageNearCapMinutes" to
+            "Les appels s'arrêtent bientôt. Vous avez utilisé {used} des {cap} minutes que permet " +
+            "votre plafond de dépenses.",
+        "settingsMore.usageRaiseCap" to "Relever le plafond",
+        "settingsMore.usageSent" to "Messages envoyés",
+        "settingsMore.usageOfIncluded" to "{used} sur {included} inclus",
+        "settingsMore.usageExtraMessages" to "Messages supplémentaires",
+        "settingsMore.usageReceived" to "Messages reçus",
+        "settingsMore.usageAlwaysFree" to "Toujours gratuits",
+        "settingsMore.usageCallingMinutes" to "Minutes d'appel",
+        "settingsMore.usageExtraMinutes" to "Minutes supplémentaires",
+        "settingsMore.usageCounting" to
+            "Un texto compte pour un message par tranche de 160 caractères, ou 70 avec des émojis. Une photo compte pour trois.",
+        "settingsMore.usagePeriodRange" to "Du {start} au {end}",
+        "settingsMore.usageThisPeriod" to "Cette période",
         "settingsMore.usageNone" to
             "Aucune utilisation pour l'instant. Terminez la configuration sous " +
             "Facturation pour choisir un forfait et obtenir votre numéro.",
-        "settingsMore.usageQuiet" to
-            "Bien à l'intérieur de l'usage raisonnable ce mois-ci. Presque toutes " +
-            "les équipes restent dans ce que leur forfait couvre, et nous " +
-            "communiquons avec vous tôt si l'utilisation dépasse le rythme.",
-        "settingsMore.seeFairUse" to "Voir la politique d'usage raisonnable",
-        "settingsMore.headsUp" to "À noter",
-        "settingsMore.pacingBody" to
-            "{subject} dépassent le rythme de ce que votre forfait comprend pour " +
-            "cette période.",
-        "settingsMore.pacingProjection" to
-            " À ce rythme, cela ajoute environ {amount} en dépassement à votre " +
-            "prochaine facture.",
-        "settingsMore.pacingReassurance" to
-            "C'est un avertissement précoce, pas une facture-surprise. Votre " +
-            "plafond de dépenses ci-dessous est le filet : les envois et les " +
-            "appels s'arrêtent là, et rien n'est facturé au-delà.",
-        "settingsMore.atCapTitle" to "À votre plafond de dépenses",
         "settingsMore.callEffectOne" to "Ce réglage a touché {count} appel ces {days} derniers jours.",
         "settingsMore.callEffectOther" to "Ce réglage a touché {count} appels ces {days} derniers jours.",
         "settingsMore.callEffectView" to "Les voir",
@@ -2197,102 +2146,21 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.choiceChangedFromDefault" to "Différent du réglage par défaut : {default}.",
         "settingsMore.choiceOn" to "activé",
         "settingsMore.choiceOff" to "désactivé",
-        "settingsMore.nearCapTitle" to "Proche de votre plafond de dépenses",
-        "settingsMore.atCapBody" to
-            "Vous avez atteint le plafond de dépenses que vous avez fixé. Les " +
-            "envois et les appels sont en pause tant que vous ne l'augmentez pas. " +
-            "Rien n'est facturé au-delà.",
-        "settingsMore.nearCapBody" to
-            "Vous avez utilisé {percent} % du plafond de dépenses que vous avez " +
-            "fixé. Au plafond, les envois et les appels s'arrêtent tant que vous " +
-            "ne l'augmentez pas. Rien n'est facturé au-delà.",
         "settingsMore.spendingCap" to "Plafond de dépenses",
-        "settingsMore.spendingCapDesc" to
-            "Votre protection contre les factures-surprises. Le plafond est un " +
-            "multiple de l'utilisation comprise dans votre forfait. Au plafond, " +
-            "les envois et les appels s'arrêtent tant que vous ne l'augmentez " +
-            "pas. Rien n'est facturé au-delà.",
-        "settingsMore.capReadOnly" to
-            "Plafond de dépenses : {cap} l'utilisation comprise. Seul le " +
-            "propriétaire du compte peut le changer.",
-        "settingsMore.sendingPausesAt" to "Les envois s'arrêtent à",
-        "settingsMore.messagesThisPeriod" to "textos pour cette période",
-        "settingsMore.oneTimesIncluded" to "1x compris",
-        "settingsMore.capMax" to "{cap} max",
         "settingsMore.saveCap" to "Enregistrer le plafond",
-        "settingsMore.setTheCap" to "Fixer le plafond",
-        "settingsMore.capSetTo" to "Plafond de dépenses fixé à {cap}.",
         "settingsMore.usedOfCap" to "{used} sur {cap}",
         "settingsMore.off" to "Désactivé",
         "settingsMore.aiNearLimit" to
             "Proche de la limite du mois. Elle se réinitialise le 1er.",
-        "settingsMore.storageReceived" to "Pièces jointes reçues",
-        "settingsMore.storageSent" to "Pièces jointes envoyées",
-        "settingsMore.storageNotes" to "Fichiers ajoutés par votre équipe",
-        "settingsMore.storageVoicemail" to "Enregistrements de boîte vocale",
-        "settingsMore.storageOther" to "Autres fichiers",
-        "settingsMore.storedFree" to
-            "{size} stockés. Gratuit sur tous les forfaits.",
-        "settingsMore.details" to "Détails",
-        "settingsMore.detailsBlurb" to
-            "Les chiffres bruts, mois par mois, si vous les voulez.",
-        "settingsMore.hideNumbers" to "Masquer les chiffres",
         "settingsMore.showNumbers" to "Afficher les chiffres",
-        "settingsMore.storage" to "Stockage",
         "settingsMore.louThisMonth" to "Lou ce mois-ci",
-        "settingsMore.louThisMonthLine" to
-            "Ce que Lou a rédigé, rempli et transcrit. Chaque compteur se " +
-            "réinitialise le 1er.",
-        "settingsMore.lastSixMonths" to "6 derniers mois",
-        "settingsMore.lastSixMonthsLine" to "Textos sortants par mois civil.",
+        "settingsMore.messagesByMonth" to "Messages par mois",
         "settingsMore.howCounted" to "Comment les textos sont comptés",
-        "settingsMore.howCountedLine" to
-            "Un texto d'au plus 160 caractères compte pour un message ; les " +
-            "textos plus longs se divisent en segments de 160 caractères (70 avec " +
-            "des émojis ou des accents). Un message avec photo compte pour trois. " +
-            "Les messages entrants sont toujours gratuits.",
-        "settingsMore.messages" to "Textos",
-        "settingsMore.messagesUsed" to
-            "{used} des {included} textos compris utilisés{range}.",
-        "settingsMore.commaRange" to ", {range}",
-        "settingsMore.messagesOverage" to
-            "{over} au-delà de ce qui est compris : {amount} en dépassement sur " +
-            "votre prochaine facture.",
-        "settingsMore.messagesNoOverage" to
-            "Aucun dépassement pour cette période. 0,00 $ de plus jusqu'ici.",
-        "settingsMore.messagesPauseAt" to "Les envois s'arrêtent à {count} textos",
-        "settingsMore.messagesPauseMax" to
-            ", le maximum, soit 10 fois les textos compris dans votre forfait.",
-        "settingsMore.messagesInbound" to
-            "{count} textos reçus pour cette période. La réception est toujours gratuite.",
-        "settingsMore.callingMinutes" to "Minutes d'appel",
-        "settingsMore.minutesUsed" to "{used} des {included} minutes comprises utilisées.",
-        "settingsMore.minutesOverage" to
-            "{extra} minutes de plus jusqu'ici : {amount} sur votre prochaine facture.",
-        "settingsMore.minutesBilled" to
-            "Au-delà des minutes comprises, chaque minute supplémentaire coûte 1 ¢. " +
-            "Les appels s'arrêtent à votre plafond de dépenses, jamais en plein appel.",
-        "settingsMore.minutesNotBilled" to
-            "Les minutes supplémentaires ne sont pas facturées sur votre forfait.",
         "settingsMore.countryUs" to "États-Unis",
         "settingsMore.countryCa" to "Canada",
         "settingsMore.countryElsewhere" to "Ailleurs",
-        "settingsMore.deliveryTitle" to "Vos textos arrivent-ils ?",
-        "settingsMore.deliveryDesc" to
-            "Livraison rapportée par les fournisseurs pour cette période. Qu'un " +
-            "fournisseur confirme avoir pris le message ne veut pas dire que " +
-            "quelqu'un l'a lu : c'est le plus que nous pouvons honnêtement vous dire.",
-        "settingsMore.deliveryDelivered" to "{count} livrés avec confirmation",
-        "settingsMore.deliveryFailed" to ", {count} ne se sont pas rendus",
-        "settingsMore.deliveryPending" to ", {count} encore en route",
-        "settingsMore.deliveryByCountry" to "{country} : {figure}",
         "settingsMore.deliveryCounts" to "{delivered} sur {total}",
         "settingsMore.deliveryPercent" to "{percent} %",
-        "settingsMore.deliveryFailureNote" to
-            "Un texto qui ne se rend pas vient généralement d'un numéro débranché " +
-            "ou d'un appareil éteint depuis des jours. Ouvrez la conversation : le " +
-            "message lui-même dit ce que le fournisseur a rapporté.",
-        "settingsMore.deliveryNothingBounced" to "Rien n'a rebondi pour cette période.",
 
         // -- A greeting in the owner's own voice ------------------------------
         "settingsMore.takeWontPlay" to
@@ -2388,12 +2256,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tfaFactorName" to "Loonext sur Android",
 
         "settingsMore.exportUsageAction" to "Exporter l'utilisation",
-        "settingsMore.exportUsageBlurb" to
-            "Vos textos, vos appels et votre stockage pour une période, sous forme " +
-            "de fichier pour la personne qui tient vos livres.",
         "settingsMore.exportUsageNote" to
-            "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas " +
-            "une copie de votre facture Stripe.",
+            "Le fichier ne contient aucun prix et n'est pas une facture.",
 
         // Copié de `thread.cantReachLoonext` : même refus, mêmes mots.
         "settingsMore.cantReachLoonext" to

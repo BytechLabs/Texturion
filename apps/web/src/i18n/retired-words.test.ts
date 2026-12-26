@@ -123,7 +123,6 @@ const JOB_WORD = /\bjobs?\b/i;
 
 /** `section.key` to why "job" is the right word there: the work itself, not the record. */
 const JOB_OTHER_MEANINGS: Record<string, string> = {
-  "appShell.usageCapReachedHeadline": "an idiom",
   "domain.rejectRegAddressFix": "a job-site address",
   "misc.photosPageTitle": "a page the customer reads",
   "misc.photosNone": "a page the customer reads",

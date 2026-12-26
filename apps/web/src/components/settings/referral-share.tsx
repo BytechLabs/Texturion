@@ -23,32 +23,27 @@ function useCanShare(): boolean {
 }
 
 /**
- * #288 — the buttons that pass the referral link on.
+ * #288: the one button that passes the referral link on.
  *
  * The share sheet is the OS's: it opens the message in the owner's own app, on
  * their own number, where they can edit it and pick who gets it. We never send
  * anything and never learn who it went to, which is why this isn't the mass
- * texting D4 and D11 exclude.
- *
- * On the For you ask (`ask`) there is one main button, because "Not now" stands
- * beside it. A browser without a share sheet copies the link instead.
+ * texting D4 and D11 exclude. A browser without a share sheet copies the link.
  */
 export function ReferralShare({
   link,
   code,
-  ask = false,
   onShared,
+  ...look
 }: {
   link: string | null;
   code: string;
-  ask?: boolean;
   onShared?: () => void;
-}) {
+} & Pick<React.ComponentProps<typeof Button>, "size" | "variant">) {
   const t = useT();
   const say = sayWith(t);
   const canShare = useCanShare();
   const message = referralShareText(link, code, t);
-  const look = ask ? ({ size: "sm" } as const) : ({ variant: "outline" } as const);
 
   const share = async () => {
     try {
@@ -71,20 +66,18 @@ export function ReferralShare({
     onShared?.();
   };
 
+  if (canShare) {
+    return (
+      <Button {...look} onClick={() => void share()}>
+        <Share2 strokeWidth={1.75} aria-hidden />
+        {say(REFERRAL_SHARE_ACTION)}
+      </Button>
+    );
+  }
   return (
-    <>
-      {canShare && (
-        <Button {...look} onClick={() => void share()}>
-          <Share2 strokeWidth={1.75} aria-hidden />
-          {say(REFERRAL_SHARE_ACTION)}
-        </Button>
-      )}
-      {!(ask && canShare) && (
-        <Button {...look} onClick={() => void copy()}>
-          <Copy strokeWidth={1.75} aria-hidden />
-          {say(REFERRAL_SHARE_COPY)}
-        </Button>
-      )}
-    </>
+    <Button {...look} onClick={() => void copy()}>
+      <Copy strokeWidth={1.75} aria-hidden />
+      {say(REFERRAL_SHARE_COPY)}
+    </Button>
   );
 }

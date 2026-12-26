@@ -89,6 +89,10 @@ object TimestampFormat {
     fun monthAndYear(month: YearMonth, locale: String? = null): String =
         draw(month, tagOf(locale), "MMMM yyyy", "MMMM yyyy")
 
+    /** "Mar", or "mars". */
+    fun shortMonth(month: YearMonth, locale: String? = null): String =
+        draw(month, tagOf(locale), "MMM", "MMM")
+
     fun monthAndDay(date: LocalDate, locale: String? = null, dayFirstInEnglish: Boolean = false): String =
         draw(date, tagOf(locale), if (dayFirstInEnglish) "d MMMM" else "MMMM d", "d MMMM")
 

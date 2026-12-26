@@ -193,6 +193,59 @@ func capSegments(includedSegments: Int, multiplier: Double?) -> Int {
     Int((Double(includedSegments) * normalizeCapMultiplier(multiplier)).rounded())
 }
 
+private func usedShare(_ used: Int, of included: Int) -> Double {
+    included > 0 ? Double(used) / Double(included) : 0
+}
+
+/// #178: whether a period is past its plan, and what that costs so far and by its end, in cents.
+struct FairUseStanding: Equatable, Sendable {
+    let isPast: Bool
+    let extraSoFar: Int
+    /// 0 while the server calls the period quiet.
+    let extraByEnd: Int
+}
+
+func fairUseStanding(_ usage: Usage) -> FairUseStanding {
+    let voice = usage.voice
+    let isLoud = usage.status == UsageStatus.pacing || usage.status == UsageStatus.capped
+    return FairUseStanding(
+        isPast: usage.used_segments > usage.included_segments
+            || (voice.included_minutes > 0 && voice.used_minutes > voice.included_minutes),
+        extraSoFar: usage.projected_overage_cents + voice.projected_overage_cents,
+        extraByEnd: isLoud ? usage.overage_projection.projected_overage_cents : 0
+    )
+}
+
+/// What this period used of a cap. The server counts seconds, so its word on `isReached` wins.
+struct CapUse: Equatable, Sendable {
+    let used: Int
+    let cap: Int
+    let isReached: Bool
+
+    init(used: Int, cap: Int, isReached: Bool? = nil) {
+        self.used = used
+        self.cap = cap
+        self.isReached = isReached ?? (used >= cap)
+    }
+
+    var share: Double { usedShare(used, of: cap) }
+}
+
+/// A nil message cap is old data and means the ceiling (#42).
+func messageCap(_ usage: Usage) -> CapUse {
+    CapUse(
+        used: usage.used_segments,
+        cap: usage.cap_segments ?? capSegments(includedSegments: usage.included_segments, multiplier: nil),
+        isReached: usage.sending_capped
+    )
+}
+
+/// Nil when calling has no cap.
+func minuteCap(_ usage: Usage) -> CapUse? {
+    guard let cap = usage.voice.cap_minutes, cap > 0 else { return nil }
+    return CapUse(used: usage.voice.used_minutes, cap: cap, isReached: usage.calling_capped)
+}
+
 struct CapChange: Equatable, Sendable {
     let requiresConfirmation: Bool
     /// Dialog title, e.g. "Set the cap to 3×?".
@@ -201,13 +254,14 @@ struct CapChange: Equatable, Sendable {
     let summary: String
 }
 
-/// Group digits like JS toLocaleString ("2,500").
-func groupDigits(_ value: Int) -> String {
+/// "2,500", and "2 500" in French.
+func groupDigits(_ value: Int, locale: String? = nil) -> String {
     guard value >= 0 else { return String(value) }
+    let gap: Character = locale == MessageLocale.frCA ? "\u{00A0}" : ","
     let raw = String(value)
     var result = ""
     for (index, character) in raw.enumerated() {
-        if index > 0 && (raw.count - index) % 3 == 0 { result.append(",") }
+        if index > 0 && (raw.count - index) % 3 == 0 { result.append(gap) }
         result.append(character)
     }
     return result
@@ -253,9 +307,9 @@ func describeCapChange(
             locale,
             atCeiling ? "settings.capRaisedToCeiling" : "settings.capRaised",
             [
-                "next": groupDigits(nextTotal),
-                "current": groupDigits(currentTotal),
-                "included": groupDigits(includedSegments),
+                "next": groupDigits(nextTotal, locale: locale),
+                "current": groupDigits(currentTotal, locale: locale),
+                "included": groupDigits(includedSegments, locale: locale),
             ]
         )
         return CapChange(requiresConfirmation: true, title: title, summary: summary)
@@ -264,7 +318,7 @@ func describeCapChange(
         requiresConfirmation: true,
         title: title,
         summary: AppStrings.translate(
-            locale, "settings.capLowered", ["next": groupDigits(nextTotal)]
+            locale, "settings.capLowered", ["next": groupDigits(nextTotal, locale: locale)]
         )
     )
 }
@@ -1770,7 +1824,8 @@ enum CancellationOfferAction: Equatable, Sendable {
 struct CancellationOffer: Equatable, Sendable {
     /// The reason this answers, so a surface can key on it.
     let reason: String
-    let heading: String
+    /// Nil when the body says it all.
+    let heading: String?
     let body: String
     /// Nil when the words are the whole answer and there is nothing to press.
     let action: CancellationOfferAction?
@@ -1908,16 +1963,8 @@ func cancellationOffer(
 /// both, because both end at a Starter subscription built from the Starter
 /// prices.
 ///
-/// WHY THE BEFORE PHASE NAMES A REFUSAL. It used to end "your number and your
-/// message history stay exactly as they are", which is true for the workspace
-/// that fits Starter and false for exactly the workspace being spoken to: a Pro
-/// tenant holding a second number is REFUSED the downgrade until it is
-/// released. The history genuinely does survive and is still promised; the
-/// second number is not, because the next tap is where they would find out.
-///
-/// The smaller allowances are named without a figure, matching the plan card on
-/// this same screen: #85 and #121 put the concrete numbers only in the fair-use
-/// policy, and a count quoted here would be a second home for them.
+/// One line before leaving: the price, the people and the numbers. That a second number has to
+/// go first, and when the switch happens, is said in the sheet the button opens.
 ///
 /// WHY THE PAUSED ANSWER KEEPS THE WORDS AND DROPS THE BUTTON. While paused, the
 /// pause offer itself is over (`GET /v1/billing/pause` answers
@@ -1948,57 +1995,30 @@ private func tooExpensiveCancellationOffer(
     // the cents on a whole dollar, which is what `formatMoney` does too.
     let starter = formatMoneyIn(planPriceCents("starter", currency), currency, audience: currency, locale: locale)
     let pro = formatMoneyIn(planPriceCents("pro", currency), currency, audience: currency, locale: locale)
-    // True on both routes back: both end at a Starter subscription built from
-    // the Starter prices, and the metered allowances ride those same prices.
-    let price = t(
-        "settings.offerStarterPrice", ["starter": starter, "pro": pro]
-    )
-    // Seats and numbers, and so only for the phase whose route refuses them.
-    // The singular is its own key: French pluralises the noun and its article
-    // together, so an appended "s" cannot express it.
-    let limits = t(
-        starterNumbers == 1 ? "settings.offerStarterCoversOne" : "settings.offerStarterCovers",
-        ["seats": "\(starterSeats)", "numbers": "\(starterNumbers)"]
-    )
-
-    // Same heading as the unpaused answer, on purpose: it is a fact about the
-    // two plans and the pause does not touch it. A second heading would be a
-    // second string for three clients to hand-port and drift.
-    //
-    // Answered BEFORE the phase, which is safe because `cancellationOffer`
-    // narrows `paused` to the `before` phase before calling in: a paused
-    // workspace in the grace phase is a stale flag, not a state, and this branch
-    // never sees one.
-    if paused {
-        return CancellationOffer(
-            reason: "too_expensive",
-            heading: t("settings.offerStarterHeading"),
-            body: price + " " + limits + " "
-                + t("settings.offerStarterTailPaused", ["seats": "\(starterSeats)"]),
-            // No `resume` control either: Resume is already on the paused card
-            // at the top of this same screen, and a second one here would be
-            // this module growing a control.
-            action: nil,
-            actionLabel: nil
-        )
-    }
-
     if phase == .grace {
         return CancellationOffer(
             reason: "too_expensive",
             heading: t("settings.offerStarterHeadingGrace"),
-            body: price + " " + t("settings.offerStarterTailGrace"),
+            body: t("settings.offerStarterPrice", ["starter": starter, "pro": pro])
+                + " " + t("settings.offerStarterTailGrace"),
             action: .resubscribeStarter,
             actionLabel: t("settings.offerComeBackOnStarter")
         )
     }
+
+    // The singular is its own key: French changes more than the noun.
+    let line = t(
+        starterNumbers == 1 ? "settings.offerStarterCoversOne" : "settings.offerStarterCovers",
+        ["starter": starter, "seats": "\(starterSeats)", "numbers": "\(starterNumbers)"]
+    )
     return CancellationOffer(
         reason: "too_expensive",
-        heading: t("settings.offerStarterHeading"),
-        body: price + " " + limits + " "
-            + t("settings.offerStarterTail", ["seats": "\(starterSeats)"]),
-        action: .changePlan,
-        actionLabel: t("settings.planSwitchToStarter")
+        heading: nil,
+        body: paused ? line + " " + t("settings.offerStarterTailPaused") : line,
+        // No `resume` control either: Resume is already on the paused card at the top of this
+        // same screen.
+        action: paused ? nil : .changePlan,
+        actionLabel: paused ? nil : t("settings.planSwitchToStarter")
     )
 }
 
