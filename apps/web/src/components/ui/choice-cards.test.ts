@@ -105,7 +105,7 @@ describe("#746 one ChoiceCards", () => {
     }
   });
 
-  it("marks only the chosen card with a check", () => {
+  it("fills only the chosen row's radio, and draws no box around it", () => {
     const html = renderToStaticMarkup(
       createElement(ChoiceCards, {
         ariaLabel: "Country",
@@ -117,11 +117,12 @@ describe("#746 one ChoiceCards", () => {
         ],
       }),
     );
-    expect(html.match(/lucide-check/g)).toHaveLength(1);
-    expect(html.indexOf("lucide-check")).toBeGreaterThan(html.indexOf("United States"));
+    expect(html.match(/bg-primary/g)).toHaveLength(1);
+    expect(html.indexOf("bg-primary")).toBeGreaterThan(html.indexOf("United States"));
+    expect(html).not.toMatch(/bg-accent|ring-primary/);
   });
 
-  it("shows the label and the description of each option, one card in the tab order", () => {
+  it("shows the label and the description of each option, one row in the tab order", () => {
     const html = renderToStaticMarkup(
       createElement(ChoiceCards, {
         ariaLabel: "Who rings",

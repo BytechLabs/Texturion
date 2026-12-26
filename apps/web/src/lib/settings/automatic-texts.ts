@@ -119,18 +119,6 @@ export function formatAutomaticTextDuration(
   return t(UNIT_KEYS[unit][one ? "one" : "other"], { count });
 }
 
-/** A choice in a picker. The default says so: "4 hours (default)". */
-export function automaticTextChoiceLabel(
-  t: Translate,
-  field: NumberField,
-  value: number,
-): string {
-  const words = formatAutomaticTextDuration(t, field, value);
-  return value === AUTOMATIC_TEXT_DEFAULTS[field]
-    ? t("settingsMore.autoTextsDefaultValue", { value: words })
-    : words;
-}
-
 /** Whether a setting behind "More options" is off its default. */
 export function isAnyHoldingSettingChanged(settings: AutomaticTextSettings): boolean {
   return HOLDING_FIELDS.some(

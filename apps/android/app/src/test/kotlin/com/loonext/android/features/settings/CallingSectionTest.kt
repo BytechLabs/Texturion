@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -191,11 +192,24 @@ class CallingSectionTest {
     }
 
     @Test
-    fun `a workspace with all the greetings it can keep records no more`() {
+    fun `a workspace with all the greetings it can keep says so once somebody wants to record`() {
         isFull = true
         show()
-        waitFor(hasText("You have 25 greetings", substring = true))
-        assertFalse(isShown(hasText("Record another")))
+        waitFor(hasText("Record another"))
+        assertFalse(isShown(hasText("You have 25 greetings", substring = true)))
+        assertFalse(isShown(hasText("Delete a greeting")))
+        compose.onNodeWithText("Record another").performScrollTo().performClick()
+        assertTrue(isShown(hasText("You have 25 greetings", substring = true)))
+    }
+
+    @Test
+    fun `what can stop a ring on this phone is a row, and nothing at all when nothing can`() {
+        val microphone = hasText("Microphone access is off") and hasClickAction()
+        val app = shadowOf(compose.activity.application)
+        app.denyPermissions(Manifest.permission.RECORD_AUDIO)
+        show()
+        waitFor(microphone)
+        assertTrue(isShown(hasText("Calls on this phone")))
     }
 
     @Test
@@ -203,8 +217,8 @@ class CallingSectionTest {
         isFull = true
         usedGreeting = 1
         show()
-        waitFor(hasText("Delete a greeting"))
-        compose.onNodeWithText("Delete a greeting").performScrollTo().performClick()
+        waitFor(hasText("Record another"))
+        compose.onNodeWithText("Record another").performScrollTo().performClick()
         compose.onAllNodes(hasText("In use")).assertCountEquals(1)
         val inUseTop = compose.onNodeWithText("In use").fetchSemanticsNode().positionInRoot.y
         val lastTop = compose.onNodeWithText("Greeting 25").fetchSemanticsNode().positionInRoot.y
@@ -223,8 +237,8 @@ class CallingSectionTest {
     fun `any of a full list of greetings can be deleted, after asking`() {
         isFull = true
         show()
-        waitFor(hasText("Delete a greeting"))
-        compose.onNodeWithText("Delete a greeting").performScrollTo().performClick()
+        waitFor(hasText("Record another"))
+        compose.onNodeWithText("Record another").performScrollTo().performClick()
         compose.onNodeWithText("Greeting 7").performScrollTo().performClick()
         compose.onNodeWithText("Delete \"Greeting 7\"?").assertExists()
         compose.onNodeWithText("Greeting 8").assertDoesNotExist()

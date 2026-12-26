@@ -247,9 +247,107 @@ export function nameMergeFields(
     const token = rawToken.toLowerCase();
     const field = MERGE_FIELD_VARIABLES.find((variable) => variable.token === token);
     if (!field) return typed;
-    const name = nameOf(field.nameKey);
-    return `[${name.charAt(0).toLowerCase()}${name.slice(1)}]`;
+    return inBrackets(nameOf(field.nameKey));
   });
+}
+
+function inBrackets(name: string): string {
+  return `[${name.charAt(0).toLowerCase()}${name.slice(1)}]`;
+}
+
+/** What a message box shows for each {token} its message can carry. */
+export type MessageWords = ReadonlyMap<string, string>;
+
+/**
+ * The business's own name, and "[day]" or "[jour]" for the parts that differ from one
+ * customer to the next.
+ */
+export function messageWords(
+  tokens: readonly MergeFieldToken[],
+  businessName: string,
+  nameOf: (key: MergeFieldNameKey) => string,
+): MessageWords {
+  return new Map(
+    MERGE_FIELD_VARIABLES.filter((field) => tokens.includes(field.token)).map((field) => [
+      field.token,
+      (field.token === "business_name" && businessName.trim()) || inBrackets(nameOf(field.nameKey)),
+    ]),
+  );
+}
+
+interface TokenInBox {
+  typed: string;
+  start: number;
+  end: number;
+}
+
+function fillBox(stored: string, words: MessageWords): { text: string; tokens: TokenInBox[] } {
+  const tokens: TokenInBox[] = [];
+  let text = "";
+  let from = 0;
+  for (const match of stored.matchAll(TOKEN_PATTERN)) {
+    const shown = words.get(match[1].toLowerCase());
+    if (shown === undefined) continue;
+    text += stored.slice(from, match.index);
+    tokens.push({ typed: match[0], start: text.length, end: text.length + shown.length });
+    text += shown;
+    from = match.index + match[0].length;
+  }
+  return { text: text + stored.slice(from), tokens };
+}
+
+/** A stored message as its box shows it. A token the message can't carry stays as it was typed. */
+export function messageInBox(stored: string, words: MessageWords): string {
+  return fillBox(stored, words).text;
+}
+
+/**
+ * What to store after one edit to the box that showed `before`. A token outside the edit
+ * stays a token, and typing "[day]" makes one. A business name somebody types is kept as
+ * typed: a number can have its own name, and the message says what the box says.
+ */
+export function messageFromBox(shown: string, before: string, words: MessageWords): string {
+  const was = fillBox(before, words);
+  const shortest = Math.min(shown.length, was.text.length);
+  let head = 0;
+  while (head < shortest && shown[head] === was.text[head]) head += 1;
+  let tail = 0;
+  while (
+    tail < shortest - head &&
+    shown[shown.length - 1 - tail] === was.text[was.text.length - 1 - tail]
+  ) {
+    tail += 1;
+  }
+  const editEnd = shown.length - tail;
+
+  /** The text from one place to another, with a bracketed word the edit touched as its token. */
+  const store = (from: number, to: number) =>
+    shown.slice(from, to).replaceAll(BRACKETED_PATTERN, (typed, at: number) => {
+      const start = from + at;
+      const isTouched = start < editEnd && start + typed.length > head;
+      if (!isTouched) return typed;
+      return bracketedToken(typed, words) ?? typed;
+    });
+
+  let stored = "";
+  let from = 0;
+  for (const token of was.tokens) {
+    const isAfterEdit = token.start >= was.text.length - tail;
+    if (token.end > head && !isAfterEdit) continue;
+    const moved = isAfterEdit ? shown.length - was.text.length : 0;
+    stored += store(from, token.start + moved) + token.typed;
+    from = token.end + moved;
+  }
+  return stored + store(from, shown.length);
+}
+
+const BRACKETED_PATTERN = /\[[^[\]]+\]/g;
+
+function bracketedToken(typed: string, words: MessageWords): string | null {
+  for (const [token, shown] of words) {
+    if (shown.startsWith("[") && shown.toLowerCase() === typed.toLowerCase()) return `{${token}}`;
+  }
+  return null;
 }
 
 /**

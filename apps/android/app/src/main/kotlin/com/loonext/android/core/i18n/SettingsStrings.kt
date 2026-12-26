@@ -266,7 +266,6 @@ private val DELETE_ACCOUNT_FR = mapOf(
  * written here — this screen only quotes back what the send path composes.
  */
 private val EMERGENCY_EN = mapOf(
-    "settings.emergencyTitle" to "Emergency texts",
     "settings.emergencyAlertLabel" to "Alert everyone about an emergency",
     "settings.emergencyAlertHelp" to
         "When a customer's text starts with an emergency word, everyone on the crew is alerted " +
@@ -297,7 +296,6 @@ private val EMERGENCY_EN = mapOf(
 )
 
 private val EMERGENCY_FR = mapOf(
-    "settings.emergencyTitle" to "Textos d'urgence",
     "settings.emergencyAlertLabel" to "Alerter tout le monde en cas d'urgence",
     "settings.emergencyAlertHelp" to
         "Quand le texto d'un client commence par un mot d'urgence, toute l'équipe est alertée " +
@@ -416,15 +414,8 @@ private val DEVICES_FR = mapOf(
 // Settings → business hours and away reply (#157, #414, #453, #460)
 // ---------------------------------------------------------------------------
 
-/**
- * `{first_name}` and `{business_name}` inside `settings.awayHint` are MERGE
- * FIELDS, not catalogue tokens: they are the literal words an owner types into
- * the away message, so they read the same in both languages and are left
- * untouched by the interpolator (an unknown token stays visible on purpose).
- */
 private val HOURS_EN = mapOf(
-    "settings.hoursTitle" to "Business hours",
-    "settings.hoursIntro" to "Time zone: {timezone}.",
+    "settings.hoursIntro" to "Time zone: {timezone}",
     "settings.hoursNotSet" to "No hours are set, so you count as open at any time.",
     "settings.hoursUsualWeek" to
         "Here is a usual week to start from. Change what differs, then save.",
@@ -436,23 +427,19 @@ private val HOURS_EN = mapOf(
     "settings.hoursClose" to "Close",
     "settings.hoursTo" to "to",
     "settings.hoursClosed" to "Closed",
-    "settings.awayTitle" to "Away reply",
     "settings.awayEnable" to "Text customers back when you're closed",
     "settings.awayMessageLabel" to "Your away message",
     "settings.awayNoHours" to "No business hours are set, so this reply only goes out on dates you've marked closed.",
-    "settings.awayHint" to "{first_name} and {business_name} fill in automatically.",
     "settings.awayDefault" to
         "Thanks for texting us. We're out of the office right now and will reply " +
         "first thing. If this is an emergency, reply URGENT and we'll call you.",
     "settings.ratingAskDefault" to
         "Thanks for having {business_name} out. How did it go? Reply with a number from 1 to 5 - 5 is great.",
     "settings.autoMessageClear" to "Clear the box to go back to the default.",
-    "settings.awayPreviewLabel" to "Preview",
 )
 
 private val HOURS_FR = mapOf(
-    "settings.hoursTitle" to "Heures d'ouverture",
-    "settings.hoursIntro" to "Fuseau horaire : {timezone}.",
+    "settings.hoursIntro" to "Fuseau horaire : {timezone}",
     "settings.hoursNotSet" to
         "Aucune heure n'est définie : vous êtes considéré comme ouvert en tout temps.",
     "settings.hoursUsualWeek" to
@@ -469,11 +456,9 @@ private val HOURS_FR = mapOf(
     "settings.hoursClose" to "Fermeture",
     "settings.hoursTo" to "à",
     "settings.hoursClosed" to "Fermé",
-    "settings.awayTitle" to "Réponse d'absence",
     "settings.awayEnable" to "Répondre aux clients par texto quand vous êtes fermé",
     "settings.awayMessageLabel" to "Votre message d'absence",
     "settings.awayNoHours" to "Aucune heure d'ouverture n'est définie : cette réponse ne part donc que les jours que vous avez marqués comme fermés.",
-    "settings.awayHint" to "{first_name} et {business_name} se remplissent automatiquement.",
     "settings.awayDefault" to
         "Merci de nous avoir ecrit. Nous sommes absents pour le moment et nous " +
         "repondrons des notre retour. En cas d'urgence, repondez URGENT et nous " +
@@ -481,7 +466,6 @@ private val HOURS_FR = mapOf(
     "settings.ratingAskDefault" to
         "Merci d'avoir fait appel a {business_name}. Comment cela s'est-il passe? Repondez avec un chiffre de 1 a 5 - 5 est excellent.",
     "settings.autoMessageClear" to "Videz le champ pour revenir au texte par défaut.",
-    "settings.awayPreviewLabel" to "Aperçu",
 )
 
 // ---------------------------------------------------------------------------
@@ -490,8 +474,6 @@ private val HOURS_FR = mapOf(
 
 private val CALLING_EN = mapOf(
     "callDevice.title" to "Calls on this phone",
-    "callDevice.description" to "Check Android settings that can affect incoming calls.",
-    "callDevice.ready" to "No common call restrictions detected.",
     "callDevice.notifications" to "App notifications are off",
     "callDevice.channelBlocked" to "Incoming call alerts are off",
     "callDevice.channelSilent" to "Incoming call alerts are silent",
@@ -516,8 +498,6 @@ private val CALLING_EN = mapOf(
     "settings.callingHostedOnly" to
         "Calls to your text-enabled landline stay with your carrier. These settings apply " +
         "once you add or transfer a Loonext number.",
-
-    "settings.textBackTitle" to "Missed calls",
     // THE MESSAGE ITSELF, not a description of it: this is the placeholder
     // AND the preview of what the caller receives. Both languages are copied
     // character for character out of `packages/shared/src/locale.ts`, which
@@ -534,8 +514,6 @@ private val CALLING_EN = mapOf(
         "When nobody answers, we text the caller so they can reply instead of calling " +
         "someone else.",
     "settings.textBackMessageLabel" to "Your text-back message",
-    "settings.textBackHint" to "{business_name} fills in automatically.",
-    "settings.textBackPreviewLabel" to "What the caller receives",
 
     "settings.voicemailTitle" to "Voicemail",
     "settings.voicemailIntro" to
@@ -582,7 +560,7 @@ private val CALLING_EN = mapOf(
     "settings.afterHoursOnCallOnly" to "Ring only whoever's on call",
     "settings.afterHoursOnCallOnlyDetail" to "If nobody is on call, everyone's phone rings.",
     "settings.afterHoursVoicemail" to "Send to voicemail",
-    "settings.afterHoursVoicemailDetail" to "If someone is on call, their phone still rings.",
+    "settings.afterHoursVoicemailDetail" to "If somebody is on call, their phone still rings.",
     "settings.afterHoursUpdated" to "After-hours calling updated.",
     "settings.afterHoursUsualGreeting" to "Your usual greeting",
     "settings.afterHoursReadOnly" to
@@ -608,8 +586,6 @@ private val CALLING_EN = mapOf(
 
 private val CALLING_FR = mapOf(
     "callDevice.title" to "Appels sur ce téléphone",
-    "callDevice.description" to "Vérifiez les paramètres Android qui peuvent affecter les appels entrants.",
-    "callDevice.ready" to "Aucune restriction courante détectée pour les appels.",
     "callDevice.notifications" to "Les notifications de l’appli sont désactivées",
     "callDevice.channelBlocked" to "Les alertes d’appel entrant sont désactivées",
     "callDevice.channelSilent" to "Les alertes d’appel entrant sont silencieuses",
@@ -629,8 +605,6 @@ private val CALLING_FR = mapOf(
         "Les appels vers votre ligne fixe activée pour les textos restent chez votre " +
         "fournisseur. Ces réglages s'appliqueront dès que vous ajouterez ou transférerez un " +
         "numéro Loonext.",
-
-    "settings.textBackTitle" to "Appels manqués",
     // `FR_CA_COPY.missedCallTextBack` in `packages/shared/src/locale.ts`,
     // character for character — accents and all left as the wire has them.
     "settings.textBackDefault" to
@@ -642,8 +616,6 @@ private val CALLING_FR = mapOf(
         "Quand personne ne répond, nous textons l'appelant pour qu'il réponde au lieu " +
         "d'appeler ailleurs.",
     "settings.textBackMessageLabel" to "Votre texto de rappel",
-    "settings.textBackHint" to "{business_name} se remplit automatiquement.",
-    "settings.textBackPreviewLabel" to "Ce que l'appelant reçoit",
 
     "settings.voicemailTitle" to "Messagerie vocale",
     "settings.voicemailIntro" to

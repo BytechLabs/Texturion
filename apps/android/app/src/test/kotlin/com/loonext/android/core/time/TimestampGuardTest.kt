@@ -110,7 +110,7 @@ class TimestampGuardTest {
      * compact time a screen draws needs its spoken twin: `timedText { time -> ... time(iso) }`
      * and `Modifier.spokenAs`, or `Modifier.spokenTimeOf(iso)` beside a lone `relativeTime`.
      * A file may draw no more compact times than it speaks, unless the file only DEFINES
-     * those helpers (below). LONG labels name the day and clock and are not counted.
+     * those helpers (below). LONG and SCHEDULE labels name the day and clock and are not counted.
      *
      * T-4  the compact-time scan found the calls it is about.
      * T-5  no unlisted file draws a compact time it does not speak.
@@ -120,10 +120,12 @@ class TimestampGuardTest {
     private val labelCalls = Regex("""TimestampFormat\.label\(""")
     private val spokenCalls = Regex("""\bspokenTimeOf\(""")
 
-    /** Compact draws in [text]: relativeTime, and a TimestampFormat.label that is not LONG. */
+    private val spelledOut = listOf("Style.LONG", "Style.SCHEDULE")
+
+    /** Compact draws in [text]: relativeTime, and a TimestampFormat.label in a style that can say "5m". */
     private fun compactDraws(text: String): Int =
         compactCalls.findAll(text).count() +
-            labelCalls.findAll(text).count { text.substring(it.range.first, minOf(text.length, it.range.first + 220)).let { call -> "Style.LONG" !in call } }
+            labelCalls.findAll(text).count { text.substring(it.range.first, minOf(text.length, it.range.first + 220)).let { call -> spelledOut.none { it in call } } }
 
     private val compactRoster = mapOf(
         "ui/common/Ui.kt" to "Defines relativeTime and timedText, which draw the compact label and build its spoken twin.",

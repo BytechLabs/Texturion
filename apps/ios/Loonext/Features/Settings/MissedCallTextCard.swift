@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// Sent with no contact name, because most of these callers are new.
+private let missedCallTokens = ["business_name"]
+
 /// Whether a caller nobody answered gets a text, and what it says.
 @MainActor
 struct MissedCallTextCard: View {
@@ -14,21 +17,20 @@ struct MissedCallTextCard: View {
     }
 
     var body: some View {
-        SettingsCard(title: t("settings.textBackTitle"), anchor: "missed-call-text-back") {
-            CompanySwitchRow(
-                scope: scope,
-                settingKey: "mctb_enabled",
-                saved: company.mctb_enabled,
-                onByDefault: false,
-                label: t("settings.textBackSwitch"),
-                supporting: t("settings.textBackSwitchHelp"),
-                onCompanyUpdated: onCompanyUpdated
-            ) { on in
-                if onlyHostedNumbers(company) {
-                    ReachNote(text: t("settings.callingHostedOnly"))
-                }
-                if on { form }
+        CompanySwitchCard(
+            anchor: "missed-call-text-back",
+            scope: scope,
+            settingKey: "mctb_enabled",
+            saved: company.mctb_enabled,
+            onByDefault: false,
+            label: t("settings.textBackSwitch"),
+            supporting: t("settings.textBackSwitchHelp"),
+            onCompanyUpdated: onCompanyUpdated
+        ) { on in
+            if onlyHostedNumbers(company) {
+                ReachNote(text: t("settings.callingHostedOnly"))
             }
+            if on { form }
         }
     }
 
@@ -37,7 +39,9 @@ struct MissedCallTextCard: View {
             scope: scope,
             settingKey: "mctb_message",
             label: t("settings.textBackMessageLabel"),
-            hint: t("settings.textBackHint"),
+            words: MergeFields.messageWords(
+                missedCallTokens, businessName: company.name, locale: appLocale
+            ),
             saved: company.mctb_message,
             defaultText: defaultMessage(
                 locale: company.locale,
@@ -46,12 +50,6 @@ struct MissedCallTextCard: View {
                 effective: company.mctb_effective_message
             ),
             onCompanyUpdated: onCompanyUpdated
-        ) { words in
-            // Sent with no contact name, because most of these callers are new.
-            let preview = applyMergeFields(words, contactName: nil, businessName: company.name)
-            if preview != words {
-                PreviewBubble(label: t("settings.textBackPreviewLabel"), text: preview)
-            }
-        }
+        ) { _ in EmptyView() }
     }
 }

@@ -158,7 +158,7 @@ export const settingsEn = {
   afterHoursOnCallOnly: "Ring only whoever's on call",
   afterHoursOnCallOnlyDetail: "If nobody is on call, everyone's phone rings.",
   afterHoursVoicemail: "Send to voicemail",
-  afterHoursVoicemailDetail: "If someone is on call, their phone still rings.",
+  afterHoursVoicemailDetail: "If somebody is on call, their phone still rings.",
 
   /* What Lou has done this month (#431). */
   aiUsageUsedOfCap: "{used} of {cap}",
@@ -327,7 +327,6 @@ export const settingsEn = {
   emailRetryFailed: "Couldn't do that. Try again.",
 
   /* The emergency words and reply (#460). */
-  emergencyTitle: "Emergency texts",
   emergencyAlertLabel: "Alert everyone about an emergency",
   emergencyAlertHelp:
     "When a customer's text starts with an emergency word, everyone on the " +
@@ -867,7 +866,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "Nous réessaierons cette adresse à votre prochaine notification.",
   emailRetryFailed: "Impossible de faire cela. Réessayez.",
 
-  emergencyTitle: "Textos d'urgence",
   emergencyAlertLabel: "Alerter tout le monde en cas d'urgence",
   emergencyAlertHelp:
     "Quand le texto d'un client commence par un mot d'urgence, toute " +

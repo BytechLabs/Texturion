@@ -1,174 +1,142 @@
 import SwiftUI
 
-/// #244 — who is holding the phone tonight.
+/// #244: who is holding the phone tonight. Mirrors the web and Android cards.
 ///
-/// Design notes, and the principles behind them:
-///
-/// - **The empty state is the default, and it states the CONSEQUENCE.** Every
-///   existing workspace has no rota, so a blank card would read as a gap
-///   somebody forgot to fill. What an owner needs to know is what "nobody on
-///   call" costs them — everyone gets woken. *Applying: Loss Aversion — frame
-///   the choice around what the crew is currently losing, their nights.*
-/// - **Three presets, not a datetime builder.** The real decision is "Dana has
-///   tonight". *Applying: Chunking & Smart Defaults.*
-/// - **The escalation promise is on the card.** Putting one person on call is
-///   only a good decision if the owner knows what happens when that person
-///   sleeps through it.
-/// - **Ending a shift takes one tap and no confirmation.** It is instantly
-///   reversible and it FAILS SAFE — with nobody on call everyone is woken,
-///   which is the pre-#244 behaviour. *Applying: Ethical Friction, on the
-///   irreversible edge only, and this edge is the opposite of that.*
-///
-/// Mirrors the web and Android cards; `OnCallCopyTests` keeps the sentences
-/// identical.
+/// - With nobody on call, the card says what that means under the workspace's own
+///   after-hours setting.
+/// - Three presets instead of start and end times. "Dana has tonight" is the
+///   decision, and a form does not get filled in from a van.
+/// - What being on call does is said where the person is chosen.
+/// - A shift is a row, and pressing it ends it. The question only says which one:
+///   ending one fails safe. Shifts that have not started are under "Coming up".
 @MainActor
 struct OnCallCard: View {
     let scope: SettingsScope
+    let company: CompanyView
 
     @State private var loaded = false
     @State private var loadError: String?
     @State private var shifts: [OnCallShift] = []
-    @State private var roster: [Member] = []
-    @State private var chosen: String?
+    @State private var members: [Member] = []
+    @State private var isAdding = false
+    @State private var ending: OnCallShift?
     @State private var busy = false
+    @State private var endError: String?
 
     @Environment(\.appLocale) private var appLocale
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-
-    private var live: OnCallShift? {
-        let now = Date().timeIntervalSince1970
-        return shifts.first {
-            parseIso($0.starts_at) <= now && parseIso($0.ends_at) > now
-        }
-    }
-
-    private var upcoming: [OnCallShift] {
-        shifts.filter { $0.id != live?.id }
-    }
-
+    private var roster: [Member] { members.filter { $0.deactivated_at == nil } }
     private var isAlone: Bool { roster.count == 1 }
+    private var hasHours: Bool { hasBusinessHours(company.business_hours) }
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
 
     var body: some View {
-        SettingsCard(
-            title: AppStrings.translate(appLocale, "settingsMore.onCallTitle"), anchor: "on-call",
-            description: isAlone ? nil : AppStrings.translate(appLocale, OnCall.escalationKey)
-        ) {
-            if !loaded, let loadError {
+        SettingsCard(title: t("settingsMore.onCallTitle"), anchor: "on-call") {
+            if loaded {
+                rows
+            } else if let loadError {
                 LoadError(message: loadError, variant: .inline) {
                     self.loadError = nil
                     Task { await reload() }
                 }
-            } else if !loaded {
-                Text(AppStrings.translate(appLocale, "settingsMore.onCallChecking"))
-                    .font(.golos(13))
-                    .foregroundStyle(.secondary)
-            } else if let live {
-                HStack {
-                    Text(OnCall.line(
-                        name(of: live.user_id),
-                        until: until(live.ends_at),
-                        locale: appLocale
-                    ))
-                        .font(.golos(14))
-                    Spacer(minLength: 8)
-                    if canEdit {
-                        Button(
-                            AppStrings.translate(appLocale, "settingsMore.onCallEndShift")
-                        ) { end(live.id) }
-                            .buttonStyle(.secondary)
-                            .controlSize(.small)
-                            .disabled(busy)
-                    }
-                }
             } else {
-                // Not "no shifts". The sentence says what the state costs.
-                Text(
-                    AppStrings.translate(
-                        appLocale, isAlone ? "settingsMore.onCallAlone" : OnCall.nobodyKey
-                    )
-                )
-                    .font(.golos(13))
-                    .foregroundStyle(.secondary)
-            }
-
-            if !upcoming.isEmpty {
-                Divider().padding(.vertical, 6)
-                ForEach(upcoming) { shift in
-                    HStack {
-                        Text(
-                            AppStrings.translate(
-                                appLocale,
-                                "settingsMore.onCallUpcoming",
-                                [
-                                    "name": name(of: shift.user_id),
-                                    "start": until(shift.starts_at),
-                                    "end": until(shift.ends_at),
-                                ]
-                            )
-                        )
-                        .font(.golos(13))
-                        .foregroundStyle(.secondary)
-                        Spacer(minLength: 8)
-                        if canEdit {
-                            Button(
-                                AppStrings.translate(appLocale, "settingsMore.remove")
-                            ) { end(shift.id) }
-                                .buttonStyle(.secondary)
-                                .controlSize(.small)
-                                .disabled(busy)
-                        }
-                    }
-                }
-            }
-
-            if canEdit, !isAlone {
-                Divider().padding(.vertical, 8)
-                Text(AppStrings.translate(appLocale, "settingsMore.onCallPut"))
-                    .font(.golos(12, weight: .medium))
-                SearchablePicker(
-                    options: roster.map { PickerOption($0.user_id, title: $0.display_name) },
-                    selected: chosen ?? roster.first?.user_id,
-                    label: AppStrings.translate(appLocale, "settingsMore.onCallWho"),
-                    enabled: !roster.isEmpty,
-                    onSelect: { chosen = $0 }
-                )
-                ForEach(OnCall.localisedPresets(appLocale), id: \.key) { preset in
-                    Button { put(preset.key) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(preset.label)
-                                .font(.golos(15))
-                            Text(preset.detail)
-                                .font(.golos(13))
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(BrandColor.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(busy || roster.isEmpty)
-                    .padding(.top, 6)
-                }
-            } else if !canEdit {
-                Text(AppStrings.translate(appLocale, OnCall.readOnlyKey))
-                    .font(.golos(12))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 6)
+                ReadOnlyLine(t("settingsMore.onCallChecking"))
             }
         }
         .task {
-            if let members = try? await scope.repo.members(scope.companyId) {
-                roster = members.data
+            if let everyone = try? await scope.repo.members(scope.companyId) {
+                members = everyone.data
             }
             await reload()
         }
+        .sheet(isPresented: $isAdding) {
+            PutOnCallSheet(
+                scope: scope,
+                roster: roster,
+                rings: t(OnCall.ringsKey(hasHours: hasHours, afterHoursCalls: company.after_hours_calls)),
+                onPut: reload
+            ) { isAdding = false }
+        }
+        .sheet(item: $ending) { shift in
+            ConfirmSheet(
+                title: endWords(shift),
+                message: line(shift),
+                confirmLabel: endWords(shift),
+                pending: busy,
+                error: endError,
+                dismissLabel: t("settingsMore.keepIt"),
+                onConfirm: { end(shift) },
+                onDismiss: {
+                    ending = nil
+                    endError = nil
+                }
+            )
+        }
     }
 
-    private func name(of userId: String) -> String {
-        roster.first { $0.user_id == userId }?.display_name
-            ?? AppStrings.translate(appLocale, "settingsMore.someone")
+    @ViewBuilder
+    private var rows: some View {
+        let live = shifts.filter(isLive)
+        let later = shifts.filter { !isLive($0) }
+        if live.isEmpty {
+            ReadOnlyLine(t(OnCall.nobodyKey(
+                isAlone: isAlone,
+                hasHours: hasHours,
+                afterHoursCalls: company.after_hours_calls
+            )))
+        }
+        shiftRows(live)
+        if !later.isEmpty {
+            Text(t("settingsMore.onCallLater"))
+                .font(.golos(13))
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 12)
+            shiftRows(later)
+        }
+        if !canEdit {
+            ReadOnlyLine(t(OnCall.readOnlyKey))
+                .padding(.top, 8)
+        } else if roster.count > 1 {
+            Button(t("settingsMore.onCallPut")) { isAdding = true }
+                .buttonStyle(.secondary)
+                .padding(.top, 10)
+        }
+    }
+
+    private func shiftRows(_ rows: [OnCallShift]) -> some View {
+        ForEach(rows) { shift in
+            if shift.id != rows.first?.id { RowDivider() }
+            if canEdit {
+                ItemRow(title: line(shift), onOpen: { ending = shift })
+            } else {
+                ItemRow(title: line(shift))
+            }
+        }
+    }
+
+    /// A shift that has not started has nothing to end.
+    private func endWords(_ shift: OnCallShift) -> String {
+        t(isLive(shift) ? "settingsMore.onCallEndShift" : "settingsMore.onCallRemoveShift")
+    }
+
+    private func isLive(_ shift: OnCallShift) -> Bool {
+        let now = Date().timeIntervalSince1970
+        return parseIso(shift.starts_at) <= now && parseIso(shift.ends_at) > now
+    }
+
+    private func line(_ shift: OnCallShift) -> String {
+        let name = members.first { $0.user_id == shift.user_id }?.display_name
+            ?? t("settingsMore.someone")
+        if isLive(shift) { return OnCall.line(name, until: shiftTime(shift.ends_at), locale: appLocale) }
+        return t(
+            "settingsMore.onCallUpcoming",
+            ["name": name, "start": shiftTime(shift.starts_at), "end": shiftTime(shift.ends_at)]
+        )
     }
 
     private func reload() async {
@@ -182,9 +150,76 @@ struct OnCallCard: View {
         }
     }
 
-    private func put(_ preset: String) {
-        guard !busy, let target = chosen ?? roster.first?.user_id else { return }
+    private func end(_ shift: OnCallShift) {
         busy = true
+        endError = nil
+        Task {
+            do {
+                try await scope.repo.endOnCallShift(scope.companyId, id: shift.id)
+                ending = nil
+                await reload()
+            } catch {
+                endError = error.userMessage
+            }
+            busy = false
+        }
+    }
+}
+
+/// Who, and for how long.
+@MainActor
+private struct PutOnCallSheet: View {
+    let scope: SettingsScope
+    let roster: [Member]
+    /// What being on call does under the workspace's own after-hours setting.
+    let rings: String
+    let onPut: @MainActor () async -> Void
+    let onDismiss: @MainActor () -> Void
+
+    @State private var chosen: String?
+    @State private var chosenPreset: String?
+    @State private var busy = false
+    @State private var error: String?
+
+    @Environment(\.appLocale) private var appLocale
+
+    private var person: String { chosen ?? roster.first?.user_id ?? "" }
+    private var presets: [OnCall.Preset] { OnCall.localisedPresets(appLocale) }
+    private var preset: String { chosenPreset ?? presets.first?.key ?? "" }
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    var body: some View {
+        SettingSheet(title: t("settingsMore.onCallPut"), message: rings) {
+            SelectField(
+                options: roster.map { SelectOption($0.user_id, title: $0.display_name) },
+                selected: person,
+                label: t("settingsMore.onCallWho"),
+                enabled: !busy,
+                fillsWidth: true,
+                onSelect: { chosen = $0 }
+            )
+            ChoiceCards(
+                options: presets.map { ChoiceOption($0.key, title: $0.label, detail: $0.detail) },
+                selected: preset,
+                enabled: !busy,
+                onSelect: { chosenPreset = $0 }
+            )
+            .padding(.vertical, 12)
+            InlineError(error)
+            Button { put() } label: {
+                Text(t("settingsMore.onCallPutConfirm")).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.filled)
+            .disabled(busy)
+        }
+    }
+
+    private func put() {
+        busy = true
+        error = nil
         Task {
             do {
                 // `secondsFromGMT(for:)`, NOT the zone's standard offset: that
@@ -196,35 +231,19 @@ struct OnCallCard: View {
                 _ = try await scope.repo.createOnCallShift(
                     scope.companyId,
                     body: OnCallShiftBody(
-                        user_id: target,
+                        user_id: person,
                         starts_at: window.startsAt,
                         ends_at: window.endsAt
                     )
                 )
-                await reload()
+                await onPut()
+                let name = roster.first { $0.user_id == person }?.display_name
                 scope.showMessage(
-                    AppStrings.translate(
-                        appLocale,
-                        "settingsMore.onCallNowOn",
-                        ["name": name(of: target)]
-                    )
+                    t("settingsMore.onCallNowOn", ["name": name ?? t("settingsMore.someone")])
                 )
+                onDismiss()
             } catch {
-                scope.showMessage(error.userMessage)
-            }
-            busy = false
-        }
-    }
-
-    private func end(_ id: String) {
-        guard !busy else { return }
-        busy = true
-        Task {
-            do {
-                try await scope.repo.endOnCallShift(scope.companyId, id: id)
-                await reload()
-            } catch {
-                scope.showMessage(error.userMessage)
+                self.error = error.userMessage
             }
             busy = false
         }
@@ -242,7 +261,7 @@ private func parseIso(_ value: String) -> TimeInterval {
     return formatter.date(from: value)?.timeIntervalSince1970 ?? 0
 }
 
-/// "Sat 8:00 AM" — the crew's own clock, because that is when they wake up.
-private func until(_ iso: String) -> String {
-    TimestampFormat.label(iso, style: .long)
+/// "Sat 8 AM": the crew's own clock, because that is when they wake up.
+private func shiftTime(_ iso: String) -> String {
+    TimestampFormat.label(iso, style: .schedule)
 }

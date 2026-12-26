@@ -138,9 +138,13 @@ export {
   MERGE_FIELD_SAMPLES,
   MERGE_FIELD_TOKENS,
   MERGE_FIELD_VARIABLES,
+  messageFromBox,
+  messageInBox,
+  messageWords,
   type MergeFieldNameKey,
   type MergeFieldToken,
   type MergeFieldValues,
+  type MessageWords,
 } from "./merge-fields";
 
 export {
@@ -766,7 +770,9 @@ export {
   ON_CALL_EVENING_START_HOUR,
   ON_CALL_MORNING_END_HOUR,
   ON_CALL_PRESETS,
+  nobodyOnCallKey,
   onCallLine,
+  onCallRingsKey,
   onCallWindow,
 } from "./on-call";
 export type { OnCallPreset, OnCallWindow } from "./on-call";

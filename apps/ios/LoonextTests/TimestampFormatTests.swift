@@ -90,6 +90,18 @@ final class TimestampFormatTests: XCTestCase {
         XCTAssertEqual(long("2025-09-09T19:42:00Z"), "Sep 9, 2025, 3:42 PM")
     }
 
+    func testAPlannedTimeIsTheWeekdayAndAShortClockWithNoYear() {
+        func planned(_ iso: String, _ locale: String = "en") -> String {
+            TimestampFormat.label(iso, style: .schedule, locale: locale, now: now, timeZone: toronto)
+        }
+        XCTAssertEqual(planned("2026-11-10T22:00:00Z"), "5 PM")
+        XCTAssertEqual(planned("2026-11-10T22:46:00Z"), "5:46 PM")
+        XCTAssertEqual(planned("2026-11-11T13:00:00Z"), "Wed 8 AM")
+        XCTAssertEqual(planned("2026-11-20T13:00:00Z"), "Nov 20, 8 AM")
+        XCTAssertEqual(planned("2027-01-04T13:00:00Z"), "Jan 4, 8 AM")
+        XCTAssertEqual(planned("2026-11-11T13:00:00Z", "fr-CA"), "mer. 8 h")
+    }
+
     func testFrenchWords() {
         XCTAssertEqual(short("2026-11-10T19:59:40Z", "fr-CA"), "maintenant")
         XCTAssertEqual(short("2026-11-09T20:42:00Z", "fr-CA"), "Hier")

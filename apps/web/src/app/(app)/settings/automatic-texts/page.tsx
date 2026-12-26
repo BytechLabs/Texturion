@@ -52,7 +52,7 @@ export default function AutomaticTextsSettingsPage() {
           <AwayReplyCard company={company.data} canEdit={canEdit} />
           {/* #460: under the away reply, whose words tell a customer what to text. */}
           <EmergencyCard company={company.data} canEdit={canEdit} />
-          <ReminderRulesCard canEdit={canEdit} />
+          <ReminderRulesCard businessName={company.data.name} canEdit={canEdit} />
           <AutomaticTextsGroups company={company.data} canEdit={canEdit} />
           {!canEdit && (
             <p className="text-xs text-muted-foreground">

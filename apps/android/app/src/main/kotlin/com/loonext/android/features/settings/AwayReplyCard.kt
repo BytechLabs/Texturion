@@ -10,6 +10,8 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.ui.common.SecondaryButton
 
+private val AWAY_REPLY_TOKENS = listOf("first_name", "business_name")
+
 /** Whether customers are texted back while the business is closed, and with what. */
 @Composable
 internal fun AwayReplyCard(
@@ -20,48 +22,42 @@ internal fun AwayReplyCard(
 ) {
     val locale = LocalAppLocale.current
 
-    SettingsCard(anchor = "away-reply", title = t("settings.awayTitle")) {
-        CompanySwitchRow(
-            scope = scope,
-            settingKey = "away_enabled",
-            saved = company.away_enabled,
-            onByDefault = false,
-            label = t("settings.awayEnable"),
-            onCompanyUpdated = onCompanyUpdated,
-        ) { on ->
-            if (!on) return@CompanySwitchRow
-            // #721: with no hours set, only a closed date sends the reply.
-            if (!hasBusinessHours(company.business_hours)) {
-                ReachNote(t("settings.awayNoHours"))
-                SecondaryButton(onClick = onOpenHours, modifier = Modifier.padding(top = 8.dp)) {
-                    Text(t("settings.afterHoursSetHours"))
-                }
+    CompanySwitchCard(
+        anchor = "away-reply",
+        scope = scope,
+        settingKey = "away_enabled",
+        saved = company.away_enabled,
+        onByDefault = false,
+        label = t("settings.awayEnable"),
+        onCompanyUpdated = onCompanyUpdated,
+    ) { on ->
+        if (!on) return@CompanySwitchCard
+        // #721: with no hours set, only a closed date sends the reply.
+        if (!hasBusinessHours(company.business_hours)) {
+            ReachNote(t("settings.awayNoHours"))
+            SecondaryButton(onClick = onOpenHours, modifier = Modifier.padding(vertical = 8.dp)) {
+                Text(t("settings.afterHoursSetHours"))
             }
-            AutoMessageForm(
-                scope = scope,
-                settingKey = "away_message",
-                label = t("settings.awayMessageLabel"),
-                hint = t("settings.awayHint"),
-                saved = company.away_message,
-                defaultText = awayDefaultText(company),
-                onCompanyUpdated = onCompanyUpdated,
-            ) { message ->
-                // {first_name} gets a sample name: the away reply does carry the contact's.
-                val preview = applyMergeFields(message, SAMPLE_FIRST_NAME, company.name)
-                if (preview != message) {
-                    PreviewBubble(label = t("settings.awayPreviewLabel"), text = preview)
-                }
-                // With the emergency alert off, the Emergency card says so.
-                if (company.emergency_keyword_enabled) {
-                    EmergencyNotice(
-                        awayEmergencyNotice(
-                            emergencyEnabled = true,
-                            awayMessage = message,
-                            keywords = company.effectiveEmergencyWords,
-                            locale = locale,
-                        ),
-                    )
-                }
+        }
+        AutoMessageForm(
+            scope = scope,
+            settingKey = "away_message",
+            label = t("settings.awayMessageLabel"),
+            words = rememberMessageWords(AWAY_REPLY_TOKENS, company.name),
+            saved = company.away_message,
+            defaultText = awayDefaultText(company),
+            onCompanyUpdated = onCompanyUpdated,
+        ) { message ->
+            // With the emergency alert off, the Emergency card says so.
+            if (company.emergency_keyword_enabled) {
+                EmergencyNotice(
+                    awayEmergencyNotice(
+                        emergencyEnabled = true,
+                        awayMessage = message,
+                        keywords = company.effectiveEmergencyWords,
+                        locale = locale,
+                    ),
+                )
             }
         }
     }

@@ -23,32 +23,31 @@ struct EmergencyCard: View {
     }
 
     var body: some View {
-        SettingsCard(title: t("settings.emergencyTitle"), anchor: "emergency-words") {
-            CompanySwitchRow(
-                scope: scope,
-                settingKey: "emergency_keyword_enabled",
-                saved: company.emergency_keyword_enabled,
-                onByDefault: true,
-                label: t("settings.emergencyAlertLabel"),
-                supporting: t("settings.emergencyAlertHelp"),
-                onCompanyUpdated: onCompanyUpdated
-            ) { alerting in
-                if alerting {
-                    EmergencyWords(
-                        scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
+        CompanySwitchCard(
+            anchor: "emergency-words",
+            scope: scope,
+            settingKey: "emergency_keyword_enabled",
+            saved: company.emergency_keyword_enabled,
+            onByDefault: true,
+            label: t("settings.emergencyAlertLabel"),
+            supporting: t("settings.emergencyAlertHelp"),
+            onCompanyUpdated: onCompanyUpdated
+        ) { alerting in
+            if alerting {
+                EmergencyWords(
+                    scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
+                )
+                Spacer().frame(height: 16)
+                reply
+            } else if company.away_enabled {
+                EmergencyNotice(
+                    notice: awayEmergencyNotice(
+                        emergencyEnabled: false,
+                        awayMessage: company.away_message ?? awayDefaultText(company),
+                        keywords: company.effectiveEmergencyWords,
+                        locale: appLocale
                     )
-                    Spacer().frame(height: 16)
-                    reply
-                } else if company.away_enabled {
-                    EmergencyNotice(
-                        notice: awayEmergencyNotice(
-                            emergencyEnabled: false,
-                            awayMessage: company.away_message ?? awayDefaultText(company),
-                            keywords: company.effectiveEmergencyWords,
-                            locale: appLocale
-                        )
-                    )
-                }
+                )
             }
         }
     }

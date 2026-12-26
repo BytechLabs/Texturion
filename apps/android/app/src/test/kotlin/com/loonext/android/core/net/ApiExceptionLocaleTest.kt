@@ -5,6 +5,7 @@ import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.ui.common.userMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -93,18 +94,12 @@ class ApiExceptionLocaleTest {
     }
 
     @Test
-    fun `an interpolated sentence gets its value`() {
-        val cause = ApiException(
-            ApiErrorCode.INTERNAL_ERROR,
-            "Something went wrong (503).",
-            503,
-            messageKey = "common.errServer",
-            messageVars = mapOf("status" to "503"),
-        )
-        val french = cause.userMessage(MessageLocale.FR_CA)
-        assertTrue("the status is missing: $french", french.contains("503"))
-        // The placeholder itself must never reach a person.
-        assertFalse("the placeholder leaked: $french", french.contains("{status}"))
+    fun `a failure the server never explained shows no status code`() {
+        val cause = assertThrows(ApiException::class.java) {
+            pathSegment("..")
+        }
+        assertEquals("Something went wrong. Try again.", cause.userMessage(MessageLocale.EN))
+        assertEquals("Une erreur s'est produite. Réessayez.", cause.userMessage(MessageLocale.FR_CA))
     }
 
     @Test

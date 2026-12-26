@@ -79,13 +79,39 @@ private struct AnchorHighlight: ViewModifier {
     }
 }
 
+/// A switch beside a card's title, for a card that is about one thing being on or off.
+struct CardSwitch {
+    let isOn: Bool
+    var enabled = true
+    let onChange: @MainActor (Bool) -> Void
+}
+
+/// Keeps its distance from what is above it, unless there is nothing in it.
+private struct SpaceAboveUnlessEmpty: Layout {
+    let space: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        guard let size, size.height > 0 else { return .zero }
+        return CGSize(width: size.width, height: size.height + space)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY + space),
+            proposal: ProposedViewSize(width: bounds.width, height: nil)
+        )
+    }
+}
+
 struct SettingsCard<Content: View>: View {
-    /// Left out by a card of rows, which name themselves.
+    /// Left out by rows, which name themselves, and where the page's own title says it.
     let title: String?
     /// #719: this card's id in the settings index (see SettingsSearch.swift).
     var anchor: String?
     var description: String?
     var phoneNumber: String?
+    var toggle: CardSwitch?
     @ViewBuilder let content: () -> Content
 
     init(
@@ -93,30 +119,29 @@ struct SettingsCard<Content: View>: View {
         anchor: String? = nil,
         description: String? = nil,
         phoneNumber: String? = nil,
+        toggle: CardSwitch? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.title = title
         self.anchor = anchor
         self.description = description
         self.phoneNumber = phoneNumber
+        self.toggle = toggle
         self.content = content
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let title {
-                CopyablePhoneNumber(number: phoneNumber, label: title)
-                    .font(.golos(15, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                if let description {
-                    Text(description)
-                        .font(.golos(12))
-                        .foregroundStyle(BrandColor.muted600)
-                        .padding(.top, 2)
-                }
-                Spacer().frame(height: 12)
+            if let toggle {
+                Toggle(isOn: Binding(get: { toggle.isOn }, set: { toggle.onChange($0) })) { header }
+                    .tint(BrandColor.accentMark)
+                    .disabled(!toggle.enabled)
+            } else {
+                header
             }
-            content()
+            SpaceAboveUnlessEmpty(space: title == nil && description == nil ? 0 : 12) {
+                VStack(alignment: .leading, spacing: 0) { content() }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
@@ -126,6 +151,21 @@ struct SettingsCard<Content: View>: View {
         .padding(.vertical, 6)
         // The section's scroll view looks cards up by this id.
         .modifier(SettingsAnchorId(anchor: anchor))
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let title {
+                CopyablePhoneNumber(number: phoneNumber, label: title)
+                    .font(.golos(15, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+            }
+            if let description {
+                Text(description)
+                    .font(.golos(12))
+                    .foregroundStyle(BrandColor.muted600)
+            }
+        }
     }
 }
 
@@ -376,6 +416,32 @@ struct PreviewBubble: View {
     }
 }
 
+/// A box for a message with {tokens} in it. `text` is the message as it is stored, and `words`
+/// is what the box shows for each token. `label` is for VoiceOver: the card already says which
+/// message this is.
+struct MessageBox: View {
+    let label: String
+    @Binding var text: String
+    let words: [String: String]
+    var prompt = ""
+    let enabled: Bool
+
+    var body: some View {
+        TextField(
+            label,
+            text: Binding(
+                get: { MergeFields.messageInBox(text, words: words) },
+                set: { text = MergeFields.messageFromBox($0, before: text, words: words) }
+            ),
+            prompt: Text(MergeFields.messageInBox(prompt, words: words)),
+            axis: .vertical
+        )
+        .textFieldStyle(.roundedBorder)
+        .lineLimit(3 ... 8)
+        .disabled(!enabled)
+    }
+}
+
 /// An automatic message, edited in place. The box starts with the words that go
 /// out today, so changing one of them does not mean retyping the rest, and a box
 /// left blank goes back to the default.
@@ -385,6 +451,7 @@ struct AutoMessageField: View {
     let defaultText: String
     let maxLength: Int
     let enabled: Bool
+    var words: [String: String] = [:]
     var hint: String?
     /// Follows the hint, such as whether an autosave went through.
     var status: String?
@@ -402,20 +469,18 @@ struct AutoMessageField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            TextField(
-                label,
+            MessageBox(
+                label: label,
                 text: Binding(
                     get: { text },
                     set: { next in
-                        if next.count <= maxLength { text = next }
+                        if next.count <= maxLength || next.count < text.count { text = next }
                     }
                 ),
-                prompt: Text(defaultText),
-                axis: .vertical
+                words: words,
+                prompt: defaultText,
+                enabled: enabled
             )
-            .textFieldStyle(.roundedBorder)
-            .lineLimit(3 ... 8)
-            .disabled(!enabled)
             .focused($isFocused)
             .onChange(of: isFocused) { _, focused in
                 let isBlank = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

@@ -8,8 +8,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -19,11 +27,11 @@ import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.net.ApiClient
-import com.loonext.android.core.oncall.OnCall
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
 import mockwebserver3.Dispatcher
@@ -33,6 +41,7 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +68,9 @@ class SettingsCardLoadTest {
     @Volatile
     private var failing = false
 
+    @Volatile
+    private var reminders = TWO_REMINDERS
+
     private fun router() = object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
             if (failing) return MockResponse(code = 500, body = "{}")
@@ -66,12 +78,11 @@ class SettingsCardLoadTest {
                 "GET /v1/contact-fields" -> MockResponse(
                     body = """{"data":[{"key":"gate_code","label":"Gate code","kind":"text"}],"cap":10}""",
                 )
-                "GET /v1/appointment-reminders" -> MockResponse(
-                    body = """{"rules":[{"id":"r-1","offset_minutes":1440,"body":"See you tomorrow","enabled":true}],"suggested":[{"offset_minutes":1440,"body":"See you tomorrow","enabled":true}],"cap":2}""",
-                )
+                "GET /v1/appointment-reminders" -> MockResponse(body = reminders)
                 "PUT /v1/appointment-reminders" -> {
-                    savedBodies += request.body?.utf8().orEmpty()
-                    MockResponse(body = """{"rules":[],"replanned_jobs":0}""")
+                    val sent = request.body?.utf8().orEmpty()
+                    savedBodies += sent
+                    MockResponse(body = sent.dropLast(1) + ""","replanned_jobs":0}""")
                 }
                 "GET /v1/on-call", "GET /v1/members" -> MockResponse(body = """{"data":[]}""")
                 else -> MockResponse(code = 404, body = "{}")
@@ -176,9 +187,9 @@ class SettingsCardLoadTest {
     @Test
     fun `reminders that failed to load do not say they are off`() {
         failing = true
-        render { ReminderRulesCard(it) }
+        render { ReminderRulesCard(it, "Ace Plumbing") }
         awaitText(en("common.retry"))
-        assertEquals(0, count(en("settingsMore.remindersOffBody")))
+        compose.onNode(isToggleable()).assertDoesNotExist()
 
         failing = false
         press(en("common.retry"))
@@ -188,38 +199,96 @@ class SettingsCardLoadTest {
     @Test
     fun `an on-call list that failed to load does not say nobody is on call`() {
         failing = true
-        render { OnCallCard(it) }
+        render { OnCallCard(it, company) }
         awaitText(en("common.retry"))
-        assertEquals(0, count(en(OnCall.NOBODY_KEY)))
+        assertEquals(0, count(en("domain.onCallNobody")))
 
         failing = false
         press(en("common.retry"))
-        awaitText(en(OnCall.NOBODY_KEY))
+        awaitText(en("domain.onCallNobody"))
+    }
+
+    private val company = CompanyView(
+        id = "c1",
+        name = "Ace Plumbing",
+        country = "CA",
+        us_texting_enabled = false,
+        requested_area_code = "416",
+        timezone = "America/Toronto",
+        subscription_status = "active",
+        created_at = "2026-01-01T00:00:00Z",
+        updated_at = "2026-01-01T00:00:00Z",
+    )
+
+    private val dayBefore = isToggleable() and hasContentDescription("The day before")
+    private val hoursBefore = isToggleable() and hasContentDescription("2 hours before")
+
+    private fun showReminders(json: String, first: SemanticsMatcher = dayBefore) {
+        reminders = json
+        render { ReminderRulesCard(it, "Ace Plumbing") }
+        awaitUntil("the first reminder") { compose.onAllNodes(first).fetchSemanticsNodes().size == 1 }
     }
 
     @Test
-    fun `removing the last reminder can be saved`() {
-        render { ReminderRulesCard(it) }
-        awaitText("See you tomorrow")
+    fun `a reminder's switch saves at once, folds it to its row and keeps its words`() {
+        showReminders(TWO_REMINDERS)
+        compose.onNodeWithText("See you tomorrow").assertExists()
 
-        press(en("settingsMore.remove"))
-        awaitText(en("settingsMore.remindersRemovedUnsaved"))
-        press(en("settingsMore.remindersSave"))
-
+        compose.onNode(dayBefore).performScrollTo().assertIsOn().performClick()
         awaitUntil("the save") { savedBodies.isNotEmpty() }
-        assertEquals(listOf("""{"rules":[]}"""), savedBodies.toList())
-        awaitText(en("settingsMore.remindersOffBody"))
+        assertTrue(savedBodies.single().contains(""""body":"See you tomorrow","enabled":false"""))
+        awaitUntil("the fold") { count("See you tomorrow") == 0 }
+        compose.onNode(dayBefore).assertIsOff()
         assertEquals(0, count(en("settingsMore.remindersSave")))
+
+        awaitUntil("the switch to be free") {
+            compose.onAllNodes(dayBefore and isEnabled()).fetchSemanticsNodes().size == 1
+        }
+        compose.onNode(dayBefore).performClick()
+        awaitUntil("the second save") { savedBodies.size == 2 }
+        awaitText("See you tomorrow")
     }
 
     @Test
-    fun `discarding brings back a removed reminder`() {
-        render { ReminderRulesCard(it) }
-        awaitText("See you tomorrow")
+    fun `a switch that did not save goes back`() {
+        showReminders(TWO_REMINDERS)
+        failing = true
+        compose.onNode(dayBefore).performScrollTo().performClick()
+        awaitUntil("the switch to go back") {
+            compose.onAllNodes(dayBefore and isOn()).fetchSemanticsNodes().size == 1 &&
+                compose.onAllNodes(dayBefore and isEnabled()).fetchSemanticsNodes().size == 1
+        }
+        compose.onNodeWithText("See you tomorrow").assertExists()
+    }
 
-        press(en("settingsMore.remove"))
-        press(en("settingsMore.discard"))
-        awaitText("See you tomorrow")
+    @Test
+    fun `at the limit a reminder that is off is used for another time`() {
+        showReminders(TWO_REMINDERS)
+        assertEquals(0, count(en("settingsMore.remindersAddAnother")))
+
+        press("2 hours before")
+        press("1 hour before")
         assertEquals(0, savedBodies.size)
+        press(en("settingsMore.remindersSave"))
+        awaitUntil("the save") { savedBodies.isNotEmpty() }
+        assertTrue(savedBodies.single().contains(""""offset_minutes":60,"body":"On our way","enabled":false"""))
+    }
+
+    @Test
+    fun `a workspace that never set reminders sees the suggested ones, off`() {
+        showReminders("""{"rules":[],"suggested":$TWO_RULES,"cap":2}""")
+        compose.onNode(dayBefore).assertIsOff()
+        compose.onNode(hoursBefore).assertIsOff()
+
+        compose.onNode(dayBefore).performClick()
+        awaitUntil("the save") { savedBodies.isNotEmpty() }
+        assertTrue(savedBodies.single().contains(""""body":"See you tomorrow","enabled":true"""))
+        awaitText("See you tomorrow")
+    }
+
+    private companion object {
+        const val TWO_RULES =
+            """[{"id":"r-1","offset_minutes":1440,"body":"See you tomorrow","enabled":true},{"id":"r-2","offset_minutes":120,"body":"On our way","enabled":false}]"""
+        const val TWO_REMINDERS = """{"rules":$TWO_RULES,"suggested":[],"cap":2}"""
     }
 }

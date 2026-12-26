@@ -3,7 +3,6 @@
 import { useRef } from "react";
 
 import { nextOptionIndex } from "@/components/ui/segmented-control";
-import { choiceSurface, SelectDot } from "@/components/ui/select-dot";
 import { cn } from "@/lib/utils";
 
 export interface ChoiceCard<T extends string> {
@@ -14,15 +13,15 @@ export interface ChoiceCard<T extends string> {
 }
 
 /**
- * #746: the one described choice. A stack of radio cards for a few options
+ * #746: the one described choice. A stack of plain radio rows for a few options
  * that each have a consequence worth reading before choosing: who rings, what
  * happens after hours, who may use a number.
  *
  * One choice, so it is a radio group: arrow keys move and select, Home and End
- * jump, and one card is in the tab order (the chosen one, or the first when
+ * jump, and one row is in the tab order (the chosen one, or the first when
  * nothing is chosen yet). Three or four words with no consequence are a
  * `SegmentedControl`; a longer list is a `SimpleSelect`.
- * With `onClear` the answer is optional: pressing the chosen card again takes it back.
+ * With `onClear` the answer is optional: pressing the chosen row again takes it back.
  * *Applying: Chunking: the consequence is shown with the choice, not behind it.*
  */
 export function ChoiceCards<T extends string>({
@@ -62,7 +61,7 @@ export function ChoiceCards<T extends string>({
       aria-label={ariaLabel}
       aria-disabled={disabled || undefined}
       onKeyDown={onKeyDown}
-      className={cn("space-y-2", className)}
+      className={cn("-my-1", className)}
     >
       {options.map((option, index) => {
         const chosen = option.value === value;
@@ -78,16 +77,23 @@ export function ChoiceCards<T extends string>({
             tabIndex={chosen || (at === -1 && index === 0) ? 0 : -1}
             disabled={disabled}
             onClick={() => (chosen && onClear ? onClear() : onChange(option.value))}
-            className={cn(
-              "flex w-full items-start gap-3 rounded-md border px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              choiceSurface(chosen),
-            )}
+            className="group flex min-h-11 w-full items-center gap-3 rounded-md py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <SelectDot on={chosen} />
+            <span
+              aria-hidden
+              className={cn(
+                "grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors duration-150",
+                chosen
+                  ? "border-primary"
+                  : "border-muted-foreground group-hover:border-foreground group-disabled:border-muted-foreground",
+              )}
+            >
+              {chosen && <span className="size-2.5 rounded-full bg-primary" />}
+            </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium">{option.label}</span>
               {option.description && (
-                <span className="mt-0.5 block text-xs text-muted-foreground">
+                <span className="mt-0.5 block text-sm text-muted-foreground">
                   {option.description}
                 </span>
               )}

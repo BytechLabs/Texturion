@@ -589,7 +589,7 @@
     "mctb"
    ],
    "fr": [
-    "Texter après les appels manqués",
+    "Répondre par texto aux appels manqués",
     "appel manqué",
     "texto de rappel",
     "textos automatiques",
@@ -602,7 +602,8 @@
    "anchor": "away-reply",
    "page": "automatic-texts",
    "en": [
-    "Away reply",
+    "Text customers back when you're closed",
+    "away reply",
     "auto reply",
     "after hours reply",
     "out of office",
@@ -610,7 +611,8 @@
     "autoresponder"
    ],
    "fr": [
-    "Réponse d'absence",
+    "Répondre aux clients par texto quand vous êtes fermé",
+    "réponse d'absence",
     "réponse automatique",
     "hors des heures",
     "vacances",
@@ -623,7 +625,8 @@
    "anchor": "emergency-words",
    "page": "automatic-texts",
    "en": [
-    "Emergency texts",
+    "Alert everyone about an emergency",
+    "emergency texts",
     "emergency words",
     "emergency reply",
     "urgent",
@@ -633,7 +636,8 @@
     "burst pipe"
    ],
    "fr": [
-    "Textos d'urgence",
+    "Alerter tout le monde en cas d'urgence",
+    "textos d'urgence",
     "mots d'urgence",
     "réponse d'urgence",
     "urgence",
@@ -666,7 +670,8 @@
    "anchor": "auto-text-rating",
    "page": "automatic-texts",
    "en": [
-    "Rating question after a task",
+    "Ask how it went after a task",
+    "rating question",
     "after a job",
     "review request",
     "rating",
@@ -676,7 +681,8 @@
     "survey"
    ],
    "fr": [
-    "Question de satisfaction après une tâche",
+    "Demander comment ça s'est passé après une tâche",
+    "question de satisfaction",
     "après un travail",
     "demande d'avis",
     "note",
@@ -2330,6 +2336,7 @@
    "locale": "fr",
    "visible": "all",
    "ids": [
+    "hours:away-reply",
     "billing:off-ramp"
    ]
   },

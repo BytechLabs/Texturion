@@ -3,6 +3,7 @@ package com.loonext.android.ui.common
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -29,6 +30,15 @@ fun AndroidComposeTestRule<*, out ComponentActivity>.pictureOfAllWindows(): Bitm
     runOnUiThread {
         over.forEach { window ->
             val at = IntArray(2).also(window::getLocationOnScreen)
+            // Nothing lays a dialog's own window out here, so it is dimmed and centred as a phone does.
+            val params = window.layoutParams as? WindowManager.LayoutParams
+            val isDialog = params?.type == WindowManager.LayoutParams.TYPE_APPLICATION &&
+                window.width < base.width && window.height < base.height
+            if (isDialog) {
+                canvas.drawColor(android.graphics.Color.argb(0.6f, 0f, 0f, 0f))
+                at[0] = (base.width - window.width) / 2
+                at[1] = (base.height - window.height) / 2
+            }
             canvas.save()
             canvas.translate(at[0].toFloat(), at[1].toFloat())
             window.draw(canvas)

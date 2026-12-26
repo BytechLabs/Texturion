@@ -1,10 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { messageFromBox, messageInBox, messageWords } from "@loonext/shared";
+import type { MergeFieldToken, MessageWords } from "@loonext/shared";
+import type { ComponentProps, ReactNode } from "react";
 
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
+import { cn } from "@/lib/utils";
 
 /** What to store for an automatic message: null while it is blank or still the default. */
 export function customMessage(draft: string, defaultText: string): string | null {
@@ -27,71 +29,99 @@ export function MessagePreview({ label, text }: { label: string; text: string })
   );
 }
 
+/** What this message's box shows for the {tokens} it can carry, in the reader's language. */
+export function useMessageWords(
+  tokens: readonly MergeFieldToken[],
+  businessName: string,
+): MessageWords {
+  return messageWords(tokens, businessName, useT());
+}
+
+/** A box for a message with {tokens} in it. `value` and `onChange` are the text as it is stored. */
+export function MessageBox({
+  value,
+  words,
+  placeholder,
+  onChange,
+  ...props
+}: Omit<ComponentProps<typeof Textarea>, "value" | "onChange"> & {
+  value: string;
+  words: MessageWords;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Textarea
+      {...props}
+      value={messageInBox(value, words)}
+      placeholder={placeholder && messageInBox(placeholder, words)}
+      onChange={(event) => onChange(messageFromBox(event.target.value, value, words))}
+    />
+  );
+}
+
+const NO_WORDS: MessageWords = new Map();
+
 /**
  * An automatic message, edited in place. The box starts with the words that go
  * out today, so changing one of them does not mean retyping the rest, and a box
  * left blank goes back to the default.
  */
 export function AutoMessageField({
-  id,
   label,
   value,
+  words = NO_WORDS,
   defaultText,
   maxLength,
   disabled,
   hint,
   status,
-  sent,
   onChange,
   onBlur,
 }: {
-  id: string;
+  /** For a screen reader. The card already says which message this is. */
   label: string;
   value: string;
+  words?: MessageWords;
   defaultText: string;
   maxLength: number;
   disabled: boolean;
   hint?: string;
-  /** Shown beside the label, such as whether an autosave went through. */
+  /** Under the box, such as whether an autosave went through. */
   status?: ReactNode;
-  /** The message as it arrives, drawn only when that differs from what is typed. */
-  sent?: { label: string; text: string };
   onChange: (value: string) => void;
   onBlur?: () => void;
 }) {
   const t = useT();
   const isCustom = customMessage(value, defaultText) !== null;
+  const notes = [hint, isCustom && t("settings.autoMessageClear")].filter(Boolean).join(" ");
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <Label htmlFor={id} className="text-sm font-medium">
-            {label}
-          </Label>
+    <div className="space-y-2">
+      <MessageBox
+        aria-label={label}
+        value={value}
+        words={words}
+        disabled={disabled}
+        maxLength={maxLength}
+        rows={3}
+        placeholder={defaultText}
+        onChange={onChange}
+        onBlur={() => {
+          onBlur?.();
+          if (value.trim() === "") onChange(defaultText);
+        }}
+      />
+      {(notes || status) && (
+        // A status that comes and goes sits in the space the card leaves under the box.
+        <div
+          className={cn(
+            "flex items-baseline justify-between gap-3 text-xs text-muted-foreground",
+            !notes && "-mt-1 -mb-4 leading-none",
+          )}
+        >
+          <p>{notes}</p>
           {status}
         </div>
-        <Textarea
-          id={id}
-          value={value}
-          disabled={disabled}
-          maxLength={maxLength}
-          rows={3}
-          placeholder={defaultText}
-          onChange={(event) => onChange(event.target.value)}
-          onBlur={() => {
-            onBlur?.();
-            if (value.trim() === "") onChange(defaultText);
-          }}
-        />
-        {hint || isCustom ? (
-          <p className="text-xs text-muted-foreground">
-            {[hint, isCustom && t("settings.autoMessageClear")].filter(Boolean).join(" ")}
-          </p>
-        ) : null}
-      </div>
-      {sent && sent.text !== value.trim() ? (
-        <MessagePreview label={sent.label} text={sent.text} />
-      ) : null}
+      )}
     </div>
   );
 }

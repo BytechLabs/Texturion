@@ -44,6 +44,24 @@ class OnCallTest {
             .parse(iso)!!
 
     @Test
+    fun `with nobody on call it says what the calling setting does`() {
+        fun key(isAlone: Boolean, hasHours: Boolean, calls: String) = OnCall.nobodyKey(isAlone, hasHours, calls)
+        assertEquals("domain.onCallNobodyRings", key(isAlone = false, hasHours = true, "ring_everyone"))
+        assertEquals("domain.onCallNobodyVoicemail", key(isAlone = false, hasHours = true, "voicemail"))
+        assertEquals("domain.onCallNobody", key(isAlone = false, hasHours = false, "voicemail"))
+        assertEquals("domain.onCallAlone", key(isAlone = true, hasHours = true, "ring_everyone"))
+        assertEquals("domain.onCallAloneVoicemail", key(isAlone = true, hasHours = true, "voicemail"))
+    }
+
+    @Test
+    fun `with somebody on call it says who an after-hours call rings`() {
+        assertEquals("domain.onCallRingsEveryone", OnCall.ringsKey(hasHours = true, "ring_everyone"))
+        assertEquals("domain.onCallRingsOnlyThem", OnCall.ringsKey(hasHours = true, "on_call_only"))
+        assertEquals("domain.onCallRingsOnlyThem", OnCall.ringsKey(hasHours = true, "voicemail"))
+        assertEquals("domain.onCallNoHours", OnCall.ringsKey(hasHours = false, "voicemail"))
+    }
+
+    @Test
     fun `tonight is 6pm to 8am in the crew's own clock`() {
         val window = OnCall.window("tonight", wednesdayAfternoon, toronto)
 

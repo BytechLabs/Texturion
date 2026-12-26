@@ -55,6 +55,7 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/settings/number-access-dialog.tsx": "form: who may use a number",
   "components/settings/number-hours-dialog.tsx": "form: a number's hours",
   "components/settings/number-identity-dialog.tsx": "form: a number's name",
+  "components/settings/on-call-card.tsx": "form: who is on call, and until when",
   "components/settings/password-row.tsx": "form: a new password",
   "components/settings/port-fix-form.tsx": "form: what the old carrier turned down",
   "components/settings/provision-number-dialog.tsx": "form: area code and number search",
