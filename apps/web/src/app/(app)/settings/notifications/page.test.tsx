@@ -59,6 +59,20 @@ describe(NotificationsSettingsPage, () => {
     expect(mutate.mock.calls[0][0]).toMatchObject({ push_enabled: false });
   });
 
+  it("brings notifications back from Never with the switch, as they were", () => {
+    state.push = false;
+    const { rerender } = render(<NotificationsSettingsPage />);
+    const thisDevice = () => screen.getByRole("switch", { name: THIS_DEVICE });
+    expect(thisDevice().getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(thisDevice());
+    expect(mutate.mock.calls[0][0]).toMatchObject({ push_enabled: true, delivery: {} });
+
+    state.push = true;
+    rerender(<NotificationsSettingsPage />);
+    expect(thisDevice().getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: TIMING }).textContent).toContain("Straight away");
+  });
+
   it("leaves out what no device gets while push is off", () => {
     state.push = false;
     render(<NotificationsSettingsPage />);

@@ -12,12 +12,11 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.features.tasks.TaskTestServer
-import com.loonext.android.ui.common.minutesAgoInWords
+import com.loonext.android.ui.common.momentInWords
 import com.loonext.android.ui.common.previewCompany
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -100,12 +99,13 @@ class TemplatesSectionTest {
     }
 
     @Test
-    fun `the first hour since a change is in words`() {
+    fun `a time in a sentence is in words`() {
         val now = Instant.parse("2026-07-20T09:30:00Z")
-        assertEquals("just now", minutesAgoInWords("2026-07-20T09:29:40Z", "en", now))
-        assertEquals("1 minute ago", minutesAgoInWords("2026-07-20T09:29:00Z", "en", now))
-        assertEquals("il y a 8 minutes", minutesAgoInWords("2026-07-20T09:21:50Z", "fr-CA", now))
-        assertNull(minutesAgoInWords("2026-07-20T08:00:00Z", "en", now))
+        assertEquals("just now", momentInWords("2026-07-20T09:29:40Z", "en", now))
+        assertEquals("1 minute ago", momentInWords("2026-07-20T09:29:00Z", "en", now))
+        assertEquals("il y a 8 minutes", momentInWords("2026-07-20T09:21:50Z", "fr-CA", now))
+        assertEquals("yesterday", momentInWords("2026-07-19T09:30:00Z", "en", now))
+        assertEquals("hier", momentInWords("2026-07-19T09:30:00Z", "fr-CA", now))
     }
 
     @Test

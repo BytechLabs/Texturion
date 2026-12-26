@@ -9,7 +9,7 @@ private struct TurningOff {
 }
 
 /// Whether this phone itself may show notifications.
-private enum PhonePushState: Equatable {
+enum PhonePushState: Equatable {
     case checking
     case on
     /// Never asked, so the system's own question can still be shown.
@@ -18,6 +18,12 @@ private enum PhonePushState: Equatable {
     case blocked
     /// This build has no push service set up.
     case unavailable
+
+    /// What pressing the switch on still has to do. While push is off everywhere ("Never")
+    /// one press does both.
+    func missing(pushEnabled: Bool) -> (push: Bool, thisPhone: Bool) {
+        (push: !pushEnabled, thisPhone: self == .off)
+    }
 }
 
 /// One person's notification settings: how we reach them, and when push arrives.
@@ -244,8 +250,9 @@ private struct PushSetting: View {
                 ) { on in
                     Haptics.tap()
                     guard on else { return confirmOff { openPhoneSettings() } }
-                    if !enabled { onEnable() }
-                    if phone == .off { turnOnHere() }
+                    let missing = phone.missing(pushEnabled: enabled)
+                    if missing.push { onEnable() }
+                    if missing.thisPhone { turnOnHere() }
                 }
             }
         }

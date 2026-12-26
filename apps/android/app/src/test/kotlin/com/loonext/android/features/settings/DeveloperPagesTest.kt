@@ -383,14 +383,17 @@ class DeveloperPagesTest {
     }
 
     @Test
-    fun `switched off keys are folded, with nothing to press`() {
+    fun `switched off keys are folded, and one opens without a way to switch it off`() {
         showKeys()
         waitForText("Switched off")
         assertEquals(0, count("Old website"))
         press("Switched off")
         waitForText("Old website")
-        assertEquals(0, compose.onAllNodes(hasText("Old website") and hasClickAction()).fetchSemanticsNodes().size)
         assertEquals(1, compose.onAllNodes(hasContentDescription("2026", substring = true)).fetchSemanticsNodes().size)
+        assertEquals(0, count("lnx_77ab01ff…"))
+        press("Old website")
+        waitForText("lnx_77ab01ff…")
+        assertEquals(0, count("Switch off"))
     }
 
     private companion object {

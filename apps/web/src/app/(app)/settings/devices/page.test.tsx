@@ -142,7 +142,9 @@ describe("your devices", () => {
     const devices = card("Your devices");
     expect(devices.getAllByRole("button", { name: /^Web browser/ })).toHaveLength(4);
 
-    fireEvent.click(devices.getByRole("button", { name: "Show all 9" }));
+    const showAll = devices.getByRole("button", { name: "Show all 9" });
+    expect(showAll.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(showAll);
     expect(devices.getAllByRole("button", { name: /^Web browser/ })).toHaveLength(8);
     expect(devices.queryByRole("button", { name: "Show all 9" })).toBeNull();
   });

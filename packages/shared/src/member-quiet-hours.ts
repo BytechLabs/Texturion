@@ -87,8 +87,8 @@ export function isMemberQuietNow(
 }
 
 /**
- * What the crew reads on the setting. The whole of what still comes through is
- * said where the timing is chosen: `DELIVERY_COPY.urgent_always`.
+ * What the crew reads on the setting. The choices of when notifications arrive say
+ * the same about emergencies: `DELIVERY_COPY`.
  */
 export const QUIET_HOURS_COPY = {
   heading: "domain.quietHoursHeading",

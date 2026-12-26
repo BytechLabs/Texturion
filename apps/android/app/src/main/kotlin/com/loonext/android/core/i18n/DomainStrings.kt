@@ -367,17 +367,15 @@ object DomainStrings : AppStrings.Section {
         // ── How loud each kind of notification is (#297) ─────────────────────
         "domain.deliveryWhen" to "When they arrive",
         "domain.deliveryHeading" to "When push notifications arrive",
-        // THE PROMISE THAT MAKES A QUIETER SETTING PICKABLE.
-        "domain.deliveryUrgentAlways" to
-            "Emergencies, on-call alerts and alerts nobody picked up always come straight " +
-            "through.",
         "domain.deliveryImmediate" to "Straight away",
         "domain.deliveryImmediateDetail" to "Each one as it happens.",
         "domain.deliveryBatched" to "Grouped up",
-        "domain.deliveryBatchedDetail" to "One notification covers everything since the last one.",
+        // Without the promise about emergencies nobody picks a quieter setting.
+        "domain.deliveryBatchedDetail" to
+            "One notification covers everything since the last one. Emergencies don't wait.",
         "domain.deliverySummary" to "Once a day",
-        // Said next to "Once a day", the option people misread as off.
-        "domain.deliverySummaryDetail" to "Everything waits for your daily summary.",
+        "domain.deliverySummaryDetail" to
+            "Everything waits for your daily summary, except emergencies.",
         "domain.deliveryPerKind" to "Different for each kind",
         "domain.deliveryPerKindDetail" to "Choose for texts, calls, tasks and more.",
         "domain.deliveryNever" to "Never",
@@ -971,16 +969,14 @@ object DomainStrings : AppStrings.Section {
         // ── How loud each kind of notification is (#297) ─────────────────────
         "domain.deliveryWhen" to "Quand elles arrivent",
         "domain.deliveryHeading" to "Quand arrivent les notifications poussées",
-        "domain.deliveryUrgentAlways" to
-            "Les urgences, les alertes de garde et les alertes que personne n'a prises passent " +
-            "toujours immédiatement.",
         "domain.deliveryImmediate" to "Immédiatement",
         "domain.deliveryImmediateDetail" to "Chacune dès qu'elle arrive.",
         "domain.deliveryBatched" to "Regroupées",
         "domain.deliveryBatchedDetail" to
-            "Une seule notification pour tout ce qui est arrivé depuis la dernière.",
+            "Une seule notification pour tout ce qui est arrivé depuis la dernière. " +
+            "Les urgences n'attendent pas.",
         "domain.deliverySummary" to "Une fois par jour",
-        "domain.deliverySummaryDetail" to "Tout attend votre résumé quotidien.",
+        "domain.deliverySummaryDetail" to "Tout attend votre résumé quotidien, sauf les urgences.",
         "domain.deliveryPerKind" to "Selon le type",
         "domain.deliveryNever" to "Jamais",
         "domain.deliveryNeverDetail" to "Désactivées sur tous vos appareils, même les urgences.",

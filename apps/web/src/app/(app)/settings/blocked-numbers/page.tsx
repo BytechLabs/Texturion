@@ -1,5 +1,6 @@
 "use client";
 
+import { Ban } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -8,6 +9,7 @@ import { CallEffectNote } from "@/components/settings/call-effect-note";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ItemRow } from "@/components/ui/item-row";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,8 +39,13 @@ export default function BlockedNumbersPage() {
   if (!isPending && rows.length === 0) {
     return (
       <SettingsPage title={t("blockedNumbers.title")}>
-        <SettingsCard id="blocked-list" title={t("blockedNumbers.empty")}>
-          <p className="text-sm text-muted-foreground">{t("blockedNumbers.emptyBody")}</p>
+        <SettingsCard id="blocked-list">
+          <EmptyState
+            size="panel"
+            icon={<Ban strokeWidth={1.75} />}
+            title={t("blockedNumbers.empty")}
+            description={t("blockedNumbers.emptyBody")}
+          />
         </SettingsCard>
       </SettingsPage>
     );

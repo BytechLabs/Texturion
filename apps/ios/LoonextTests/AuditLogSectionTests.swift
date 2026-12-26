@@ -60,7 +60,11 @@ final class AuditLogSectionTests: XCTestCase {
         """
         try await picture("audit log", rows: rows, next: "\"x|y\"")
         try await picture("audit log empty", rows: "", next: "null")
-        try await picture("audit log filtered", rows: rows, next: "null", filters: AuditFilters(period: .lastWeek))
+        let team = """
+        {"id":"a2","summary":"Sam Rivera removed Dana Lee from the workspace","occurred_at":"2026-12-24T14:00:00Z"},
+        {"id":"a6","summary":"Sam Rivera changed Priya Patel from Member to Admin","occurred_at":"2026-12-20T14:00:00Z"}
+        """
+        try await picture("audit log filtered", rows: team, next: "null", filters: AuditFilters(kind: .team))
     }
 
     private func picture(_ name: String, rows: String, next: String, filters: AuditFilters = AuditFilters()) async throws {

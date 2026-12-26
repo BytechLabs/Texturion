@@ -311,16 +311,14 @@ enum DomainStrings {
             "domain.quietHoursTo": "to",
             "domain.deliveryWhen": "When they arrive",
             "domain.deliveryHeading": "When push notifications arrive",
-            "domain.deliveryUrgentAlways":
-                "Emergencies, on-call alerts and alerts nobody picked up always come straight "
-                + "through.",
             "domain.deliveryImmediate": "Straight away",
             "domain.deliveryImmediateDetail": "Each one as it happens.",
             "domain.deliveryBatched": "Grouped up",
             "domain.deliveryBatchedDetail":
-                "One notification covers everything since the last one.",
+                "One notification covers everything since the last one. Emergencies don't wait.",
             "domain.deliverySummary": "Once a day",
-            "domain.deliverySummaryDetail": "Everything waits for your daily summary.",
+            "domain.deliverySummaryDetail":
+                "Everything waits for your daily summary, except emergencies.",
             "domain.deliveryPerKind": "Different for each kind",
             "domain.deliveryPerKindDetail": "Choose for texts, calls, tasks and more.",
             "domain.deliveryNever": "Never",
@@ -814,16 +812,14 @@ enum DomainStrings {
             "domain.quietHoursTo": "à",
             "domain.deliveryWhen": "Quand elles arrivent",
             "domain.deliveryHeading": "Quand arrivent les notifications poussées",
-            "domain.deliveryUrgentAlways":
-                "Les urgences, les alertes de garde et les alertes que personne n'a prises "
-                + "passent toujours immédiatement.",
             "domain.deliveryImmediate": "Immédiatement",
             "domain.deliveryImmediateDetail": "Chacune dès qu'elle arrive.",
             "domain.deliveryBatched": "Regroupées",
             "domain.deliveryBatchedDetail":
-                "Une seule notification pour tout ce qui est arrivé depuis la dernière.",
+                "Une seule notification pour tout ce qui est arrivé depuis la dernière. "
+                + "Les urgences n'attendent pas.",
             "domain.deliverySummary": "Une fois par jour",
-            "domain.deliverySummaryDetail": "Tout attend votre résumé quotidien.",
+            "domain.deliverySummaryDetail": "Tout attend votre résumé quotidien, sauf les urgences.",
             "domain.deliveryPerKind": "Selon le type",
             "domain.deliveryPerKindDetail":
                 "Choisissez pour les textos, les appels, les tâches et plus encore.",

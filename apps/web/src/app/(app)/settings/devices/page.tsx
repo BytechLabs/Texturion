@@ -153,6 +153,7 @@ function MyDevices() {
           {devices.length > shown.length && (
             <ItemRow
               title={t("appShell.devicesShowAll", { count: devices.length })}
+              isExpanded={false}
               onOpen={() => setShowsAll(true)}
             />
           )}

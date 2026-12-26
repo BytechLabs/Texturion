@@ -50,7 +50,7 @@ beforeEach(() => {
 describe("/settings/blocked-numbers", () => {
   it("says so when nothing is blocked", () => {
     render(<BlockedNumbersPage />);
-    expect(screen.getByText("No blocked numbers.")).toBeInstanceOf(Element);
+    expect(screen.getByText("No blocked numbers")).toBeInstanceOf(Element);
   });
 
   it("lists the name and the number, and opens who blocked it, when and why", () => {

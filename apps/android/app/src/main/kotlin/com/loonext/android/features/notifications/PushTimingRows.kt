@@ -80,7 +80,6 @@ internal fun PushTimingRows(
     if (isChoosing) {
         SettingSheet(
             title = t(OnCall.DELIVERY_HEADING_KEY),
-            body = plain(t(OnCall.DELIVERY_URGENT_ALWAYS_KEY)).takeIf { prefs.push_enabled },
             onDismiss = { isChoosing = false },
         ) {
             DeliveryChoices(prefs, saved, onSave, onNever = {
@@ -123,7 +122,7 @@ private fun DeliveryChoices(
     val batchesSome = prefs.delivery.containsValue(OnCall.DELIVERY_BATCHED)
 
     ChoiceCards(
-        choices = (each + PER_KIND + NEVER).map { Choice(it, t(choiceLabelKey(it)), t("${choiceLabelKey(it)}Detail")) },
+        choices = (each + NEVER + PER_KIND).map { Choice(it, t(choiceLabelKey(it)), t("${choiceLabelKey(it)}Detail")) },
         selected = choice,
         onSelect = { next ->
             choosingPerKind = next == PER_KIND

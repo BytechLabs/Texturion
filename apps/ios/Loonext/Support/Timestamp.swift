@@ -95,8 +95,11 @@ func timedText(
     return TimedText(visible: visible, spoken: spoken)
 }
 
-/// "just now" or "8 minutes ago", where a list would say "8m"; nil past the first hour.
-func minutesAgoInWords(since date: Date, locale: String?, now: Date = Date()) -> String? {
+/// A time inside a sentence: "8 minutes ago" and "yesterday", where a list would say "8m" and
+/// "Yesterday".
+func momentInWords(_ iso: String, locale: String?, now: Date = Date()) -> String {
+    let label = TimestampFormat.label(iso, locale: locale, now: now)
+    guard let date = parseWireTimestamp(iso) else { return label }
     let shape = timestampShape(
         atMs: Int64(date.timeIntervalSince1970 * 1000),
         nowMs: Int64(now.timeIntervalSince1970 * 1000),
@@ -109,21 +112,16 @@ func minutesAgoInWords(since date: Date, locale: String?, now: Date = Date()) ->
         return AppStrings.translate(locale, "thread.agoOneMinute")
     case .minutesAgo:
         return AppStrings.translate(locale, "thread.agoMinutes", ["count": String(shape.minutes)])
+    case .yesterday:
+        return label.lowercased()
     default:
-        return nil
+        return label
     }
 }
 
-/// A line whose time reads as a sentence: the first hour in words, where a list would say "8m".
+/// A line whose time reads as part of a sentence.
 func timeInWords(locale: String?, _ build: (_ time: (String?) -> String) -> String) -> TimedText {
-    timedText(
-        locale: locale,
-        drawTime: { iso in
-            let inWords = parseWireTimestamp(iso ?? "").flatMap { minutesAgoInWords(since: $0, locale: locale) }
-            return inWords ?? relativeTime(iso ?? "")
-        },
-        build
-    )
+    timedText(locale: locale, drawTime: { momentInWords($0 ?? "", locale: locale) }, build)
 }
 
 extension View {

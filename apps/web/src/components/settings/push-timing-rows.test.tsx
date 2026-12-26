@@ -58,6 +58,18 @@ describe(PushTimingRows, () => {
     expect(screen.queryByText("Voicemails")).toBeNull();
   });
 
+  it("says that emergencies don't wait only where something waits", () => {
+    show();
+    openChoices();
+    const saysSo = screen
+      .getAllByRole("radio")
+      .filter((choice) => /Emergencies don't wait|except emergencies/.test(choice.textContent ?? ""));
+    expect(saysSo.map((choice) => choice.textContent)).toEqual([
+      expect.stringContaining("Grouped up"),
+      expect.stringContaining("Once a day"),
+    ]);
+  });
+
   it("sets every kind at once, with the window filled in", () => {
     const onSave = show();
     openChoices();
@@ -94,6 +106,8 @@ describe(PushTimingRows, () => {
     expect(screen.getByText("Voicemails")).toBeDefined();
     expect(screen.getByText("Missed calls")).toBeDefined();
     expect(onSave).not.toHaveBeenCalled();
+    // Last, so its lists are right under it.
+    expect(screen.getAllByRole("radio").at(-1)?.textContent).toContain("Different for each kind");
   });
 
   it("turns push off everywhere with Never, and any other choice turns it back on", () => {
@@ -108,7 +122,6 @@ describe(PushTimingRows, () => {
     const onSaveAgain = show({ push_enabled: false });
     openChoices();
     expect(screen.getByRole("radio", { name: /^Never/ }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.queryByText(/always come straight through/)).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /Straight away/ }));
     expect(onSaveAgain).toHaveBeenCalledWith(EVERYTHING_AT_ONCE);
   });

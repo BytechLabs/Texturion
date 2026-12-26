@@ -143,14 +143,10 @@ struct DeliveryChoicesSheet: View {
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     var body: some View {
-        let urgent = t(OnCall.deliveryUrgentAlwaysKey)
-        SettingSheet(
-            title: t(OnCall.deliveryHeadingKey),
-            message: prefs.push_enabled ? TimedText(visible: urgent, spoken: urgent) : nil
-        ) {
+        SettingSheet(title: t(OnCall.deliveryHeadingKey)) {
             VStack(alignment: .leading, spacing: 8) {
                 ChoiceCards(
-                    options: (each + [perKind, never]).map { option in
+                    options: (each + [never, perKind]).map { option in
                         let key = choiceLabelKey(option)
                         return ChoiceOption(option, title: t(key), detail: t("\(key)Detail"))
                     },

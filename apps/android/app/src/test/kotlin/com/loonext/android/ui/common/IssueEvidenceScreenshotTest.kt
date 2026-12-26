@@ -53,6 +53,7 @@ import com.loonext.android.features.settings.SettingsCard
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.SettingsScope
 import com.loonext.android.features.settings.TeamSection
+import com.loonext.android.features.settings.TeamNotificationsCard
 import com.loonext.android.features.settings.WhatsNewSection
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.compose.material3.MaterialTheme
@@ -61,7 +62,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -1461,6 +1465,10 @@ class IssueEvidenceScreenshotTest {
 
     @Test fun `blocked light`() = blockedNumbers("blocked")
     @Test fun `blocked-open light`() = blockedNumbers("blocked-open") { pressRow("Night caller") }
+    @Test fun `blocked-empty light`() {
+        extraJson["/v1/blocked-senders"] = """{"data":[]}"""
+        rowPage("blocked-empty", waitFor = "No blocked numbers") { BlockedNumbersSection(it) }
+    }
 
     private fun apiKeys(name: String, locale: String = MessageLocale.EN, press: () -> Unit = {}) {
         fun key(id: String, name: String, more: String) =
@@ -1476,7 +1484,12 @@ class IssueEvidenceScreenshotTest {
     }
 
     @Test fun `api-keys light`() = apiKeys("api-keys")
+    @Test fun `api-keys-fr light`() = apiKeys("api-keys-fr", MessageLocale.FR_CA)
     @Test fun `api-keys-off light`() = apiKeys("api-keys-off") { pressRow("Switched off") }
+    @Test fun `api-key-off-open light`() = apiKeys("api-key-off-open") {
+        pressRow("Switched off")
+        pressRow("Old website")
+    }
     @Test fun `api-key-open light`() = apiKeys("api-key-open") { pressRow("Scheduling tool") }
     @Test fun `api-key-ask-fr light`() = apiKeys("api-key-ask-fr", MessageLocale.FR_CA) {
         pressRow("Scheduling tool")
@@ -1484,18 +1497,22 @@ class IssueEvidenceScreenshotTest {
     }
 
     private fun auditLog(name: String, press: () -> Unit = {}) {
-        val changes = listOf(
+        val changes = arrayOf(
             "Dana Chen changed Sam Rivera from Member to Admin",
             "Sam Rivera invited priya@brightside.example as a Member",
             "Dana Chen blocked (416) 555-0182",
             "Sam Rivera deleted the contact Kevin Tran",
             "Dana Chen exported the contacts",
         )
+        extraJson["/v1/audit-log"] = changesJson(*changes, next = "more")
+        rowPage(name, waitFor = changes.first(), press = press) { AuditLogSection(it) }
+    }
+
+    private fun changesJson(vararg changes: String, next: String? = null): String {
         val rows = changes.withIndex().joinToString(",") { (i, change) ->
             """{"id":"a$i","summary":"$change","occurred_at":"${hoursAgo(2L + i * 17)}"}"""
         }
-        extraJson["/v1/audit-log"] = """{"data":[$rows],"next_cursor":"more"}"""
-        rowPage(name, waitFor = changes.first(), press = press) { AuditLogSection(it) }
+        return """{"data":[$rows],"next_cursor":${next?.let { "\"$it\"" }}}"""
     }
 
     @Test fun `audit-log light`() = auditLog("audit-log")
@@ -1505,8 +1522,16 @@ class IssueEvidenceScreenshotTest {
     @Test fun `audit-log-filtered light`() = auditLog("audit-log-filtered") {
         compose.onNodeWithContentDescription("Filter").performClick()
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("When: Any time").performClick()
-        compose.onNodeWithText("Last 7 days").performClick()
+        extraJson["/v1/audit-log"] = changesJson(
+            "Dana Chen changed Sam Rivera from Member to Admin",
+            "Sam Rivera invited priya@brightside.example as a Member",
+            "Dana Chen signed Marco Diaz out of every device",
+            "Dana Chen removed Alex Kim from the workspace",
+            "Dana Chen invited sam@brightside.example as a Member",
+            "Dana Chen invited alex@brightside.example as a Member",
+        )
+        compose.onNodeWithContentDescription("Change: All changes").performClick()
+        compose.onNodeWithText("Team").performClick()
         compose.waitForIdle()
         compose.runOnUiThread {
             (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
@@ -1550,16 +1575,25 @@ class IssueEvidenceScreenshotTest {
     private fun notifications(
         name: String,
         phone: PhonePushState = PhonePushState.On,
-        enabled: Boolean = true,
+        saved: NotificationPrefs = NotificationPrefs(email_enabled = true, push_enabled = true),
+        heightDp: Int = 844,
+        ownsTeam: Boolean = false,
         press: () -> Unit = {},
     ) =
-        shoot(name, dark = false, settle = true, afterShow = press) {
-            val prefs = NotificationPrefs(email_enabled = true, push_enabled = enabled)
+        shoot(name, dark = false, heightDp = heightDp, settle = true, afterShow = press) {
+            var prefs by remember { mutableStateOf(saved) }
+            var here by remember { mutableStateOf(phone) }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
                 SettingsCard(title = "How we reach you") {
-                    PushSetting(enabled, phone, onEnable = {}, onTurnOnHere = {}, onTurnOffHere = {})
+                    PushSetting(
+                        enabled = prefs.push_enabled,
+                        phone = here,
+                        onEnable = { prefs = prefs.copy(push_enabled = true) },
+                        onTurnOnHere = { here = PhonePushState.On },
+                        onTurnOffHere = {},
+                    )
                     RowDivider(Modifier.padding(vertical = 4.dp))
-                    PushTimingRows(prefs, onSave = {}, onNever = {})
+                    PushTimingRows(prefs, onSave = { prefs = it }, onNever = {})
                     RowDivider(Modifier.padding(vertical = 4.dp))
                     LabeledSwitchRow(
                         label = t("contactsTasks.notifEmailTitle"),
@@ -1568,22 +1602,40 @@ class IssueEvidenceScreenshotTest {
                         onCheckedChange = {},
                     )
                 }
+                if (ownsTeam) TeamNotificationsCard(previewCompany(), enabled = true, onSave = { _, _ -> })
             }
         }
 
     @Test fun `notifications-on light`() = notifications("notifications-on")
     @Test fun `notifications-off-here light`() = notifications("notifications-off-here", PhonePushState.Off)
     @Test fun `notifications-blocked light`() = notifications("notifications-blocked", PhonePushState.Blocked)
-    @Test fun `notifications-never light`() = notifications("notifications-never", enabled = false)
+    private val never = NotificationPrefs(email_enabled = true, push_enabled = false)
+
+    @Test fun `notifications-never light`() = notifications("notifications-never", saved = never)
+    @Test fun `notifications-never-back light`() =
+        notifications("notifications-never-back", PhonePushState.Off, saved = never) {
+            pressRow("Notifications on this phone")
+        }
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `notifications-owner light`() = notifications(
+        "notifications-owner",
+        saved = NotificationPrefs(
+            email_enabled = true, push_enabled = true, summary_at = "17:00", quiet_from = "22:00", quiet_to = "07:00",
+        ),
+        heightDp = 1000,
+        ownsTeam = true,
+    )
     @Test fun `notifications-when light`() = notifications("notifications-when") { pressRow("When they arrive") }
     @Test fun `notifications-kinds light`() = notifications("notifications-kinds") {
         pressRow("When they arrive")
         pressRow("Different for each kind")
     }
 
+    @Test fun `whats-new light`() =
+        rowPage("whats-new", waitFor = "One simple Tasks list") { WhatsNewSection() }
     @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi")
-    fun `whats-new light`() =
-        rowPage("whats-new", waitFor = "One simple Tasks list", heightDp = 1900) {
+    fun `whats-new-older light`() =
+        rowPage("whats-new-older", waitFor = "One simple Tasks list", heightDp = 1900, press = { pressRow("Show older") }) {
             WhatsNewSection()
         }
 

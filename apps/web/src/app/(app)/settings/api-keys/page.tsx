@@ -127,18 +127,28 @@ function CreateForm({
   );
 }
 
-/** One key. Pressing it opens what it can do, and Switch off. */
+/**
+ * One key. Pressing it opens its code, what it can do, and Switch off. One that is
+ * switched off already says when.
+ */
 function KeyRow({ apiKey }: { apiKey: ApiKey }) {
   const t = useT();
   const revoke = useRevokeApiKey();
   const [panel, setPanel] = useState<"details" | "revoke" | null>(null);
   const lastUsed = apiKey.last_used_at && timeInWords(apiKey.last_used_at, t);
+  const isOff = apiKey.revoked_at !== null;
+  const usage = lastUsed ? t("apiKeys.lastUsed", { when: lastUsed }) : t("apiKeys.neverUsed");
 
   return (
     <>
       <ItemRow
         title={apiKey.name}
-        detail={lastUsed ? t("apiKeys.lastUsed", { when: lastUsed }) : t("apiKeys.neverUsed")}
+        detail={isOff ? undefined : usage}
+        value={
+          isOff && (
+            <Timestamp at={apiKey.revoked_at} className="font-normal text-muted-foreground" />
+          )
+        }
         onOpen={() => setPanel("details")}
       />
       <Dialog open={panel === "details"} onOpenChange={() => setPanel(null)}>
@@ -163,9 +173,11 @@ function KeyRow({ apiKey }: { apiKey: ApiKey }) {
               </li>
             ))}
           </ul>
-          <div className="border-t border-border-subtle">
-            <ItemRow title={t("apiKeys.revokeAction")} onOpen={() => setPanel("revoke")} />
-          </div>
+          {!isOff && (
+            <Button type="button" variant="outline" onClick={() => setPanel("revoke")}>
+              {t("apiKeys.revokeAction")}
+            </Button>
+          )}
         </DialogContent>
       </Dialog>
       <ConfirmDialog
@@ -201,20 +213,7 @@ function SwitchedOffKeys({ apiKeys }: { apiKeys: ApiKey[] }) {
           isExpanded={isOpen}
           onOpen={() => setIsOpen(!isOpen)}
         />
-        {isOpen &&
-          apiKeys.map((apiKey) => (
-            <ItemRow
-              key={apiKey.id}
-              title={apiKey.name}
-              detail={<span className="font-mono text-xs">{apiKey.token_prefix}…</span>}
-              value={
-                <Timestamp
-                  at={apiKey.revoked_at}
-                  className="font-normal text-muted-foreground"
-                />
-              }
-            />
-          ))}
+        {isOpen && apiKeys.map((apiKey) => <KeyRow key={apiKey.id} apiKey={apiKey} />)}
       </div>
     </SettingsCard>
   );

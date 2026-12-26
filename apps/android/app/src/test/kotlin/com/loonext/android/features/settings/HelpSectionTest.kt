@@ -93,7 +93,8 @@ class HelpSectionTest {
     fun `the small print says how we answer and what is sent along`() {
         showHelp()
         compose.onNodeWithText(
-            "We reply by email. Your app version and any recent errors are sent with your message.",
+            "We reply by email. To send a photo, reply to that email. " +
+                "Your app version and any recent errors are sent with your message.",
         ).assertExists()
     }
 

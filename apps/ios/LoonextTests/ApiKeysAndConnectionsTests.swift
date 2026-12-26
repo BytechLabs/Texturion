@@ -174,15 +174,14 @@ final class ApiKeysAndConnectionsTests: XCTestCase {
         "revoked_at":"2026-11-25T15:00:00Z"}]}
         """
         try await picture("api keys", route: "GET /v1/api-keys", answer: keys) { ApiKeysSectionView(scope: $0) }
-        let key = try JSONDecoder().decode(
-            ApiKey.self,
-            from: Data(
-                #"{"id":"k1","name":"Zapier","token_prefix":"lnx_4f2a91c0","scopes":["contacts:read","tasks:read"]}"#
-                    .utf8
-            )
-        )
-        try await picture("api key opened", height: 620) {
-            ApiKeySheet(scope: $0, apiKey: key, onSwitchedOff: {})
+        for (name, more) in [("opened", ""), ("switched off opened", #","revoked_at":"2026-11-25T15:00:00Z""#)] {
+            let json = """
+            {"id":"k1","name":"Zapier","token_prefix":"lnx_4f2a91c0","scopes":["contacts:read","tasks:read"]\(more)}
+            """
+            let key = try JSONDecoder().decode(ApiKey.self, from: Data(json.utf8))
+            try await picture("api key \(name)", height: 620) {
+                ApiKeySheet(scope: $0, apiKey: key, onSwitchedOff: {})
+            }
         }
         try await picture("api keys can't load", route: "GET /v1/api-keys") { ApiKeysSectionView(scope: $0) }
     }

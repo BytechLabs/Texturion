@@ -50,13 +50,12 @@ const FRAGMENTS: readonly string[] = [
   // #297. The promise about emergencies is what makes a quieter choice safe to
   // pick, so every client has to make it.
   "When push notifications arrive",
-  "Emergencies, on-call alerts and alerts nobody picked up always come straight through.",
   "Straight away",
   "Each one as it happens.",
   "Grouped up",
-  "One notification covers everything since the last one.",
+  "One notification covers everything since the last one. Emergencies don't wait.",
   "Once a day",
-  "Everything waits for your daily summary.",
+  "Everything waits for your daily summary, except emergencies.",
   "Different for each kind",
   "Texts in conversations assigned to me",
   "Texts in other conversations",

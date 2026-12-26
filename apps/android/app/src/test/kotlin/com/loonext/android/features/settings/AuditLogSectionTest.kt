@@ -77,6 +77,7 @@ class AuditLogSectionTest {
     fun `an empty log has nothing to filter or export`() {
         show("")
         waitForText("No changes yet")
+        compose.onNodeWithText("Who changed what in your workspace. Kept for 12 months.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Filter").assertDoesNotExist()
         compose.onNodeWithContentDescription("More").assertDoesNotExist()
     }

@@ -1522,7 +1522,7 @@ private val SUPPORT_EN = mapOf(
     "settings.helpSend" to "Send message",
     "settings.helpSending" to "Sending…",
     "settings.helpSent" to "Message sent. We'll reply to {email}.",
-    "settings.helpReplyPromise" to "We reply by email.",
+    "settings.helpReplyPromise" to "We reply by email. To send a photo, reply to that email.",
     "settings.helpFixPromise" to "If something's broken, we write again when it's fixed.",
     "settings.helpAttached" to
         "Your app version and any recent errors are sent with your message.",
@@ -1572,7 +1572,8 @@ private val SUPPORT_FR = mapOf(
     "settings.helpSend" to "Envoyer le message",
     "settings.helpSending" to "Envoi…",
     "settings.helpSent" to "Message envoyé. Nous répondrons à {email}.",
-    "settings.helpReplyPromise" to "Nous répondons par courriel.",
+    "settings.helpReplyPromise" to
+        "Nous répondons par courriel. Pour envoyer une photo, répondez à ce courriel.",
     "settings.helpFixPromise" to
         "Si quelque chose ne fonctionne pas, nous vous réécrivons quand c'est " +
         "corrigé.",

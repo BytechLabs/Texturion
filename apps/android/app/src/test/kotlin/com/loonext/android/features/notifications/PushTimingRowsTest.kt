@@ -55,6 +55,8 @@ class PushTimingRowsTest {
         compose.waitForIdle()
     }
 
+    private fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+
     private fun allSetTo(mode: String) = OnCall.CATEGORY_KEYS.keys.associateWith { mode }
 
     @Test
@@ -116,9 +118,20 @@ class PushTimingRowsTest {
     fun `with push off only the choice is left, and any other one turns it back on`() {
         showChoices(everythingAtOnce.copy(push_enabled = false))
         compose.onAllNodes(isToggleable()).assertCountEquals(0)
-        compose.onAllNodesWithText("always come straight through", substring = true).assertCountEquals(0)
         press("Straight away")
         assertEquals(listOf(everythingAtOnce), saves)
+    }
+
+    @Test
+    fun `only the choices that wait say that emergencies don't`() {
+        showChoices()
+        for (detail in listOf(
+            "Each one as it happens.",
+            "One notification covers everything since the last one. Emergencies don't wait.",
+            "Everything waits for your daily summary, except emergencies.",
+            "Off on all your devices, emergencies too.",
+            "Choose for texts, calls, tasks and more.",
+        )) compose.onNodeWithText(detail).assertExists()
     }
 
     @Test
@@ -128,6 +141,8 @@ class PushTimingRowsTest {
         compose.onNodeWithText("Voicemails").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Missed calls").performScrollTo().assertIsDisplayed()
         assertTrue(saves.isEmpty())
+        // Nothing between the choice and its lists.
+        assertTrue(top("Never") < top("Different for each kind"))
     }
 
     @Test

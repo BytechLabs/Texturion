@@ -12,7 +12,7 @@ export const blockedNumbersEn = {
 
   title: "Blocked numbers",
   intro: "Texts and calls from these numbers go straight to spam.",
-  empty: "No blocked numbers.",
+  empty: "No blocked numbers",
   emptyBody:
     "Block a number from its conversation or its contact page when it keeps " +
     "bothering the crew.",
@@ -46,7 +46,7 @@ export const blockedNumbersFr: Translated<typeof blockedNumbersEn> = {
   title: "Numéros bloqués",
   intro:
     "Les textos et appels de ces numéros vont directement aux pourriels.",
-  empty: "Aucun numéro bloqué.",
+  empty: "Aucun numéro bloqué",
   emptyBody:
     "Bloquez un numéro depuis sa conversation ou sa fiche client quand il " +
     "dérange l'équipe.",

@@ -61,7 +61,7 @@ export function PushSetting({
       htmlFor="pref-push"
       hint={t("appShell.notifPushBody")}
       control={
-        enabled && phase === "initializing" ? (
+        phase === "initializing" ? (
           <Skeleton
             className="h-[1.15rem] w-8 rounded-full"
             aria-label={t("misc.pushCheckingAria")}

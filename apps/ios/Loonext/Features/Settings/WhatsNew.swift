@@ -85,8 +85,12 @@ func markWhatsNewSeen(_ now: Date = Date()) {
     )
 }
 
+/// The rest is one press away.
+private let entriesShown = 5
+
 /// What shipped, a day at a time.
 struct WhatsNewSectionView: View {
+    @State private var showsAll = false
     @Environment(\.appLocale) private var appLocale
 
     private func t(_ key: String) -> String {
@@ -94,7 +98,7 @@ struct WhatsNewSectionView: View {
     }
 
     private var days: [(date: String, entries: [WhatsNewEntry])] {
-        Dictionary(grouping: whatsNewEntries, by: \.date)
+        Dictionary(grouping: showsAll ? whatsNewEntries : Array(whatsNewEntries.prefix(entriesShown)), by: \.date)
             .map { (date: $0.key, entries: $0.value) }
             .sorted { $0.date > $1.date }
     }
@@ -124,6 +128,10 @@ struct WhatsNewSectionView: View {
                         .padding(.vertical, 4)
                     }
                 }
+            }
+            if !showsAll, whatsNewEntries.count > entriesShown {
+                Button(t("settingsMore.auditShowOlder")) { showsAll = true }
+                    .buttonStyle(.secondary)
             }
         }
         .padding(.horizontal, 16)

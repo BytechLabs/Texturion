@@ -607,6 +607,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.blockedNumbersReason" to "Reason: {reason}",
         "settingsMore.blockedNumbersUnblock" to "Unblock",
         "settingsMore.sectionAuditLog" to "Audit log",
+        "settingsMore.auditIntro" to "Who changed what in your workspace. Kept for 12 months.",
         "settingsMore.auditPerson" to "Person",
         "settingsMore.auditChange" to "Change",
         "settingsMore.auditAllChanges" to "All changes",
@@ -1822,6 +1823,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.blockedNumbersReason" to "Raison : {reason}",
         "settingsMore.blockedNumbersUnblock" to "Débloquer",
         "settingsMore.sectionAuditLog" to "Journal d'audit",
+        "settingsMore.auditIntro" to
+            "Qui a changé quoi dans votre espace de travail. Conservé 12 mois.",
         "settingsMore.auditPerson" to "Personne",
         "settingsMore.auditChange" to "Changement",
         "settingsMore.auditAllChanges" to "Tous les changements",

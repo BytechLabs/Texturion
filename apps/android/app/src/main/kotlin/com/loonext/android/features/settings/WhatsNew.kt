@@ -11,6 +11,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
@@ -22,6 +26,7 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.RowDivider
+import com.loonext.android.ui.common.SecondaryButton
 import java.time.LocalDate
 
 /**
@@ -111,6 +116,9 @@ fun markWhatsNewSeen(context: Context, now: String) {
         .apply()
 }
 
+/** The rest is one press away. */
+private const val ENTRIES_SHOWN = 5
+
 /** What shipped, a day at a time. Opening it is what "I have seen it" means. */
 @Composable
 fun WhatsNewSection() {
@@ -118,7 +126,9 @@ fun WhatsNewSection() {
     val locale = LocalAppLocale.current
     LaunchedEffect(Unit) { markWhatsNewSeen(context, java.time.Instant.now().toString()) }
 
-    WHATS_NEW.groupBy { it.date }.forEach { (day, entries) ->
+    var showsAll by remember { mutableStateOf(false) }
+    val shown = if (showsAll) WHATS_NEW else WHATS_NEW.take(ENTRIES_SHOWN)
+    shown.groupBy { it.date }.forEach { (day, entries) ->
         Text(
             TimestampFormat.longDate(LocalDate.parse(day), locale),
             style = MaterialTheme.typography.labelLarge,
@@ -135,6 +145,12 @@ fun WhatsNewSection() {
                 }
             }
         }
+    }
+    if (shown.size < WHATS_NEW.size) {
+        SecondaryButton(
+            onClick = { showsAll = true },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        ) { Text(t("settingsMore.auditShowOlder")) }
     }
 }
 

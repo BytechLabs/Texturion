@@ -99,7 +99,7 @@ struct AuditLogSectionView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            if hasEntries || filters.count > 0 { tools }
+            header
             switch state {
             case .loading:
                 ListSkeleton(rows: 6, lines: 2, inset: 0)
@@ -129,12 +129,15 @@ struct AuditLogSectionView: View {
         }
     }
 
-    /// Filter, and Export in the menu. There is nothing to export without an entry.
-    private var tools: some View {
+    /// What the log is, Filter, and Export in the menu. An empty log has neither of the two.
+    private var header: some View {
         HStack(spacing: 8) {
-            Spacer(minLength: 0)
-            ListFilterButton(count: filters.count) { isFiltering = true }
-                .sheet(isPresented: $isFiltering) { filterSheet }
+            ReadOnlyLine(t("settingsMore.auditIntro"))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if hasEntries || filters.count > 0 {
+                ListFilterButton(count: filters.count) { isFiltering = true }
+                    .sheet(isPresented: $isFiltering) { filterSheet }
+            }
             if hasRows {
                 Menu {
                     Button(t(exporting ? "contactsTasks.exporting" : "contactsTasks.exportCsv")) { export() }

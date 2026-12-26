@@ -20,7 +20,6 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -122,21 +121,18 @@ export function PushTimingRows({
       >
         <DialogContent
           className="max-h-[85vh] overflow-y-auto sm:max-w-md"
-          {...(choice === NEVER && { "aria-describedby": undefined })}
+          aria-describedby={undefined}
         >
           <DialogHeader>
             <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">
               {say(DELIVERY_COPY.heading)}
             </DialogTitle>
-            {choice !== NEVER && (
-              <DialogDescription>{say(DELIVERY_COPY.urgent_always)}</DialogDescription>
-            )}
           </DialogHeader>
           <ChoiceCards
             ariaLabel={say(DELIVERY_COPY.heading)}
             value={choice}
             onChange={choose}
-            options={[...DELIVERY_MODES, PER_KIND, NEVER].map((option) => ({
+            options={[...DELIVERY_MODES, NEVER, PER_KIND].map((option) => ({
               value: option,
               label: say(DELIVERY_COPY[option]),
               description: say(DELIVERY_COPY[`${option}_detail`]),

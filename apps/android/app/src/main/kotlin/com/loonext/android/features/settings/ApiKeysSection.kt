@@ -142,7 +142,7 @@ fun ApiKeysSection(scope: SettingsScope) {
                     else -> AddAnotherButton(t("apiKeys.createAction"), limit) { isCreating = true }
                 }
 
-                if (switchedOff.isNotEmpty()) SwitchedOffKeysCard(switchedOff)
+                if (switchedOff.isNotEmpty()) SwitchedOffKeysCard(scope, switchedOff)
             }
         }
     }
@@ -208,17 +208,24 @@ private fun CreateApiKeyCard(
     }
 }
 
-/** One key. Pressing it opens what it can do, and Switch off. */
+/**
+ * One key. Pressing it opens its code, what it can do, and Switch off. One that is switched
+ * off already says when.
+ */
 @Composable
-private fun ApiKeyRow(scope: SettingsScope, apiKey: ApiKey, onSwitchedOff: () -> Unit) {
+private fun ApiKeyRow(scope: SettingsScope, apiKey: ApiKey, onSwitchedOff: () -> Unit = {}) {
     var isOpen by remember { mutableStateOf(false) }
     var isConfirming by remember { mutableStateOf(false) }
+    val usage = timeInWords { time ->
+        apiKey.lastUsedAt?.let { t("apiKeys.lastUsed", "when" to time(it)) } ?: t("apiKeys.neverUsed")
+    }
+    val switchedOff = apiKey.revokedAt?.let { iso -> timedText { time -> time(iso) } }
 
     ItemRow(
         title = apiKey.name,
-        detail = timeInWords { time ->
-            apiKey.lastUsedAt?.let { t("apiKeys.lastUsed", "when" to time(it)) } ?: t("apiKeys.neverUsed")
-        },
+        detail = usage.takeIf { switchedOff == null },
+        value = switchedOff?.visible,
+        valueSpoken = switchedOff?.spoken,
         onOpen = { isOpen = true },
     )
     if (isOpen) {
@@ -228,10 +235,14 @@ private fun ApiKeyRow(scope: SettingsScope, apiKey: ApiKey, onSwitchedOff: () ->
             onDismiss = { isOpen = false },
         ) {
             apiKey.scopes.forEach { ScopeLine(t(scopeLabelKey(it))) }
-            RowDivider(Modifier.padding(top = 8.dp))
-            ItemRow(t("apiKeys.revokeAction")) {
-                isOpen = false
-                isConfirming = true
+            if (switchedOff == null) {
+                SecondaryButton(
+                    onClick = {
+                        isOpen = false
+                        isConfirming = true
+                    },
+                    modifier = Modifier.padding(top = 12.dp),
+                ) { Text(t("apiKeys.revokeAction")) }
             }
         }
     }
@@ -304,7 +315,7 @@ private fun SwitchOffDialog(
 
 /** Kept, because "what did we switch off, and when" gets asked after a leak. */
 @Composable
-private fun SwitchedOffKeysCard(keys: List<ApiKey>) {
+private fun SwitchedOffKeysCard(scope: SettingsScope, keys: List<ApiKey>) {
     var isOpen by remember { mutableStateOf(false) }
     PaperCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -312,13 +323,7 @@ private fun SwitchedOffKeysCard(keys: List<ApiKey>) {
             if (isOpen) {
                 keys.forEach { key ->
                     RowDivider()
-                    val at = key.revokedAt?.let { iso -> timedText { time -> time(iso) } }
-                    ItemRow(
-                        title = key.name,
-                        detail = plain("${key.tokenPrefix}…"),
-                        value = at?.visible,
-                        valueSpoken = at?.spoken,
-                    )
+                    ApiKeyRow(scope, key)
                 }
             }
         }

@@ -60,6 +60,21 @@ final class PushTimingTests: XCTestCase {
         XCTAssertTrue(off.withModes { _ in OnCall.deliveryBatched }.push_enabled)
     }
 
+    func testTheSwitchBringsPushBackFromNeverOnThisPhoneInOnePress() {
+        XCTAssertTrue(PhonePushState.off.missing(pushEnabled: false) == (push: true, thisPhone: true))
+        XCTAssertTrue(PhonePushState.on.missing(pushEnabled: false) == (push: true, thisPhone: false))
+        XCTAssertTrue(PhonePushState.off.missing(pushEnabled: true) == (push: false, thisPhone: true))
+    }
+
+    func testTheChoicesThatWaitSayThatEmergenciesDont() {
+        for (locale, word) in [("en", "mergencies"), ("fr-CA", "urgences")] {
+            for (choice, isTrue) in [("Immediate", false), ("Batched", true), ("Summary", true)] {
+                let detail = AppStrings.translate(locale, "domain.delivery\(choice)Detail")
+                XCTAssertEqual(detail.contains(word), isTrue, detail)
+            }
+        }
+    }
+
     @MainActor
     func testTheRowsAndWhatTheyOpenInBothThemes() async throws {
         let prefs = everythingAtOnce
@@ -76,6 +91,11 @@ final class PushTimingTests: XCTestCase {
         }
         try await keepPictures("push timing choices", height: 700, answers: [:], until: nil) { _ in
             DeliveryChoicesSheet(prefs: prefs, onSave: { _ in }, onNever: {})
+        }
+        var differing = prefs
+        differing.delivery = ["voicemails": OnCall.deliverySummary]
+        try await keepPictures("push timing each kind", height: 1000, answers: [:], until: nil) { _ in
+            DeliveryChoicesSheet(prefs: differing, onSave: { _ in }, onNever: {})
         }
     }
 }

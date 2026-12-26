@@ -125,6 +125,7 @@ private struct MyDevicesCard: View {
                         title: AppStrings.translate(
                             appLocale, "settings.devicesShowAll", ["count": "\(devices.count)"]
                         ),
+                        isExpanded: false,
                         onOpen: { showsAll = true }
                     )
                 }

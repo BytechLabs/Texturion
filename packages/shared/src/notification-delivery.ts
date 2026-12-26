@@ -247,14 +247,12 @@ export function digestLine(
  */
 export const DELIVERY_COPY = {
   heading: "domain.deliveryHeading",
-  /** The promise that makes batching and quiet hours safe to choose. */
-  urgent_always: "domain.deliveryUrgentAlways",
   immediate: "domain.deliveryImmediate",
   immediate_detail: "domain.deliveryImmediateDetail",
   batched: "domain.deliveryBatched",
+  /** This one and `summary_detail` promise that emergencies don't wait. Without it nobody picks them. */
   batched_detail: "domain.deliveryBatchedDetail",
   summary: "domain.deliverySummary",
-  /** Said next to `summary`, because it is the one people misread as off. */
   summary_detail: "domain.deliverySummaryDetail",
   per_kind: "domain.deliveryPerKind",
   per_kind_detail: "domain.deliveryPerKindDetail",

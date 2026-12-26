@@ -159,6 +159,7 @@ private fun MyDevicesCard(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ItemRow(
                 title = t("settings.devicesShowAll", "count" to devices.size.toString()),
+                isExpanded = false,
                 onOpen = { showsAll = true },
             )
         }

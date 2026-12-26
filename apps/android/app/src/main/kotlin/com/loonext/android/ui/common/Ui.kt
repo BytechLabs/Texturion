@@ -379,29 +379,28 @@ inline fun timedText(
     return timedText(locale, label ?: { relativeTime(it.orEmpty(), locale = locale) }) { time -> build(time) }
 }
 
-/** "just now" or "8 minutes ago", where a list would say "8m"; null past the first hour. */
-fun minutesAgoInWords(iso: String, locale: String?, now: Instant = Instant.now()): String? {
-    val at = parseServerTime(iso) ?: return null
+/** A time inside a sentence: "8 minutes ago" and "yesterday", where a list would say "8m" and "Yesterday". */
+fun momentInWords(iso: String, locale: String?, now: Instant = Instant.now()): String {
+    val label = relativeTime(iso, now, locale = locale)
+    val at = parseServerTime(iso) ?: return label
     val shape = timestampShape(at.toEpochMilli(), now.toEpochMilli(), ZoneId.systemDefault())
-    return when {
-        shape.bucket == TimestampBucket.NOW -> AppStrings.translate(locale, "thread.agoJustNow")
-        shape.bucket != TimestampBucket.MINUTES_AGO -> null
-        shape.minutes == 1 -> AppStrings.translate(locale, "thread.agoOneMinute")
-        else -> AppStrings.translate(
-            locale, "thread.agoMinutes", mapOf("count" to shape.minutes.toString()),
-        )
+    return when (shape.bucket) {
+        TimestampBucket.NOW -> AppStrings.translate(locale, "thread.agoJustNow")
+        TimestampBucket.MINUTES_AGO -> if (shape.minutes == 1) {
+            AppStrings.translate(locale, "thread.agoOneMinute")
+        } else {
+            AppStrings.translate(locale, "thread.agoMinutes", mapOf("count" to shape.minutes.toString()))
+        }
+        TimestampBucket.YESTERDAY -> label.lowercase()
+        else -> label
     }
 }
 
-/** A line whose time reads as a sentence: the first hour in words, where a list would say "8m". */
+/** A line whose time reads as part of a sentence. */
 @Composable
 fun timeInWords(build: @Composable (time: (String?) -> String) -> String): TimedText {
     val locale = LocalAppLocale.current
-    return timedText(
-        label = { iso ->
-            minutesAgoInWords(iso.orEmpty(), locale) ?: relativeTime(iso.orEmpty(), locale = locale)
-        },
-    ) { time -> build(time) }
+    return timedText(label = { iso -> momentInWords(iso.orEmpty(), locale) }) { time -> build(time) }
 }
 
 /**

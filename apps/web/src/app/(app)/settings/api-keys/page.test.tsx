@@ -40,7 +40,10 @@ const OLD_WEBSITE: ApiKey = {
 };
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function show(keys: ApiKey[], answerWrite: () => unknown) {
   apiFetch.mockImplementation(async (_path: string, options: RequestOptions = {}) =>
@@ -91,10 +94,19 @@ describe("the API keys page", () => {
     await expect(screen.findByText("Last used 6 minutes ago")).resolves.toBeDefined();
   });
 
-  it("folds switched-off keys away, with nothing to press", async () => {
+  it("says yesterday with a small letter, because it is in a sentence", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 25, 12), toFake: ["Date"] });
+    show([{ ...ZAPIER, last_used_at: new Date(2026, 10, 24, 9).toISOString() }], () => null);
+    await expect(screen.findByText("Last used yesterday")).resolves.toBeDefined();
+  });
+
+  it("folds switched-off keys away, and opens one without a way to switch it off", async () => {
     show([ZAPIER, OLD_WEBSITE], () => null);
     await press("Switched off");
-    expect(screen.getByText("Old website").closest("button")).toBeNull();
+    expect(screen.queryByText(/lnx_/)).toBeNull();
+    await press(/^Old website/);
+    expect(screen.getByRole("dialog", { name: "Old website" }).textContent).toContain("lnx_aaaaaaaa");
+    expect(screen.queryByRole("button", { name: "Switch off" })).toBeNull();
   });
 
   it("opens what a key can do, and asks before switching it off", async () => {

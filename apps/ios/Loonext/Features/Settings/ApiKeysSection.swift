@@ -116,7 +116,7 @@ struct ApiKeysSectionView: View {
             ) { isCreating = true }
         }
 
-        if !switchedOff.isEmpty { SwitchedOffKeysCard(keys: switchedOff) }
+        if !switchedOff.isEmpty { SwitchedOffKeysCard(keys: switchedOff) { opened = $0 } }
     }
 
     private func usage(_ key: ApiKey) -> TimedText {
@@ -201,7 +201,7 @@ struct CreateApiKeyCard: View {
     }
 }
 
-/// What a key can do, and Switch off, which takes the place of the rest to ask first.
+/// A key's code, what it can do, and Switch off, which takes the place of the rest to ask first.
 @MainActor
 struct ApiKeySheet: View {
     let scope: SettingsScope
@@ -249,9 +249,11 @@ struct ApiKeySheet: View {
                         }
                     }
                 }
-                .padding(.bottom, 12)
-                RowDivider()
-                ItemRow(title: words("apiKeys.revokeAction"), onOpen: { isAsking = true })
+                if apiKey.revoked_at == nil {
+                    Button(words("apiKeys.revokeAction")) { isAsking = true }
+                        .buttonStyle(.secondary)
+                        .padding(.top, 12)
+                }
             }
         }
     }
@@ -283,6 +285,7 @@ struct ApiKeySheet: View {
 /// Kept, because "what did we switch off, and when" gets asked after a leak.
 private struct SwitchedOffKeysCard: View {
     let keys: [ApiKey]
+    let onOpen: @MainActor (ApiKey) -> Void
 
     @State private var isOpen = false
     @Environment(\.appLocale) private var appLocale
@@ -297,14 +300,13 @@ private struct SwitchedOffKeysCard: View {
                 )
                 if isOpen {
                     ForEach(keys) { key in
-                        let prefix = "\(key.token_prefix)…"
                         let at = timedText(locale: appLocale) { time in time(key.revoked_at) }
                         RowDivider()
                         ItemRow(
                             title: key.name,
-                            detail: TimedText(visible: prefix, spoken: prefix),
                             value: at.visible,
-                            valueSpoken: at.spoken
+                            valueSpoken: at.spoken,
+                            onOpen: { onOpen(key) }
                         )
                     }
                 }

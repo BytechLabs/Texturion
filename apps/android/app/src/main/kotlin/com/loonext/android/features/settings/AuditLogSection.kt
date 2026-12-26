@@ -152,14 +152,12 @@ fun AuditLogSection(scope: SettingsScope) {
     if (entries.isNotEmpty()) hasEntries = true
     var isFiltering by remember { mutableStateOf(false) }
 
-    if (hasEntries || filterCount > 0) {
-        AuditTools(
-            filterCount = filterCount,
-            onFilter = { isFiltering = true },
-            onExport = { csv.start("audit-log.csv") }.takeIf { entries.isNotEmpty() },
-            isExporting = csv.isSaving,
-        )
-    }
+    AuditHeader(
+        filterCount = filterCount,
+        onFilter = { isFiltering = true }.takeIf { hasEntries || filterCount > 0 },
+        onExport = { csv.start("audit-log.csv") }.takeIf { entries.isNotEmpty() },
+        isExporting = csv.isSaving,
+    )
     if (isFiltering) {
         SettingSheet(title = t("inbox.filterAction"), onDismiss = { isFiltering = false }) {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -233,21 +231,22 @@ fun AuditLogSection(scope: SettingsScope) {
     }
 }
 
-/** Filter, and Export in the menu. There is nothing to export without an entry. */
+/** What the log is, Filter, and Export in the menu. An empty log has neither of the two. */
 @Composable
-private fun AuditTools(
+private fun AuditHeader(
     filterCount: Int,
-    onFilter: () -> Unit,
+    onFilter: (() -> Unit)?,
     onExport: (() -> Unit)?,
     isExporting: Boolean,
 ) {
     var isMenuOpen by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ListFilterButton(filterCount, onClick = onFilter)
+        ReadOnlyLine(t("settingsMore.auditIntro"), Modifier.weight(1f))
+        if (onFilter != null) ListFilterButton(filterCount, onClick = onFilter)
         if (onExport == null) return@Row
         Box {
             PaperIconButton(

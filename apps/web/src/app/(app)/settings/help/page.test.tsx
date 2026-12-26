@@ -64,6 +64,7 @@ describe(HelpPage, () => {
     show(<HelpPage />);
     expect(screen.queryByText(/We reply by email\./)).not.toBeNull();
     expect(screen.queryByText(/We reply by email within/)).toBeNull();
+    expect(screen.queryByText(/To send a photo, reply to that email\./)).not.toBeNull();
     expect(screen.queryByText(/Your app version and any recent errors/)).not.toBeNull();
   });
 });

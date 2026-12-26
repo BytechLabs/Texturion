@@ -57,6 +57,11 @@ describe(PushSetting, () => {
     expect(device.subscribe).toHaveBeenCalledOnce();
   });
 
+  it("waits until it knows about this device, so a press never does half of it", () => {
+    show("initializing", false);
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
   it("turns on this device without touching push that is on already", () => {
     const { onEnable } = show("idle", true);
     fireEvent.click(deviceSwitch());
