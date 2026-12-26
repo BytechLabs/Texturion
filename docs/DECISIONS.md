@@ -11515,6 +11515,22 @@ A day off and an empty day looked the same: two grey words. Every name had its o
 - **Hours are one line a day**, "Mon, 8 AM – 5 PM". Pressing them opens the two times for that day alone. Fourteen time buttons stood in a column before.
 - Once something is booked, the Planner goes to that day.
 
+## D247 - the product's pages run only the scripts they came with
+
+Every page of the app is sent with a policy that names its own scripts, and a browser runs nothing else on it.
+
+- **The web Worker adds the policy as a page goes out**, with a new value for each visit, so pages are still built ahead of time and cached.
+- **The marketing site only reports.** Its pages are cached whole and its tag manager's scripts change outside this repository, so stopping them would break pages we can't test first.
+- **CI loads the built Worker under the policy**, because `next start` doesn't send it.
+- **`SCRIPT_POLICY=report-only` on the web Worker turns stopping off** without a release, should a page break.
+
+## D248 - a sign-in link never swaps accounts by itself
+
+An email link for one account, opened where another is signed in, used to replace the person without a word.
+
+- **It asks first**, with both addresses, and one press does it. "Stay signed in" leaves everything as it was.
+- **Nobody signed in, or the same person, sees no extra step.**
+
 ## D250 - the settings list is names, and one line says what needs somebody
 
 Every row of the settings list had a sentence under its name. Most were cut off on a phone, and a warning could hide in any of them.
