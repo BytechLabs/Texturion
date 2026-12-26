@@ -96,8 +96,9 @@ final class MainActionWiringTests: XCTestCase {
         let lists: [(path: String, mainAction: String, asides: Int)] = [
             ("Features/Inbox/InboxTab.swift", "!$0.searching && !isSelecting($0)", 2),
             ("Features/Tasks/TasksTab.swift", "isVisible: selection == nil", 1),
-            // The header's menu, and the button that adds a contact from the phone's own.
-            ("Features/Contacts/ContactsTab.swift", "isVisible: !isSelecting", 2),
+            // The header's menu, the button that adds a contact from the phone's own,
+            // and the "may be here twice" row in the sample the pictures draw.
+            ("Features/Contacts/ContactsTab.swift", "isVisible: !isSelecting", 3),
         ]
         for list in lists {
             let text = try source(list.path)
