@@ -93,6 +93,8 @@ class SelectionBarTest {
         compose.onNodeWithText(text).performTouchInput { longClick(topCenter + Offset(0f, 8f)) }
 
     private fun assertOneRow(count: String, main: String, more: String) {
+        // Tags is offered once the workspace's tags have loaded, which can be after the list.
+        compose.waitUntilExactlyOneExists(hasTextExactly(main), WAIT_MS)
         val leave = compose.onNodeWithContentDescription("Clear selection").fetchSemanticsNode().boundsInRoot
         val menu = compose.onNodeWithContentDescription(more).fetchSemanticsNode().boundsInRoot
         val button = compose.onNode(hasTextExactly(main)).fetchSemanticsNode().boundsInRoot
