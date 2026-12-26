@@ -386,19 +386,9 @@ export const inboxEn = {
   // --- The quote pipeline (pipeline-card.tsx) -------------------------------
   pipelineTitle: "Quotes won",
   pipelineWindow: "last 30 days",
-  pipelineWonOf: "{won} of {quoted}",
-  /* #228 — the insight the report card leads with. ONE open quote and MANY
-     are separate keys: French agrees the noun, the article and the verb
-     with the count, so "quote is"/"quotes are" cannot be substituted. */
+  pipelineWonOf: "{won} of {quoted} in 30 days",
   pipelineWinRate: "You win {rate}% of the quotes that get an answer.",
-  pipelineWinRateOneOpen: "You win {rate}% of the quotes that get an answer. 1 quote is still waiting on one.",
-  pipelineWinRateManyOpen: "You win {rate}% of the quotes that get an answer. {open} quotes are still waiting on one.",
-
-  pipelineDeltaPoints: "{delta} pts",
-  pipelineQuoted: "Quoted",
-  pipelineWon: "Won",
-  pipelineStillOut: "No answer",
-  pipelineShareAria: "Of {quoted} quoted, {won} won and {open} with no answer",
+  pipelineBefore: "It was {rate}% the 30 days before.",
   pipelineChase: "Waiting for follow-up",
   pipelineOpenConversation: "Open conversation",
 
@@ -874,17 +864,9 @@ export const inboxFr: Translated<typeof inboxEn> = {
   // --- The quote pipeline ----------------------------------------------------
   pipelineTitle: "Devis acceptés",
   pipelineWindow: "30 derniers jours",
-  pipelineWonOf: "{won} sur {quoted}",
+  pipelineWonOf: "{won} sur {quoted} en 30 jours",
   pipelineWinRate: "Vous gagnez {rate} % des devis qui obtiennent une réponse.",
-  pipelineWinRateOneOpen: "Vous gagnez {rate} % des devis qui obtiennent une réponse. 1 devis attend encore la sienne.",
-  pipelineWinRateManyOpen: "Vous gagnez {rate} % des devis qui obtiennent une réponse. {open} devis attendent encore la leur.",
-
-  pipelineDeltaPoints: "{delta} pts",
-  pipelineQuoted: "Envoyés",
-  pipelineWon: "Gagnés",
-  pipelineStillOut: "Sans réponse",
-  pipelineShareAria:
-    "Sur {quoted} devis envoyés, {won} gagnés et {open} sans réponse",
+  pipelineBefore: "C'était {rate} % les 30 jours d'avant.",
   pipelineChase: "En attente de suivi",
   pipelineOpenConversation: "Ouvrir la conversation",
 

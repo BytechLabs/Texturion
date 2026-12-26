@@ -82,9 +82,25 @@ describe("quotes won", () => {
     expect(screen.getByRole("link", { name: "Sam Ortiz" }).getAttribute("href")).toBe("/inbox/conv-2");
   });
 
-  it("asks nobody to follow up when every quote was sent from here", () => {
+  it("is one plain line when that is all there is to say", () => {
     query.data = report([sent]);
     render(<PipelineCard />);
+    expect(screen.getByText("1 of 4 in 30 days")).toBeInstanceOf(Element);
     expect(screen.queryByText("Waiting for follow-up")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("says the rate and what it was before, once enough have been answered", () => {
+    query.data = {
+      ...report([]),
+      win_rate: 67,
+      previous_win_rate: 52,
+      insight: "You win 67% of the quotes that get an answer.",
+      insight_key: "inbox.pipelineWinRate",
+      insight_vars: { rate: "67" },
+    };
+    render(<PipelineCard />);
+    expect(screen.getByText("You win 67% of the quotes that get an answer.")).toBeInstanceOf(Element);
+    expect(screen.getByText("It was 52% the 30 days before.")).toBeInstanceOf(Element);
   });
 });

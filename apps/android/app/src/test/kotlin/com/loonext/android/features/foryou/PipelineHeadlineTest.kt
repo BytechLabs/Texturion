@@ -55,26 +55,6 @@ class PipelineHeadlineTest {
     }
 
     @Test
-    fun `one open quote and many read differently in French`() {
-        // The reason this is three keys and not one: French agrees the noun,
-        // the article and the verb with the count.
-        val one = said(
-            response(key = "inbox.pipelineWinRateOneOpen", vars = mapOf("rate" to "75")),
-            MessageLocale.FR_CA,
-        )
-        val many = said(
-            response(
-                key = "inbox.pipelineWinRateManyOpen",
-                vars = mapOf("rate" to "75", "open" to "4"),
-            ),
-            MessageLocale.FR_CA,
-        )
-        assertTrue(one, one.contains("devis attend"))
-        assertTrue(many, many.contains("devis attendent"))
-        assertTrue(many, many.contains("4"))
-    }
-
-    @Test
     fun `an older server that sends only a sentence still fills the card`() {
         // The branch nothing else exercises. Builds that predate the key are on
         // real phones for months, and the reverse — this build against a server
@@ -99,22 +79,13 @@ class PipelineHeadlineTest {
         /*
          * The resolver fails OPEN: an unknown key comes back as its own name.
          * That is the right behaviour for a client meeting a server newer than
-         * itself — but it means the three keys this card can receive have to be
+         * itself — but it means the key this card can receive has to be
          * checked against the catalogue here, because nothing downstream will.
          */
-        for (key in listOf(
-            "inbox.pipelineWinRate",
-            "inbox.pipelineWinRateOneOpen",
-            "inbox.pipelineWinRateManyOpen",
-        )) {
-            for (locale in listOf(MessageLocale.EN, MessageLocale.FR_CA)) {
-                val text = said(
-                    response(key = key, vars = mapOf("rate" to "75", "open" to "4")),
-                    locale,
-                )
-                assertTrue("$locale did not answer $key", !text.contains("inbox."))
-                assertTrue("$locale left a token in $key: $text", !text.contains("{"))
-            }
+        for (locale in listOf(MessageLocale.EN, MessageLocale.FR_CA)) {
+            val text = said(response(key = "inbox.pipelineWinRate", vars = mapOf("rate" to "75")), locale)
+            assertTrue("$locale did not answer the key", !text.contains("inbox."))
+            assertTrue("$locale left a token: $text", !text.contains("{"))
         }
     }
 }

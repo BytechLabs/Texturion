@@ -44,7 +44,7 @@ export function MenuRow({
       <DropdownMenu>
         <DropdownMenuTrigger
           disabled={busy}
-          className="flex w-full items-center px-4 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60 data-[state=open]:bg-app-hover"
+          className="flex w-full items-center px-4 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60 data-[state=open]:bg-app-tint"
         >
           {/* Two lines of their own, so a long note never cuts the name or number above it. */}
           <span className="min-w-0 flex-1">
@@ -78,16 +78,15 @@ export function MenuRow({
 /**
  * What has happened since it went out, with the same sign wherever a row says
  * it: a reminder they sent is a text on its way, and a bell is only ever theirs
- * to deal with. The sign stands alone where the words are needed for something else.
+ * to deal with. Something late stays amber.
  */
-export function MenuRowSign({ says, children }: { says: "reminded" | "opened"; children?: React.ReactNode }) {
+export function MenuRowSign({ says, isLate = false }: { says: "reminded" | "opened"; isLate?: boolean }) {
   const t = useT();
   const Icon = says === "reminded" ? Send : Eye;
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className={cn("inline-flex items-center gap-1", isLate && "font-medium text-warning")}>
       <Icon className="size-3" strokeWidth={1.75} aria-hidden />
-      <span className={cn(children && "sr-only")}>{t(`quotes.${says}`)}</span>
-      {children}
+      {t(`quotes.${says}`)}
     </span>
   );
 }

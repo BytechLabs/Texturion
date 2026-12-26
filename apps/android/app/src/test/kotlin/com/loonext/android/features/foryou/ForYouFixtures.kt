@@ -93,6 +93,7 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
         quotes = listOf(
             quote("q1", "Priya Natarajan", "New deck boards", 280_000, QuoteStatus.VIEWED, 5),
             quote("q2", "Ada Bell", "Paint the hallway", 64_000, QuoteStatus.SENT, 2),
+            quote("q3", "Tom Reyes", "Fix the gate", 32_000, QuoteStatus.VIEWED, 6).copy(reminded_at = ago(60), allowed_actions = emptyList()),
         ),
         recentCalls = listOf(
             Call(

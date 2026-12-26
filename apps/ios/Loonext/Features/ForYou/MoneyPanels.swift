@@ -49,16 +49,19 @@ struct MoneyOwedPanel: View {
         if changer?.remindingId == request.id {
             return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.sending"))
         }
-        let reminded = request.reminded_at != nil && !request.can("remind")
-            ? AppStrings.translate(appLocale, "quotes.reminded") : nil
-        guard isLate(request) else { return reminded.map { MenuRowNote(text: $0, symbol: "paperplane") } }
+        let isRequestLate = isLate(request)
+        if request.reminded_at != nil, !request.can("remind") {
+            return MenuRowNote(
+                text: AppStrings.translate(appLocale, "quotes.reminded"), symbol: "paperplane",
+                color: isRequestLate ? BrandColor.overdueAmber : BrandColor.muted600
+            )
+        }
+        guard isRequestLate else { return nil }
         let days = daysOwed(request, now: Date())
         let said = days == 1
             ? AppStrings.translate(appLocale, "payments.forDay")
             : AppStrings.translate(appLocale, "payments.forDays", ["days": String(days)])
-        return MenuRowNote(
-            text: said, symbol: reminded == nil ? nil : "paperplane", symbolSays: reminded, color: BrandColor.overdueAmber
-        )
+        return MenuRowNote(text: said, color: BrandColor.overdueAmber)
     }
 
     private func actions(_ request: PaymentRequest) -> [LineAction] {

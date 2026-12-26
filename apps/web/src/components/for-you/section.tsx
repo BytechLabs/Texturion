@@ -33,6 +33,7 @@ export function Section({
   action,
   padded = false,
   startsOpen = false,
+  opens = true,
   children,
 }: {
   id?: string;
@@ -48,6 +49,8 @@ export function Section({
   /** Pads the content; panels made of rows pad each row instead. */
   padded?: boolean;
   startsOpen?: boolean;
+  /** False when the figure is all there is: one plain row, with nothing to press. */
+  opens?: boolean;
   children: React.ReactNode;
 }) {
   const asLine = use(AsLine);
@@ -65,6 +68,19 @@ export function Section({
     }, 100);
     return () => window.clearTimeout(timer);
   }, [asLine, open, startsOpen]);
+
+  if (!opens) {
+    return (
+      <section id={id} className={cn(!asLine && "rounded-app-card border border-app-line bg-app-paper")}>
+        <div className="flex min-h-12 items-center gap-2 px-4 py-2 text-[13.5px]">
+          <h2 className="min-w-0 flex-1 font-medium text-app-ink">{label}</h2>
+          <span className="shrink-0 tabular-nums text-app-muted">{figure}</span>
+          {/* Keeps the figures under each other. */}
+          {asLine && <span className="size-4 shrink-0" aria-hidden />}
+        </div>
+      </section>
+    );
+  }
 
   if (asLine) {
     return (

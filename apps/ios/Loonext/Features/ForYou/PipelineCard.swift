@@ -61,40 +61,18 @@ struct PipelineReportResponse: Codable, Sendable {
     @Default<DefaultEmptyList<PipelineStageTag>> var stages: [PipelineStageTag] = []
 }
 
-/// #354 — the pipeline panel on the home surface.
+/// #354, D247 — how many of the quotes were won. The page leaves it out when
+/// nothing has been quoted, since "0%" would be untrue and discouraging.
 ///
-/// # What this has to achieve
-///
-/// #354 calls the win rate "the first honest business metric this product could
-/// show an owner". That last word is the design constraint: an owner does not
-/// act on a percentage, they act on "three quotes are still waiting on an
-/// answer", which is a Monday morning's work.
-///
-/// *Applying: Meaningful Highlights & Context — the sentence is the headline and
-/// the rate is the figure under it, matching the response-time card above.
-/// Chunking — four figures at most. Loss Aversion — the outstanding quotes are
-/// money the crew has not been paid yet.*
-///
-/// # Absent rather than empty
-///
-/// The page leaves the card out when nothing has been quoted. A zero state would
-/// tell a crew who have not sent a quote that they have a 0% win rate, which is
-/// untrue and discouraging in the same breath. The server is silent below five
-/// decided jobs for the same reason: a 100% rate off two quotes is noise
-/// presented as an achievement.
-///
-/// # Every string is a computed property with an explicit type
-///
-/// Deliberately, and the reason is written down one file over: an interpolated
-/// nested ternary in this view's neighbour made swiftc's type checker give up on
-/// the whole body. iOS compiles only in CI here, so a body that cannot be
-/// type-checked costs a full round trip to discover.
+/// The line says it all until five quotes have been answered. From then on it opens
+/// on the rate, and the 30 days before. Customers somebody only marked as quoted are
+/// listed too, because no other list has them. How many quotes have no answer is
+/// "Quotes with no answer", and isn't said again here.
 struct PipelineCard: View {
     let report: PipelineReportResponse
     let onOpenConversation: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
-    @Environment(\.dynamicTypeSize) private var textSize
 
     /// Nil while too little is decided to say anything honest. The key comes first,
     /// because the reader's own language answers it (#228). `insight` is English the
@@ -104,170 +82,82 @@ struct PipelineCard: View {
         return AppStrings.translate(appLocale, key, report.insight_vars ?? [:])
     }
 
-    /// How the rate moved, or nil when there is nothing to compare against.
-    ///
-    /// Nil rather than zero when a side is missing: "unchanged" and "we do not
-    /// know yet" are different facts and only one of them is reassuring.
-    private var delta: Int? {
-        guard let rate = report.win_rate, let before = report.previous_win_rate else {
-            return nil
-        }
-        let moved: Int = rate - before
-        return moved == 0 ? nil : moved
+    private var before: String? {
+        guard let rate = report.win_rate, let previous = report.previous_win_rate, previous != rate else { return nil }
+        return AppStrings.translate(appLocale, "inbox.pipelineBefore", ["rate": String(previous)])
     }
 
-    private var deltaLabel: String {
-        guard let delta else { return "" }
-        let sign: String = delta > 0 ? "+" : ""
-        return AppStrings.translate(
-            appLocale,
-            "inbox.pipelineDeltaPoints",
-            ["delta": "\(sign)\(delta)"]
-        )
+    private var wonOf: String {
+        AppStrings.translate(appLocale, "inbox.pipelineWonOf", [
+            "won": String(report.current.won), "quoted": String(report.current.quoted),
+        ])
     }
 
-    /// Below five decided quotes a rate is noise, and `insight` is the server's
-    /// own answer to whether it can be called one.
-    private var callableRate: Int? {
-        report.insight != nil || report.insight_key != nil ? report.win_rate : nil
+    private var glance: TimedText? {
+        guard headline != nil, let rate = report.win_rate else { return nil }
+        return plainText("\(rate)%")
     }
 
-    private var glance: String {
-        guard let rate = callableRate else {
-            return AppStrings.translate(appLocale, "inbox.pipelineWonOf", [
-                "won": String(report.current.won), "quoted": String(report.current.quoted),
-            ])
-        }
-        return "\(rate)%"
+    private var marked: [PipelineOpenItem] {
+        report.current.open_items.filter { $0.id == $0.conversation_id }
     }
 
     var body: some View {
-        PanelSection(
-            AppStrings.translate(appLocale, "inbox.pipelineTitle"),
-            glance: plainText(glance),
-            action: {
-                Text(AppStrings.translate(appLocale, "inbox.pipelineWindow"))
-                    .font(.golos(10.5))
-                    .foregroundStyle(BrandColor.muted500)
-            }
-        ) {
-            VStack(alignment: .leading, spacing: 14) {
-                // Below five decided quotes there is no sentence and no rate: the
-                // three figures say all there is to say.
-                if let headline { said(headline) }
-                let figuresLayout = textSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                    : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
-                figuresLayout {
-                    pipelineFigure(
-                        AppStrings.translate(appLocale, "inbox.pipelineQuoted"),
-                        report.current.quoted
-                    )
-                    pipelineFigure(
-                        AppStrings.translate(appLocale, "inbox.pipelineWon"),
-                        report.current.won
-                    )
-                    pipelineFigure(
-                        AppStrings.translate(appLocale, "inbox.pipelineStillOut"),
-                        report.current.open
-                    )
+        if let headline {
+            PanelSection(
+                AppStrings.translate(appLocale, "inbox.pipelineTitle"),
+                glance: glance,
+                action: {
+                    Text(AppStrings.translate(appLocale, "inbox.pipelineWindow"))
+                        .font(.golos(10.5))
+                        .foregroundStyle(BrandColor.muted500)
                 }
-                // #540: what the month is MADE of, under the three figures it
-                // describes. A ring was the wrong shape — it would force won,
-                // still-out and gone-quiet into one arc and lose the middle
-                // one, the only one anybody can still act on. The remainder is
-                // left as bare track on purpose: 5 won and 3 out of 10 quoted
-                // means 2 went quiet, and stretching the parts to fill the bar
-                // would hide the number worth chasing.
-                ShareBar(
-                    segments: [
-                        ShareSegment(
-                            label: AppStrings.translate(
-                                appLocale, "inbox.pipelineWon"
-                            ),
-                            value: Double(report.current.won),
-                            color: BrandColor.accentMark
-                        ),
-                        ShareSegment(
-                            label: AppStrings.translate(
-                                appLocale, "inbox.pipelineStillOut"
-                            ),
-                            value: Double(report.current.open),
-                            color: BrandColor.accentMark.opacity(0.45)
-                        ),
-                    ],
-                    total: Double(report.current.quoted),
-                    label: AppStrings.translate(
-                        appLocale,
-                        "inbox.pipelineShareAria",
-                        [
-                            "quoted": String(report.current.quoted),
-                            "won": String(report.current.won),
-                            "open": String(report.current.open),
-                        ]
-                    )
-                )
+            ) {
+                said(headline)
+                markedAsQuoted
             }
-            .padding(16)
-            markedAsQuoted
+        } else {
+            PanelSection(
+                AppStrings.translate(appLocale, "inbox.pipelineTitle"), figure: wonOf, opens: !marked.isEmpty
+            ) {
+                markedAsQuoted.padding(.top, 12)
+            }
         }
     }
 
     private func said(_ headline: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(headline)
                 .font(.golos(15, weight: .medium))
                 .foregroundStyle(BrandColor.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            if let rate = callableRate {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(rate)%")
-                        .font(.golos(24, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
-                    if delta != nil {
-                        Text(deltaLabel)
-                            .font(.golos(11, weight: .medium))
-                            .foregroundStyle(BrandColor.muted700)
-                    }
-                }
+            if let before {
+                Text(before)
+                    .font(.golos(13.5))
+                    .foregroundStyle(BrandColor.muted600)
             }
         }
-    }
-
-    /// A quote sent from here is in "Quotes with no answer", with what can be done
-    /// about it. These are the customers somebody only marked as quoted.
-    private var marked: [PipelineOpenItem] {
-        report.current.open_items.filter { $0.id == $0.conversation_id }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
     }
 
     @ViewBuilder
     private var markedAsQuoted: some View {
         if !marked.isEmpty {
-            Text(AppStrings.translate(appLocale, "inbox.pipelineChase"))
-                .font(.golos(13))
-                .foregroundStyle(BrandColor.muted600)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
-            ForEach(marked) { item in
-                SeeAllRow(label: name(item), onPress: { onOpenConversation(item.conversation_id) })
+            VStack(alignment: .leading, spacing: 0) {
+                Text(AppStrings.translate(appLocale, "inbox.pipelineChase"))
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted600)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+                ForEach(marked) { item in
+                    SeeAllRow(label: name(item), onPress: { onOpenConversation(item.conversation_id) })
+                }
             }
         }
     }
 
     private func name(_ item: PipelineOpenItem) -> String {
         item.label ?? AppStrings.translate(appLocale, "inbox.pipelineOpenConversation")
-    }
-
-    private func pipelineFigure(_ label: String, _ value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.golos(11, weight: .medium))
-                .foregroundStyle(BrandColor.muted700)
-            Text("\(value)")
-                .font(.golos(20, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

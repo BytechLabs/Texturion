@@ -67,13 +67,12 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
         amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current),
         note = when {
             sending -> t("quotes.sending")
-            overdue -> t(if (since == 1L) "payments.forDay" else "payments.forDays", "days" to since.toString())
             reminded -> t("quotes.reminded")
+            overdue -> t(if (since == 1L) "payments.forDay" else "payments.forDays", "days" to since.toString())
             else -> null
         },
         noteColor = if (overdue) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
         sign = if (reminded && !sending) Icons.AutoMirrored.Outlined.Send else null,
-        signSays = if (reminded && overdue) t("quotes.reminded") else null,
         busy = changer?.busyId == row.id,
         onOpen = onOpen,
         actions = buildList {

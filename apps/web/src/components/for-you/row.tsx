@@ -54,7 +54,7 @@ export function Row({
             <span
               className={cn(
                 "shrink-0 rounded-full px-2 py-[2px] text-[10.5px] font-semibold",
-                chip.quiet ? SIGN.quiet : "bg-app-tint text-app-olive-deep",
+                chip.quiet ? SIGN.quiet : "bg-app-tint text-app-olive-deep dark:text-app-lime",
               )}
             >
               {chip.says}

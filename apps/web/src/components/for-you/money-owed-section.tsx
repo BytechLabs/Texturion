@@ -45,12 +45,13 @@ export function MoneyOwedSection() {
       {rows.map((row) => {
         const can = (action: string) => row.allowed_actions?.includes(action) ?? false;
         const days = Math.max(1, Math.floor((now - Date.parse(row.created_at)) / DAY_MS));
-        const since = isLate(row, now) && (
+        const isRowLate = isLate(row, now);
+        const since = isRowLate && (
           <span className="font-medium text-warning">
             {t(days === 1 ? "payments.forDay" : "payments.forDays", { days: String(days) })}
           </span>
         );
-        const said = row.reminded_at && !can("remind") ? <MenuRowSign says="reminded">{since}</MenuRowSign> : since;
+        const said = row.reminded_at && !can("remind") ? <MenuRowSign says="reminded" isLate={isRowLate} /> : since;
         return (
           <MenuRow
             key={row.id}

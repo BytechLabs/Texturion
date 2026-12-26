@@ -329,25 +329,12 @@ enum InboxStrings {
             // --- Quotes (#354 PipelineCard.swift) ----------------------------------------------
             "inbox.pipelineTitle": "Quotes won",
             "inbox.pipelineWindow": "last 30 days",
-            "inbox.pipelineWonOf": "{won} of {quoted}",
-            // #228 — ONE open quote and MANY are separate keys, like the two
-            // lines above: French agrees the noun, the article and the verb
-            // with the count.
+            "inbox.pipelineWonOf": "{won} of {quoted} in 30 days",
             "inbox.pipelineWinRate":
                 "You win {rate}% of the quotes that get an answer.",
-            "inbox.pipelineWinRateOneOpen":
-                "You win {rate}% of the quotes that get an answer. 1 quote is still waiting on one.",
-            "inbox.pipelineWinRateManyOpen":
-                "You win {rate}% of the quotes that get an answer. {open} quotes are still waiting on one.",
-
-            "inbox.pipelineDeltaPoints": "{delta} pts",
-            "inbox.pipelineQuoted": "Quoted",
-            "inbox.pipelineWon": "Won",
-            "inbox.pipelineStillOut": "No answer",
+            "inbox.pipelineBefore": "It was {rate}% the 30 days before.",
             "inbox.pipelineChase": "Waiting for follow-up",
             "inbox.pipelineOpenConversation": "Open conversation",
-            "inbox.pipelineShareAria":
-                "Of {quoted} quoted, {won} won and {open} with no answer",
 
 
             // --- Response time (#239 ResponseTimeCard.swift) --------------------------------------
@@ -763,22 +750,12 @@ enum InboxStrings {
             // --- Quotes (#354 PipelineCard.swift) ----------------------------------------------
             "inbox.pipelineTitle": "Devis acceptés",
             "inbox.pipelineWindow": "30 derniers jours",
-            "inbox.pipelineWonOf": "{won} sur {quoted}",
+            "inbox.pipelineWonOf": "{won} sur {quoted} en 30 jours",
             "inbox.pipelineWinRate":
                 "Vous gagnez {rate} % des devis qui obtiennent une réponse.",
-            "inbox.pipelineWinRateOneOpen":
-                "Vous gagnez {rate} % des devis qui obtiennent une réponse. 1 devis attend encore la sienne.",
-            "inbox.pipelineWinRateManyOpen":
-                "Vous gagnez {rate} % des devis qui obtiennent une réponse. {open} devis attendent encore la leur.",
-
-            "inbox.pipelineDeltaPoints": "{delta} pts",
-            "inbox.pipelineQuoted": "Envoyés",
-            "inbox.pipelineWon": "Gagnés",
-            "inbox.pipelineStillOut": "Sans réponse",
+            "inbox.pipelineBefore": "C'était {rate} % les 30 jours d'avant.",
             "inbox.pipelineChase": "En attente de suivi",
             "inbox.pipelineOpenConversation": "Ouvrir la conversation",
-            "inbox.pipelineShareAria":
-                "Sur {quoted} devis envoyés, {won} gagnés et {open} sans réponse",
 
 
             // --- Response time (#239 ResponseTimeCard.swift) --------------------------------------

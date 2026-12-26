@@ -338,25 +338,12 @@ object InboxStrings : AppStrings.Section {
         // --- The quote pipeline (#354) --------------------------------------------------
         "inbox.pipelineTitle" to "Quotes won",
         "inbox.pipelineWindow" to "last 30 days",
-        "inbox.pipelineWonOf" to "{won} of {quoted}",
-        /*
-         * #228 — ONE open quote and MANY are separate keys, like the two
-         * lines above: French agrees the noun, the article and the verb with
-         * the count.
-         */
+        "inbox.pipelineWonOf" to "{won} of {quoted} in 30 days",
         "inbox.pipelineWinRate" to
             "You win {rate}% of the quotes that get an answer.",
-        "inbox.pipelineWinRateOneOpen" to
-            "You win {rate}% of the quotes that get an answer. 1 quote is still waiting on one.",
-        "inbox.pipelineWinRateManyOpen" to
-            "You win {rate}% of the quotes that get an answer. {open} quotes are still waiting on one.",
-
-        "inbox.pipelineQuoted" to "Quoted",
-        "inbox.pipelineWon" to "Won",
-        "inbox.pipelineStillOut" to "No answer",
+        "inbox.pipelineBefore" to "It was {rate}% the 30 days before.",
         "inbox.pipelineChase" to "Waiting for follow-up",
         "inbox.pipelineOpenConversation" to "Open conversation",
-        "inbox.pipelineShareAria" to "Of {quoted} quoted, {won} won and {open} with no answer",
 
         // --- Response time (#239) ------------------------------------------------------------
         // Read verbatim by components/for-you/response-time-parity.test.ts.
@@ -732,21 +719,12 @@ object InboxStrings : AppStrings.Section {
         // --- The quote pipeline ---------------------------------------------------------------------
         "inbox.pipelineTitle" to "Devis acceptés",
         "inbox.pipelineWindow" to "30 derniers jours",
-        "inbox.pipelineWonOf" to "{won} sur {quoted}",
+        "inbox.pipelineWonOf" to "{won} sur {quoted} en 30 jours",
         "inbox.pipelineWinRate" to
             "Vous gagnez {rate} % des devis qui obtiennent une réponse.",
-        "inbox.pipelineWinRateOneOpen" to
-            "Vous gagnez {rate} % des devis qui obtiennent une réponse. 1 devis attend encore la sienne.",
-        "inbox.pipelineWinRateManyOpen" to
-            "Vous gagnez {rate} % des devis qui obtiennent une réponse. {open} devis attendent encore la leur.",
-
-        "inbox.pipelineQuoted" to "Envoyés",
-        "inbox.pipelineWon" to "Gagnés",
-        "inbox.pipelineStillOut" to "Sans réponse",
+        "inbox.pipelineBefore" to "C'était {rate} % les 30 jours d'avant.",
         "inbox.pipelineChase" to "En attente de suivi",
         "inbox.pipelineOpenConversation" to "Ouvrir la conversation",
-        "inbox.pipelineShareAria" to
-            "Sur {quoted} devis envoyés, {won} gagnés et {open} sans réponse",
 
         // --- Response time -------------------------------------------------------------------------------
         "inbox.responseTimeTitle" to "Temps de réponse",

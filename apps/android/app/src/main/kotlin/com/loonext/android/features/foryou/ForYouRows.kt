@@ -1,5 +1,6 @@
 package com.loonext.android.features.foryou
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -147,7 +148,7 @@ internal fun TaskQueueRow(task: QueuedTask, onClick: () -> Unit, onDone: (() -> 
         if (timing != null) {
             RowDetail(
                 timing.text,
-                sign = Icons.Outlined.EventAvailable.takeIf { timing.booked },
+                sign = Icons.Outlined.Event.takeIf { timing.booked },
                 late = timing.late,
             )
         }
@@ -228,8 +229,6 @@ internal fun MenuRow(
     noteColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     /** Stands before [note], so it doesn't read as a date. */
     sign: ImageVector? = null,
-    /** What [sign] means, where [note] says something else. */
-    signSays: String? = null,
     busy: Boolean = false,
 ) {
     val small = MaterialTheme.typography.bodySmall
@@ -241,6 +240,8 @@ internal fun MenuRow(
         Column(
             Modifier
                 .fillMaxWidth()
+                // Which row the menu is for: it covers the one next to it.
+                .background(if (open) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                 .clickable(enabled = !busy, role = Role.Button) { open = true }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
@@ -274,7 +275,7 @@ internal fun MenuRow(
                 )
                 if (note != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        sign?.let { Icon(it, contentDescription = signSays, tint = quiet, modifier = Modifier.size(IconSize.Small)) }
+                        sign?.let { Icon(it, contentDescription = null, tint = noteColor, modifier = Modifier.size(IconSize.Small)) }
                         Text(note, style = small, color = noteColor)
                     }
                 }

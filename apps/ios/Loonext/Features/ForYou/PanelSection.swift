@@ -39,6 +39,7 @@ struct PanelSection<Action: View, Content: View>: View {
     private let glance: TimedText?
     private let alert: String?
     private let action: Action?
+    private let opens: Bool
     private let content: Content
 
     @Environment(\.panelLineOpened) private var onOpened
@@ -49,12 +50,14 @@ struct PanelSection<Action: View, Content: View>: View {
     ///   - figure: What it adds up to.
     ///   - glance: The same for the line alone, where the open panel leads with it.
     ///   - alert: Only for something wrong. Opened, the rows say it themselves.
+    ///   - opens: False when the figure is all there is: one plain row, with nothing to press.
     ///   - action: A control that changes what the panel shows.
     init(
         _ label: String,
         figure: String? = nil,
         glance: TimedText? = nil,
         alert: String? = nil,
+        opens: Bool = true,
         @ViewBuilder action: () -> Action,
         @ViewBuilder content: () -> Content
     ) {
@@ -63,11 +66,14 @@ struct PanelSection<Action: View, Content: View>: View {
         self.glance = glance
         self.alert = alert
         self.action = action()
+        self.opens = opens
         self.content = content()
     }
 
     var body: some View {
-        if onOpened != nil {
+        if !opens {
+            if onOpened != nil { plainRow } else { PaperCard { plainRow } }
+        } else if onOpened != nil {
             line
             if isOpen {
                 RowDivider()
@@ -89,6 +95,32 @@ struct PanelSection<Action: View, Content: View>: View {
                 PaperCard { content }
             }
         }
+    }
+
+    /// Among the lines it keeps the room their arrow takes, so the figures stay under each other.
+    private var plainRow: some View {
+        HStack(spacing: 8) {
+            Text(label)
+                .font(.golos(13.5, weight: .medium))
+                .foregroundStyle(BrandColor.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let figure {
+                Text(figure)
+                    .font(.golos(13.5))
+                    .monospacedDigit()
+                    .foregroundStyle(BrandColor.muted600)
+            }
+            if onOpened != nil {
+                Image(systemName: "chevron.down")
+                    .font(.scaled(IconSize.small, weight: .medium))
+                    .hidden()
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(minHeight: 48)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private var line: some View {
@@ -162,6 +194,7 @@ extension PanelSection where Action == EmptyView {
         figure: String? = nil,
         glance: TimedText? = nil,
         alert: String? = nil,
+        opens: Bool = true,
         @ViewBuilder content: () -> Content
     ) {
         self.label = label
@@ -169,6 +202,7 @@ extension PanelSection where Action == EmptyView {
         self.glance = glance
         self.alert = alert
         self.action = nil
+        self.opens = opens
         self.content = content()
     }
 }

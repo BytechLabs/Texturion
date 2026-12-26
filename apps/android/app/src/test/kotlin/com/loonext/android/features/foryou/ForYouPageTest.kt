@@ -404,6 +404,16 @@ class ForYouPageTest {
     }
 
     @Test
+    fun `picture of a payment pressed`() {
+        open()
+        press("Money you're owed")
+        scrollTo("Water heater, second half")
+        press("Water heater, second half")
+        compose.waitForIdle()
+        shootAll("for-you-payment")
+    }
+
+    @Test
     fun `picture of the page options`() {
         open()
         compose.onNodeWithContentDescription("Page options").performClick()

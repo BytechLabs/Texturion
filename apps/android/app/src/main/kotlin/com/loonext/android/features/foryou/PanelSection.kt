@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -84,8 +85,16 @@ internal fun PanelSection(
     alert: String? = null,
     /** A control that changes what the panel shows. */
     action: (@Composable () -> Unit)? = null,
+    /** False when the figure is all there is: one plain row, with nothing to press. */
+    opens: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (!opens) {
+        val isLine = LocalAsLine.current
+        val row = @Composable { PlainLine(label, figure, isLine) }
+        if (isLine) row() else PaperCard(modifier.fillMaxWidth()) { row() }
+        return
+    }
     if (LocalAsLine.current) {
         var isOpen by rememberSaveable { mutableStateOf(false) }
         // Low on the page the rows open out of sight, and it looks as if nothing happened.
@@ -124,6 +133,20 @@ internal fun PanelSection(
             if (action != null) action() else if (figure != null) SectionLabel(figure)
         }
         PaperCard(Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+/** Among the lines it keeps the room their arrow takes, so the figures stay under each other. */
+@Composable
+private fun PlainLine(label: String, figure: String?, isLine: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 16.dp, vertical = 8.dp).semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        if (figure != null) Text(figure, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (isLine) Spacer(Modifier.size(IconSize.Default))
     }
 }
 
