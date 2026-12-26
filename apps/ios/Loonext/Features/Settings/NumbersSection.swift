@@ -69,9 +69,9 @@ struct NumbersSectionView: View {
                     .filter { isTransferOpen($0, in: inUse) }
                 let landlines = bannerNumberFirst(data.textEnablements, need, e164: \.phone_e164)
                     .filter { isLandlineOrderOpen($0) }
-                landlineCards(landlines.filter(landlineNeedsSomebody), refresh)
-                numberRows(numbersWithCard(inUse), ports: ports, isOnly: inUse.count == 1, refresh)
-                landlineCards(landlines.filter { !landlineNeedsSomebody($0) }, refresh)
+                numberRows(
+                    numbersWithCard(inUse), ports: ports, landlines: landlines, isOnly: inUse.count == 1, refresh
+                )
                 // Directly under the numbers while it is what stops them texting,
                 // and out of the way once it is done.
                 if isUnfinished && !isRegistrationStuck {
@@ -164,32 +164,22 @@ struct NumbersSectionView: View {
         .resyncOnForeground { refreshKey += 1 }
     }
 
-    private func landlineCards(
-        _ orders: [TextEnablementOrder], _ refresh: @escaping @MainActor () -> Void
-    ) -> some View {
-        ForEach(orders, id: \.id) { order in
-            TextEnableCard(
-                scope: scope,
-                order: order,
-                anchor: order.phone_e164 == company.needs_you?.number ? needsYouAnchor : nil,
-                onChanged: refresh
-            )
-        }
-    }
-
     /// What waits for somebody comes before the numbers that work, and the one the app's
     /// banner names first of all. One on its way in goes last.
     @ViewBuilder
     private func numberRows(
         _ numbers: [PhoneNumberSummary],
         ports: [PortRequest],
+        landlines: [TextEnablementOrder],
         isOnly: Bool,
         _ refresh: @escaping @MainActor () -> Void
     ) -> some View {
-        let rows = ports.filter(portNeedsSomebody).map(NumberListRow.transfer)
+        let rows = landlines.filter(landlineNeedsSomebody).map(NumberListRow.landline)
+            + ports.filter(portNeedsSomebody).map(NumberListRow.transfer)
             + numbers.filter(needsNumberChoice).map(NumberListRow.number)
             + numbers.filter { !needsNumberChoice($0) }.map(NumberListRow.number)
             + ports.filter { !portNeedsSomebody($0) }.map(NumberListRow.transfer)
+            + landlines.filter { !landlineNeedsSomebody($0) }.map(NumberListRow.landline)
         let activeCount = numbers.count { $0.status == NumberStatus.active }
         let asked = sources.flatMap { $0.asksAboutNumbers(count: activeCount) ? $0 : nil }
         if !rows.isEmpty {
@@ -203,6 +193,13 @@ struct NumbersSectionView: View {
                                 scope: scope,
                                 port: port,
                                 isNamedByBanner: port.phone_e164 == company.needs_you?.number,
+                                onChanged: refresh
+                            )
+                        case .landline(let order):
+                            LandlineRow(
+                                scope: scope,
+                                order: order,
+                                isNamedByBanner: order.phone_e164 == company.needs_you?.number,
                                 onChanged: refresh
                             )
                         case .number(let number):
@@ -231,11 +228,13 @@ struct NumbersSectionView: View {
 private enum NumberListRow: Identifiable {
     case number(PhoneNumberSummary)
     case transfer(PortRequest)
+    case landline(TextEnablementOrder)
 
     var id: String {
         switch self {
         case .number(let number): "number-\(number.id)"
         case .transfer(let port): "transfer-\(port.id)"
+        case .landline(let order): "landline-\(order.id)"
         }
     }
 }

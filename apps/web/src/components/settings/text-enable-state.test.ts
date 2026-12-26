@@ -51,10 +51,10 @@ function number(overrides: Partial<PhoneNumberSummary> = {}): PhoneNumberSummary
 }
 
 describe("deriveTextEnableUiState — one honest status per state", () => {
-  it("pending without documents: quiet waiting line, upload form open", () => {
+  it("pending without documents: asks for them, upload form open", () => {
     const ui = deriveTextEnableUiState(order({ status: "pending" }));
-    expect(ui.statusLine).toBe(t("settingsMore.hostedStatePending"));
-    expect(ui.tone).toBe("muted");
+    expect(ui.statusLine).toBe(t("settingsMore.hostedStateActionRequired"));
+    expect(ui.tone).toBe("warning");
     expect(ui.documentsPending).toBe(true);
     expect(ui.showDocumentsForm).toBe(true);
     expect(ui.canResubmit).toBe(false);
@@ -64,6 +64,8 @@ describe("deriveTextEnableUiState — one honest status per state", () => {
     const ui = deriveTextEnableUiState(
       order({ status: "pending", has_loa: true, has_bill: true }),
     );
+    expect(ui.statusLine).toBe(t("settingsMore.hostedStatePending"));
+    expect(ui.tone).toBe("muted");
     expect(ui.documentsPending).toBe(false);
     expect(ui.showDocumentsForm).toBe(false);
   });

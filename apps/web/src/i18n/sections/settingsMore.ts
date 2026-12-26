@@ -970,7 +970,6 @@ export const settingsMoreEn = {
   hostedCancelConfirm: "Stop adding texting",
   hostedCancelled: "We stopped adding texting.",
   hostedCancelFailed: "Couldn't cancel this. Try again.",
-  hostedStartedOn: "Started {date}.",
   hostedAdding: "Adding texting",
   hostedOwnerUploads: "An owner or admin uploads the authorization and bill.",
   hostedResubmit: "Resubmit",
@@ -2050,7 +2049,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   hostedCancelConfirm: "Arrêter l'ajout des textos",
   hostedCancelled: "L'ajout des textos est arrêté.",
   hostedCancelFailed: "Impossible d'annuler. Réessayez.",
-  hostedStartedOn: "Commencé le {date}.",
   hostedAdding: "Ajout des textos en cours",
   hostedOwnerUploads:
     "Un propriétaire ou un administrateur téléverse l'autorisation et la " +

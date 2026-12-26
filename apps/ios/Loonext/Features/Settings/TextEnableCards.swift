@@ -6,58 +6,125 @@ func needsDocuments(_ order: TextEnablementOrder) -> Bool {
         || (order.status == TextEnablementStatus.pending && !(order.has_loa && order.has_bill))
 }
 
-/// Texting being added to a landline (#163). Calls stay with the current carrier,
-/// which reviews the request over a few business days. Drawn only for an open
-/// order: a finished one is a number like any other. Same as
-/// apps/web/src/components/settings/text-enable-card.tsx.
-struct TextEnableCard: View {
+/// The row's one line: what is wrong, what it needs, or what it waits for.
+private func landlineRowLine(_ order: TextEnablementOrder, locale: String) -> String {
+    if order.status == TextEnablementStatus.failed {
+        return explainTextingFailure(order.last_error, locale: locale)?.what
+            ?? AppStrings.translate(locale, "settingsMore.hostedStateFailedFallback")
+    }
+    return AppStrings.translate(
+        locale, needsDocuments(order) ? "settingsMore.portRowDocuments" : "settingsMore.portRowWaiting"
+    )
+}
+
+/// What pressing a landline opened. One at a time, as for a number.
+private enum LandlinePanel: String, Identifiable {
+    case details, code, cancel
+    var id: String { rawValue }
+}
+
+/// Texting being added to a landline. Pressing it opens where it stands. Calls stay with
+/// the current carrier, whose review reports no progress, so it says one thing at a time.
+/// A finished one is a number like any other, with a row of its own. Same as
+/// apps/web/src/components/settings/landline-row.tsx.
+struct LandlineRow: View {
     let scope: SettingsScope
     let order: TextEnablementOrder
-    var anchor: String?
+    /// The app's banner is about this one, so its button opens it.
+    let isNamedByBanner: Bool
     let onChanged: @MainActor () -> Void
 
-    @State private var busy = false
-    @State private var cancelling = false
-    @State private var actionError: String?
+    @State private var panel: LandlinePanel?
+    @State private var hasOpenedItself = false
+
+    @Environment(\.appLocale) private var appLocale
+    @Environment(\.settingsAnchor) private var settingsAnchor
+
+    private var opensItself: Bool { isNamedByBanner && settingsAnchor == needsYouAnchor }
+
+    var body: some View {
+        let line = landlineRowLine(order, locale: appLocale)
+        ItemRow(
+            title: formatPhone(order.phone_e164),
+            copyValue: order.phone_e164,
+            detail: TimedText(visible: line, spoken: line),
+            detailLines: 6,
+            onOpen: { panel = .details },
+            sign: {
+                if landlineNeedsSomebody(order) {
+                    ActionNeededPill()
+                } else {
+                    StatusPill(label: AppStrings.translate(appLocale, "settingsMore.hostedAdding"), tone: .neutral)
+                }
+            }
+        )
+        .sheet(item: $panel) { opened in
+            sheet(opened)
+        }
+        .task(id: opensItself) {
+            guard opensItself, !hasOpenedItself else { return }
+            hasOpenedItself = true
+            panel = .details
+        }
+    }
+
+    @ViewBuilder
+    private func sheet(_ opened: LandlinePanel) -> some View {
+        switch opened {
+        case .details:
+            LandlineSheet(scope: scope, order: order, onOpen: { panel = $0 }, onChanged: onChanged)
+        case .code:
+            SettingSheet(
+                title: AppStrings.translate(appLocale, "settingsMore.hostedVerifyTitle"),
+                message: AppStrings.translate(
+                    appLocale, "settingsMore.hostedVerifyBody", ["number": formatPhone(order.phone_e164)]
+                )
+            ) {
+                LandlineCode(scope: scope, order: order, onVerified: {
+                    panel = nil
+                    onChanged()
+                })
+            }
+        case .cancel:
+            CancelLandlineSheet(scope: scope, order: order, onDismiss: { panel = nil }, onChanged: onChanged)
+        }
+    }
+}
+
+/// Where a landline stands, what the carrier needs, and what can be done about it.
+private struct LandlineSheet: View {
+    let scope: SettingsScope
+    let order: TextEnablementOrder
+    let onOpen: @MainActor (LandlinePanel) -> Void
+    let onChanged: @MainActor () -> Void
+
+    @State private var resubmitting = false
+    @State private var error: String?
 
     @Environment(\.appLocale) private var appLocale
 
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
     }
-
-    private var canManage: Bool { SettingsRoleGate.canManageNumbers(scope.role) }
-    private var canCancel: Bool { SettingsRoleGate.canCancelTextEnablement(scope.role) }
 
     private var hasFailed: Bool { order.status == TextEnablementStatus.failed }
 
-    private var isInReview: Bool {
-        order.status == TextEnablementStatus.pending || order.status == TextEnablementStatus.actionRequired
-            || order.status == TextEnablementStatus.inProgress
+    /// #722: each action also needs the server's list to offer it.
+    private var canManage: Bool { SettingsRoleGate.canManageNumbers(scope.role) }
+    private var canVerify: Bool { canManage && !hasFailed }
+    private var canCancel: Bool {
+        SettingsRoleGate.canCancelTextEnablement(scope.role) && order.allowed_actions.allows("cancel")
     }
-
     private var canResubmit: Bool {
         let hasAnswered = order.status == TextEnablementStatus.actionRequired && order.has_loa && order.has_bill
         return canManage && (hasFailed || hasAnswered) && order.allowed_actions.allows("resubmit")
     }
 
     var body: some View {
-        SettingsCard(
-            title: formatPhone(order.phone_e164),
-            anchor: anchor,
-            description: t("settingsMore.hostedAdding"),
-            phoneNumber: order.phone_e164
-        ) {
-            if hasFailed || needsDocuments(order) {
-                ActionNeededPill()
-                    .padding(.bottom, 6)
-            }
-            ReadOnlyLine(stateLine)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if hasFailed || needsDocuments(order) {
-                Spacer().frame(height: 8)
-                // #722: each control also needs the server's list to offer its action.
+        SettingSheet(title: formatPhone(order.phone_e164)) {
+            if landlineNeedsSomebody(order) {
+                WithWarningSign { sentence }
+                Spacer().frame(height: 12)
                 if canManage && order.allowed_actions.allows("upload_documents") {
                     TextEnableDocumentsRow(scope: scope, order: order, onChanged: onChanged)
                 } else if !canManage {
@@ -65,43 +132,35 @@ struct TextEnableCard: View {
                         t(hasFailed ? "settingsMore.hostedAskOwnerToFix" : "settingsMore.hostedOwnerUploads")
                     )
                 }
+            } else {
+                sentence
             }
-            if canManage && isInReview {
-                Spacer().frame(height: 8)
-                VerificationRow(scope: scope, order: order, onChanged: onChanged)
+            InlineError(error)
+            if canResubmit {
+                Button(t(resubmitting ? "settingsMore.resubmitting" : "settingsMore.resubmit")) { resubmit() }
+                    .buttonStyle(.filled)
+                    .disabled(resubmitting)
+                    .padding(.top, 12)
             }
+            VStack(spacing: 0) {
+                if canVerify {
+                    RowDivider()
+                    ItemRow(title: t("settingsMore.hostedVerifyTitle"), onOpen: { onOpen(.code) })
+                }
+                if canCancel {
+                    RowDivider()
+                    ItemRow(title: t("settingsMore.hostedCancelAction"), onOpen: { onOpen(.cancel) })
+                }
+            }
+            .padding(.top, 16)
+        }
+    }
 
-            InlineError(actionError)
-            WrappingRows(spacing: 8) {
-                if canResubmit {
-                    Button(
-                        busy ? t("settingsMore.resubmitting") : t("settingsMore.resubmit")
-                    ) { resubmit() }
-                        .buttonStyle(.filled)
-                        .disabled(busy)
-                }
-                if canCancel && order.allowed_actions.allows("cancel") {
-                    Button(t("settingsMore.hostedCancelAction")) { cancelling = true }
-                        .buttonStyle(.secondary(BrandColor.destructive))
-                        .controlSize(canResubmit ? .regular : .small)
-                        .disabled(busy)
-                }
-            }
-            .padding(.top, 6)
-        }
-        .sheet(isPresented: $cancelling) {
-            ConfirmSheet(
-                title: t("settingsMore.hostedCancelTitle", ["number": formatPhone(order.phone_e164)]),
-                message: t("settingsMore.hostedCancelBody"),
-                confirmLabel: t("settingsMore.hostedCancelAction"),
-                destructive: true,
-                pending: busy,
-                error: actionError,
-                dismissLabel: t("settingsMore.hostedKeepGoing"),
-                onConfirm: { cancel() },
-                onDismiss: { cancelling = false }
-            )
-        }
+    private var sentence: some View {
+        Text(stateLine)
+            .font(.golos(14))
+            .foregroundStyle(BrandColor.ink)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var stateLine: String {
@@ -117,33 +176,63 @@ struct TextEnableCard: View {
     }
 
     private func resubmit() {
-        busy = true
-        actionError = nil
+        resubmitting = true
+        error = nil
         Task {
             do {
                 _ = try await scope.repo.resubmitTextEnablement(scope.companyId, orderId: order.id)
                 scope.showMessage(t("settingsMore.hostedResubmitted"))
                 onChanged()
             } catch {
-                actionError = error.userMessage
+                self.error = error.userMessage
             }
-            busy = false
+            resubmitting = false
         }
+    }
+}
+
+private struct CancelLandlineSheet: View {
+    let scope: SettingsScope
+    let order: TextEnablementOrder
+    let onDismiss: @MainActor () -> Void
+    let onChanged: @MainActor () -> Void
+
+    @State private var pending = false
+    @State private var error: String?
+
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    var body: some View {
+        ConfirmSheet(
+            title: t("settingsMore.hostedCancelTitle", ["number": formatPhone(order.phone_e164)]),
+            message: t("settingsMore.hostedCancelBody"),
+            confirmLabel: t("settingsMore.hostedCancelAction"),
+            destructive: true,
+            pending: pending,
+            error: error,
+            dismissLabel: t("settingsMore.hostedKeepGoing"),
+            onConfirm: { cancel() },
+            onDismiss: { onDismiss() }
+        )
     }
 
     private func cancel() {
-        busy = true
-        actionError = nil
+        pending = true
+        error = nil
         Task {
             do {
                 _ = try await scope.repo.cancelTextEnablement(scope.companyId, orderId: order.id)
-                cancelling = false
                 scope.showMessage(t("settingsMore.hostedCancelled"))
+                onDismiss()
                 onChanged()
             } catch {
-                actionError = error.userMessage
+                self.error = error.userMessage
             }
-            busy = false
+            pending = false
         }
     }
 }
@@ -222,10 +311,11 @@ private struct TextEnableDocumentsRow: View {
     }
 }
 
-private struct VerificationRow: View {
+/// The carrier's optional proof that the number is theirs: a code sent to the number itself.
+private struct LandlineCode: View {
     let scope: SettingsScope
     let order: TextEnablementOrder
-    let onChanged: @MainActor () -> Void
+    let onVerified: @MainActor () -> Void
 
     @State private var code = ""
     @State private var requesting = false
@@ -235,24 +325,19 @@ private struct VerificationRow: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
     }
 
     var body: some View {
-        ReadOnlyLine(t("settingsMore.hostedVerifyBody", ["number": formatPhone(order.phone_e164)]))
-            .fixedSize(horizontal: false, vertical: true)
         WrappingRows(spacing: 8) {
             Button(t("settingsMore.textMeTheCode")) { requestCode("sms") }
                 .buttonStyle(.secondary)
-                .controlSize(.small)
                 .disabled(requesting || verifying)
             Button(t("settingsMore.callMeInstead")) { requestCode("call") }
                 .buttonStyle(.secondary)
-                .controlSize(.small)
                 .disabled(requesting || verifying)
         }
-        .padding(.top, 6)
         if codeSent {
             HStack(spacing: 8) {
                 TextField(t("settingsMore.verificationCode"), text: Binding(
@@ -311,7 +396,7 @@ private struct VerificationRow: View {
                     code: code.trimmingCharacters(in: .whitespaces)
                 )
                 scope.showMessage(t("settingsMore.numberVerified"))
-                onChanged()
+                onVerified()
             } catch {
                 self.error = error.userMessage
             }

@@ -382,6 +382,52 @@ class NumbersSectionTest {
         compose.onNodeWithContentDescription("Choose file: Recent bill").assertExists()
     }
 
+    private fun landline(status: String, vararg more: String, documents: Boolean = false) {
+        val row = listOf(
+            """"id":"o1","phone_e164":"+14165550177","country":"CA","status":"$status"""",
+            """"has_loa":$documents,"has_bill":$documents""",
+        ) + more
+        server.answer("GET /v1/text-enablements", page("{${row.joinToString()}}"))
+    }
+
+    @Test
+    fun `a landline that needs papers is one row, and opens what to send`() {
+        landline("pending")
+        show("pro", number("+14165550142"))
+        waitFor("Add your authorization and a recent bill")
+        compose.onNodeWithText("Action needed").assertExists()
+        compose.onNodeWithText("Upload bill").assertDoesNotExist()
+        compose.onNodeWithText("Stop adding texting").assertDoesNotExist()
+        open("(416) 555-0177")
+        compose.onNodeWithText("Upload bill").assertExists()
+        compose.onNodeWithText("Text me the code").assertDoesNotExist()
+        compose.onNodeWithText("Verify you own this number").performScrollTo().performClick()
+        waitFor("Text me the code")
+        compose.onNodeWithText("Upload bill").assertDoesNotExist()
+        compose.onNodeWithText("Verification code").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a landline with the carrier waits last, and asks before it stops`() {
+        landline("in-progress", documents = true)
+        show("pro", number("+14165550142"))
+        waitFor("Waiting for your current carrier")
+        fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("(416) 555-0142") < top("(416) 555-0177"))
+        compose.onNodeWithText("Action needed").assertDoesNotExist()
+        open("(416) 555-0177")
+        compose.onNodeWithText("Upload bill").assertDoesNotExist()
+        compose.onNodeWithText("Stop adding texting").performScrollTo().performClick()
+        waitFor("Stop adding texting to (416) 555-0177?")
+    }
+
+    @Test
+    fun `the banner's button opens the landline it names`() {
+        landline("failed", documents = true)
+        show("pro", number("+14165550142"), fromBanner = "+14165550177")
+        waitFor("Resubmit")
+    }
+
     @Test
     fun `a member is not offered another number`() {
         show("pro", number("+14165550142"), role = "member")

@@ -1888,6 +1888,7 @@ private let settingsMoreIosTextEnableEn: [String: String] = [
     "settingsMore.hostedOwnerUploads": "An owner or admin uploads the authorization and bill.",
     "settingsMore.hostedAskOwnerToFix": "Ask an owner or admin to fix the documents and resubmit.",
     "settingsMore.hostedDocsNote": "PDF only, under 5 MB each.",
+    "settingsMore.hostedVerifyTitle": "Verify you own this number",
     "settingsMore.hostedVerifyBody":
         "If the carrier asks for proof, get a one-time code at {number} (by text, or an "
         + "automated call if it can't receive texts) and enter it below.",
@@ -1954,6 +1955,7 @@ private let settingsMoreIosTextEnableFr: [String: String] = [
         "Demandez à un propriétaire ou à un administrateur de corriger les documents et de "
         + "renvoyer la demande.",
     "settingsMore.hostedDocsNote": "PDF seulement, moins de 5 Mo chacun.",
+    "settingsMore.hostedVerifyTitle": "Vérifiez que ce numéro vous appartient",
     "settingsMore.hostedVerifyBody":
         "Si le fournisseur demande une preuve, obtenez un code à usage unique au {number} "
         + "(par texto, ou par appel automatisé si la ligne ne reçoit pas de textos) et "

@@ -122,7 +122,7 @@ const ROSTER: Record<string, Served> = {
   },
   text_enablement: {
     api: "apps/api/src/routes/text-enablement.ts",
-    web: "apps/web/src/components/settings/text-enable-card.tsx",
+    web: "apps/web/src/components/settings/landline-row.tsx",
     android: `${ANDROID  }features/settings/TextEnableCards.kt`,
     ios: `${IOS  }Features/Settings/TextEnableCards.swift`,
   },

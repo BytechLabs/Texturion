@@ -841,6 +841,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.hostedAskOwnerToFix" to
             "Ask an owner or admin to fix the documents and resubmit.",
         "settingsMore.hostedDocsNote" to "PDF only, under 5 MB each.",
+        "settingsMore.hostedVerifyTitle" to "Verify you own this number",
         "settingsMore.hostedVerifyBody" to
             "If the carrier asks for proof, get a one-time code at {number} (by text, or an " +
             "automated call if it can't receive texts) and enter it below.",
@@ -2104,6 +2105,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Demandez à un propriétaire ou à un administrateur de corriger les documents et de " +
             "renvoyer la demande.",
         "settingsMore.hostedDocsNote" to "PDF seulement, moins de 5 Mo chacun.",
+        "settingsMore.hostedVerifyTitle" to "Vérifiez que ce numéro vous appartient",
         "settingsMore.hostedVerifyBody" to
             "Si le fournisseur demande une preuve, obtenez un code à usage unique au {number} " +
             "(par texto, ou par appel automatisé si la ligne ne reçoit pas de textos) et " +

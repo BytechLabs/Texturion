@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CompanyView, PhoneNumberSummary, PortRequest } from "@/lib/api/types";
+import type { CompanyView, PhoneNumberSummary, PortRequest, TextEnablement } from "@/lib/api/types";
 import NumbersSettingsPage from "./page";
 
 /**
@@ -15,6 +15,7 @@ const state = {
   portsPending: false,
   portsFailed: false,
   ports: [] as PortRequest[],
+  landlines: [] as TextEnablement[],
   registrationUnfinished: false,
 };
 
@@ -78,7 +79,7 @@ vi.mock("@/lib/api/porting", () => ({
   }),
 }));
 vi.mock("@/lib/api/text-enablement", () => ({
-  useTextEnablements: () => ({ isPending: false }),
+  useTextEnablements: () => ({ isPending: false, isError: false, data: { data: state.landlines } }),
 }));
 vi.mock("@/lib/api/registration", () => ({
   useRegistration: () => ({ isPending: false, data: undefined }),
@@ -125,9 +126,9 @@ vi.mock("@/components/settings/port-row", () => ({
     <div>{`port:${port.status}${isNamedByBanner ? ":named" : ""}`}</div>
   ),
 }));
-vi.mock("@/components/settings/text-enable-section", () => ({
-  TextEnableSection: ({ waitsForSomebody }: { waitsForSomebody?: boolean }) => (
-    <div>{waitsForSomebody ? "stuck-landlines" : "moving-landlines"}</div>
+vi.mock("@/components/settings/landline-row", () => ({
+  LandlineRow: ({ order, isNamedByBanner }: { order: TextEnablement; isNamedByBanner?: boolean }) => (
+    <div>{`landline:${order.status}${isNamedByBanner ? ":named" : ""}`}</div>
   ),
 }));
 vi.mock("@/components/settings/registration-section", () => ({
@@ -179,6 +180,7 @@ beforeEach(() => {
   state.portsPending = false;
   state.portsFailed = false;
   state.ports = [];
+  state.landlines = [];
   state.registrationUnfinished = false;
   numberCard.props = [];
 });
@@ -267,19 +269,31 @@ describe("the order of the page", () => {
   const transfer = (status: string, e164: string) =>
     ({ id: e164, status, phone_e164: e164, assignment_blocked: false }) as unknown as PortRequest;
 
+  const landline = (status: string, e164: string) =>
+    ({ id: e164, status, phone_e164: e164 }) as unknown as TextEnablement;
+
   it("puts what waits for somebody above the numbers that work", () => {
     state.numbers = [activeNumber()];
     state.ports = [transfer("in-process", "+14165550143"), transfer("exception", "+14165550144")];
-    const right = ["stuck-landlines", "port:exception", "card:active", "port:in-process", "moving-landlines"];
+    state.landlines = [landline("in-progress", "+14165550147"), landline("failed", "+14165550148")];
+    const right = [
+      "landline:failed",
+      "port:exception",
+      "card:active",
+      "port:in-process",
+      "landline:in-progress",
+    ];
     expect(order(render(), ...right.toReversed())).toEqual(right);
   });
 
-  it("draws the transfers in the same list as the numbers", () => {
+  it("draws the transfers and the landlines in the same list as the numbers", () => {
     state.numbers = [activeNumber()];
+    state.landlines = [landline("in-progress", "+14165550147")];
     state.ports = [transfer("exception", "+14165550144")];
     const list = /<ul[^>]*>.*?<\/ul>/s.exec(render())?.[0] ?? "";
     expect(list).toContain("port:exception");
     expect(list).toContain("card:active");
+    expect(list).toContain("landline:in-progress");
   });
 
   it("puts the transfer the banner names first, where its link leads", () => {
@@ -300,10 +314,11 @@ describe("the order of the page", () => {
 
   it("puts the registration first when the banner is about that", () => {
     state.numbers = [activeNumber()];
+    state.landlines = [landline("failed", "+14165550148")];
     state.registrationUnfinished = true;
     state.company = company({ needs_you: { kind: "registration_rejected", number: null } });
     const html = render();
-    expect(order(html, "stuck-landlines", "registration")).toEqual(["registration", "stuck-landlines"]);
+    expect(order(html, "landline:failed", "registration")).toEqual(["registration", "landline:failed"]);
     expect(html.split("registration")).toHaveLength(2);
   });
 

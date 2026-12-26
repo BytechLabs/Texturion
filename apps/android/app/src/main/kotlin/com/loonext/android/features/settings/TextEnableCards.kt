@@ -15,14 +15,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.userMessage
@@ -41,59 +45,109 @@ internal fun needsDocuments(order: TextEnablementOrder): Boolean =
     order.status == TextEnablementStatus.ACTION_REQUIRED ||
         (order.status == TextEnablementStatus.PENDING && (!order.has_loa || !order.has_bill))
 
-private val REVIEW_STATUSES = setOf(
-    TextEnablementStatus.PENDING,
-    TextEnablementStatus.ACTION_REQUIRED,
-    TextEnablementStatus.IN_PROGRESS,
-)
+/** The row's one line: what is wrong, what it needs, or what it waits for. */
+@Composable
+private fun landlineRowLine(order: TextEnablementOrder): String = when {
+    order.status == TextEnablementStatus.FAILED ->
+        explainTextingFailure(order.last_error, LocalAppLocale.current)?.what
+            ?: t("settingsMore.hostedStateFailedFallback")
+    needsDocuments(order) -> t("settingsMore.portRowDocuments")
+    else -> t("settingsMore.portRowWaiting")
+}
+
+/** What pressing a landline opened. One at a time, as for a number. */
+private enum class LandlinePanel { Details, Code, Cancel }
 
 /**
- * Texting being added to a landline (#157). Calls stay with the current carrier,
- * which reviews the request over a few business days. Drawn only for an open
- * order: a finished one is a number like any other. Same as
- * apps/web/src/components/settings/text-enable-card.tsx.
+ * Texting being added to a landline. Pressing it opens where it stands. Calls stay with
+ * the current carrier, whose review reports no progress, so it says one thing at a time.
+ * A finished one is a number like any other, with a row of its own. Same as
+ * apps/web/src/components/settings/landline-row.tsx.
  */
 @Composable
-internal fun TextEnableCard(
+internal fun LandlineRow(
     scope: SettingsScope,
     order: TextEnablementOrder,
-    anchor: String? = null,
+    /** The app's banner is about this one, so its button opens it. */
+    isNamedByBanner: Boolean,
     onChanged: () -> Unit,
 ) {
-    val canManage = SettingsRoleGate.canManageNumbers(scope.role)
-    val canCancel = SettingsRoleGate.canCancelTextEnablement(scope.role)
-    var busy by remember { mutableStateOf(false) }
-    var cancelling by remember { mutableStateOf(false) }
-    var actionError by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
-    val locale = LocalAppLocale.current
-
-    val hasFailed = order.status == TextEnablementStatus.FAILED
-    val needsDocuments = needsDocuments(order)
-
-    SettingsCard(
-        title = formatPhone(order.phone_e164),
-        description = t("settingsMore.hostedAdding"),
-        anchor = anchor,
-        phoneNumber = order.phone_e164,
-    ) {
-        if (hasFailed || needsDocuments) {
-            ActionNeededPill()
-            Spacer(Modifier.height(6.dp))
+    val opensItself = isNamedByBanner && LocalSettingsAnchor.current == NEEDS_YOU_ANCHOR
+    var panel by remember { mutableStateOf<LandlinePanel?>(null) }
+    var hasOpenedItself by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(opensItself) {
+        if (opensItself && !hasOpenedItself) {
+            hasOpenedItself = true
+            panel = LandlinePanel.Details
         }
-        ReadOnlyLine(
-            when {
-                hasFailed -> explainTextingFailure(order.last_error, locale)?.let { "${it.what} ${it.fix}" }
-                    ?: t("settingsMore.hostedStateFailedFallback")
-                needsDocuments -> t("settingsMore.hostedStateActionRequired")
-                order.status == TextEnablementStatus.PENDING -> t("settingsMore.hostedStatePending")
-                else -> t("settingsMore.hostedStateInProgress")
-            },
-        )
+    }
+    val close = { panel = null }
 
-        if (hasFailed || needsDocuments) {
-            Spacer(Modifier.height(8.dp))
-            // #722: each control also needs the server's list to offer its action.
+    ItemRow(
+        title = formatPhone(order.phone_e164),
+        copyValue = order.phone_e164,
+        detail = plain(landlineRowLine(order)),
+        detailLines = Int.MAX_VALUE,
+        state = {
+            if (landlineNeedsSomebody(order)) {
+                ActionNeededPill()
+            } else {
+                StatusPill(t("settingsMore.hostedAdding"), PillTone.Neutral)
+            }
+        },
+        onOpen = { panel = LandlinePanel.Details },
+    )
+
+    when (panel) {
+        null -> Unit
+        LandlinePanel.Details ->
+            LandlineSheet(scope, order, onOpen = { panel = it }, onDismiss = close, onChanged = onChanged)
+        LandlinePanel.Code -> SettingSheet(
+            title = t("settingsMore.hostedVerifyTitle"),
+            body = plain(t("settingsMore.hostedVerifyBody", "number" to formatPhone(order.phone_e164))),
+            onDismiss = close,
+        ) {
+            LandlineCode(
+                scope,
+                order,
+                onVerified = {
+                    close()
+                    onChanged()
+                },
+            )
+        }
+        LandlinePanel.Cancel -> CancelLandlineDialog(scope, order, onDismiss = close, onChanged = onChanged)
+    }
+}
+
+/** Where a landline stands, what the carrier needs, and what can be done about it. */
+@Composable
+private fun LandlineSheet(
+    scope: SettingsScope,
+    order: TextEnablementOrder,
+    onOpen: (LandlinePanel) -> Unit,
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    val hasFailed = order.status == TextEnablementStatus.FAILED
+    // #722: each action also needs the server's list to offer it.
+    val canManage = SettingsRoleGate.canManageNumbers(scope.role)
+    val canVerify = canManage && !hasFailed
+    val canCancel = SettingsRoleGate.canCancelTextEnablement(scope.role) && order.allowed_actions.allows("cancel")
+    val hasAnswered = order.status == TextEnablementStatus.ACTION_REQUIRED && order.has_loa && order.has_bill
+    val canResubmit = canManage && (hasFailed || hasAnswered) && order.allowed_actions.allows("resubmit")
+    val sentence = when {
+        hasFailed -> explainTextingFailure(order.last_error, LocalAppLocale.current)?.let { "${it.what} ${it.fix}" }
+            ?: t("settingsMore.hostedStateFailedFallback")
+        needsDocuments(order) -> t("settingsMore.hostedStateActionRequired")
+        order.status == TextEnablementStatus.PENDING -> t("settingsMore.hostedStatePending")
+        else -> t("settingsMore.hostedStateInProgress")
+    }
+
+    SettingSheet(title = formatPhone(order.phone_e164), onDismiss = onDismiss) {
+        if (landlineNeedsSomebody(order)) {
+            WithWarningSign { Text(sentence, style = MaterialTheme.typography.bodyMedium) }
+            Spacer(Modifier.height(12.dp))
             if (canManage && order.allowed_actions.allows("upload_documents")) {
                 TextEnableDocumentsRow(scope, order, onChanged)
             } else if (!canManage) {
@@ -101,90 +155,88 @@ internal fun TextEnableCard(
                     t(if (hasFailed) "settingsMore.hostedAskOwnerToFix" else "settingsMore.hostedOwnerUploads"),
                 )
             }
+        } else {
+            Text(sentence, style = MaterialTheme.typography.bodyMedium)
         }
-        if (canManage && order.status in REVIEW_STATUSES) {
-            Spacer(Modifier.height(8.dp))
-            VerificationRow(scope, order, onChanged)
+        if (canResubmit) ResubmitLandline(scope, order, onChanged)
+        Spacer(Modifier.height(16.dp))
+        val divider = @Composable { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+        if (canVerify) {
+            divider()
+            ItemRow(t("settingsMore.hostedVerifyTitle"), onOpen = { onOpen(LandlinePanel.Code) })
         }
-
-        InlineError(actionError)
-        val hasAnswered = order.status == TextEnablementStatus.ACTION_REQUIRED && order.has_loa && order.has_bill
-        val canResubmit = canManage && (hasFailed || hasAnswered) && order.allowed_actions.allows("resubmit")
-        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (canResubmit) {
-                Button(
-                    onClick = {
-                        busy = true
-                        actionError = null
-                        coroutines.launch {
-                            try {
-                                scope.repo.resubmitTextEnablement(scope.companyId, order.id)
-                                scope.showMessage(
-                                    AppStrings.translate(
-                                        locale,
-                                        "settingsMore.hostedResubmitted",
-                                    ),
-                                )
-                                onChanged()
-                            } catch (cause: Exception) {
-                                actionError = cause.userMessage(locale)
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
-                    enabled = !busy,
-                ) {
-                    Text(
-                        if (busy) {
-                            t("settingsMore.resubmitting")
-                        } else {
-                            t("settingsMore.resubmit")
-                        },
-                    )
-                }
-            }
-            if (canCancel && order.allowed_actions.allows("cancel")) {
-                SecondaryButton(
-                    onClick = { cancelling = true },
-                    enabled = !busy,
-                    color = MaterialTheme.colorScheme.error,
-                    compact = !canResubmit,
-                ) { Text(t("settingsMore.hostedCancelAction")) }
-            }
+        if (canCancel) {
+            divider()
+            ItemRow(t("settingsMore.hostedCancelAction"), onOpen = { onOpen(LandlinePanel.Cancel) })
         }
     }
+}
 
-    if (cancelling) {
-        ConfirmDialog(
-            title = t("settingsMore.hostedCancelTitle", "number" to formatPhone(order.phone_e164)),
-            body = t("settingsMore.hostedCancelBody"),
-            confirmLabel = t("settingsMore.hostedCancelAction"),
-            destructive = true,
-            pending = busy,
-            error = actionError,
-            dismissLabel = t("settingsMore.hostedKeepGoing"),
-            onDismiss = { cancelling = false },
-            onConfirm = {
-                busy = true
-                actionError = null
-                coroutines.launch {
-                    try {
-                        scope.repo.cancelTextEnablement(scope.companyId, order.id)
-                        cancelling = false
-                        scope.showMessage(
-                            AppStrings.translate(locale, "settingsMore.hostedCancelled"),
-                        )
-                        onChanged()
-                    } catch (cause: Exception) {
-                        actionError = cause.userMessage(locale)
-                    } finally {
-                        busy = false
-                    }
+@Composable
+private fun ResubmitLandline(scope: SettingsScope, order: TextEnablementOrder, onChanged: () -> Unit) {
+    var pending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val coroutines = rememberCoroutineScope()
+    val locale = LocalAppLocale.current
+    InlineError(error)
+    Button(
+        onClick = {
+            pending = true
+            error = null
+            coroutines.launch {
+                try {
+                    scope.repo.resubmitTextEnablement(scope.companyId, order.id)
+                    scope.showMessage(AppStrings.translate(locale, "settingsMore.hostedResubmitted"))
+                    onChanged()
+                } catch (cause: Exception) {
+                    error = cause.userMessage(locale)
+                } finally {
+                    pending = false
                 }
-            },
-        )
-    }
+            }
+        },
+        enabled = !pending,
+        modifier = Modifier.padding(top = 12.dp),
+    ) { Text(t(if (pending) "settingsMore.resubmitting" else "settingsMore.resubmit")) }
+}
+
+@Composable
+private fun CancelLandlineDialog(
+    scope: SettingsScope,
+    order: TextEnablementOrder,
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    var pending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val coroutines = rememberCoroutineScope()
+    val locale = LocalAppLocale.current
+    ConfirmDialog(
+        title = t("settingsMore.hostedCancelTitle", "number" to formatPhone(order.phone_e164)),
+        body = t("settingsMore.hostedCancelBody"),
+        confirmLabel = t("settingsMore.hostedCancelAction"),
+        destructive = true,
+        pending = pending,
+        error = error,
+        dismissLabel = t("settingsMore.hostedKeepGoing"),
+        onDismiss = onDismiss,
+        onConfirm = {
+            pending = true
+            error = null
+            coroutines.launch {
+                try {
+                    scope.repo.cancelTextEnablement(scope.companyId, order.id)
+                    scope.showMessage(AppStrings.translate(locale, "settingsMore.hostedCancelled"))
+                    onDismiss()
+                    onChanged()
+                } catch (cause: Exception) {
+                    error = cause.userMessage(locale)
+                } finally {
+                    pending = false
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -268,11 +320,12 @@ private fun TextEnableDocumentsRow(
     InlineError(error)
 }
 
+/** The carrier's optional proof that the number is theirs: a code sent to the number itself. */
 @Composable
-private fun VerificationRow(
+private fun LandlineCode(
     scope: SettingsScope,
     order: TextEnablementOrder,
-    onChanged: () -> Unit,
+    onVerified: () -> Unit,
 ) {
     var code by remember(order.id) { mutableStateOf("") }
     var requesting by remember { mutableStateOf(false) }
@@ -307,17 +360,14 @@ private fun VerificationRow(
         }
     }
 
-    ReadOnlyLine(t("settingsMore.hostedVerifyBody", "number" to formatPhone(order.phone_e164)))
-    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SecondaryButton(
             onClick = { requestCode("sms") },
             enabled = !requesting && !verifying,
-            compact = true,
         ) { Text(t("settingsMore.textMeTheCode")) }
         SecondaryButton(
             onClick = { requestCode("call") },
             enabled = !requesting && !verifying,
-            compact = true,
         ) { Text(t("settingsMore.callMeInstead")) }
     }
     if (codeSent) {
@@ -352,7 +402,7 @@ private fun VerificationRow(
                                     "settingsMore.numberVerified",
                                 ),
                             )
-                            onChanged()
+                            onVerified()
                         } catch (cause: Exception) {
                             error = cause.userMessage(locale)
                         } finally {

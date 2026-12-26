@@ -238,11 +238,6 @@ const ROSTER: readonly { file: string; call: string; reason: string }[] = [
     reason: 'Step captions say "Submitted on {date}" ("le {date}"): a calendar day.',
   },
   {
-    file: "components/settings/text-enable-card.tsx",
-    call: "toLocaleDateString(",
-    reason: '"Started {date}" ("Commencé le {date}"): a calendar day.',
-  },
-  {
     file: "components/settings/two-factor-row.tsx",
     call: "toLocaleDateString(",
     reason: "The date goes into the name stored on a new factor, which is text the user keeps, not a label drawn on a screen.",

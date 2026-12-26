@@ -22,8 +22,6 @@ const SRC = join(import.meta.dirname, "..", "..");
 const EXCEPTIONS: Record<string, string> = {
   "components/settings/delete-account-row.tsx":
     "typed confirmation: the owner types a word before the button unlocks",
-  "components/settings/text-enable-card.tsx":
-    "code entry: the footer belongs to a verification-code form",
   "components/settings/two-factor-row.tsx":
     "code entry and recovery-code steps of the 2FA enrolment wizard",
 };

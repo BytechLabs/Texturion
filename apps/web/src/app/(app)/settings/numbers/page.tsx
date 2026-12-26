@@ -3,12 +3,15 @@
 import { isRegistrationNeed, NEEDS_YOU_ANCHOR } from "@/components/registration/needs-you";
 import { AddNumberCard } from "@/components/settings/add-number-card";
 import { LeadSourcesCard } from "@/components/settings/lead-sources-card";
+import { LandlineRow } from "@/components/settings/landline-row";
 import { MyAccessCard } from "@/components/settings/my-access-card";
 import { needsNumberChoice, NumberRow } from "@/components/settings/number-row";
 import { numberHoldState } from "@/components/settings/number-hold";
 import {
   bannerNumberFirst,
+  isLandlineOrderOpen,
   isTransferOpen,
+  landlineNeedsSomebody,
   numbersWithCard,
   portNeedsSomebody,
 } from "@/components/settings/number-list";
@@ -19,7 +22,6 @@ import {
 } from "@/components/settings/registration-section";
 import { SettingsPage } from "@/components/settings/section";
 import { LoadError } from "@/components/ui/load-error";
-import { TextEnableSection } from "@/components/settings/text-enable-section";
 import { WebsiteWidgetCard } from "@/components/settings/website-widget-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { publicEnv } from "@/env";
@@ -118,6 +120,19 @@ function Numbers({
           </li>
         );
       });
+  const orders = useTextEnablements();
+  const landlines = bannerNumberFirst(orders.data?.data ?? [], needs).filter(isLandlineOrderOpen);
+  const landlineRows = (isStuck: boolean) =>
+    landlines
+      .filter((order) => landlineNeedsSomebody(order) === isStuck)
+      .map((order) => {
+        const isNamedByBanner = order.phone_e164 === needs?.number;
+        return (
+          <li key={order.id} id={isNamedByBanner ? NEEDS_YOU_ANCHOR : undefined}>
+            <LandlineRow order={order} isNamedByBanner={isNamedByBanner} />
+          </li>
+        );
+      });
   /**
    * #523: why any suspended number here is suspended.
    *
@@ -141,9 +156,9 @@ function Numbers({
       )}
       {isRegistrationStuck && <RegistrationSection company={company} />}
       {/* What waits for somebody comes before the numbers that work. */}
-      <TextEnableSection needs={needs} waitsForSomebody />
-      {rows.length + transfers.length > 0 && (
+      {rows.length + transfers.length + landlines.length > 0 && (
         <ul className="divide-y divide-border-subtle rounded-lg border bg-card px-5 sm:px-6">
+          {landlineRows(true)}
           {transferRows(true)}
           {rows.map((number) => (
             <li key={number.id}>
@@ -167,10 +182,17 @@ function Numbers({
             </li>
           ))}
           {transferRows(false)}
+          {landlineRows(false)}
         </ul>
       )}
-      {ports.isError && <LoadError onRetry={() => void ports.refetch()} />}
-      <TextEnableSection />
+      {(ports.isError || orders.isError) && (
+        <LoadError
+          onRetry={() => {
+            if (ports.isError) void ports.refetch();
+            if (orders.isError) void orders.refetch();
+          }}
+        />
+      )}
       {/* Directly under the numbers while it is what stops them texting, and
           out of the way once it is done. */}
       {isUnfinished && !isRegistrationStuck && <RegistrationSection company={company} />}

@@ -241,26 +241,23 @@ fun NumbersSection(
             val (stuckLandlines, movingLandlines) = bannerNumberFirst(data.textEnablements, need) { it.phone_e164 }
                 .filter(::isLandlineOrderOpen)
                 .partition(::landlineNeedsSomebody)
-            val landlines: @Composable (List<TextEnablementOrder>) -> Unit = { some ->
-                some.forEach { order ->
-                    val anchor = NEEDS_YOU_ANCHOR.takeIf { order.phone_e164 == need?.number }
-                    TextEnableCard(scope, order, anchor, onChanged = refresh)
-                }
-            }
-            landlines(stuckLandlines)
             // What waits for somebody comes before the numbers that work, and the one the
             // app's banner names first of all. One on its way in goes last.
             val activeCount = inUse.count { it.status == NumberStatus.ACTIVE }
             val (unpicked, working) = numbersWithCard(inUse).partition(::needsNumberChoice)
-            if (stuckPorts.size + unpicked.size + working.size + movingPorts.size > 0) {
+            val rows = stuckLandlines + stuckPorts + unpicked + working + movingPorts + movingLandlines
+            if (rows.isNotEmpty()) {
                 PaperCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                        (stuckPorts + unpicked + working + movingPorts).forEachIndexed { index, row ->
+                        rows.forEachIndexed { index, row ->
                             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             when (row) {
                                 // Keyed: what is open stays open when a transfer moves in the list.
                                 is PortRequest -> key(row.id) {
                                     PortRow(scope, row, row.phone_e164 == need?.number, onChanged = refresh)
+                                }
+                                is TextEnablementOrder -> key(row.id) {
+                                    LandlineRow(scope, row, row.phone_e164 == need?.number, onChanged = refresh)
                                 }
                                 is PhoneNumberSummary -> NumberRow(
                                     scope = scope,
@@ -278,7 +275,6 @@ fun NumbersSection(
                     }
                 }
             }
-            landlines(movingLandlines)
             // Directly under the numbers while it is what stops them texting,
             // and out of the way once it is done.
             if (isUnfinished && !isRegistrationStuck) {

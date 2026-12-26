@@ -284,8 +284,10 @@ final class AccessibilityAuditUITests: XCTestCase {
         let row = app.buttons["Select Fix boiler"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
+        // The row fades while it is pressed, so the picture waits for it to settle.
+        sleep(1)
         attach(app, "tasks select", theme)
-        app.buttons["Cancel"].firstMatch.tap()
+        app.buttons["Clear selection"].firstMatch.tap()
 
         app.buttons["Filter"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["Urgent"].firstMatch.waitForExistence(timeout: 10))
