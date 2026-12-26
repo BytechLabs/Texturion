@@ -30,23 +30,27 @@ import { Switch } from "@/components/ui/switch";
 import { sayWith, useT } from "@/i18n/provider";
 import type { NotificationPrefs } from "@/lib/api/types";
 
-/** The fourth choice: not a mode the server knows, but the list of nine kinds. */
+/** Two choices that are not a mode the server knows: the list of nine kinds, and push off. */
 const PER_KIND = "per_kind" as const;
+const NEVER = "never" as const;
+type Choice = DeliveryMode | typeof PER_KIND | typeof NEVER;
 
 type Delivery = Partial<Record<NotificationCategory, DeliveryMode>>;
 
 /**
- * What push has of its own, under its switch: when notifications arrive, the
- * daily summary and quiet hours. One answer covers every kind of notification.
- * The nine kinds are listed only for somebody who asks to set them one by one,
- * or already has.
+ * What holds on all of somebody's devices: when notifications arrive, the daily
+ * summary and quiet hours. One answer covers every kind of notification, and
+ * "Never" turns push off everywhere. The nine kinds are listed only for somebody
+ * who asks to set them one by one, or already has.
  */
 export function PushTimingRows({
   prefs,
   onSave,
+  onNever,
 }: {
   prefs: NotificationPrefs;
   onSave: (next: NotificationPrefs) => void;
+  onNever: () => void;
 }) {
   const t = useT();
   const say = sayWith(t);
@@ -77,6 +81,7 @@ export function PushTimingRows({
     }
     const used = Object.values(next);
     save({
+      push_enabled: true,
       delivery: next,
       batch_window_minutes: used.includes("batched")
         ? (prefs.batch_window_minutes ?? DEFAULT_BATCH_WINDOW)
@@ -85,12 +90,18 @@ export function PushTimingRows({
     });
   }
 
-  function choose(next: DeliveryMode | typeof PER_KIND) {
+  function choose(next: Choice) {
     setChoosingPerKind(next === PER_KIND);
-    if (next !== PER_KIND) saveModes(() => next);
+    if (next === NEVER) {
+      // Closed first: whoever is on call is asked about it.
+      setIsOpen(false);
+      onNever();
+    } else if (next !== PER_KIND) saveModes(() => next);
+    else if (!prefs.push_enabled) save({ push_enabled: true });
   }
 
-  const choice = perKind ? PER_KIND : modeOf("messages_mine");
+  let choice: Choice = perKind ? PER_KIND : modeOf("messages_mine");
+  if (!prefs.push_enabled) choice = NEVER;
 
   return (
     <>
@@ -109,24 +120,29 @@ export function PushTimingRows({
           setChoosingPerKind(false);
         }}
       >
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
+        <DialogContent
+          className="max-h-[85vh] overflow-y-auto sm:max-w-md"
+          {...(choice === NEVER && { "aria-describedby": undefined })}
+        >
           <DialogHeader>
             <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">
               {say(DELIVERY_COPY.heading)}
             </DialogTitle>
-            <DialogDescription>{say(DELIVERY_COPY.urgent_always)}</DialogDescription>
+            {choice !== NEVER && (
+              <DialogDescription>{say(DELIVERY_COPY.urgent_always)}</DialogDescription>
+            )}
           </DialogHeader>
           <ChoiceCards
             ariaLabel={say(DELIVERY_COPY.heading)}
             value={choice}
             onChange={choose}
-            options={[...DELIVERY_MODES, PER_KIND].map((option) => ({
+            options={[...DELIVERY_MODES, PER_KIND, NEVER].map((option) => ({
               value: option,
               label: say(DELIVERY_COPY[option]),
               description: say(DELIVERY_COPY[`${option}_detail`]),
             }))}
           />
-          {perKind && (
+          {choice === PER_KIND && (
             <div className="space-y-2">
               {NOTIFICATION_CATEGORIES.map((category) => {
                 const label = say(CATEGORY_LABELS[category]);
@@ -152,7 +168,7 @@ export function PushTimingRows({
               })}
             </div>
           )}
-          {modes.has("batched") && (
+          {choice !== NEVER && modes.has("batched") && (
             <SettingRow
               htmlFor="batch-window"
               label={t("settings.deliveryBatchEvery")}
@@ -173,76 +189,80 @@ export function PushTimingRows({
         </DialogContent>
       </Dialog>
 
-      <SettingRow
-        htmlFor={summaryNeeded ? "summary-at" : "daily-summary"}
-        label={t("settings.deliverySummaryLabel")}
-        hint={t("settings.deliverySummaryBody")}
-        control={
-          !summaryNeeded && (
-            <Switch
-              id="daily-summary"
-              checked={summaryOn}
-              onCheckedChange={(on) =>
-                save({ summary_at: on ? DEFAULT_SUMMARY_TIME : null })
-              }
-            />
-          )
-        }
-      >
-        {summaryOn && (
-          <SavedTimeInput
-            id="summary-at"
-            aria-label={t("settings.deliverySummaryTimeAria")}
-            value={summaryTime}
-            onSave={(time) => save({ summary_at: time })}
-          />
-        )}
-      </SettingRow>
-
-      <SettingRow
-        id="quiet-hours-row"
-        htmlFor="quiet-hours"
-        label={say(QUIET_HOURS_COPY.heading)}
-        hint={say(QUIET_HOURS_COPY.reassurance)}
-        control={
-          <Switch
-            id="quiet-hours"
-            checked={quietOn}
-            onCheckedChange={(on) =>
-              save(
-                on
-                  ? {
-                      quiet_from: QUIET_HOURS_DEFAULT.from,
-                      quiet_to: QUIET_HOURS_DEFAULT.to,
-                      // Where this person is, which can differ from the
-                      // workspace's time zone.
-                      quiet_timezone:
-                        Intl.DateTimeFormat().resolvedOptions().timeZone,
-                    }
-                  : { quiet_from: null, quiet_to: null, quiet_timezone: null },
+      {prefs.push_enabled && (
+        <>
+          <SettingRow
+            htmlFor={summaryNeeded ? "summary-at" : "daily-summary"}
+            label={t("settings.deliverySummaryLabel")}
+            hint={t("settings.deliverySummaryBody")}
+            control={
+              !summaryNeeded && (
+                <Switch
+                  id="daily-summary"
+                  checked={summaryOn}
+                  onCheckedChange={(on) =>
+                    save({ summary_at: on ? DEFAULT_SUMMARY_TIME : null })
+                  }
+                />
               )
             }
-          />
-        }
-      >
-        {quietOn && (
-          <div className="flex items-center gap-2 text-sm">
-            <SavedTimeInput
-              aria-label={t("settingsMore.quietFromAria")}
-              value={prefs.quiet_from?.slice(0, 5) ?? ""}
-              onSave={(time) => save({ quiet_from: time })}
-            />
-            <span className="text-muted-foreground">
-              {t("settingsMore.quietTo")}
-            </span>
-            <SavedTimeInput
-              aria-label={t("settingsMore.quietUntilAria")}
-              value={prefs.quiet_to?.slice(0, 5) ?? ""}
-              onSave={(time) => save({ quiet_to: time })}
-            />
-          </div>
-        )}
-      </SettingRow>
+          >
+            {summaryOn && (
+              <SavedTimeInput
+                id="summary-at"
+                aria-label={t("settings.deliverySummaryTimeAria")}
+                value={summaryTime}
+                onSave={(time) => save({ summary_at: time })}
+              />
+            )}
+          </SettingRow>
+
+          <SettingRow
+            id="quiet-hours-row"
+            htmlFor="quiet-hours"
+            label={say(QUIET_HOURS_COPY.heading)}
+            hint={say(QUIET_HOURS_COPY.reassurance)}
+            control={
+              <Switch
+                id="quiet-hours"
+                checked={quietOn}
+                onCheckedChange={(on) =>
+                  save(
+                    on
+                      ? {
+                          quiet_from: QUIET_HOURS_DEFAULT.from,
+                          quiet_to: QUIET_HOURS_DEFAULT.to,
+                          // Where this person is, which can differ from the
+                          // workspace's time zone.
+                          quiet_timezone:
+                            Intl.DateTimeFormat().resolvedOptions().timeZone,
+                        }
+                      : { quiet_from: null, quiet_to: null, quiet_timezone: null },
+                  )
+                }
+              />
+            }
+          >
+            {quietOn && (
+              <div className="flex items-center gap-2 text-sm">
+                <SavedTimeInput
+                  aria-label={t("settingsMore.quietFromAria")}
+                  value={prefs.quiet_from?.slice(0, 5) ?? ""}
+                  onSave={(time) => save({ quiet_from: time })}
+                />
+                <span className="text-muted-foreground">
+                  {t("settingsMore.quietTo")}
+                </span>
+                <SavedTimeInput
+                  aria-label={t("settingsMore.quietUntilAria")}
+                  value={prefs.quiet_to?.slice(0, 5) ?? ""}
+                  onSave={(time) => save({ quiet_to: time })}
+                />
+              </div>
+            )}
+          </SettingRow>
+        </>
+      )}
     </>
   );
 }

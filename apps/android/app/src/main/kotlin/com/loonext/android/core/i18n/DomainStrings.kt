@@ -380,6 +380,8 @@ object DomainStrings : AppStrings.Section {
         "domain.deliverySummaryDetail" to "Everything waits for your daily summary.",
         "domain.deliveryPerKind" to "Different for each kind",
         "domain.deliveryPerKindDetail" to "Choose for texts, calls, tasks and more.",
+        "domain.deliveryNever" to "Never",
+        "domain.deliveryNeverDetail" to "Off on all your devices, emergencies too.",
         "domain.deliverySummaryLabel" to "Daily summary",
         "domain.deliverySummaryBody" to "Who is waiting and what is due.",
         "domain.categoryMessagesMine" to "Texts in conversations assigned to me",
@@ -980,6 +982,8 @@ object DomainStrings : AppStrings.Section {
         "domain.deliverySummary" to "Une fois par jour",
         "domain.deliverySummaryDetail" to "Tout attend votre résumé quotidien.",
         "domain.deliveryPerKind" to "Selon le type",
+        "domain.deliveryNever" to "Jamais",
+        "domain.deliveryNeverDetail" to "Désactivées sur tous vos appareils, même les urgences.",
         "domain.deliveryPerKindDetail" to
             "Choisissez pour les textos, les appels, les tâches et plus encore.",
         "domain.deliverySummaryLabel" to "Résumé quotidien",

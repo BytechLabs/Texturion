@@ -881,7 +881,6 @@ export {
   WHATS_NEW,
   hasUnseenWhatsNew,
   latestWhatsNewDate,
-  unseenEntries,
 } from "./whats-new";
 export type { WhatsNewEntry } from "./whats-new";
 export { WHATS_NEW_ENTRIES } from "./whats-new-entries";

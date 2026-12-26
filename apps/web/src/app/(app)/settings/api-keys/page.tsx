@@ -32,7 +32,7 @@ import type { MessageKey, Translate } from "@/i18n/provider";
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from "@/lib/api/api-keys";
 import type { ApiKey } from "@/lib/api/api-keys";
 import { ApiError } from "@/lib/api/error";
-import { formatTimestamp } from "@/lib/format/time";
+import { timeInWords } from "@/lib/format/time";
 
 /**
  * #243 — API keys. "Last used" is on each row, because the question here is whether a
@@ -132,7 +132,7 @@ function KeyRow({ apiKey }: { apiKey: ApiKey }) {
   const t = useT();
   const revoke = useRevokeApiKey();
   const [panel, setPanel] = useState<"details" | "revoke" | null>(null);
-  const lastUsed = apiKey.last_used_at && formatTimestamp(apiKey.last_used_at, { t });
+  const lastUsed = apiKey.last_used_at && timeInWords(apiKey.last_used_at, t);
 
   return (
     <>

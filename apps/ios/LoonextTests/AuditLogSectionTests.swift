@@ -50,18 +50,20 @@ final class AuditLogSectionTests: XCTestCase {
     }
 
     func testTheScreenInBothThemes() async throws {
-        try await picture("audit log", rows: """
+        let rows = """
         {"id":"a1","summary":"Sam Rivera turned off the missed-call text-back","occurred_at":"2026-12-24T16:00:00Z"},
         {"id":"a2","summary":"Sam Rivera removed Dana Lee from the workspace","occurred_at":"2026-12-24T14:00:00Z"},
         {"id":"a3","summary":"Dana Lee exported 412 customers","occurred_at":"2026-12-23T21:00:00Z"},
         {"id":"a4","summary":"Dana Lee moved the conversation with Maria Alvarez to the Trash",\
         "occurred_at":"2026-12-23T19:00:00Z"},
         {"id":"a5","summary":"Sam Rivera limited (415) 555-0100 to 3 people","occurred_at":"2026-12-22T19:00:00Z"}
-        """, next: "\"x|y\"")
+        """
+        try await picture("audit log", rows: rows, next: "\"x|y\"")
         try await picture("audit log empty", rows: "", next: "null")
+        try await picture("audit log filtered", rows: rows, next: "null", filters: AuditFilters(period: .lastWeek))
     }
 
-    private func picture(_ name: String, rows: String, next: String) async throws {
+    private func picture(_ name: String, rows: String, next: String, filters: AuditFilters = AuditFilters()) async throws {
         let me = Me(user_id: "u1", display_name: "Sam Rivera", memberships: [], email_state: nil, company: nil)
         try await keepPictures(
             name,
@@ -83,7 +85,8 @@ final class AuditLogSectionTests: XCTestCase {
                         me: me,
                         role: MemberRole.owner,
                         showMessage: { _ in }
-                    )
+                    ),
+                    filters: filters
                 )
                 Spacer()
             }

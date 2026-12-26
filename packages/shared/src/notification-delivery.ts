@@ -258,6 +258,9 @@ export const DELIVERY_COPY = {
   summary_detail: "domain.deliverySummaryDetail",
   per_kind: "domain.deliveryPerKind",
   per_kind_detail: "domain.deliveryPerKindDetail",
+  /** Push is off, everywhere. It lives here so the page's own switch is about one device. */
+  never: "domain.deliveryNever",
+  never_detail: "domain.deliveryNeverDetail",
 } as const;
 
 export const CATEGORY_LABELS: Record<NotificationCategory, string> = {

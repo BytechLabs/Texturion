@@ -141,10 +141,14 @@ class DevicesSectionTest {
     }
 
     @Test
-    fun `a teammate has one row, which asks before signing them out everywhere`() {
+    fun `a teammate has one row, which shows their devices and asks before signing them out`() {
         show()
         assertEquals(0, count("Dana"))
+        assertEquals(0, count("iPhone or iPad"))
         compose.onNode(hasText("Sam") and hasClickAction()).performScrollTo().performClick()
+        waitFor("iPhone or iPad")
+        assertEquals(0, count("Sign Sam out?"))
+        compose.onNode(hasText("Sign them out") and hasClickAction()).performClick()
         waitFor("Sign Sam out?")
         assertTrue(server.sent.isEmpty())
         compose.onNode(hasText("Sign them out") and hasClickAction()).performClick()

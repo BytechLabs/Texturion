@@ -1,9 +1,7 @@
 package com.loonext.android.features.settings
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -12,8 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
@@ -94,16 +91,6 @@ fun hasUnseenWhatsNew(
     return latest > floor.take(10)
 }
 
-/** Entries newer than the floor, for the list to mark as new. */
-fun unseenEntries(
-    lastSeen: String?,
-    joinedAt: String?,
-    entries: List<WhatsNewEntry> = WHATS_NEW,
-): List<WhatsNewEntry> {
-    val floor = lastSeen ?: joinedAt ?: return emptyList()
-    return entries.filter { it.date > floor.take(10) }
-}
-
 private const val PREFS = "loonext.whats-new"
 private const val KEY_SEEN = "seen_at"
 
@@ -124,35 +111,22 @@ fun markWhatsNewSeen(context: Context, now: String) {
         .apply()
 }
 
-/** What shipped, a day at a time. A day with something they have not seen says so. */
+/** What shipped, a day at a time. Opening it is what "I have seen it" means. */
 @Composable
-fun WhatsNewSection(joinedAt: String?) {
+fun WhatsNewSection() {
     val context = LocalContext.current
     val locale = LocalAppLocale.current
-    // Read before the stamp below, so the days stay marked while they read.
-    val seenAtOpen = remember { readWhatsNewSeen(context) }
-    val unseenDays = remember(seenAtOpen, joinedAt) {
-        unseenEntries(seenAtOpen, joinedAt).map { it.date }.toSet()
-    }
-    remember {
-        markWhatsNewSeen(context, java.time.Instant.now().toString())
-        true
-    }
+    LaunchedEffect(Unit) { markWhatsNewSeen(context, java.time.Instant.now().toString()) }
 
     WHATS_NEW.groupBy { it.date }.forEach { (day, entries) ->
-        Row(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                TimestampFormat.longDate(LocalDate.parse(day), locale),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.semantics { heading() },
-            )
-            if (day in unseenDays) StatusPill(t("settingsMore.whatsNewBadge"), PillTone.Positive)
-        }
+        Text(
+            TimestampFormat.longDate(LocalDate.parse(day), locale),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                .semantics { heading() },
+        )
         PaperCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                 entries.forEachIndexed { index, entry ->

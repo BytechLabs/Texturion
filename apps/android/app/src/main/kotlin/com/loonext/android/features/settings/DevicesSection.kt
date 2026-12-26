@@ -42,11 +42,12 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Member
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
-import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
+import com.loonext.android.ui.common.timeInWords
 import kotlinx.coroutines.launch
 
 /**
@@ -170,10 +171,7 @@ private fun MyDevicesCard(
     }
 
     target?.let { device ->
-        val detail = timedText { time ->
-            listOfNotNull(device.location, t("settings.devicesLastActive", "when" to time(device.lastActiveAt)))
-                .joinToString("\n")
-        }
+        val detail = lastActive(device, showsPlace = true)
         ConfirmDialog(
             title = device.name,
             body = detail.visible,
@@ -269,12 +267,13 @@ private fun TeamDevicesCard(
     onChanged: () -> Unit,
 ) {
     val teammates = teammatesToSignOut(members, scope.me.user_id)
-    val rows = devicesByTeammate(sessions, teammates, t("settings.devicesCrewMemberFallback"))
+    val locale = LocalAppLocale.current
+    val rows = devicesByTeammate(sessions, teammates, locale)
     if (rows.isEmpty()) return
 
-    val locale = LocalAppLocale.current
     val nothingSignedIn = t("settings.devicesTheyHadNothing")
     var target by remember { mutableStateOf<TeammateDevices?>(null) }
+    var isAsking by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
@@ -285,7 +284,7 @@ private fun TeamDevicesCard(
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ItemRow(
                 title = row.name,
-                detail = lastActive(row.lastActiveAt),
+                detail = lastActive(row.devices.first()),
                 leading = { InitialsAvatar(row.name, size = 36.dp) },
                 onOpen = { target = row },
             )
@@ -293,7 +292,18 @@ private fun TeamDevicesCard(
     }
 
     val current = target
-    if (current != null) {
+    if (current != null && !isAsking) {
+        SettingSheet(title = current.name, onDismiss = { target = null }) {
+            current.devices.forEachIndexed { index, device ->
+                if (index > 0) RowDivider()
+                DeviceRow(device, showsPlace = true)
+            }
+            SecondaryButton(onClick = { isAsking = true }, modifier = Modifier.padding(top = 12.dp)) {
+                Text(t("settings.devicesSignThemOut"))
+            }
+        }
+    }
+    if (current != null && isAsking) {
         val name = current.name
         ConfirmDialog(
             title = t("settings.devicesSignMemberOutTitle", "name" to name),
@@ -304,6 +314,7 @@ private fun TeamDevicesCard(
             error = actionError,
             onDismiss = {
                 target = null
+                isAsking = false
                 actionError = null
             },
             onConfirm = {
@@ -314,6 +325,7 @@ private fun TeamDevicesCard(
                     try {
                         val result = scope.repo.revokeMemberSessions(scope.companyId, current.memberId)
                         target = null
+                        isAsking = false
                         scope.showMessage(
                             when (result.sessions) {
                                 0 -> nothingSignedIn
@@ -345,12 +357,16 @@ private fun TeamDevicesCard(
     }
 }
 
-/** One device. The place is in what pressing it opens. The one in the reader's hand is in use now. */
+/**
+ * One device. The place is in what pressing it opens, or with [showsPlace] in the row. The one in
+ * the reader's hand is in use now.
+ */
 @Composable
-private fun DeviceRow(device: FoldedDevice, onOpen: (() -> Unit)?) {
+private fun DeviceRow(device: FoldedDevice, showsPlace: Boolean = false, onOpen: (() -> Unit)? = null) {
     ItemRow(
         title = device.name,
-        detail = if (device.current) null else lastActive(device.lastActiveAt),
+        detail = if (device.current) null else lastActive(device, showsPlace),
+        detailLines = 3,
         leading = {
             Icon(
                 clientIcon(device.client),
@@ -373,8 +389,12 @@ private fun DeviceRow(device: FoldedDevice, onOpen: (() -> Unit)?) {
 }
 
 @Composable
-private fun lastActive(at: String): TimedText =
-    timedText { time -> t("settings.devicesLastActive", "when" to time(at)) }
+private fun lastActive(device: FoldedDevice, showsPlace: Boolean = false): TimedText = timeInWords { time ->
+    listOfNotNull(
+        device.location.takeIf { showsPlace },
+        t("settings.devicesLastActive", "when" to time(device.lastActiveAt)),
+    ).joinToString("\n")
+}
 
 /** What the app does on this phone only. Each is off until somebody turns it on. */
 @Composable

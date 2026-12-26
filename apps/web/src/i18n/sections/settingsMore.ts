@@ -47,7 +47,6 @@ export const settingsMoreEn = {
   /*
    * #321 — the changelog, in the words the phones already say. Both hold these under settingsMore.whatsNew*; the web rendered the shared module's English. The marketing copy of this list resolves against English on purpose: that site is its own deliverable.
    */
-  whatsNewBadge: "New",
 
 
   /* Words this half of Settings says in more than one card. */
@@ -1072,7 +1071,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
 
 
 
-  whatsNewBadge: "Nouveau",
 
 
   saveFailed: "Impossible d'enregistrer. Réessayez.",

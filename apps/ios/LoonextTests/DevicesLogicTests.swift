@@ -76,16 +76,13 @@ final class DevicesLogicTests: XCTestCase {
             ],
             teammates: [
                 try teammate("tech", "Riley"), try teammate("admin", ""), try teammate("away", "Jo"),
-            ],
-            fallbackName: "A teammate"
+            ]
         )
-        XCTAssertEqual(rows, [
-            TeammateDevices(
-                memberId: "m-admin", name: "A teammate", lastActiveAt: "2026-07-26T12:00:00Z"
-            ),
-            TeammateDevices(
-                memberId: "m-tech", name: "Riley", lastActiveAt: "2026-07-21T12:00:00Z"
-            ),
+        XCTAssertEqual(rows.map(\.memberId), ["m-admin", "m-tech"])
+        XCTAssertEqual(rows.map(\.name), ["A teammate", "Riley"])
+        // Two sign-ins of one app in one place read as one device, with the latest time.
+        XCTAssertEqual(rows.map { $0.devices.map(\.lastActiveAt) }, [
+            ["2026-07-26T12:00:00Z"], ["2026-07-21T12:00:00Z"],
         ])
     }
 

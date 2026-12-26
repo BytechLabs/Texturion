@@ -69,7 +69,6 @@ private let settingsMoreEnglish: [String: String] = settingsMoreFolded([
     settingsMoreIosRemindersEn,
     settingsMoreIosHelpEn,
     settingsMoreIosHomeEn,
-    settingsMoreIosWhatsNewEn,
     settingsMoreIosTwoFactorEn,
     settingsMoreIosTeamEn,
     settingsMoreIosTagsEn,
@@ -102,7 +101,6 @@ private let settingsMoreFrench: [String: String] = settingsMoreFolded([
     settingsMoreIosRemindersFr,
     settingsMoreIosHelpFr,
     settingsMoreIosHomeFr,
-    settingsMoreIosWhatsNewFr,
     settingsMoreIosTwoFactorFr,
     settingsMoreIosTeamFr,
     settingsMoreIosTagsFr,
@@ -1310,14 +1308,6 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.groupSupport": "Aide et nouveautés",
     "settingsMore.sectionWhatsNew": "Nouveautés",
     "settingsMore.sectionWorkspace": "Espace de travail",
-]
-
-private let settingsMoreIosWhatsNewEn: [String: String] = [
-    "settingsMore.whatsNewBadge": "New",
-]
-
-private let settingsMoreIosWhatsNewFr: [String: String] = [
-    "settingsMore.whatsNewBadge": "Nouveau",
 ]
 
 private let settingsMoreIosTwoFactorEn: [String: String] = [

@@ -323,6 +323,8 @@ enum DomainStrings {
             "domain.deliverySummaryDetail": "Everything waits for your daily summary.",
             "domain.deliveryPerKind": "Different for each kind",
             "domain.deliveryPerKindDetail": "Choose for texts, calls, tasks and more.",
+            "domain.deliveryNever": "Never",
+            "domain.deliveryNeverDetail": "Off on all your devices, emergencies too.",
             "domain.deliverySummaryLabel": "Daily summary",
             "domain.deliverySummaryBody": "Who is waiting and what is due.",
             "domain.categoryMessagesMine": "Texts in conversations assigned to me",
@@ -825,6 +827,8 @@ enum DomainStrings {
             "domain.deliveryPerKind": "Selon le type",
             "domain.deliveryPerKindDetail":
                 "Choisissez pour les textos, les appels, les tâches et plus encore.",
+            "domain.deliveryNever": "Jamais",
+            "domain.deliveryNeverDetail": "Désactivées sur tous vos appareils, même les urgences.",
             "domain.deliverySummaryLabel": "Résumé quotidien",
             "domain.deliverySummaryBody": "Qui attend et ce qui est dû.",
             "domain.categoryMessagesMine": "Textos dans les conversations qui me sont assignées",

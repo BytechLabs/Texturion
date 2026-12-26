@@ -182,6 +182,8 @@ export const domainEn = {
   deliverySummaryDetail: "Everything waits for your daily summary.",
   deliveryPerKind: "Different for each kind",
   deliveryPerKindDetail: "Choose for texts, calls, tasks and more.",
+  deliveryNever: "Never",
+  deliveryNeverDetail: "Off on all your devices, emergencies too.",
   deliveryUrgentAlways: "Emergencies, on-call alerts and alerts nobody picked up always come straight through.",
 
 
@@ -513,6 +515,8 @@ export const domainFr: Translated<typeof domainEn> = {
   deliverySummaryDetail: "Tout attend votre résumé quotidien.",
   deliveryPerKind: "Selon le type",
   deliveryPerKindDetail: "Choisissez pour les textos, les appels, les tâches et plus encore.",
+  deliveryNever: "Jamais",
+  deliveryNeverDetail: "Désactivées sur tous vos appareils, même les urgences.",
   deliveryUrgentAlways: "Les urgences, les alertes de garde et les alertes que personne n'a prises passent toujours immédiatement.",
 
 

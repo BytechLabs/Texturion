@@ -42,9 +42,7 @@ struct ApiKeysSectionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ReadOnlyLine(words("apiKeys.intro"))
-                .padding(.horizontal, 16)
-                .padding(.bottom, 6)
+            DeveloperIntro(text: words("apiKeys.intro"))
 
             if let newToken {
                 ShownOnceCard(
@@ -64,8 +62,6 @@ struct ApiKeysSectionView: View {
             } else {
                 ListSkeleton(rows: 2, lines: 2, inset: 16)
             }
-
-            DeveloperGuideButton()
         }
         .task { await load() }
         .sheet(item: $opened) { key in
@@ -124,7 +120,7 @@ struct ApiKeysSectionView: View {
     }
 
     private func usage(_ key: ApiKey) -> TimedText {
-        timedText(locale: appLocale) { time in
+        timeInWords(locale: appLocale) { time in
             guard let at = key.last_used_at else { return words("apiKeys.neverUsed") }
             return AppStrings.translate(appLocale, "apiKeys.lastUsed", ["when": time(at)])
         }
@@ -261,7 +257,7 @@ struct ApiKeySheet: View {
     }
 
     private var consequence: TimedText {
-        timedText(locale: appLocale) { time in
+        timeInWords(locale: appLocale) { time in
             let explanation = words("apiKeys.revokeBody")
             guard let at = apiKey.last_used_at else { return explanation }
             return explanation + " "

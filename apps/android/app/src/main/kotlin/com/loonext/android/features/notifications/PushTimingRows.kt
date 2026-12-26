@@ -32,8 +32,9 @@ import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import java.util.TimeZone
 
-/** The fourth choice: not a mode the server knows, but the list of nine kinds. */
+/** Two choices that are not a mode the server knows: the list of nine kinds, and push off. */
 private const val PER_KIND = "per_kind"
+private const val NEVER = "never"
 
 /** The server reads a missing kind as "immediate". */
 private fun NotificationPrefs.modeOf(category: String): String =
@@ -45,6 +46,7 @@ private fun NotificationPrefs.withModes(pick: (category: String) -> String): Not
         .associateWith(pick)
         .filterValues { it != OnCall.DELIVERY_IMMEDIATE }
     return copy(
+        push_enabled = true,
         delivery = modes,
         batch_window_minutes = (batch_window_minutes ?: OnCall.DEFAULT_BATCH_WINDOW)
             .takeIf { modes.containsValue(OnCall.DELIVERY_BATCHED) },
@@ -54,29 +56,40 @@ private fun NotificationPrefs.withModes(pick: (category: String) -> String): Not
 }
 
 /**
- * What push has of its own, under its switch: when notifications arrive, the daily
- * summary and quiet hours. The web twin is
- * `apps/web/src/components/settings/push-timing-rows.tsx`.
+ * What holds on all of somebody's devices: when notifications arrive, the daily summary and
+ * quiet hours. "Never" turns push off everywhere, once [onNever] has asked whoever is on call.
+ * The web twin is `apps/web/src/components/settings/push-timing-rows.tsx`.
  */
 @Composable
-internal fun PushTimingRows(prefs: NotificationPrefs, onSave: (NotificationPrefs) -> Unit) {
+internal fun PushTimingRows(
+    prefs: NotificationPrefs,
+    onSave: (NotificationPrefs) -> Unit,
+    onNever: () -> Unit,
+) {
     val modes = OnCall.CATEGORY_KEYS.keys.map(prefs::modeOf).toSet()
+    val saved = if (prefs.push_enabled) modes.singleOrNull() ?: PER_KIND else NEVER
     var isChoosing by remember { mutableStateOf(false) }
 
     SettingsRowAnchor("delivery-modes") {
         ItemRow(
             title = t("domain.deliveryWhen"),
-            detail = plain(t(choiceLabelKey(modes.singleOrNull() ?: PER_KIND))),
+            detail = plain(t(choiceLabelKey(saved))),
             onOpen = { isChoosing = true },
         )
     }
     if (isChoosing) {
         SettingSheet(
             title = t(OnCall.DELIVERY_HEADING_KEY),
-            body = plain(t(OnCall.DELIVERY_URGENT_ALWAYS_KEY)),
+            body = plain(t(OnCall.DELIVERY_URGENT_ALWAYS_KEY)).takeIf { prefs.push_enabled },
             onDismiss = { isChoosing = false },
-        ) { DeliveryChoices(prefs, modes, onSave) }
+        ) {
+            DeliveryChoices(prefs, saved, onSave, onNever = {
+                isChoosing = false
+                onNever()
+            })
+        }
     }
+    if (!prefs.push_enabled) return
 
     RowDivider(Modifier.padding(vertical = 4.dp))
     DailySummary(prefs, needed = OnCall.DELIVERY_SUMMARY in modes, onSave)
@@ -89,6 +102,7 @@ private fun choiceLabelKey(choice: String): String = when (choice) {
     OnCall.DELIVERY_BATCHED -> "domain.deliveryBatched"
     OnCall.DELIVERY_SUMMARY -> "domain.deliverySummary"
     PER_KIND -> "domain.deliveryPerKind"
+    NEVER -> "domain.deliveryNever"
     else -> "domain.deliveryImmediate"
 }
 
@@ -99,19 +113,25 @@ private fun choiceLabelKey(choice: String): String = when (choice) {
 @Composable
 private fun DeliveryChoices(
     prefs: NotificationPrefs,
-    modes: Set<String>,
+    saved: String,
     onSave: (NotificationPrefs) -> Unit,
+    onNever: () -> Unit,
 ) {
     val each = listOf(OnCall.DELIVERY_IMMEDIATE, OnCall.DELIVERY_BATCHED, OnCall.DELIVERY_SUMMARY)
     var choosingPerKind by remember { mutableStateOf(false) }
-    val choice = modes.singleOrNull()?.takeUnless { choosingPerKind } ?: PER_KIND
+    val choice = if (choosingPerKind) PER_KIND else saved
+    val batchesSome = prefs.delivery.containsValue(OnCall.DELIVERY_BATCHED)
 
     ChoiceCards(
-        choices = (each + PER_KIND).map { Choice(it, t(choiceLabelKey(it)), t("${choiceLabelKey(it)}Detail")) },
+        choices = (each + PER_KIND + NEVER).map { Choice(it, t(choiceLabelKey(it)), t("${choiceLabelKey(it)}Detail")) },
         selected = choice,
         onSelect = { next ->
             choosingPerKind = next == PER_KIND
-            if (next != PER_KIND) onSave(prefs.withModes { next })
+            when {
+                next == NEVER -> onNever()
+                next != PER_KIND -> onSave(prefs.withModes { next })
+                !prefs.push_enabled -> onSave(prefs.copy(push_enabled = true))
+            }
         },
     )
     if (choice == PER_KIND) {
@@ -127,7 +147,7 @@ private fun DeliveryChoices(
             )
         }
     }
-    if (OnCall.DELIVERY_BATCHED in modes) {
+    if (batchesSome && choice != NEVER) {
         RowDivider(Modifier.padding(vertical = 8.dp))
         SettingSelectRow(
             label = t("contactsTasks.deliveryGroupEvery"),

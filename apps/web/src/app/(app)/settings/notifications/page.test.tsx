@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import NotificationsSettingsPage from "./page";
 
-const { state, mutate } = vi.hoisted(() => ({
+const { state, mutate, unsubscribe } = vi.hoisted(() => ({
   state: { role: "owner", email: true, push: true, shifts: [] as object[] },
   mutate: vi.fn(),
+  unsubscribe: vi.fn(),
 }));
 
 vi.mock("@/lib/company/provider", () => ({
@@ -29,7 +30,7 @@ vi.mock("@/lib/api/companies", () => ({
   useUpdateCompany: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/lib/push/use-push-subscription", () => ({
-  usePushSubscription: () => ({ phase: "subscribed", subscribed: true, error: null }),
+  usePushSubscription: () => ({ phase: "subscribed", error: null, unsubscribe }),
 }));
 vi.mock("@/components/settings/email-reachability-card", () => ({
   EmailReachabilityCard: () => null,
@@ -38,21 +39,32 @@ vi.mock("@/components/settings/email-reachability-card", () => ({
 beforeEach(() => {
   Object.assign(state, { role: "owner", email: true, push: true, shifts: [] });
   mutate.mockReset();
+  unsubscribe.mockReset();
 });
 afterEach(cleanup);
 
 const TIMING = /When they arrive/;
+const THIS_DEVICE = "Notifications on this device";
 const TEAM = "For everyone on your team";
 
 describe(NotificationsSettingsPage, () => {
-  it("shows when push arrives only while push is on", () => {
+  it("turns off every device under when they arrive, and only this one with the switch", () => {
     render(<NotificationsSettingsPage />);
-    expect(screen.getByRole("button", { name: TIMING })).toBeDefined();
-    cleanup();
+    fireEvent.click(screen.getByRole("switch", { name: THIS_DEVICE }));
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(mutate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: TIMING }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Never/ }));
+    expect(mutate.mock.calls[0][0]).toMatchObject({ push_enabled: false });
+  });
+
+  it("leaves out what no device gets while push is off", () => {
     state.push = false;
     render(<NotificationsSettingsPage />);
-    expect(screen.queryByRole("button", { name: TIMING })).toBeNull();
-    expect(screen.getByText(/Turn them on to choose when they arrive/)).toBeDefined();
+    expect(screen.getByRole("button", { name: TIMING }).textContent).toContain("Never");
+    expect(screen.queryByRole("switch", { name: "Quiet hours" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Daily summary" })).toBeNull();
   });
 
   it("keeps the team's settings to owners and admins", () => {
@@ -85,8 +97,14 @@ describe(NotificationsSettingsPage, () => {
       { user_id: "me", starts_at: "2020-01-01T00:00:00Z", ends_at: "2099-01-01T00:00:00Z" },
     ];
     render(<NotificationsSettingsPage />);
-    fireEvent.click(screen.getByRole("switch", { name: "Push notifications" }));
+    fireEvent.click(screen.getByRole("switch", { name: THIS_DEVICE }));
+    expect(unsubscribe).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Leave it on" }));
+
+    fireEvent.click(screen.getByRole("button", { name: TIMING }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Never/ }));
     expect(mutate).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog", { name: "You're on call" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Turn it off anyway" }));
+    expect(mutate.mock.calls[0][0]).toMatchObject({ push_enabled: false });
   });
 });

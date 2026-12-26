@@ -649,7 +649,7 @@ struct SettingsHome: View {
                 case .help:
                     HelpSectionView(scope: scope)
                 case .whatsNew:
-                    WhatsNewSectionView(joinedAt: company.created_at)
+                    WhatsNewSectionView()
                 case .webhooks:
                     WebhooksSectionView(scope: scope)
                 case .apiKeys:

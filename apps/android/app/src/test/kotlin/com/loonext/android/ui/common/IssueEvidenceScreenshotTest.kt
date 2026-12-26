@@ -1,6 +1,7 @@
 package com.loonext.android.ui.common
 
 import android.graphics.Bitmap
+import androidx.activity.ComponentDialog
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,6 @@ import com.loonext.android.core.model.NotificationPrefs
 import com.loonext.android.core.model.NumberNeed
 import com.loonext.android.core.model.SettingChoice
 import com.loonext.android.core.model.SettingChoices
-import com.loonext.android.features.notifications.NotificationPrefsCards
 import com.loonext.android.features.notifications.PhonePushState
 import com.loonext.android.features.notifications.PushSetting
 import com.loonext.android.features.notifications.PushTimingRows
@@ -48,6 +48,7 @@ import com.loonext.android.features.settings.OnCallCard
 import com.loonext.android.features.settings.RegistrationDetail
 import com.loonext.android.features.settings.RegistrationDetailPair
 import com.loonext.android.features.settings.RegistrationSteps
+import com.loonext.android.features.settings.LabeledSwitchRow
 import com.loonext.android.features.settings.SettingsCard
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.SettingsScope
@@ -149,6 +150,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -1442,6 +1444,9 @@ class IssueEvidenceScreenshotTest {
 
     private fun hoursAgo(hours: Long) = java.time.Instant.now().minus(java.time.Duration.ofHours(hours)).toString()
 
+    private fun minutesAgo(minutes: Long) =
+        java.time.Instant.now().minusSeconds(minutes * 60 + 20).toString()
+
     private fun blockedNumbers(name: String, press: () -> Unit = {}) {
         fun row(id: String, number: String, hours: Long, more: String = "") =
             """{"id":"$id","phone_e164":"$number","created_at":"${hoursAgo(hours)}","blocked_by":"usr_2"$more}"""
@@ -1465,6 +1470,7 @@ class IssueEvidenceScreenshotTest {
             ${key("2", "Scheduling tool", """"last_used_at":"${hoursAgo(30)}"""")},
             ${key("3", "Website booking form", """"last_used_at":"${hoursAgo(200)}"""")},
             ${key("4", "Office dashboard", """"last_used_at":null""")},
+            ${key("6", "Dispatch board", """"last_used_at":"${minutesAgo(6)}"""")},
             ${key("5", "Old website", """"revoked_at":"${hoursAgo(500)}"""")}]}"""
         rowPage(name, waitFor = "Accounting tool", locale = locale, press = press) { ApiKeysSection(it) }
     }
@@ -1496,12 +1502,26 @@ class IssueEvidenceScreenshotTest {
     @Test fun `audit-log-filter light`() = auditLog("audit-log-filter") {
         compose.onNodeWithContentDescription("Filter").performClick()
     }
+    @Test fun `audit-log-filtered light`() = auditLog("audit-log-filtered") {
+        compose.onNodeWithContentDescription("Filter").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("When: Any time").performClick()
+        compose.onNodeWithText("Last 7 days").performClick()
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+        }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.waitForIdle()
+            compose.onAllNodes(hasText("Everyone")).fetchSemanticsNodes().isEmpty()
+        }
+    }
     @Test fun `audit-log-empty light`() {
         extraJson["/v1/audit-log"] = """{"data":[],"next_cursor":null}"""
         rowPage("audit-log-empty", waitFor = "No changes yet") { AuditLogSection(it) }
     }
 
-    private fun devices(name: String, press: () -> Unit = {}) {
+    private fun devices(name: String, heightDp: Int = 844, press: () -> Unit = {}) {
         val chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0 Safari/537.36"
         fun device(id: String, client: String, hours: Long, current: Boolean = false) =
             """{"id":"$id","client":"$client","user_agent":"$chrome","location":"Toronto, Ontario, CA",
@@ -1509,41 +1529,62 @@ class IssueEvidenceScreenshotTest {
         val mine = listOf(device("d1", "android", 0, current = true), device("d2", "ios", 26)) +
             (0L..25L).map { device("w$it", "web", 80 + it) }
         extraJson["/v1/sessions"] = """{"data":[${mine.joinToString()}],"next_cursor":null}"""
-        extraJson["/v1/members/sessions"] = """{"data":[],"next_cursor":null}"""
-        rowPage(name, waitFor = "Chrome on Windows", press = press) { DevicesSection(it) }
+        fun signIn(id: String, member: String, client: String, place: String, minutes: Long) =
+            """{"id":"$id","member_id":"$member","client":"$client","location":"$place, Ontario, CA",
+                "signed_in_at":"${hoursAgo(900)}","last_active_at":"${minutesAgo(minutes)}"}"""
+        membersJson = TEAM_MEMBERS_JSON
+        extraJson["/v1/members/sessions"] = """{"data":[
+            ${signIn("t1", "mem_2", "ios", "Hamilton", 12)}, ${signIn("t2", "mem_2", "web", "Toronto", 1700)},
+            ${signIn("t3", "mem_2", "android", "Kingston", 31_000)}, ${signIn("t4", "mem_3", "android", "Toronto", 90)}
+            ],"next_cursor":null}"""
+        rowPage(name, waitFor = "Chrome on Windows", heightDp = heightDp, press = press) { DevicesSection(it) }
     }
 
     @Test fun `devices light`() = devices("devices")
+    @Test @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    fun `devices-team light`() = devices("devices-team", heightDp = 1500)
+    @Test fun `devices-team-open light`() = devices("devices-team-open") { pressRow("Priya Nair") }
     @Test fun `device-open light`() = devices("device-open") { pressRow("Chrome on Windows") }
 
-    private fun notifications(name: String, press: () -> Unit = {}) {
-        extraJson["/v1/notification-prefs"] =
-            """{"email_enabled":true,"push_enabled":true,"quiet_from":"22:00","quiet_to":"07:00","delivery":{}}"""
-        rowPage(name, waitFor = "How we reach you", press = press) { NotificationPrefsCards(it) }
-    }
+    // A test phone has no push service, so what the phone allows is given here.
+    private fun notifications(
+        name: String,
+        phone: PhonePushState = PhonePushState.On,
+        enabled: Boolean = true,
+        press: () -> Unit = {},
+    ) =
+        shoot(name, dark = false, settle = true, afterShow = press) {
+            val prefs = NotificationPrefs(email_enabled = true, push_enabled = enabled)
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+                SettingsCard(title = "How we reach you") {
+                    PushSetting(enabled, phone, onEnable = {}, onTurnOnHere = {}, onTurnOffHere = {})
+                    RowDivider(Modifier.padding(vertical = 4.dp))
+                    PushTimingRows(prefs, onSave = {}, onNever = {})
+                    RowDivider(Modifier.padding(vertical = 4.dp))
+                    LabeledSwitchRow(
+                        label = t("contactsTasks.notifEmailTitle"),
+                        supporting = t("contactsTasks.notifEmailSupporting"),
+                        checked = true,
+                        onCheckedChange = {},
+                    )
+                }
+            }
+        }
 
-    @Test fun `notifications light`() = notifications("notifications")
+    @Test fun `notifications-on light`() = notifications("notifications-on")
+    @Test fun `notifications-off-here light`() = notifications("notifications-off-here", PhonePushState.Off)
+    @Test fun `notifications-blocked light`() = notifications("notifications-blocked", PhonePushState.Blocked)
+    @Test fun `notifications-never light`() = notifications("notifications-never", enabled = false)
     @Test fun `notifications-when light`() = notifications("notifications-when") { pressRow("When they arrive") }
     @Test fun `notifications-kinds light`() = notifications("notifications-kinds") {
         pressRow("When they arrive")
         pressRow("Different for each kind")
     }
 
-    @Test fun `notifications-off-here light`() = shoot("notifications-off-here", dark = false) {
-        val prefs = NotificationPrefs(email_enabled = true, push_enabled = true)
-        Column(Modifier.padding(top = 12.dp)) {
-            SettingsCard(title = "How we reach you") {
-                PushSetting(enabled = true, phone = PhonePushState.Off, onChange = {}, onTurnOnHere = {})
-                RowDivider(Modifier.padding(vertical = 4.dp))
-                PushTimingRows(prefs, onSave = {})
-            }
-        }
-    }
-
     @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi")
     fun `whats-new light`() =
-        rowPage("whats-new", waitFor = "New", heightDp = 1900) {
-            WhatsNewSection(joinedAt = "2026-12-25T00:00:00Z")
+        rowPage("whats-new", waitFor = "One simple Tasks list", heightDp = 1900) {
+            WhatsNewSection()
         }
 
     @Test fun `help light`() = rowPage("help", waitFor = "Send message") { HelpSection(it) }

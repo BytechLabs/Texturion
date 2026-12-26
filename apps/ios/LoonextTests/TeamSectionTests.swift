@@ -122,6 +122,28 @@ final class TeamSectionTests: XCTestCase {
         ) { server in
             page { DevicesSectionView(scope: scope(server, role: MemberRole.owner)) }
         }
+        func device(_ client: String, _ place: String, _ hours: Double) -> FoldedDevice {
+            FoldedDevice(
+                sessionIds: [place],
+                name: deviceClientLabel(client),
+                client: client,
+                location: "\(place), Ontario, CA",
+                lastActiveAt: ago(hours),
+                isCurrent: false
+            )
+        }
+        let sam = TeammateDevices(
+            memberId: "m2",
+            name: "Sam Rivera",
+            devices: [
+                device(SessionClient.ios, "Hamilton", 0.2),
+                device(SessionClient.web, "Toronto", 26),
+                device(SessionClient.android, "Kingston", 500),
+            ]
+        )
+        try await keepPictures("teammate devices", height: 700) { _ in
+            TeammateDevicesSheet(teammate: sam, isWorking: false, error: nil, onSignOut: {}, onDismiss: {})
+        }
     }
 
     private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {

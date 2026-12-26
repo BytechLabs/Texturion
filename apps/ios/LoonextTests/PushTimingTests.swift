@@ -54,20 +54,28 @@ final class PushTimingTests: XCTestCase {
         )
     }
 
+    func testChoosingWhenTheyArriveTurnsPushBackOn() {
+        var off = everythingAtOnce
+        off.push_enabled = false
+        XCTAssertTrue(off.withModes { _ in OnCall.deliveryBatched }.push_enabled)
+    }
+
     @MainActor
     func testTheRowsAndWhatTheyOpenInBothThemes() async throws {
         let prefs = everythingAtOnce
         try await keepPictures("push timing", height: 420, answers: [:], until: nil) { _ in
             VStack {
                 SettingsCard(title: "How we reach you") {
-                    VStack(alignment: .leading, spacing: 8) { PushTimingRows(prefs: prefs, onSave: { _ in }) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        PushTimingRows(prefs: prefs, onSave: { _ in }, onNever: {})
+                    }
                 }
                 Spacer()
             }
             .background(BrandColor.canvas)
         }
         try await keepPictures("push timing choices", height: 700, answers: [:], until: nil) { _ in
-            DeliveryChoicesSheet(prefs: prefs, onSave: { _ in })
+            DeliveryChoicesSheet(prefs: prefs, onSave: { _ in }, onNever: {})
         }
     }
 }

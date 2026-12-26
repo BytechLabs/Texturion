@@ -1,7 +1,7 @@
 /** @vitest-environment happy-dom */
 import { NOTIFICATION_CATEGORIES } from "@loonext/shared";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { NotificationPrefs } from "@/lib/api/types";
 
@@ -18,11 +18,19 @@ const EVERYTHING_AT_ONCE: NotificationPrefs = {
   summary_at: null,
 };
 
+const onNever = vi.fn();
+beforeEach(() => onNever.mockReset());
 afterEach(cleanup);
 
 function show(over: Partial<NotificationPrefs> = {}) {
   const onSave = vi.fn();
-  render(<PushTimingRows prefs={{ ...EVERYTHING_AT_ONCE, ...over }} onSave={onSave} />);
+  render(
+    <PushTimingRows
+      prefs={{ ...EVERYTHING_AT_ONCE, ...over }}
+      onSave={onSave}
+      onNever={onNever}
+    />,
+  );
   return onSave;
 }
 
@@ -45,7 +53,7 @@ describe(PushTimingRows, () => {
   it("asks one question, and does not list the nine kinds", () => {
     show();
     openChoices();
-    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    expect(screen.getAllByRole("radio")).toHaveLength(5);
     expect(screen.getByRole("radio", { name: /Straight away/ }).getAttribute("aria-checked")).toBe("true");
     expect(screen.queryByText("Voicemails")).toBeNull();
   });
@@ -86,6 +94,23 @@ describe(PushTimingRows, () => {
     expect(screen.getByText("Voicemails")).toBeDefined();
     expect(screen.getByText("Missed calls")).toBeDefined();
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("turns push off everywhere with Never, and any other choice turns it back on", () => {
+    const onSave = show();
+    openChoices();
+    fireEvent.click(screen.getByRole("radio", { name: /^Never/ }));
+    expect(onNever).toHaveBeenCalledOnce();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.queryByRole("radio")).toBeNull();
+
+    cleanup();
+    const onSaveAgain = show({ push_enabled: false });
+    openChoices();
+    expect(screen.getByRole("radio", { name: /^Never/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByText(/always come straight through/)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Straight away/ }));
+    expect(onSaveAgain).toHaveBeenCalledWith(EVERYTHING_AT_ONCE);
   });
 
   it("opens on the list when the kinds already differ", () => {

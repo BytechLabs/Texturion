@@ -75,7 +75,7 @@ struct AuditFilters: Equatable {
 struct AuditLogSectionView: View {
     let scope: SettingsScope
 
-    @State private var filters = AuditFilters()
+    @State private var filters: AuditFilters
     @State private var members: [Member] = []
     @State private var state: LoadState<Page<AuditEntry>> = .loading
     /// Kept while another filter loads, so the buttons do not blink away and back.
@@ -86,6 +86,11 @@ struct AuditLogSectionView: View {
     @State private var exported: ExportedCsv?
 
     @Environment(\.appLocale) private var appLocale
+
+    init(scope: SettingsScope, filters: AuditFilters = AuditFilters()) {
+        self.scope = scope
+        _filters = State(initialValue: filters)
+    }
 
     private var hasRows: Bool {
         guard case .ready(let page) = state else { return false }

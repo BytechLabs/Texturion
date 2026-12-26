@@ -64,17 +64,6 @@ func hasUnseenWhatsNew(
     return latest > String(floor.prefix(10))
 }
 
-/// Entries newer than the floor, for the list to mark as new.
-func unseenWhatsNewEntries(
-    lastSeen: String?,
-    joinedAt: String?,
-    entries: [WhatsNewEntry] = whatsNewEntries
-) -> [WhatsNewEntry] {
-    guard let floor = lastSeen ?? joinedAt else { return [] }
-    let cut = String(floor.prefix(10))
-    return entries.filter { $0.date > cut }
-}
-
 private let whatsNewSeenKey = "loonext.whats-new.seen-at"
 
 /// The stored instant, or nil when they have never opened it on this device.
@@ -96,13 +85,8 @@ func markWhatsNewSeen(_ now: Date = Date()) {
     )
 }
 
-/// What shipped, a day at a time. A day with something they have not seen says so.
+/// What shipped, a day at a time.
 struct WhatsNewSectionView: View {
-    let joinedAt: String?
-
-    /// Read before the stamp in `onAppear`, so the days stay marked while they are being read.
-    @State private var seenAtOpen: String? = readWhatsNewSeen()
-
     @Environment(\.appLocale) private var appLocale
 
     private func t(_ key: String) -> String {
@@ -121,16 +105,10 @@ struct WhatsNewSectionView: View {
     }
 
     var body: some View {
-        let unseenDays = Set(unseenWhatsNewEntries(lastSeen: seenAtOpen, joinedAt: joinedAt).map(\.date))
         VStack(alignment: .leading, spacing: 18) {
             ForEach(days, id: \.date) { day in
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        SectionLabel(dayLabel(day.date)).accessibilityAddTraits(.isHeader)
-                        if unseenDays.contains(day.date) {
-                            StatusPill(label: t("settingsMore.whatsNewBadge"), tone: .positive)
-                        }
-                    }
+                    SectionLabel(dayLabel(day.date)).accessibilityAddTraits(.isHeader)
                     PaperCard {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(day.entries) { entry in

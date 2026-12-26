@@ -30,7 +30,10 @@ import { useOnCallShifts } from "@/lib/api/on-call";
 import type { NotificationPrefs } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 
-type Channel = "email" | "push";
+interface TurningOff {
+  channel: "email" | "push";
+  turnOff: () => void;
+}
 
 /**
  * Settings > Notifications: how we reach this person, when push arrives, and
@@ -47,7 +50,7 @@ export default function NotificationsSettingsPage() {
   const shifts = useOnCallShifts();
   const me = useMe();
   const onCall = isOnCallNow(shifts.data ?? [], me.data?.user_id ?? "");
-  const [silencing, setSilencing] = useState<Channel | null>(null);
+  const [silencing, setSilencing] = useState<TurningOff | null>(null);
 
   function save(next: NotificationPrefs) {
     update.mutate(next, {
@@ -60,13 +63,9 @@ export default function NotificationsSettingsPage() {
     });
   }
 
-  function saveChannel(channel: Channel, on: boolean) {
-    if (prefs.data) save({ ...prefs.data, [`${channel}_enabled`]: on });
-  }
-
-  function toggle(channel: Channel, on: boolean) {
-    if (onCall && !on) setSilencing(channel);
-    else saveChannel(channel, on);
+  function confirmOff(turningOff: TurningOff) {
+    if (onCall) setSilencing(turningOff);
+    else turningOff.turnOff();
   }
 
   let content;
@@ -80,6 +79,9 @@ export default function NotificationsSettingsPage() {
   } else if (prefs.isError) {
     content = <LoadError onRetry={() => void prefs.refetch()} />;
   } else {
+    const current = prefs.data;
+    const turnOffEmail = () => save({ ...current, email_enabled: false });
+    const turnOffPush = () => save({ ...current, push_enabled: false });
     content = (
       <div className="space-y-6">
         <EmailReachabilityCard />
@@ -89,23 +91,32 @@ export default function NotificationsSettingsPage() {
         >
           <div className="divide-y divide-border-subtle">
             <PushSetting
-              enabled={prefs.data.push_enabled}
-              onChange={(on) => toggle("push", on)}
+              enabled={current.push_enabled}
+              onEnable={() => save({ ...current, push_enabled: true })}
+              confirmOff={(turnOff) => confirmOff({ channel: "push", turnOff })}
             />
-            {prefs.data.push_enabled && <PushTimingRows prefs={prefs.data} onSave={save} />}
+            <PushTimingRows
+              prefs={current}
+              onSave={save}
+              onNever={() => confirmOff({ channel: "push", turnOff: turnOffPush })}
+            />
             <SettingRow
               htmlFor="pref-email"
               label={t("appShell.notifEmailLabel")}
               hint={t(
-                managesTeam && !prefs.data.email_enabled
+                managesTeam && !current.email_enabled
                   ? "appShell.notifEmailOffBody"
                   : "appShell.notifEmailBody",
               )}
               control={
                 <Switch
                   id="pref-email"
-                  checked={prefs.data.email_enabled}
-                  onCheckedChange={(on) => toggle("email", on)}
+                  checked={current.email_enabled}
+                  onCheckedChange={(on) =>
+                    on
+                      ? save({ ...current, email_enabled: true })
+                      : confirmOff({ channel: "email", turnOff: turnOffEmail })
+                  }
                 />
               }
             />
@@ -123,11 +134,11 @@ export default function NotificationsSettingsPage() {
         open={silencing !== null}
         onOpenChange={(open) => !open && setSilencing(null)}
         title={t("appShell.notifOnCallTitle")}
-        description={onCallSilenceWarning(true, true, silencing ?? "email", t)}
+        description={onCallSilenceWarning(true, true, silencing?.channel ?? "email", t)}
         cancelLabel={t(ON_CALL_SILENCE_CANCEL)}
         confirmLabel={t(ON_CALL_SILENCE_CONFIRM)}
         onConfirm={() => {
-          if (silencing) saveChannel(silencing, false);
+          silencing?.turnOff();
           setSilencing(null);
         }}
       />

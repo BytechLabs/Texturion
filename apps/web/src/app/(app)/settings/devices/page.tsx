@@ -11,10 +11,17 @@ import type { FoldedDevice } from "@/components/settings/fold-devices";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ItemRow } from "@/components/ui/item-row";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { LoadError } from "@/components/ui/load-error";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import {
   useMySessions,
@@ -195,7 +202,8 @@ function MyDevices() {
 interface TeammateDevices {
   memberId: string;
   name: string;
-  lastActiveAt: string;
+  /** Latest first. */
+  devices: FoldedDevice[];
 }
 
 /**
@@ -206,23 +214,19 @@ interface TeammateDevices {
 function devicesByTeammate(
   sessions: readonly WorkspaceSession[],
   teammates: readonly Member[],
-  fallbackName: string,
+  t: Translate,
 ): TeammateDevices[] {
   return teammates
-    .flatMap((member) => {
-      const times = sessions
-        .filter((session) => session.member_id === member.id)
-        .map((session) => session.last_active_at)
-        .toSorted();
-      const lastActiveAt = times.at(-1);
-      if (lastActiveAt === undefined) return [];
-      return {
-        memberId: member.id,
-        name: member.display_name?.trim() || fallbackName,
-        lastActiveAt,
-      };
-    })
-    .toSorted((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
+    .map((member) => ({
+      memberId: member.id,
+      name: member.display_name?.trim() || t("appShell.devicesACrewMember"),
+      devices: foldDevices(
+        sessions.filter((session) => session.member_id === member.id),
+        (session) => deviceName(session, t),
+      ),
+    }))
+    .filter(({ devices }) => devices.length > 0)
+    .toSorted((a, b) => b.devices[0].lastActiveAt.localeCompare(a.devices[0].lastActiveAt));
 }
 
 function TeamDevices() {
@@ -232,26 +236,28 @@ function TeamDevices() {
   const members = useMembers();
   const revoke = useRevokeMemberSessions();
   const [target, setTarget] = useState<TeammateDevices | null>(null);
+  const [isAsking, setIsAsking] = useState(false);
 
   const teammates = (members.data?.data ?? []).filter(
     (member) =>
       member.deactivated_at === null && member.user_id !== userId && member.role !== "owner",
   );
-  const rows = devicesByTeammate(
-    sessions.data?.data ?? [],
-    teammates,
-    t("appShell.devicesACrewMember"),
-  );
+  const rows = devicesByTeammate(sessions.data?.data ?? [], teammates, t);
   const isLoading = sessions.isPending || members.isPending;
   const isFailed = sessions.isError || members.isError;
 
   if (!isLoading && !isFailed && rows.length === 0) return null;
 
+  function close() {
+    setTarget(null);
+    setIsAsking(false);
+  }
+
   function signOutMember() {
     if (!target) return;
     revoke.mutate(target.memberId, {
       onSuccess: (result) => {
-        setTarget(null);
+        close();
         toast.success(
           result.sessions === 0
             ? t("appShell.devicesTheyHadNothing")
@@ -306,16 +312,37 @@ function TeamDevices() {
                 </Avatar>
               }
               title={row.name}
-              detail={lastActive(row.lastActiveAt, t)}
+              detail={lastActive(row.devices[0].lastActiveAt, t)}
               onOpen={() => setTarget(row)}
             />
           ))}
         </div>
       )}
 
+      <Dialog open={target !== null && !isAsking} onOpenChange={close}>
+        <DialogContent
+          className="max-h-[85vh] overflow-y-auto sm:max-w-sm"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle className="px-4 leading-tight break-words sm:pr-6 sm:pl-0">
+              {target?.name}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="divide-y divide-border-subtle">
+            {target?.devices.map((device) => (
+              <DeviceRow key={device.sessionIds[0]} device={device} showsPlace />
+            ))}
+          </div>
+          <Button type="button" variant="outline" onClick={() => setIsAsking(true)}>
+            {t("appShell.devicesSignThemOut")}
+          </Button>
+        </DialogContent>
+      </Dialog>
+
       <ConfirmDialog
-        open={target !== null}
-        onOpenChange={() => setTarget(null)}
+        open={target !== null && isAsking}
+        onOpenChange={close}
         title={t("appShell.devicesSignMemberOutTitle", {
           name: target?.name ?? "",
         })}

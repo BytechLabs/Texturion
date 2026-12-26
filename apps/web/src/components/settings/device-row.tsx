@@ -7,12 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { ItemRow } from "@/components/ui/item-row";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
-import type { DeviceSession, SessionClient } from "@/lib/api/sessions";
+import type { SessionClient } from "@/lib/api/sessions";
 import { browserAndSystem } from "@/lib/format/browser-name";
-import { formatTimestamp } from "@/lib/format/time";
+import { timeInWords } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
-import type { FoldedDevice } from "./fold-devices";
+import type { FoldedDevice, SignIn } from "./fold-devices";
 
 const CLIENT_ICON: Record<SessionClient, LucideIcon> = {
   web: Monitor,
@@ -31,7 +31,7 @@ const CLIENT_LABEL = {
 } as const satisfies Record<SessionClient, string>;
 
 /** "Chrome on Windows" or "Android app". The user agent itself tells nobody anything and never shows. */
-export function deviceName(session: DeviceSession, t: Translate): string {
+export function deviceName(session: SignIn, t: Translate): string {
   const browser =
     session.client === "web" && session.user_agent ? browserAndSystem(session.user_agent) : null;
   return browser
@@ -40,11 +40,20 @@ export function deviceName(session: DeviceSession, t: Translate): string {
 }
 
 export function lastActive(at: string, t: Translate): string {
-  return t("settings.deviceLastActive", { when: formatTimestamp(at, { style: "long", t }) });
+  return t("settings.deviceLastActive", { when: timeInWords(at, t, "long") });
 }
 
 /** One device. This one is in use now, so it has no time. */
-export function DeviceRow({ device, onOpen }: { device: FoldedDevice; onOpen?: () => void }) {
+export function DeviceRow({
+  device,
+  showsPlace = false,
+  onOpen,
+}: {
+  device: FoldedDevice;
+  /** For a list whose rows open nothing that says it. */
+  showsPlace?: boolean;
+  onOpen?: () => void;
+}) {
   const t = useT();
   const Icon = CLIENT_ICON[device.client] ?? CLIENT_ICON.unknown;
   return (
@@ -64,7 +73,14 @@ export function DeviceRow({ device, onOpen }: { device: FoldedDevice; onOpen?: (
           </Badge>
         )
       }
-      detail={!device.current && lastActive(device.lastActiveAt, t)}
+      detail={
+        !device.current && (
+          <>
+            {showsPlace && device.location && <span className="block">{device.location}</span>}
+            {lastActive(device.lastActiveAt, t)}
+          </>
+        )
+      }
       onOpen={onOpen}
     />
   );

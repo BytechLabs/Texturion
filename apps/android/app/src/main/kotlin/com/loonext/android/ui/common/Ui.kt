@@ -31,7 +31,11 @@ import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.TimestampBucket
+import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.core.time.timestampShape
 import java.time.Instant
+import java.time.ZoneId
 import androidx.compose.ui.semantics.contentDescription
 import com.loonext.android.core.i18n.LocalAppLocale
 
@@ -373,6 +377,31 @@ inline fun timedText(
 ): TimedText {
     val locale = LocalAppLocale.current
     return timedText(locale, label ?: { relativeTime(it.orEmpty(), locale = locale) }) { time -> build(time) }
+}
+
+/** "just now" or "8 minutes ago", where a list would say "8m"; null past the first hour. */
+fun minutesAgoInWords(iso: String, locale: String?, now: Instant = Instant.now()): String? {
+    val at = parseServerTime(iso) ?: return null
+    val shape = timestampShape(at.toEpochMilli(), now.toEpochMilli(), ZoneId.systemDefault())
+    return when {
+        shape.bucket == TimestampBucket.NOW -> AppStrings.translate(locale, "thread.agoJustNow")
+        shape.bucket != TimestampBucket.MINUTES_AGO -> null
+        shape.minutes == 1 -> AppStrings.translate(locale, "thread.agoOneMinute")
+        else -> AppStrings.translate(
+            locale, "thread.agoMinutes", mapOf("count" to shape.minutes.toString()),
+        )
+    }
+}
+
+/** A line whose time reads as a sentence: the first hour in words, where a list would say "8m". */
+@Composable
+fun timeInWords(build: @Composable (time: (String?) -> String) -> String): TimedText {
+    val locale = LocalAppLocale.current
+    return timedText(
+        label = { iso ->
+            minutesAgoInWords(iso.orEmpty(), locale) ?: relativeTime(iso.orEmpty(), locale = locale)
+        },
+    ) { time -> build(time) }
 }
 
 /**

@@ -76,18 +76,18 @@ class DevicesLogicTest {
             listOf(
                 signedIn("m-tech", "2026-07-20T12:00:00Z"),
                 signedIn("m-tech", "2026-07-21T12:00:00Z"),
+                signedIn("m-tech", "2026-07-19T12:00:00Z").copy(client = SessionClient.WEB),
                 signedIn("m-admin", "2026-07-26T12:00:00Z"),
                 signedIn("m-somebody-else", "2026-07-28T12:00:00Z"),
             ),
             listOf(teammate("tech", "Riley"), teammate("admin", ""), teammate("away", "Jo")),
-            "A teammate",
         )
         assertEquals(
             listOf(
-                TeammateDevices("m-admin", "A teammate", "2026-07-26T12:00:00Z"),
-                TeammateDevices("m-tech", "Riley", "2026-07-21T12:00:00Z"),
+                Triple("m-admin", "A teammate", listOf("2026-07-26T12:00:00Z")),
+                Triple("m-tech", "Riley", listOf("2026-07-21T12:00:00Z", "2026-07-19T12:00:00Z")),
             ),
-            rows,
+            rows.map { row -> Triple(row.memberId, row.name, row.devices.map { it.lastActiveAt }) },
         )
     }
 

@@ -1,22 +1,27 @@
 import SwiftUI
 
-/// The fourth choice: not a mode the server knows, but the list of nine kinds.
+/// Two choices that are not a mode the server knows: the list of nine kinds, and push off.
 private let perKind = "per_kind"
+private let never = "never"
 
-/// What push has of its own, under its switch: when notifications arrive, the daily summary
-/// and quiet hours. The web twin is `apps/web/src/components/settings/push-timing-rows.tsx`.
+/// What holds on all of somebody's devices: when notifications arrive, the daily summary and
+/// quiet hours. "Never" turns push off everywhere, once `onNever` has asked whoever is on
+/// call. The web twin is `apps/web/src/components/settings/push-timing-rows.tsx`.
 @MainActor
 struct PushTimingRows: View {
     let prefs: NotificationPrefs
     let onSave: @MainActor (NotificationPrefs) -> Void
+    let onNever: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
     @State private var isChoosing = false
+    /// The question for whoever is on call can only show once the sheet is gone.
+    @State private var choseNever = false
 
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     var body: some View {
-        let choice = t(choiceLabelKey(prefs.sharedMode ?? perKind))
+        let choice = t(choiceLabelKey(prefs.savedChoice))
         SettingsRowAnchor(anchor: "delivery-modes") {
             ItemRow(
                 title: t("domain.deliveryWhen"),
@@ -24,11 +29,21 @@ struct PushTimingRows: View {
                 onOpen: { isChoosing = true }
             )
         }
-        .sheet(isPresented: $isChoosing) { DeliveryChoicesSheet(prefs: prefs, onSave: onSave) }
-        Divider()
-        dailySummary
-        Divider()
-        SettingsRowAnchor(anchor: "quiet-hours-row") { quietHours }
+        .sheet(isPresented: $isChoosing, onDismiss: {
+            if choseNever { onNever() }
+            choseNever = false
+        }) {
+            DeliveryChoicesSheet(prefs: prefs, onSave: onSave) {
+                choseNever = true
+                isChoosing = false
+            }
+        }
+        if prefs.push_enabled {
+            Divider()
+            dailySummary
+            Divider()
+            SettingsRowAnchor(anchor: "quiet-hours-row") { quietHours }
+        }
     }
 
     /// No switch while notifications are waiting for the summary: it cannot be off then.
@@ -105,6 +120,7 @@ private func choiceLabelKey(_ choice: String) -> String {
     case OnCall.deliveryBatched: "domain.deliveryBatched"
     case OnCall.deliverySummary: "domain.deliverySummary"
     case perKind: "domain.deliveryPerKind"
+    case never: "domain.deliveryNever"
     default: "domain.deliveryImmediate"
     }
 }
@@ -115,21 +131,26 @@ private func choiceLabelKey(_ choice: String) -> String {
 struct DeliveryChoicesSheet: View {
     let prefs: NotificationPrefs
     let onSave: @MainActor (NotificationPrefs) -> Void
+    let onNever: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
     @State private var choosingPerKind = false
 
     private let each = [OnCall.deliveryImmediate, OnCall.deliveryBatched, OnCall.deliverySummary]
 
-    private var choice: String { choosingPerKind ? perKind : prefs.sharedMode ?? perKind }
+    private var choice: String { choosingPerKind ? perKind : prefs.savedChoice }
 
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     var body: some View {
-        SettingSheet(title: t(OnCall.deliveryHeadingKey), message: t(OnCall.deliveryUrgentAlwaysKey)) {
+        let urgent = t(OnCall.deliveryUrgentAlwaysKey)
+        SettingSheet(
+            title: t(OnCall.deliveryHeadingKey),
+            message: prefs.push_enabled ? TimedText(visible: urgent, spoken: urgent) : nil
+        ) {
             VStack(alignment: .leading, spacing: 8) {
                 ChoiceCards(
-                    options: (each + [perKind]).map { option in
+                    options: (each + [perKind, never]).map { option in
                         let key = choiceLabelKey(option)
                         return ChoiceOption(option, title: t(key), detail: t("\(key)Detail"))
                     },
@@ -137,7 +158,15 @@ struct DeliveryChoicesSheet: View {
                 ) { next in
                     Haptics.tap()
                     choosingPerKind = next == perKind
-                    if next != perKind { onSave(prefs.withModes { _ in next }) }
+                    if next == never {
+                        onNever()
+                    } else if next != perKind {
+                        onSave(prefs.withModes { _ in next })
+                    } else if !prefs.push_enabled {
+                        var on = prefs
+                        on.push_enabled = true
+                        onSave(on)
+                    }
                 }
                 if choice == perKind {
                     ForEach(OnCall.localisedCategoryLabels(appLocale), id: \.key) { category in
@@ -150,7 +179,7 @@ struct DeliveryChoicesSheet: View {
                         }
                     }
                 }
-                if prefs.modes.contains(OnCall.deliveryBatched) {
+                if choice != never, prefs.modes.contains(OnCall.deliveryBatched) {
                     Divider()
                     groupEveryRow
                 }
@@ -240,14 +269,17 @@ extension NotificationPrefs {
     /// The one answer that covers every kind, or nil when they differ.
     var sharedMode: String? { modes.count == 1 ? modes.first : nil }
 
-    /// These preferences with every kind set to what `pick` says, and the times that go
-    /// with it.
+    fileprivate var savedChoice: String { push_enabled ? sharedMode ?? perKind : never }
+
+    /// These preferences with push on, every kind set to what `pick` says, and the times that
+    /// go with it.
     func withModes(_ pick: (_ category: String) -> String) -> NotificationPrefs {
         var modes: [String: String] = [:]
         for category in OnCall.localisedCategoryLabels() where pick(category.key) != OnCall.deliveryImmediate {
             modes[category.key] = pick(category.key)
         }
         var next = self
+        next.push_enabled = true
         next.delivery = modes
         next.batch_window_minutes = modes.values.contains(OnCall.deliveryBatched)
             ? batch_window_minutes ?? OnCall.defaultBatchWindow

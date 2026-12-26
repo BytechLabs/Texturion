@@ -95,6 +95,37 @@ func timedText(
     return TimedText(visible: visible, spoken: spoken)
 }
 
+/// "just now" or "8 minutes ago", where a list would say "8m"; nil past the first hour.
+func minutesAgoInWords(since date: Date, locale: String?, now: Date = Date()) -> String? {
+    let shape = timestampShape(
+        atMs: Int64(date.timeIntervalSince1970 * 1000),
+        nowMs: Int64(now.timeIntervalSince1970 * 1000),
+        timeZone: .current
+    )
+    switch shape.bucket {
+    case .now:
+        return AppStrings.translate(locale, "thread.agoJustNow")
+    case .minutesAgo where shape.minutes == 1:
+        return AppStrings.translate(locale, "thread.agoOneMinute")
+    case .minutesAgo:
+        return AppStrings.translate(locale, "thread.agoMinutes", ["count": String(shape.minutes)])
+    default:
+        return nil
+    }
+}
+
+/// A line whose time reads as a sentence: the first hour in words, where a list would say "8m".
+func timeInWords(locale: String?, _ build: (_ time: (String?) -> String) -> String) -> TimedText {
+    timedText(
+        locale: locale,
+        drawTime: { iso in
+            let inWords = parseWireTimestamp(iso ?? "").flatMap { minutesAgoInWords(since: $0, locale: locale) }
+            return inWords ?? relativeTime(iso ?? "")
+        },
+        build
+    )
+}
+
 extension View {
     /// VoiceOver says `text.spoken` for the Text that draws `text.visible`.
     func spokenAs(_ text: TimedText) -> some View {

@@ -33,12 +33,13 @@ class PushTimingRowsTest {
 
     private val everythingAtOnce = NotificationPrefs(email_enabled = true, push_enabled = true)
     private val saves = mutableListOf<NotificationPrefs>()
+    private var timesNever = 0
 
     private fun show(prefs: NotificationPrefs = everythingAtOnce) {
         compose.setContent {
             LoonextTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    PushTimingRows(prefs, onSave = { saves += it })
+                    PushTimingRows(prefs, onSave = { saves += it }, onNever = { timesNever++ })
                 }
             }
         }
@@ -97,6 +98,25 @@ class PushTimingRowsTest {
                 batch_window_minutes = 30,
             ),
         )
+        press("Straight away")
+        assertEquals(listOf(everythingAtOnce), saves)
+    }
+
+    @Test
+    fun `never is for every device, and closes the choices`() {
+        showChoices()
+        press("Never")
+        compose.waitForIdle()
+        assertEquals(1, timesNever)
+        assertTrue(saves.isEmpty())
+        compose.onAllNodesWithText("Grouped up").assertCountEquals(0)
+    }
+
+    @Test
+    fun `with push off only the choice is left, and any other one turns it back on`() {
+        showChoices(everythingAtOnce.copy(push_enabled = false))
+        compose.onAllNodes(isToggleable()).assertCountEquals(0)
+        compose.onAllNodesWithText("always come straight through", substring = true).assertCountEquals(0)
         press("Straight away")
         assertEquals(listOf(everythingAtOnce), saves)
     }

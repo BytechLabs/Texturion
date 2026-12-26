@@ -1092,7 +1092,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.greetingInUse" to "In use",
 
         // -- What's new ------------------------------------------------------
-        "settingsMore.whatsNewBadge" to "New",
 
         // -- The workspace itself --------------------------------------------
         // `{business_name}` in the description below is a MERGE FIELD, not an
@@ -2337,7 +2336,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.greetingInUse" to "Utilisé",
 
         // -- What's new ------------------------------------------------------
-        "settingsMore.whatsNewBadge" to "Nouveau",
 
         // -- The workspace itself --------------------------------------------
         "settingsMore.workspaceName" to "Nom de l'entreprise",

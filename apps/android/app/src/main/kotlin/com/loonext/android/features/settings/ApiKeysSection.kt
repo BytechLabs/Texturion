@@ -39,6 +39,7 @@ import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
+import com.loonext.android.ui.common.timeInWords
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -100,7 +101,7 @@ fun ApiKeysSection(scope: SettingsScope) {
             val limit = t("apiKeys.capReached", "count" to cap.toString()).takeIf { cap > 0 && live.size >= cap }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ReadOnlyLine(t("apiKeys.intro"), DeveloperPageMargin.padding(bottom = 4.dp))
+                DeveloperIntro(t("apiKeys.intro"))
 
                 newToken?.let { token ->
                     ShownOnceCard(
@@ -142,8 +143,6 @@ fun ApiKeysSection(scope: SettingsScope) {
                 }
 
                 if (switchedOff.isNotEmpty()) SwitchedOffKeysCard(switchedOff)
-
-                DeveloperGuideButton()
             }
         }
     }
@@ -217,7 +216,7 @@ private fun ApiKeyRow(scope: SettingsScope, apiKey: ApiKey, onSwitchedOff: () ->
 
     ItemRow(
         title = apiKey.name,
-        detail = timedText { time ->
+        detail = timeInWords { time ->
             apiKey.lastUsedAt?.let { t("apiKeys.lastUsed", "when" to time(it)) } ?: t("apiKeys.neverUsed")
         },
         onOpen = { isOpen = true },
@@ -267,7 +266,7 @@ private fun SwitchOffDialog(
     val coroutineScope = rememberCoroutineScope()
     var isBusy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val body = timedText { time ->
+    val body = timeInWords { time ->
         listOfNotNull(
             t("apiKeys.revokeBody"),
             apiKey.lastUsedAt?.let { t("apiKeys.revokeUsedWarning", "when" to time(it)) },

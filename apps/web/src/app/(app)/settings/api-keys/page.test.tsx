@@ -85,6 +85,12 @@ describe("the API keys page", () => {
     );
   });
 
+  it("says in words how long ago a key was used, so 6 minutes never reads as 6 months", async () => {
+    const at = new Date(Date.now() - 6.5 * 60_000).toISOString();
+    show([{ ...ZAPIER, last_used_at: at }], () => null);
+    await expect(screen.findByText("Last used 6 minutes ago")).resolves.toBeDefined();
+  });
+
   it("folds switched-off keys away, with nothing to press", async () => {
     show([ZAPIER, OLD_WEBSITE], () => null);
     await press("Switched off");

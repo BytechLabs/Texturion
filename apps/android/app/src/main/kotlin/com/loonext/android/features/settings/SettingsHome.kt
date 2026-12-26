@@ -448,7 +448,7 @@ fun SettingsHome(
                             SettingsSection.AuditLog -> AuditLogSection(settingsScope)
                             SettingsSection.Help -> HelpSection(settingsScope)
 
-                            SettingsSection.WhatsNew -> WhatsNewSection(joinedAt = company.created_at)
+                            SettingsSection.WhatsNew -> WhatsNewSection()
 
                             SettingsSection.Webhooks ->
                                 WebhooksSection(settingsScope)

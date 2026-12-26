@@ -166,9 +166,10 @@ final class ApiKeysAndConnectionsTests: XCTestCase {
     // MARK: - Pictures
 
     func testApiKeysInBothThemes() async throws {
+        let sixMinutesAgo = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-380))
         let keys = """
         {"cap":10,"live":1,"keys":[{"id":"k1","name":"Zapier","token_prefix":"lnx_4f2a91c0",\
-        "scopes":["contacts:read","tasks:read","webhooks:manage"],"last_used_at":null},\
+        "scopes":["contacts:read","tasks:read","webhooks:manage"],"last_used_at":"\(sixMinutesAgo)"},\
         {"id":"k2","name":"Old website","token_prefix":"lnx_77ab01ff","scopes":["contacts:read"],\
         "revoked_at":"2026-11-25T15:00:00Z"}]}
         """

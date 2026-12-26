@@ -160,9 +160,18 @@ describe("your team's devices", () => {
     expect(team.getAllByText(/^Last active/)).toHaveLength(2);
   });
 
-  it("says it signs them out everywhere before it does", () => {
+  it("shows somebody's devices, and says it signs them out everywhere before it does", () => {
+    crew.rows.push({ ...teamDevice("s-5", "m-2", "2026-07-19T12:00:00.000Z"), client: "web" });
     render(<DevicesSettingsPage />);
     fireEvent.click(screen.getByRole("button", { name: /Riley Tech/ }));
+    const theirs = within(screen.getByRole("dialog", { name: "Riley Tech" }));
+    // Two sign-ins of the phone read the same, so they are one line.
+    expect(theirs.getAllByText("iPhone or iPad")).toHaveLength(1);
+    expect(theirs.getByText("Web browser")).toBeInstanceOf(Element);
+    expect(theirs.getAllByText("Hamilton, Ontario, CA")).toHaveLength(2);
+    expect(screen.queryByText(/signed out on every device/)).toBeNull();
+
+    fireEvent.click(theirs.getByRole("button", { name: "Sign them out" }));
     expect(screen.getByText(/signed out on every device/)).toBeInstanceOf(Element);
     expect(signOutMember).not.toHaveBeenCalled();
 

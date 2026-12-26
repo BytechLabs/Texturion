@@ -508,15 +508,13 @@ enum InboxStrings {
                 "When a new conversation starts, or a customer writes back after a while.",
             "inbox.notifEmailOffSupporting":
                 "Billing, usage and registration emails still come to you.",
-            "inbox.notifPushTitle": "Push notifications",
-            "inbox.notifPushSupporting": "On your phone and computer, even when Loonext is closed.",
-            "inbox.notifPushOffSupporting":
-                "Turn them on to choose when they arrive and set quiet hours.",
+            "inbox.notifPushTitle": "Notifications on this phone",
+            "inbox.notifPushSupporting": "Even when Loonext is closed.",
             "inbox.notifOnCallTitle": "You're on call",
             "inbox.notifPushUnavailable":
                 "Push isn't available in this build yet. Everything still shows "
                 + "up in the app.",
-            "inbox.notifTurnOn": "Turn on here",
+            "inbox.notifDeviceBlocked": "Blocked",
             "inbox.notifDeviceBlockedBody": "Off for Loonext in this phone's settings.",
             "inbox.notifOpenSettings": "Open settings",
             "inbox.deliveryGroupEvery": "Group them every",
@@ -969,17 +967,13 @@ enum InboxStrings {
             "inbox.notifEmailOffSupporting":
                 "Vous recevez quand même les courriels de facturation, d'utilisation et "
                 + "d'inscription.",
-            "inbox.notifPushTitle": "Notifications poussées",
-            "inbox.notifPushSupporting":
-                "Sur votre téléphone et votre ordinateur, même quand Loonext est fermé.",
-            "inbox.notifPushOffSupporting":
-                "Activez-les pour choisir quand elles arrivent et définir des heures de "
-                + "silence.",
+            "inbox.notifPushTitle": "Notifications sur ce téléphone",
+            "inbox.notifPushSupporting": "Même quand Loonext est fermé.",
             "inbox.notifOnCallTitle": "Vous êtes de garde",
             "inbox.notifPushUnavailable":
                 "Les notifications poussées ne sont pas encore offertes dans "
                 + "cette version. Tout reste visible dans l'application.",
-            "inbox.notifTurnOn": "Activer ici",
+            "inbox.notifDeviceBlocked": "Bloquées",
             "inbox.notifDeviceBlockedBody":
                 "Désactivées pour Loonext dans les paramètres de ce téléphone.",
             "inbox.notifOpenSettings": "Ouvrir les paramètres",

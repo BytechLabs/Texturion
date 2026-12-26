@@ -137,15 +137,12 @@ object ContactsTasksStrings : AppStrings.Section {
             "When a new conversation starts, or a customer writes back after a while.",
         "contactsTasks.notifEmailOffSupporting" to
             "Billing, usage and registration emails still come to you.",
-        "contactsTasks.notifPushTitle" to "Push notifications",
-        "contactsTasks.notifPushSupporting" to
-            "On your phone and computer, even when Loonext is closed.",
-        "contactsTasks.notifPushOffSupporting" to
-            "Turn them on to choose when they arrive and set quiet hours.",
+        "contactsTasks.notifPushTitle" to "Notifications on this phone",
+        "contactsTasks.notifPushSupporting" to "Even when Loonext is closed.",
         "contactsTasks.notifOnCallTitle" to "You're on call",
         "contactsTasks.notifPushUnavailable" to
             "Push isn't available in this build yet. Everything still shows up in the app.",
-        "contactsTasks.notifTurnOn" to "Turn on here",
+        "contactsTasks.notifDeviceBlocked" to "Blocked",
         "contactsTasks.notifDeviceBlockedBody" to "Off for Loonext in this phone's settings.",
         "contactsTasks.notifOpenSettings" to "Open settings",
         "contactsTasks.deliveryGroupEvery" to "Group them every",
@@ -1028,16 +1025,13 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifEmailOffSupporting" to
             "Vous recevez quand même les courriels de facturation, d'utilisation et " +
             "d'inscription.",
-        "contactsTasks.notifPushTitle" to "Notifications poussées",
-        "contactsTasks.notifPushSupporting" to
-            "Sur votre téléphone et votre ordinateur, même quand Loonext est fermé.",
-        "contactsTasks.notifPushOffSupporting" to
-            "Activez-les pour choisir quand elles arrivent et définir des heures de silence.",
+        "contactsTasks.notifPushTitle" to "Notifications sur ce téléphone",
+        "contactsTasks.notifPushSupporting" to "Même quand Loonext est fermé.",
         "contactsTasks.notifOnCallTitle" to "Vous êtes de garde",
         "contactsTasks.notifPushUnavailable" to
             "Les notifications poussées ne sont pas encore offertes dans cette " +
             "version. Tout reste visible dans l'application.",
-        "contactsTasks.notifTurnOn" to "Activer ici",
+        "contactsTasks.notifDeviceBlocked" to "Bloquées",
         "contactsTasks.notifDeviceBlockedBody" to
             "Désactivées pour Loonext dans les paramètres de ce téléphone.",
         "contactsTasks.notifOpenSettings" to "Ouvrir les paramètres",

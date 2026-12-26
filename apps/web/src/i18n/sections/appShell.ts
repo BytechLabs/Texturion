@@ -168,7 +168,6 @@ export const appShellEn = {
 
   // ── Settings › What's new ─────────────────────────────────────────────────
   whatsNewTitle: "What's new",
-  whatsNewBadge: "New",
 
   // ── Settings › Help ───────────────────────────────────────────────────────
   helpTitle: "Help",
@@ -351,10 +350,8 @@ export const appShellEn = {
     "while.",
   notifEmailOffBody:
     "Billing, usage and registration emails still come to you.",
-  notifPushLabel: "Push notifications",
-  notifPushBody: "On your phone and computer, even when Loonext is closed.",
-  notifPushOffBody:
-    "Turn them on to choose when they arrive and set quiet hours.",
+  notifPushLabel: "Notifications on this device",
+  notifPushBody: "Even when Loonext is closed.",
   notifTeamTitle: "For everyone on your team",
 
   // ── Settings › Team ───────────────────────────────────────────────────────
@@ -783,7 +780,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Nouveautés ───────────────────────────────────────────────
   whatsNewTitle: "Nouveautés",
-  whatsNewBadge: "Nouveau",
 
   // ── Paramètres › Aide ─────────────────────────────────────────────────────
   helpTitle: "Aide",
@@ -987,13 +983,8 @@ export const appShellFr: Translated<typeof appShellEn> = {
   notifEmailOffBody:
     "Vous recevez quand même les courriels de facturation, d'utilisation " +
     "et d'inscription.",
-  notifPushLabel: "Notifications poussées",
-  notifPushBody:
-    "Sur votre téléphone et votre ordinateur, même quand Loonext est " +
-    "fermé.",
-  notifPushOffBody:
-    "Activez-les pour choisir quand elles arrivent et définir des heures " +
-    "de silence.",
+  notifPushLabel: "Notifications sur cet appareil",
+  notifPushBody: "Même quand Loonext est fermé.",
   notifTeamTitle: "Pour toute votre équipe",
 
   // ── Paramètres › Équipe ───────────────────────────────────────────────────

@@ -1,109 +1,94 @@
 "use client";
 
 import { SettingRow } from "@/components/settings/setting-row";
-import { Button } from "@/components/ui/button";
+import { WarnBadge } from "@/components/settings/warn-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
 import { isIosBrowserTab, permissionRecoverySteps } from "@/lib/push/support";
 import { usePushSubscription } from "@/lib/push/use-push-subscription";
 
 /**
- * Push, as one switch. It belongs to the person and covers all their devices,
- * but a browser stays silent until it has been allowed too, so switching push
- * on also asks for this browser. While this browser still has to be turned on,
- * the button for that takes the switch's place: a switch that shows on beside a
- * silent device reads as working.
+ * Notifications on this device: one switch that is on only while they arrive here.
+ * Where they can't, what is wrong and how to allow it take the switch's place.
+ * All of somebody's devices are turned off under "When they arrive".
  *
  * The browser's own permission question only ever follows a press here or in
  * the notification list, never a page load.
  */
 export function PushSetting({
   enabled,
-  onChange,
+  onEnable,
+  confirmOff,
 }: {
+  /** Push belongs to the person: while it is off, no device gets any. */
   enabled: boolean;
-  onChange: (enabled: boolean) => void;
+  onEnable: () => void;
+  /** Runs `turnOff`, after asking whoever is on call. */
+  confirmOff: (turnOff: () => void) => void;
 }) {
   const t = useT();
   const push = usePushSubscription();
-  const isOffHere = enabled && (push.phase === "idle" || push.phase === "subscribing");
+  const { phase, error } = push;
 
-  function toggle(next: boolean) {
-    onChange(next);
-    if (next && push.phase === "idle") void push.subscribe();
+  const row = { label: t("appShell.notifPushLabel") };
+  if (enabled && phase === "unsupported") {
+    return <SettingRow {...row} hint={unsupportedHint(t)} />;
+  }
+  if (enabled && phase === "denied") {
+    return (
+      <SettingRow
+        {...row}
+        hint={permissionRecoverySteps(navigator.userAgent, t)}
+        control={<WarnBadge>{t("misc.pushBlocked")}</WarnBadge>}
+      />
+    );
   }
 
-  let control = <Switch id="pref-push" checked={enabled} onCheckedChange={toggle} />;
-  if (enabled && push.phase === "initializing") {
-    control = (
-      <Skeleton className="h-[1.15rem] w-8 rounded-full" aria-label={t("misc.pushCheckingAria")} />
-    );
-  } else if (isOffHere) {
-    control = (
-      <Button
-        size="sm"
-        disabled={push.phase === "subscribing"}
-        onClick={() => void push.subscribe()}
-      >
-        {t(push.phase === "subscribing" ? "misc.pushTurningOn" : "misc.pushTurnOnHere")}
-      </Button>
-    );
+  function toggle(on: boolean) {
+    if (!on) {
+      confirmOff(() => void push.unsubscribe());
+      return;
+    }
+    if (!enabled) onEnable();
+    if (phase === "idle") void push.subscribe();
   }
 
   return (
     <SettingRow
-      htmlFor={isOffHere ? undefined : "pref-push"}
-      label={t("appShell.notifPushLabel")}
-      hint={t(enabled ? "appShell.notifPushBody" : "appShell.notifPushOffBody")}
-      control={control}
+      {...row}
+      htmlFor="pref-push"
+      hint={t("appShell.notifPushBody")}
+      control={
+        enabled && phase === "initializing" ? (
+          <Skeleton
+            className="h-[1.15rem] w-8 rounded-full"
+            aria-label={t("misc.pushCheckingAria")}
+          />
+        ) : (
+          <Switch
+            id="pref-push"
+            checked={enabled && (phase === "subscribed" || phase === "subscribing")}
+            disabled={phase === "subscribing" || phase === "unsubscribing"}
+            onCheckedChange={toggle}
+          />
+        )
+      }
     >
-      {enabled && <ThisDevice push={push} />}
-    </SettingRow>
-  );
-}
-
-/** Why this browser can't, or the way to silence only this one. */
-function ThisDevice({ push }: { push: ReturnType<typeof usePushSubscription> }) {
-  const t = useT();
-  const { phase, error } = push;
-
-  if (phase === "unsupported") {
-    const needsInstall = isIosBrowserTab(
-      navigator.userAgent,
-      window.matchMedia("(display-mode: standalone)").matches,
-    );
-    return (
-      <p className="text-sm">
-        {t(needsInstall ? "misc.pushIosInstall" : "misc.pushUnsupported")}
-      </p>
-    );
-  }
-  if (phase === "denied") {
-    return (
-      <p className="text-sm">
-        {t("misc.pushBlockedInBrowser")}{" "}
-        {permissionRecoverySteps(navigator.userAgent, t)}
-      </p>
-    );
-  }
-  return (
-    <>
-      {(phase === "subscribed" || phase === "unsubscribing") && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={phase === "unsubscribing"}
-          onClick={() => void push.unsubscribe()}
-        >
-          {t(phase === "unsubscribing" ? "misc.pushTurningOff" : "misc.pushTurnOffHere")}
-        </Button>
-      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-    </>
+    </SettingRow>
   );
+}
+
+function unsupportedHint(t: Translate): string {
+  const needsInstall = isIosBrowserTab(
+    navigator.userAgent,
+    window.matchMedia("(display-mode: standalone)").matches,
+  );
+  return t(needsInstall ? "misc.pushIosInstall" : "misc.pushUnsupported");
 }
