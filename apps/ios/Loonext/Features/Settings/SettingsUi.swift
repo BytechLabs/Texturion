@@ -80,7 +80,8 @@ private struct AnchorHighlight: ViewModifier {
 }
 
 struct SettingsCard<Content: View>: View {
-    let title: String
+    /// Left out where the page's own title already says it.
+    let title: String?
     /// #719: this card's id in the settings index (see SettingsSearch.swift).
     var anchor: String?
     var description: String?
@@ -88,7 +89,7 @@ struct SettingsCard<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     init(
-        title: String,
+        title: String? = nil,
         anchor: String? = nil,
         description: String? = nil,
         phoneNumber: String? = nil,
@@ -103,16 +104,18 @@ struct SettingsCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CopyablePhoneNumber(number: phoneNumber, label: title)
-                .font(.golos(15, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-            if let description {
-                Text(description)
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted600)
-                    .padding(.top, 2)
+            if let title {
+                CopyablePhoneNumber(number: phoneNumber, label: title)
+                    .font(.golos(15, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                if let description {
+                    Text(description)
+                        .font(.golos(12))
+                        .foregroundStyle(BrandColor.muted600)
+                        .padding(.top, 2)
+                }
+                Spacer().frame(height: 12)
             }
-            Spacer().frame(height: 12)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)

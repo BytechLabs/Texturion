@@ -773,7 +773,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.resendInvite" to "Send again",
         "settingsMore.inviteResent" to "Invite sent again.",
         "settingsMore.revoke" to "Cancel invite",
-        "settingsMore.done" to "Done",
         "settingsMore.numberAccessDiffers" to "Different for {names}.",
 
         // -- Saved replies ---------------------------------------------------
@@ -2040,7 +2039,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.resendInvite" to "Renvoyer",
         "settingsMore.inviteResent" to "Invitation renvoyée.",
         "settingsMore.revoke" to "Annuler l'invitation",
-        "settingsMore.done" to "Terminé",
         "settingsMore.numberAccessDiffers" to "Différent pour {names}.",
 
         // -- Saved replies ---------------------------------------------------

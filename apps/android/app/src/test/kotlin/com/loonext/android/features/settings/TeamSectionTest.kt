@@ -17,13 +17,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.CompanyView
@@ -83,6 +84,14 @@ class TeamSectionTest {
         }
     }
 
+    private fun shootPage(name: String) {
+        compose.waitForIdle()
+        val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
+        file.outputStream().use {
+            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
     private fun choose(number: String, from: String, to: String) {
         compose.onNodeWithContentDescription("$number: $from").performClick()
         compose.waitForIdle()
@@ -129,7 +138,7 @@ class TeamSectionTest {
                 }
             }
         }
-        waitFor("Members")
+        waitFor("Dana (you)")
     }
 
     private fun isShown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
@@ -142,32 +151,48 @@ class TeamSectionTest {
         compose.waitForIdle()
     }
 
-    private fun openMenuOf(name: String) {
-        compose.onNodeWithContentDescription("More actions for $name").performClick()
+    /** Picks a role in the sheet that is open. */
+    private fun pickRole(from: String, to: String) {
+        compose.onAllNodes(hasText(from) and hasClickAction()).onLast().performClick()
+        compose.waitForIdle()
+        compose.onAllNodes(hasText(to, substring = true) and hasClickAction()).onLast().performClick()
         compose.waitForIdle()
     }
 
-    @Test
-    fun `a teammate can be removed from their menu and the owner cannot`() {
-        show()
-        openMenuOf("Dana")
-        assertTrue(isShown("Numbers they can use"))
-        assertTrue(!isShown("Remove from team"))
-        press("Numbers they can use")
-        waitFor("Done")
-        press("Done")
+    private fun invites(vararg invites: String) =
+        server.answer("GET /v1/invites", """{"data":[${invites.joinToString()}],"next_cursor":null}""")
 
-        openMenuOf("Sam")
+    private fun waitToSend() = compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
+
+    @Test
+    fun `pressing a teammate opens what can be changed, and the owner opens nothing`() {
+        show()
+        compose.onNode(hasText("Dana (you)") and hasClickAction()).assertDoesNotExist()
+        press("Sam")
         press("Remove from team")
         waitFor("Remove Sam?")
+        assertTrue("one window at a time", !isShown("Role"))
     }
 
     @Test
-    fun `a member who cannot manage the team gets no menus`() {
+    fun `an admin who gives up their own role is asked first`() {
+        team(person("m1", "Dana", "admin", userId = viewer.user_id), person("m2", "Sam", "owner"))
+        ownership(""""i_am_owner":false""")
+        show(role = "admin")
+        press("Dana (you)")
+        assertTrue(!isShown("Remove from team"))
+        pickRole(from = "Admin", to = "View only")
+        waitFor("Make me view only")
+        assertTrue(server.sent.isEmpty())
+    }
+
+    @Test
+    fun `a member who cannot manage the team has nothing to press`() {
         ownership(""""i_am_owner":false""")
         show(role = "member")
         waitFor("Only owners and admins can invite or remove teammates.")
-        assertTrue(compose.onAllNodes(hasContentDescription("More actions", substring = true)).fetchSemanticsNodes().isEmpty())
+        compose.onAllNodes(hasClickAction()).assertCountEquals(1)
+        assertTrue(isShown("Removed (1)"))
         assertTrue(!isShown("Ownership"))
     }
 
@@ -175,24 +200,15 @@ class TeamSectionTest {
     fun `people who left stay folded away until asked for`() {
         show()
         assertTrue(!isShown("Alex"))
-        press("Removed teammates")
+        press("Removed (1)")
         assertTrue(isShown("Alex"))
     }
 
     @Test
-    fun `the note appears when somebody wants to write one`() {
-        show()
-        assertTrue(!isShown("They see it once, when they join."))
-        press("Add a note")
-        assertTrue(isShown("They see it once, when they join."))
-        assertTrue(!isShown("Add a note"))
-    }
-
-    @Test
-    fun `a full team is offered a bigger plan in place of the form`() {
+    fun `a full team is offered a bigger plan in place of inviting`() {
         show(plan = "starter", seats = 2)
         waitFor("All 2 seats are in use.")
-        assertTrue(!isShown("Email"))
+        assertTrue(!isShown("Invite a teammate"))
         press("See plans")
         assertEquals(1, plansOpened)
     }
@@ -205,32 +221,33 @@ class TeamSectionTest {
     }
 
     @Test
-    fun `an expired invite is resent from its row and a live one from its menu`() {
-        server.answer(
-            "GET /v1/invites",
-            """{"data":[${invite("i1", "casey@example.com", 5)},${invite("i2", "books@example.com", -1)}],"next_cursor":null}""",
-        )
+    fun `an expired invite can be sent again and a waiting one cancelled`() {
+        invites(invite("i1", "casey@example.com", 5), invite("i2", "books@example.com", -1))
         server.answer("POST /v1/invites/i2/resend", invite("i2", "books@example.com", 7))
         show()
         waitFor("Expired")
-        press("Resend")
-        compose.waitUntil(10_000) { compose.waitForIdle(); "Invite resent." in messages }
+        shootPage("team-list")
+        press("books@example.com")
+        assertTrue(!isShown("Copy link"))
+        press("Send again")
+        compose.waitUntil(10_000) { compose.waitForIdle(); "Invite sent again." in messages }
         assertEquals("POST /v1/invites/i2/resend", server.sent.single().substringBefore(" {"))
 
-        openMenuOf("casey@example.com")
+        press("casey@example.com")
         press("Cancel invite")
         compose.waitUntil(10_000) { compose.waitForIdle(); "Invite cancelled." in messages }
         assertEquals("DELETE /v1/invites/i1", server.sent.last())
     }
 
     @Test
-    fun `with no email the phone shares a link, and an admin still needs one`() {
+    fun `a link is shared in one press, and a lost one gets a new link`() {
         val link = "https://app.example.test/invite/" + "A".repeat(43)
         val made = invite("i3", "", 7).dropLast(1) + ""","kind":"link","email_sent":false,"link":"$link"}"""
         server.answer("POST /v1/invites", made)
-        server.answer("GET /v1/invites", """{"data":[${invite("i3", "", 7).dropLast(1)},"kind":"link"}],"next_cursor":null}""")
+        invites(invite("i3", "", 7).dropLast(1) + ""","kind":"link"}""")
         show()
-        waitFor("New link".takeIf { isShown(it) } ?: "Invite link")
+        press("Invite a teammate")
+        shoot("team-invite")
         press("Share a link")
         var sheet: Intent? = null
         compose.waitUntil(10_000) {
@@ -243,23 +260,22 @@ class TeamSectionTest {
         assertTrue(server.sent.first(), !server.sent.first().contains("email"))
 
         server.answer("POST /v1/invites/i3/resend", made)
-        openMenuOf("Invite link")
+        press("Invite link")
+        shoot("team-invite-waiting")
         assertTrue(!isShown("Copy link"))
-        press("New link")
+        press("Share a new link")
         compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.any { "i3/resend" in it } }
     }
 
     @Test
     fun `the role can change before they join`() {
-        server.answer("GET /v1/invites", """{"data":[${invite("i1", "casey@example.com", 5)}],"next_cursor":null}""")
+        invites(invite("i1", "casey@example.com", 5))
         server.answer("PATCH /v1/invites/i1", invite("i1", "casey@example.com", 5))
         show()
         waitFor("casey@example.com")
-        // The members list, the form and the invite each have one; the invite's is last.
-        compose.onAllNodes(hasText("Member") and hasClickAction()).onLast().performClick()
-        compose.waitForIdle()
-        compose.onAllNodes(hasText("Bookkeeper", substring = true) and hasClickAction()).onLast().performClick()
-        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
+        press("casey@example.com")
+        pickRole(from = "Member", to = "Bookkeeper")
+        waitToSend()
         assertEquals("""PATCH /v1/invites/i1 {"role":"bookkeeper"}""", server.sent.single())
     }
 
@@ -269,11 +285,10 @@ class TeamSectionTest {
         val path = "/v1/numbers/n1/access/people/u-m2"
         server.answer("PUT $path", """{"phone_number_id":"n1","user_id":"u-m2","level":"note"}""")
         show()
-        openMenuOf("Sam")
-        press("Numbers they can use")
+        press("Sam")
         waitFor("Main office")
         choose("Main office, (415) 556-0101", from = "Can text", to = "Read and notes only")
-        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
+        waitToSend()
         assertEquals("""PUT $path {"level":"note"}""", server.sent.single())
         shoot("person-numbers")
 
@@ -284,36 +299,66 @@ class TeamSectionTest {
     }
 
     @Test
-    fun `an invite goes with the numbers chosen for it`() {
+    fun `an invite by email goes with the numbers and the note written for it`() {
         server.answer("GET /v1/numbers/access/newcomer", numbers("n1" to "text", "n2" to "text"))
         server.answer("POST /v1/invites", invite("i4", "casey@example.com", 7))
         show()
-        waitFor("Choose numbers")
-        press("Choose numbers")
-        choose("(415) 556-0102", from = "Can text", to = "Hidden")
+        press("Invite a teammate")
+        assertTrue("a link is texted, so it needs no note", !isShown("Add a note"))
+        press("Email")
         compose.onNode(hasText("Email") and hasSetTextAction()).performTextInput("casey@example.com")
-        press("Invite")
-        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
-        assertTrue(server.sent.first(), """"numbers":{"n2":"none"}""" in server.sent.first())
+        waitFor("Numbers they can use")
+        press("Numbers they can use")
+        choose("(415) 556-0102", from = "Can text", to = "Hidden")
+        press("Add a note")
+        assertTrue(isShown("They see it once, when they join."))
+        compose.onNode(hasText("Note") and hasSetTextAction()).performTextInput("Start at the Riverside house.")
+        shoot("team-invite-email")
+        press("Send invite")
+        waitToSend()
+        val sent = server.sent.first()
+        assertTrue(sent, """"numbers":{"n2":"none"}""" in sent && "Riverside" in sent)
+    }
+
+    @Test
+    fun `an admin is invited by email only`() {
+        show()
+        press("Invite a teammate")
+        pickRole(from = "Member", to = "Admin")
+        compose.onNode(hasText("Link") and hasClickAction()).assertDoesNotExist()
+        press("Send invite")
+        waitFor("Enter the teammate's email address.")
+        assertTrue(server.sent.isEmpty())
     }
 
     @Test
     fun `the numbers of an open invite can still change, and a bookkeeper has none to choose`() {
         val casey = invite("i1", "casey@example.com", 5).dropLast(1) + ""","numbers":{"n2":"none"}}"""
-        server.answer("GET /v1/invites", """{"data":[$casey,${invite("i2", "books@example.com", 5).replace("member", "bookkeeper")}],"next_cursor":null}""")
+        invites(casey, invite("i2", "books@example.com", 5).replace("member", "bookkeeper"))
         server.answer("GET /v1/numbers/access/newcomer", numbers("n1" to "text", "n2" to "text"))
         server.answer("PATCH /v1/invites/i1", casey)
         show()
         waitFor("casey@example.com")
-        openMenuOf("books@example.com")
+        press("books@example.com")
         assertTrue(!isShown("Numbers they can use"))
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        openMenuOf("casey@example.com")
-        press("Numbers they can use")
+        press("Copy link")
+        press("casey@example.com")
         waitFor("Main office")
         choose("Main office, (415) 556-0101", from = "Can text", to = "Read and notes only")
-        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
+        waitToSend()
         assertEquals("""PATCH /v1/invites/i1 {"numbers":{"n2":"none","n1":"note"}}""", server.sent.single())
+    }
+
+    @Test
+    fun `the backup owner is chosen in a sheet`() {
+        server.answer("POST /v1/company/ownership/backup", """{"owner_member_id":"m1","backup_member_id":"m2","i_am_owner":true}""")
+        show()
+        press("Backup owner")
+        compose.onNodeWithContentDescription("Backup owner: Nobody").performClick()
+        compose.waitForIdle()
+        compose.onAllNodes(hasText("Sam") and hasClickAction()).onLast().performClick()
+        waitToSend()
+        assertTrue(server.sent.single(), "m2" in server.sent.single())
     }
 
     @Test
@@ -347,7 +392,7 @@ class TeamSectionTest {
         )
         show()
         val notice = compose.onNodeWithText("Ownership").fetchSemanticsNode().boundsInRoot.top
-        val members = compose.onNodeWithText("Members").fetchSemanticsNode().boundsInRoot.top
+        val members = compose.onNodeWithText("Dana (you)").fetchSemanticsNode().boundsInRoot.top
         assertTrue("the handover comes before the members", notice < members)
     }
 }

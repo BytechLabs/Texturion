@@ -144,12 +144,50 @@ final class TeamSectionTests: XCTestCase {
         try await repo.changeInviteNumbers("c1", inviteId: "i1", numbers: ["n2": "none"])
     }
 
-    func testAPersonsNumbersInBothThemes() async throws {
-        let member = try JSONDecoder().decode(Member.self, from: Data(person("3", "Jo Painter", "member").utf8))
+    private func decoded<Value: Decodable>(_ json: String) throws -> Value {
+        try JSONDecoder().decode(Value.self, from: Data(json.utf8))
+    }
+
+    func testAPersonInBothThemes() async throws {
+        let member: Member = try decoded(person("3", "Jo Painter", "member"))
         let path = "GET /v1/numbers/access/explain/u3"
         let answer = numbers([("n1", "Main office", "text"), ("n2", "Emergency", "none")])
-        try await keepPictures("person numbers", height: 420, answers: [path: answer], until: path) { server in
-            MemberNumbersSheet(scope: scope(server, role: MemberRole.owner), member: member, name: "Jo Painter")
+        try await keepPictures("team person", height: 620, answers: [path: answer], until: path) { server in
+            PersonSheet(
+                scope: scope(server, role: MemberRole.owner), member: member, name: "Jo Painter", teammates: [],
+                onChanged: {}
+            )
+        }
+    }
+
+    func testInvitingInBothThemes() async throws {
+        let path = "GET /v1/numbers/access/newcomer"
+        for (name, prefersEmail) in [("team invite link", false), ("team invite email", true)] {
+            try await keepPictures(name, height: 620, answers: answers, until: path) { server in
+                InviteForm(
+                    scope: scope(server, role: MemberRole.owner), companyName: "Harbour Painting",
+                    prefersEmail: prefersEmail
+                )
+            }
+        }
+    }
+
+    func testAWaitingInviteInBothThemes() async throws {
+        let path = "GET /v1/numbers/access/newcomer"
+        let link: Invite = try decoded(invite("i3", "", "member", expires: ago(-160), kind: "link"))
+        let email: Invite = try decoded(
+            invite(
+                "i1", "casey@example.com", "member", expires: ago(-120),
+                note: "You'll be on the Birch Lane job with Sam."
+            )
+        )
+        for (name, invite) in [("team waiting link", link), ("team waiting email", email)] {
+            try await keepPictures(name, height: 700, answers: answers, until: path) { server in
+                InviteSheet(
+                    scope: scope(server, role: MemberRole.owner), companyName: "Harbour Painting", invite: invite,
+                    name: invite.isLink ? "Invite link" : invite.email, onChanged: {}
+                )
+            }
         }
     }
 
