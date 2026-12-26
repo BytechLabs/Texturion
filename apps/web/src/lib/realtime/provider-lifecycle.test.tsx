@@ -876,13 +876,14 @@ describe("payment.updated", () => {
       type: PAYMENT_EVENT_TYPES[0],
     });
 
-    // EXACTLY two invalidations, in order. `toEqual` on the whole slice rather
+    // EXACTLY three invalidations, in order. `toEqual` on the whole slice rather
     // than a `toContainEqual`, so an extra refetch nobody asked for fails here.
-    // The timeline is the second (#607 A3): the same insert is an audit row and
+    // The list of who owes is the second (D230) and the timeline the third (#607 A3): the same insert is an audit row and
     // every client now narrates it, so refreshing the strip alone would leave
     // "Paid" above a transcript with no line saying so.
     expect(invalidatedKeys().slice(before)).toEqual([
       keys.payments.requests(COMPANY, CONVERSATION),
+      keys.payments.owed(COMPANY),
       keys.conversations.events(COMPANY, CONVERSATION),
     ]);
   });
@@ -907,6 +908,7 @@ describe("payment.updated", () => {
       });
       expect(invalidatedKeys().slice(before)).toEqual([
         keys.payments.requests(COMPANY, CONVERSATION),
+        keys.payments.owed(COMPANY),
         keys.conversations.events(COMPANY, CONVERSATION),
       ]);
     }

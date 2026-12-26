@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Modifier
@@ -11,16 +12,19 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
@@ -33,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** What a task's own screen shows, asks and saves. */
@@ -91,6 +96,12 @@ class TaskDetailTest {
 
     private fun press(text: String) = compose.onNode(hasText(text) and hasClickAction()).performClick()
 
+    /** What few tasks need is behind "More". */
+    private fun add(detail: String) {
+        press("More")
+        press(detail)
+    }
+
     private fun menu(action: String) {
         compose.onNodeWithContentDescription("Task actions").performClick()
         press(action)
@@ -103,15 +114,15 @@ class TaskDetailTest {
     // What is shown
 
     @Test
-    fun `an empty task offers each thing once, with nothing to save`() {
+    fun `an empty task offers what comes next, and the rest behind More`() {
         show()
-        for (offer in listOf("Book a time", "Add a due date", "Assign someone", "Add a customer", "Priority", "Repeat", "Tag")) {
+        for (offer in listOf("Book a time", "Assign someone", "Repeat", "More")) {
             compose.onAllNodes(hasText(offer) and hasClickAction()).assertCountEquals(1)
         }
-        field("Address").assertTextContains("")
-        compose.onNodeWithText("Add an address").assertExists()
-        compose.onNodeWithText("Add notes").assertExists()
-        for (absent in listOf("Save", "Normal", "Directions")) assertTrue(absent, !shows(absent))
+        val rest = listOf("Add a due date", "Add a customer", "Add an address", "Add notes", "Priority", "Tag")
+        for (hidden in rest + listOf("Save", "Normal", "Directions")) assertTrue(hidden, !shows(hidden))
+        press("More")
+        for (offer in rest) compose.onAllNodes(hasText(offer) and hasClickAction()).assertCountEquals(1)
     }
 
     @Test
@@ -127,7 +138,9 @@ class TaskDetailTest {
             compose.onNodeWithText(value).assertExists()
         }
         field("Address").assertTextContains("14 Birch Lane, Napa")
-        for (button in listOf("Priority", "Repeat", "Tag")) assertTrue(button, !shows(button))
+        assertTrue(!shows("Repeat"))
+        press("More")
+        for (offer in listOf("Priority", "Tag", "Add an address")) assertTrue(offer, !shows(offer))
     }
 
     @Test
@@ -135,7 +148,7 @@ class TaskDetailTest {
         show(""""scheduled_at":"${ZonedDateTime.now().plusDays(1).withHour(9).withMinute(0).toInstant()}"""")
         compose.onNodeWithText("Booked tomorrow 9", substring = true).assertExists()
         assertTrue(!shows("Add a due date"))
-        compose.onAllNodes(hasText("Due date") and hasClickAction()).assertCountEquals(1)
+        assertTrue(!shows("Book a time"))
     }
 
     @Test
@@ -171,6 +184,7 @@ class TaskDetailTest {
     @Test
     fun `an address is saved in its parts when you leave it`() {
         show()
+        add("Add an address")
         field("Address").performTextInput("14 Birch Lane, Napa, CA 94559")
         assertTrue(server.sent.isEmpty())
         field("Address").performImeAction()
@@ -196,6 +210,7 @@ class TaskDetailTest {
     fun `typed text stays when the save fails, and leaving the field tries again`() {
         show()
         refuseWrites()
+        add("Add an address")
         field("Address").performTextInput("14 Birch Lane")
         field("Address").performImeAction()
         waitForSent()
@@ -213,17 +228,16 @@ class TaskDetailTest {
     fun `a pick that can't be saved goes back`() {
         show()
         refuseWrites()
-        press("Priority")
+        add("Priority")
         press("High")
         waitForSent()
-        waitUntil { shows("Priority") }
-        assertTrue(!shows("High"))
+        waitUntil { !shows("High") }
     }
 
     @Test
     fun `a due date is one press and can be taken off again`() {
         show()
-        press("Add a due date")
+        add("Add a due date")
         press("Today")
         waitForSent()
         waitForText("Due today")
@@ -238,14 +252,16 @@ class TaskDetailTest {
 
     @Test
     fun `a repeating task asks which ones, and giving up changes nothing`() {
-        show(""""due_on":"2027-01-04","repeat":{"kind":"schedule","unit":"week","every":1,"weekdays":[1]}""")
+        show(""""due_on":"2027-01-04","addr_street":"14 Birch Lane","repeat":{"kind":"schedule","unit":"week","every":1,"weekdays":[1]}""")
+        add("Add notes")
         field("Notes").performTextInput("Bring the ladder")
         field("Address").performClick()
         waitForText("Repeating task")
         press("Cancel")
-        field("Notes").assertTextContains("")
+        waitUntil { !shows("Bring the ladder") }
         assertTrue(server.sent.isEmpty())
 
+        add("Add notes")
         field("Notes").performTextInput("Bring the ladder")
         field("Address").performClick()
         waitForText("Repeating task")
@@ -272,6 +288,50 @@ class TaskDetailTest {
         compose.onNodeWithContentDescription("Post").performClick()
         waitForSent()
         assertEquals("""POST /v1/tasks/t1/comments {"body":"Gate code 4411"}""", server.sent.single())
+    }
+
+    private fun showNote(author: String) {
+        server.answer(
+            "GET /v1/tasks/t1/activity",
+            """{"data":[{"kind":"note","id":"m9","created_at":"2026-12-21T10:00:00Z","body":"Gate code 4411","author":{"user_id":"$author","display_name":"Jordan Lee"}}],"next_cursor":null}""",
+        )
+        show(waitFor = "Gate code 4411")
+    }
+
+    private fun openNoteMenu() {
+        waitUntil { compose.onAllNodesWithContentDescription("Comment actions").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Comment actions").performScrollTo().performClick()
+    }
+
+    @Test
+    fun `a note from the conversation can be changed by whoever wrote it`() {
+        showNote(previewMe().user_id)
+        openNoteMenu()
+        press("Edit")
+        compose.onNode(hasSetTextAction() and hasText("Gate code 4411")).performTextReplacement("Gate code 4412")
+        press("Save")
+        waitForSent()
+        assertEquals("""PATCH /v1/messages/m9 {"body":"Gate code 4412"}""", server.sent.single())
+    }
+
+    @Test
+    fun `a note from the conversation can be deleted and brought back`() {
+        server.answer("DELETE /v1/messages/m9", """{"kind":"message","id":"m9","linked_tasks":[]}""")
+        showNote(previewMe().user_id)
+        openNoteMenu()
+        compose.onAllNodes(hasText("Delete") and hasClickAction()).onLast().performClick()
+        waitForText("Note deleted")
+        press("Undo")
+        waitForSent(2)
+        assertEquals("DELETE /v1/messages/m9", server.sent[0])
+        assertTrue(server.sent[1], server.sent[1].startsWith("POST /v1/trash/restore"))
+    }
+
+    @Test
+    fun `a teammate's note from the conversation can't be changed`() {
+        showNote("usr_9")
+        openNoteMenu()
+        compose.onNodeWithText("Edit").assertDoesNotExist()
     }
 
     // The menu
@@ -361,5 +421,90 @@ class TaskDetailTest {
         assertEquals("3 notes", taskDeleteSummary(3, 0, "en"))
         assertEquals("a note and 2 files", taskDeleteSummary(1, 2, "en"))
         assertEquals("2 notes et un fichier", taskDeleteSummary(2, 1, "fr-CA"))
+    }
+
+    // The customer's photos
+
+    private val opensUntil = ZonedDateTime.now().plusDays(30).toInstant().toString()
+
+    private fun showPhotos(vararg fields: String) = show(
+        """"attachments":[
+            {"id":"f1","source":"note","kind":"image","note_id":"n1","created_at":"2026-12-20T15:00:00Z"},
+            {"id":"f2","source":"mms","kind":"image","created_at":"2026-12-19T15:00:00Z"}
+        ],"allowed_actions":["share_photos"]""",
+        *fields,
+        waitFor = "Photos and files",
+    )
+
+    private val crewPhoto = hasContentDescription("Added by the crew", substring = true)
+
+    @Test
+    fun `the customer gets their photos in one press, and the link can be turned off`() {
+        server.answer("POST /v1/tasks/t1/photos/send", """{"expires_at":"$opensUntil"}""")
+        showPhotos(""""conversation_id":"c1","contact":{"id":"k1","name":"Maria"}""")
+        press("Text the photos to Maria")
+        waitForText("Texted to Maria")
+        waitForText("Photos sent.")
+        assertTrue(!shows("Text the photos to Maria"))
+        compose.onNodeWithContentDescription("More ways to share").performClick()
+        press("Stop sharing")
+        waitUntil { !shows("Texted to Maria") }
+        assertEquals(
+            listOf("POST /v1/tasks/t1/photos/send {}", "DELETE /v1/tasks/t1/photos/share"),
+            server.sent.toList(),
+        )
+    }
+
+    @Test
+    fun `a task without a conversation gives the link to the phone's share sheet`() {
+        server.answer("POST /v1/tasks/t1/photos/share", """{"url":"https://x.test/photos/abc","expires_at":"$opensUntil"}""")
+        showPhotos()
+        assertTrue(!shows("Text the photos to the customer"))
+        press("Share link")
+        waitUntil { compose.onAllNodesWithContentDescription("More ways to share").fetchSemanticsNodes().isNotEmpty() }
+        val sheet = shadowOf(compose.activity).nextStartedActivity
+        val shared = IntentCompat.getParcelableExtra(sheet, Intent.EXTRA_INTENT, Intent::class.java)
+        assertEquals("https://x.test/photos/abc", shared?.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test
+    fun `a photo text that fails is said, and nothing reads as shared`() {
+        showPhotos(""""conversation_id":"c1"""")
+        refuseWrites()
+        press("Text the photos to the customer")
+        waitForText("It could not be saved.")
+        assertTrue(compose.onAllNodesWithText("Texted to", substring = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `an open photo says before or after, and a second press takes it back`() {
+        server.answer("GET /v1/attachments/f1/url", """{"url":"https://x.test/f1.jpg","expires_at":"$opensUntil"}""")
+        server.answer("GET /v1/attachments/f2/url", """{"url":"https://x.test/f2.jpg","expires_at":"$opensUntil"}""")
+        showPhotos()
+        for (file in listOf("jpg", "Before", "After")) assertTrue(file, !shows(file))
+        waitUntil { compose.onAllNodes(crewPhoto and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(crewPhoto).performClick()
+        compose.onNode(hasText("Before") and hasClickAction() and !crewPhoto).performClick()
+        waitForSent()
+        compose.onNode(hasText("Before") and hasClickAction() and !crewPhoto).performClick()
+        waitForSent(2)
+        assertEquals(
+            listOf(
+                """PATCH /v1/tasks/t1/photos/n1 {"work_phase":"before"}""",
+                """PATCH /v1/tasks/t1/photos/n1 {"work_phase":null}""",
+            ),
+            server.sent.toList(),
+        )
+    }
+
+    @Test
+    fun `a photo that didn't load is asked for again when it's pressed`() {
+        showPhotos()
+        waitForText("Didn't load. Retry")
+        server.answer("GET /v1/attachments/f1/url", """{"url":"https://x.test/f1.jpg","expires_at":"$opensUntil"}""")
+        fun asks() = server.asked.count { "/v1/attachments/f1/url" in it }
+        val before = asks()
+        compose.onNode(crewPhoto).performClick()
+        waitUntil { asks() > before }
     }
 }

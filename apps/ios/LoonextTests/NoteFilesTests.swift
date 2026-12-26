@@ -45,7 +45,6 @@ final class NoteFilesTests: XCTestCase {
                 MessageBubble(
                     message: message,
                     authorName: "Sam Okafor",
-                    doneByName: nil,
                     onOpenFile: { _ in },
                     mintAttachmentUrl: { _, _ in "https://files.example/walkthrough.m4a" },
                     actions: MessageBubbleActions(
@@ -63,7 +62,7 @@ final class NoteFilesTests: XCTestCase {
                 Spacer()
             }
             .padding(.top, 16)
-            .background(BrandColor.canvas)
+            .background(BrandColor.talk)
         }
     }
 
@@ -83,7 +82,6 @@ final class NoteFilesTests: XCTestCase {
                     files: [added, texted],
                     mutations: TaskMutations(api: graph.api),
                     companyId: "c1",
-                    onDelete: { _ in },
                     onError: { _ in }
                 )
                 Spacer()
@@ -100,11 +98,11 @@ final class NoteFilesTests: XCTestCase {
         let controller = ThreadController(
             repo: MessagingRepository(api: api),
             meApi: meApi,
-            uploader: NoteFileUploader(sessionStore: store, meApi: meApi),
             contacts: ContactMutations(api: api, multipart: MultipartClient(api: api, sessionStore: store)),
             companyId: "c1",
             conversationId: "conv1",
-            meUserId: "u1"
+            meUserId: "u1",
+            tickTask: { _, _, _ in }
         )
         controller.refreshAfterReconnect()
         for _ in 0..<200 where controller.messages.isEmpty {

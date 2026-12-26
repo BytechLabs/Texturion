@@ -137,6 +137,23 @@ enum BrandColor {
     /// Warm cream well (pinned / internal notes).
     static let cream = adaptive(light: 0xEFE3CE, dark: 0x2E2E2E)
 
+    // MARK: A conversation (D245)
+
+    /// Behind the texts, a step darker than the page so both sides stand off it.
+    static let talk = adaptive(light: 0xE8E8E5, dark: 0x0E0E0E)
+    /// What the customer said.
+    static let bubbleIn = adaptive(light: 0xD8F5AC, dark: 0x33451A)
+    /// The crew's own: a note, and the box while one is typed.
+    static let note = adaptive(light: 0xFDEBB4, dark: 0x3D3215)
+    static let noteField = adaptive(light: 0xFFFAEA, dark: 0x2A220E)
+    static let noteInk = adaptive(light: 0x3B2F0A, dark: 0xF5E8C0)
+    /// Owed or overdue.
+    static let late = adaptive(light: 0xFDE0CA, dark: 0x4C2811)
+    static let lateInk = adaptive(light: 0x742E04, dark: 0xFFD4B8)
+    /// Today's work.
+    static let today = adaptive(light: 0x1A1A1A, dark: 0xE6E6E3)
+    static let onToday = adaptive(light: 0xFDFDFD, dark: 0x1A1A1A)
+
     // MARK: Status
 
     /// Destructive — warm brick, not neon red. #320: light was 0xB0442B, which

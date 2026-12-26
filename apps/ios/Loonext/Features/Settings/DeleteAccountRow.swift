@@ -8,12 +8,10 @@ func ownedWorkspaceNames(_ me: Me) -> [String] {
 
 /// Says which workspaces stand in the way of deleting the account, and what to do first.
 func ownershipNote(_ names: [String], _ locale: String) -> String {
-    let list = ListFormatter()
-    list.locale = Locale(identifier: locale)
-    return AppStrings.translate(
+    AppStrings.translate(
         locale,
         names.count == 1 ? "account.ownsOne" : "account.ownsMany",
-        ["workspaces": list.string(from: names) ?? names.joined(separator: ", ")]
+        ["workspaces": listed(names, locale: locale)]
     )
 }
 

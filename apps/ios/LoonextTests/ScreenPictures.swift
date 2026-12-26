@@ -5,6 +5,7 @@ import XCTest
 @testable import Loonext
 
 /// Answers each route with its JSON, anything else with a 404, and remembers what was sent.
+/// A route given with its query is the answer to that query alone.
 actor AnsweringServer: HTTPClient {
     struct Sent: Sendable {
         let route: String
@@ -30,8 +31,9 @@ actor AnsweringServer: HTTPClient {
         let query = method == "GET" ? "" : url.query.map { "?\($0)" } ?? ""
         let body = try request.httpBody.map { try JSONDecoder().decode(JSONValue.self, from: $0) }
         sent.append(Sent(route: "\(method) \(url.path)\(query)", body: body))
-        let answer = answers["\(method) \(url.path)"]
-        let status = answer == nil ? 404 : statuses["\(method) \(url.path)"] ?? 200
+        let route = "\(method) \(url.path)"
+        let answer = url.query.flatMap { answers["\(route)?\($0)"] } ?? answers[route]
+        let status = answer == nil ? 404 : statuses[route] ?? 200
         let response = try XCTUnwrap(
             HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)
         )

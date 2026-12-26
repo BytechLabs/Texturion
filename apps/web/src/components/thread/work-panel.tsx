@@ -1,0 +1,278 @@
+"use client";
+
+import { CalendarClock, ChevronRight, Pin, Plus } from "lucide-react";
+import { useState } from "react";
+import type { ReactNode } from "react";
+
+import { useMemberNames } from "@/components/inbox/member-avatar";
+import { LinkedTasks } from "@/components/tasks/linked-tasks";
+import { openNewTask } from "@/components/tasks/new-task";
+import { assigneeNames } from "@/components/tasks/task-assignees";
+import { taskGroup, taskWhen } from "@/components/tasks/task-when";
+import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
+import { LEAD_TONES } from "@/components/thread/lead-tone";
+import type { LeadTone } from "@/components/thread/lead-tone";
+import { pinnedSnippet } from "@/components/thread/pinned-banner";
+import { MoneyLines, NextStep } from "@/components/thread/use-money";
+import type { Money, NextAction } from "@/components/thread/use-money";
+import { taskLine } from "@/components/thread/use-work";
+import type { Work } from "@/components/thread/use-work";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { LoadError } from "@/components/ui/load-error";
+import { Timestamp } from "@/components/ui/timestamp";
+import { useT } from "@/i18n/provider";
+import type { ChecklistTask, Message } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
+
+/** Notes shown before "Show more". */
+const NOTES_SHOWN = 3;
+
+const ROW = "flex w-full items-center gap-3 px-4 text-left transition-colors hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
+/**
+ * Everything about a customer that isn't a text (D245): the money, the tasks
+ * and the notes, then the ways to the rest. On a computer it sits beside the
+ * conversation; on a phone the line under the name opens it. What that line
+ * leads with carries the same colour here.
+ */
+export function WorkPanel({
+  conversationId,
+  work,
+  money,
+  canAddTasks,
+  hasFiles,
+  onAddNote,
+  onJump,
+  onOpenGallery,
+  onOpenHistory,
+  onOpenDetails,
+}: {
+  conversationId: string;
+  work: Work;
+  money: Money;
+  canAddTasks: boolean;
+  hasFiles: boolean;
+  /** Turns the box under the texts into a note. Absent for somebody who can't write one. */
+  onAddNote?: () => void;
+  onJump: (noteId: string) => void;
+  onOpenGallery: () => void;
+  onOpenHistory: () => void;
+  /** Absent on a phone, where the name above opens them. */
+  onOpenDetails?: () => void;
+}) {
+  const t = useT();
+  const { tasks } = work;
+  // What can wait is an ordinary row here.
+  const lead = work.lead?.quiet ? null : work.lead;
+  const [showsDone, setShowsDone] = useState(false);
+  const [allNotes, setAllNotes] = useState(false);
+  const open = tasks.filter((task) => !task.done);
+  const done = tasks.filter((task) => task.done);
+  const openNotes = work.notes.filter((note) => !note.done_at);
+  const notes = allNotes ? work.notes : openNotes.slice(0, NOTES_SHOWN);
+  const hiddenNotes = work.notes.length - Math.min(openNotes.length, NOTES_SHOWN);
+  const hasMoney = money.lines.length > 0 || money.actions.length > 0 || money.failed;
+
+  return (
+    <div className="divide-y divide-app-line pb-4">
+      {hasMoney && (
+        <Section title={t("thread.workMoney")} add={money.actions}>
+          {money.failed && <LoadError variant="inline" className="px-4 py-1.5" onRetry={() => money.retry()} />}
+          <MoneyLines lines={money.lines} pressing={lead} />
+          <div className="px-4 empty:hidden">{money.panel}</div>
+        </Section>
+      )}
+
+      <Section
+        title={t("thread.workTasks")}
+        add={canAddTasks ? [{ id: "task", label: t("tasks.newTask"), onSelect: () => openNewTask({ conversationId }) }] : []}
+      >
+        {work.tasksFailed && <LoadError variant="inline" className="px-4 py-1.5" onRetry={() => work.retryTasks()} />}
+        <ul>
+          {open.map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              tone={lead?.id === task.id ? lead.tone : undefined}
+              // Ticking it is already here, so only a different step is worth a button.
+              step={lead?.id === task.id && lead.action?.actions[0]?.id !== "done" ? lead.action : undefined}
+              onDone={(next) => work.setDone(task, next)}
+            />
+          ))}
+          {showsDone && done.map((task) => <TaskRow key={task.id} task={task} onDone={(next) => work.setDone(task, next)} />)}
+        </ul>
+        {done.length > 0 && (
+          <Button type="button" variant="ghost" size="sm" className="ml-1" aria-expanded={showsDone} onClick={() => setShowsDone(!showsDone)}>
+            {showsDone ? t("thread.hideDone") : t("thread.showDone", { count: done.length })}
+          </Button>
+        )}
+        <div className="px-4 empty:hidden">
+          <LinkedTasks kind="conversation" id={conversationId} shownElsewhere={tasks.map((task) => task.id)} />
+        </div>
+      </Section>
+
+      {(work.notes.length > 0 || onAddNote) && (
+        <Section
+          title={t("thread.workNotes")}
+          add={onAddNote && [{ id: "note", label: t("thread.addNote"), onSelect: () => onAddNote() }]}
+        >
+          <ul>
+            {notes.map((note) => (
+              <NoteRow key={note.id} note={note} tone={lead?.id === note.id ? lead.tone : undefined} onOpen={() => onJump(note.id)} />
+            ))}
+          </ul>
+          {hiddenNotes > 0 && (
+            <Button type="button" variant="ghost" size="sm" className="ml-1" aria-expanded={allNotes} onClick={() => setAllNotes(!allNotes)}>
+              {allNotes ? t("payments.showLess") : t(openNotes.length > NOTES_SHOWN ? "payments.showMore" : "thread.showDone", { count: String(hiddenNotes) })}
+            </Button>
+          )}
+        </Section>
+      )}
+
+      <div className="pt-1">
+        {hasFiles && <More label={t("thread.photosAndFiles")} onOpen={onOpenGallery} />}
+        <More label={t("thread.whatHappened")} onOpen={onOpenHistory} />
+        {onOpenDetails && <More label={t("thread.customerDetails")} onOpen={onOpenDetails} />}
+      </div>
+    </div>
+  );
+}
+
+function Section({
+  title,
+  add,
+  children,
+}: {
+  title: string;
+  add?: readonly { id: string; label: string; onSelect: () => void }[];
+  children: ReactNode;
+}) {
+  return (
+    <section className="py-2">
+      <div className="flex min-h-9 items-center justify-between pl-4 pr-2">
+        <h2 className="text-[14px] font-semibold text-app-ink">{title}</h2>
+        {add && <AddButton actions={add} />}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function AddButton({ actions }: { actions: readonly { id: string; label: string; onSelect: () => void }[] }) {
+  const t = useT();
+  if (actions.length === 0) return null;
+  const only = actions.length === 1 ? actions[0] : null;
+  const button = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label={only?.label ?? t("thread.addMoneyAria")}
+      onClick={only ? () => only.onSelect() : undefined}
+      className="tap-target rounded-full text-app-muted"
+    >
+      <Plus strokeWidth={1.75} aria-hidden />
+    </Button>
+  );
+  if (only) return button;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {actions.map((action) => (
+          <DropdownMenuItem key={action.id} onSelect={() => action.onSelect()}>
+            {action.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function TaskRow({
+  task,
+  tone,
+  step,
+  onDone,
+}: {
+  task: ChecklistTask;
+  tone?: LeadTone;
+  step?: NextAction;
+  onDone: (done: boolean) => void;
+}) {
+  const t = useT();
+  const { openTask } = useTaskDrawer();
+  const names = useMemberNames();
+  const now = new Date();
+  const when = taskWhen(task, now);
+  const crew = new Intl.ListFormat(t.locale, { style: "long", type: "conjunction" }).format(assigneeNames(task, names, t("tasks.aTeammate")));
+  const late = !task.done && taskGroup(task, when, now) === "overdue";
+  const line = taskLine(task, crew, now, t);
+  return (
+    <li className={cn("relative flex min-h-12 flex-wrap items-start gap-x-3 gap-y-1.5 px-4 py-2", tone ? LEAD_TONES[tone] : "hover:bg-app-hover")}>
+      <button
+        type="button"
+        aria-label={t("thread.openTaskAria", { title: task.title })}
+        onClick={() => openTask(task.id)}
+        className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      />
+      <Checkbox
+        checked={task.done}
+        onCheckedChange={(value) => onDone(value === true)}
+        aria-label={t(task.done ? "contacts.markNotDone" : "contacts.markDone")}
+        className={cn("tap-target relative mt-0.5", tone && "border-current")}
+      />
+      <span className="pointer-events-none min-w-0 flex-1 basis-36">
+        <span className={cn("line-clamp-2 break-words text-[14px] font-medium", task.done && "font-normal line-through opacity-65")}>{task.title}</span>
+        {line && !task.done && (
+          <span className={cn("block text-[13px]", tone ? "opacity-80" : (late ? "text-warning" : "text-app-muted"))}>
+            {when?.booked && <CalendarClock className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={2} aria-hidden />}
+            {line}
+          </span>
+        )}
+      </span>
+      {step && (
+        <span className="relative ml-auto shrink-0 self-center">
+          <NextStep {...step} tone={tone} />
+        </span>
+      )}
+    </li>
+  );
+}
+
+/** Pressing it goes to the note, where it was written. */
+function NoteRow({ note, tone, onOpen }: { note: Message; tone?: LeadTone; onOpen: () => void }) {
+  const t = useT();
+  const names = useMemberNames();
+  const author = (note.sent_by_user_id && names.get(note.sent_by_user_id)) ?? t("tasks.aTeammate");
+  return (
+    <li>
+      <button type="button" onClick={onOpen} className={cn(ROW, "flex-col items-stretch gap-0 py-2", tone && LEAD_TONES[tone])}>
+        <span className={cn("line-clamp-3 break-words text-[14px]", note.done_at && "line-through opacity-65")}>
+          {note.pinned_at && <Pin className="mr-1.5 inline size-3.5 align-[-2px] opacity-70" strokeWidth={1.75} aria-label={t("thread.pinnedOnTop")} />}
+          {pinnedSnippet(note)}
+        </span>
+        <span className={cn("truncate text-[13px]", tone ? "opacity-80" : "text-app-muted")}>
+          {author}, <Timestamp at={note.created_at} style="short" />
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** The way to a list of its own. */
+export function More({ label, onOpen }: { label: string; onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} className={cn(ROW, "min-h-11 text-[14px] text-app-ink")}>
+      <span className="min-w-0 flex-1">{label}</span>
+      <ChevronRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
+    </button>
+  );
+}

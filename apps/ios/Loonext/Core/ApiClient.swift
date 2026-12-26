@@ -24,6 +24,8 @@ actor ApiClient {
     private let baseURL: URL
     private let transport: HTTPClient
     private let offlineReads: StoreCache?
+    /// D226: ticks still waiting for a signal, shown in everything that is read.
+    private let savedTicks: @Sendable () async -> [SavedTick]
     private var refreshTask: Task<Session?, Error>?
 
     /// Set by the app shell; called when the refresh token itself is rejected.
@@ -37,13 +39,15 @@ actor ApiClient {
         auth: SupabaseAuth,
         baseURL: URL = AppConfig.apiURL,
         transport: HTTPClient = URLSessionHTTPClient(),
-        offlineReads: StoreCache? = nil
+        offlineReads: StoreCache? = nil,
+        savedTicks: @escaping @Sendable () async -> [SavedTick] = { [] }
     ) {
         self.sessionStore = sessionStore
         self.auth = auth
         self.baseURL = baseURL
         self.transport = transport
         self.offlineReads = offlineReads
+        self.savedTicks = savedTicks
     }
 
     func setSignedOutHandler(_ handler: @escaping @Sendable () -> Void) {
@@ -65,11 +69,12 @@ actor ApiClient {
     ) async throws -> T {
         guard let offlineReads,
               let scope = cacheScope(path, query, companyId, allowMemory: cacheInMemory) else {
-            return try Self.decode(path, await raw("GET", path, query: query, companyId: companyId))
+            let data = try await raw("GET", path, query: query, companyId: companyId)
+            return try Self.decode(path, await withSavedTicks(data, query))
         }
         do {
             let data = try await raw("GET", path, query: query, companyId: companyId, expectedUserId: scope.userId)
-            let response: T = try Self.decode(path, data)
+            let response: T = try Self.decode(path, await withSavedTicks(data, query))
             await offlineReads.write(data, for: scope.key, onDisk: scope.onDisk) { [sessionStore, userId = scope.userId] in
                 sessionStore.current()?.userId == userId
             }
@@ -82,7 +87,7 @@ actor ApiClient {
             if scope.onDisk, useOfflineFallback, failure.code == ApiErrorCode.network,
                let data = await offlineReads.read(scope.key),
                sessionStore.current()?.userId == scope.userId,
-               let cached: T = try? Self.decode(path, data) {
+               let cached: T = try? Self.decode(path, await withSavedTicks(data, query)) {
                 return cached
             }
             throw failure
@@ -97,7 +102,11 @@ actor ApiClient {
         guard let offlineReads, let scope = cacheScope(path, query, companyId, allowMemory: true),
               let data = await offlineReads.read(scope.key, onDisk: scope.onDisk),
               sessionStore.current()?.userId == scope.userId else { return nil }
-        return try? Self.decode(path, data)
+        return try? Self.decode(path, await withSavedTicks(data, query))
+    }
+
+    private func withSavedTicks(_ data: Data, _ query: [String: String?]) async -> Data {
+        showingSavedTicks(data, query: query, ticks: await savedTicks())
     }
 
     private func cacheScope(
@@ -136,9 +145,15 @@ actor ApiClient {
     func patch<T: Decodable & Sendable>(
         _ path: String,
         body: some Encodable & Sendable,
-        companyId: String? = nil
+        companyId: String? = nil,
+        expectedUserId: String? = nil
     ) async throws -> T {
-        try Self.decode(path, await raw("PATCH", path, body: Self.encode(body), companyId: companyId))
+        try Self.decode(
+            path,
+            await raw(
+                "PATCH", path, body: Self.encode(body), companyId: companyId, expectedUserId: expectedUserId
+            )
+        )
     }
 
     func put<T: Decodable & Sendable>(

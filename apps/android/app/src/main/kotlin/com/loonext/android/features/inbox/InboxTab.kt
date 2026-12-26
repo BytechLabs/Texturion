@@ -5,6 +5,7 @@ import com.loonext.android.core.model.RestoredRecord
 import com.loonext.android.features.tasks.BulkLabelSheet
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.BlockedBadge
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
@@ -160,6 +161,7 @@ import com.loonext.android.core.net.ApiClient
 import com.loonext.android.features.shell.PhoneLineMenu
 import com.loonext.android.features.shell.selectedPhoneLine
 import com.loonext.android.features.shell.LocalShellPageActive
+import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.ThreadScreen
 import com.loonext.android.features.thread.appendPage
@@ -471,6 +473,10 @@ private class InboxController(
         private set
 
     var members by mutableStateOf<List<Member>>(emptyList())
+        private set
+
+    /** The numbers nobody hears from any more (#696). Their rows say so. */
+    var blockedPhones by mutableStateOf<Set<String>>(emptySet())
         private set
     var allTags by mutableStateOf<List<Tag>>(emptyList())
         private set
@@ -882,6 +888,13 @@ private class InboxController(
             reload(showLoading = true)
         }
         loadSupportingLists()
+        refreshBlocked()
+    }
+
+    private fun refreshBlocked() {
+        scope.launch {
+            runCatching { blockedPhones = repo.blockedSenders(companyId).mapTo(mutableSetOf()) { it.phone_e164 } }
+        }
     }
 
     private fun loadSupportingLists() {
@@ -1043,6 +1056,7 @@ private class InboxController(
     fun refreshAfterReconnect() {
         reload(showLoading = false)
         if (scheduled.isNotEmpty()) refreshScheduled()
+        refreshBlocked()
     }
 
     /** Clear the unread dot locally the moment a thread opens. */
@@ -1363,7 +1377,6 @@ private class InboxController(
                 hasMembers = people.isNotEmpty(),
                 surface = ConversationSurface(
                     canOpen = true,
-                    hasGallery = false,
                     hasCatchUp = false,
                     hasNewTask = false,
                 ),
@@ -1518,7 +1531,7 @@ private fun InboxList(
     val outboxRows by remember(graph) { graph.outbox.rows }.collectAsState(initial = emptyList())
     val outboxStatuses = remember(outboxRows, companyId, me.user_id) {
         outboxRows.filter { row ->
-            row.companyId == companyId && (row.ownerUserId == null || row.ownerUserId == me.user_id)
+            row.companyId == companyId && row.kind != QueuedKind.DONE && (row.ownerUserId == null || row.ownerUserId == me.user_id)
         }.groupBy { it.conversationId }.mapValues { (_, rows) -> rows.any { it.blocked } }
     }
     val lines = me.company?.numbers.orEmpty().mapNotNull { number ->
@@ -2192,7 +2205,7 @@ private fun SwipeableConversationRow(
         } else {
             null
         },
-    ) { ConversationRow(row, assigneeName, outboxBlocked, compact, onClick) }
+    ) { ConversationRow(row, assigneeName, outboxBlocked, compact, blocked = row.contact.phone_e164 in controller.blockedPhones, onClick) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -2202,6 +2215,7 @@ private fun ConversationRow(
     assigneeName: String?,
     outboxBlocked: Boolean? = null,
     compact: Boolean = false,
+    blocked: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val name = row.contact.name ?: formatPhone(row.contact.phone_e164)
@@ -2296,7 +2310,12 @@ private fun ConversationRow(
                     flagAndTime()
                 }
             }
-            val snippet = messagePreview(row.last_message)
+            val firstTextAt = row.first_text_at?.takeIf { row.last_message == null }
+            val snippet = if (firstTextAt != null) {
+                t("inbox.rowScheduledFor", "when" to TimestampFormat.label(firstTextAt, TimestampFormat.Style.LONG))
+            } else {
+                messagePreview(row.last_message)
+            }
             // A message carrying media reads differently at a glance from one
             // that is only text. The clip shows whenever there is an attachment,
             // including alongside a caption, where the label alone would not
@@ -2359,7 +2378,7 @@ private fun ConversationRow(
                         ?.let { "$back, $it" } ?: back
                 }
             if ((!compact && (row.tags.isNotEmpty() || assigneeName != null)) || row.is_spam ||
-                snoozeLabel != null || row.muted
+                snoozeLabel != null || row.muted || blocked
             ) {
                 FlowRow(
                     Modifier.padding(top = 6.dp),
@@ -2367,6 +2386,7 @@ private fun ConversationRow(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (blocked) BlockedBadge()
                     // #694: muted by me. It still counts as unread; it only
                     // stops making noise.
                     if (row.muted) {
@@ -3663,7 +3683,7 @@ private fun SaveViewSheet(
  * audit inspects the real atoms rather than a second drawing of them.
  */
 @Composable
-internal fun InboxAuditBody(rows: List<ConversationListItem>, views: ListViews? = null) {
+internal fun InboxAuditBody(rows: List<ConversationListItem>, views: ListViews? = null, blockedPhones: Set<String> = emptySet()) {
     var compact by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(8.dp))
@@ -3690,7 +3710,7 @@ internal fun InboxAuditBody(rows: List<ConversationListItem>, views: ListViews? 
                 modifier = rowActionsModifier("Mark read", "Close", {}, {}),
                 onClick = {},
             ) {
-                ConversationRow(row, assigneeName = if (index == 0) "Dana" else null, compact = compact)
+                ConversationRow(row, assigneeName = if (index == 0) "Dana" else null, compact = compact, blocked = row.contact.phone_e164 in blockedPhones)
             }
         }
     }

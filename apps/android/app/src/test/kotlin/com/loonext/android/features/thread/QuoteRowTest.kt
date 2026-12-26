@@ -1,0 +1,168 @@
+package com.loonext.android.features.thread
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.loonext.android.features.foryou.OutstandingQuoteRow
+import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuoteContact
+import com.loonext.android.features.quotes.QuoteStatus
+import com.loonext.android.features.quotes.QuoteTask
+import com.loonext.android.ui.theme.LoonextTheme
+import java.time.Instant
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** D223: a quote says what to do next with it, from the day it goes out to the day it is paid. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class QuoteRowTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val now = System.currentTimeMillis()
+    private val pressed = mutableListOf<String>()
+
+    private fun quote(
+        status: String,
+        actions: List<String> = emptyList(),
+        task: QuoteTask? = null,
+        remindedAt: String? = null,
+    ) = Quote(
+        id = "q1",
+        conversation_id = "c1",
+        contact_id = "p1",
+        amount_cents = 48_000,
+        currency = "usd",
+        description = "Replace the water heater",
+        status = status,
+        expires_at = Instant.ofEpochMilli(now + 86_400_000).toString(),
+        allowed_actions = actions,
+        reminded_at = remindedAt,
+        contact = QuoteContact("Maria Alvarez", "+14155550123"),
+        task = task,
+    )
+
+    private fun show(quote: Quote, canAct: Boolean = true, canCharge: Boolean = false) = compose.setContent {
+        LoonextTheme {
+            MoneyLines(listOf(quoteLine(
+                quote = quote,
+                now = now,
+                canAct = canAct,
+                sending = false,
+                onSend = { pressed += "send" },
+                onRemind = { pressed += "remind" },
+                onRevise = { pressed += "revise" },
+                onBook = { pressed += "book $it" },
+                onAskForPayment = if (canCharge) ({ pressed += "pay" }) else null,
+                onDecision = { pressed += it.name },
+                onEdit = {},
+                onDelete = {},
+            )), pressing = null)
+        }
+    }
+
+    private fun more() = compose.onNodeWithText("Quote for $480").performClick()
+
+    @Test
+    fun `three lines show with one button, and the others open from under them`() {
+        compose.setContent {
+            LoonextTheme {
+                MoneyLines(
+                    listOf("Fourth" to 4, "First" to 1, "Third" to 3, "Second" to 2).map { (title, rank) ->
+                        MoneyLine(
+                            title, rank, Icons.Outlined.Description, title = title, detail = "",
+                            main = NextStep("Go", listOf(LineAction("Go with $title") { pressed += title })),
+                        )
+                    },
+                    pressing = null,
+                )
+            }
+        }
+        compose.onNodeWithText("Fourth").assertDoesNotExist()
+        compose.onNodeWithText("1 more").performClick()
+        compose.onNodeWithText("Fourth").performClick()
+        compose.onNodeWithText("Go with Fourth").performClick()
+        compose.onNodeWithText("Go").performClick()
+        assertEquals(listOf("Fourth", "First"), pressed)
+    }
+
+    @Test
+    fun `an open quote can be followed up and changed, and the rest is behind one button`() {
+        show(quote(QuoteStatus.SENT, listOf("remind", "revise", "withdraw", "decline")))
+        compose.onNodeWithText("Send a reminder").performClick()
+        compose.onNodeWithText("Change").assertDoesNotExist()
+        more()
+        compose.onNodeWithText("Change").performClick()
+        more()
+        compose.onNodeWithText("Withdraw").performClick()
+        assertEquals(listOf("remind", "revise", "Withdraw"), pressed)
+    }
+
+    @Test
+    fun `a yes leads to the payment here, and its task carries the booking`() {
+        show(quote(QuoteStatus.ACCEPTED, task = QuoteTask("t1")), canCharge = true)
+        compose.onNodeWithText("Book the work").assertDoesNotExist()
+        more()
+        compose.onNodeWithText("Ask for payment").performClick()
+        assertEquals(listOf("pay"), pressed)
+    }
+
+    @Test
+    fun `nothing is offered to somebody who only watches`() {
+        show(quote(QuoteStatus.ACCEPTED, listOf("revise"), QuoteTask("t1")), canAct = false, canCharge = true)
+        compose.onNodeWithText("Book the work").assertDoesNotExist()
+        compose.onNodeWithText("Ask for payment").assertDoesNotExist()
+        compose.onNodeWithText("Quote again").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a yes stays in sight until its work has a day`() {
+        val waiting = quote(QuoteStatus.ACCEPTED, task = QuoteTask("t1"))
+        assertTrue(isWorthShowing(waiting, now))
+        assertFalse(isWorthShowing(waiting.copy(task = QuoteTask("t1", booked = true)), now))
+    }
+
+    @Test
+    fun `the list says who it is for, and the row reminds them`() {
+        compose.setContent {
+            LoonextTheme {
+                OutstandingQuoteRow(
+                    quote(QuoteStatus.SENT, listOf("remind")),
+                    sending = false,
+                    onOpen = { pressed += "open" },
+                    onRemind = { pressed += "remind" },
+                )
+            }
+        }
+        compose.onNodeWithText("Maria Alvarez").performClick()
+        compose.onNodeWithText("Send a reminder").performClick()
+        assertEquals(listOf("remind"), pressed)
+    }
+
+    @Test
+    fun `the list says when they have been reminded`() {
+        compose.setContent {
+            LoonextTheme {
+                OutstandingQuoteRow(quote(QuoteStatus.SENT, remindedAt = Instant.now().toString()), false, {}, {})
+            }
+        }
+        compose.onNodeWithText("Reminded").performClick()
+        compose.onNodeWithText("Send a reminder").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an amount goes back into the field the way somebody types it`() {
+        assertEquals("450", typedAmount(45_000))
+        assertEquals("450.05", typedAmount(45_005))
+    }
+}

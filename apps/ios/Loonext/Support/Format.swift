@@ -147,6 +147,18 @@ extension String {
     }
 }
 
+/// Words on one line, however they were typed.
+func oneLine(_ text: String) -> String {
+    text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+}
+
+/// "Sam", "Sam and Alex", "Sam, Alex, and Dana".
+func listed(_ items: [String], locale: String?) -> String {
+    let list = ListFormatter()
+    list.locale = Locale(identifier: locale ?? MessageLocale.en)
+    return list.string(from: items) ?? items.joined(separator: ", ")
+}
+
 /// A CSV export as the bytes to write to a file. #587.
 ///
 /// The server emits a UTF-8 byte-order mark so Excel round-trips accents, but the

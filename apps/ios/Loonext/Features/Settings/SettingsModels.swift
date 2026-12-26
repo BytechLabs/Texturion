@@ -133,6 +133,13 @@ struct NumberAccess: Codable, Sendable {
     let role: String?
     let level: String?
     @Default<DefaultEmptyList<String>> var user_ids: [String]
+    /// D237: whoever was given a level of their own on top of that.
+    @Default<DefaultEmptyList<NumberAccessPerson>> var people: [NumberAccessPerson]
+}
+
+struct NumberAccessPerson: Codable, Sendable {
+    let user_id: String
+    let level: String
 }
 
 // MARK: - 10DLC registration (GET /v1/registration — O/A additionally receive `data`)

@@ -58,7 +58,7 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     ),
     WhatsNewEntry(
         date: "2026-12-24",
-        title: "whatsNew.closeWorkspaceOnPhonesTitle",
-        body: "whatsNew.closeWorkspaceOnPhonesBody"
+        title: "whatsNew.whatTheyNeedFirstTitle",
+        body: "whatsNew.whatTheyNeedFirstBody"
     ),
 ]

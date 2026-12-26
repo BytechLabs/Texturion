@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { useCompanyId } from "@/lib/company/provider";
 
 import { apiFetch } from "./client";
+import { isInviteLink } from "@/lib/auth/invite-link";
 import { keys } from "./keys";
 import type {
   AcceptedInvite,
@@ -162,9 +163,12 @@ export function useCreateInvite() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: {
-      email: string;
+      /** Null makes a link to pass on instead of an email. */
+      email: string | null;
       role: AssignableRole;
       note?: string | null;
+      /** Only the numbers that differ from what the role starts with. */
+      numbers?: Invite["numbers"];
     }) =>
       apiFetch<CreatedInvite>("/v1/invites", {
         method: "POST",
@@ -189,6 +193,37 @@ export function useResendInvite() {
         companyId,
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.invites(companyId) }),
+  });
+}
+
+/** PATCH /v1/invites/:id: the role and the numbers somebody will join with. Shown at once. */
+export function useUpdateInvite() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ inviteId, ...change }: { inviteId: string; role?: AssignableRole; numbers?: Invite["numbers"] }) =>
+      apiFetch<Invite>(`/v1/invites/${inviteId}`, {
+        method: "PATCH",
+        companyId,
+        body: change,
+      }),
+    onMutate: async ({ inviteId, ...change }) => {
+      await queryClient.cancelQueries({ queryKey: keys.invites(companyId) });
+      queryClient.setQueryData<Page<Invite>>(keys.invites(companyId), (page) =>
+        page && {
+          ...page,
+          data: page.data.map((item) => (item.id === inviteId ? { ...item, ...change } : item)),
+        },
+      );
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: keys.invites(companyId) }),
+    onSuccess: (invite) => {
+      queryClient.setQueryData<Page<Invite>>(keys.invites(companyId), (page) =>
+        page
+          ? { ...page, data: page.data.map((item) => (item.id === invite.id ? invite : item)) }
+          : page,
+      );
+    },
   });
 }
 
@@ -240,10 +275,10 @@ export function useMyInvites(enabled = true) {
  * Used by /invite/[token]; the caller refreshes /v1/me and activates the new
  * company on success.
  */
-export function acceptInvite(inviteId: string): Promise<AcceptedInvite> {
+export function acceptInvite(invite: string): Promise<AcceptedInvite> {
   return apiFetch<AcceptedInvite>("/v1/invites/accept", {
     method: "POST",
-    body: { invite_id: inviteId },
+    body: isInviteLink(invite) ? { token: invite } : { invite_id: invite },
   });
 }
 

@@ -18,6 +18,7 @@ struct MemberHoldings: Codable, Sendable {
 struct Invite: Codable, Sendable {
     let id: String
     let company_id: String
+    /// Empty while the invite is a link nobody has used.
     let email: String
     let role: String
     let invited_by: String
@@ -35,6 +36,14 @@ struct Invite: Codable, Sendable {
     let note: String?
     /// #722: What this member may do to the invite now (revoke). Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil
+    /// `link` for one the inviter passes on themselves; nil from an older API.
+    var kind: String? = nil
+    /// The link itself, only in the answer that made it: nothing can read it back later.
+    var link: String? = nil
+    /// D237: what they can do on the numbers somebody chose for them, by number id.
+    var numbers: [String: String]? = nil
+
+    var isLink: Bool { kind == "link" }
 }
 
 /// GET /v1/me/joining-note (#521): what this member was told about why they

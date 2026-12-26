@@ -185,10 +185,7 @@ struct ShellView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if ConnectionWatch.shared.offline || root.usingCachedWorkspace {
-                Text(AppStrings.translate(
-                    appLocale,
-                    ConnectionWatch.shared.offline ? "shell.offline" : "shell.serverUnreachable"
-                ))
+                Text(AppStrings.translate(appLocale, connectionNotice))
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -539,6 +536,11 @@ struct ShellView: View {
         }
     }
 
+    private var connectionNotice: String {
+        guard ConnectionWatch.shared.offline else { return "shell.serverUnreachable" }
+        return graph.outbox.isHoldingWork ? "shell.offlineKept" : "shell.offline"
+    }
+
     @ViewBuilder
     private var twoFactorDeadlineBanner: some View {
         if let company = hydratedMe.company, let setup = company.mfa_setup,
@@ -597,7 +599,8 @@ struct ShellView: View {
                     // bell's dot and the sheet's count can never disagree.
                     readState: notifReadState,
                     onOpenNotifications: { activeSheet = .notifications },
-                    onOpenCalls: { AppRouter.shared.openCalls = true }
+                    onOpenCalls: { AppRouter.shared.openCalls = true },
+                    onSwitchWorkspace: { root.switchWorkspace($0) }
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
                 .toolbar(.hidden, for: .tabBar)
@@ -738,6 +741,7 @@ struct ShellView: View {
             CallDetailView(
                 graph: graph,
                 companyId: companyId,
+                me: hydratedMe,
                 sessionId: sessionId,
                 onOpenConversation: { AppRouter.shared.openConversationId = $0 },
                 onOpenContact: { AppRouter.shared.openContactId = $0 }

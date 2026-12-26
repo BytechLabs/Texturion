@@ -103,7 +103,6 @@ enum ConversationActionId {
     static let unmute = "unmute"
     static let mute = "mute"
     static let follow = "follow"
-    static let attachments = "attachments"
     static let spam = "spam"
     static let unblock = "unblock"
     static let block = "block"
@@ -118,10 +117,9 @@ struct OptOutState: Equatable, Sendable {
     let carrierEnforced: Bool
 }
 
-/// What this surface can offer at all: an inbox row has no gallery, the thread has no "open".
+/// What this surface can offer at all: an inbox row has no catch-up, the thread has no "open".
 struct ConversationSurface: Equatable, Sendable {
     let canOpen: Bool
-    let hasGallery: Bool
     let hasCatchUp: Bool
     /// Phones only: a task can start from the conversation sheet.
     let hasNewTask: Bool
@@ -200,7 +198,7 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
             )
     )
     list.append(RecordAction(
-        id: ConversationActionId.pin, labelKey: "recordMenu.pin",
+        id: ConversationActionId.pin, labelKey: "thread.pinnedInInbox",
         group: .state, allowed: viewer.canWrite, checked: input.pinned
     ))
     list.append(RecordAction(
@@ -235,11 +233,6 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
     list.append(RecordAction(
         id: ConversationActionId.follow, labelKey: "recordMenu.follow",
         group: .alerts, checked: input.followed
-    ))
-
-    list.append(RecordAction(
-        id: ConversationActionId.attachments, labelKey: "recordMenu.attachments",
-        group: .attachments, allowed: surface.hasGallery
     ))
 
     list.append(RecordAction(
@@ -289,9 +282,11 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
 enum MessageActionId {
     static let copyText = "copy-text"
     static let selectText = "select-text"
+    static let edit = "edit"
     static let retry = "retry"
     static let done = "done"
     static let makeTask = "make-task"
+    static let openTask = "open-task"
     static let pin = "pin"
     static let addFiles = "add-files"
     static let delete = "delete"
@@ -300,36 +295,51 @@ enum MessageActionId {
 func messageActions(
     _ message: Message,
     viewer: RecordViewer,
+    /// Whoever wrote a note can change it.
+    canEdit: Bool = false,
     /// A simulator has no camera.
     fileSources: [NoteFileSource] = NoteFileSource.allCases
 ) -> [RecordAction] {
     let note = message.direction == MessageDirection.note
+    // Nothing was delivered, so there is nothing to track or to finish.
+    let sent = message.direction != MessageDirection.outbound
+        || (message.status != MessageStatus.failed && message.status != MessageStatus.queued)
+    let hasTask = taskLink(of: message) != nil
     return [
-        RecordAction(
-            id: MessageActionId.copyText, labelKey: "recordMenu.copyText",
-            group: .primary, allowed: !message.body.isBlank
-        ),
         RecordAction(
             id: MessageActionId.retry, labelKey: "recordMenu.retry",
             group: .primary, allowed: message.retryable
+        ),
+        RecordAction(
+            id: MessageActionId.openTask, labelKey: "thread.openTask",
+            group: .primary, allowed: sent && hasTask
+        ),
+        RecordAction(
+            id: MessageActionId.makeTask,
+            // One text can ask for two things, and each is a task of its own (D173).
+            labelKey: hasTask ? "thread.makeAnotherTask" : "recordMenu.makeTask",
+            group: .primary, allowed: sent
+        ),
+        RecordAction(
+            id: MessageActionId.done,
+            labelKey: message.done_at == nil ? "thread.markDone" : "thread.markNotDone",
+            group: .primary, allowed: sent
+        ),
+        RecordAction(
+            id: MessageActionId.copyText, labelKey: "recordMenu.copyText",
+            group: .primary, allowed: !message.body.isBlank
         ),
         RecordAction(
             id: MessageActionId.selectText, labelKey: "thread.selectMessageText",
             group: .primary, allowed: !message.body.isBlank
         ),
         RecordAction(
-            id: MessageActionId.done, labelKey: "recordMenu.done",
-            group: .state, checked: message.done_at != nil
-        ),
-        RecordAction(
-            id: MessageActionId.makeTask, labelKey: "recordMenu.makeTask",
-            group: .state,
-            // A promoted message cannot be promoted twice, and a note is not a customer's ask.
-            allowed: !note
-        ),
-        RecordAction(
-            id: MessageActionId.pin, labelKey: "recordMenu.pin",
+            id: MessageActionId.pin, labelKey: "thread.pinnedOnTop",
             group: .state, checked: message.pinned_at != nil
+        ),
+        RecordAction(
+            id: MessageActionId.edit, labelKey: "recordMenu.editNote",
+            group: .attachments, allowed: canEdit
         ),
         RecordAction(
             id: MessageActionId.addFiles, labelKey: "recordMenu.addFiles",
@@ -353,6 +363,8 @@ enum CallActionId {
     static let addContact = "add-contact"
     static let task = "task"
     static let details = "details"
+    static let block = "block"
+    static let unblock = "unblock"
     static let deleteVoicemail = "delete-voicemail"
     static let deleteCall = "delete-call"
 }
@@ -368,6 +380,8 @@ struct CallActionsInput: Sendable {
     var canMakeTask: Bool = false
     /// The call's own page; false where that page is already open.
     var canOpenDetails: Bool = false
+    var canBlock: Bool = false
+    var blocked: Bool = false
     /// #722: the server's call_back for this member; nil keeps the checks above alone.
     var allowedActions: [String]? = nil
 }
@@ -400,6 +414,11 @@ func callActions(_ input: CallActionsInput) -> [RecordAction] {
         RecordAction(
             id: CallActionId.details, labelKey: "shell.callActionDetails",
             group: .primary, allowed: input.canOpenDetails
+        ),
+        RecordAction(
+            id: input.blocked ? CallActionId.unblock : CallActionId.block,
+            labelKey: input.blocked ? "recordMenu.unblock" : "recordMenu.block",
+            group: .danger, allowed: input.canBlock && hasNumber
         ),
         RecordAction(
             id: CallActionId.deleteVoicemail, labelKey: "recordMenu.deleteVoicemail",

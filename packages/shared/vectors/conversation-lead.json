@@ -1,0 +1,548 @@
+[
+  {
+    "name": "nothing open",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [],
+      "tasks": [],
+      "note": null
+    },
+    "lead": null
+  },
+  {
+    "name": "with nothing pressing, the next task",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "requested",
+          "paid_at": null,
+          "late": false
+        }
+      ],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "sent",
+          "to_book": false,
+          "can_send": false,
+          "can_remind": false
+        }
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": false,
+          "today_at": null,
+          "overdue": false
+        }
+      ],
+      "note": null
+    },
+    "lead": {
+      "kind": "next",
+      "id": "t1"
+    }
+  },
+  {
+    "name": "money asked for that can wait, before a quote",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "requested",
+          "paid_at": null,
+          "late": false
+        }
+      ],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "sent",
+          "to_book": false,
+          "can_send": false,
+          "can_remind": false
+        }
+      ],
+      "tasks": [],
+      "note": null
+    },
+    "lead": {
+      "kind": "asked",
+      "id": "p1"
+    }
+  },
+  {
+    "name": "a quote they have had for a day",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "viewed",
+          "to_book": false,
+          "can_send": false,
+          "can_remind": false
+        }
+      ],
+      "tasks": [],
+      "note": null
+    },
+    "lead": {
+      "kind": "sent",
+      "id": "q1"
+    }
+  },
+  {
+    "name": "a disputed payment comes before a visit",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "requested",
+          "paid_at": null,
+          "late": true
+        },
+        {
+          "id": "p2",
+          "state": "disputed",
+          "paid_at": null,
+          "late": false
+        }
+      ],
+      "quotes": [],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": true,
+          "today_at": "2026-11-12T16:00:00Z",
+          "overdue": false
+        }
+      ],
+      "note": null
+    },
+    "lead": {
+      "kind": "disputed",
+      "id": "p2"
+    }
+  },
+  {
+    "name": "a visit later today",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "accepted",
+          "to_book": true,
+          "can_send": false,
+          "can_remind": false
+        }
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": false,
+          "today_at": null,
+          "overdue": false
+        },
+        {
+          "id": "t2",
+          "today": true,
+          "today_at": "2026-11-12T20:00:00Z",
+          "overdue": false
+        }
+      ],
+      "note": null
+    },
+    "lead": {
+      "kind": "today",
+      "id": "t2",
+      "under_way": false
+    }
+  },
+  {
+    "name": "work due today at any time",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": true,
+          "today_at": null,
+          "overdue": false
+        }
+      ],
+      "note": null
+    },
+    "lead": {
+      "kind": "today",
+      "id": "t1",
+      "under_way": false
+    }
+  },
+  {
+    "name": "a visit that began a moment ago",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": true,
+          "today_at": "2026-11-12T14:31:00Z",
+          "overdue": false
+        }
+      ],
+      "note": null
+    },
+    "lead": {
+      "kind": "today",
+      "id": "t1",
+      "under_way": false
+    }
+  },
+  {
+    "name": "a visit under way",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": true,
+          "today_at": "2026-11-12T14:30:00Z",
+          "overdue": false
+        }
+      ],
+      "note": null
+    },
+    "lead": {
+      "kind": "today",
+      "id": "t1",
+      "under_way": true
+    }
+  },
+  {
+    "name": "a yes with no day comes before money",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "requested",
+          "paid_at": null,
+          "late": true
+        }
+      ],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "accepted",
+          "to_book": true,
+          "can_send": false,
+          "can_remind": false
+        }
+      ],
+      "tasks": [],
+      "note": null
+    },
+    "lead": {
+      "kind": "to_book",
+      "id": "q1"
+    }
+  },
+  {
+    "name": "late money comes before a late task",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "requested",
+          "paid_at": null,
+          "late": false
+        },
+        {
+          "id": "p2",
+          "state": "requested",
+          "paid_at": null,
+          "late": true
+        }
+      ],
+      "quotes": [],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": false,
+          "today_at": null,
+          "overdue": true
+        }
+      ],
+      "note": null
+    },
+    "lead": {
+      "kind": "owed",
+      "id": "p2"
+    }
+  },
+  {
+    "name": "a late task comes before a note",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": false,
+          "today_at": null,
+          "overdue": false
+        },
+        {
+          "id": "t2",
+          "today": false,
+          "today_at": null,
+          "overdue": true
+        }
+      ],
+      "note": {
+        "id": "n1",
+        "created_at": "2026-11-12T14:00:00Z",
+        "said_since": 3
+      }
+    },
+    "lead": {
+      "kind": "overdue",
+      "id": "t2"
+    }
+  },
+  {
+    "name": "a note written since they last looked",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "paid",
+          "paid_at": "2026-11-12T14:30:00Z",
+          "late": false
+        }
+      ],
+      "quotes": [],
+      "tasks": [],
+      "note": {
+        "id": "n1",
+        "created_at": "2026-11-12T14:00:00Z",
+        "said_since": 3
+      }
+    },
+    "lead": {
+      "kind": "note",
+      "id": "n1"
+    }
+  },
+  {
+    "name": "a note they have already seen",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [],
+      "tasks": [],
+      "note": {
+        "id": "n1",
+        "created_at": "2026-11-12T08:00:00Z",
+        "said_since": 3
+      }
+    },
+    "lead": null
+  },
+  {
+    "name": "a new note that is still in sight",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [],
+      "tasks": [],
+      "note": {
+        "id": "n1",
+        "created_at": "2026-11-12T14:00:00Z",
+        "said_since": 2
+      }
+    },
+    "lead": null
+  },
+  {
+    "name": "a note, for somebody who has never looked",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": null,
+      "payments": [],
+      "quotes": [],
+      "tasks": [],
+      "note": {
+        "id": "n1",
+        "created_at": "2026-01-02T08:00:00Z",
+        "said_since": 3
+      }
+    },
+    "lead": {
+      "kind": "note",
+      "id": "n1"
+    }
+  },
+  {
+    "name": "paid since they last looked",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "paid",
+          "paid_at": "2026-11-12T14:30:00Z",
+          "late": false
+        }
+      ],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "draft",
+          "to_book": false,
+          "can_send": true,
+          "can_remind": false
+        }
+      ],
+      "tasks": [],
+      "note": null
+    },
+    "lead": {
+      "kind": "paid",
+      "id": "p1"
+    }
+  },
+  {
+    "name": "paid before they last looked",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "paid",
+          "paid_at": "2026-11-12T08:30:00Z",
+          "late": false
+        }
+      ],
+      "quotes": [],
+      "tasks": [],
+      "note": null
+    },
+    "lead": null
+  },
+  {
+    "name": "a quote nobody sent",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "sent",
+          "to_book": false,
+          "can_send": false,
+          "can_remind": true
+        },
+        {
+          "id": "q2",
+          "status": "draft",
+          "to_book": false,
+          "can_send": true,
+          "can_remind": false
+        }
+      ],
+      "tasks": [],
+      "note": null
+    },
+    "lead": {
+      "kind": "draft",
+      "id": "q2"
+    }
+  },
+  {
+    "name": "a draft this person can't send",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "draft",
+          "to_book": false,
+          "can_send": false,
+          "can_remind": false
+        }
+      ],
+      "tasks": [],
+      "note": null
+    },
+    "lead": null
+  },
+  {
+    "name": "a quote with no answer",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "viewed",
+          "to_book": false,
+          "can_send": false,
+          "can_remind": false
+        },
+        {
+          "id": "q2",
+          "status": "sent",
+          "to_book": false,
+          "can_send": false,
+          "can_remind": true
+        }
+      ],
+      "tasks": [],
+      "note": null
+    },
+    "lead": {
+      "kind": "unanswered",
+      "id": "q2"
+    }
+  }
+]

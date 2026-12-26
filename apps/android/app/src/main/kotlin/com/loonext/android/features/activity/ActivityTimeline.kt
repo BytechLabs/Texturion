@@ -184,14 +184,20 @@ internal fun rememberActivityPages(
     return pages
 }
 
+/** A shorter list is read faster than it is filtered. */
+internal const val LONG_LIST_ROWS = 12
+
 /**
  * #714: the ONE timeline every record uses (a customer, a job, a thread, a
- * call). The server writes the rows, so this only reads them: a filter row
+ * call). The server writes the rows, so this only reads them: on a long list a
+ * filter row
  * (All, Messages, Calls, Changes, applied by the server so paging stays right),
  * day groups, per row the sentence, who did it and when, and "Show earlier".
  * A port of `apps/web/src/components/activity/activity-timeline.tsx`.
  *
- * The caller supplies the heading, so a sheet and a screen can each frame it.
+ * The caller supplies the heading, so a sheet and a screen can each frame it. A
+ * call is the exception: it has no list, and so no heading, until more happened
+ * than the call.
  * It is a plain column rather than a lazy list, so it sits inside whichever
  * scrolling container the surface already has.
  *
@@ -222,9 +228,18 @@ fun ActivityTimeline(
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ActivityFilters(pages.category, onChoose = pages::choose, modifier = Modifier.padding(horizontal = 6.dp))
-
         val items = pages.items
+        // A short list is read, so it has no filters and no day headings.
+        val isLong = pages.category != null || pages.hasEarlier || items.orEmpty().size > LONG_LIST_ROWS
+        if (recordType == ActivityRecordType.CALL) {
+            // A call's first line is the call itself, which its page has just told.
+            if (!pages.failed && !isLong && items.orEmpty().size < 2) return@Column
+            SectionHeader(t("activity.heading"))
+        }
+        if (isLong) {
+            ActivityFilters(pages.category, onChoose = pages::choose, modifier = Modifier.padding(horizontal = 6.dp))
+        }
+
         when {
             pages.failed -> ActivityFailed(onRetry = { scope.launch { pages.load() } })
 
@@ -235,12 +250,16 @@ fun ActivityTimeline(
             items.isEmpty() -> ActivityEmpty(filtered = pages.category != null)
 
             else -> {
-                val groups = remember(items) { groupActivityByDay(items, ActivityItem::occurred_at) }
+                val groups = remember(items, isLong) {
+                    if (isLong) groupActivityByDay(items, ActivityItem::occurred_at) else listOf(null to items)
+                }
                 groups.forEachIndexed { groupIndex, (day, rows) ->
-                    SectionHeader(
-                        activityDayLabel(day, locale),
-                        Modifier.padding(top = if (groupIndex == 0) 0.dp else 6.dp),
-                    )
+                    if (day != null) {
+                        SectionHeader(
+                            activityDayLabel(day, locale),
+                            Modifier.padding(top = if (groupIndex == 0) 0.dp else 6.dp),
+                        )
+                    }
                     PaperCard(Modifier.fillMaxWidth()) {
                         rows.forEachIndexed { index, item ->
                             key(item.id) {

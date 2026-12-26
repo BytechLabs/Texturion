@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, MessageSquare, User } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ActivityTimeline } from "@/components/activity/activity-timeline";
-import { CallActions } from "@/components/calls/call-actions";
+import { BlockedBadge } from "@/components/blocked/blocked-badge";
+import { CallActionsMenu, useCallActions } from "@/components/calls/call-actions";
 import { MakeCallTask } from "@/components/calls/make-call-task";
 import { VoicemailIntakeSummary } from "@/components/calls/voicemail-intake-summary";
 import { VoicemailPlayer } from "@/components/calls/voicemail-player";
@@ -18,8 +19,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/i18n/provider";
 import { useCall } from "@/lib/api/calls";
 import { useSourceTasks } from "@/lib/api/tasks";
-import { outcomeLine, transcriptState } from "./call-detail-copy";
-import { callEndReason, callerName, callRoutingReason } from "@/lib/format/call";
+import type { CallDetail as CallDetailRow } from "@/lib/api/types";
+import type { RecordAction } from "@/lib/record-actions/types";
+import { cn } from "@/lib/utils";
+import { transcriptState } from "./call-detail-copy";
+import { callerName, callOutcomeLabel } from "@/lib/format/call";
 import { Timestamp } from "@/components/ui/timestamp";
 import { formatPhone } from "@/lib/format/phone";
 import { useDocumentTitle } from "@/lib/push/document-title";
@@ -40,15 +44,6 @@ import { useDocumentTitle } from "@/lib/push/document-title";
  * *Applying: Prioritize Intent — build around the core action before adding
  * anything decorative.*
  */
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-1.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm tabular-nums">{children}</span>
-    </div>
-  );
-}
 
 /** Also the route's loading.tsx, so the click and the read show one frame. */
 export function CallDetailSkeleton() {
@@ -75,17 +70,53 @@ function AllCallsLink() {
   );
 }
 
+/** Calling back is what this page leads to, then a text. The name opens the contact, and the rest is the menu. */
+const ON_PAGE = new Set(["call-back", "text"]);
+
+function OnPageActions({ actions, blocked }: { actions: readonly RecordAction[]; blocked: boolean }) {
+  return actions.filter((action) => action.allowed && ON_PAGE.has(action.id)).map(({ id, label, icon: Icon, disabled, onSelect }) => (
+    <Button
+      key={id}
+      type="button"
+      variant={id === "call-back" && !blocked ? "default" : "outline"}
+      size="sm"
+      disabled={disabled}
+      onClick={() => void onSelect?.()}
+    >
+      {Icon && <Icon strokeWidth={1.75} aria-hidden />}
+      {label}
+    </Button>
+  ));
+}
+
+/** Who it was. A saved customer's name opens their page. */
+function CallerTitle({ row, blocked }: { row: CallDetailRow; blocked: boolean }) {
+  const who = callerName(row, useT());
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <h1 className="min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">
+        {row.contact_id ? (
+          <Link href={`/contacts/${row.contact_id}`} className="inline-flex items-center gap-0.5 hover:underline">
+            {who}
+            <ChevronRight className="size-5 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
+          </Link>
+        ) : who}
+      </h1>
+      {row.caller_e164 && who === formatPhone(row.caller_e164) && <CopyablePhoneNumber number={row.caller_e164} iconOnly />}
+      {blocked && <BlockedBadge />}
+    </div>
+  );
+}
+
 export function CallDetail({ sessionId }: { sessionId: string }) {
   const t = useT();
   const call = useCall(sessionId);
-  const router = useRouter();
   const row = call.data;
-  const linked = useSourceTasks(row?.conversation_id ?? "", undefined, row?.conversation_id ? row.id : undefined);
   const who = row ? callerName(row, t) : null;
   useDocumentTitle(call.isLoadingError ? null : who);
 
   if (call.isPending) return <CallDetailSkeleton />;
-  if (call.isLoadingError || !row || who === null) {
+  if (call.isLoadingError || !row) {
     // A 404 here is also what a member without access to this call's number
     // gets — deliberately indistinguishable, so a permalink cannot be used to
     // prove a call exists.
@@ -98,67 +129,47 @@ export function CallDetail({ sessionId }: { sessionId: string }) {
   }
 
   // A list row cannot say whether its words were attempted, so that sentence waits for the detail.
-  const fromList = call.isPlaceholderData;
+  return <CallPage row={row} fromList={call.isPlaceholderData} />;
+}
+
+function CallPage({ row, fromList }: { row: CallDetailRow; fromList: boolean }) {
+  const t = useT();
+  const router = useRouter();
+  const linked = useSourceTasks(row.conversation_id ?? "", undefined, row.conversation_id ? row.id : undefined);
+  const { actions, dialogs, blocked } = useCallActions(row, { isOwnPage: true, onDeleted: () => router.replace("/calls") });
+  const who = callerName(row, t);
   const transcript = transcriptState(row, t);
-  const routingReason = callRoutingReason(row.routing ?? null, t);
-  const endReason = callEndReason(row.ended_reason, t);
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5 px-4 py-6 sm:px-6">
       <AllCallsLink />
 
       <RecordHeader
-        title={<h1 className="text-xl font-semibold">{who}</h1>}
+        title={<CallerTitle row={row} blocked={blocked} />}
         meta={
-          <p className="text-sm text-muted-foreground">
-            {outcomeLine(row, t)},{" "}
-            <Timestamp at={row.started_at} style="long" />
-          </p>
-        }
-        trailing={
-          <CallActions
-            callId={row.id}
-            callerName={who}
-            hasVoicemail={row.has_voicemail}
-            conversationId={row.conversation_id}
-            contactId={row.contact_id}
-            callerE164={row.caller_e164}
-            allowedActions={row.allowed_actions}
-            onDeleted={() => router.replace("/calls")}
-          />
-        }
-        // The ways onward: a call is rarely the end of the thought, and the
-        // reader wants the thread it belongs to, or the person.
-        actions={
-          (row.conversation_id || row.contact_id) && (
-            <>
-              {row.conversation_id && (
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={`/inbox/${row.conversation_id}`}>
-                    <MessageSquare strokeWidth={1.75} aria-hidden />
-                    {t("shell.openConversation")}
-                  </Link>
-                </Button>
+          <div className="text-sm text-muted-foreground">
+            <p className={cn(row.outcome === "missed" && row.direction !== "outbound" && !blocked && "font-medium text-amber-800 dark:text-warning")}>{row.outcome === null ? t("shell.outcomeInProgress") : callOutcomeLabel(row, t)}</p>
+            <p className="flex flex-wrap gap-x-2">
+              <Timestamp at={row.started_at} style="long" />
+              {row.caller_e164 && who !== formatPhone(row.caller_e164) && (
+                <CopyablePhoneNumber number={row.caller_e164} label={formatPhone(row.caller_e164)} />
               )}
-              {row.contact_id && (
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={`/contacts/${row.contact_id}`}>
-                    <User strokeWidth={1.75} aria-hidden />
-                    {t("shell.viewContact")}
-                  </Link>
-                </Button>
-              )}
-            </>
-          )
+            </p>
+            {/* A spoofed number is the one thing nobody can judge from the digits. */}
+            {row.stir_attestation && row.stir_attestation !== "A" && (
+              <p>{t("shell.callerVerified")}: {t("shell.callerVerifiedPartly", { attestation: row.stir_attestation })}</p>
+            )}
+          </div>
         }
+        trailing={<CallActionsMenu actions={actions.filter(({ id }) => !ON_PAGE.has(id) && id !== "contact")} callerName={who} />}
+        actions={<OnPageActions actions={actions} blocked={blocked} />}
       />
 
       {/* The words first. Somebody following a link from a search result or a
           colleague is here to read them, and making them scroll past metadata
           to reach the one thing they came for is the wrong order.
           *Applying: Prioritize Intent.* */}
-      <section className="rounded-lg border bg-card p-4">
-        <h2 className="mb-2 text-[13px] font-bold">{t("shell.voicemail")}</h2>
+      {transcript && <section aria-label={t("shell.voicemail")} className="rounded-lg border bg-card p-4">
         <VoicemailIntakeSummary intake={row.voicemail_intake} className="mb-2" />
         {/* #566: only REAL words get a copy control. `muted` means this is one
             of the four honest not-transcribed sentences (call-detail-copy.ts) —
@@ -182,7 +193,7 @@ export function CallDetail({ sessionId }: { sessionId: string }) {
         {row.voicemail_task && row.conversation_id && (
           <MakeCallTask voicemailDraft={row.voicemail_task} conversationId={row.conversation_id} callerName={who} />
         )}
-      </section>
+      </section>}
 
       {linked.data && linked.data.data.length > 0 && (
         <section className="rounded-lg border bg-card p-4">
@@ -196,57 +207,9 @@ export function CallDetail({ sessionId }: { sessionId: string }) {
         </section>
       )}
 
-      <section className="rounded-lg border bg-card px-4 py-2">
-        <Row label={t("shell.directionLabel")}>
-          {row.direction === "outbound"
-            ? t("shell.directionOutgoing")
-            : t("shell.directionIncoming")}
-        </Row>
-        {row.caller_e164 && (
-          <Row label={t("shell.numberLabel")}>
-            <CopyablePhoneNumber number={row.caller_e164} label={formatPhone(row.caller_e164)} />
-          </Row>
-        )}
-        {row.answered_by_name && (
-          <Row
-            label={
-              row.direction === "outbound"
-                ? t("shell.placedBy")
-                : t("shell.answeredBy")
-            }
-          >
-            {row.answered_by_name}
-          </Row>
-        )}
-        <Row label={t("shell.startedLabel")}>
-          <Timestamp at={row.started_at} style="clock" />
-        </Row>
-        {row.ended_at && (
-          <Row label={t("shell.endedLabel")}>
-            <Timestamp at={row.ended_at} style="clock" />
-          </Row>
-        )}
-        {row.stir_attestation && (
-          /* Carrier attestation of who the caller says they are. Shown because
-             a spoofed number is the one thing a person cannot judge from the
-             digits, and this is the only place with room to say it. */
-          <Row label={t("shell.callerVerified")}>
-            {row.stir_attestation === "A"
-              ? t("shell.callerVerifiedYes")
-              : t("shell.callerVerifiedPartly", {
-                  attestation: row.stir_attestation,
-                })}
-          </Row>
-        )}
-        {routingReason && (
-          <Row label={t("shell.whyNoPhoneRang")}>{routingReason}</Row>
-        )}
-        {endReason && <Row label={t("shell.howItEnded")}>{endReason}</Row>}
-      </section>
-
       {/* #714: the same activity timeline a customer, a job and a thread show. */}
       <ActivityTimeline recordType="call" recordId={row.id} />
-
+      {dialogs}
     </div>
   );
 }

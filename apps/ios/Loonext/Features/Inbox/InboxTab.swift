@@ -218,6 +218,7 @@ final class InboxController {
     private(set) var loadingMore = false
 
     private(set) var members: [Member] = []
+    private(set) var blockedPhones: Set<String> = []
     private(set) var allTags: [Tag] = []
 
     /// #280 — the member's saved views, which one they land on, and the bounded
@@ -614,6 +615,14 @@ final class InboxController {
             }
         }
         refreshScheduled()
+        refreshBlocked()
+    }
+
+    private func refreshBlocked() {
+        Task {
+            guard let rows = try? await repo.blockedSenders(companyId: companyId) else { return }
+            blockedPhones = Set(rows.map(\.phone_e164))
+        }
     }
 
     func refreshScheduled() {
@@ -776,6 +785,7 @@ final class InboxController {
     @discardableResult
     func refreshAfterReconnect() -> Task<Void, Never> {
         if !scheduled.isEmpty { refreshScheduled() }
+        refreshBlocked()
         return reload(showLoading: false)
     }
 
@@ -939,7 +949,6 @@ final class InboxController {
                 hasMembers: !people.isEmpty,
                 surface: ConversationSurface(
                     canOpen: true,
-                    hasGallery: false,
                     hasCatchUp: false,
                     hasNewTask: false
                 ),
@@ -1537,7 +1546,7 @@ private struct InboxList: View {
     private func listBody(_ controller: InboxController) -> some View {
         @Bindable var controller = controller
         let queue = graph.outbox.store.all().filter { row in
-            row.companyId == companyId && (row.ownerUserId == nil || row.ownerUserId == me.user_id)
+            row.companyId == companyId && row.what != .done && (row.ownerUserId == nil || row.ownerUserId == me.user_id)
         }
         let outboxStatuses = Dictionary(grouping: queue, by: \.conversationId)
             .mapValues { rows in rows.contains(where: \.blocked) }
@@ -1895,7 +1904,8 @@ private struct ConversationListPane: View {
         let selecting = !controller.bulkSelection.isEmpty
         let picked = controller.bulkSelection.isRowSelected(row.id)
         return ConversationRow(
-            row: row, assigneeName: assigneeName(row), outboxBlocked: outboxStatuses[row.id], compact: compact
+            row: row, assigneeName: assigneeName(row), outboxBlocked: outboxStatuses[row.id],
+            isBlocked: controller.blockedPhones.contains(row.contact.phone_e164), compact: compact
         ) {
             if selecting {
                 controller.toggleBulkSelected(row.id)
@@ -1996,6 +2006,7 @@ private struct ConversationRow: View {
     /// like yours; web and Android both show it, so the row does too.
     var assigneeName: String?
     var outboxBlocked: Bool? = nil
+    var isBlocked = false
     var compact = false
     let onTap: @MainActor () -> Void
 
@@ -2007,7 +2018,10 @@ private struct ConversationRow: View {
     }
 
     private var snippet: String {
-        messagePreview(row.last_message, locale: appLocale)
+        if row.last_message == nil, let at = row.first_text_at.flatMap(parseSnoozeInstant) {
+            return AppStrings.translate(appLocale, "inbox.rowScheduledFor", ["when": sendAtLabel(at, in: .current)])
+        }
+        return messagePreview(row.last_message, locale: appLocale)
     }
 
     var body: some View {
@@ -2112,23 +2126,24 @@ private struct ConversationRow: View {
                             .font(.golos(11, weight: .semibold))
                             .foregroundStyle(outboxBlocked ? BrandColor.destructive : BrandColor.muted600)
                     }
-                    if !compact && (!row.tags.isEmpty || assigneeName != nil) {
+                    if isBlocked || !shownTags.isEmpty || (!compact && assigneeName != nil) {
                         tagsLayout {
-                            ForEach(row.tags.prefix(3), id: \.id) { tag in
+                            if isBlocked { BlockedBadge() }
+                            ForEach(shownTags.prefix(3), id: \.id) { tag in
                                 TagChip(tag: tag)
                             }
-                            if row.tags.count > 3 {
+                            if shownTags.count > 3 {
                                 Text(
                                     AppStrings.translate(
                                         appLocale,
                                         "inbox.tagOverflow",
-                                        ["count": String(row.tags.count - 3)]
+                                        ["count": String(shownTags.count - 3)]
                                     )
                                 )
                                     .font(.golos(10.5, weight: .semibold))
                                     .foregroundStyle(BrandColor.muted500)
                             }
-                            if let assigneeName {
+                            if !compact, let assigneeName {
                                 HStack(spacing: 4) {
                                     assigneeAvatar(assigneeName)
                                     Text(assigneeName)
@@ -2177,6 +2192,9 @@ private struct ConversationRow: View {
             } ?? ""
         )
     }
+
+    /// A compact row leaves its tags to the full one.
+    private var shownTags: [Tag] { compact ? [] : row.tags }
 
     private func assigneeAvatar(_ name: String) -> some View {
         InitialsAvatar(name: name, size: 20, memberId: row.assigned_user_id)

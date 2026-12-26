@@ -31,12 +31,6 @@ func answeredCallSessionId(of event: ConversationEvent) -> String? {
     return session
 }
 
-/// The caller named on a timeline call line, for the seeded title.
-func callLineCaller(of event: ConversationEvent, locale: String?) -> String {
-    if let caller = event.payload["caller"]?.stringValue, !caller.isBlank { return caller }
-    return AppStrings.translate(locale, "contactsTasks.callUnknownCaller")
-}
-
 /// "3h, Talked for 4m 32s": when it was, and how long they spoke.
 func taskCallMeta(_ call: TaskSourceCall, locale: String?) -> TimedText {
     timedText(locale: locale) { time in
@@ -91,14 +85,31 @@ struct CallTaskButton: View {
     }
 
     private func open() {
-        newTask = NewTaskContext(
+        newTask = .call(
+            in: conversationId, with: callerName, callId: callId, sessionId: sessionId,
+            voicemail: voicemailDraft, locale: appLocale
+        )
+    }
+}
+
+extension NewTaskContext {
+    /// A task from a call, with what its voicemail asked for already in it.
+    static func call(
+        in conversationId: String,
+        with callerName: String,
+        callId: String? = nil,
+        sessionId: String?,
+        voicemail: VoicemailTaskDraft?,
+        locale: String?
+    ) -> NewTaskContext {
+        NewTaskContext(
             conversationId: conversationId,
             contactName: callerName,
-            title: voicemailDraft?.title
-                ?? AppStrings.translate(appLocale, "thread.callTaskTitle", ["name": callerName]),
-            callId: voicemailDraft?.call_id ?? callId,
+            title: voicemail?.title
+                ?? AppStrings.translate(locale, "thread.callTaskTitle", ["name": callerName]),
+            callId: voicemail?.call_id ?? callId,
             callSessionId: sessionId,
-            voicemailNotes: voicemailDraft.map { $0.description ?? "" }
+            voicemailNotes: voicemail.map { $0.description ?? "" }
         )
     }
 }

@@ -5,6 +5,7 @@ private struct ComposeIntentKey: Equatable {
     let recipient: String
     let body: String
     let photoIds: [String]
+    let sendAt: String?
 }
 
 /// Outbound-first compose: pick a contact or type a US/CA number (live NANP
@@ -106,6 +107,9 @@ private struct NewConversationLoaded: View {
     @State private var composer: ComposerState?
     @State private var sending = false
     @State private var quietHoursPrompt: ComposeBody?
+    @State private var sendLaterOpen = false
+    @State private var pickTimeOpen = false
+    @State private var quietSchedule: ScheduleQuietHoursConfirmation?
     @State private var templatePickerOpen = false
     /// #475: which saved reply is in the box, and what it said on arrival.
     @State private var templateUse: (id: String, body: String)?
@@ -178,6 +182,7 @@ private struct NewConversationLoaded: View {
                 } else if let composer {
                     form(composer: composer)
                     sendBar
+                    sendLaterBar
                 }
             }
             if let noticeText {
@@ -655,7 +660,30 @@ private struct NewConversationLoaded: View {
         .buttonStyle(.plain)
         .disabled(!canSend)
         .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.top, 12)
+    }
+
+    private var sendLaterBar: some View {
+        Button {
+            sendLaterOpen = true
+        } label: {
+            Label(t("thread.sendLater"), systemImage: "clock")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.secondary)
+        .disabled(!canSend)
+        .padding(.horizontal, 18)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+        .modifier(SendLaterFlow(
+            clock: recipientE164.flatMap {
+                Nanp.sendLaterClock($0, contactTimezone: selectedContact?.timezone)
+            },
+            choosing: $sendLaterOpen,
+            picking: $pickTimeOpen,
+            quiet: $quietSchedule,
+            onSchedule: { at, confirmed in send(at: at, confirmed: confirmed) }
+        ))
     }
 
     // MARK: - Sending
@@ -674,7 +702,12 @@ private struct NewConversationLoaded: View {
         if let apiError = error as? ApiError,
            apiError.code == ApiErrorCode.quietHoursConfirmationRequired {
             // lastIntent keeps its key — the confirmed resend replays under it.
-            quietHoursPrompt = body
+            if let sendAt = body.send_at.flatMap(parseSnoozeInstant),
+               case .needsQuietHoursConfirm(let localHour) = apiError.scheduleQuietHoursOutcome {
+                quietSchedule = ScheduleQuietHoursConfirmation(sendAt: sendAt, localHour: localHour)
+            } else {
+                quietHoursPrompt = body
+            }
             return
         }
         notify(error.userMessage)
@@ -695,16 +728,18 @@ private struct NewConversationLoaded: View {
         }
     }
 
-    private func send(resend: ComposeBody? = nil) {
+    private func send(resend: ComposeBody? = nil, at: Date? = nil, confirmed: Bool = false) {
         guard let composer else { return }
         if resend == nil, !canSend { return }
         let photos = composer.photos
         let bodyText = composer.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let recipientKey = recipientE164 else { return }
+        let sendAt = at.map { ISO8601DateFormatter().string(from: $0) } ?? resend?.send_at
         let intentKey = ComposeIntentKey(
             recipient: recipientKey,
             body: bodyText,
-            photoIds: photos.map(\.id)
+            photoIds: photos.map(\.id),
+            sendAt: sendAt
         )
         let key: String
         if let existing = lastIntent, existing.key == intentKey {
@@ -727,14 +762,15 @@ private struct NewConversationLoaded: View {
                 phone_e164: selectedContact == nil ? rawE164 : nil,
                 phone_number_id: fromNumberId,
                 body: bodyText,
-                quiet_hours_confirmed: nil,
+                quiet_hours_confirmed: confirmed ? true : nil,
                 media: photos.isEmpty ? nil : photos.map { $0.toOutboundMedia() },
                 template_id: used?.id,
                 template_edited: used.map {
                     $0.body.trimmingCharacters(in: .whitespacesAndNewlines)
                         != bodyText.trimmingCharacters(in: .whitespacesAndNewlines)
                 },
-                contact_phone_e164: selectedContact == nil ? nil : alternateNumber
+                contact_phone_e164: selectedContact == nil ? nil : alternateNumber,
+                send_at: sendAt
             )
         }
         dispatch(request, key: key)

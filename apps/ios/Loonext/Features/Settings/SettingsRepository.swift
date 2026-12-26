@@ -373,6 +373,22 @@ struct SettingsRepository: Sendable {
         try await api.get("/v1/numbers/access/explain/\(userId)", companyId: companyId)
     }
 
+    /// D237: what somebody joining in `role` would reach, before anything is chosen for them.
+    func newcomerNumbers(_ companyId: String, role: String) async throws -> [NumberAccessExplanation] {
+        let answer: NewcomerNumbers = try await api.get(
+            "/v1/numbers/access/newcomer", query: ["role": role], companyId: companyId
+        )
+        return answer.numbers
+    }
+
+    func setMemberNumber(_ companyId: String, userId: String, numberId: String, level: String) async throws {
+        let _: NumberAccessPerson = try await api.put(
+            "/v1/numbers/\(numberId)/access/people/\(userId)",
+            body: JSONValue.object(["level": .string(level)]),
+            companyId: companyId
+        )
+    }
+
     /// #538: `confirmLosingAccess` travels only when somebody is giving up their
     /// OWN access, having been shown what that costs. The server refuses a
     /// self-downgrade without it, so this is the evidence the warning was seen —
@@ -629,21 +645,22 @@ struct SettingsRepository: Sendable {
 
     func createInvite(
         _ companyId: String,
-        email: String,
+        /// Nil makes a link to pass on instead of an email.
+        email: String?,
         role: String,
         /// #521: why this person is being added, in the inviter's own words, or
         /// nil for the invite this route has always sent. Never the empty
         /// string: the server normalises blank to null, so `""` would be a
         /// longer way of saying nothing.
-        note: String? = nil
+        note: String? = nil,
+        numbers: [String: String] = [:]
     ) async throws -> Invite {
-        var body: [String: JSONValue] = [
-            "email": .string(email),
-            "role": .string(role),
-        ]
+        var body: [String: JSONValue] = ["role": .string(role)]
+        if let email { body["email"] = .string(email) }
         // Written only when there is one, so an invite sent without a note
         // carries exactly the body it always did.
         if let note { body["note"] = .string(note) }
+        if !numbers.isEmpty { body["numbers"] = .object(numbers.mapValues { .string($0) }) }
         return try await api.post(
             "/v1/invites",
             body: JSONValue.object(body),
@@ -651,8 +668,25 @@ struct SettingsRepository: Sendable {
         )
     }
 
-    func resendInvite(_ companyId: String, inviteId: String) async throws {
-        let _: Invite = try await api.post("/v1/invites/\(inviteId)/resend", companyId: companyId)
+    func resendInvite(_ companyId: String, inviteId: String) async throws -> Invite {
+        try await api.post("/v1/invites/\(inviteId)/resend", companyId: companyId)
+    }
+
+    /// The role somebody will join with.
+    func changeInviteRole(_ companyId: String, inviteId: String, role: String) async throws {
+        let _: Invite = try await api.patch(
+            "/v1/invites/\(inviteId)",
+            body: JSONValue.object(["role": .string(role)]),
+            companyId: companyId
+        )
+    }
+
+    func changeInviteNumbers(_ companyId: String, inviteId: String, numbers: [String: String]) async throws {
+        let _: Invite = try await api.patch(
+            "/v1/invites/\(inviteId)",
+            body: JSONValue.object(["numbers": .object(numbers.mapValues { .string($0) })]),
+            companyId: companyId
+        )
     }
 
     func revokeInvite(_ companyId: String, inviteId: String) async throws {
@@ -1131,6 +1165,11 @@ struct SettingsRepository: Sendable {
     /// belongs to this one cancellation and nothing has to clear it later.
     func dismissWinback(_ companyId: String) async throws {
         _ = try await api.raw("POST", "/v1/billing/dismiss-winback", companyId: companyId)
+    }
+
+    /// The first payment back, under the 30-day guarantee. Asking twice sends one request.
+    func askMoneyBack(_ companyId: String) async throws -> MoneyBackAnswer {
+        try await api.post("/v1/billing/money-back", companyId: companyId)
     }
 
     /// #227's CSV of the whole customer list, for the cancel screen.

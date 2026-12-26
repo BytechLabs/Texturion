@@ -85,7 +85,7 @@ class TaskMutationsTest {
     @Test
     fun `derived done writes PATCH on the SOURCE MESSAGE, never a task route`() = runTest {
         server.enqueue(MockResponse(body = messageBody))
-        mutations.setDone("c1", "m1", true)
+        mutations.setTaskDone("c1", null, "m1", true)
         val recorded = server.takeRequest()
         assertEquals("PATCH", recorded.method)
         assertEquals("/v1/messages/m1", recorded.url.encodedPath)
@@ -248,24 +248,6 @@ class TaskMutationsTest {
         assertEquals("/v1/tasks/t1", recorded.url.encodedPath)
     }
 
-    @Test
-    fun `discussion notes post to the conversation with the task link`() = runTest {
-        server.enqueue(
-            MockResponse(
-                code = 201,
-                body = """
-                    {"id":"n1","conversation_id":"cv1","direction":"note",
-                     "body":"On it","created_at":"2026-07-15T12:00:00Z","task_id":"t1"}
-                """.trimIndent(),
-            ),
-        )
-        mutations.postNote("c1", "cv1", "On it", "t1")
-        val recorded = server.takeRequest()
-        assertEquals("POST", recorded.method)
-        assertEquals("/v1/conversations/cv1/notes", recorded.url.encodedPath)
-        assertEquals("""{"body":"On it","task_id":"t1"}""", recorded.body?.utf8())
-    }
-
     private val callTaskBody = """
         {"id":"t2","company_id":"c1","message_id":null,"conversation_id":"cv1",
          "source":{"kind":"call","id":"call1"},
@@ -337,8 +319,10 @@ class TaskMutationsTest {
              "author":{"user_id":"u1","display_name":"Rehman"},"attachments":[]}
         """.trimIndent()
         server.enqueue(MockResponse(code = 201, body = comment))
-        assertEquals("k1", mutations.addComment("c1", "t1", "hi").id)
+        assertEquals("k1", mutations.addComment("c1", "t1", "hi", "k1", "user-1").id)
         val posted = server.takeRequest()
+        // D226: the comment's own id, so a second try saves it once.
+        assertEquals("k1", posted.headers["Idempotency-Key"])
         assertEquals("POST", posted.method)
         assertEquals("/v1/tasks/t1/comments", posted.url.encodedPath)
         assertEquals("""{"body":"hi"}""", posted.body?.utf8())

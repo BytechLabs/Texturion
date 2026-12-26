@@ -1,0 +1,163 @@
+package com.loonext.android.features.tasks
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.i18n.t
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.ChoiceChip
+import com.loonext.android.ui.common.FieldLabel
+import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LoadErrorVariant
+import com.loonext.android.ui.common.SkeletonList
+import com.loonext.android.ui.common.userMessage
+import java.time.LocalDate
+import java.time.LocalTime
+import kotlinx.coroutines.CancellationException
+
+/** Books every task that is waiting at once. Shows when each one is and who goes first. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun FillWeekSheet(
+    week: PlannerWeek,
+    from: String,
+    busy: Boolean,
+    load: suspend (String, List<String>?) -> FilledWeek,
+    onDismiss: () -> Unit,
+    /** Also gets what to say once it is saved. */
+    onBook: (BookingChange, String) -> Unit,
+) {
+    val locale = LocalAppLocale.current
+    var people by remember { mutableStateOf<List<String>?>(null) }
+    var filled by remember { mutableStateOf<FilledWeek?>(null) }
+    var answered by remember { mutableStateOf<List<String>?>(null) }
+    var skipped by remember { mutableStateOf(emptySet<String>()) }
+    var textCustomers by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(people, attempt) {
+        error = null
+        try {
+            filled = load(from, people)
+            answered = people
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (cause: Exception) {
+            error = cause.userMessage(locale)
+        }
+    }
+
+    fun nameOf(id: String) = week.people.firstOrNull { it.id == id }?.name
+        ?: AppStrings.translate(locale, "contactsTasks.teammate")
+
+    fun counted(one: String, many: String, count: Int) =
+        if (count == 1) AppStrings.translate(locale, one) else AppStrings.translate(locale, many, mapOf("count" to count.toString()))
+
+    val shown = filled
+    val booked = shown?.without(skipped)
+    val count = booked?.visits?.size ?: 0
+
+    PlannerSheet(t("contactsTasks.planBookAllTitle"), onDismiss) {
+        val chosen = people ?: shown?.people
+        if (shown?.people != null && chosen != null && week.people.size > 1) {
+            Column {
+                FieldLabel(t("contactsTasks.planBookAllPeople"))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (person in week.people) {
+                        val isOn = person.id in chosen
+                        ChoiceChip(label = nameOf(person.id), chosen = isOn, onClick = {
+                            val next = if (isOn) chosen - person.id else chosen + person.id
+                            // Somebody has to go.
+                            if (next.isNotEmpty()) people = next
+                        })
+                    }
+                }
+            }
+        }
+        when {
+            error != null -> LoadError(error, onRetry = { attempt++ }, variant = LoadErrorVariant.Inline)
+            shown == null -> SkeletonList(rows = week.toBook().size.coerceAtMost(6))
+            else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (visit in shown.visits) {
+                    VisitToBook(
+                        visit,
+                        names = visit.assignee_ids.map(::nameOf).takeIf { week.people.size > 1 }.orEmpty(),
+                        isBooked = visit.task_id !in skipped,
+                    ) { skipped = if (it) skipped - visit.task_id else skipped + visit.task_id }
+                }
+                if (shown.left > 0) {
+                    Text(
+                        counted("contactsTasks.planNoRoomOne", "contactsTasks.planNoRoomMany", shown.left),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        if (!booked?.texts.isNullOrEmpty()) {
+            SwitchRow(t("contactsTasks.planTextBooked"), textCustomers) { textCustomers = it }
+        }
+        Button(
+            onClick = {
+                booked?.let {
+                    onBook(it.change(textCustomers), counted("contactsTasks.planBookedAllOne", "contactsTasks.planBookedAllMany", count))
+                }
+            },
+            enabled = count > 0 && error == null && answered == people && !busy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text(counted("contactsTasks.planBookAllOne", "contactsTasks.planBookAllMany", count)) }
+    }
+}
+
+@Composable
+private fun VisitToBook(visit: MovedVisit, names: List<String>, isBooked: Boolean, onChange: (Boolean) -> Unit) {
+    val locale = LocalAppLocale.current
+    val day = TimestampFormat.weekdayDate(LocalDate.parse(visit.date), false, locale)
+    val time = TimestampFormat.timeRange(LocalTime.parse(visit.start), LocalTime.parse(visit.end), locale)
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier
+                .toggleable(isBooked, role = Role.Checkbox, onValueChange = onChange)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("$day, $time", style = MaterialTheme.typography.bodySmall)
+                Text(visit.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                if (names.isNotEmpty()) Text(names.joinToString(", "), style = MaterialTheme.typography.bodySmall)
+            }
+            Checkbox(checked = isBooked, onCheckedChange = null)
+        }
+    }
+}

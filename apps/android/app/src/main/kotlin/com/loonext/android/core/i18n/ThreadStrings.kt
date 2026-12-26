@@ -26,7 +26,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.statusDraft" to
             "Draft",
         "quotes.statusSent" to
-            "Waiting",
+            "Not opened yet",
         "quotes.statusViewed" to
             "Opened, no answer",
         "quotes.statusAccepted" to
@@ -48,15 +48,22 @@ object ThreadStrings : AppStrings.Section {
         "quotes.statusExpired" to
             "Expired",
         "quotes.outstandingTitle" to
-            "Waiting on an answer",
-        "quotes.chase" to
-            "Chase",
-        "quotes.chasing" to
-            "Chasing",
-        "quotes.chaseNote" to
-            "Chase the {amount} quote: {description}",
+            "Quotes with no answer",
+        "quotes.showAll" to "Show all {count}",
+        "quotes.remind" to "Send a reminder",
+        "quotes.reminded" to "Reminded",
+        "quotes.opened" to "Opened",
+        "quotes.change" to "Change",
+        "quotes.quoteAgain" to "Quote again",
+        "quotes.replaces" to "Sending this withdraws the quote they have now.",
+        "quotes.bookWork" to "Book the work",
+        "quotes.lineFor" to "Quote for {amount}",
+        "quotes.booked" to "Accepted and booked",
+        "quotes.sendQuote" to "Send quote",
+        "quotes.askForPayment" to "Ask for payment",
         "quotes.newQuote" to
             "New quote",
+        "quotes.quoteFor" to "Quote for {name}",
         "quotes.sendFor" to
             "Send for {amount}",
         "quotes.sending" to
@@ -68,13 +75,13 @@ object ThreadStrings : AppStrings.Section {
         "quotes.amountLabel" to
             "Amount",
         "quotes.descriptionLabel" to
-            "What the work is",
+            "The work",
         "quotes.expiresInDays" to
-            "The price holds for {days} days. You can send it as soon as it is saved.",
+            "The price holds for {days} days.",
         "quotes.needAmount" to
             "Put a number in, and make it more than zero.",
         "quotes.needDescription" to
-            "Say what the work is. The customer sees this number.",
+            "Say what the work is. The customer sees this.",
         // --- The thread itself -------------------------------------------
         "thread.notFound" to "This conversation doesn't exist or was removed.",
         "thread.backToInbox" to "Back to inbox",
@@ -88,9 +95,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.more" to "More",
         "thread.callContact" to "Call {name}",
         "thread.optedOut" to "Opted out",
-        "thread.contactFallback" to "Contact",
         "thread.conversationFallback" to "Conversation",
-        "thread.viewContact" to "View contact",
         "thread.photo" to "Photo",
         "thread.openPhoto" to "Open photo",
         "thread.zoomIn" to "Zoom in",
@@ -127,6 +132,15 @@ object ThreadStrings : AppStrings.Section {
         "thread.outboxQueued" to "Queued",
         "thread.outboxNotSent" to "Not sent",
         "thread.outboxNoticeBody" to "Open the conversation to review your message.",
+        // D226: notes and ticks made with no signal.
+        "thread.noteWaiting" to "Waiting for a signal. It saves by itself.",
+        "thread.noteCannotKeep" to "Couldn’t keep this note on your phone. Try again.",
+        "thread.deleteNoteTitle" to "Delete this note?",
+        "thread.deleteNoteBody" to "What isn’t saved yet is only on this phone.",
+        "thread.outboxNoteNotSaved" to "Your note didn’t save",
+        "thread.outboxNoteNoticeBody" to "Open it to see why.",
+        "thread.outboxTickNotSaved" to "A task you changed didn’t save",
+        "thread.outboxTickNoticeBody" to "Open it to see where it stands.",
         "thread.sending" to "Sending…",
         "thread.sent" to "Sent",
         "thread.delivered" to "Delivered",
@@ -206,6 +220,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.muteForever" to "Until I unmute",
         "thread.unmute" to "Unmute notifications",
         "thread.mutedBadge" to "Muted",
+        "thread.mutedUntil" to "Muted until {when}",
+        "thread.mutedIndefinitely" to "Muted until you unmute",
         "thread.mutedToast" to "Muted. @mentions and assignments still reach you.",
         "thread.unmutedToast" to "Notifications back on for this conversation",
         "thread.follow" to "Follow conversation",
@@ -235,7 +251,6 @@ object ThreadStrings : AppStrings.Section {
             "can reply as normal.",
 
         // --- Snooze (#293) ----------------------------------------------------
-        "thread.bringBack" to "Bring back",
         "thread.bringBackNow" to "Bring back now",
         "thread.cancelReminder" to "Cancel the reminder",
         "thread.snoozeUntil" to "Snooze until",
@@ -247,19 +262,13 @@ object ThreadStrings : AppStrings.Section {
         "thread.whyOptional" to "Why? (optional)",
 
         // --- Pinned ------------------------------------------------------------
-        "thread.pinned" to "Pinned",
         "thread.pinnedCount" to "Pinned ({count})",
         "thread.pinnedJump" to "Jump to pinned message",
         "thread.collapse" to "Collapse",
-        "thread.expand" to "Expand",
 
         // --- Timeline visibility -------------------------------------------------
-        "thread.showMessages" to "Show messages",
-        "thread.showNotes" to "Show notes",
-        "thread.showEvents" to "Show events",
 
         // --- Message bubbles + long-press actions ---------------------------------
-        "thread.internalNote" to "Internal note",
         "thread.messageAuthorPrefix" to "{name}:",
         // #725: what stands where a teammate's name would on an automated text.
         "thread.sentAutomatically" to "Sent automatically",
@@ -271,18 +280,16 @@ object ThreadStrings : AppStrings.Section {
         "thread.automationMissedCallText" to "Missed-call text",
         "thread.automationJobRating" to "Rating request",
         "thread.automationReminder" to "Task reminder",
-        "thread.noteOnTask" to "on: {title}",
         "thread.openTask" to "Open task",
-        "thread.hasTask" to "Has a task",
-        "thread.openTheTask" to "Open the task",
-        "thread.goToMessage" to "go to the message",
+        "thread.markDone" to "Mark done",
+        "thread.markNotDone" to "Mark not done",
+        "thread.makeAnotherTask" to "Make another task",
         // Spoken, never drawn: a screen reader hears a customer's text arrive and a send fail.
         "thread.announceIncoming" to "New message: {body}",
         "thread.announceFailed" to "Message not delivered. Retry is on the message.",
         "thread.photoUnavailable" to "Photo unavailable. Tap to retry.",
         "thread.copyText" to "Copy text",
         "thread.done" to "Done",
-        "thread.doneBy" to "Done by {name}",
         "thread.retrySend" to "Retry send",
 
         // --- Make a task (#214) ------------------------------------------------
@@ -294,10 +301,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.openContact" to "Open contact",
         "thread.sectionPreferences" to "Preferences",
         "thread.numberCopied" to "Number copied",
-        "thread.sectionDetails" to "Details",
         "thread.sectionConsent" to "Consent",
         "thread.sectionLeadSource" to "Where they came from",
-        "thread.sectionTasks" to "Tasks in this conversation",
         "thread.sectionOtherConversations" to "Other conversations",
         "thread.fieldName" to "Name",
         "thread.addName" to "Add a name",
@@ -311,10 +316,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.leadAsk" to "Not asked yet. Ask them how they heard about you.",
         "thread.addLeadSource" to "Add a source",
         "thread.dontKnow" to "Don't know",
-        "thread.tasksLoadFailed" to "Couldn't load this conversation's tasks.",
-        "thread.noTasks" to "No tasks in this conversation.",
         "thread.priorLoadFailed" to "Couldn't load prior conversations.",
-        "thread.noOtherConversations" to "No other conversations with this contact.",
 
         // --- The catch-up card (#247) ----------------------------------------------
         "thread.summaryReading" to "Reading the conversation…",
@@ -338,19 +340,15 @@ object ThreadStrings : AppStrings.Section {
         "thread.askAmountLabel" to "Amount in {currency}",
         "thread.askDefaultDescription" to "Deposit",
         "thread.yourBusiness" to "Your business",
-        "thread.askFootnote" to
-            "Goes out as a text with a secure payment link. The money lands in " +
-            "your bank account. We take nothing on top.",
 
         // --- Photos & files (#165 / #317) ------------------------------------------
-        "thread.photosAndFiles" to "Photos & files",
-        "thread.backToConversation" to "Back to conversation",
+        "thread.photosAndFiles" to "Photos and files",
         "thread.galleryImages" to "Images",
         "thread.galleryFiles" to "Files",
         "thread.noPhotosLoaded" to "No photos loaded yet.",
-        "thread.noPhotosYet" to "No photos in this conversation yet.",
+        "thread.noPhotosYet" to "No photos yet",
         "thread.noFilesLoaded" to "No files loaded yet.",
-        "thread.noFilesYet" to "No files in this conversation yet.",
+        "thread.noFilesYet" to "No files yet",
         "thread.loadMore" to "Load more",
         "thread.noAppForFile" to "No app on this device can open that file.",
         "thread.fileActions" to "Actions for {name}",
@@ -372,10 +370,45 @@ object ThreadStrings : AppStrings.Section {
         "thread.pauseAudio" to "Pause audio message",
 
         // --- The composer ------------------------------------------------------------
-        "thread.modeText" to "Text",
-        "thread.modeNote" to "Note",
+        "thread.noteFrom" to "Note from {name}",
+        "thread.task" to "Task",
+        "thread.openTaskAria" to "Open the task: {title}",
+        "thread.taskWhen" to "Task, {when}",
+        "thread.leadPaid" to "Paid {amount}",
+        "thread.leadDisputed" to "Disputed {amount}",
+        "thread.leadSaidYes" to "Said yes to {amount}",
+        "thread.leadNotSent" to "Quote for {amount}, not sent",
+        "thread.leadNoAnswer" to "Quote for {amount}, no answer yet",
+        "thread.leadOwedDay" to "{amount} owed for 1 day",
+        "thread.leadOwedDays" to "{amount} owed for {days} days",
+        "thread.leadAndMore" to "{what}, and {count} more",
+        "thread.leadWasBooked" to "Was booked {when}",
+        "thread.leadWasDue" to "Was due {when}",
+        "thread.showIt" to "Show it",
+        "thread.addNote" to "Add a note",
+        "thread.openWorkAria" to "{line}. Open money, tasks and notes",
+        "thread.workMoney" to "Money",
+        "thread.workTasks" to "Tasks",
+        "thread.workNotes" to "Notes",
+        "thread.showDone" to "Show {count} done",
+        "thread.hideDone" to "Hide what's done",
+        "thread.addMoneyAria" to "Send a quote or ask for a payment",
+        "thread.whatHappened" to "What happened",
+        "thread.nothingHappened" to "Nothing yet.",
+        "thread.customerDetails" to "Customer details",
+        "thread.assignedToYou" to "Assigned to you",
+        "thread.doneExcerptAttachment" to "an attachment",
+        "thread.doneExcerptMessage" to "a message",
+        "thread.doneMarkedDone" to "{by} marked {excerpt} done",
+        "thread.doneMarkedNotDone" to "{by} marked {excerpt} not done",
+        "thread.pinnedOnTop" to "Pinned to the top",
+        "thread.pinnedInInbox" to "Pinned in the inbox",
         "thread.textPlaceholder" to "Text message",
-        "thread.notePlaceholder" to "Write an internal note…",
+        "thread.notePlaceholder" to "Note",
+        "thread.noteHeading" to "Note, only your crew sees it",
+        "thread.noteForTheCrew" to "Note for the crew",
+        "thread.sentTheirTime" to "{time} their time",
+        "thread.backToTexting" to "Back to texting",
         "thread.addToMessage" to "Add to message",
         "thread.attachFiles" to "Attach files",
         "thread.takePhoto" to "Take photo",
@@ -461,7 +494,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Send later (#233 / #539) ---------------------------------------------------
         "thread.scheduledConfirm" to "Sending {when}.",
-        "thread.scheduledNoPhotos" to "A scheduled text can't carry photos yet.",
         "thread.scheduledActions" to "Scheduled text actions",
         "thread.scheduledEditText" to "Edit text",
         "thread.scheduledChangeTime" to "Change time",
@@ -528,11 +560,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.bannerOptedOutTitle" to "This customer opted out",
         "thread.bannerOptedOutCarrierBody" to
             "They texted STOP, so their carrier is blocking your texts. Only " +
-            "they can undo it, by texting START to your number. Internal notes " +
-            "still work.",
-        "thread.bannerOptedOutManualBody" to
-            "Someone on your team marked them opted out. If they agreed to texts " +
-            "again, remove it. Internal notes still work.",
+            "they can undo it, by texting START to your number.",
+        "thread.bannerOptedOut" to "This customer is marked opted out.",
         "thread.bannerReadOnlyTitle" to "You have view-only access",
         "thread.bannerReadOnlyBody" to
             "You can read this conversation but not reply or leave notes. An " +
@@ -684,9 +713,6 @@ object ThreadStrings : AppStrings.Section {
             "text on its own, or delete it.",
 
         // --- What the thread says back ------------------------------------------
-        "thread.noteFilesAllFailed" to "The note saved, but its files didn't upload.",
-        "thread.noteFilesSomeFailed" to
-            "The note saved, but {failed} of {total} files didn't upload.",
         // D64: an answered call can become a task.
         "thread.tasksFromSource" to "Tasks from this source",
         "thread.makeTaskFromCall" to "Make a task from this call",
@@ -751,8 +777,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysJobRated" to "They rated the work {score} out of 5",
         "thread.sysSpamMarked" to "{by} marked this as spam",
         "thread.sysSpamUnmarked" to "{by} marked this as not spam",
-        "thread.sysMessageDone" to "{by} marked a message done",
-        "thread.sysMessageUndone" to "{by} reopened a message",
         "thread.sysTaskCreated" to "{by} created a task",
         "thread.sysTaskAssigned" to "{by} assigned a task",
         "thread.sysTaskDueSet" to "{by} set a task due date",
@@ -774,11 +798,21 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentCancelledGeneric" to "{by} called off the request",
         "thread.sysPaymentPaid" to "They paid {amount}",
         "thread.sysPaymentPaidGeneric" to "They paid",
+        "thread.sysPaymentByHand" to "{by} recorded a {amount} payment, {how}",
+        "thread.sysPaymentOwed" to "{by} noted that {amount} is owed",
+        "thread.sysPaymentReopened" to "{by} marked {amount} as not paid",
         "thread.sysPaymentRefunded" to "{amount} went back to them",
         "thread.sysPaymentRefundedGeneric" to "The money went back to them",
         "thread.sysPaymentDisputed" to "Their bank pulled back {amount}",
         "thread.sysPaymentDisputedGeneric" to "Their bank pulled this payment back",
-        "thread.sysPaymentWithDescription" to "{line}: {description}",
+        "thread.sysPaymentWithDescription" to "{line}, {description}",
+        "thread.sysQuoteSent" to "{by} sent a quote",
+        "thread.sysQuoteAccepted" to "They accepted the quote",
+        "thread.sysQuoteDeclined" to "They said no to the quote",
+        "thread.sysQuoteDeclinedBy" to "{by} marked the quote declined",
+        "thread.sysQuoteWithdrawn" to "{by} withdrew the quote",
+        "thread.sysQuoteReopened" to "{by} reopened the quote",
+        "thread.sysQuoteDetail" to "{line}: {amount}, {description}",
 
         /*
          * #317 — THE SEVEN REFUSAL SENTENCES. LOAD-BEARING FOR THREE CLIENTS.
@@ -830,7 +864,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.statusDraft" to
             "Brouillon",
         "quotes.statusSent" to
-            "En attente",
+            "Pas encore ouvert",
         "quotes.statusViewed" to
             "Ouvert, sans réponse",
         "quotes.statusAccepted" to
@@ -852,15 +886,22 @@ object ThreadStrings : AppStrings.Section {
         "quotes.statusExpired" to
             "Expiré",
         "quotes.outstandingTitle" to
-            "En attente d'une réponse",
-        "quotes.chase" to
-            "Relancer",
-        "quotes.chasing" to
-            "Relance prévue",
-        "quotes.chaseNote" to
-            "Relancer le devis de {amount} : {description}",
+            "Devis sans réponse",
+        "quotes.showAll" to "Tout afficher ({count})",
+        "quotes.remind" to "Envoyer un rappel",
+        "quotes.reminded" to "Rappel envoyé",
+        "quotes.opened" to "Ouvert",
+        "quotes.change" to "Modifier",
+        "quotes.quoteAgain" to "Refaire le devis",
+        "quotes.replaces" to "L'envoi de ce devis retire celui que le client a déjà.",
+        "quotes.bookWork" to "Planifier le travail",
+        "quotes.lineFor" to "Devis de {amount}",
+        "quotes.booked" to "Accepté et planifié",
+        "quotes.sendQuote" to "Envoyer le devis",
+        "quotes.askForPayment" to "Demander le paiement",
         "quotes.newQuote" to
             "Faire un devis",
+        "quotes.quoteFor" to "Devis pour {name}",
         "quotes.sendFor" to
             "Envoyer pour {amount}",
         "quotes.sending" to
@@ -872,9 +913,9 @@ object ThreadStrings : AppStrings.Section {
         "quotes.amountLabel" to
             "Montant",
         "quotes.descriptionLabel" to
-            "En quoi consistent les travaux",
+            "Les travaux",
         "quotes.expiresInDays" to
-            "Le prix tient pendant {days} jours. Vous pouvez l'envoyer dès qu'il est enregistré.",
+            "Le prix tient pendant {days} jours.",
         "quotes.needAmount" to
             "Inscrivez un montant supérieur à zéro.",
         "quotes.needDescription" to
@@ -892,9 +933,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.more" to "Plus",
         "thread.callContact" to "Appeler {name}",
         "thread.optedOut" to "Désabonné",
-        "thread.contactFallback" to "Contact",
         "thread.conversationFallback" to "Conversation",
-        "thread.viewContact" to "Voir le contact",
         "thread.photo" to "Photo",
         "thread.openPhoto" to "Ouvrir la photo",
         "thread.zoomIn" to "Agrandir",
@@ -930,6 +969,14 @@ object ThreadStrings : AppStrings.Section {
         "thread.outboxQueued" to "En attente",
         "thread.outboxNotSent" to "Non envoyé",
         "thread.outboxNoticeBody" to "Ouvrez la conversation pour vérifier votre message.",
+        "thread.noteWaiting" to "En attente de réseau. L’enregistrement se fera tout seul.",
+        "thread.noteCannotKeep" to "Impossible de garder cette note sur votre téléphone. Réessayez.",
+        "thread.deleteNoteTitle" to "Supprimer cette note ?",
+        "thread.deleteNoteBody" to "Ce qui n’est pas encore enregistré se trouve seulement sur ce téléphone.",
+        "thread.outboxNoteNotSaved" to "Votre note n’est pas enregistrée",
+        "thread.outboxNoteNoticeBody" to "Ouvrez-la pour voir pourquoi.",
+        "thread.outboxTickNotSaved" to "Une tâche modifiée n’est pas enregistrée",
+        "thread.outboxTickNoticeBody" to "Ouvrez-la pour voir où elle en est.",
         "thread.queuedOffline" to
             "En file d'attente. S'enverra dès votre retour en ligne",
         "thread.sending" to "Envoi…",
@@ -1012,6 +1059,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.muteForever" to "Jusqu'à ce que je les réactive",
         "thread.unmute" to "Réactiver les notifications",
         "thread.mutedBadge" to "En sourdine",
+        "thread.mutedUntil" to "En sourdine jusqu'à {when}",
+        "thread.mutedIndefinitely" to "En sourdine jusqu'à ce que vous les réactiviez",
         "thread.mutedToast" to "En sourdine. Les @mentions et les assignations vous parviennent toujours.",
         "thread.unmutedToast" to "Notifications réactivées pour cette conversation",
         "thread.follow" to "Suivre la conversation",
@@ -1041,7 +1090,6 @@ object ThreadStrings : AppStrings.Section {
             "pouvez répondre normalement.",
 
         // --- Snooze (#293) ----------------------------------------------------
-        "thread.bringBack" to "Ramener",
         "thread.bringBackNow" to "Ramener maintenant",
         "thread.cancelReminder" to "Annuler le rappel",
         "thread.snoozeUntil" to "Reporter jusqu'à",
@@ -1053,19 +1101,13 @@ object ThreadStrings : AppStrings.Section {
         "thread.whyOptional" to "Pourquoi ? (facultatif)",
 
         // --- Pinned ------------------------------------------------------------
-        "thread.pinned" to "Épinglé",
         "thread.pinnedCount" to "Épinglés ({count})",
         "thread.pinnedJump" to "Aller au message épinglé",
         "thread.collapse" to "Réduire",
-        "thread.expand" to "Développer",
 
         // --- Timeline visibility -------------------------------------------------
-        "thread.showMessages" to "Afficher les textos",
-        "thread.showNotes" to "Afficher les notes",
-        "thread.showEvents" to "Afficher les évènements",
 
         // --- Message bubbles + long-press actions ---------------------------------
-        "thread.internalNote" to "Note interne",
         "thread.messageAuthorPrefix" to "{name} :",
         "thread.sentAutomatically" to "Envoyé automatiquement",
         "thread.sentAutomaticallyBy" to "Envoyé automatiquement : {automation}",
@@ -1076,17 +1118,15 @@ object ThreadStrings : AppStrings.Section {
         "thread.automationMissedCallText" to "Texto d’appel manqué",
         "thread.automationJobRating" to "Demande d’évaluation",
         "thread.automationReminder" to "Rappel de tâche",
-        "thread.noteOnTask" to "sur : {title}",
         "thread.openTask" to "Ouvrir la tâche",
-        "thread.hasTask" to "A une tâche",
-        "thread.openTheTask" to "Ouvrir la tâche",
-        "thread.goToMessage" to "aller au message",
+        "thread.markDone" to "Marquer comme fait",
+        "thread.markNotDone" to "Marquer comme non fait",
+        "thread.makeAnotherTask" to "Créer une autre tâche",
         "thread.announceIncoming" to "Nouveau message : {body}",
         "thread.announceFailed" to "Message non livré. Le bouton Réessayer est sur le message.",
         "thread.photoUnavailable" to "Photo indisponible. Touchez pour réessayer.",
         "thread.copyText" to "Copier le texte",
         "thread.done" to "Fait",
-        "thread.doneBy" to "Fait par {name}",
         "thread.retrySend" to "Renvoyer",
 
         // --- Make a task (#214) ------------------------------------------------
@@ -1098,10 +1138,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.openContact" to "Ouvrir la fiche",
         "thread.sectionPreferences" to "Préférences",
         "thread.numberCopied" to "Numéro copié",
-        "thread.sectionDetails" to "Coordonnées",
         "thread.sectionConsent" to "Consentement",
         "thread.sectionLeadSource" to "D'où il vient",
-        "thread.sectionTasks" to "Tâches de cette conversation",
         "thread.sectionOtherConversations" to "Autres conversations",
         "thread.fieldName" to "Nom",
         "thread.addName" to "Ajouter un nom",
@@ -1115,12 +1153,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.leadAsk" to "Pas encore demandé. Demandez-lui comment il vous a connu.",
         "thread.addLeadSource" to "Ajouter une source",
         "thread.dontKnow" to "Je ne sais pas",
-        "thread.tasksLoadFailed" to
-            "Impossible de charger les tâches de cette conversation.",
-        "thread.noTasks" to "Aucune tâche dans cette conversation.",
         "thread.priorLoadFailed" to
             "Impossible de charger les conversations précédentes.",
-        "thread.noOtherConversations" to "Aucune autre conversation avec ce client.",
 
         // --- The catch-up card (#247) ----------------------------------------------
         "thread.summaryReading" to "Lecture de la conversation…",
@@ -1144,20 +1178,15 @@ object ThreadStrings : AppStrings.Section {
         "thread.askAmountLabel" to "Montant en {currency}",
         "thread.askDefaultDescription" to "Acompte",
         "thread.yourBusiness" to "Votre entreprise",
-        "thread.askFootnote" to
-            "Part sous forme de texto avec un lien de paiement sécurisé. " +
-            "L'argent arrive dans votre compte bancaire. Nous ne prenons rien " +
-            "de plus.",
 
         // --- Photos & files (#165 / #317) ------------------------------------------
         "thread.photosAndFiles" to "Photos et fichiers",
-        "thread.backToConversation" to "Retour à la conversation",
         "thread.galleryImages" to "Images",
         "thread.galleryFiles" to "Fichiers",
         "thread.noPhotosLoaded" to "Aucune photo chargée pour l'instant.",
-        "thread.noPhotosYet" to "Aucune photo dans cette conversation.",
+        "thread.noPhotosYet" to "Aucune photo pour l'instant",
         "thread.noFilesLoaded" to "Aucun fichier chargé pour l'instant.",
-        "thread.noFilesYet" to "Aucun fichier dans cette conversation.",
+        "thread.noFilesYet" to "Aucun fichier pour l'instant",
         "thread.loadMore" to "Charger plus",
         "thread.noAppForFile" to
             "Aucune application sur cet appareil ne peut ouvrir ce fichier.",
@@ -1182,10 +1211,45 @@ object ThreadStrings : AppStrings.Section {
         "thread.pauseAudio" to "Mettre le message vocal en pause",
 
         // --- The composer ------------------------------------------------------------
-        "thread.modeText" to "Texto",
-        "thread.modeNote" to "Note",
+        "thread.noteFrom" to "Note de {name}",
+        "thread.task" to "Tâche",
+        "thread.openTaskAria" to "Ouvrir la tâche : {title}",
+        "thread.taskWhen" to "Tâche, {when}",
+        "thread.leadPaid" to "{amount} payés",
+        "thread.leadDisputed" to "{amount} contestés",
+        "thread.leadSaidYes" to "A dit oui à {amount}",
+        "thread.leadNotSent" to "Devis de {amount}, pas envoyé",
+        "thread.leadNoAnswer" to "Devis de {amount}, sans réponse",
+        "thread.leadOwedDay" to "{amount} dus depuis 1 jour",
+        "thread.leadOwedDays" to "{amount} dus depuis {days} jours",
+        "thread.leadAndMore" to "{what}, et {count} de plus",
+        "thread.leadWasBooked" to "Était prévu {when}",
+        "thread.leadWasDue" to "Était à faire {when}",
+        "thread.showIt" to "Voir",
+        "thread.addNote" to "Ajouter une note",
+        "thread.openWorkAria" to "{line}. Ouvrir l'argent, les tâches et les notes",
+        "thread.workMoney" to "Argent",
+        "thread.workTasks" to "Tâches",
+        "thread.workNotes" to "Notes",
+        "thread.showDone" to "Afficher les terminées ({count})",
+        "thread.hideDone" to "Masquer les terminées",
+        "thread.addMoneyAria" to "Envoyer un devis ou demander un paiement",
+        "thread.whatHappened" to "Ce qui s'est passé",
+        "thread.nothingHappened" to "Rien pour l'instant.",
+        "thread.customerDetails" to "Détails du client",
+        "thread.assignedToYou" to "Assignée à vous",
+        "thread.doneExcerptAttachment" to "une pièce jointe",
+        "thread.doneExcerptMessage" to "un message",
+        "thread.doneMarkedDone" to "{by} a marqué {excerpt} comme fait",
+        "thread.doneMarkedNotDone" to "{by} a marqué {excerpt} comme non fait",
+        "thread.pinnedOnTop" to "Épinglé en haut",
+        "thread.pinnedInInbox" to "Épinglée dans la boîte de réception",
         "thread.textPlaceholder" to "Texto",
-        "thread.notePlaceholder" to "Écrire une note interne…",
+        "thread.notePlaceholder" to "Note",
+        "thread.noteHeading" to "Note, visible par votre équipe seulement",
+        "thread.noteForTheCrew" to "Note pour l'équipe",
+        "thread.sentTheirTime" to "{time} chez le client",
+        "thread.backToTexting" to "Revenir au texto",
         "thread.addToMessage" to "Ajouter au message",
         "thread.attachFiles" to "Joindre des fichiers",
         "thread.takePhoto" to "Prendre une photo",
@@ -1276,7 +1340,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Send later (#233 / #539) ---------------------------------------------------
         "thread.scheduledConfirm" to "Envoi {when}.",
-        "thread.scheduledNoPhotos" to "Un texto programmé ne peut pas encore contenir de photos.",
         "thread.scheduledActions" to "Actions du texto programmé",
         "thread.scheduledEditText" to "Modifier le texte",
         "thread.scheduledChangeTime" to "Changer l’heure",
@@ -1343,12 +1406,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.bannerOptedOutTitle" to "Ce client s'est désabonné",
         "thread.bannerOptedOutCarrierBody" to
             "Il a texté STOP : son fournisseur bloque vos textos. Lui seul peut " +
-            "annuler ce blocage, en textant START à votre numéro. Les notes " +
-            "internes fonctionnent toujours.",
-        "thread.bannerOptedOutManualBody" to
-            "Quelqu'un de votre équipe l'a marqué comme désabonné. S'il accepte de " +
-            "nouveau les textos, retirez-le. Les notes internes fonctionnent " +
-            "toujours.",
+            "annuler ce blocage, en textant START à votre numéro.",
+        "thread.bannerOptedOut" to "Ce client est marqué comme désabonné.",
         "thread.bannerReadOnlyTitle" to "Vous avez un accès en lecture seule",
         "thread.bannerReadOnlyBody" to
             "Vous pouvez lire cette conversation, mais pas répondre ni laisser " +
@@ -1523,11 +1582,6 @@ object ThreadStrings : AppStrings.Section {
             "seul, ou supprimez-le.",
 
         // --- What the thread says back -------------------------------------------------------
-        "thread.noteFilesAllFailed" to
-            "La note est enregistrée, mais ses fichiers n'ont pas été téléversés.",
-        "thread.noteFilesSomeFailed" to
-            "La note est enregistrée, mais {failed} fichiers sur {total} n'ont " +
-            "pas été téléversés.",
         "thread.tasksFromSource" to "Tâches liées à cette source",
         "thread.makeTaskFromCall" to "Créer une tâche à partir de cet appel",
         "thread.callTaskTitle" to "Faire un suivi avec {name}",
@@ -1590,8 +1644,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysJobRated" to "Le client a noté le travail {score} sur 5",
         "thread.sysSpamMarked" to "{by} a marqué cette conversation comme pourriel",
         "thread.sysSpamUnmarked" to "{by} a retiré la marque de pourriel",
-        "thread.sysMessageDone" to "{by} a marqué un message comme fait",
-        "thread.sysMessageUndone" to "{by} a rouvert un message",
         "thread.sysTaskCreated" to "{by} a créé une tâche",
         "thread.sysTaskAssigned" to "{by} a assigné une tâche",
         "thread.sysTaskDueSet" to "{by} a fixé l'échéance d'une tâche",
@@ -1612,11 +1664,21 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentCancelledGeneric" to "{by} a annulé la demande",
         "thread.sysPaymentPaid" to "Le client a payé {amount}",
         "thread.sysPaymentPaidGeneric" to "Le client a payé",
+        "thread.sysPaymentByHand" to "{by} a noté un paiement de {amount}, {how}",
+        "thread.sysPaymentOwed" to "{by} a noté que {amount} reste à payer",
+        "thread.sysPaymentReopened" to "{by} a indiqué que {amount} n'est pas payé",
         "thread.sysPaymentRefunded" to "{amount} lui a été remboursé",
         "thread.sysPaymentRefundedGeneric" to "L'argent lui a été remboursé",
         "thread.sysPaymentDisputed" to "Sa banque a repris {amount}",
         "thread.sysPaymentDisputedGeneric" to "Sa banque a repris ce paiement",
-        "thread.sysPaymentWithDescription" to "{line} : {description}",
+        "thread.sysPaymentWithDescription" to "{line}, {description}",
+        "thread.sysQuoteSent" to "{by} a envoyé un devis",
+        "thread.sysQuoteAccepted" to "Le client a accepté le devis",
+        "thread.sysQuoteDeclined" to "Le client a refusé le devis",
+        "thread.sysQuoteDeclinedBy" to "{by} a marqué le devis comme refusé",
+        "thread.sysQuoteWithdrawn" to "{by} a retiré le devis",
+        "thread.sysQuoteReopened" to "{by} a rouvert le devis",
+        "thread.sysQuoteDetail" to "{line} : {amount}, {description}",
 
         // #317 — copied from web's `sysMedia*`, character for character. The
         // parity guard compares the ENGLISH above; these are held to the same

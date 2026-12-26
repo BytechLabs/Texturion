@@ -191,13 +191,13 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
     const [mmsCall] = sb.find("GET", "/rest/v1/message_attachments");
     expect(mmsCall.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
     expect(mmsCall.url.searchParams.get("messages.conversation_id")).toBe(
-      `eq.${CONV_ID}`,
+      `in.(${CONV_ID})`,
     );
     expect(mmsCall.url.searchParams.get("select")).toContain("messages!inner");
     // Generic arm uses the denormalized conversation_id (no join), live only.
     const [genericCall] = sb.find("GET", "/rest/v1/attachments");
-    expect(genericCall.url.searchParams.get("conversation_id")).toBe(
-      `eq.${CONV_ID}`,
+    expect(genericCall.url.searchParams.get("or")).toBe(
+      `(conversation_id.in.(${CONV_ID}),and(owner_type.eq.task,owner_id.in.()))`,
     );
     expect(genericCall.url.searchParams.get("deleted_at")).toBe("is.null");
 

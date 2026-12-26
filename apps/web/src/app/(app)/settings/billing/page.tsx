@@ -18,6 +18,7 @@ import {
   WinbackAnswer,
 } from "@/components/settings/cancellation-answer";
 import { ChangePlanDialog } from "@/components/settings/change-plan-dialog";
+import { MoneyBackCard } from "@/components/settings/money-back-card";
 import { HeldNumbersCard } from "@/components/settings/held-numbers-card";
 import { MissedWhileOff } from "@/components/settings/missed-while-off";
 import { OffRampCard } from "@/components/settings/off-ramp-card";
@@ -490,6 +491,8 @@ export default function BillingSettingsPage() {
                     company={company.data}
                   />
                 )}
+
+              {company.data.money_back && <MoneyBackCard moneyBack={company.data.money_back} />}
 
               {/* #399: the referral link. On the billing screen because the
                   reward is a month off the invoice. Below the cancel card, as on

@@ -188,14 +188,14 @@ func usTextingOff(_ company: CompanyView) -> Bool {
 /// while the screen still gets words. Every key here is Android's, character for
 /// character, because a crew that switches phones must not meet a different
 /// explanation of why their texts are blocked.
-func bannerCopyKeys(_ banner: ComposerBanner) -> (title: String, body: String) {
+func bannerCopyKeys(_ banner: ComposerBanner) -> (title: String, body: String?) {
     switch banner {
     // Say what can actually be done about it, rather than covering both cases
     // at once and leaving the reader to guess which one they are in.
     case .optedOut(let carrierBlocked):
         return carrierBlocked
             ? ("thread.bannerOptedOutTitle", "thread.bannerOptedOutCarrierBody")
-            : ("thread.bannerOptedOutTitle", "thread.bannerOptedOutManualBody")
+            : ("thread.bannerOptedOut", nil)
     case .subscription:
         return ("thread.bannerSubscriptionTitle", "thread.bannerSubscriptionBody")
     case .registrationPending:
@@ -233,7 +233,7 @@ func bannerCopyKeys(_ banner: ComposerBanner) -> (title: String, body: String) {
 }
 
 /// What the banner says to somebody who can end the block themselves.
-private func bannerFixCopyKeys(_ fix: BannerFix) -> (title: String, body: String)? {
+private func bannerFixCopyKeys(_ fix: BannerFix) -> (title: String, body: String?)? {
     switch fix {
     case .removeOptOut: return nil
     case .updatePayment: return ("thread.bannerSubscriptionTitle", "thread.bannerPastDueFixBody")
@@ -248,11 +248,11 @@ func bannerCopy(
     _ banner: ComposerBanner,
     locale: String? = nil,
     fix: BannerFix? = nil
-) -> (title: String, body: String) {
+) -> (title: String, body: String?) {
     let keys = fix.flatMap(bannerFixCopyKeys) ?? bannerCopyKeys(banner)
     return (
         title: AppStrings.translate(locale, keys.title),
-        body: AppStrings.translate(locale, keys.body)
+        body: keys.body.map { AppStrings.translate(locale, $0) }
     )
 }
 
@@ -321,14 +321,20 @@ struct ComposerBannerCard: View {
             Text(copy.title)
                 .font(.golos(13, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
-            Text(copy.body)
-                .font(.golos(11.5))
-                .foregroundStyle(BrandColor.muted600)
+            if let body = copy.body {
+                Text(body)
+                    .font(.golos(11.5))
+                    .foregroundStyle(BrandColor.muted600)
+            }
             WrappingRows(spacing: 8, lineSpacing: 0) {
-                ForEach(Array(actions.enumerated()), id: \.element.labelKey) { index, action in
-                    button(action, isFirst: index == 0)
+                ForEach(actions, id: \.labelKey) { action in
+                    Button(AppStrings.translate(appLocale, action.labelKey), action: action.run)
+                        .buttonStyle(.secondary)
+                        .frame(minHeight: 44)
+                        .disabled(!action.isEnabled)
                 }
-                if let onReport {
+                // Their wish isn't a problem to report.
+                if let onReport, !isOptOut {
                     Button(AppStrings.translate(appLocale, "thread.reportThis"), action: onReport)
                         .buttonStyle(.secondary)
                         .frame(minHeight: 44)
@@ -348,19 +354,8 @@ struct ComposerBannerCard: View {
         .padding(.vertical, 8)
     }
 
-    @ViewBuilder
-    private func button(_ action: BannerAction, isFirst: Bool) -> some View {
-        let label = AppStrings.translate(appLocale, action.labelKey)
-        if isFirst {
-            Button(label, action: action.run)
-                .buttonStyle(.secondary)
-                .frame(minHeight: 44)
-                .disabled(!action.isEnabled)
-        } else {
-            Button(label, action: action.run)
-                .buttonStyle(.secondary)
-                .frame(minHeight: 44)
-                .disabled(!action.isEnabled)
-        }
+    private var isOptOut: Bool {
+        if case .optedOut = banner { return true }
+        return false
     }
 }

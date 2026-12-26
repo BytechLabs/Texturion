@@ -70,6 +70,8 @@ struct CallsView: View {
     @State private var activeSheet: CallsSheet?
     /// #734: the call whose "Make a task" was picked from the row's menu.
     @State private var taskRequestId: String?
+    @State private var blocked: [BlockedSender] = []
+    @State private var blockAsked: Call?
     /// #691: the toast after a delete, carrying its Undo.
     @State private var notice: ThreadNotice?
     @State private var noticeSeq: Int64 = 0
@@ -99,6 +101,7 @@ struct CallsView: View {
     var body: some View {
         callsColumn
         .overlay(alignment: .bottom) { noticeToast }
+        .modifier(blocking)
         .task(id: companyId) {
             manager.start(companyId: companyId, callerIdName: me.display_name)
         }
@@ -335,31 +338,15 @@ struct CallsView: View {
 
     // MARK: - Deleting (#691)
 
-    /// Deleting is its own capability; a member without it never sees the item.
-    private var canDeleteRecords: Bool {
-        let role = me.memberships
-            .first(where: { $0.company_id == companyId })?.role
-        return RecordDeletion.canDelete(role: role)
-    }
-
     /// #712: the call's one action list. The row's long-press menu draws it, so
     /// a member without `records.delete` never sees either delete, and a call with
     /// no voicemail has no voicemail to delete on its own.
     private func recordActions(for call: Call) -> [RecordAction] {
-        callActions(
-            CallActionsInput(
-                hasConversation: call.conversation_id != nil,
-                hasContact: call.contact_id != nil,
-                callerE164: call.caller_e164,
-                hasVoicemail: call.outcome == CallOutcome.voicemail
-                    && (call.voicemail_seconds ?? 0) > 0,
-                canDelete: canDeleteRecords,
-                canMakeTask: call.outcome == CallOutcome.answered
-                    && call.conversation_id != nil,
-                canOpenDetails: true,
-                allowedActions: call.allowed_actions
-            )
-        )
+        record(call).actions(blocked: blocked, canOpenDetails: true)
+    }
+
+    private func record(_ call: Call) -> CallRecord {
+        CallRecord(call: call, role: me.memberships.first { $0.company_id == companyId }?.role)
     }
 
     private func performAction(_ actionId: String, for call: Call) {
@@ -367,7 +354,7 @@ struct CallsView: View {
         case CallActionId.callBack:
             callBack(call)
         case CallActionId.text:
-            messageCall(call)
+            record(call).message(openConversation: openConversation)
         case CallActionId.contact:
             if let id = call.contact_id { AppRouter.shared.openContactId = id }
         case CallActionId.addContact:
@@ -376,6 +363,8 @@ struct CallsView: View {
             taskRequestId = call.id
         case CallActionId.details:
             AppRouter.shared.openCallSessionId = call.call_session_id
+        case CallActionId.block, CallActionId.unblock:
+            blockAsked = call
         case CallActionId.deleteVoicemail:
             Haptics.tap()
             deleteRecord(call, kind: .voicemail)
@@ -387,36 +376,15 @@ struct CallsView: View {
         }
     }
 
-    /// Mic first, then authorize: a denial never reserves the line.
+    private var blocking: CallBlocking {
+        CallBlocking(
+            graph: graph, companyId: companyId, blocked: $blocked, asked: $blockAsked,
+            notify: { showNotice($0) }
+        )
+    }
+
     private func callBack(_ call: Call) {
-        Haptics.confirm()
-        let place: @MainActor () -> Void = {
-            Task {
-                do {
-                    try await manager.placeCall(
-                        displayName: callerDisplayName(call, locale: appLocale),
-                        conversationId: call.conversation_id,
-                        contactId: call.contact_id,
-                        to: call.conversation_id == nil && call.contact_id == nil
-                            ? call.caller_e164
-                            : nil
-                    )
-                } catch {
-                    showNotice(error.userMessage)
-                }
-            }
-        }
-        if manager.hasMicPermission {
-            place()
-            return
-        }
-        Task {
-            if await manager.requestMicPermission() {
-                place()
-            } else {
-                showNotice(t("contactsTasks.micNeededToPlace"))
-            }
-        }
+        record(call).callBack(manager, locale: appLocale) { showNotice($0) }
     }
 
     private func deleteRecord(_ call: Call, kind: TrashKind, includeTasks: Bool = false) {
@@ -550,8 +518,8 @@ struct CallsView: View {
                                 makeTask: makeTaskButton(for: call),
                                 actions: recordActions(for: call),
                                 onAction: { actionId in performAction(actionId, for: call) },
-                                onRowAction: rowActionHandler(for: call),
                                 onOpen: rowOpenHandler(for: call),
+                                isBlocked: blocked.contains { $0.phone_e164 == call.caller_e164 },
                                 offerVoicemailIntake: offerVoicemailIntake
                             )
                             if call.id != calls.last?.id {
@@ -580,35 +548,9 @@ struct CallsView: View {
         }
     }
 
-    /// #734: the row's one inline action. Extracted with an explicit
-    /// type — a closure built inline inside the ForEach made swiftc's type
-    /// checker give up ("failed to produce diagnostic", CI run 5).
-    private func rowActionHandler(for call: Call) -> @MainActor (CallRowAction) -> Void {
-        return { action in performRowAction(action, for: call) }
-    }
-
     /// #734: a tap on the row is the menu's Details, never the conversation.
     private func rowOpenHandler(for call: Call) -> @MainActor () -> Void {
         return { performAction(CallActionId.details, for: call) }
-    }
-
-    private func performRowAction(_ action: CallRowAction, for call: Call) {
-        switch action {
-        case .message:
-            messageCall(call)
-        case .callBack:
-            callBack(call)
-        }
-    }
-
-    /// Message opens the conversation, or starts a new text to the number.
-    private func messageCall(_ call: Call) {
-        Haptics.tap()
-        if let id = call.conversation_id {
-            openConversation(id)
-        } else if let number = call.caller_e164, !number.isBlank {
-            AppRouter.shared.composeTo = number
-        }
     }
 
     private func reload() async {
@@ -963,9 +905,9 @@ private struct CallRow: View {
     /// means no menu at all.
     var actions: [RecordAction] = []
     var onAction: (@MainActor (String) -> Void)?
-    var onRowAction: (@MainActor (CallRowAction) -> Void)?
     /// #734: a tap on the row opens the call's details.
     var onOpen: (@MainActor () -> Void)?
+    var isBlocked = false
     var offerVoicemailIntake = false
 
     /// #228: AFTER the required `let`s, so the memberwise init every call site
@@ -975,25 +917,12 @@ private struct CallRow: View {
 
     private var name: String { callerDisplayName(call, locale: appLocale) }
 
-    private var primaryAction: CallRowAction? { callPrimaryAction(call) }
+    private var offersCallBack: Bool { callWantsCallBack(call) && !isBlocked }
 
-    private func primarySymbol(_ action: CallRowAction) -> String {
-        switch action {
-        case .message: "message"
-        case .callBack: "phone"
-        }
-    }
-
-    private func primaryLabel(_ action: CallRowAction) -> String {
-        AppStrings.translate(appLocale, callRowActionLabelKey(action), ["name": name])
-    }
-
-    private var directionIcon: String {
-        call.direction == "outbound" ? "phone.arrow.up.right" : "phone.arrow.down.left"
-    }
+    private var directionIcon: String { callDirectionSymbol(call) }
 
     private var metaColor: Color {
-        isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.muted500
+        isActionableMiss(call) && !isBlocked ? BrandColor.overdueAmber : BrandColor.muted500
     }
 
     private var showsVoicemail: Bool {
@@ -1029,6 +958,7 @@ private struct CallRow: View {
                     name: name,
                     directionIcon: directionIcon,
                     metaColor: metaColor,
+                    isBlocked: isBlocked,
                     onOpen: onOpen
                 )
                 if !largeText { Spacer(minLength: 8) }
@@ -1040,26 +970,26 @@ private struct CallRow: View {
                         .monospacedDigit()
                         .lineLimit(largeText ? nil : 1)
                         .fixedSize(horizontal: !largeText, vertical: largeText)
-                    if let primary = primaryAction {
+                    if offersCallBack {
                         Button {
                             Haptics.tap()
-                            onRowAction?(primary)
+                            onAction?(CallActionId.callBack)
                         } label: {
-                            Image(systemName: primarySymbol(primary))
+                            Image(systemName: "phone")
                                 .font(.scaled(IconSize.standard, weight: .medium))
                                 .foregroundStyle(BrandColor.ink)
                                 .frame(width: 48, height: 48)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(primaryLabel(primary))
+                        .accessibilityLabel(AppStrings.translate(appLocale, "shell.callActionCallBackFor", ["name": name]))
                     }
                 }
             }
             .padding(.leading, 15)
-            .padding(.trailing, 4)
-            .padding(.top, 5)
-            .padding(.bottom, 2)
+            .padding(.trailing, offersCallBack ? 4 : 15)
+            .padding(.top, offersCallBack ? 5 : 10)
+            .padding(.bottom, offersCallBack ? 2 : 10)
             if let makeTask {
                 // Hidden: it only owns the Make a task sheet the menu opens.
                 makeTask
@@ -1127,6 +1057,7 @@ private struct CallRowSummary: View {
     let name: String
     let directionIcon: String
     let metaColor: Color
+    let isBlocked: Bool
     let onOpen: (@MainActor () -> Void)?
 
     @Environment(\.dynamicTypeSize) private var textSize
@@ -1151,7 +1082,9 @@ private struct CallRowSummary: View {
                         // whether the rest of the line is worth reading. Its text
                         // is a fixed literal ("Spam likely"), so giving it
                         // priority costs nothing.
-                        if let label = screeningLabel(call.screening_result, callerName: call.caller_name) {
+                        if isBlocked {
+                            BlockedBadge().layoutPriority(1)
+                        } else if let label = screeningLabel(call.screening_result, callerName: call.caller_name) {
                             DsChip(
                                 text: label,
                                 container: BrandColor.inset,
@@ -1171,10 +1104,10 @@ private struct CallRowSummary: View {
                         Text(callOutcomeLabel(call, locale: appLocale))
                             .font(.golos(
                                 11.5,
-                                weight: isActionableMiss(call) ? .semibold : .regular
+                                weight: isActionableMiss(call) && !isBlocked ? .semibold : .regular
                             ))
                             .foregroundStyle(metaColor)
-                            .lineLimit(largeText ? nil : 2)
+                            .lineLimit(largeText ? nil : (isBlocked ? 1 : 2))
                             .fixedSize(horizontal: false, vertical: true)
                             .truncationMode(.tail)
                     }

@@ -85,6 +85,7 @@ import {
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import { hashToken } from "../public-links/tokens";
 import { companySettingDefault, resolveLocale, roleHasCapability } from "@loonext/shared";
 import { doneToggleAction, taskAllowedActions } from "./task-actions";
 import { ApiError, errorResponse } from "../http/errors";
@@ -93,7 +94,7 @@ import { captureUnusableModelOutput } from "../ai/output";
 import { syncTaskReminders } from "../messaging/appointment-reminders";
 import { mayHoldReference, syncReferences } from "../tasks/references";
 import { assigneeIdsSchema, MAX_ASSIGNEES, requestedAssignees } from "../tasks/assignees";
-import { afterTaskCreated, afterTasksCompleted, notifyAssignedTask, syncRemindersAfterWrite } from "../tasks/follow-ups";
+import { afterTaskCreated, afterTasksCompleted, notifyAssignedTask, notifyBulkAssignees, syncRemindersAfterWrite } from "../tasks/follow-ups";
 import type { TaskCompletion } from "../tasks/follow-ups";
 import { notifyTaskChangeSafely } from '../tasks/notify';
 import type { TaskChange } from '../tasks/notify';
@@ -499,7 +500,8 @@ export const TASK_COLUMNS =
   // dispatcher trust the weaker of the two.
   "reminders_off,confirmed_at,confirmed_by," +
   // #693: priority, and which repeat (if any) this task is an occurrence of.
-  "priority,series_id,occurrence_no";
+  // D236: what there is to do on it, line by line.
+  "priority,series_id,occurrence_no,checklist";
 
 /**
  * The task's effective done time as a PostgREST computed column
@@ -2030,6 +2032,12 @@ tasksRoutes.post(
     if (completed?.length) {
       await afterTasksCompleted(c, { companyId, userId, tasks: completed });
     }
+    if (body.action === "assign") {
+      const people = body.assignee_ids ?? (body.target_user_id ? [body.target_user_id] : []);
+      await notifyBulkAssignees(c, {
+        companyId, actorUserId: userId, people, applied: result.applied ?? [],
+      });
+    }
     return c.json(response);
   },
 );
@@ -2197,7 +2205,9 @@ function attachmentKind(contentType: string | null): "image" | "file" {
  *                (messages.task_id = task, direction='note'). When a NOTE was
  *                promoted, create_task links the source note back, so its own
  *                files are picked up by this same arm — no special-casing here.
- *   (c) `task` — LIVE legacy owner_type='task' rows (pre-D28; the upload door
+ *   (c) `note` — LIVE attachments of the task's own comments, which is where a
+ *                task without a conversation keeps its files.
+ *   (d) `task` — LIVE legacy owner_type='task' rows (pre-D28; the upload door
  *                is closed but existing rows keep reading — no data migration).
  * Items are sorted (created_at, id) ASC per task (oldest-first, like the
  * checklist and the old attachments list). Every input task gets an entry
@@ -2247,8 +2257,22 @@ async function loadTaskAttachments(
     created_at: string;
   }
 
-  // Arm (b) is two steps: the linked notes, then their files.
-  const [mmsRows, { noteRows, noteFiles }, legacyRows] = await Promise.all([
+  const filesOn = async (ownerType: "note" | "task_comment", ownerIds: string[]) =>
+    ownerIds.length === 0
+      ? []
+      : unwrap<GenericRow[]>(
+          await db
+            .from("attachments")
+            .select(genericSelect)
+            .eq("company_id", companyId)
+            .eq("owner_type", ownerType)
+            .in("owner_id", ownerIds)
+            .is("deleted_at", null),
+          "task note attachments",
+        );
+
+  // Arms (b) and (c) are two steps: the notes or comments, then their files.
+  const [mmsRows, { noteRows, noteFiles }, { commentRows, commentFiles }, legacyRows] = await Promise.all([
     tasksByMessage.size === 0
       ? ([] as MmsRow[])
       : db
@@ -2267,18 +2291,22 @@ async function loadTaskAttachments(
           .in("task_id", taskIds),
         "task note links",
       );
-      if (notes.length === 0) return { noteRows: notes, noteFiles: [] as GenericRow[] };
-      const files = unwrap<GenericRow[]>(
+      return { noteRows: notes, noteFiles: await filesOn("note", notes.map((note) => note.id)) };
+    })(),
+    (async () => {
+      const comments = unwrap<NoteRow[]>(
         await db
-          .from("attachments")
-          .select(genericSelect)
+          .from("task_comments")
+          .select("id,task_id,work_phase,sent_by_user_id:author_user_id")
           .eq("company_id", companyId)
-          .eq("owner_type", "note")
-          .in("owner_id", notes.map((note) => note.id))
+          .in("task_id", taskIds)
           .is("deleted_at", null),
-        "task note attachments",
+        "task comments",
       );
-      return { noteRows: notes, noteFiles: files };
+      return {
+        commentRows: comments,
+        commentFiles: await filesOn("task_comment", comments.map((comment) => comment.id)),
+      };
     })(),
     db
       .from("attachments")
@@ -2307,10 +2335,11 @@ async function loadTaskAttachments(
     for (const taskId of tasksByMessage.get(row.message_id) ?? []) byTask.get(taskId)?.push(attachment);
   }
 
-  // Arm (b) — notes linked to the tasks, then their live generic attachments.
-  const taskByNote = new Map(noteRows.map((note) => [note.id, note.task_id]));
+  // Arms (b) and (c): the notes and comments, then their live generic attachments.
+  const notes = [...noteRows, ...commentRows];
+  const taskByNote = new Map(notes.map((note) => [note.id, note.task_id]));
   // #294: the note's own label and author, carried down to each of its files.
-  const noteById = new Map(noteRows.map((note) => [note.id, note]));
+  const noteById = new Map(notes.map((note) => [note.id, note]));
 
   const pushGeneric = (
     row: GenericRow,
@@ -2336,7 +2365,7 @@ async function loadTaskAttachments(
     });
   };
 
-  for (const row of noteFiles) pushGeneric(row, "note", taskByNote.get(row.owner_id));
+  for (const row of [...noteFiles, ...commentFiles]) pushGeneric(row, "note", taskByNote.get(row.owner_id));
   for (const row of legacyRows) pushGeneric(row, "task", row.owner_id);
 
   for (const items of byTask.values()) {
@@ -2405,7 +2434,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
 
   const { messages, done_state, done_by, source_call, linked_contact, thread, reminders, calendar_hold, ...task } = row;
   // Conversation-derived reads run beside the access check and are dropped at 'none'.
-  const [profiles, subscriptionRes, labelled, viewerLevel, attachmentUnions, activity] =
+  const [profiles, subscriptionRes, labelled, viewerLevel, attachmentUnions, activity, photoShare] =
     await Promise.all([
       profilesRead,
       // #689 D: whether THIS member follows the task. A remembered unfollow is a
@@ -2441,6 +2470,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
       // existing data with no new table. Sorted (created_at, id) ASC so the
       // drawer reads oldest-first, like the thread.
       loadTaskActivity(db, companyId, row, profilesRead),
+      loadPhotoShare(db, companyId, id, row.conversation_id),
     ]);
   const subscription = unwrap<{ unsubscribed_at: string | null }[]>(
     subscriptionRes,
@@ -2465,6 +2495,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     created_by: profiles.get(row.created_by_user_id) ?? null,
   };
 
+  const canShare = identity.allowed_actions.includes("share_photos");
   if (viewerLevel === "none") {
     return c.json({
       ...identity,
@@ -2483,9 +2514,64 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     source_message: messages,
     source_call: publicSourceCall(source_call),
     attachments: attachmentUnions.get(id) ?? [],
+    photo_share: canShare ? photoShare : null,
     activity,
   });
 });
+
+interface PhotoShare {
+  expires_at: string;
+  /** What became of the text that carried it. Null for a link nobody texted. */
+  text: "sent" | "failed" | null;
+}
+
+/** The customer's live link to this task's photos, so it can be turned off on any visit. */
+async function loadPhotoShare(
+  db: Db,
+  companyId: string,
+  taskId: string,
+  conversationId: string | null,
+): Promise<PhotoShare | null> {
+  const links = unwrap<{ expires_at: string; token_hash: string; created_at: string }[]>(
+    await db
+      .from("public_links")
+      .select("expires_at, token_hash, created_at")
+      .eq("company_id", companyId)
+      .eq("purpose", "photo_set")
+      .eq("subject_type", "task_photos")
+      .eq("subject_id", taskId)
+      .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .order("expires_at", { ascending: false })
+      .limit(20),
+    "photo link lookup",
+  );
+  if (links.length === 0) return null;
+  const share = { expires_at: links[0].expires_at };
+  if (!conversationId) return { ...share, text: null };
+
+  const texts = unwrap<{ body: string; status: string }[]>(
+    await db
+      .from("messages")
+      .select("body, status")
+      .eq("company_id", companyId)
+      .eq("conversation_id", conversationId)
+      .eq("direction", "outbound")
+      .like("body", "%/photos/%")
+      .gte("created_at", links.map((link) => link.created_at).toSorted()[0])
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    "photo text lookup",
+  );
+  // The link is kept only as a hash, and other tasks may have texted photos here too.
+  const hashes = new Set(links.map((link) => link.token_hash));
+  for (const { body, status } of texts) {
+    const token = /\/photos\/([\w-]+)/.exec(body)?.[1];
+    if (token && hashes.has(await hashToken(token))) return { ...share, text: status === "failed" ? "failed" : "sent" };
+  }
+  return { ...share, text: null };
+}
 
 /** Display names by user id, in one read; none to look up costs nothing. */
 async function loadProfiles(

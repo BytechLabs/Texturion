@@ -800,6 +800,16 @@ private val BILLING_EN = mapOf(
     "settings.billingPortalTitle" to "Payment and invoices",
     "settings.billingPortalAction" to "Change card or see invoices",
 
+    "settings.moneyBackTitle" to "Money-back guarantee",
+    "settings.moneyBackOffer" to
+        "Not for you? Until {date}, you can get your whole first payment back. No reason needed.",
+    "settings.moneyBackAction" to "Get my money back",
+    "settings.moneyBackConfirmTitle" to "Get your money back?",
+    "settings.moneyBackConfirmBody" to
+        "Your plan ends, and we refund your whole first payment, usually within one business day. We keep your number for 30 days in case you come back.",
+    "settings.moneyBackAsked" to
+        "You asked for your money back on {date}. The refund goes to the card you paid with, usually within one business day. Banks can take up to 10 days to show it.",
+
     "settings.cancelTitle" to "Cancel",
 
     /*
@@ -1173,6 +1183,16 @@ private val BILLING_FR = mapOf(
     "settings.billingOpening" to "Ouverture…",
     "settings.billingPortalTitle" to "Paiement et factures",
     "settings.billingPortalAction" to "Changer de carte ou voir les factures",
+
+    "settings.moneyBackTitle" to "Garantie de remboursement",
+    "settings.moneyBackOffer" to
+        "Ça ne vous convient pas ? Jusqu'au {date}, vous pouvez récupérer tout votre premier paiement, sans donner de raison.",
+    "settings.moneyBackAction" to "Me faire rembourser",
+    "settings.moneyBackConfirmTitle" to "Vous faire rembourser ?",
+    "settings.moneyBackConfirmBody" to
+        "Votre forfait prend fin et nous remboursons tout votre premier paiement, habituellement dans un jour ouvrable. Nous gardons votre numéro 30 jours, au cas où vous reviendriez.",
+    "settings.moneyBackAsked" to
+        "Vous avez demandé votre remboursement le {date}. Il retourne sur la carte utilisée pour payer, habituellement dans un jour ouvrable. La banque peut prendre jusqu'à 10 jours pour l'afficher.",
 
     "settings.cancelTitle" to "Annuler",
 

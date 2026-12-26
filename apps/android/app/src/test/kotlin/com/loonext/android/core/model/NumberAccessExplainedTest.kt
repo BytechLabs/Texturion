@@ -23,6 +23,19 @@ class NumberAccessExplainedTest {
     }
 
     @Test
+    fun `somebody who can only look is never offered notes or texting`() {
+        assertEquals("Can read", numberAccessLevelLabel("text", role = MemberRole.READ_ONLY))
+        assertEquals(listOf("text", "none"), numberAccessChoices(MemberRole.READ_ONLY))
+        assertEquals(listOf("text", "note", "none"), numberAccessChoices(MemberRole.MEMBER))
+    }
+
+    @Test
+    fun `numbers are a choice for members and people who can only look`() {
+        val roles = listOf(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.MEMBER, MemberRole.READ_ONLY, MemberRole.BOOKKEEPER)
+        assertEquals(listOf(MemberRole.MEMBER, MemberRole.READ_ONLY), roles.filter(::numberAccessIsChosen))
+    }
+
+    @Test
     fun `names the rule an owner would go and edit`() {
         assertEquals("A rule naming them", numberAccessReason("user", null))
         assertEquals("A rule for members", numberAccessReason("role", "member"))

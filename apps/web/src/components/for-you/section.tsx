@@ -16,16 +16,20 @@ import { cn } from "@/lib/utils";
 export function Section({
   label,
   count,
+  note,
   children,
 }: {
   label: string;
   count?: number;
+  /** What the rows add up to, where that says more than how many there are. */
+  note?: string;
   children: React.ReactNode;
 }) {
   return (
     <section>
       <h2 className={cn(SECTION_LABEL_CLASS, "flex items-baseline gap-2 px-1 pb-2")}>
         {label}
+        {note && <span className="ml-auto tabular-nums">{note}</span>}
         {count !== undefined && count > 0 && (
           <span className="tabular-nums">{count}</span>
         )}

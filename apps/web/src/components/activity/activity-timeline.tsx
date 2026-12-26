@@ -3,11 +3,11 @@
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import {
   AtSign,
-  Ban,
   CheckCircle2,
   Clock,
   GitMerge,
   Link2,
+  MessageCircleOff,
   MessageSquare,
   Pencil,
   Phone,
@@ -56,7 +56,7 @@ export interface ActivityExtraItem {
 
 type Filter = "all" | ActivityCategory;
 
-/** A side panel shorter than this is read, not filtered. */
+/** A list shorter than this is read: no filters, no date jump and no day headings. */
 const LONG_LIST_ROWS = 12;
 
 const FILTERS: { value: Filter; key: "filterAll" | "filterMessages" | "filterCalls" | "filterChanges" }[] = [
@@ -74,7 +74,7 @@ const ICONS: Record<ActivityIcon, React.ComponentType<{ className?: string; stro
   tag: Tag,
   person: UserRound,
   link: Link2,
-  stop: Ban,
+  stop: MessageCircleOff,
   check: CheckCircle2,
   merge: GitMerge,
   trash: Trash2,
@@ -112,7 +112,7 @@ export function ActivityTimeline({
   extraMore?: { hasMore: boolean; fetching: boolean; fetch: () => void };
   /** A pinned composer under the list reads oldest to newest. */
   oldestFirst?: boolean;
-  /** For a side panel: no card, no day headings, and filters only on a long list. */
+  /** For a side panel: no card and no day headings. */
   compact?: boolean;
   hideHeading?: boolean;
 }) {
@@ -164,7 +164,11 @@ export function ActivityTimeline({
     </div>
   ) : null;
 
-  const offersFilters = !compact || filter !== "all" || activity.hasNextPage || entries.length > LONG_LIST_ROWS;
+  const isLong = filter !== "all" || activity.hasNextPage || entries.length > LONG_LIST_ROWS;
+  const showsDays = !compact && isLong;
+
+  // A call's first line is the call itself, which its page has just told.
+  if (recordType === "call" && !activity.isError && !isLong && entries.length < 2) return null;
 
   let body: React.ReactNode;
   if (activity.isPending) {
@@ -201,9 +205,9 @@ export function ActivityTimeline({
         {oldestFirst ? loadMore : null}
         <ol>
           {groupByDay(entries, t.locale).map(({ isoDay, label, rows }) => (
-            <li key={isoDay}>
+            <li key={isoDay} className={cn(!compact && !showsDays && "border-t border-app-line-soft first:border-t-0")}>
               {/* The jump target, keyed by the local day an <input type="date"> emits. */}
-              {!compact && (
+              {showsDays && (
                 <h3 data-timeline-day={isoDay} className={cn(SECTION_LABEL_CLASS, "bg-app-tint px-3 py-1.5")}>
                   {label}
                 </h3>
@@ -239,10 +243,10 @@ export function ActivityTimeline({
       {hideHeading ? null : (
         <h2 className={cn(SECTION_LABEL_CLASS, "flex items-baseline gap-2 px-1 pb-2")}>
           {t("activity.heading")}
-          {entries.length > 0 ? <JumpToDate /> : null}
+          {showsDays && entries.length > 0 ? <JumpToDate /> : null}
         </h2>
       )}
-      {offersFilters && (
+      {isLong && (
         <div role="group" aria-label={t("activity.filterAria")} className="flex flex-wrap gap-1.5 pb-2">
           {FILTERS.map((option) => (
             <ChoiceChip

@@ -91,7 +91,9 @@ private struct ActivityLoaded {
 /// right), day groups, per row the sentence, who did it and when, and "Show
 /// earlier". A port of `apps/web/src/components/activity/activity-timeline.tsx`.
 ///
-/// The caller supplies the heading, so a sheet and a screen can each frame it.
+/// The caller supplies the heading, so a sheet and a screen can each frame it. A
+/// call is the exception: it has no list, and so no heading, until more happened
+/// than the call.
 /// It is a plain stack rather than a lazy list, so it sits inside whichever
 /// scroll view the surface already has.
 ///
@@ -108,7 +110,7 @@ struct ActivityTimelineView: View {
     var onOpenContact: (@MainActor (_ contactId: String) -> Void)? = nil
     /// Bumped by a surface that changed the record and wants the timeline to catch up.
     var reloadKey: Int = 0
-    /// Part of a longer page: oldest first, with no cards, no day headings, and filters only on a long list.
+    /// Part of a longer page: oldest first, with no cards and no day headings.
     var isCompact = false
     var extras: [ActivityExtra] = []
     /// Set while there are earlier extras to load.
@@ -134,8 +136,11 @@ struct ActivityTimelineView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if offersFilters { filters }
-            content
+            if !isOnlyTheCall {
+                if recordType == .call { SectionHeader(label: t("activity.heading")) }
+                if isLong { filters }
+                content
+            }
         }
         .task(id: loadKey) { await reload() }
         .task(id: companyId) {
@@ -159,8 +164,19 @@ struct ActivityTimelineView: View {
 
     // MARK: - Filters
 
-    private var offersFilters: Bool {
-        guard isCompact, category == nil else { return true }
+    /// A call's first line is the call itself, which its page has just told.
+    private var isOnlyTheCall: Bool {
+        guard recordType == .call, category == nil else { return false }
+        switch state {
+        case .loading: return true
+        case .failed: return false
+        case .ready(let loaded): return loaded.nextCursor == nil && loaded.items.count < 2
+        }
+    }
+
+    /// A short list is read, so it has no filters and no day headings.
+    private var isLong: Bool {
+        guard category == nil else { return true }
         guard case .ready(let loaded) = state else { return false }
         return loaded.nextCursor != nil || loaded.items.count + extras.count > longListRows
     }
@@ -237,22 +253,30 @@ struct ActivityTimelineView: View {
     // MARK: - The list
 
     private func list(_ loaded: ActivityLoaded) -> some View {
-        let groups = groupActivityByDay(loaded.items, locale: appLocale)
-        return VStack(alignment: .leading, spacing: 0) {
-            ForEach(groups) { group in
-                SectionHeader(label: group.label)
-                    .padding(.top, group.id == groups.first?.id ? 0 : 6)
-                PaperCard {
-                    ForEach(group.items) { item in
-                        row(item)
-                        if item.id != group.items.last?.id {
-                            RowDivider().padding(.leading, 42)
-                        }
-                    }
+        VStack(alignment: .leading, spacing: 0) {
+            if isLong {
+                let groups = groupActivityByDay(loaded.items, locale: appLocale)
+                ForEach(groups) { group in
+                    SectionHeader(label: group.label)
+                        .padding(.top, group.id == groups.first?.id ? 0 : 6)
+                    card(group.items)
                 }
+            } else {
+                card(loaded.items)
             }
             if let cursor = loaded.nextCursor {
                 showEarlier(cursor)
+            }
+        }
+    }
+
+    private func card(_ items: [ActivityItem]) -> some View {
+        PaperCard {
+            ForEach(items) { item in
+                row(item)
+                if item.id != items.last?.id {
+                    RowDivider().padding(.leading, 42)
+                }
             }
         }
     }

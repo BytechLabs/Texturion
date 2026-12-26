@@ -1,137 +1,110 @@
 import SwiftUI
-import UIKit
 
-/// #294 — hand the customer a page with the photos on it.
+/// #294, D224: gives the customer a page with the photos of their work.
 ///
-/// ## Evaluation
-///
-/// The issue names a constraint nobody had written down: the best job documentation
-/// is structurally internal-only. A full-resolution photo of a serial plate has to
-/// travel as a note, because a text is capped at 1 MB per image and three per
-/// message. So "here is everything we did" over MMS means picking three and hoping
-/// the compression left something readable. A link does not have that problem.
-///
-/// ## What binds it
-///
-/// *Prioritize Intent* — draws nothing until the job HAS photos. An offer to share an
-/// empty set is an offer to look unready.
-///
-/// *Ethical Friction, in proportion* — one press, no dialog. This does put a record of
-/// the inside of somebody's home on the public internet, so it is audited and it
-/// expires; but the tech pressing it is standing in front of the customer saying "I'll
-/// send you the pictures", and a confirmation there is friction on the good path. The
-/// undo is what matters, and it is one press too.
-///
-/// *Zen of Clarity* — the link and one Copy. No share sheet: the crew is about to
-/// paste it into the thread they already have open with this customer, which is the
-/// whole point of the product.
-///
-/// *Loss Aversion, honestly* — the expiry is on screen rather than buried, because a
-/// customer opening a dead link months later reflects on the business, not on us.
-@MainActor
+/// One press texts it to them. A task without a conversation has nobody to text, so it
+/// gets the link alone, through the phone's own share sheet. Once they were texted,
+/// the button's place says so, and sending again is behind the dots with the rest. A text
+/// that didn't arrive leaves the button, and says that.
 struct ShareJobPhotos: View {
-    let taskId: String
-    let photoCount: Int
-    let mutations: TaskMutations
-    let companyId: String
-    let onError: @MainActor (String) -> Void
-
-    @State private var link: JobPhotoLink?
-    @State private var busy = false
+    let task: TaskDetail
+    @Bindable var model: TaskDetailModel
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        // Nothing to share, nothing to offer.
-        if photoCount > 0 {
-            if let link {
-                madeIt(link)
-            } else {
-                Button {
-                    busy = true
-                    Task {
-                        do {
-                            link = try await mutations.shareJobPhotos(
-                                companyId: companyId,
-                                taskId: taskId
-                            )
-                        } catch {
-                            onError(error.userMessage)
+        // The customer's page shows what the crew took, so their own photos alone are nothing to send.
+        if task.hasCrewPhotos {
+            VStack(alignment: .leading, spacing: 6) {
+                if task.photo_share?.text == "failed" { notDelivered }
+                HStack(spacing: 4) {
+                    if task.photo_share?.text == "sent" {
+                        texted
+                    } else {
+                        Button(action: share) {
+                            Label(shareLabel, systemImage: canText ? "paperplane" : "square.and.arrow.up")
                         }
-                        busy = false
+                        .buttonStyle(.secondary)
                     }
-                } label: {
-                    Label(
-                        AppStrings.translate(
-                            appLocale,
-                            busy
-                                ? "contactsTasks.jobPhotosMakingLink"
-                                : "contactsTasks.jobPhotosShare"
-                        ),
-                        systemImage: "link"
-                    )
-                    .font(.golos(13))
+                    if canText || task.photo_share != nil { rest }
                 }
-                .buttonStyle(.secondary)
-                .disabled(busy)
-                .padding(.top, 8)
+            }
+            .disabled(model.photosWait != nil)
+            .padding(.top, 6)
+            .sheet(isPresented: isSharing) {
+                ShareSheet(item: model.photoLink ?? "") { _ in model.photoLink = nil }
             }
         }
     }
 
-    private func madeIt(_ link: JobPhotoLink) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(
-                AppStrings.translate(
-                    appLocale,
-                    "contactsTasks.jobPhotosExpiry",
-                    ["when": absoluteTime(link.expires_at)]
-                )
-            )
-            .font(.golos(12.5))
-            .foregroundStyle(BrandColor.muted600)
+    private var notDelivered: some View {
+        Label(text("contactsTasks.jobPhotosNotDelivered"), systemImage: "exclamationmark.triangle")
+            .font(.golos(14))
+            .foregroundStyle(BrandColor.overdueAmber)
+    }
 
-            HStack(spacing: 8) {
-                Text(link.url)
-                    .font(.golos(12))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button {
-                    UIPasteboard.general.string = link.url
-                } label: {
-                    Label(
-                        AppStrings.translate(appLocale, "contactsTasks.copy"),
-                        systemImage: "doc.on.doc"
-                    )
-                        .font(.golos(12.5))
-                }
-                .buttonStyle(.secondary)
-            }
-
-            Button {
-                busy = true
-                Task {
-                    do {
-                        try await mutations.revokeJobPhotos(
-                            companyId: companyId,
-                            taskId: taskId
-                        )
-                        self.link = nil
-                    } catch {
-                        onError(error.userMessage)
-                    }
-                    busy = false
-                }
-            } label: {
-                Text(AppStrings.translate(appLocale, "contactsTasks.jobPhotosTurnOff"))
-            }
-            .buttonStyle(.secondary)
-            .controlSize(.small)
-            .disabled(busy)
+    private var texted: some View {
+        Label {
+            Text(textedLabel)
+                .foregroundStyle(BrandColor.muted600)
+        } icon: {
+            Image(systemName: "checkmark.circle").foregroundStyle(BrandColor.olive)
         }
-        .padding(12)
-        .background(BrandColor.canvas, in: RoundedRectangle(cornerRadius: 12))
-        .padding(.top, 8)
+        .font(.golos(14))
+    }
+
+    private var textedLabel: String {
+        guard let name = task.contact?.name, !name.isBlank else { return text("contactsTasks.jobPhotosTexted") }
+        return text("contactsTasks.jobPhotosTextedTo", ["name": name])
+    }
+
+    private var isSharing: Binding<Bool> {
+        Binding(get: { model.photoLink != nil }, set: { if !$0 { model.photoLink = nil } })
+    }
+
+    private var canText: Bool { task.conversation_id != nil }
+
+    private func share() {
+        if canText { model.sendPhotos() } else { model.linkPhotos() }
+    }
+
+    private var rest: some View {
+        Menu {
+            if canText, task.photo_share?.text == "sent" {
+                Button(shareLabel, systemImage: "paperplane") { model.sendPhotos() }
+            }
+            if canText {
+                Button(text("contactsTasks.jobPhotosShare"), systemImage: "square.and.arrow.up") { model.linkPhotos() }
+            }
+            if task.photo_share != nil {
+                Button(text("contactsTasks.jobPhotosTurnOff"), systemImage: "xmark") { model.stopSharingPhotos() }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.scaled(IconSize.standard))
+                .foregroundStyle(BrandColor.muted600)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(text("contactsTasks.jobPhotosMore"))
+    }
+
+    private var shareLabel: String {
+        if !canText { return text("contactsTasks.jobPhotosShare") }
+        if model.photosWait == .sending { return text("contactsTasks.jobPhotosSending") }
+        guard let name = task.contact?.name, !name.isBlank else {
+            return text("contactsTasks.jobPhotosSendToCustomer")
+        }
+        return text("contactsTasks.jobPhotosSendTo", ["name": name])
+    }
+
+    private func text(_ key: String, _ values: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, values)
+    }
+}
+
+extension TaskDetail {
+    var hasCrewPhotos: Bool {
+        attachments.contains { $0.kind == "image" && $0.source == "note" }
     }
 }

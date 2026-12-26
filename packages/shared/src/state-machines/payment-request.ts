@@ -1,17 +1,23 @@
 import { capabilityActions, defineMachine } from "./define-machine";
 
 /**
- * A payment link sent in a thread. paid is written by
- * api_mark_payment_request_paid (Stripe webhook), expired by
- * expire_payment_requests, cancelled by two routes in
- * apps/api/src/routes/payments.ts (direct updates, not an RPC). Refund and
+ * What a customer was asked for. paid is written by
+ * api_mark_payment_request_paid (Stripe webhook) or by whoever took the money
+ * (apps/api/src/routes/money-owed.ts), expired by expire_payment_requests,
+ * cancelled by two routes in apps/api/src/routes/payments.ts. Refund and
  * dispute are thread events (conversation_event_type), not statuses.
  *
- * Phase 1 of #722: definition only, no runtime behaviour. See docs/STATE-MACHINES.md.
+ * See docs/STATE-MACHINES.md.
  */
 export type PaymentRequestState = "requested" | "paid" | "cancelled" | "expired";
 
-/** A payment link sent in a thread. */
+const OWED_ACTIONS = [
+  { action: "mark_paid", capability: "conversations.send" },
+  { action: "remind", capability: "conversations.send" },
+  { action: "cancel", capability: "conversations.send" },
+] as const;
+
+/** What a customer was asked for. */
 export const paymentRequestMachine = defineMachine<PaymentRequestState>({
   id: "payment_request",
   authority: "internal",
@@ -20,20 +26,25 @@ export const paymentRequestMachine = defineMachine<PaymentRequestState>({
     columns: [{ table: "payment_requests", column: "status" }],
   },
   states: ["requested", "paid", "cancelled", "expired"],
-  initial: ["requested"],
+  // Paid straight away is money taken by hand and written down (D230).
+  initial: ["requested", "paid"],
   transitions: {
     requested: ["paid", "cancelled", "expired"],
-    paid: [],
+    // Taking back a mark made by hand. The database refuses it for a card payment.
+    paid: ["requested"],
     // The money is real: a payment that lands after a cancel or expiry is
     // recorded (api_mark_payment_request_paid keeps the cancellation stamp).
     cancelled: ["paid"],
-    expired: ["paid"],
+    // Only the link has run out, so a reminder can bring it back.
+    expired: ["requested", "paid", "cancelled"],
   },
   entryEffects: {
     paid: ["thread_event_payment_paid"],
     cancelled: ["thread_event_payment_cancelled"],
   },
   actions: capabilityActions<PaymentRequestState>({
-    requested: [{ action: "cancel", capability: "conversations.send" }],
+    requested: OWED_ACTIONS,
+    expired: OWED_ACTIONS,
+    paid: [{ action: "mark_unpaid", capability: "conversations.send" }],
   }),
 });

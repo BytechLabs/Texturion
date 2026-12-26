@@ -1,19 +1,16 @@
 "use client";
 
-import { Ban, ChevronDown, Plus, Tag, Undo2, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, Tag, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 
-import { avatarInitials , contactRelationshipLine,roleHasCapability,suggestExistingTag } from "@loonext/shared";
+import { roleHasCapability, suggestExistingTag } from "@loonext/shared";
 
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { CallButton } from "@/components/calls/call-button";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { StatusPill } from "@/components/inbox/status-pill";
-import { avatarColorClass } from "@/components/shell/avatar-color";
-import { AttachmentsClump } from "@/components/thread/attachments-gallery";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
@@ -31,15 +28,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  RecordHeader,
-  RecordOpenLink,
-  RecordSection,
-} from "@/components/ui/record-header";
+import { RecordSection } from "@/components/ui/record-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
-import { useOptOutContact, useRevokeOptOut } from "@/lib/api/contacts";
+import { useRevokeOptOut } from "@/lib/api/contacts";
 import {
   useAttachTag,
   useConversations,
@@ -51,20 +44,15 @@ import { useCompany } from "@/lib/api/companies";
 import { useActiveCompany } from "@/lib/company/provider";
 import { activeSources, useLeadSources } from "@/lib/api/lead-sources";
 import { useTags } from "@/lib/api/tags";
-import { useConversationTasks } from "@/lib/api/tasks";
 import { flattenPages } from "@/lib/api/pagination";
 import { isCarrierEnforcedOptOut } from "@/lib/api/types";
 import type { ContactDetail, ConversationDetail } from "@/lib/api/types";
-import { contactDisplayName } from "@/lib/format/phone";
 import { Timestamp } from "@/components/ui/timestamp";
 import { formatTimestamp } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
 import { ContactLanguage, useContactLanguageLabel } from "./contact-language";
 import { AutoSaveNotes, InlineTextField } from "./inline-field";
-import { TasksChecklist } from "./tasks-checklist";
-import { ActivityTimeline } from "@/components/activity/activity-timeline";
-import { LinkedTasks } from "@/components/tasks/linked-tasks";
 
 function onApiError(error: unknown, fallback: string) {
   toast.error(error instanceof ApiError ? error.message : fallback);
@@ -98,39 +86,28 @@ function consentLine(
 }
 
 /**
- * The context panel (APP-LAYOUT-V2 §1.5) as one surface (#717): a
- * header (who, their number, how long they have been a customer) with an
- * action row that calls, copies and opens the contact, then one section style
- * for Details, Consent, Tasks, Tags and Conversations, and the rarely-changed
- * settings folded into Preferences. Default-closed and toggled from the thread
- * header.
+ * Who the customer is (#717): their name, number, address and notes, then
+ * tags, consent and other conversations, the rarely changed settings folded
+ * into Preferences, and the way to their page. Calling and opting them out are
+ * in the header above; their money, tasks and notes are the panel before this
+ * one (D245).
  */
 export function ContactPanel({
   conversation,
   contact,
   contactPending,
-  onOpenGallery,
-  active = true,
-  variant = "panel",
+  more,
 }: {
   conversation: ConversationDetail;
   contact: ContactDetail | undefined;
   contactPending: boolean;
-  /** Open the attachments gallery (§5.2 single entry point). */
-  onOpenGallery: () => void;
-  /** The panel is actually visible — gates the lazy attachments preview fetch. */
-  active?: boolean;
-  /** #119: "sheet" is the phone's bottom sheet, whose own close button sits
-   * over the header's right edge; "panel" is the desktop drawer. */
-  variant?: "panel" | "sheet";
+  /** Rows that go before the way to their page. */
+  more?: ReactNode;
 }) {
   const t = useT();
   const memberNames = useMemberNames();
-  const [confirmOptOut, setConfirmOptOut] = useState(false);
-  const optOut = useOptOutContact();
   const revoke = useRevokeOptOut();
   const leadSources = useLeadSources();
-  const checklist = useConversationTasks(conversation.id, { enabled: active });
 
   if (contactPending) {
     return (
@@ -161,32 +138,10 @@ export function ContactPanel({
     activeSources(leadSources.data?.data).length > 0 &&
     conversation.lead_source_id === null;
 
-  const relationship = contactRelationshipLine(
-    contact.conversation_count,
-    contact.first_conversation_at,
-    t,
-  );
-
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
-      <RecordHeader
-        // pr-12 keeps the sheet's header clear of the sheet's own close button.
-        className={cn(
-          "border-b border-app-line-soft p-4",
-          variant === "sheet" && "pr-12",
-        )}
-        leading={
-          <span
-            aria-hidden
-            className={cn(
-              "grid size-11 shrink-0 place-items-center rounded-[14px] text-[15px] font-bold text-app-olive-deep",
-              avatarColorClass(contact.id),
-            )}
-          >
-            {avatarInitials(contactDisplayName(contact))}
-          </span>
-        }
-        title={
+    <div className="pb-2">
+      <div className="space-y-5 px-2 py-3">
+        <div className="space-y-1">
           <InlineTextField
             contactId={contact.id}
             field="name"
@@ -195,48 +150,29 @@ export function ContactPanel({
             placeholder={t("contacts.addName")}
             className="text-[15px] font-semibold"
           />
-        }
-        meta={
-          <>
-            <CopyablePhoneNumber number={contact.phone_e164} className="whitespace-nowrap px-2 text-sm tabular-nums text-muted-foreground" />
-            {/* #410: how long they have been a customer, and how often. */}
-            {relationship !== null && (
-              <p className="px-2 text-[13px] text-muted-foreground">
-                {relationship}
-              </p>
-            )}
-          </>
-        }
-        actions={
-          <>
-            <CallButton
-              conversationId={conversation.id}
-              contactName={contactDisplayName(contact)}
-              label={t("shell.call")}
-              variant="outline"
-              disabled={conversation.opted_out ?? contact.opted_out}
-            />
-            <RecordOpenLink
-              href={`/contacts/${contact.id}`}
-              label={t("contacts.openContact")}
-            />
-          </>
-        }
-      />
-      <div className="space-y-5 p-4">
-        <RecordSection label={t("contacts.detailsGroup")}>
-          <div className="space-y-1">
-            <InlineTextField
-              contactId={contact.id}
-              field="address"
-              value={contact.address}
-              label={t("contacts.contactAddressLabel")}
-              placeholder={t("contacts.addAddress")}
-              wrap
-            />
-            <AutoSaveNotes contactId={contact.id} value={contact.notes} />
-          </div>
+          <CopyablePhoneNumber number={contact.phone_e164} className="whitespace-nowrap px-2 text-sm tabular-nums text-muted-foreground" />
+          <InlineTextField
+            contactId={contact.id}
+            field="address"
+            value={contact.address}
+            label={t("contacts.contactAddressLabel")}
+            placeholder={t("contacts.addAddress")}
+            wrap
+          />
+          <AutoSaveNotes contactId={contact.id} value={contact.notes} />
+        </div>
+
+        <RecordSection label={t("contacts.tagsGroup")}>
+          <ConversationTags conversation={conversation} />
         </RecordSection>
+
+        {asksForSource && (
+          <RecordSection label={t("contacts.leadSourceGroup")}>
+            <div className="px-2">
+              <LeadSourcePicker conversation={conversation} />
+            </div>
+          </RecordSection>
+        )}
 
         {/* Consent history (D3/D4), actionable only when they are opted out. */}
         <RecordSection label={t("contacts.consentGroup")}>
@@ -277,62 +213,7 @@ export function ContactPanel({
           )}
         </RecordSection>
 
-        {/* Tasks checklist (D17/TASKS.md T5.2). `active` gates the fetch to
-            when the panel is open. */}
-        <RecordSection label={t("contacts.tasksGroup")}>
-          <div className="space-y-3 px-2">
-            <TasksChecklist conversationId={conversation.id} active={active} />
-            <LinkedTasks
-              kind="conversation"
-              id={conversation.id}
-              active={active}
-              shownElsewhere={checklist.data?.data.map((task) => task.id)}
-            />
-          </div>
-        </RecordSection>
-
-        {/* §5.2: the one entry point to the gallery. Renders nothing while
-            empty. */}
-        <AttachmentsClump
-          conversationId={conversation.id}
-          onOpenGallery={onOpenGallery}
-          enabled={active}
-        />
-
-        {asksForSource && (
-          <RecordSection label={t("contacts.leadSourceGroup")}>
-            <div className="px-2">
-              <LeadSourcePicker conversation={conversation} />
-            </div>
-          </RecordSection>
-        )}
-
-        <RecordSection label={t("contacts.tagsGroup")}>
-          <ConversationTags conversation={conversation} />
-        </RecordSection>
-
-        <RecordSection label={t("contacts.conversationsGroup")}>
-          <PriorConversations
-            phoneE164={contact.phone_e164}
-            currentConversationId={conversation.id}
-          />
-        </RecordSection>
-
-        {/* #714: this thread's own activity: texts, calls, assignments, tags,
-            status, opt-outs and scheduled texts. Fetched only while the panel
-            is open. */}
-        {active && (
-          <RecordSection label={t("activity.heading")}>
-            <div className="px-2">
-              <ActivityTimeline
-                recordType="conversation"
-                recordId={conversation.id}
-                compact
-                hideHeading
-              />
-            </div>
-          </RecordSection>
-        )}
+        <PriorConversations phoneE164={contact.phone_e164} currentConversationId={conversation.id} />
 
         <Preferences
           contact={contact}
@@ -341,42 +222,14 @@ export function ContactPanel({
         />
       </div>
 
-      {/* §3.3 quiet danger zone: opting out is routine and reversible, so the
-          trigger is neutral at rest and the confirm dialog guards the action. */}
-      {!contact.opted_out && (
-        <div className="mt-auto border-t border-app-line p-4">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground hover:text-destructive"
-            onClick={() => setConfirmOptOut(true)}
-          >
-            <Ban strokeWidth={1.75} aria-hidden />
-            {t("contacts.optOutAction")}
-          </Button>
-        </div>
-      )}
-
-      <ConfirmDialog
-        open={confirmOptOut}
-        onOpenChange={setConfirmOptOut}
-        title={t("contacts.optOutTitle", {
-          name: contactDisplayName(contact),
-        })}
-        description={t("contacts.optOutConfirmBody")}
-        confirmLabel={t("contacts.optOut")}
-        pendingLabel={t("contacts.optingOut")}
-        pending={optOut.isPending}
-        onConfirm={() =>
-          optOut.mutate(contact.id, {
-            onSuccess: () => {
-              setConfirmOptOut(false);
-              toast.success(t("contacts.contactOptedOut"));
-            },
-            onError: (e) => onApiError(e, t("contacts.optOutFailed")),
-          })
-        }
-      />
+      {more}
+      <Link
+        href={`/contacts/${contact.id}`}
+        className="flex min-h-11 items-center justify-between gap-3 px-4 text-[14px] transition-colors hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        {t("contacts.openContact")}
+        <ChevronRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
+      </Link>
     </div>
   );
 }
@@ -663,14 +516,6 @@ function PriorConversations({
     (row) => row.id !== currentConversationId,
   );
 
-  if (conversations.isPending) {
-    return (
-      <div className="space-y-2 px-2" aria-hidden>
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
-    );
-  }
   if (conversations.isError) {
     return (
       <p className="px-2 text-[13px] text-muted-foreground">
@@ -678,15 +523,10 @@ function PriorConversations({
       </p>
     );
   }
-  if (rows.length === 0) {
-    return (
-      <p className="px-2 text-[13px] text-muted-foreground">
-        {t("contacts.noPriorConversations")}
-      </p>
-    );
-  }
+  if (rows.length === 0) return null;
 
   return (
+    <RecordSection label={t("contacts.otherConversationsGroup")}>
     <ul className="space-y-0.5">
       {rows.map((row) => (
         <li key={row.id}>
@@ -706,5 +546,6 @@ function PriorConversations({
         </li>
       ))}
     </ul>
+    </RecordSection>
   );
 }

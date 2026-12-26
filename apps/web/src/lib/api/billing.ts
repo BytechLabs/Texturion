@@ -7,7 +7,9 @@ import { apiFetch } from "./client";
 import { keys } from "./keys";
 import type {
   ChangePlanResult,
+  CompanyView,
   HostedUrl,
+  MoneyBack,
   PlanId,
   PlanModule,
 } from "./types";
@@ -500,6 +502,20 @@ export function useDismissWinback() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.company(companyId) });
+    },
+  });
+}
+
+/** POST /v1/billing/money-back: asks for the first payment back. Asking twice sends one request. */
+export function useAskMoneyBack() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ money_back: MoneyBack }>("/v1/billing/money-back", { method: "POST", companyId }),
+    onSuccess: ({ money_back }) => {
+      queryClient.setQueryData<CompanyView>(keys.company(companyId), (company) =>
+        company && { ...company, money_back });
     },
   });
 }

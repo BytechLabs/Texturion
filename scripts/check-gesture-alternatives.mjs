@@ -59,9 +59,9 @@ const SURFACES = {
       "iOS sheet; all three share `isDeliberateDrag` from packages/shared.",
   },
   "apps/android/app/src/main/kotlin/com/loonext/android/features/compose/Composer.kt": {
-    alternative: 'text = { Text(t("thread.modeNote")) }',
+    alternative: 'text = { Text(t("thread.noteForTheCrew")) }',
     why:
-      "Open Add to message and choose Note, or open the Note menu and choose Text.",
+      "Open Add to message and choose Note for the crew, and the X over the note goes back.",
   },
   "apps/android/app/src/main/kotlin/com/loonext/android/ui/common/SwipeActions.kt": {
     // The component itself cannot carry the alternative — the actions belong

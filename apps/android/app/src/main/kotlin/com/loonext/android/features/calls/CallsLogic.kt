@@ -167,48 +167,23 @@ fun callOutcomeLabel(call: Call, locale: String? = null): String {
     }
 }
 
-/**
- * #734: the ONE action a call row draws inline. A missed inbound call or a
- * voicemail wants a call back; an answered or outbound one wants a message.
- * Everything else is in the row's more / long-press menu. Mirrors the web's
- * callPrimaryAction: when the preferred action cannot be done the other one
- * stands in, and a caller we cannot reach at all gets none.
- */
-enum class CallRowAction { MESSAGE, CALL_BACK }
-
 /** Message goes to the thread, or starts a text to the number. */
 fun callCanMessage(call: Call): Boolean =
     call.conversation_id != null || !call.caller_e164.isNullOrBlank()
 
-/** Call back goes through the dialer, so it needs a number. */
+/** Call back rings the conversation, the contact, or the number. */
 fun callCanCallBack(call: Call): Boolean =
-    !call.caller_e164.isNullOrBlank() && call.allowed_actions.allows("call_back")
+    (call.conversation_id != null || call.contact_id != null || !call.caller_e164.isNullOrBlank()) &&
+        call.allowed_actions.allows("call_back")
 
-fun callPrimaryAction(call: Call): CallRowAction? {
-    val canMessage = callCanMessage(call)
-    val canCallBack = callCanCallBack(call)
-    val wantsCallBack = call.direction != "outbound" &&
-        (call.outcome == CallOutcome.MISSED || call.outcome == CallOutcome.VOICEMAIL)
-    return if (wantsCallBack) {
-        when {
-            canCallBack -> CallRowAction.CALL_BACK
-            canMessage -> CallRowAction.MESSAGE
-            else -> null
-        }
-    } else {
-        when {
-            canMessage -> CallRowAction.MESSAGE
-            canCallBack -> CallRowAction.CALL_BACK
-            else -> null
-        }
-    }
-}
-
-/** The catalogue key naming an action for TalkBack; it takes the caller's {name}. */
-fun callRowActionLabelKey(action: CallRowAction): String = when (action) {
-    CallRowAction.MESSAGE -> "shell.callActionMessageFor"
-    CallRowAction.CALL_BACK -> "shell.callActionCallBackFor"
-}
+/**
+ * #734: whether a row draws Call back. A missed call or a voicemail wants one;
+ * any other call opens its page. Mirrors the web's callWantsCallBack.
+ */
+fun callWantsCallBack(call: Call): Boolean =
+    call.direction != "outbound" &&
+        (call.outcome == CallOutcome.MISSED || call.outcome == CallOutcome.VOICEMAIL) &&
+        callCanCallBack(call)
 
 /**
  * #725: the reasons the calls list can be narrowed to: every routing and every
@@ -238,44 +213,21 @@ fun callReasonLabel(reason: String, locale: String? = null): String =
  */
 fun callEffectCount(effects: CallEffects?, reason: String): Int = effects?.counts?.get(reason) ?: 0
 
-/** What the call page says happened, in the owner's words (web `outcomeLine`). */
-fun callOutcomeLineKey(call: Call): String {
-    if (call.outcome == null) return "shell.outcomeInProgress"
-    if (call.direction == "outbound") {
-        return if (call.outcome == CallOutcome.ANSWERED) {
-            "shell.outcomeAnswered"
-        } else {
-            "shell.outcomeNoAnswer"
-        }
-    }
-    return when (call.outcome) {
-        CallOutcome.ANSWERED -> "shell.outcomeAnswered"
-        CallOutcome.VOICEMAIL -> "shell.outcomeLeftVoicemail"
-        else -> "shell.outcomeMissed"
-    }
-}
-
 /**
  * The honest transcript state (web `transcriptState`): the words when there
  * are some, else which of the four not-transcribed sentences is true. [muted]
- * means the page is talking, not the caller.
+ * means the page is talking, not the caller. Null when the call left no
+ * voicemail: the page draws no card to say so.
  */
 data class TranscriptState(val key: String?, val text: String?, val muted: Boolean)
 
-fun callTranscriptState(call: Call): TranscriptState {
+fun callTranscriptState(call: Call): TranscriptState? {
     call.voicemail_transcript?.takeIf { it.isNotBlank() }?.let {
         return TranscriptState(null, it, muted = false)
     }
     if (call.has_voicemail != true) {
-        return TranscriptState(
-            if (call.outcome == CallOutcome.VOICEMAIL) {
-                "shell.transcriptRecordingLost"
-            } else {
-                "shell.transcriptNoVoicemail"
-            },
-            null,
-            muted = true,
-        )
+        return TranscriptState("shell.transcriptRecordingLost", null, muted = true)
+            .takeIf { call.outcome == CallOutcome.VOICEMAIL }
     }
     return TranscriptState(
         if (call.voicemail_transcript_attempted_at != null) {

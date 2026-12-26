@@ -19,7 +19,7 @@ final class RecordActionsTests: XCTestCase {
         blocked: Bool? = false,
         optOut: OptOutState? = OptOutState(optedOut: false, carrierEnforced: false),
         surface: ConversationSurface = ConversationSurface(
-            canOpen: false, hasGallery: true, hasCatchUp: true, hasNewTask: true
+            canOpen: false, hasCatchUp: true, hasNewTask: true
         )
     ) -> [RecordAction] {
         conversationActions(
@@ -45,19 +45,19 @@ final class RecordActionsTests: XCTestCase {
             conversation(MemberRole.owner).visibleIds,
             [
                 "mark-unread", "catch-up", "assign", "close", "pin", "new-task", "snooze",
-                "follow-up", "mute", "follow", "attachments",
+                "follow-up", "mute", "follow",
                 "spam", "block", "delete", "opt-out",
             ]
         )
     }
 
-    func testAnInboxRowNeverOffersAGalleryCatchUpOrOptOutItCannotKnow() {
+    func testAnInboxRowNeverOffersACatchUpOrOptOutItCannotKnow() {
         let ids = conversation(
             MemberRole.owner,
             blocked: nil,
             optOut: nil,
             surface: ConversationSurface(
-                canOpen: true, hasGallery: false, hasCatchUp: false, hasNewTask: false
+                canOpen: true, hasCatchUp: false, hasNewTask: false
             )
         ).visibleIds
         XCTAssertEqual(
@@ -142,7 +142,7 @@ final class RecordActionsTests: XCTestCase {
             },
             [
                 "mark-unread,catch-up,assign", "status", "pin,new-task", "deferral",
-                "mute,follow", "attachments", "spam,block,delete,opt-out",
+                "mute,follow", "spam,block,delete,opt-out",
             ]
         )
     }
@@ -237,6 +237,14 @@ final class RecordActionsTests: XCTestCase {
             messageActions(message(hasTask: true), viewer: viewer(MemberRole.owner))
                 .visibleIds.contains("make-task")
         )
+    }
+
+    func testWhoeverWroteANoteCanChangeItAndDeleteIt() {
+        let note = message(direction: MessageDirection.note, status: nil)
+        let own = messageActions(note, viewer: RecordViewer(canWrite: true, canDelete: true), canEdit: true)
+        XCTAssertEqual(Array(own.visibleIds.prefix(2)), ["copy-text", "edit"])
+        XCTAssertEqual(own.visibleIds.last, "delete")
+        XCTAssertFalse(messageActions(note, viewer: viewer(MemberRole.owner)).visibleIds.contains("edit"))
     }
 
     func testOnlyANoteTakesMoreFilesAndOnlyFromSomeoneWhoMayWriteNotes() {
@@ -359,6 +367,22 @@ final class RecordActionsTests: XCTestCase {
         ).visibleIds
     }
 
+    func testACallerCanBeBlockedAndUnblockedBySomeoneWhoMay() {
+        func list(_ number: String?, blocked: Bool, canBlock: Bool = true) -> [String] {
+            callActions(
+                CallActionsInput(
+                    hasConversation: false, hasContact: false, callerE164: number,
+                    hasVoicemail: false, canDelete: true, canBlock: canBlock, blocked: blocked
+                )
+            ).visible.map(\.id)
+        }
+        let number = "+14165550100"
+        XCTAssertEqual(list(number, blocked: false), ["call-back", "text", "add-contact", "block", "delete-call"])
+        XCTAssertEqual(list(number, blocked: true), ["call-back", "text", "add-contact", "unblock", "delete-call"])
+        XCTAssertFalse(list(number, blocked: false, canBlock: false).contains("block"))
+        XCTAssertEqual(list(nil, blocked: false), ["delete-call"])
+    }
+
     func testAContactOffersOpenTextCallCopyThenBlockOptOutAndDeleteLast() {
         XCTAssertEqual(
             contact(MemberRole.owner),
@@ -406,7 +430,7 @@ final class RecordActionsTests: XCTestCase {
             + messageActions(message(), viewer: viewer(MemberRole.owner))
             + messageActions(
                 message(direction: MessageDirection.note, status: nil),
-                viewer: viewer(MemberRole.owner)
+                viewer: viewer(MemberRole.owner), canEdit: true
             )
             + callActions(
                 CallActionsInput(

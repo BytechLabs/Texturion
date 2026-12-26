@@ -527,6 +527,7 @@ fun ShellContent(
      * arrived at differently.
      */
     onOpenUnanswered: () -> Unit,
+    onSwitchWorkspace: (String) -> Unit,
     /** #508: the filter the inbox should land on, and the way to report it applied. */
     inboxDestination: InboxDestination?,
     onInboxDestinationConsumed: () -> Unit,
@@ -570,6 +571,7 @@ fun ShellContent(
             onOpenTask = onOpenTask,
             onOpenNotifications = onOpenNotifications,
             onOpenUnanswered = onOpenUnanswered,
+            onSwitchWorkspace = onSwitchWorkspace,
             // #503: the waiting-room card's three setup buttons. Contacts is a
             // TAB and the other two are settings sections, which is why this is
             // two callbacks rather than one.

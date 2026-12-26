@@ -6,6 +6,7 @@ import com.loonext.android.core.model.allows
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.model.MessageStatus
 import com.loonext.android.core.model.canDeleteRecords
 
 /**
@@ -107,7 +108,6 @@ object ConversationActionId {
     const val UNMUTE = "unmute"
     const val MUTE = "mute"
     const val FOLLOW = "follow"
-    const val ATTACHMENTS = "attachments"
     const val SPAM = "spam"
     const val UNBLOCK = "unblock"
     const val BLOCK = "block"
@@ -119,10 +119,9 @@ object ConversationActionId {
 
 data class OptOutState(val optedOut: Boolean, val carrierEnforced: Boolean)
 
-/** What this surface can offer at all: an inbox row has no gallery, the thread has no "open". */
+/** What this surface can offer at all: an inbox row has no catch-up, the thread has no "open". */
 data class ConversationSurface(
     val canOpen: Boolean,
-    val hasGallery: Boolean,
     val hasCatchUp: Boolean,
     /** Phones only: a task can start from the conversation sheet. */
     val hasNewTask: Boolean,
@@ -191,7 +190,7 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
             )
         },
         RecordAction(
-            ConversationActionId.PIN, "recordMenu.pin", ActionGroup.STATE,
+            ConversationActionId.PIN, "thread.pinnedInInbox", ActionGroup.STATE,
             allowed = viewer.canWrite, checked = input.pinned,
         ),
         RecordAction(
@@ -223,11 +222,6 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
         RecordAction(
             ConversationActionId.FOLLOW, "recordMenu.follow", ActionGroup.ALERTS,
             checked = input.followed,
-        ),
-
-        RecordAction(
-            ConversationActionId.ATTACHMENTS, "recordMenu.attachments", ActionGroup.ATTACHMENTS,
-            allowed = surface.hasGallery,
         ),
 
         RecordAction(
@@ -272,38 +266,52 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
 
 object MessageActionId {
     const val COPY_TEXT = "copy-text"
+    const val EDIT = "edit"
     const val RETRY = "retry"
     const val DONE = "done"
     const val MAKE_TASK = "make-task"
+    const val OPEN_TASK = "open-task"
     const val PIN = "pin"
     const val ADD_FILES = "add-files"
     const val DELETE = "delete"
 }
 
-fun messageActions(message: Message, viewer: RecordViewer): List<RecordAction> {
+/** Whoever wrote a note can change it and take it back. */
+fun isOwnNote(message: Message, meUserId: String): Boolean =
+    message.direction == MessageDirection.NOTE && message.sent_by_user_id == meUserId
+
+fun messageActions(message: Message, viewer: RecordViewer, meUserId: String): List<RecordAction> {
     val note = message.direction == MessageDirection.NOTE
+    val ownNote = viewer.canWrite && isOwnNote(message, meUserId)
+    // Nothing was delivered, so there is nothing to track or to finish.
+    val sent = message.direction != MessageDirection.OUTBOUND ||
+        (message.status != MessageStatus.FAILED && message.status != MessageStatus.QUEUED)
+    val done = message.done_at != null
+    val hasTask = message.promoted_task != null || message.promoted_tasks?.isNotEmpty() == true || message.task != null
     return listOf(
+        RecordAction(
+            MessageActionId.RETRY, "recordMenu.retry", ActionGroup.PRIMARY,
+            allowed = message.retryable,
+        ),
+        RecordAction(MessageActionId.OPEN_TASK, "thread.openTask", ActionGroup.PRIMARY, allowed = sent && hasTask),
+        RecordAction(
+            // One text can ask for two things, and each is a task of its own (D173).
+            MessageActionId.MAKE_TASK, if (hasTask) "thread.makeAnotherTask" else "recordMenu.makeTask", ActionGroup.PRIMARY,
+            allowed = sent,
+        ),
+        RecordAction(
+            MessageActionId.DONE, if (done) "thread.markNotDone" else "thread.markDone", ActionGroup.PRIMARY,
+            allowed = sent,
+        ),
         RecordAction(
             MessageActionId.COPY_TEXT, "recordMenu.copyText", ActionGroup.PRIMARY,
             allowed = message.body.isNotBlank(),
         ),
         RecordAction(
-            MessageActionId.RETRY, "recordMenu.retry", ActionGroup.PRIMARY,
-            allowed = message.retryable,
-        ),
-        RecordAction(
-            MessageActionId.DONE, "recordMenu.done", ActionGroup.STATE,
-            checked = message.done_at != null,
-        ),
-        RecordAction(
-            MessageActionId.MAKE_TASK, "recordMenu.makeTask", ActionGroup.STATE,
-            // A promoted message cannot be promoted twice, and a note is not a customer's ask.
-            allowed = !note,
-        ),
-        RecordAction(
-            MessageActionId.PIN, "recordMenu.pin", ActionGroup.STATE,
+            MessageActionId.PIN, "thread.pinnedOnTop", ActionGroup.STATE,
             checked = message.pinned_at != null,
         ),
+        RecordAction(MessageActionId.EDIT, "recordMenu.editNote", ActionGroup.ATTACHMENTS, allowed = ownNote),
         RecordAction(
             MessageActionId.ADD_FILES, "recordMenu.addFiles", ActionGroup.ATTACHMENTS,
             allowed = note && viewer.canWrite,
@@ -312,7 +320,7 @@ fun messageActions(message: Message, viewer: RecordViewer): List<RecordAction> {
             MessageActionId.DELETE,
             if (note) "recordMenu.deleteNote" else "recordMenu.deleteMessage",
             ActionGroup.DANGER,
-            allowed = viewer.canDelete, destructive = true,
+            allowed = viewer.canDelete || ownNote, destructive = true,
         ),
     )
 }
@@ -328,6 +336,8 @@ object CallActionId {
     const val ADD_CONTACT = "add-contact"
     const val TASK = "task"
     const val DETAILS = "details"
+    const val BLOCK = "block"
+    const val UNBLOCK = "unblock"
     const val DELETE_VOICEMAIL = "delete-voicemail"
     const val DELETE_CALL = "delete-call"
 }
@@ -342,6 +352,8 @@ data class CallActionsInput(
     val canMakeTask: Boolean = false,
     /** The call's own page; false where that page is already open. */
     val canOpenDetails: Boolean = false,
+    val canBlock: Boolean = false,
+    val blocked: Boolean = false,
     /** #722: the server's call_back for this member; null keeps the checks above alone. */
     val allowedActions: List<String>? = null,
 )
@@ -371,6 +383,12 @@ fun callActions(input: CallActionsInput): List<RecordAction> = listOf(
     RecordAction(
         CallActionId.DETAILS, "shell.callActionDetails", ActionGroup.PRIMARY,
         allowed = input.canOpenDetails,
+    ),
+    RecordAction(
+        if (input.blocked) CallActionId.UNBLOCK else CallActionId.BLOCK,
+        if (input.blocked) "recordMenu.unblock" else "recordMenu.block",
+        ActionGroup.DANGER,
+        allowed = input.canBlock && !input.callerE164.isNullOrBlank(),
     ),
     RecordAction(
         CallActionId.DELETE_VOICEMAIL, "recordMenu.deleteVoicemail", ActionGroup.DANGER,

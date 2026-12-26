@@ -10,7 +10,7 @@ import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallTimes }
 import { cn } from "@/lib/utils";
 
 import { WEEK_DAYS } from "./day-keys";
-import { bookedOn, warningText } from "./planner-data";
+import { bookedOn, tasksToBook, warningText } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const TASK_MIME = "application/x-loonext-task";
@@ -24,8 +24,9 @@ export interface PlannerActions {
   onOpen: (booking: PlannerBooking) => void;
   /** Moves everything on a day. */
   onMoveDay: (date: string) => void;
-  /** Absent for somebody who can't change people's hours. */
-  onHours?: (person: PlannerPerson) => void;
+  /** Whether this person's days off are theirs to change. */
+  canSetOff: (person: PlannerPerson) => boolean;
+  onTimeOff: (person: PlannerPerson) => void;
 }
 
 function bookingsOn(week: PlannerWeek, personId: string | null, date: string) {
@@ -43,16 +44,16 @@ function PersonName({ person }: { person: PlannerPerson }) {
   );
 }
 
-function HoursButton({ person, onHours, className, variant }: {
+function TimeOffButton({ person, onTimeOff, className, variant }: {
   person: PlannerPerson;
-  onHours: (person: PlannerPerson) => void;
+  onTimeOff: (person: PlannerPerson) => void;
   className: string;
-  variant: "link" | "ghost";
+  variant: "link" | "secondary";
 }) {
   const t = useT();
   return (
-    <Button variant={variant} size="sm" className={cn("font-normal text-app-muted", className)} onClick={() => onHours(person)}
-      aria-label={t("tasks.planHoursTitle", { name: person.name ?? t("tasks.teammate") })}>{t("tasks.planHours")}</Button>
+    <Button variant={variant} size="sm" className={cn("font-normal", variant === "link" && "text-app-muted", className)} onClick={() => onTimeOff(person)}
+      aria-label={t("tasks.planTimeOffTitle", { name: person.name ?? t("tasks.teammate") })}>{t("tasks.planTimeOff")}</Button>
   );
 }
 
@@ -88,7 +89,7 @@ function BookingCard({ booking, task, draggable, roomy, onOpen }: {
 }
 
 /** People down the side, days across. The first row is for visits nobody is going to yet. Drop a task or a booking on a day, or press an empty one. */
-export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onMoveDay, onDropTask, onMove }: PlannerActions & {
+export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, onMoveDay, onDropTask, onMove }: PlannerActions & {
   week: PlannerWeek;
   onDropTask: (taskId: string, personId: string | null, date: string) => void;
   onMove: (bookingId: string, personId: string | null, date: string) => void;
@@ -134,7 +135,7 @@ export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onMoveDay, on
             <tr key={person?.id ?? "nobody"} className="border-b border-app-line last:border-b-0">
               <th scope="row" className="p-3 align-top font-normal">
                 {person ? <PersonName person={person} /> : <p className="text-sm font-medium">{t("tasks.planNobody")}</p>}
-                {person && onHours && <HoursButton person={person} onHours={onHours} variant="link" className="h-auto p-0 pl-[26px] text-xs" />}
+                {person && canSetOff(person) && <TimeOffButton person={person} onTimeOff={onTimeOff} variant="link" className="h-auto p-0 pl-[26px] text-xs" />}
               </th>
               {days.map((date) => {
                 const personId = person?.id ?? null;
@@ -184,7 +185,7 @@ export function WeekGrid({ week, canBook, onBook, onOpen, onHours, onMoveDay, on
 }
 
 /** One day at a time, for a phone. */
-export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours, onMoveDay }: PlannerActions & {
+export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff, onTimeOff, onMoveDay }: PlannerActions & {
   week: PlannerWeek;
   date: string;
   onDate: (date: string) => void;
@@ -234,8 +235,8 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours, 
             <li key={person.id} className="space-y-2">
               <div className="flex min-h-9 items-center gap-1">
                 <PersonName person={person} />
-                {onHours && <HoursButton person={person} onHours={onHours} variant="ghost" className="ml-auto" />}
-                {canBook && <Button variant="ghost" size="icon" className={cn(!onHours && "ml-auto")} aria-label={t("tasks.planBookOn", { name, day: formatWallDay(date, t.locale) })}
+                {canSetOff(person) && <TimeOffButton person={person} onTimeOff={onTimeOff} variant="secondary" className="ml-auto" />}
+                {canBook && <Button variant="ghost" size="icon" className={cn(!canSetOff(person) && "ml-auto")} aria-label={t("tasks.planBookOn", { name, day: formatWallDay(date, t.locale) })}
                   onClick={() => onBook(person.id, date)}><Plus strokeWidth={1.75} aria-hidden /></Button>}
               </div>
               {bookings.length === 0 && <p className="text-sm text-app-muted">{t(person.days[date]?.off ? "tasks.planOff" : "tasks.planNothing")}</p>}
@@ -248,17 +249,22 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, onHours, 
   );
 }
 
-export function ToBook({ week, canBook, onPick }: {
+export function ToBook({ week, canBook, onBookAll, onPick }: {
   week: PlannerWeek;
   canBook: boolean;
+  onBookAll: () => void;
   onPick: (task: PlannerTask) => void;
 }) {
   const t = useT();
-  const waiting = week.tasks.filter((task) => !task.done && !task.booked)
-    .toSorted((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  const waiting = tasksToBook(week);
   return (
     <section aria-labelledby="planner-to-book">
-      <h2 id="planner-to-book" className="pb-2 text-sm font-semibold">{t("tasks.planToBook")}</h2>
+      <div className="flex min-h-9 items-center justify-between gap-2 pb-2">
+        <h2 id="planner-to-book" className="text-sm font-semibold">{t("tasks.planToBook")}</h2>
+        {canBook && waiting.length > 1 && (
+          <Button variant="outline" size="sm" onClick={onBookAll}>{t("tasks.planBookAll")}</Button>
+        )}
+      </div>
       {waiting.length === 0 && <p className="text-sm text-app-muted">{t("tasks.planAllBooked")}</p>}
       <ul className="space-y-1.5 xl:max-h-[calc(100dvh-10rem)] xl:overflow-y-auto">
         {waiting.map((task) => (

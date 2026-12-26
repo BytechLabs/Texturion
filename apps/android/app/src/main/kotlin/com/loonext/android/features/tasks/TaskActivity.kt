@@ -39,6 +39,7 @@ import com.loonext.android.core.model.TaskAttachmentItem
 import com.loonext.android.core.model.TaskFeedFile
 import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.features.activity.LONG_LIST_ROWS
 import com.loonext.android.features.activity.ActivityCategory
 import com.loonext.android.features.activity.ActivityEmpty
 import com.loonext.android.features.activity.ActivityFailed
@@ -62,8 +63,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** A shorter list is read faster than it is filtered. */
-private const val LONG_LIST_ROWS = 12
 private const val COMMENT_MAX_LENGTH = 4_000
 private const val EDIT = "edit"
 private const val DELETE = "delete"
@@ -205,7 +204,7 @@ internal fun TaskActivity(
     }
 }
 
-/** Something a person wrote. A comment can be changed or taken back; a note belongs to its thread. */
+/** Something a person wrote, which they can change or take back. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TaskNote(
@@ -218,9 +217,12 @@ internal fun TaskNote(
     saves: CoroutineScope,
     companyId: String,
     taskId: String,
+    onDelete: suspend () -> Unit,
     onChanged: () -> Unit,
     onError: (String) -> Unit,
     references: ReferenceSource?,
+    /** The files the task shows above. Here they are only counted. */
+    taskFileIds: Set<String>,
 ) {
     val locale = LocalAppLocale.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -274,14 +276,18 @@ internal fun TaskNote(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SecondaryButton(
                         enabled = !saving && (editing.isNotBlank() || item.attachments.isNotEmpty()),
-                        onClick = { change { mutations.editComment(companyId, taskId, item.id, editing.trim()) } },
+                        onClick = { change { mutations.changeWords(companyId, taskId, item, editing.trim()) } },
                         compact = true,
                     ) { Text(t("contactsTasks.commentSave")) }
                     SecondaryButton(compact = true, onClick = { draft = null }) { Text(t("common.cancel")) }
                 }
             }
-            if (item.attachments.isNotEmpty()) {
-                AttachmentRow(item.attachments.map(::commentFile), mutations, companyId, onDeleted = null, onError)
+            val (listed, others) = item.attachments.partition { it.id in taskFileIds }
+            if (listed.isNotEmpty()) {
+                Text(addedFilesText(listed), style = MaterialTheme.typography.bodyMedium, color = quiet)
+            }
+            if (others.isNotEmpty()) {
+                AttachmentRow(others.map(::commentFile), mutations, companyId, onError)
             }
         }
         if (actions.isNotEmpty() && draft == null) {
@@ -302,12 +308,23 @@ internal fun TaskNote(
                         if (action == EDIT) {
                             draft = item.body.orEmpty()
                         } else {
-                            change { mutations.deleteComment(companyId, taskId, item.id) }
+                            change(onDelete)
                         }
                     },
                 )
             }
         }
+    }
+}
+
+/** "Added 2 photos". */
+@Composable
+private fun addedFilesText(files: List<TaskFeedFile>): String {
+    val photos = files.all { it.content_type.orEmpty().startsWith("image/") }
+    return when {
+        files.size > 1 -> t(if (photos) "contactsTasks.addedPhotos" else "contactsTasks.addedFiles", "count" to "${files.size}")
+        photos -> t("contactsTasks.addedPhoto")
+        else -> t("contactsTasks.addedFile")
     }
 }
 

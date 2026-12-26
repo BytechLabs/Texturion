@@ -1,10 +1,14 @@
 package com.loonext.android.features.thread
 
+import android.app.Application
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -24,10 +28,17 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 // 34, matching the other Robolectric suites here: the target SDK is ahead of what
 // Robolectric ships an image for, and DataStore is not what changed between them.
-@Config(sdk = [34])
+// A plain Application: ours empties this same store when it starts signed out.
+@Config(sdk = [34], application = Application::class)
 class OutboxClearTest {
 
-    private fun store() = Outbox(ApplicationProvider.getApplicationContext())
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    // A file of its own: apps from earlier tests in the run still empty the shared one when their session ends.
+    private val saved by lazy { PreferenceDataStoreFactory.create { folder.root.resolve("outbox.preferences_pb") } }
+
+    private fun store() = Outbox(ApplicationProvider.getApplicationContext(), saved)
 
     private fun queued(localId: String) = QueuedSend(
         localId = localId,

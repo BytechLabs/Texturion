@@ -1,31 +1,17 @@
 "use client";
 
-import { avatarInitials, roleHasCapability } from "@loonext/shared";
+import { roleHasCapability } from "@loonext/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, UserRound, X } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ContactPanel } from "@/components/contact-panel/contact-panel";
-import { MemberAvatar, useMemberNames } from "@/components/inbox/member-avatar";
-import { StatusPill } from "@/components/inbox/status-pill";
-import { avatarColorClass } from "@/components/shell/avatar-color";
-import {
-  PanelOverflowMenu,
-  PanelResizeHandle,
-  usePanelWidth,
-} from "@/components/thread/panel-width";
+import { PanelResizeHandle, usePanelWidth } from "@/components/thread/panel-width";
 import { SpamSuspectedBanner } from "@/components/thread/spam-suspected-banner";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { useT } from "@/i18n/provider";
 import { findListRow } from "@/lib/api/cache";
 import { useBlockedSenders } from "@/lib/api/blocked-senders";
@@ -41,6 +27,8 @@ import {
   useMarkConversationRead,
 } from "@/lib/api/conversations";
 import { ApiError } from "@/lib/api/error";
+import { useAttachmentGallery } from "@/lib/api/gallery";
+import { flattenPages } from "@/lib/api/pagination";
 import { useMessages } from "@/lib/api/messages";
 import type {
   ConversationDetail,
@@ -55,8 +43,10 @@ import {
   THREAD_CALL_PARAM,
   THREAD_FIND_PARAM,
   THREAD_MESSAGE_PARAM,
+  THREAD_PANEL_PARAM,
   THREAD_TASK_PARAM,
 } from "@/lib/inbox/thread-href";
+import { requestNote } from "@/lib/messaging/composer-drafts";
 import { updateSearch } from "@/lib/url/search-state";
 import { useIsXl } from "@/lib/use-is-xl";
 import { cn } from "@/lib/utils";
@@ -71,6 +61,7 @@ import {
   usSuspended,
   usTextingOff,
 } from "./composer-banner";
+import { History } from "./history";
 import { ComposerBannerCard } from "./composer-banners";
 import { Composer } from "./composer";
 import { AlertBanner } from "./alert-banner";
@@ -78,31 +69,28 @@ import { ScheduledStrip } from "./scheduled-strip";
 import { TheirTime } from "./their-time";
 import { MessageList } from "./message-list";
 import { MessagePhoneActions } from "./message-phone-actions";
-import { parseThreadFilter, serializeThreadFilter } from './thread-filter';
-import type { ThreadFilter } from './thread-filter';
 import { ThreadHeader } from "./thread-header";
 import { ThreadFindBar } from "./thread-find-bar";
 import { ThreadBodySkeleton, ThreadSkeleton } from "./thread-skeleton";
 import { useCatchUp } from "./use-catch-up";
+import { useMoney } from "./use-money";
+import { useWork } from "./use-work";
+import { WorkBar } from "./work-bar";
+import { More, WorkPanel } from "./work-panel";
 
-const PANEL_PREF_KEY = "loonext:contact-panel-open";
+/** What is open beside the conversation, or over it on a phone (D245). */
+type PanelView = "work" | "history" | "details";
 
-function readPanelPref(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(PANEL_PREF_KEY) === "true";
-  } catch {
-    return false;
-  }
+function panelView(value: string | null): PanelView | null {
+  return value === "work" || value === "history" || value === "details" ? value : null;
 }
 
-// §5.1 in-thread filter: `?thread=` is the comma list of enabled kinds, absent when all are on.
-function writeThreadFilter(next: ThreadFilter) {
-  const serialized = serializeThreadFilter(next);
+/** A new history entry, so Back closes it again. */
+function showPanel(view: PanelView | null, mode: "push" | "replace" = "push") {
   updateSearch((params) => {
-    if (serialized === null) params.delete("thread");
-    else params.set("thread", serialized);
-  });
+    if (view) params.set(THREAD_PANEL_PARAM, view);
+    else params.delete(THREAD_PANEL_PARAM);
+  }, mode);
 }
 
 function closeThreadTask() {
@@ -154,11 +142,12 @@ function readIsCurrent({
 }
 
 /**
- * The G5 thread screen: header → virtualized timeline → composer (or the
- * banner replacing it) with the G6 contact panel on the right (persisted
- * toggle on desktop, bottom sheet on mobile). While the detail loads, the
- * inbox row already in cache draws the header; without one, a skeleton.
- * not_found and network errors are distinct, designed states.
+ * One conversation (G5, D245): who it is with, the line that says what needs
+ * somebody now, what was said, and the box to answer in. The money, the tasks,
+ * the notes and the rest are beside it on a computer; on a phone that line
+ * opens them over it. While the detail loads, the inbox row already in cache
+ * draws the header; without one, a skeleton. not_found and network errors are
+ * distinct, designed states.
  */
 export function ThreadView({ conversationId }: { conversationId: string }) {
   const t = useT();
@@ -212,16 +201,12 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
 // No composer, read or presence here: viewer level, opt-out and the clock come only from the detail (#106/#363).
 function ThreadPlaceholder({ row, backHref }: { row: ConversationListItem; backHref: string }) {
   const t = useT();
-  const memberNames = useMemberNames();
   const name = contactDisplayName(row.contact);
   useDocumentTitle(name);
-  const assigneeName = row.assigned_user_id
-    ? memberNames.get(row.assigned_user_id) ?? t("thread.teammate")
-    : null;
 
   return (
-    <div className="flex h-full min-w-0 flex-1 flex-col bg-app-ground" aria-busy>
-      <header className="flex items-center gap-2 border-b border-app-line bg-app-paper px-2 py-1.5 md:gap-3 md:px-4 md:py-2.5">
+    <div className="flex h-full min-w-0 flex-1 flex-col bg-app-thread" aria-busy>
+      <header className="flex min-h-14 items-center gap-1.5 border-b border-app-line bg-app-paper py-1.5 pl-2 pr-2 md:pl-4">
         <Button
           asChild
           variant="ghost"
@@ -233,38 +218,15 @@ function ThreadPlaceholder({ row, backHref }: { row: ConversationListItem; backH
             <ArrowLeft className="size-4" strokeWidth={1.75} />
           </Link>
         </Button>
-        <span
-          aria-hidden
-          className={cn(
-            "hidden size-[42px] shrink-0 place-items-center rounded-[13px] text-[14px] font-bold text-app-olive-deep sm:grid",
-            avatarColorClass(row.contact_id || name),
-          )}
-        >
-          {avatarInitials(name)}
-        </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate px-1 text-[15px] font-bold leading-tight text-app-ink md:leading-normal">
+          <p className="truncate px-1 text-[16px] font-bold leading-snug text-app-ink">
             {row.contact.name === null ? <CopyablePhoneNumber number={row.contact.phone_e164} /> : name}
           </p>
           {row.contact.name !== null && (
-            <p className="hidden truncate px-1 text-[12.5px] tabular-nums text-app-muted md:block">
+            <p className="hidden truncate px-1 text-[13px] tabular-nums text-app-muted md:block">
               <CopyablePhoneNumber number={row.contact.phone_e164} />
             </p>
           )}
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="flex min-h-11 items-center md:min-h-0">
-            <StatusPill status={row.status} />
-          </span>
-          <span className="flex min-h-11 min-w-11 items-center justify-center md:min-h-0 md:min-w-0">
-            {assigneeName ? (
-              <MemberAvatar name={assigneeName} memberId={row.assigned_user_id} className="size-6" />
-            ) : (
-              <span className="flex size-6 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground">
-                <UserRound className="size-3.5" strokeWidth={1.75} aria-hidden />
-              </span>
-            )}
-          </span>
         </div>
       </header>
       <ThreadBodySkeleton />
@@ -319,10 +281,6 @@ function ThreadLoaded({
   const [findOpen, setFindOpen] = useState(false);
   const [findHit, setFindHit] = useState<{ id: string } | null>(null);
 
-  // §5.1 in-thread filter — independent Messages · Notes · Events toggles (#89).
-  // URL is the state for shareability; it defaults to all-on and does not persist.
-  const threadFilter = parseThreadFilter(searchParams.get("thread"));
-
   useEffect(() => {
     function openFind(event: KeyboardEvent) {
       const findKey = event.key === "f" || event.key === "F";
@@ -342,9 +300,16 @@ function ThreadLoaded({
   const callSessionId = searchParams.get(THREAD_CALL_PARAM);
   const wide = useIsXl();
 
-  // Desktop panel preference persists (G3); mobile uses a bottom sheet.
-  const [panelOpen, setPanelOpen] = useState(readPanelPref);
-  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const view = panelView(searchParams.get(THREAD_PANEL_PARAM));
+  // On a computer the work is always there, so only what replaces it is open.
+  const beside = view ?? "work";
+  const covers = !wide && view !== null;
+  const cover = useRef<HTMLDivElement>(null);
+  /** The arrow goes back one step: to the work, when that is where this was opened. */
+  const fromWork = useRef(false);
+  useEffect(() => {
+    if (covers) cover.current?.focus({ preventScroll: true });
+  }, [covers, view]);
   // Panel width starts at the default (so server + first client paint agree),
   // then adopts the stored value on mount — avoids a hydration mismatch on the
   // inline style. A ref mirrors it so the drag handler reads the live width.
@@ -354,29 +319,7 @@ function ThreadLoaded({
     resize: resizePanel,
     commit: setAndPersistPanelWidth,
   } = usePanelWidth();
-  // §5.2: the attachments gallery has ONE entry point (the thread-header
-  // overflow); the context panel's "View all attachments" row opens this same
-  // surface. State lives here so both entry points share it.
   const [galleryOpen, setGalleryOpen] = useState(false);
-  const openGallery = () => setGalleryOpen(true);
-  const togglePanel = () => {
-    // The context drawer shows at xl (1280px+); below that it collapses to the
-    // header toggle and opens as the mobile sheet (PORTAL-UX §3.2 / §5).
-    const isDesktop =
-      globalThis?.matchMedia?.("(min-width: 1280px)")?.matches;
-    if (isDesktop) {
-      setPanelOpen((open) => {
-        try {
-          window.localStorage.setItem(PANEL_PREF_KEY, String(!open));
-        } catch {
-          // Preference only — losing it is harmless.
-        }
-        return !open;
-      });
-    } else {
-      setMobilePanelOpen(true);
-    }
-  };
 
   // G4: opening a thread, and each newer message while viewing, marks it read unless the server already counts it read.
   const newest = messages.data?.pages[0]?.data[0]; // newest-first (SPEC §7)
@@ -458,6 +401,25 @@ function ThreadLoaded({
         })
       : null;
 
+  const canText = role !== "read_only" && conversation.viewer_level === "text" && !banner;
+  const contactLocale = contact.data?.locale ?? null;
+  const money = useMoney({
+    conversationId,
+    contactLocale,
+    onOpenForm: () => {
+      if (!wide) showPanel("work");
+      else if (view !== null) showPanel(null, "replace");
+      if (taskId !== null) closeThreadTask();
+    },
+  });
+  /** To a message, from the panel: on a phone the panel gives way to it. */
+  const jumpTo = (id: string) => {
+    if (covers) showPanel(null, "replace");
+    setFindHit({ id });
+  };
+  const work = useWork({ conversation, money, contactLocale, canText, onShowNote: jumpTo });
+  const files = useAttachmentGallery({ conversationId });
+
   const threadNotices = (
     <>
       {!banner && conversation.viewer_level === "text" && (
@@ -480,22 +442,78 @@ function ThreadLoaded({
     </>
   );
 
+  const canWrite = roleHasCapability(role, "conversations.note");
+  const hasFiles = flattenPages(files.data).length > 0;
+  const openHistory = () => {
+    fromWork.current = view === "work";
+    showPanel("history");
+  };
+  const panelTitle = t(view === "history" ? "thread.whatHappened" : "thread.customerDetails");
+  const panel = (
+    <WorkPanel
+      conversationId={conversationId}
+      work={work}
+      money={money}
+      canAddTasks={canWrite}
+      hasFiles={hasFiles}
+      onAddNote={canWrite ? () => {
+        if (covers) showPanel(null, "replace");
+        requestNote(conversationId);
+      } : undefined}
+      onJump={jumpTo}
+      onOpenGallery={() => setGalleryOpen(true)}
+      onOpenHistory={openHistory}
+      onOpenDetails={wide ? () => showPanel("details") : undefined}
+    />
+  );
+  const history = <History conversationId={conversationId} onJump={jumpTo} />;
+  const details = (
+    <ContactPanel
+      conversation={conversation}
+      contact={contact.data}
+      contactPending={contact.isPending}
+      // With nothing open there is no line to press, and these are behind it.
+      more={!wide && !work.lead && (
+        <>
+          {hasFiles && <More label={t("thread.photosAndFiles")} onOpen={() => setGalleryOpen(true)} />}
+          <More label={t("thread.whatHappened")} onOpen={openHistory} />
+        </>
+      )}
+    />
+  );
+
   return (
     <div className="flex h-full min-h-0 w-full flex-1 overflow-hidden">
-      {/* The thread column: calm paper, structure by hairlines not wash. */}
-      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-app-ground">
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-app-thread">
         <ThreadHeader
           conversation={conversation}
           contact={contact.data}
           backHref={backHref}
-          onToggleContactPanel={togglePanel}
-          panelOpen={panelOpen}
-          onOpenGallery={openGallery}
-          filter={threadFilter}
-          onFilterChange={writeThreadFilter}
+          onBack={covers ? () => {
+            showPanel(fromWork.current && view !== "work" ? "work" : null, "replace");
+            fromWork.current = false;
+          } : undefined}
+          onOpenPanel={() => showPanel(view === "details" ? null : "details", wide || covers ? "replace" : "push")}
+          onAddName={() => showPanel("details")}
           onCatchUp={catchUp.offered ? catchUp.ask : undefined}
           onFind={() => setFindOpen(true)}
         />
+        {!wide && !covers && <WorkBar lead={work.lead} onOpen={() => showPanel("work")} />}
+        <div className="relative flex min-h-0 flex-1 flex-col">
+        {covers && (
+          <div
+            ref={cover}
+            tabIndex={-1}
+            className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-app-paper outline-none"
+          >
+            {view !== "work" && <h2 className="px-4 pb-1 pt-4 text-[14px] font-semibold">{panelTitle}</h2>}
+            {view === "work" && panel}
+            {view === "history" && history}
+            {view === "details" && details}
+          </div>
+        )}
+        {/* What it covers stays as it was: the place in the talk and a half-typed text. */}
+        <div className="flex min-h-0 flex-1 flex-col" inert={covers}>
         {(findOpen || initialFind !== null) && (
           <ThreadFindBar
             key={initialFind}
@@ -511,11 +529,9 @@ function ThreadLoaded({
             }}
           />
         )}
-        {/* #250: above the list and above the filter bar, because a
-            thread-level verdict outranks a view filter. shrink-0 or the
-            flex column compresses it to nothing. */}
-        <div className="shrink-0 px-4 pt-2 md:px-6">
-          <div className="mx-auto w-full max-w-[42rem]">
+        {/* #250: above what was said, because it is about all of it. */}
+        <div className="shrink-0 px-4 md:px-6">
+          <div className="mx-auto w-full max-w-[42rem] [&>*]:my-2">
             <SpamSuspectedBanner
               conversation={conversation}
               canAct={role !== "read_only"}
@@ -532,13 +548,11 @@ function ThreadLoaded({
               ? conversation.destination_clock.timezone
               : null
           }
-          filter={threadFilter}
-          onFilterChange={writeThreadFilter}
           callSessionId={callSessionId}
           findHit={findHit}
           onJumpToLatest={jumpToLatest}
           onSelectPhone={canLinkPhones ? setMessagePhone : undefined}
-          allowFailureActions={role !== "read_only" && conversation.viewer_level === "text" && !banner}
+          allowFailureActions={canText}
           catchUp={{
             offered: catchUp.offered,
             askToken: catchUp.askToken,
@@ -590,7 +604,7 @@ function ThreadLoaded({
               conversationId={conversationId}
               noteOnly={conversation.viewer_level === "note"}
               onTyping={() => presence.onTyping()}
-              contactLocale={contact.data?.locale ?? null}
+              moneyActions={money.actions}
               catchUp={{
                 shown: catchUp.hintShown,
                 onRecap: catchUp.ask,
@@ -599,22 +613,17 @@ function ThreadLoaded({
             />
           </>
         )}
+        </div>
+        </div>
       </div>
 
-      {/* Desktop context drawer (PORTAL-UX §3.2: ~300px slide-in, hairline
-          left border, no shadow; the calm floating layer). Auto-collapses below
-          ~1100px to the header toggle so the thread keeps a comfortable measure. */}
-      {(panelOpen || (taskId !== null && wide)) && (
+      {wide && (
         <aside
-          aria-label={
-            taskId === null
-              ? t("thread.conversationInfoForAria", {
-                  name: contactDisplayName(conversation.contact),
-                })
-              : t("tasks.drawerTitle")
-          }
+          aria-label={taskId === null
+            ? t("thread.conversationInfoForAria", { name: contactDisplayName(conversation.contact) })
+            : t("tasks.drawerTitle")}
           style={{ width: panelWidth }}
-          className="relative hidden h-full min-h-0 shrink-0 overflow-hidden border-l border-app-line bg-app-paper xl:flex xl:flex-col"
+          className="relative flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-l border-app-line bg-app-paper"
         >
           <PanelResizeHandle
             width={panelWidth}
@@ -622,77 +631,32 @@ function ThreadLoaded({
             onResize={resizePanel}
             onCommit={setAndPersistPanelWidth}
           />
-          {/* #742: the no-drag way to pick a width lives in the panel's own
-              menu, never on the grip. The task drawer's close sits beside it. */}
-          <div className="flex shrink-0 items-center justify-end gap-1 px-2 pt-2">
-            <PanelOverflowMenu width={panelWidth} onCommit={setAndPersistPanelWidth} />
-            {taskId !== null && (
-              <button
-                type="button"
-                onClick={closeThreadTask}
-                aria-label={t("common.close")}
-                className="tap-target grid size-8 place-items-center rounded-full text-app-muted-2 transition-colors hover:bg-app-hover hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          {(taskId !== null || beside !== "work") && (
+            <div className="flex min-h-14 shrink-0 items-center gap-1.5 border-b border-app-line px-2">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("common.back")}
+                onClick={() => (taskId === null ? showPanel(null, "replace") : closeThreadTask())}
               >
-                <X className="size-4" strokeWidth={1.75} aria-hidden />
-              </button>
-            )}
-          </div>
-          <div className="min-h-0 flex-1">
-            {taskId === null ? (
-              <ContactPanel
-                conversation={conversation}
-                contact={contact.data}
-                contactPending={contact.isPending}
-                onOpenGallery={openGallery}
-                active={panelOpen}
-              />
-            ) : (
-              <div className="flex h-full min-h-0 flex-col">
-                <div className="min-h-0 flex-1">
-                  <TaskDetailPanel taskId={taskId} onClose={closeThreadTask} />
-                </div>
-              </div>
-            )}
+                <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
+              </Button>
+              {taskId === null && (
+                <h2 className="text-[14px] font-semibold">{panelTitle}</h2>
+              )}
+            </div>
+          )}
+          <div className={cn("min-h-0 flex-1", taskId === null && "overflow-y-auto")}>
+            {taskId !== null && <TaskDetailPanel taskId={taskId} onClose={closeThreadTask} />}
+            {taskId === null && beside === "work" && panel}
+            {taskId === null && beside === "history" && history}
+            {taskId === null && beside === "details" && details}
           </div>
         </aside>
       )}
 
-      {/* Mobile contact sheet (G6). */}
-      <Sheet open={mobilePanelOpen} onOpenChange={setMobilePanelOpen}>
-        <SheetContent
-          side="bottom"
-          // #119: the account sheet's anatomy — curved top corners, app card
-          // surface; the contact header inside provides the visible title row.
-          className="max-h-[85svh] overflow-y-auto rounded-t-2xl border-app-line bg-app-paper p-0 pb-[env(safe-area-inset-bottom)]"
-          // #116: without this, Radix focuses the first tabbable on open — the
-          // contact-name inline field — stamping a bright focus ring across
-          // the identity card before the user has touched anything.
-          onOpenAutoFocus={(event) => event.preventDefault()}
-        >
-          {/* The panel's own identity hero is the visible header now (#6), so
-              the Sheet's title is sr-only — it still names the dialog for AT,
-              without repeating the contact name a scroll above itself. */}
-          <SheetHeader className="sr-only">
-            <SheetTitle>
-              {contactDisplayName(conversation.contact)}
-            </SheetTitle>
-            <SheetDescription>{t("thread.conversationInfo")}</SheetDescription>
-          </SheetHeader>
-          <ContactPanel
-            conversation={conversation}
-            contact={contact.data}
-            contactPending={contact.isPending}
-            onOpenGallery={openGallery}
-            active={mobilePanelOpen}
-            variant="sheet"
-          />
-        </SheetContent>
-      </Sheet>
-
-      {/* The attachments gallery (§5.2) — one surface, opened from the
-          thread-header overflow or the panel's "View all attachments" row. */}
       <AttachmentsGallery
-        conversationId={conversationId}
+        scope={{ conversationId }}
         open={galleryOpen}
         onOpenChange={setGalleryOpen}
         contactName={contactDisplayName(conversation.contact)}

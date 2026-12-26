@@ -251,6 +251,13 @@ const SUITES = [
   "visit_texts",
   "visit_notices",
   "calendar_visits",
+  "quote_versions",
+  "time_off",
+  "note_edit",
+  // A repeating task books itself.
+  "repeating_visits",
+  "task_checklist",
+  "persons_numbers",
 ];
 
 const args = process.argv.slice(2);

@@ -63,6 +63,7 @@ export const miscEn = {
 
   /* Attachments — one row (components/attachments/attachment-item.tsx) */
   attachmentActionsAria: "Actions for {name}",
+  photoActionsAria: "More for this photo",
   attachmentOpenAria: "Open {name}",
   attachmentDownloadAria: "Download {name}",
   attachmentKindImage: "Image",
@@ -388,6 +389,7 @@ export const miscFr: Translated<typeof miscEn> = {
   seePricing: "Voir les tarifs",
 
   attachmentActionsAria: "Actions pour {name}",
+  photoActionsAria: "Plus d'options pour cette photo",
   attachmentOpenAria: "Ouvrir {name}",
   attachmentDownloadAria: "Télécharger {name}",
   attachmentKindImage: "Image",

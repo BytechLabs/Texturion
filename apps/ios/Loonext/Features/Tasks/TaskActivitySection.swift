@@ -35,13 +35,12 @@ struct TaskActivitySection: View {
     private func extra(_ note: TaskFeedItem) -> ActivityExtra {
         let isMine = note.author?.user_id == me.user_id
         let role = me.memberships.first { $0.company_id == model.companyId }?.role
-        // A note from the conversation is changed there.
-        let isComment = note.kind == "comment"
+        let mayWrite = note.kind == "comment" || RecordViewer(role: role).canWrite
         let row = TaskNoteRow(
             note: note,
             author: author(of: note),
-            canEdit: isComment && isMine,
-            canDelete: isComment && (isMine || MemberRole.atLeast(role, required: MemberRole.admin)),
+            canEdit: mayWrite && isMine,
+            canDelete: mayWrite && (isMine || MemberRole.atLeast(role, required: MemberRole.admin)),
             model: model
         )
         return ActivityExtra(id: note.id, occurredAt: note.created_at, view: AnyView(row))
@@ -155,11 +154,27 @@ private struct TaskNoteRow: View {
         }
     }
 
+    /// "Added 2 photos". The task shows them above.
+    private func addedWords(_ files: [TaskFeedFile]) -> String {
+        let photos = files.allSatisfy { ($0.content_type ?? "").hasPrefix("image/") }
+        if files.count == 1 { return text(photos ? "contactsTasks.addedPhoto" : "contactsTasks.addedFile") }
+        let key = photos ? "contactsTasks.addedPhotos" : "contactsTasks.addedFiles"
+        return AppStrings.translate(appLocale, key, ["count": String(files.count)])
+    }
+
     @ViewBuilder
     private var files: some View {
-        if let files = note.attachments, !files.isEmpty {
+        let shown = Set((model.task?.attachments ?? []).map(\.id))
+        let listed = (note.attachments ?? []).filter { shown.contains($0.id) }
+        let others = (note.attachments ?? []).filter { !shown.contains($0.id) }
+        if !listed.isEmpty {
+            Text(addedWords(listed))
+                .font(.golos(14))
+                .foregroundStyle(BrandColor.muted600)
+        }
+        if !others.isEmpty {
             TaskFileRow(
-                files: files.map { file in
+                files: others.map { file in
                     TaskAttachmentItem(
                         id: file.id,
                         source: "task_comment",
@@ -186,9 +201,7 @@ private struct TaskNoteRow: View {
         saving = true
         Task {
             do {
-                _ = try await model.mutations.editComment(
-                    companyId: model.companyId, taskId: model.taskId, commentId: note.id, body: words
-                )
+                try await model.changeWords(of: note, to: words)
                 model.commentEdit = nil
                 model.refresh()
             } catch {
@@ -201,10 +214,7 @@ private struct TaskNoteRow: View {
     private func delete() {
         Task {
             do {
-                try await model.mutations.deleteComment(
-                    companyId: model.companyId, taskId: model.taskId, commentId: note.id
-                )
-                model.refresh()
+                try await model.deleteWords(note, locale: appLocale)
             } catch {
                 AppRouter.shared.say(error.userMessage)
             }

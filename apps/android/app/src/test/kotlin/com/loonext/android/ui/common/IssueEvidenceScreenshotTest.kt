@@ -18,13 +18,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.loonext.android.features.thread.EditNoteSheet
+import com.loonext.android.features.thread.MessageActionsSheet
+import com.loonext.android.features.thread.PendingBubble
+import com.loonext.android.features.thread.PendingSend
+import com.loonext.android.features.thread.MoneyLines
+import com.loonext.android.features.thread.threadQuotes
+import com.loonext.android.features.thread.WaitingNote
+import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.SettingChoice
 import com.loonext.android.core.model.SettingChoices
@@ -47,7 +54,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -130,6 +136,8 @@ import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.model.Message
+import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.model.MessageLocale
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
@@ -236,9 +244,10 @@ class IssueEvidenceScreenshotTest {
         listOf(
             conversation("c1", "Dana Whitcomb", unread = true, snippet = "Can you come by Tuesday morning?"),
             conversation("c2", "Sam Ortiz", unread = true, snippet = "The faucet is leaking again."),
-            conversation("c3", null, unread = false, snippet = "Thanks, payment sent.", closed = true),
+            conversation("c3", null, unread = false, snippet = "You have won a free cruise.", closed = true, phone = "+14155550188"),
             conversation("c4", "Priya Nair", unread = false, snippet = "Sounds good, see you then."),
         ),
+        blockedPhones = setOf("+14155550188"),
         views = ListViews(
             entries = listOf(
                 ViewsMenuEntry(id = "v1", name = "Needs a reply", count = 4, isDefault = true),
@@ -270,19 +279,18 @@ class IssueEvidenceScreenshotTest {
             PaperCard(Modifier.fillMaxWidth()) {
                 callFixtures().forEachIndexed { index, call ->
                     if (index > 0) RowDivider()
-                    callRow(repo, call)
+                    callRow(repo, call, blocked = index == 1)
                 }
             }
         }
     }
 
     @Composable
-    private fun callRow(repo: CallsRepository, call: Call) = CallRow(
+    private fun callRow(repo: CallsRepository, call: Call, blocked: Boolean = false) = CallRow(
         call = call,
         repo = repo,
         companyId = "co_1",
         onOpen = {},
-        onRowAction = {},
         actions = callActions(
             CallActionsInput(
                 hasConversation = call.conversation_id != null,
@@ -293,6 +301,7 @@ class IssueEvidenceScreenshotTest {
             ),
         ),
         onAction = {},
+        blocked = blocked,
     )
 
     // --- 3. call-menu -----------------------------------------------------------------
@@ -331,6 +340,109 @@ class IssueEvidenceScreenshotTest {
                         onSelect = { _, _ -> },
                         exactTime = TimestampFormat.exact(call.started_at),
                     )
+                }
+            }
+        }
+    }
+
+    // --- quotes in a conversation (D223) ---------------------------------------------
+
+    @Test fun `thread-quotes light`() = quotes("thread-quotes", dark = false)
+    @Test fun `thread-quotes dark`() = quotes("thread-quotes", dark = true)
+
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun `thread-quotes-small-phone light`() =
+        quotes("thread-quotes-small-phone", dark = false, widthDp = 320, fontScale = 1.5f, locale = MessageLocale.FR_CA)
+
+    @Test fun `quote-form light`() = quotes("quote-form", dark = false, writing = true)
+
+    @Test @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun ownNoteLight() = shoot("own-note", dark = false, settle = true) { OwnNote() }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun ownNoteDark() = shoot("own-note", dark = true, settle = true) { OwnNote() }
+
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun ownNoteLargeFrench() = shoot("own-note-fr", dark = false, widthDp = 320, settle = true) {
+        CompositionLocalProvider(
+            LocalAppLocale provides MessageLocale.FR_CA,
+            LocalDensity provides Density(LocalDensity.current.density, 1.6f),
+        ) { OwnNote() }
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun editNoteLight() = shoot("edit-note", dark = false, settle = true) { EditNoteSheet(OWN_NOTE, save = {}, onDismiss = {}) }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun editNoteDark() = shoot("edit-note", dark = true, settle = true) { EditNoteSheet(OWN_NOTE, save = {}, onDismiss = {}) }
+
+    @Composable
+    private fun OwnNote() = MessageActionsSheet(
+        message = OWN_NOTE,
+        authorName = "Dana",
+        theirZone = null,
+        viewer = RecordViewer(canWrite = true, canDelete = false),
+        meUserId = "usr_1",
+        onToggleDone = {}, onTogglePin = {}, onRetry = {}, onMakeTask = {}, onOpenTask = {}, onEdit = {}, onAddFiles = {},
+        onCopied = {}, onDelete = {}, onDismiss = {},
+    )
+
+    @Test
+    fun waitingNotesLight() = shoot("waiting-notes", dark = false, settle = true) { WaitingNotes() }
+
+    @Test
+    fun waitingNotesDark() = shoot("waiting-notes", dark = true, settle = true) { WaitingNotes() }
+
+    @Test
+    fun waitingNotesLargeFrench() = shoot("waiting-notes-fr", dark = false, widthDp = 320, settle = true) {
+        CompositionLocalProvider(
+            LocalAppLocale provides MessageLocale.FR_CA,
+            LocalDensity provides Density(LocalDensity.current.density, 1.6f),
+        ) { WaitingNotes() }
+    }
+
+    @Composable
+    private fun WaitingNotes() = Column(Modifier.fillMaxSize().padding(vertical = 12.dp)) {
+        listOf(
+            WaitingNote("n1", "Old tank is out, new one goes in tomorrow", 2, noSignal = true, refusal = null),
+            WaitingNote("n2", "Shut-off is behind the panel", 0, noSignal = false, refusal = null),
+            WaitingNote("n3", "", 1, noSignal = false, refusal = "That file is too big."),
+        ).forEach { note ->
+            PendingBubble(PendingSend(note.localId, note.body, note.fileCount, "2026-12-25T10:00:00Z", note.localId, note = note))
+        }
+    }
+
+    private fun quotes(
+        name: String,
+        dark: Boolean,
+        widthDp: Int = 390,
+        fontScale: Float = 1f,
+        locale: String = MessageLocale.EN,
+        writing: Boolean = false,
+    ) {
+        extraJson["/v1/quotes"] = if (writing) """{"data":[]}""" else QUOTES_JSON
+        shoot(name, dark, widthDp = widthDp, settle = true) {
+            CompositionLocalProvider(
+                LocalAppLocale provides locale,
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+            ) {
+                val part = threadQuotes(
+                    graph = graph,
+                    companyId = "co_1",
+                    conversationId = "c1",
+                    quoteChangedTick = 0,
+                    canAct = true,
+                    draftOpen = writing,
+                    onCloseDraft = {},
+                    onNotice = {},
+                    onSent = {},
+                    currency = BillingCurrency.USD,
+                    onBook = {},
+                    onAskForPayment = {},
+                )
+                Column {
+                    if (!part.formOpen) MoneyLines(part.lines, pressing = null)
+                    part.panel()
                 }
             }
         }
@@ -405,8 +517,8 @@ class IssueEvidenceScreenshotTest {
             onAnswerSpamReview = { _, _ -> },
             recentCalls = LoadState.Ready(callFixtures()),
             outstandingQuotes = emptyList(),
-            chasedQuotes = null,
-            onChaseQuote = { _, _ -> },
+            remindingQuote = null,
+            onRemindQuote = {},
             responseTime = ResponseTimeReport(
                 leads = 4,
                 answered = 3,
@@ -485,14 +597,30 @@ class IssueEvidenceScreenshotTest {
     fun `task-plain-small-phone light`() =
         task("task-plain-small-phone", dark = false, heightDp = 640, widthDp = 320, fontScale = 2f, locale = MessageLocale.FR_CA)
 
+    @Test @Config(qualifiers = "w390dp-h1200dp-xhdpi")
+    fun `task-photos light`() = task("task-photos", dark = false, heightDp = 1200, fields = photoTask())
+
+    @Test @Config(qualifiers = "w390dp-h1200dp-xhdpi")
+    fun `task-photos dark`() = task("task-photos", dark = true, heightDp = 1200, fields = photoTask())
+
+    @Test @Config(qualifiers = "w320dp-h1700dp-xhdpi")
+    fun `task-photos-fr-small light`() =
+        task("task-photos-fr-small", dark = false, heightDp = 1700, widthDp = 320, fontScale = 1.5f, fields = photoTask(), locale = MessageLocale.FR_CA)
+
     @Test fun `task-hidden light`() = task("task-hidden", dark = false, fields = hiddenTask())
     @Test fun `task-hidden dark`() = task("task-hidden", dark = true, fields = hiddenTask())
 
     @Test fun `task-one-person light`() = task("task-one-person", dark = false, members = MEMBERS_JSON)
     @Test fun `task-one-person dark`() = task("task-one-person", dark = true, members = MEMBERS_JSON)
 
-    @Test fun `task-due light`() = task("task-due", dark = false) { press("Add a due date", then = "Next week") }
-    @Test fun `task-due dark`() = task("task-due", dark = true) { press("Add a due date", then = "Next week") }
+    @Test fun `task-due light`() = task("task-due", dark = false) {
+        press("More", then = "Add a due date")
+        press("Add a due date", then = "Next week")
+    }
+    @Test fun `task-due dark`() = task("task-due", dark = true) {
+        press("More", then = "Add a due date")
+        press("Add a due date", then = "Next week")
+    }
 
     @Test fun `task-repeat light`() = task("task-repeat", dark = false) { press("Repeat", then = "Every month") }
 
@@ -588,6 +716,38 @@ class IssueEvidenceScreenshotTest {
         )
     }
 
+    /** Two visits' photos, and a link the customer already has. */
+    private fun photoTask(): List<String> {
+        for ((index, id) in listOf("a1", "a2", "a3", "a4").withIndex()) {
+            extraJson["/v1/attachments/$id/url"] = """{"url":"${samplePhoto(index)}","expires_at":"2027-01-20T15:00:00Z"}"""
+        }
+        return listOf(
+            """"conversation_id":"c1","contact":{"id":"p1","name":"Maria Alvarez"},"allowed_actions":["complete","share_photos"]""",
+            """"photo_share":{"expires_at":"2027-01-20T15:00:00Z"}""",
+            """"attachments":[
+              {"id":"a1","source":"note","kind":"image","note_id":"n1","work_phase":"before","added_by_user_id":"usr_3","created_at":"2026-12-20T15:00:00Z"},
+              {"id":"a2","source":"note","kind":"image","note_id":"n1","work_phase":"before","added_by_user_id":"usr_3","created_at":"2026-12-20T15:00:00Z"},
+              {"id":"a3","source":"note","kind":"image","note_id":"n2","work_phase":"after","added_by_user_id":"usr_3","created_at":"2026-12-20T18:00:00Z"},
+              {"id":"a4","source":"note","kind":"image","note_id":"n3","added_by_user_id":"usr_3","created_at":"2026-12-20T18:30:00Z"},
+              {"id":"a5","source":"note","kind":"file","file_name":"permit.pdf","note_id":"n3","added_by_user_id":"usr_3","created_at":"2026-12-20T18:30:00Z"}
+            ]""",
+        )
+    }
+
+    /** A plain picture of its own colour, so a screen of photos doesn't come out blank. */
+    private fun samplePhoto(index: Int): String {
+        val bitmap = android.graphics.Bitmap.createBitmap(240, 240, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.HSVToColor(floatArrayOf(30f + index * 50f, 0.25f, 0.85f)))
+        val panel = android.graphics.Paint().apply { color = android.graphics.Color.HSVToColor(floatArrayOf(200f + index * 30f, 0.3f, 0.45f)) }
+        canvas.drawRect(70f, 50f, 170f, 200f, panel)
+        // Robolectric's pixel buffers have to be first used from this thread, not the loader's.
+        bitmap.copyPixelsToBuffer(java.nio.IntBuffer.allocate(240 * 240))
+        val file = java.io.File.createTempFile("photo", ".png").apply { deleteOnExit() }
+        file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return file.toURI().toString()
+    }
+
     private fun hiddenTask() = listOf(
         """"viewer_level":"none","message_id":"m1","conversation_id":"c1","contact":{"id":"p1","name":"Maria Alvarez"}""",
         """"due_on":"${ZonedDateTime.now().plusDays(1).toLocalDate()}","assignee_ids":["usr_1"]""",
@@ -617,7 +777,7 @@ class IssueEvidenceScreenshotTest {
             press("Ajouter une échéance", then = "La semaine prochaine")
         }
 
-    @Test fun `new-task-one-person light`() = newTask("new-task-one-person", dark = false, members = MEMBERS_JSON, waitFor = "Add notes")
+    @Test fun `new-task-one-person light`() = newTask("new-task-one-person", dark = false, members = MEMBERS_JSON, waitFor = "More")
 
     private fun newTask(
         name: String,
@@ -865,6 +1025,8 @@ class IssueEvidenceScreenshotTest {
     @Test fun `planner booking light`() = planner("planner-booking", dark = false) { openBooking() }
     @Test fun `planner booking dark`() = planner("planner-booking", dark = true) { openBooking() }
     @Test fun `planner new booking light`() = planner("planner-new-booking", dark = false) { openNewBooking() }
+    @Test fun `planner time off light`() = planner("planner-time-off", dark = false) { openTimeOff() }
+    @Test fun `planner time off dark`() = planner("planner-time-off", dark = true) { openTimeOff() }
     @Test fun `planner hours light`() = planner("planner-hours", dark = false) { openHours() }
     @Test fun `planner hours dark`() = planner("planner-hours", dark = true) { openHours() }
 
@@ -877,7 +1039,7 @@ class IssueEvidenceScreenshotTest {
         },
         captureTag = "planner-sheet".takeIf { open != null },
     ) {
-        Planner(graph = graph, companyId = "co_1", role = "owner", timezone = "UTC", onClose = {}, onOpenTask = {})
+        Planner(graph = graph, companyId = "co_1", role = "owner", meUserId = "usr_1", timezone = "UTC", onClose = {}, onOpenTask = {})
     }
 
     private fun openBooking() {
@@ -890,8 +1052,14 @@ class IssueEvidenceScreenshotTest {
         waitForText("Book")
     }
 
+    private fun openTimeOff() {
+        compose.onNodeWithContentDescription("Time off for Dana Brightside").performClick()
+        waitForText("Weekly hours")
+    }
+
     private fun openHours() {
-        compose.onNodeWithContentDescription("Hours for Dana Brightside").performClick()
+        openTimeOff()
+        compose.onNodeWithText("Weekly hours").performScrollTo().performClick()
         waitForText("Use company hours")
     }
 
@@ -1300,39 +1468,11 @@ class IssueEvidenceScreenshotTest {
         } else {
             compose.waitForIdle()
         }
-        val bitmap = captureTag?.let { compose.onNodeWithTag(it).captureToImage().asAndroidBitmap() } ?: captureAll()
+        val bitmap = captureTag?.let { compose.onNodeWithTag(it).captureToImage().asAndroidBitmap() } ?: compose.pictureOfAllWindows()
         val mode = if (dark) "dark" else "light"
         val dir = File("build/screenshots/evidence").apply { mkdirs() }
         File(dir, "$name-$mode.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("$name-$mode drew nothing", drewSomething(bitmap))
-    }
-
-    /**
-     * The activity, with any sheet or menu window drawn over it. `captureToImage` reads the
-     * activity's window for those too, so they are drawn from their own views.
-     */
-    private fun captureAll(): Bitmap {
-        val windows = compose.onAllNodes(isRoot()).fetchSemanticsNodes()
-            .mapNotNull { (it.root as? android.view.View)?.rootView }
-            .distinct()
-        val screen = compose.activity.window.decorView
-        val index = compose.onAllNodes(isRoot()).fetchSemanticsNodes()
-            .indexOfFirst { (it.root as? android.view.View)?.rootView == screen }
-        val image = compose.onAllNodes(isRoot())[index].captureToImage().asAndroidBitmap()
-        val over = windows.filter { it != screen }
-        if (over.isEmpty()) return image
-        val base = image.copy(Bitmap.Config.ARGB_8888, true)
-        val canvas = android.graphics.Canvas(base)
-        compose.runOnUiThread {
-            over.forEach { window ->
-                val at = IntArray(2).also(window::getLocationOnScreen)
-                canvas.save()
-                canvas.translate(at[0].toFloat(), at[1].toFloat())
-                window.draw(canvas)
-                canvas.restore()
-            }
-        }
-        return base
     }
 
     private fun drewSomething(bitmap: Bitmap): Boolean {
@@ -1371,6 +1511,7 @@ class IssueEvidenceScreenshotTest {
         unread: Boolean,
         snippet: String,
         closed: Boolean = false,
+        phone: String = "+14155550134",
     ) = ConversationListItem(
         id = id,
         company_id = "co",
@@ -1381,7 +1522,7 @@ class IssueEvidenceScreenshotTest {
         last_message_at = "2026-07-15T12:00:00Z",
         created_at = "2026-07-14T12:00:00Z",
         updated_at = "2026-07-15T12:00:00Z",
-        contact = ContactSummary(id = "p-$id", name = name, phone_e164 = "+14155550134"),
+        contact = ContactSummary(id = "p-$id", name = name, phone_e164 = phone),
         tags = if (unread) listOf(Tag(id = "t1", name = "Estimate", color = "#66801F")) else emptyList(),
         unread = unread,
         last_message = ConversationSnippet(
@@ -1415,6 +1556,15 @@ class IssueEvidenceScreenshotTest {
           {"id":"h1","kind":"created","category":"change","occurred_at":"2026-12-20T15:00:00Z","actor":{"type":"member","user_id":"usr_1","display_name":"Jordan Lee"},"payload":{}}
         ],"next_cursor":null}"""
 
+        const val QUOTES_JSON = """{"data":[
+            {"id":"q1","amount_cents":48000,"currency":"usd","description":"Replace the water heater","status":"sent",
+             "expires_at":"2099-01-01T00:00:00Z","allowed_actions":["remind","revise","withdraw","decline"]},
+            {"id":"q2","amount_cents":125000,"currency":"usd","description":"Repipe the upstairs bath","status":"accepted",
+             "expires_at":"2099-01-01T00:00:00Z","allowed_actions":["undo_acceptance"],"task":{"id":"t1","booked":false}},
+            {"id":"q3","amount_cents":32500,"currency":"usd","description":"New outdoor tap","status":"viewed",
+             "expires_at":"2020-01-01T00:00:00Z","allowed_actions":["revise"]}
+        ]}"""
+
         const val MEMBERS_JSON = """{"data":[{"id":"mem_1","user_id":"usr_1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Jordan Lee"}],"next_cursor":null}"""
 
         const val TEAM_MEMBERS_JSON = """{"data":[
@@ -1425,7 +1575,7 @@ class IssueEvidenceScreenshotTest {
         ],"next_cursor":null}"""
 
         const val INVITES_JSON = """{"data":[
-          {"id":"inv_1","company_id":"co_1","email":"alex@example.com","role":"member","invited_by":"usr_1","expires_at":"2099-01-01T00:00:00Z","created_at":"2026-07-10T00:00:00Z"},
+          {"id":"inv_1","company_id":"co_1","email":"","kind":"link","allowed_actions":["revoke","resend"],"role":"member","invited_by":"usr_1","expires_at":"2099-01-01T00:00:00Z","created_at":"2026-07-10T00:00:00Z"},
           {"id":"inv_2","company_id":"co_1","email":"books@example.com","role":"bookkeeper","invited_by":"usr_1","expires_at":"2099-01-01T00:00:00Z","created_at":"2026-07-11T00:00:00Z"}
         ],"next_cursor":null}"""
 
@@ -1467,3 +1617,12 @@ class IssueEvidenceScreenshotTest {
         ],"next_cursor":null}"""
     }
 }
+
+private val OWN_NOTE = Message(
+    id = "n1",
+    conversation_id = "c1",
+    direction = MessageDirection.NOTE,
+    body = "Shut-off is behind the panel in the laundry room",
+    sent_by_user_id = "usr_1",
+    created_at = "2026-12-25T10:00:00Z",
+)

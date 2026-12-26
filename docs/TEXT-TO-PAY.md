@@ -124,7 +124,8 @@ individually, one failure page for every failure.
 |---|---|
 | Paid | revoked immediately, by the webhook, and Stripe's own `completed_sessions` limit of 1 stops a second session |
 | Cancelled by the crew | revoked, and the Stripe payment link is deactivated |
-| 14 days pass | the token stops resolving on its own; the hourly `job:expire-payment-requests` moves the row to `expired` so the thread stops saying "Waiting" |
+| 14 days pass | the token stops resolving on its own; the hourly `job:expire-payment-requests` moves the row to `expired` so the thread stops saying "Waiting". The money is still owed: the row stays in "Money you're owed", and a reminder makes the link work again (D230) |
+| Marked paid by hand | the Stripe payment link is switched off, and back on if somebody takes the mark back (D230) |
 | The send failed after the link was minted | revoked and deactivated on the way out — a live payment link for a text that never arrived is the worst artefact this feature could leave |
 
 **Fourteen days**, and the reason is not arbitrary: it is longer than any deposit
@@ -254,6 +255,7 @@ amended by `supabase/migrations/20260813130000_the_payment_broadcast_enforces_it
 | See the Getting-paid screen, open the Stripe dashboard | `billing.manage` | the bookkeeper's refund path |
 | Ask a customer for money | `conversations.send` | it is an outbound message. The tech standing in the driveway is the person who needs the deposit, and a feature only the owner can use is one that gets replaced by a personal e-transfer |
 | Cancel a request | `conversations.send` | same act, undone |
+| Mark one paid by cash, cheque or transfer, take that back, note an amount still owed, send a reminder | `conversations.send` | the person standing in the driveway takes the cash (D230) |
 
 ---
 

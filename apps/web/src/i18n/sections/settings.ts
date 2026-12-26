@@ -178,6 +178,18 @@ export const settingsEn = {
   aiUsageBarAriaOff: "{label}: turned off",
   aiUsageNearCap: "Close to this month’s limit. It resets on the 1st.",
 
+  moneyBackTitle: "Money-back guarantee",
+  moneyBackOffer:
+    "Not for you? Until {date}, you can get your whole first payment back. No reason needed.",
+  moneyBackAction: "Get my money back",
+  moneyBackConfirmTitle: "Get your money back?",
+  moneyBackConfirmBody:
+    "Your plan ends, and we refund your whole first payment, usually within one business day. We keep your number for 30 days in case you come back.",
+  moneyBackAsking: "Asking…",
+  moneyBackFailed: "That didn't go through. Try again.",
+  moneyBackAsked:
+    "You asked for your money back on {date}. The refund goes to the card you paid with, usually within one business day. Banks can take up to 10 days to show it.",
+
   /* Cancelling (#277).
 
      The consequence copy is a cross-client contract pinned by structural tests
@@ -521,11 +533,8 @@ export const settingsEn = {
   leaveWorkspaceFailed: "Couldn't leave. Try again.",
 
   /* What one member reaches, and why (#348). */
-  memberAccessTitle: "Numbers {name} can reach",
-  memberAccessDescription:
-    "What they can do on each number, and the rule that decided it.",
-  memberAccessChecking: "Checking…",
-  memberAccessLoadFailed: "Couldn't load their access. Try again.",
+  memberAccessTitle: "Numbers {name} can use",
+  memberAccessDescription: "Changes are saved as you make them.",
   memberAccessNoNumbers: "This workspace has no numbers yet.",
   memberAccessUnnamedNumber: "Number",
 
@@ -772,6 +781,18 @@ export const settingsFr: Translated<typeof settingsEn> = {
   aiUsageBarAriaOff: "{label} : désactivé",
   aiUsageNearCap:
     "Proche de la limite de ce mois-ci. Elle est réinitialisée le 1er.",
+
+  moneyBackTitle: "Garantie de remboursement",
+  moneyBackOffer:
+    "Ça ne vous convient pas ? Jusqu'au {date}, vous pouvez récupérer tout votre premier paiement, sans donner de raison.",
+  moneyBackAction: "Me faire rembourser",
+  moneyBackConfirmTitle: "Vous faire rembourser ?",
+  moneyBackConfirmBody:
+    "Votre forfait prend fin et nous remboursons tout votre premier paiement, habituellement dans un jour ouvrable. Nous gardons votre numéro 30 jours, au cas où vous reviendriez.",
+  moneyBackAsking: "Envoi…",
+  moneyBackFailed: "La demande n'est pas partie. Réessayez.",
+  moneyBackAsked:
+    "Vous avez demandé votre remboursement le {date}. Il retourne sur la carte utilisée pour payer, habituellement dans un jour ouvrable. La banque peut prendre jusqu'à 10 jours pour l'afficher.",
 
   cancelTitle: "Annuler",
   cancelPortalFailed:
@@ -1106,12 +1127,8 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "Vous êtes parti. Votre travail en cours est retourné à l'équipe.",
   leaveWorkspaceFailed: "Impossible de partir. Réessayez.",
 
-  memberAccessTitle: "Numéros que {name} peut joindre",
-  memberAccessDescription:
-    "Ce que cette personne peut faire sur chaque numéro, et la règle qui l'a " +
-    "décidé.",
-  memberAccessChecking: "Vérification…",
-  memberAccessLoadFailed: "Impossible de charger son accès. Réessayez.",
+  memberAccessTitle: "Numéros que {name} peut utiliser",
+  memberAccessDescription: "Les changements sont enregistrés au fur et à mesure.",
   memberAccessNoNumbers:
     "Cet espace de travail n'a pas encore de numéros.",
   memberAccessUnnamedNumber: "Numéro",

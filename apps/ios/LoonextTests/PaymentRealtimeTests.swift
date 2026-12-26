@@ -193,8 +193,8 @@ final class PaymentRealtimeTests: XCTestCase {
         )
 
         let view = codeOnly(try iosSource("Features/Thread/ThreadView.swift"))
-        let sites = Array(view.components(separatedBy: "ThreadPaymentsPane(").dropFirst())
-        XCTAssertFalse(sites.isEmpty, "no ThreadPaymentsPane( call site found — re-point this scan")
+        let sites = Array(view.components(separatedBy: "ThreadPaymentsHost(").dropFirst())
+        XCTAssertFalse(sites.isEmpty, "no ThreadPaymentsHost( call site found — re-point this scan")
         for (index, site) in sites.enumerated() {
             XCTAssertTrue(
                 // A window rather than a brace match: the needle names the
@@ -202,7 +202,7 @@ final class PaymentRealtimeTests: XCTestCase {
                 // stale copy of the counter — fails here rather than compiling.
                 String(site.prefix(900))
                     .contains("paymentChangedTick: controller.paymentChangedTick"),
-                "ThreadPaymentsPane call site #\(index + 1) does not take the "
+                "ThreadPaymentsHost call site #\(index + 1) does not take the "
                     + "controller's tick. If a second site legitimately names its "
                     + "controller something else, re-point this scan at it."
             )
@@ -393,14 +393,14 @@ final class PaymentRealtimeTests: XCTestCase {
         return ThreadController(
             repo: MessagingRepository(api: api),
             meApi: meApi,
-            uploader: NoteFileUploader(sessionStore: store, meApi: meApi),
             contacts: ContactMutations(
                 api: api,
                 multipart: MultipartClient(api: api, sessionStore: store)
             ),
             companyId: companyId,
             conversationId: conversationId,
-            meUserId: "u1"
+            meUserId: "u1",
+            tickTask: { _, _, _ in }
         )
     }
 

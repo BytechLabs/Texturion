@@ -24,7 +24,6 @@ import com.loonext.android.core.model.ConversationDetailContact
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.Page
-import com.loonext.android.features.compose.NoteFileUploader
 import com.loonext.android.features.contacts.ConsentSource
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -130,7 +129,6 @@ class ContactPanelConsentTest {
                             ThreadController(
                                 repo = MessagingRepository(graph.api),
                                 meRepo = graph.meRepo,
-                                uploader = NoteFileUploader(graph.api, origin),
                                 appContext = app,
                                 cache = graph.storeCache,
                                 companyId = WORKSPACE,
@@ -146,11 +144,10 @@ class ContactPanelConsentTest {
                                 MaterialTheme {
                                     ContactPanelSheet(
                                         graph = graph,
-                                        companyId = WORKSPACE,
                                         controller = controller,
                                         members = roster,
                                         onOpenConversation = null,
-                                        onOpenTask = null,
+                                        onManageTags = {},
                                         onOpenContact = null,
                                         onDismiss = {},
                                     )

@@ -54,6 +54,11 @@ struct ContactDetailView: View {
     @State private var customFieldDefs: [ContactFieldDef] = []
     @State private var confirmOptOut = false
     @State private var newTask: NewTaskContext?
+    @State private var isQuoting = false
+    /// The conversation a quote went into, opened once its sheet has closed.
+    @State private var quotedConversationId: String?
+    /// What a new quote is written in.
+    @State private var currency = BillingCurrency.usd
     @State private var confirmBlock = false
     @State private var isExportingHistory = false
     @State private var confirmDelete = false
@@ -177,6 +182,7 @@ struct ContactDetailView: View {
         .task(id: "language|\(companyId)") {
             if let me = try? await graph.meApi.me(companyId: companyId) {
                 companyLocale = me.company?.locale
+                currency = BillingCurrency(rawValue: me.company?.billing_currency ?? "") ?? .usd
             }
         }
         // #695: the workspace's tags, once per workspace.
@@ -516,7 +522,8 @@ struct ContactDetailView: View {
                     ContactFilesSection(
                         graph: graph,
                         companyId: companyId,
-                        conversationId: conversationId
+                        contactId: contact.id,
+                        contactName: shownName(contact)
                     )
                 }
             }
@@ -559,6 +566,7 @@ struct ContactDetailView: View {
                         .foregroundStyle(BrandColor.destructive)
                 }
             }
+            if blockedSender != nil { BlockedBadge() }
             // #410: how long they have been a customer, and how often. Quiet
             // metadata under the number rather than a section of its own.
             if let line = contactRelationshipLine(
@@ -577,6 +585,24 @@ struct ContactDetailView: View {
         }
         // On the header, not the pill, so the row can wrap without presenting twice.
         .newTaskSheet($newTask, graph: graph, companyId: companyId)
+        .sheet(isPresented: $isQuoting, onDismiss: openQuoted) {
+            QuoteCustomerSheet(
+                quotes: QuotesApi(api: graph.api),
+                companyId: companyId,
+                contactId: contact.id,
+                customerName: shownName(contact),
+                currency: currency
+            ) { conversation in
+                quotedConversationId = conversation
+                isQuoting = false
+            }
+        }
+    }
+
+    private func openQuoted() {
+        guard let quotedConversationId else { return }
+        self.quotedConversationId = nil
+        onOpenConversation?(quotedConversationId)
     }
 
     /// Spec 07 action row: the ink "Text" pill (contextual, #82 — opens the
@@ -654,6 +680,25 @@ struct ContactDetailView: View {
                 .background(BrandColor.paper, in: Capsule())
             }
             .buttonStyle(.plain)
+            if onOpenConversation != nil, !contact.opted_out,
+               MemberRole.has(role, Capability.conversationsSend) {
+                Button {
+                    Haptics.tap()
+                    isQuoting = true
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "doc.text")
+                            .font(.scaled(IconSize.small, weight: .medium))
+                        Text(t("quotes.newQuote"))
+                            .font(.golos(12, weight: .semibold))
+                    }
+                    .foregroundStyle(BrandColor.ink)
+                    .padding(.horizontal, 17)
+                    .padding(.vertical, 10)
+                    .background(BrandColor.paper, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 
@@ -1811,9 +1856,7 @@ private struct ContactCallRow: View {
     /// D64: "Make a task", offered on an answered call that has a conversation.
     var makeTask: AnyView?
 
-    private var directionIcon: String {
-        call.direction == "outbound" ? "phone.arrow.up.right" : "phone.arrow.down.left"
-    }
+    private var directionIcon: String { callDirectionSymbol(call) }
 
     private var metaColor: Color {
         isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.muted500

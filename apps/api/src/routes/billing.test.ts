@@ -1070,6 +1070,80 @@ describe("POST /v1/billing/dismiss-winback (#277 follow-up)", () => {
   });
 });
 
+describe("POST /v1/billing/money-back", () => {
+  const COMPANIES = /rest\/v1\/companies/;
+
+  function world(options: { startedDaysAgo?: number; asked?: string; emailFails?: boolean; claimed?: boolean } = {}) {
+    const started = new Date(Date.now() - (options.startedDaysAgo ?? 3) * 86_400_000).toISOString();
+    return makeHarness([
+      endpoint("GET", COMPANIES, () => ({
+        name: "Ace Plumbing",
+        plan: "starter",
+        stripe_customer_id: "cus_1",
+        subscription_started_at: started,
+        subscription_start_approximate: false,
+        money_back_asked_at: options.asked ?? null,
+      })),
+      endpoint("GET", /auth\/v1\/admin\/users/, () => ({ id: USER_ID, email: "dana@crew.test" })),
+      endpoint("PATCH", COMPANIES, () => (options.claimed === false ? [] : [{ id: COMPANY_ID }])),
+      endpoint("POST", /api\.resend\.com/, () =>
+        options.emailFails ? Response.json({ message: "boom" }, { status: 500 }) : { id: "email_1" }),
+      endpoint("POST", /rest\/v1\/audit_log/, () => new Response(null, { status: 201 })),
+    ]);
+  }
+
+  it("remembers it, and tells us with the owner's address to answer to", async () => {
+    const harness = world();
+    const response = await post("/v1/billing/money-back", undefined, harness);
+    expect(response.status).toBe(200);
+    const { money_back } = await response.json<{ money_back: { asked_at: string } }>();
+    const [claim] = harness.callsTo("PATCH", COMPANIES);
+    expect(claim.json()).toEqual({ money_back_asked_at: money_back.asked_at });
+    expect(claim.url.searchParams.get("id")).toBe(`eq.${COMPANY_ID}`);
+    expect(claim.url.searchParams.get("money_back_asked_at")).toBe("is.null");
+    const [mail] = harness.callsTo("POST", /api\.resend\.com/);
+    expect(mail.json()).toMatchObject({
+      to: ["support@loonext.com"],
+      reply_to: "dana@crew.test",
+      subject: "Money back: Ace Plumbing",
+    });
+    expect(harness.callsTo("POST", /audit_log/)).toHaveLength(1);
+  });
+
+  it("is only the owner's to ask", async () => {
+    const harness = world();
+    const response = await post("/v1/billing/money-back", undefined, harness, "admin");
+    expect(response.status).toBe(403);
+    expect(harness.calls).toEqual([]);
+  });
+
+  it("says so when the 30 days are over", async () => {
+    const harness = world({ startedDaysAgo: 31 });
+    const response = await post("/v1/billing/money-back", undefined, harness);
+    expect(response.status).toBe(409);
+    expect(harness.callsTo("PATCH", COMPANIES)).toEqual([]);
+  });
+
+  it("sends one request however often it is pressed", async () => {
+    const again = world({ asked: new Date().toISOString() });
+    expect((await post("/v1/billing/money-back", undefined, again)).status).toBe(200);
+    expect(again.callsTo("POST", /api\.resend\.com/)).toEqual([]);
+
+    const raced = world({ claimed: false });
+    expect((await post("/v1/billing/money-back", undefined, raced)).status).toBe(200);
+    expect(raced.callsTo("POST", /api\.resend\.com/)).toEqual([]);
+  });
+
+  it("does not look asked for when the email did not go out", async () => {
+    const harness = world({ emailFails: true });
+    await expect(post("/v1/billing/money-back", undefined, harness)).rejects.toThrow("Resend");
+    const writes = harness.callsTo("PATCH", COMPANIES);
+    expect(writes).toHaveLength(2);
+    expect(writes[1].json()).toEqual({ money_back_asked_at: null });
+    expect(harness.callsTo("POST", /audit_log/)).toEqual([]);
+  });
+});
+
 describe("POST /v1/billing/portal", () => {
   const invoiceConfiguration = {
     id: "bpc_payments_invoices",

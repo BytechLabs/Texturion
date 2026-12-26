@@ -1,12 +1,13 @@
 "use client";
 
-import { HandCoins } from "lucide-react";
-import { useEffect, useState } from "react";
+import { X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { formatMoney, parseMoneyInputToCents, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentRequestSms, resolveLocale, roleHasCapability } from '@loonext/shared';
-import type { BillingCurrency } from '@loonext/shared';
+import { currencyForCountry, formatMoney, parseMoneyInputToCents, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentRequestSms, resolveLocale, roleHasCapability } from '@loonext/shared';
+import type { BillingCurrency, PaidByHand } from '@loonext/shared';
 
+import { MarkPaidMenu } from "@/components/thread/mark-paid-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +19,7 @@ import { useActiveCompany } from "@/lib/company/provider";
 import {
   useCreatePaymentRequest,
   usePayoutAccount,
+  useRecordPayment,
 } from "@/lib/api/payments";
 
 /**
@@ -28,12 +30,9 @@ import {
  * This is the only control in the composer that asks somebody else for money,
  * and it is used by a tech standing in a driveway on a phone. So:
  *
- * - **Absent unless the workspace can actually take a payment.** Same rule as
- *   #520's on-my-way button: a control that is present and inert costs every
- *   reader the moment it takes to work out why it does nothing, on every thread,
- *   forever. A workspace that has not connected Stripe sees nothing here — the
- *   setup lives in Settings, where the owner is, and a tech cannot action it
- *   anyway. *Applying: Zen of Clarity, and Prioritize Intent.*
+ * - **Money by hand too (D230).** Most small jobs are paid in cash, by cheque or
+ *   by transfer, so the same two fields write that down. A business that can't
+ *   take cards gets only that half, and nothing that texts the customer.
  *
  * - **Editable default.** The description starts as a deposit in the customer's language.
  *
@@ -52,11 +51,16 @@ import {
 export function AskForPayment({
   conversationId,
   contactLocale,
+  open,
+  onOpenChange,
   prefill,
   onPrefillUsed,
 }: {
   conversationId: string;
   contactLocale?: string | null;
+  /** Opened from the menu beside the message box, or from an accepted quote (D243). */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /**
    * #287 — an accepted quote, opening this form with its own numbers in it.
    *
@@ -74,7 +78,6 @@ export function AskForPayment({
 }) {
   const t = useT();
   const { locale } = useLocale();
-  const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null);
 
@@ -82,9 +85,16 @@ export function AskForPayment({
     if (!prefill) return;
     setAmount(String(prefill.amountCents / 100));
     setDescriptionDraft(prefill.description);
-    setOpen(true);
+    onOpenChange(true);
     onPrefillUsed?.();
-  }, [prefill, onPrefillUsed]);
+  }, [prefill, onPrefillUsed, onOpenChange]);
+  // The space above the composer is short on a phone, so the form opens at its
+  // first question and scrolls to its buttons.
+  const focusAmount = useCallback((input: HTMLInputElement | null) => {
+    input?.focus({ preventScroll: true });
+    input?.closest("[data-payment-form]")?.scrollIntoView({ block: "start" });
+  }, []);
+  // One key for one ask: a retry keeps it, and changing what is typed is another ask.
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   const { role } = useActiveCompany();
@@ -97,18 +107,22 @@ export function AskForPayment({
   const account = usePayoutAccount(canAsk);
   const company = useCompany();
   const create = useCreatePaymentRequest(conversationId);
+  const record = useRecordPayment(conversationId);
+  const canCharge = account.data?.readiness === "ready";
 
   const currency: BillingCurrency =
-    account.data?.currency === "cad" ? "cad" : "usd";
+    account.data?.currency === "cad" || account.data?.currency === "usd"
+      ? account.data.currency
+      : currencyForCountry(company.data?.country);
   const messageLocale = resolveLocale(contactLocale, company.data?.locale);
   const messageT = makeTranslate(messageLocale);
-  const description = descriptionDraft ?? messageT("payments.deposit");
+  const description = descriptionDraft ?? messageT(canCharge ? "payments.deposit" : "payments.workDone");
 
   const cents = parseMoneyInputToCents(amount, locale);
   const problem = cents === null ? null : paymentAmountProblem(cents);
 
   const preview =
-    cents !== null && problem === null && description.trim().length > 0
+    canCharge && cents !== null && problem === null && description.trim().length > 0
       ? paymentRequestSms({
           businessName: company.data?.name || messageT("payments.yourBusiness"),
           amountCents: cents,
@@ -121,10 +135,34 @@ export function AskForPayment({
         })
       : null;
 
-  // Not a disabled button. A workspace that cannot charge sees no control at
-  // all, and the owner is told why on the settings screen that can fix it.
-  if (!canAsk) return null;
-  if (account.data?.readiness !== "ready") return null;
+  if (!open || !canAsk || !account.data) return null;
+
+  const ready = cents !== null && problem === null && description.trim().length > 0;
+  const busy = create.isPending || record.isPending;
+
+  function clear() {
+    onOpenChange(false);
+    setAmount("");
+    setDescriptionDraft(null);
+    // A new key for the next one: reusing it would let the server dedupe a
+    // genuinely different request as a retry of this one.
+    setIdempotencyKey(crypto.randomUUID());
+  }
+
+  function writeDown(paidBy: PaidByHand | null) {
+    if (cents === null || !ready) return;
+    record.mutate(
+      { id: idempotencyKey, amountCents: cents, description: description.trim(), paidBy },
+      {
+        onSuccess: () => {
+          toast.success(t("payments.recorded", { amount: formatMoney(cents, currency, currency, t.locale) }));
+          clear();
+        },
+        onError: (error) =>
+          toast.error(error instanceof ApiError ? error.message : t("payments.changeFailed")),
+      },
+    );
+  }
 
   async function submit() {
     if (cents === null || problem !== null) return;
@@ -137,12 +175,7 @@ export function AskForPayment({
       toast.success(
         t("payments.asked", { amount: formatMoney(cents, currency, currency, t.locale) }),
       );
-      setOpen(false);
-      setAmount("");
-      setDescriptionDraft(null);
-      // A new key for the next ask: reusing it would let the server dedupe a
-      // genuinely different request as a retry of this one.
-      setIdempotencyKey(crypto.randomUUID());
+      clear();
     } catch (error) {
       // The server's words. A refusal here is usually a RULE — the customer
       // opted out, the plan lapsed, Stripe is still verifying — and "couldn't
@@ -154,25 +187,10 @@ export function AskForPayment({
     }
   }
 
-  if (!open) {
-    return (
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => setOpen(true)}
-        className="gap-1.5"
-      >
-        <HandCoins className="size-3.5" strokeWidth={1.75} aria-hidden />
-        {t("payments.askAction")}
-      </Button>
-    );
-  }
-
   return (
-    <div className="mx-auto mb-2 max-w-[42rem] rounded-app-ctrl border border-app-tint-line bg-app-tint/40 px-3 py-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-[8rem] flex-1">
+    <div data-payment-form className="pt-2">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="w-32 shrink-0">
           <Label htmlFor="payment-amount" className="text-[12px] text-app-muted">
             {t("payments.amountLabel")}
           </Label>
@@ -186,18 +204,19 @@ export function AskForPayment({
             <Input
               id="payment-amount"
               value={amount}
-              onChange={(event) => setAmount(event.target.value)}
+              onChange={(event) => {
+                setAmount(event.target.value);
+                setIdempotencyKey(crypto.randomUUID());
+              }}
               // The phone keyboard a number belongs on, and the one this is
               // typed on nine times out of ten.
               inputMode="decimal"
-              // oxlint-disable-next-line jsx-a11y/no-autofocus -- The Ask for payment control opens this form.
-              autoFocus
-              placeholder="250.00"
-              className={currency === "cad" ? "pl-11" : "pl-11"}
+              ref={focusAmount}
+              className="pl-11"
             />
           </div>
         </div>
-        <div className="min-w-[10rem] flex-[2]">
+        <div className="min-w-40 flex-1">
           <Label
             htmlFor="payment-description"
             className="text-[12px] text-app-muted"
@@ -208,9 +227,15 @@ export function AskForPayment({
             id="payment-description"
             value={description}
             maxLength={PAYMENT_DESCRIPTION_MAX}
-            onChange={(event) => setDescriptionDraft(event.target.value)}
+            onChange={(event) => {
+              setDescriptionDraft(event.target.value);
+              setIdempotencyKey(crypto.randomUUID());
+            }}
           />
         </div>
+        <Button type="button" size="icon-sm" variant="ghost" className="mb-1" aria-label={t("common.cancel")} onClick={() => onOpenChange(false)}>
+          <X strokeWidth={1.75} aria-hidden />
+        </Button>
       </div>
 
       {problem !== null && (
@@ -231,29 +256,26 @@ export function AskForPayment({
         </div>
       )}
 
-      <div className="mt-3 flex items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          disabled={cents === null || problem !== null || create.isPending}
-          onClick={() => void submit()}
-        >
-          {cents !== null && problem === null
-            ? t("payments.askFor", { amount: formatMoney(cents, currency, currency, t.locale) })
-            : t("payments.askAction")}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => setOpen(false)}
-        >
-          {t("common.cancel")}
-        </Button>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {canCharge && (
+          <Button type="button" size="sm" disabled={!ready || busy} onClick={() => void submit()}>
+            {cents !== null && problem === null
+              ? t("payments.askFor", { amount: formatMoney(cents, currency, currency, t.locale) })
+              : t("payments.askAction")}
+          </Button>
+        )}
+        <MarkPaidMenu
+          label={t(canCharge ? "payments.alreadyPaid" : "payments.markPaid")}
+          variant={canCharge ? "ghost" : "default"}
+          disabled={!ready || busy}
+          onPick={writeDown}
+        />
+        {!canCharge && (
+          <Button type="button" size="sm" variant="ghost" disabled={!ready || busy} onClick={() => writeDown(null)}>
+            {t("payments.stillOwed")}
+          </Button>
+        )}
       </div>
-      <p className="mt-2 text-[12px] text-app-muted-2">
-        {t("payments.footnote")}
-      </p>
     </div>
   );
 }

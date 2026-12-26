@@ -46,6 +46,16 @@ export function AddButton({ icon: Icon, children, ...props }: ComponentProps<typ
   );
 }
 
+/** The same offer where it is the first thing to do about the task, so it looks pressable. */
+export function PromptButton({ icon: Icon, children, ...props }: ComponentProps<typeof Button> & { icon: LucideIcon }) {
+  return (
+    <Button type="button" variant="outline" size="sm" {...props}>
+      <Icon strokeWidth={1.75} aria-hidden />
+      {children}
+    </Button>
+  );
+}
+
 /** Text edited where it's shown. It saves when you leave it, and when the panel closes under it. */
 export function FieldText({
   value,

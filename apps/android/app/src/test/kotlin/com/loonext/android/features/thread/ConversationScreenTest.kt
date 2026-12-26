@@ -1,0 +1,424 @@
+package com.loonext.android.features.thread
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.ui.common.pictureOfAllWindows
+import com.loonext.android.ui.common.previewMe
+import com.loonext.android.ui.theme.LoonextTheme
+import java.io.File
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val ME = "usr_1"
+private const val SAM = "usr_2"
+
+/**
+ * One conversation on a phone (D245), from what the server answers to what
+ * somebody reads and presses: the texts, the line under the name, and the list
+ * behind it. Which thing the line leads with is ConversationLeadTest's.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+class ConversationScreenTest {
+    @get:Rule(order = 0)
+    val preferences = SessionPreferencesRule()
+
+    @get:Rule(order = 1)
+    internal val server = TaskTestServer(preferences)
+
+    @get:Rule(order = 2)
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    // --- what the server says ------------------------------------------------------
+
+    private fun at(daysAgo: Long, time: String): String =
+        LocalDate.now().minusDays(daysAgo).atTime(LocalTime.parse(time)).atZone(ZoneId.systemDefault()).toInstant().toString()
+
+    private fun from(hours: Double): String = Instant.now().plus(Duration.ofMinutes((hours * 60).toLong())).toString()
+
+    private fun said(id: String, at: String, direction: String, body: String, extra: String = "") =
+        """{"id":"$id","conversation_id":"c1","direction":"$direction","body":${JsonPrimitive(body)},"created_at":"$at",
+            "status":${if (direction == "note") "null" else if (direction == "inbound") "\"received\"" else "\"delivered\""}$extra}"""
+
+    private fun note(id: String, at: String, body: String, by: String = SAM, extra: String = "") =
+        said(id, at, "note", body, ""","sent_by_user_id":"$by"$extra""")
+
+    private fun ours(id: String, at: String, body: String, by: String = ME, extra: String = "") =
+        said(id, at, "outbound", body, ""","sent_by_user_id":"$by"$extra""")
+
+    private fun task(id: String, title: String, extra: String = "", who: String? = SAM) =
+        """{"id":"$id","company_id":"co_1","number":1,"conversation_id":"c1","title":"$title","description":"","done":false,"created_by_user_id":"$ME","viewer_level":"text",
+            "created_at":"${at(4, "09:00")}","updated_at":"${at(4, "09:00")}","assignee_ids":[${who?.let { "\"$it\"" }.orEmpty()}],
+            "assignees":[${who?.let { """{"user_id":"$it","display_name":"${if (it == SAM) "Sam Rivera" else "Jordan Lee"}"}""" }.orEmpty()}]$extra}"""
+
+    private fun owed(id: String = "p1", days: Long = 6, cents: Int = 45_000, about: String = "Water heater, second half") =
+        """{"id":"$id","conversation_id":"c1","contact_id":"k1","amount_cents":$cents,"currency":"usd","description":"$about",
+            "status":"requested","created_at":"${at(days, "09:00")}","allowed_actions":["mark_paid","remind","cancel"]}"""
+
+    private fun quote(status: String = "viewed", task: String = "null", cents: Int = 185_000) =
+        """{"id":"q1","conversation_id":"c1","contact_id":"k1","amount_cents":$cents,"currency":"usd","description":"Replace the water heater",
+            "status":"$status","effective_status":"$status","expires_at":"${from(200.0)}","sent_at":"${at(3, "11:00")}","created_at":"${at(3, "11:00")}",
+            "allowed_actions":${if (status == "viewed") """["remind","revise","withdraw","decline"]""" else "[]"},"task":$task}"""
+
+    private fun event(id: String, at: String, type: String, payload: String, by: String? = ME) =
+        """{"id":"$id","conversation_id":"c1","actor_user_id":${by?.let { "\"$it\"" }},"type":"$type","payload":$payload,"created_at":"$at"}"""
+
+    private val firstTexts = listOf(
+        said("m9", at(0, "08:27"), "inbound", "Sounds good. One more thing, the upstairs bathroom faucet has really low pressure. Can Sam look at that too?"),
+        note("n2", at(0, "07:57"), "Gate code changed to 7730. Dog is loose."),
+        ours("m7", at(1, "10:28"), "I'll bring the haul-away trailer.", by = SAM),
+        ours("m6", at(1, "10:27"), "Quick update, the new unit is reserved. See you Thursday at 9!"),
+        note("n1", at(2, "10:27"), "Order the 50 gallon Rheem and an expansion tank.", extra = ""","has_task":true,"promoted_task":{"id":"t1","title":"Order the Rheem"}"""),
+        said("m3", at(3, "10:38"), "inbound", "Thursday 9 to 11 works great. It's the unit in the garage."),
+        ours("m2", at(3, "10:34"), "Hi Maria! We can swap it Thursday. Would 9 to 11 work?"),
+        said("m1", at(3, "10:27"), "inbound", "Hi, our water heater is leaking. Can someone come this week?", ""","done_at":"${at(3, "10:40")}""""),
+    )
+
+    private val happened = listOf(
+        event("e6", at(0, "07:27"), "call_completed", """{"outcome":"answered","direction":"inbound","call_session_id":"s1","forward_seconds":272}""", by = null),
+        event("e5", at(2, "10:29"), "task_created", """{"task_id":"t1"}"""),
+        event("e4", at(3, "10:39"), "tag_added", """{"name":"Scheduled"}"""),
+        event("e3", at(3, "10:31"), "assigned", """{"to":"$ME"}"""),
+    )
+
+    private class Given(
+        val texts: List<String>,
+        val events: List<String> = emptyList(),
+        val payments: List<String> = emptyList(),
+        val quotes: List<String> = emptyList(),
+        val tasks: List<String> = emptyList(),
+        val detail: String = "",
+        val contact: String = "",
+        val blocked: Boolean = false,
+    )
+
+    private fun full(detail: String = "", texts: List<String> = firstTexts) = Given(
+        texts = texts, events = happened, payments = listOf(owed()), quotes = listOf(quote()),
+        tasks = listOf(
+            task("t1", "Order the 50 gallon Rheem", ""","due_at":"${from(20.0)}","due_time_set":true"""),
+            task("t2", "Confirm the tank is in stock").replace("\"done\":false", "\"done\":true"),
+        ),
+        detail = detail,
+    )
+
+    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f) {
+        val page = { rows: List<String> -> """{"data":[${rows.joinToString(",")}],"next_cursor":null}""" }
+        val route = "GET /v1/conversations/c1"
+        val texts = page(given.texts)
+        val person = """"name":"Maria Alvarez","phone_e164":"+14155560111","address":"1214 Cypress Ave, San Rafael, CA",
+            "notes":"Prefers mornings. Two labs in the yard, friendly.","consent_source":"attested","consent_at":"${at(3, "10:27")}""""
+        server.answer(
+            route,
+            """{"id":"c1","company_id":"co_1","contact_id":"k1","contact_phone_e164":"+14155560111","phone_number_id":"num1","status":"open","is_spam":false,
+                "assigned_user_id":"$ME","last_message_at":"${at(0, "08:27")}","last_read_at":"${from(-1.0)}","created_at":"${at(3, "10:27")}",
+                "updated_at":"${at(0, "08:27")}","viewer_level":"text","allowed_actions":["mark_new","mark_waiting","close","mark_spam","trash"],
+                "destination_clock":{"timezone":"America/Los_Angeles","source":"area_code"},"tags":[{"id":"g1","name":"Scheduled","color":"#15803D"}],
+                "contact":{"id":"k1",$person${given.contact}},"messages":$texts${given.detail}}""",
+        )
+        server.answer("$route/messages", texts)
+        server.answer("$route/messages?only=notes", page(given.texts.filter { "\"direction\":\"note\"" in it }))
+        server.answer("$route/events", page(given.events))
+        server.answer("$route/tasks", """{"data":[${given.tasks.joinToString(",")}]}""")
+        server.answer("$route/payment-requests", """{"payment_requests":[${given.payments.joinToString(",")}]}""")
+        server.answer("GET /v1/quotes", page(given.quotes))
+        server.answer("GET /v1/payments/account", """{"connected":true,"readiness":"ready","currency":"usd","charges_enabled":true}""")
+        server.answer("GET /v1/contacts/k1", """{"id":"k1","created_at":"${at(3, "10:27")}","updated_at":"${at(3, "10:27")}",$person}""")
+        server.answer(
+            "GET /v1/members",
+            page(
+                listOf(ME to "Jordan Lee", SAM to "Sam Rivera").map { (id, name) ->
+                    """{"id":"mem_$id","user_id":"$id","role":"member","display_name":"$name","created_at":"${at(9, "09:00")}"}"""
+                },
+            ),
+        )
+        if (given.blocked) server.answer("GET /v1/blocked-senders", """{"data":[{"id":"b1","phone_e164":"+14155560111","created_at":"${at(1, "09:00")}"}]}""")
+        compose.setContent {
+            LoonextTheme(darkTheme = dark) {
+                CompositionLocalProvider(
+                    LocalAppLocale provides locale,
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                ) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        ThreadScreen(
+                            graph = server.graph,
+                            companyId = "co_1",
+                            me = previewMe().copy(user_id = ME),
+                            conversationId = "c1",
+                            onBack = {},
+                            onDialPhone = {},
+                            onTextPhone = {},
+                            onOpenTask = { opened += "task $it" },
+                            onOpenCall = { opened += "call $it" },
+                            onOpenContact = { opened += "contact $it" },
+                            onOpenConversation = { opened += "conversation $it" },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private val opened = mutableListOf<String>()
+
+    // --- hands and eyes ------------------------------------------------------------
+
+    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(10_000) {
+        compose.waitForIdle()
+        met()
+    }
+
+    private fun shows(words: String) = compose.onAllNodes(hasText(words, substring = true)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(words: String) = waitUntil { shows(words) }
+
+    private fun button(words: String): SemanticsNodeInteraction =
+        compose.onAllNodes((hasText(words, substring = true) or hasContentDescription(words, substring = true)) and hasClickAction()).onLast()
+
+    private fun press(words: String) {
+        waitUntil {
+            compose.onAllNodes((hasText(words, substring = true) or hasContentDescription(words, substring = true)) and hasClickAction())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        button(words).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun shoot(name: String) {
+        compose.waitForIdle()
+        val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
+        file.outputStream().use { compose.pictureOfAllWindows().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The name also starts what a screen reader says for each of their texts. */
+    private fun pressName() = compose.onNode(hasText("Maria Alvarez") and hasClickAction()).performClick()
+
+    // --- what somebody reads and presses -------------------------------------------
+
+    @Test fun `with nothing open there is no line, and what is behind it is with the customer`() {
+        show(Given(firstTexts, happened))
+        waitFor("Sounds good")
+        assertFalse(shows("owed"))
+        pressName()
+        waitFor("What happened")
+        press("What happened")
+        waitFor("added the tag")
+    }
+
+    @Test fun `it says quietly what comes next, and opens on a press`() {
+        show(Given(firstTexts, tasks = listOf(task("t1", "Swap the water heater", ""","scheduled_at":"${from(50.0)}""""))))
+        waitFor("Swap the water heater")
+        waitFor("Booked")
+        press("Swap the water heater")
+        waitFor("Notes")
+        press("Swap the water heater")
+        assertEquals(listOf("task t1"), opened)
+    }
+
+    @Test fun `a yes with no day leads, and is booked from the line or its own task`() {
+        show(
+            Given(
+                firstTexts, payments = listOf(owed()), quotes = listOf(quote("accepted", """{"id":"t1","booked":false}""")),
+                tasks = listOf(task("t1", "Replace the water heater"), task("t2", "Send the invoice")),
+            ),
+        )
+        waitFor("Said yes to $1,850")
+        press("Said yes to")
+        waitFor("Send the invoice")
+        assertEquals("only its task offers it", 1, compose.onAllNodes(hasText("Book the work")).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `on the day of a visit the button is On my way, and says what it sends`() {
+        val soon = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
+        show(Given(firstTexts, tasks = listOf(task("t1", "Swap the water heater", ""","scheduled_at":"$soon"""", who = ME))))
+        waitFor("Today 11:58")
+        press("On my way")
+        press("20")
+        waitUntil { server.sent.any { it.startsWith("POST /v1/messages/send") } }
+        assertTrue(server.sent.toString(), server.sent.any { "about 20 minutes" in it })
+    }
+
+    @Test fun `everything they owe is said once, and each is marked paid where it is listed`() {
+        show(Given(firstTexts, payments = listOf(owed(), owed("p2", days = 1, cents = 120_000, about = "Repipe"))))
+        waitFor("$1,650 owed")
+        assertTrue(shows("Water heater, second half, and 1 more"))
+        assertFalse(shows("Mark paid"))
+        press("$1,650 owed")
+        waitFor("Repipe")
+        press("Mark paid")
+        press("Cash")
+        waitUntil { server.sent.any { it.startsWith("POST /v1/payment-requests/p1/paid") } }
+    }
+
+    @Test fun `finished tasks and notes wait behind the open ones`() {
+        show(full())
+        press("owed for")
+        waitFor("Order the 50 gallon Rheem")
+        assertFalse(shows("Confirm the tank is in stock"))
+        press("Show 1 done")
+        waitFor("Confirm the tank is in stock")
+    }
+
+    @Test fun `a note in the list goes back to its place among the texts`() {
+        show(full())
+        press("owed for")
+        waitFor("Notes")
+        press("Gate code changed to 7730")
+        waitUntil { !shows("What happened") }
+        assertTrue(shows("Note from Sam Rivera"))
+    }
+
+    @Test fun `the plus beside Notes turns the box into a note, and back`() {
+        show(full())
+        press("owed for")
+        waitFor("Notes")
+        press("Add a note")
+        waitFor("Note, only your crew sees it")
+        press("Back to texting")
+        waitUntil { !shows("Note, only your crew sees it") }
+    }
+
+    @Test fun `the texts show once somebody says something, and their menu says the rest`() {
+        show(full())
+        waitFor("Sounds good")
+        assertTrue("somebody else's text says whose it is", shows("Sam Rivera"))
+        press("I'll bring the haul-away trailer")
+        waitFor("Mark done")
+        assertTrue(shows("Sam Rivera, Yesterday"))
+        assertTrue(shows("Delivered"))
+    }
+
+    // --- pictures ------------------------------------------------------------------
+
+    @Test fun `picture of the conversation`() {
+        show(full())
+        waitFor("owed for")
+        shoot("thread-light")
+        press("owed for")
+        waitFor("Show 1 done")
+        shoot("thread-work-light")
+        press("What happened")
+        shoot("thread-history-light")
+    }
+
+    @Test fun `picture of the conversation in the dark`() {
+        show(full(), dark = true)
+        waitFor("owed for")
+        shoot("thread-dark")
+        press("owed for")
+        waitFor("Show 1 done")
+        shoot("thread-work-dark")
+    }
+
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun `picture of the conversation in French, small and large`() {
+        show(full(), locale = "fr-CA", fontScale = 1.4f)
+        waitFor("depuis")
+        shoot("thread-fr")
+        press("depuis")
+        waitFor("Notes")
+        shoot("thread-work-fr")
+    }
+
+    @Test fun `picture of the ways to have been paid`() {
+        show(full())
+        waitFor("owed for")
+        press("Mark paid")
+        shoot("thread-mark-paid")
+    }
+
+    @Test fun `picture of a text pressed`() {
+        show(full())
+        waitFor("owed for")
+        press("Sounds good")
+        waitFor("Mark done")
+        shoot("thread-text-pressed")
+    }
+
+    @Test fun `picture of the menu`() {
+        show(full())
+        waitFor("owed for")
+        press("More")
+        shoot("thread-menu")
+    }
+
+    @Test fun `picture of the customer's details`() {
+        show(full())
+        waitFor("owed for")
+        pressName()
+        waitFor("Prefers mornings")
+        shoot("thread-details")
+    }
+
+    @Test fun `picture of writing a note`() {
+        show(full())
+        waitFor("owed for")
+        press("Add to message")
+        shoot("thread-plus")
+        press("Note for the crew")
+        waitFor("Note, only your crew sees it")
+        shoot("thread-note")
+    }
+
+    @Test fun `picture of a visit today, from somebody blocked and urgent`() {
+        val soon = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
+        val urgent = ""","emergency_at":"${at(0, "08:27")}","assigned_user_id":"$SAM""""
+        show(Given(firstTexts.drop(1), tasks = listOf(task("t1", "Swap the water heater", ""","scheduled_at":"$soon"""", who = ME)), detail = urgent, blocked = true))
+        waitFor("Today 11:58")
+        shoot("thread-today")
+        press("On my way")
+        shoot("thread-on-my-way")
+    }
+
+    @Test fun `picture of a text that didn't go, and a voicemail`() {
+        val failed = ours("m8", at(0, "09:10"), "Sam can look at it Thursday too.").replace("\"delivered\"", "\"failed\"")
+        val voicemail = event(
+            "e9", at(0, "09:40"), "call_completed",
+            """{"kind":"voicemail","outcome":"voicemail","call_session_id":"s9","recording_seconds":21,
+                "voicemail_transcript":"Hi, it is Maria. The water is worse this morning. Can somebody call me back?"}""",
+            by = null,
+        )
+        show(Given(listOf(failed) + firstTexts, listOf(voicemail) + happened, tasks = listOf(task("t1", "Order the 50 gallon Rheem", ""","due_at":"${from(20.0)}","due_time_set":true"""))))
+        waitFor("Not delivered")
+        shoot("thread-failed")
+    }
+
+    @Test fun `picture of somebody who opted out, with a pinned note`() {
+        val pinned = firstTexts[1].replace(""","sent_by_user_id"""", ""","pinned_at":"${at(0, "08:00")}","sent_by_user_id"""")
+        server.answer("GET /v1/conversations/c1/pinned", """{"data":[$pinned]}""")
+        show(Given(firstTexts, tasks = listOf(task("t1", "Swap the water heater", ""","scheduled_at":"${from(50.0)}"""")), detail = ""","opted_out":true,"opt_out_source":"manual""""))
+        waitFor("opted out")
+        waitFor("Swap the water heater")
+        shoot("thread-opted-out")
+    }
+}

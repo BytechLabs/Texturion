@@ -106,6 +106,7 @@ enum InboxStrings {
             "inbox.teammateFallback": "Teammate",
             "inbox.rowPreviewNote": "Note, {body}",
             "inbox.rowPreviewYou": "You: {body}",
+            "inbox.rowScheduledFor": "Scheduled: {when}",
             "inbox.rowNotDelivered": "Not delivered",
             "inbox.rowAssignedToTitle": "Assigned to {name}",
             "inbox.rowStateUnread": "Unread",
@@ -332,6 +333,7 @@ enum InboxStrings {
                 "Your conversations where the customer spoke last.",
             "inbox.forYouPanelNoteTasks": "Open tasks assigned to you.",
             "inbox.forYouPanelNoteQuotes": "Quotes sent and not yet answered.",
+            "inbox.forYouPanelNoteOwed": "What customers haven't paid yet.",
 
             // --- Where customers come from (#301 LeadSourcesCard.swift) -----------------------
             "inbox.leadSourcesTitle": "Where your customers come from",
@@ -582,6 +584,7 @@ enum InboxStrings {
             "inbox.teammateFallback": "Coéquipier",
             "inbox.rowPreviewNote": "Note, {body}",
             "inbox.rowPreviewYou": "Vous : {body}",
+            "inbox.rowScheduledFor": "Programmé : {when}",
             "inbox.rowNotDelivered": "Non livré",
             "inbox.rowAssignedToTitle": "Assignée à {name}",
             "inbox.rowStateUnread": "Non lue",
@@ -798,6 +801,7 @@ enum InboxStrings {
                 "Vos conversations où le client a parlé en dernier.",
             "inbox.forYouPanelNoteTasks": "Les tâches ouvertes qui vous sont assignées.",
             "inbox.forYouPanelNoteQuotes": "Les soumissions envoyées sans réponse.",
+            "inbox.forYouPanelNoteOwed": "Ce que les clients n'ont pas encore payé.",
 
             // --- Where customers come from (#301 LeadSourcesCard.swift) -----------------------
             "inbox.leadSourcesTitle": "D'où viennent vos clients",

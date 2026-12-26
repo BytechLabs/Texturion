@@ -1,0 +1,358 @@
+import SwiftUI
+import XCTest
+
+@testable import Loonext
+
+/// Pictures of one conversation (D245) with everything in it a busy customer has: what
+/// was said, the line under the name, and what is behind that line and the name.
+/// `ConversationScreenTest.kt` draws the same customer on Android.
+@MainActor
+final class ConversationPicturesTests: XCTestCase {
+    private let me = Me(
+        user_id: "u1", display_name: "Jordan Lee",
+        memberships: [
+            Membership(company_id: "co1", name: "Lee Plumbing", role: "owner", subscription_status: "active"),
+        ],
+        email_state: nil, company: nil
+    )
+
+    override func tearDown() async throws {
+        ComposerDrafts().clear("c1")
+    }
+
+    // MARK: - What the server says
+
+    private func at(_ daysAgo: Int, _ hour: Int, _ minute: Int) -> String {
+        let calendar = Calendar.current
+        let day = calendar.date(byAdding: .day, value: -daysAgo, to: calendar.startOfDay(for: Date())) ?? Date()
+        let time = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+        return ISO8601DateFormatter().string(from: time)
+    }
+
+    private func from(hours: Double) -> String {
+        ISO8601DateFormatter().string(from: Date().addingTimeInterval(hours * 3600))
+    }
+
+    private func said(_ id: String, _ at: String, _ direction: String, _ body: String, _ extra: String = "") -> String {
+        let status = direction == "note" ? "null" : direction == "inbound" ? "\"received\"" : "\"delivered\""
+        return """
+        {"id":"\(id)","conversation_id":"c1","direction":"\(direction)","body":"\(body)","created_at":"\(at)",
+         "status":\(status)\(extra)}
+        """
+    }
+
+    private func note(_ id: String, _ at: String, _ body: String, _ extra: String = "") -> String {
+        said(id, at, "note", body, #","sent_by_user_id":"u2""# + extra)
+    }
+
+    private func ours(_ id: String, _ at: String, _ body: String, by: String = "u1") -> String {
+        said(id, at, "outbound", body, #","sent_by_user_id":"\#(by)""#)
+    }
+
+    private func task(_ id: String, _ title: String, _ extra: String = "", who: String = "u2", done: Bool = false) -> String {
+        let name = who == "u2" ? "Sam Rivera" : "Jordan Lee"
+        return """
+        {"id":"\(id)","company_id":"co1","number":1,"conversation_id":"c1","title":"\(title)","description":"",
+         "done":\(done),"created_by_user_id":"u1","viewer_level":"text","created_at":"\(at(4, 9, 0))",
+         "updated_at":"\(at(4, 9, 0))","assignee_ids":["\(who)"],
+         "assignees":[{"user_id":"\(who)","display_name":"\(name)"}]\(extra)}
+        """
+    }
+
+    private func event(_ id: String, _ at: String, _ type: String, _ payload: String, by: String = "\"u1\"") -> String {
+        """
+        {"id":"\(id)","conversation_id":"c1","actor_user_id":\(by),"type":"\(type)","payload":\(payload),"created_at":"\(at)"}
+        """
+    }
+
+    private var texts: [String] {
+        [
+            said(
+                "m9", at(0, 8, 27), "inbound",
+                "Sounds good. One more thing, the upstairs bathroom faucet has really low pressure. Can Sam look at that too?"
+            ),
+            note("n2", at(0, 7, 57), "Gate code changed to 7730. Dog is loose."),
+            ours("m7", at(1, 10, 28), "I'll bring the haul-away trailer.", by: "u2"),
+            ours("m6", at(1, 10, 27), "Quick update, the new unit is reserved. See you Thursday at 9!"),
+            note(
+                "n1", at(2, 10, 27), "Order the 50 gallon Rheem and an expansion tank.",
+                #","has_task":true,"promoted_task":{"id":"t1","title":"Order the Rheem"}"#
+            ),
+            said("m3", at(3, 10, 38), "inbound", "Thursday 9 to 11 works great. It's the unit in the garage."),
+            ours("m2", at(3, 10, 34), "Hi Maria! We can swap it Thursday. Would 9 to 11 work?"),
+            said(
+                "m1", at(3, 10, 27), "inbound", "Hi, our water heater is leaking. Can someone come this week?",
+                #","done_at":"\#(at(3, 10, 40))""#
+            ),
+        ]
+    }
+
+    private var happened: [String] {
+        [
+            event(
+                "e6", at(0, 7, 27), "call_completed",
+                #"{"outcome":"answered","direction":"inbound","call_session_id":"s1","forward_seconds":272}"#, by: "null"
+            ),
+            event("e5", at(2, 10, 29), "task_created", #"{"task_id":"t1"}"#),
+            event("e4", at(3, 10, 39), "tag_added", #"{"name":"Scheduled"}"#),
+            event("e3", at(3, 10, 31), "assigned", #"{"to":"u1"}"#),
+        ]
+    }
+
+    private var openTasks: [String] {
+        [
+            task("t1", "Order the 50 gallon Rheem", #","due_at":"\#(from(hours: 20))","due_time_set":true"#),
+            task("t2", "Confirm the tank is in stock", done: true),
+        ]
+    }
+
+    private var owed: String {
+        """
+        {"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd",
+         "description":"Water heater, second half","status":"requested","created_at":"\(at(6, 9, 0))",
+         "allowed_actions":["mark_paid","remind","cancel"]}
+        """
+    }
+
+    private var quoted: String {
+        """
+        {"id":"q1","conversation_id":"c1","contact_id":"k1","amount_cents":185000,"currency":"usd",
+         "description":"Replace the water heater","status":"viewed","effective_status":"viewed",
+         "expires_at":"\(from(hours: 200))","sent_at":"\(at(3, 11, 0))","created_at":"\(at(3, 11, 0))",
+         "allowed_actions":["remind","revise","withdraw","decline"],"task":null}
+        """
+    }
+
+    private func customer(
+        texts: [String]? = nil,
+        events: [String]? = nil,
+        tasks: [String]? = nil,
+        owesMoney: Bool = true,
+        pinned: [String] = [],
+        detail: String = ""
+    ) -> [String: String] {
+        func page(_ rows: [String]) -> String { #"{"data":[\#(rows.joined(separator: ","))],"next_cursor":null}"# }
+        let said = texts ?? self.texts
+        let route = "GET /v1/conversations/c1"
+        let person = """
+        "name":"Maria Alvarez","phone_e164":"+14155560111","address":"1214 Cypress Ave, San Rafael, CA",
+        "notes":"Prefers mornings. Two labs in the yard, friendly.","consent_source":"attested",
+        "consent_at":"\(at(3, 10, 27))"
+        """
+        let members = [("u1", "Jordan Lee"), ("u2", "Sam Rivera")].map { id, name in
+            """
+            {"id":"mem_\(id)","user_id":"\(id)","role":"member","display_name":"\(name)","created_at":"\(at(9, 9, 0))"}
+            """
+        }
+        return [
+            route: """
+            {"id":"c1","company_id":"co1","contact_id":"k1","contact_phone_e164":"+14155560111","phone_number_id":"num1",
+             "status":"open","is_spam":false,"assigned_user_id":"u1","last_message_at":"\(at(0, 8, 27))",
+             "last_read_at":"\(from(hours: -1))","created_at":"\(at(3, 10, 27))","updated_at":"\(at(0, 8, 27))",
+             "viewer_level":"text","allowed_actions":["mark_new","mark_waiting","close","mark_spam","trash"],
+             "destination_clock":{"timezone":"America/Los_Angeles","source":"area_code"},
+             "tags":[{"id":"g1","name":"Scheduled","color":"#15803D"}],
+             "contact":{"id":"k1",\(person)},"messages":\(page(said))\(detail)}
+            """,
+            "\(route)/messages": page(said),
+            "\(route)/messages?only=notes": page(said.filter { $0.contains(#""direction":"note""#) }),
+            "\(route)/events": page(events ?? happened),
+            "\(route)/tasks": #"{"data":[\#((tasks ?? openTasks).joined(separator: ","))]}"#,
+            "\(route)/pinned": page(pinned),
+            "\(route)/payment-requests": #"{"payment_requests":[\#(owesMoney ? owed : "")]}"#,
+            "GET /v1/quotes": page(owesMoney ? [quoted] : []),
+            "GET /v1/payments/account": #"{"connected":true,"readiness":"ready","currency":"usd","charges_enabled":true}"#,
+            "GET /v1/contacts/k1": #"{"id":"k1","created_at":"\#(at(3, 10, 27))","updated_at":"\#(at(3, 10, 27))",\#(person)}"#,
+            "GET /v1/members": page(members),
+        ]
+    }
+
+    // MARK: - Pictures
+
+    private func keepConversation(_ name: String, _ answers: [String: String]) async throws {
+        try await keepPictures(name, height: 844, answers: answers, until: "GET /v1/quotes") { server in
+            ThreadView(
+                graph: AppGraph(sessionStore: signedInStore(), transport: server),
+                companyId: "co1", me: me, conversationId: "c1", onBack: {}
+            )
+        }
+    }
+
+    private func keepBehind<Shown: View>(
+        _ name: String, @ViewBuilder _ shown: @escaping @MainActor (OpenConversation) -> Shown
+    ) async throws {
+        try await keepPictures(name, height: 844, answers: customer(), until: "GET /v1/quotes") { server in
+            BehindTheConversation(
+                graph: AppGraph(sessionStore: signedInStore(), transport: server), me: me, shown: shown
+            )
+        }
+    }
+
+    func testTheConversation() async throws {
+        try await keepConversation("conversation", customer())
+    }
+
+    func testWritingANote() async throws {
+        ComposerDrafts().saveMode("c1", mode: .note)
+        try await keepConversation("conversation note", customer())
+    }
+
+    func testAVisitTodayForSomebodyUrgent() async throws {
+        let calendar = Calendar.current
+        let soon = calendar.date(bySettingHour: 23, minute: 58, second: 0, of: Date()) ?? Date()
+        let visit = task(
+            "t1", "Swap the water heater",
+            #","scheduled_at":"\#(ISO8601DateFormatter().string(from: soon))""#, who: "u1"
+        )
+        try await keepConversation(
+            "conversation today",
+            customer(tasks: [visit], owesMoney: false, detail: #","emergency_at":"\#(at(0, 8, 27))""#)
+        )
+    }
+
+    func testATextThatDidNotGoAndAVoicemail() async throws {
+        let failed = ours("m8", at(0, 9, 10), "Sam can look at it Thursday too.")
+            .replacingOccurrences(of: "\"delivered\"", with: "\"failed\"")
+        let voicemail = event(
+            "e9", at(0, 9, 40), "call_completed",
+            """
+            {"kind":"voicemail","outcome":"voicemail","call_session_id":"s9","recording_seconds":21,
+             "voicemail_transcript":"Hi, it is Maria. The water is worse this morning. Can somebody call me back?"}
+            """,
+            by: "null"
+        )
+        try await keepConversation(
+            "conversation failed", customer(texts: [failed] + texts, events: [voicemail] + happened, owesMoney: false)
+        )
+    }
+
+    func testSomebodyWhoOptedOutWithAPinnedNote() async throws {
+        let pinned = texts[1].replacingOccurrences(
+            of: #","sent_by_user_id""#, with: #","pinned_at":"\#(at(0, 8, 0))","sent_by_user_id""#
+        )
+        try await keepConversation(
+            "conversation opted out",
+            customer(
+                tasks: [task("t1", "Swap the water heater", #","scheduled_at":"\#(from(hours: 50))""#)],
+                owesMoney: false, pinned: [pinned], detail: #","opted_out":true,"opt_out_source":"manual""#
+            )
+        )
+    }
+
+    func testWhatIsBehindTheLine() async throws {
+        try await keepBehind("conversation behind the line") { open in
+            ScrollView {
+                WorkPanel(
+                    work: open.work, money: open.money, memberNames: open.names, canWrite: true, hasFiles: true,
+                    onRetryMoney: {},
+                    actions: WorkPanelActions(
+                        onRetryTasks: {}, onTaskDone: { _ in }, onNewTask: {}, onOpenTask: { _ in },
+                        onAddNote: {}, onOpenNote: { _ in }, onOpenGallery: {}, onOpenHistory: {}
+                    )
+                ) { EmptyView() }
+            }
+        }
+    }
+
+    func testWhatHappened() async throws {
+        try await keepBehind("conversation what happened") { open in
+            ScrollView {
+                ThreadHistory(
+                    controller: open.controller, memberNames: open.names, contactName: "Maria Alvarez",
+                    tasks: open.work.tasks, onOpenTask: { _ in }, onOpenMessage: { _ in }
+                )
+            }
+        }
+    }
+
+    func testTheCustomer() async throws {
+        try await keepBehind("conversation customer") { open in
+            ContactPanelSheet(
+                controller: open.controller, members: open.controller.members,
+                onOpenConversation: { _ in }, onOpenContact: { _ in }, onManageTags: {}
+            )
+        }
+    }
+
+    func testTheMenu() async throws {
+        try await keepBehind("conversation menu") { open in
+            ConversationSheet(
+                controller: open.controller, detail: open.detail, onFind: {}, onAssign: {}, onNewTask: {},
+                onMarkUnread: {}, onCatchUp: {}, onOptOut: {}, onRevokeOptOut: {}, onBlock: {}, onDismiss: {},
+                onDeleteConversation: {}, canWrite: true
+            )
+        }
+    }
+}
+
+/// A conversation that has been read, for what is drawn from it.
+@MainActor
+private struct OpenConversation {
+    let controller: ThreadController
+    let detail: ConversationDetail
+    let money: ThreadMoney
+    let work: ThreadWork
+    let names: [String: String]
+}
+
+/// Reads a conversation the way its screen does, and draws one part of it.
+private struct BehindTheConversation<Shown: View>: View {
+    let graph: AppGraph
+    let me: Me
+    @ViewBuilder let shown: @MainActor (OpenConversation) -> Shown
+
+    @State private var controller: ThreadController?
+    @State private var money = ThreadMoneyState()
+    @State private var work = ThreadWorkState()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let controller, let detail = controller.conversation {
+                shown(read(controller, detail))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(BrandColor.paper)
+        .modifier(
+            ThreadPaymentsHost(
+                api: graph.api, companyId: "co1", conversationId: "c1", role: "owner", money: money,
+                messageLocale: "en", businessName: nil, country: nil, paymentChangedTick: 0, onSent: {}
+            )
+        )
+        .modifier(
+            ThreadQuotesHost(
+                api: graph.api, companyId: "co1", conversationId: "c1", quoteChangedTick: 0,
+                onNotice: { _ in }, money: money
+            )
+        )
+        .task {
+            money.canSee = true
+            let opened = ThreadController(
+                repo: MessagingRepository(api: graph.api),
+                meApi: graph.meApi,
+                contacts: ContactMutations(
+                    api: graph.api, multipart: MultipartClient(api: graph.api, sessionStore: graph.sessionStore)
+                ),
+                companyId: "co1", conversationId: "c1", meUserId: "u1", tickTask: { _, _, _ in }
+            )
+            opened.start()
+            controller = opened
+        }
+    }
+
+    private func read(_ controller: ThreadController, _ detail: ConversationDetail) -> OpenConversation {
+        let names = memberNames(controller.members, locale: "en")
+        let read = ThreadMoney(money, canAct: true, locale: "en", onBook: { _ in }, onSent: {})
+        return OpenConversation(
+            controller: controller,
+            detail: detail,
+            money: read,
+            work: ThreadWork(
+                work, controller: controller, money: read,
+                viewer: WorkViewer(userId: "u1", memberNames: names, canWrite: true, canText: true),
+                locale: "en", onShowNote: { _ in }
+            ),
+            names: names
+        )
+    }
+}

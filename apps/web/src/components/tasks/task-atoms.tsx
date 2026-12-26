@@ -1,7 +1,7 @@
 "use client";
 
 import { taskNumberLabel } from "@loonext/shared";
-import { CalendarCheck, Check } from "lucide-react";
+import { CalendarCheck, Check, ListChecks } from "lucide-react";
 
 import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,19 @@ export function TaskNumber({
   return (
     <span className={cn("shrink-0 tabular-nums text-xs text-muted-foreground", className)}>
       {taskNumberLabel(task.number)}
+    </span>
+  );
+}
+
+/** How far along an open task's checklist is. */
+export function TaskChecklistProgress({ task }: { task: Pick<Task, "checklist" | "done"> }) {
+  const t = useT();
+  const { checklist = [], done } = task;
+  if (done || checklist.length === 0) return null;
+  return (
+    <span className="inline-flex items-center gap-1 tabular-nums">
+      <ListChecks className="size-3.5" strokeWidth={1.75} aria-hidden />
+      {t("tasks.checklistProgress", { done: checklist.filter((line) => line.done).length, total: checklist.length })}
     </span>
   );
 }

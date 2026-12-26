@@ -14,6 +14,7 @@ import Link from "next/link";
 import { avatarInitials, isFlaggedUrgent, mmsMediaKind, URGENT_BADGE_LABEL } from '@loonext/shared';
 import { attachmentLabel, sharedMediaKind } from "@/lib/attachments/media-label";
 import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
 import type { ThreadData } from "@/lib/api/cache";
 import { keys } from "@/lib/api/keys";
 import type {
@@ -25,11 +26,13 @@ import type {
 import { useCachedQuery } from "@/lib/api/use-cached-query";
 import { useCompanyId } from "@/lib/company/provider";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
-import { formatAbsoluteDateTime } from "@/lib/format/time";
+import { formatAbsoluteDateTime, formatTimestamp } from "@/lib/format/time";
 import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
 import type { MessagePreview } from "@/lib/inbox/message-preview";
 import { inboxHref } from "@/lib/inbox/thread-href";
 import { trackThreadLinkFocus, useInboxFocus } from "@/lib/inbox/navigation-focus";
+import { BlockedBadge } from "@/components/blocked/blocked-badge";
+import { useBlockedNumber } from "@/components/blocked/block-number";
 import { RecordContextMenu } from "@/components/ui/record-menu";
 import { CopyablePhoneNumber, phoneCopyOnHover } from "@/components/ui/copyable-phone-number";
 import { Timestamp } from "@/components/ui/timestamp";
@@ -78,6 +81,13 @@ function useSnippet(conversation: ConversationListItem): MessagePreview | null {
     };
   }
   return row ? previewFromSnippet(row) : null;
+}
+
+/** "Scheduled for Mon 8:00 AM" on a conversation whose first text is still waiting. */
+function firstTextLabel(conversation: ConversationListItem, t: Translate): string | null {
+  return conversation.first_text_at
+    ? t("inbox.rowScheduledFor", { when: formatTimestamp(conversation.first_text_at, { style: "long", t }) })
+    : null;
 }
 
 function TagChip({ tag }: { tag: Tag }) {
@@ -140,6 +150,7 @@ function ConversationRowView({
   // moved to packages/shared/src/emergency-flag.ts (#565) when the thread header
   // became the sixth place asking it.
   const emergency = isFlaggedUrgent(conversation);
+  const blocked = useBlockedNumber(conversation.contact.phone_e164).blocked !== undefined;
   const assigneeName = conversation.assigned_user_id
     ? memberNames.get(conversation.assigned_user_id)
     : undefined;
@@ -156,7 +167,7 @@ function ConversationRowView({
 
   const previewText = snippet
     ? previewLine(snippet, t)
-    : (conversation.contact.name
+    : firstTextLabel(conversation, t) ?? (conversation.contact.name
       ? formatPhone(conversation.contact.phone_e164)
       : "");
   // With a caption, the preview shows the text and the clip icon carries the
@@ -178,7 +189,7 @@ function ConversationRowView({
     emergency ? t("inbox.rowAriaUrgent") : ""
   }${
     unread ? t("inbox.rowAriaUnread") : ""
-  }${pinned ? t("inbox.rowAriaPinned") : ""}${muted ? t("inbox.rowAriaMuted") : ""}${
+  }${pinned ? t("inbox.rowAriaPinned") : ""}${blocked ? t("inbox.rowAriaBlocked") : ""}${muted ? t("inbox.rowAriaMuted") : ""}${
     snippet?.direction === "note" ? t("inbox.rowAriaInternalNote") : ""
   }${
     assigneeName ? t("inbox.rowAriaAssignedTo", { name: assigneeName }) : ""
@@ -322,7 +333,7 @@ function ConversationRowView({
           </span>
         </span>}
 
-        {(spamView || snoozedUntil || tags.length > 0 || visibleAssignee) && (
+        {(blocked || spamView || snoozedUntil || tags.length > 0 || visibleAssignee) && (
           <span aria-hidden className="mt-1.5 flex flex-wrap items-center gap-1">
             {/* The return time IS the row's reason for being in this view, so
                 it leads — "Snoozed" without a when is the vanishing act #293
@@ -341,6 +352,7 @@ function ConversationRowView({
                 )}
               </span>
             )}
+            {blocked && <BlockedBadge />}
             {spamView && (
               <span className="inline-flex items-center rounded-full border border-app-line px-2 py-[2.5px] text-[11px] font-semibold leading-none text-app-clay">
                 {t("inbox.spamLabel")}

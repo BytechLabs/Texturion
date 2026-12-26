@@ -7,12 +7,11 @@
  * link that opens it at a message (#718) still owns the first position, and a
  * target that is gone falls back to the bottom.
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Message } from "@/lib/api/types";
 
-import { ALL_CATEGORIES_ON } from "./thread-filter";
 import { MessageList } from "./message-list";
 
 const SCROLL_HEIGHT = 4000;
@@ -36,9 +35,11 @@ vi.mock("@/lib/api/conversations", () => ({
     fetchNextPage: vi.fn(),
   }),
 }));
+vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ userId: "u-1", role: "member" }), useCompanyId: () => "co-1" }));
+vi.mock("@/lib/api/tasks", () => ({ useConversationTasks: () => ({ data: { data: [] } }) }));
 vi.mock("@/components/inbox/member-avatar", () => ({ useMemberNames: () => new Map() }));
 vi.mock("./message-bubble", () => ({ MessageBubble: () => <div /> }));
-vi.mock("./system-line", () => ({ DayDivider: () => <div />, SystemLine: () => <div /> }));
+vi.mock("./call-line", () => ({ CallLine: () => <div /> }));
 vi.mock("./thread-summary-card", () => ({ ThreadSummaryCard: () => null }));
 vi.mock("./anchor-missing-notice", () => ({ AnchorMissingNotice: () => null }));
 
@@ -89,13 +90,11 @@ const TWO_MESSAGES = [
   message({ id: "m-2", created_at: "2026-11-13T10:00:00.000Z" }),
 ];
 
-function renderList(filter = ALL_CATEGORIES_ON, onFilterChange = vi.fn()) {
+function renderList() {
   render(
     <MessageList
       conversationId="conv-1"
       contact={{ name: "Dana Rivera", phone_e164: "+12125550123" }}
-      filter={filter}
-      onFilterChange={onFilterChange}
       catchUp={{ offered: false, askToken: 0, newestMessageId: undefined, onDismiss: vi.fn() }}
     />,
   );
@@ -150,15 +149,6 @@ describe("where a thread opens", () => {
 
     expect(scrollTopWrites).not.toContain(SCROLL_HEIGHT);
   });
-});
-
-it("says when some kinds are hidden, and shows everything again in one press", () => {
-  threadOf(TWO_MESSAGES);
-  const onFilterChange = vi.fn();
-  renderList({ messages: false, notes: true, events: false }, onFilterChange);
-
-  fireEvent.click(screen.getByRole("button", { name: /Notes/ }));
-  expect(onFilterChange).toHaveBeenCalledWith(ALL_CATEGORIES_ON);
 });
 
 describe("row estimates", () => {

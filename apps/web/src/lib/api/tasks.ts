@@ -2,6 +2,8 @@ import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient }
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from "react";
 
+import type { WorkPhase } from "@loonext/shared";
+
 import { useCompanyId } from "@/lib/company/provider";
 
 import { apiFetch } from "./client";
@@ -16,6 +18,7 @@ import type { RepeatRequest, TaskScope } from "@/components/tasks/task-planning"
 import type {
   AddressProvenance,
   BookingCorrection,
+  ChecklistLine,
   ChecklistTask,
   ConversationDetail,
   Me,
@@ -320,32 +323,130 @@ export function usePrefetchTask(): (taskId: string) => void {
   );
 }
 
-/**
- * #294 — mint a link to this job's photos, for the customer.
- *
- * The plaintext token comes back exactly once and is never retrievable again
- * (D75), so whatever the caller does with the URL, it does it now.
- */
+/** Changes the open task's own copy, for a change whose answer says all there is to know. */
+function usePatchTaskDetail(taskId: string) {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useCallback(
+    (change: (detail: TaskDetail) => Partial<TaskDetail>) =>
+      queryClient.setQueryData<TaskDetail>(
+        keys.tasks.detail(companyId, taskId),
+        (detail) => detail && { ...detail, ...change(detail) },
+      ),
+    [companyId, queryClient, taskId],
+  );
+}
+
+/** #294: a link to the task's photos. The address is answered once and never again (D75). */
 export function useShareJobPhotos(taskId: string) {
   const companyId = useCompanyId();
+  const patch = usePatchTaskDetail(taskId);
   return useMutation({
     mutationFn: () =>
       apiFetch<{ url: string; expires_at: string }>(
         `/v1/tasks/${taskId}/photos/share`,
         { method: "POST", companyId },
       ),
+    onSuccess: ({ expires_at }) => patch(({ photo_share }) => ({ photo_share: { expires_at, text: photo_share?.text } })),
   });
 }
 
-/** #294 — the customer should not be able to open it any more. */
+/** D224: texts the customer their photos. */
+export function useSendJobPhotos(taskId: string) {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  const patch = usePatchTaskDetail(taskId);
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ expires_at: string }>(`/v1/tasks/${taskId}/photos/send`, { method: "POST", companyId }),
+    onSuccess: ({ expires_at }) => patch(() => ({ photo_share: { expires_at, text: "sent" } })),
+    // A text the carrier turned away keeps its link, for the retry in the conversation.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.tasks.detail(companyId, taskId), exact: true });
+    },
+  });
+}
+
+/** #294: every link to the task's photos stops opening. */
 export function useRevokeJobPhotos(taskId: string) {
   const companyId = useCompanyId();
+  const patch = usePatchTaskDetail(taskId);
   return useMutation({
     mutationFn: () =>
       apiFetch<{ revoked: number }>(`/v1/tasks/${taskId}/photos/share`, {
         method: "DELETE",
         companyId,
       }),
+    onSuccess: () => patch(() => ({ photo_share: null })),
+  });
+}
+
+/** D224: says whether one visit's photos are before or after. The label shows at once. */
+export function useLabelJobPhotos(taskId: string) {
+  const companyId = useCompanyId();
+  const patch = usePatchTaskDetail(taskId);
+  const show = (noteId: string, phase: WorkPhase | null) =>
+    patch(({ attachments }) => ({
+      attachments: attachments.map((item) => item.note_id === noteId ? { ...item, work_phase: phase } : item),
+    }));
+  return useMutation({
+    mutationFn: ({ noteId, phase }: { noteId: string; phase: WorkPhase | null; was: WorkPhase | null }) =>
+      apiFetch<{ work_phase: WorkPhase | null }>(`/v1/tasks/${taskId}/photos/${noteId}`, {
+        method: "PATCH",
+        companyId,
+        body: { work_phase: phase },
+      }),
+    onMutate: ({ noteId, phase }) => show(noteId, phase),
+    onError: (_error, { noteId, was }) => show(noteId, was),
+  });
+}
+
+export type ChecklistChange =
+  /** `at` puts a line back where it was. */
+  | { add: ChecklistLine[]; at?: number }
+  | { id: string; text: string }
+  | { id: string; done: boolean }
+  | { remove: string };
+
+export function changeChecklist(list: readonly ChecklistLine[], change: ChecklistChange): ChecklistLine[] {
+  if ("add" in change) return list.toSpliced(change.at ?? list.length, 0, ...change.add);
+  if ("remove" in change) return list.filter((line) => line.id !== change.remove);
+  return list.map((line) => (line.id === change.id ? { ...line, ...change } : line));
+}
+
+/** D236: one change to the task's checklist. It shows at once, and changes made quickly go out in order. */
+export function useChangeChecklist(taskId: string) {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  const patch = usePatchTaskDetail(taskId);
+  const mutationKey = ["task-checklist", companyId, taskId];
+  return useMutation({
+    mutationKey,
+    scope: { id: mutationKey.join(":") },
+    mutationFn: (change: ChecklistChange) => {
+      const path = `/v1/tasks/${taskId}/checklist`;
+      if ("add" in change) {
+        return apiFetch<{ checklist: ChecklistLine[] }>(path, {
+          method: "POST", companyId, body: { items: change.add, at: change.at },
+        });
+      }
+      if ("remove" in change) {
+        return apiFetch<{ checklist: ChecklistLine[] }>(`${path}/${change.remove}`, { method: "DELETE", companyId });
+      }
+      const { id, ...body } = change;
+      return apiFetch<{ checklist: ChecklistLine[] }>(`${path}/${id}`, { method: "PATCH", companyId, body });
+    },
+    onMutate: async (change) => {
+      await queryClient.cancelQueries({ queryKey: keys.tasks.detail(companyId, taskId), exact: true });
+      patch(({ checklist = [] }) => ({ checklist: changeChecklist(checklist, change) }));
+    },
+    onSettled: (answer) => {
+      // An answer from before the newest change would undo it on screen.
+      if (queryClient.isMutating({ mutationKey }) > 1) return;
+      if (answer) patch(() => ({ checklist: answer.checklist }));
+      else void queryClient.invalidateQueries({ queryKey: keys.tasks.detail(companyId, taskId), exact: true });
+      void queryClient.invalidateQueries({ queryKey: keys.tasks.lists(companyId) });
+    },
   });
 }
 

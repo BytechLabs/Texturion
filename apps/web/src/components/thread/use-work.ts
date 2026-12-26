@@ -1,0 +1,277 @@
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { billingCurrencyOf, conversationLead, formatMoney, QUIET_LEADS, roleHasCapability } from "@loonext/shared";
+import type { Lead } from "@loonext/shared";
+
+import { assigneeNames, isAssignedTo, taskAssigneeIds } from "@/components/tasks/task-assignees";
+import { formatWhen, groupTasks, taskGroup, taskWhen } from "@/components/tasks/task-when";
+import { useMemberNames } from "@/components/inbox/member-avatar";
+import type { LeadTone } from "@/components/thread/lead-tone";
+import { useOnMyWay } from "@/components/thread/on-my-way";
+import { pinnedSnippet } from "@/components/thread/pinned-banner";
+import type { Money, NextAction } from "@/components/thread/use-money";
+import { undoableToast } from "@/components/ui/optimistic-undo";
+import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
+import { readCoveredThrough } from "@/lib/api/conversations";
+import { ApiError } from "@/lib/api/error";
+import { useConversationNotes, useMessages } from "@/lib/api/messages";
+import { usePaymentRequests } from "@/lib/api/payments";
+import type { PaymentRequest } from "@/lib/api/payments";
+import { useQuotes } from "@/lib/api/quotes";
+import { useConversationTasks, useToggleTaskDone } from "@/lib/api/tasks";
+import type { ChecklistTask, ConversationDetail, Message } from "@/lib/api/types";
+import { useActiveCompany } from "@/lib/company/provider";
+import { useNow } from "@/lib/use-now";
+
+/** What the line under a customer's name says, with the one button for it (D245). */
+export interface LeadLine {
+  id: string;
+  /** It can wait, so it is said without a colour or a button. */
+  quiet?: boolean;
+  /** Somebody is expected at the customer's, rather than having something to finish. */
+  visit?: boolean;
+  tone: LeadTone;
+  title: string;
+  detail: string;
+  action?: NextAction;
+}
+
+export interface Work {
+  /** Null when no money and no task is open, and nobody left a note to see. */
+  lead: LeadLine | null;
+  /** Open ones first, soonest first, then the done ones. */
+  tasks: ChecklistTask[];
+  tasksFailed: boolean;
+  retryTasks: () => void;
+  notes: Message[];
+  setDone: (task: ChecklistTask, done: boolean) => void;
+}
+
+const DAY_MS = 86_400_000;
+const later = (a: string | null | undefined, b: string | null | undefined): string | null =>
+  [a, b].filter((at) => typeof at === "string").toSorted((x, y) => Date.parse(x) - Date.parse(y)).at(-1) ?? null;
+
+const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+
+const money = (row: { amount_cents: number; currency: string }, t: Translate) => {
+  const currency = billingCurrencyOf(row.currency);
+  // An amount stays in one piece where the line has to wrap.
+  return formatMoney(row.amount_cents, currency, currency, t.locale).replaceAll(" ", "\u00A0");
+};
+
+/** Marks a task done, or takes that back, with an Undo once it has saved. */
+export function useTaskDone(conversationId: string) {
+  const t = useT();
+  const toggle = useToggleTaskDone(conversationId);
+  return function setDone(task: Pick<ChecklistTask, "id" | "message_id">, done: boolean) {
+    toggle.mutate(
+      { taskId: task.id, messageId: task.message_id, done },
+      {
+        onError: (error) => toast.error(error instanceof ApiError ? error.message : t("contacts.taskUpdateFailed")),
+        onSuccess: () => {
+          if (!done) return;
+          undoableToast({
+            undoLabel: t("thread.undo"),
+            message: t("contacts.taskMarkedDone"),
+            onUndo: () => setDone(task, false),
+          });
+        },
+      },
+    );
+  };
+}
+
+/**
+ * Everything about a customer that is not a text: the money, the tasks and the
+ * notes, and which one of them needs somebody now. The line under the name and
+ * the panel behind it both read this, so they can't disagree.
+ */
+export function useWork({
+  conversation,
+  money: held,
+  contactLocale,
+  canText,
+  onShowNote,
+}: {
+  conversation: ConversationDetail;
+  money: Money;
+  contactLocale: string | null;
+  /** They can be texted from here, so "On my way" can go out. */
+  canText: boolean;
+  onShowNote: (noteId: string) => void;
+}): Work {
+  const t = useT();
+  const { id } = conversation;
+  const { userId, role } = useActiveCompany();
+  const canWrite = roleHasCapability(role, "conversations.note");
+  const names = useMemberNames();
+  const payments = usePaymentRequests(id).data?.payment_requests ?? [];
+  const quotes = useQuotes(id).data?.data ?? [];
+  const checklist = useConversationTasks(id);
+  const { notes } = useConversationNotes(id);
+  const newest = useMessages(id).data?.pages[0]?.data ?? [];
+  const onMyWay = useOnMyWay(id, contactLocale);
+  const setDone = useTaskDone(id);
+  // What was new when it was opened stays new until it is left.
+  const seenUntil = useRef(later(conversation.last_read_at, readCoveredThrough(id, userId))).current;
+  const [seenNote, setSeenNote] = useState<string | null>(null);
+
+  // It changes by itself: a visit gets under way while the screen is open.
+  const now = new Date(useNow());
+  const tasks = checklist.data?.data ?? [];
+  const open = groupTasks(tasks.filter((task) => !task.done), now)
+    .flatMap(({ rows }) => rows.map(({ task }) => task as ChecklistTask));
+  const newestNote = notes.find((note) => note.sent_by_user_id !== userId);
+
+  const lead = conversationLead({
+    now: now.toISOString(),
+    seen_until: seenUntil,
+    payments: payments.map((row) => ({ id: row.id, state: row.state, paid_at: row.paid_at, late: isLate(row) })),
+    quotes: quotes.map((quote) => ({
+      id: quote.id,
+      status: quote.effective_status,
+      to_book: Boolean(quote.task && !quote.task.booked),
+      can_send: quote.allowed_actions?.includes("send") ?? false,
+      can_remind: quote.allowed_actions?.includes("remind") ?? false,
+    })),
+    tasks: open.map((task) => {
+      const when = taskWhen(task, now);
+      const group = taskGroup(task, when, now);
+      return { id: task.id, today: group === "today", today_at: group === "today" ? when?.at ?? null : null, overdue: group === "overdue" };
+    }),
+    note: newestNote && newestNote.id !== seenNote
+      ? {
+          id: newestNote.id,
+          created_at: newestNote.created_at,
+          said_since: newest.filter((row) => Date.parse(row.created_at) > Date.parse(newestNote.created_at)).length,
+        }
+      : null,
+  });
+
+  const who = (task: ChecklistTask) =>
+    new Intl.ListFormat(t.locale, { style: "long", type: "conjunction" }).format(assigneeNames(task, names, t("tasks.aTeammate")));
+  const moneyStep = (lineId: string) => held.lines.find((line) => line.id === lineId)?.main;
+  const doneStep = (task: ChecklistTask): NextAction | undefined => canWrite
+    ? { label: t("tasks.markDone"), actions: [{ id: "done", label: t("tasks.markDone"), onSelect: () => setDone(task, true) }] }
+    : undefined;
+
+  /** Everything they owe, so nobody takes the first amount for all of it. */
+  const owed = payments.filter((row) => row.state === "requested" || row.allowed_actions?.includes("mark_paid"));
+
+  function say({ kind, id: about, under_way: underWay }: Lead): LeadLine | null {
+    const quiet = QUIET_LEADS.has(kind);
+    const payment = payments.find((row) => row.id === about);
+    if (payment) {
+      const amount = money(payment, t);
+      if (kind === "paid") {
+        return { id: about, tone: "good", title: t("thread.leadPaid", { amount }), detail: payment.description };
+      }
+      if (kind === "disputed") {
+        return { id: about, tone: "late", title: t("thread.leadDisputed", { amount }), detail: payment.description };
+      }
+      if (owed.length > 1 || quiet) {
+        const total = owed.reduce((sum, row) => sum + row.amount_cents, 0);
+        return {
+          id: about,
+          quiet,
+          tone: quiet ? "plain" : "late",
+          title: t("payments.owes", { amount: money({ amount_cents: total, currency: payment.currency }, t) }),
+          detail: owed.length > 1
+            ? t("thread.leadAndMore", { what: payment.description, count: owed.length - 1 })
+            : payment.description,
+        };
+      }
+      const days = Math.max(1, Math.floor((now.getTime() - Date.parse(payment.created_at)) / DAY_MS));
+      return {
+        id: about,
+        tone: "late",
+        title: t(days === 1 ? "thread.leadOwedDay" : "thread.leadOwedDays", { amount, days: String(days) }),
+        detail: payment.description,
+        action: moneyStep(about),
+      };
+    }
+    const quote = quotes.find((row) => row.id === about);
+    if (quote) {
+      const amount = money(quote, t);
+      if (quiet) return { id: about, quiet, tone: "plain", title: t("quotes.lineFor", { amount }), detail: quote.description };
+      const title = kind === "to_book" ? "thread.leadSaidYes" : (kind === "draft" ? "thread.leadNotSent" : "thread.leadNoAnswer");
+      return {
+        // Booking it is about the work, so the button is with the task.
+        id: (kind === "to_book" && quote.task?.id) || about,
+        tone: kind === "to_book" ? "good" : "plain",
+        title: t(title, { amount }),
+        detail: quote.description,
+        action: moneyStep(about),
+      };
+    }
+    const task = open.find((row) => row.id === about);
+    const when = task && taskWhen(task, now);
+    if (task && quiet) {
+      return { id: about, quiet, visit: when?.booked, tone: "plain", title: task.title, detail: taskLine(task, who(task), now, t) };
+    }
+    if (task && when) {
+      const said = formatWhen(when, now, t);
+      if (kind === "overdue") {
+        return {
+          id: about,
+          tone: "late",
+          title: t(when.booked ? "thread.leadWasBooked" : "thread.leadWasDue", { when: said }),
+          detail: task.title,
+          action: doneStep(task),
+        };
+      }
+      const crew = who(task);
+      const day = when.booked ? upperFirst(said) : t("tasks.dueWhen", { when: said });
+      const mine = taskAssigneeIds(task).length === 0 || isAssignedTo(task, userId);
+      const goes = canText && mine && !underWay && !onMyWay.sent;
+      return {
+        id: about,
+        tone: "today",
+        title: crew ? `${day}, ${crew}` : day,
+        detail: task.title,
+        action: goes ? onMyWay.action : doneStep(task),
+      };
+    }
+    const note = notes.find((row) => row.id === about);
+    if (!note) return null;
+    const author = note.sent_by_user_id ? names.get(note.sent_by_user_id) : undefined;
+    const show = () => {
+      setSeenNote(note.id);
+      onShowNote(note.id);
+    };
+    return {
+      id: about,
+      tone: "note",
+      title: `${author ?? t("tasks.aTeammate")}: ${pinnedSnippet(note).replaceAll(/\s+/g, " ")}`,
+      detail: "",
+      action: { label: t("thread.showIt"), actions: [{ id: "show", label: t("thread.showIt"), onSelect: show }] },
+    };
+  }
+
+  return {
+    lead: lead && say(lead),
+    tasks: [...open, ...tasks.filter((task) => task.done)],
+    tasksFailed: checklist.isLoadingError,
+    retryTasks: () => void checklist.refetch(),
+    // Pinned ones first, as they are above the texts on a phone; finished ones last.
+    notes: notes.toSorted((a, b) => noteRank(a) - noteRank(b)),
+    setDone,
+  };
+}
+
+/** "Booked Thu 9 AM, Sam", "Due tomorrow", or only who has it. */
+export function taskLine(task: ChecklistTask, crew: string, now: Date, t: Translate): string {
+  const when = taskWhen(task, now);
+  const day = when && t(when.booked ? "tasks.bookedWhen" : "tasks.dueWhen", { when: formatWhen(when, now, t) });
+  return [day, crew].filter(Boolean).join(", ");
+}
+
+const noteRank = (note: Message) => (note.done_at ? 2 : (note.pinned_at ? 0 : 1));
+
+/** Owed for long enough that they can be reminded, or already were. */
+function isLate(row: PaymentRequest): boolean {
+  if (!row.allowed_actions?.includes("mark_paid")) return false;
+  return row.allowed_actions.includes("remind") || Boolean(row.reminded_at);
+}

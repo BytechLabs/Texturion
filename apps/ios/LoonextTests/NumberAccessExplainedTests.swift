@@ -32,6 +32,17 @@ final class NumberAccessExplainedTests: XCTestCase {
         )
     }
 
+    func testSomebodyWhoCanOnlyLookIsNeverOfferedNotesOrTexting() {
+        XCTAssertEqual(numberAccessLevelLabel("text", role: MemberRole.readOnly), "Can read")
+        XCTAssertEqual(numberAccessChoices(MemberRole.readOnly), ["text", "none"])
+        XCTAssertEqual(numberAccessChoices(MemberRole.member), ["text", "note", "none"])
+    }
+
+    func testNumbersAreAChoiceForMembersAndPeopleWhoCanOnlyLook() {
+        let roles = [MemberRole.owner, MemberRole.admin, MemberRole.member, MemberRole.readOnly, MemberRole.bookkeeper]
+        XCTAssertEqual(roles.filter(numberAccessIsChosen), [MemberRole.member, MemberRole.readOnly])
+    }
+
     func testExplainsBlanketAccess() {
         XCTAssertEqual(numberAccessReason("role-override", "owner"), "Owners reach every number")
         XCTAssertEqual(numberAccessReason("role-override", "admin"), "Admins reach every number")

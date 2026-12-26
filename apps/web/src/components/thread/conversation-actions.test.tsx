@@ -53,7 +53,7 @@ function build() {
     viewer: { canWrite: true, canDelete: false },
     blocked: false,
     unblocking: false,
-    surface: { openHref: "/inbox/c-1", hasGallery: false, hasCatchUp: false },
+    surface: { openHref: "/inbox/c-1", hasCatchUp: false },
     run: new Proxy({}, { get: () => () => {} }) as Parameters<
       typeof buildConversationActions
     >[0]["run"],

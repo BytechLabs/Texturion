@@ -3,7 +3,7 @@
 import { foldTapbacks, mmsMediaKind } from "@loonext/shared";
 import { LoadError } from "@/components/ui/load-error";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDown, X } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -23,26 +23,28 @@ import {
   useThreadAnchor,
 } from "@/lib/api/messages";
 import { flattenPages } from "@/lib/api/pagination";
+import { useConversationTasks } from "@/lib/api/tasks";
 import type { Message } from "@/lib/api/types";
+import { useActiveCompany } from "@/lib/company/provider";
 import { sentAutomaticallyLabel } from "@/lib/format/message-automation";
 import { contactDisplayName } from "@/lib/format/phone";
 import { THREAD_MESSAGE_PARAM } from "@/lib/inbox/thread-href";
 import { reducedMotionScrollBehavior } from "@/lib/motion";
 import { updateSearch } from "@/lib/url/search-state";
+import { useIsXl } from "@/lib/use-is-xl";
 import { cn } from "@/lib/utils";
 
 import { buildThreadItems } from './clusters';
 import type { ThreadItem } from './clusters';
 import { AnchorMissingNotice } from "./anchor-missing-notice";
+import { taskOf } from "./message-actions";
 import { MessageBubble } from "./message-bubble";
 import {
   PinnedStack,
   sortPinned,
 } from "./pinned-banner";
-import { DayDivider, SystemLine } from "./system-line";
+import { CallLine } from "./call-line";
 import { ThreadSummaryCard } from "./thread-summary-card";
-import { ALL_CATEGORIES_ON, enabledCategories, filterThreadItems, isAllOn, threadCategoryLabel, threadFilterEmptyCopy } from './thread-filter';
-import type { ThreadFilter } from './thread-filter';
 
 type JumpTarget = { kind: "message" | "call"; id: string };
 
@@ -87,18 +89,26 @@ function byChronology(a: { created_at: string; id: string }, b: { created_at: st
   return a.id < b.id ? -1 : 1;
 }
 
+/** When a stretch of talk began (D245): "Today 8:27 AM", so no text needs a time of its own. */
+function TimeHeading({ label }: { label: string }) {
+  return (
+    <p role="separator" aria-label={label} className="py-2.5 text-center text-[13px] text-app-muted">
+      {label}
+    </p>
+  );
+}
+
 /**
- * The G5 thread timeline: virtualized (@tanstack/react-virtual, G11),
- * infinite scroll-back with the scroll position anchored on prepend,
- * stick-to-bottom for new messages, a "New message ↓" pill when one arrives
- * while scrolled up, and an aria-live=polite announcer for incoming texts.
+ * The conversation (G5, D245): what was said, by the customer, by us, in calls
+ * and in the crew's notes, and nothing else. Virtualized
+ * (@tanstack/react-virtual, G11), with infinite scroll-back anchored on
+ * prepend, stick-to-bottom for new messages, a "New message ↓" pill when one
+ * arrives while scrolled up, and an aria-live=polite announcer for texts.
  */
 export function MessageList({
   conversationId,
   contact,
   contactTimeZone = null,
-  filter,
-  onFilterChange,
   catchUp,
   callSessionId = null,
   onJumpToLatest,
@@ -111,14 +121,12 @@ export function MessageList({
   /** #720: the customer's zone when it is theirs (set or from their area code),
    * never the workspace's fallback. */
   contactTimeZone?: string | null;
-  /** §5.1 in-thread filter — All | Messages | Notes | Events (URL-state). */
-  filter: ThreadFilter;
-  onFilterChange: (next: ThreadFilter) => void;
   /** #718: open at this call's line in the stream (`?call=`). */
   callSessionId?: string | null;
   /** #718: leave an anchored window for the newest messages. */
   onJumpToLatest?: () => void;
   onSelectPhone?: (number: string) => void;
+  /** The message to go to, from a search, a note in the panel or what happened. A new object goes again. */
   findHit?: { id: string } | null;
   allowFailureActions?: boolean;
   /** #716: the thread view's catch-up (`useCatchUp`), answered here. */
@@ -130,6 +138,7 @@ export function MessageList({
   };
 }) {
   const t = useT();
+  const wide = useIsXl();
   const messagesQuery = useMessages(conversationId);
   // #718: the message this thread was opened at (`?message=`). Its window is the
   // first page; a window that stops short of the newest has `hasPreviousPage`.
@@ -141,6 +150,9 @@ export function MessageList({
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const eventsQuery = useConversationEvents(conversationId);
   const memberNames = useMemberNames();
+  const { userId } = useActiveCompany();
+  const checklist = useConversationTasks(conversationId);
+  const taskById = useMemo(() => new Map((checklist.data?.data ?? []).map((task) => [task.id, task])), [checklist.data]);
 
   const loadedMessages = useMemo(
     () => flattenPages(messagesQuery.data).slice().toSorted(byChronology),
@@ -160,18 +172,6 @@ export function MessageList({
     return sortPinned([...byId.values()]);
   }, [pinnedQuery.data, messages]);
 
-  // §4.3: the done/undone timeline lines join the LIVE message body by id.
-  // Built from the loaded message set — a cache-miss degrades to "a message"
-  // in doneEventSentence rather than inventing text.
-  const messageBodyById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const m of messages) map.set(m.id, m.body);
-    return map;
-  }, [messages]);
-  const messageBody = useCallback(
-    (messageId: string) => messageBodyById.get(messageId),
-    [messageBodyById],
-  );
   const oldestLoadedMessageAt = loadedMessages[0]?.created_at ?? null;
   const allMessagesLoaded = ! messagesQuery.hasNextPage;
 
@@ -206,20 +206,10 @@ export function MessageList({
     return upTo(events.filter((e) => e.created_at >= oldestLoadedMessageAt));
   }, [events, allMessagesLoaded, oldestLoadedMessageAt, hasNewer, newestLoadedMessageAt]);
 
-  const allItems: ThreadItem[] = useMemo(
+  const items: ThreadItem[] = useMemo(
     () => buildThreadItems(messages, visibleEvents, undefined, t),
     [messages, visibleEvents, t],
   );
-  // §5.1: the filter is a cheap client-side view over already-built items —
-  // no refetch. All-on is the full stream; toggling a kind off narrows it.
-  const items: ThreadItem[] = useMemo(
-    () => filterThreadItems(allItems, filter),
-    [allItems, filter],
-  );
-  // #89: mobile chip label — the enabled kinds when a subset is shown.
-  const shownCategoriesLabel = enabledCategories(filter)
-    .map((category) => threadCategoryLabel(category, t))
-    .join(", ");
 
   // #718: a link that opens the thread at a message or a call owns the first position.
   const liveAnchor = (anchorId !== null && !anchorMissing) || callSessionId !== null;
@@ -231,7 +221,7 @@ export function MessageList({
       const item = items[index];
       if (!item) return 56;
       if (item.kind === "divider") return 36;
-      if (item.kind === "event") return 28;
+      if (item.kind === "event") return item.event.payload.kind === "voicemail" ? 130 : 44;
       return item.messages.reduce(
         (height, message) => height + estimateMessageHeight(message),
         18,
@@ -244,8 +234,8 @@ export function MessageList({
   });
 
   const memberName = useCallback(
-    (userId: string | null) =>
-      userId ? memberNames.get(userId) ?? t("thread.aTeammate") : null,
+    (memberId: string | null) =>
+      memberId ? memberNames.get(memberId) ?? t("thread.aTeammate") : null,
     [memberNames, t],
   );
 
@@ -280,13 +270,8 @@ export function MessageList({
     [],
   );
 
-  // #3: jump to a pinned message from the banner — scroll the virtualizer to
-  // the cluster that holds it. The pinned banner is built from the UNfiltered
-  // set, so a pinned message can be hidden by the current thread filter (e.g.
-  // Notes-only); tapping Jump would otherwise dead-end silently. If the target
-  // is in the full stream but filtered out, restore all categories and complete
-  // the jump from the effect below once it's rendered.
-  // #718: a jump lands on a message, or on a call's line in the stream.
+  // #3, #718: a jump lands on a message, or on a call's line in the stream. One
+  // that is not loaded yet stays pending until the effect below finds it.
   const pendingJump = useRef<JumpTarget | null>(null);
   // #465: the message a jump landed on says so for a moment. Without it the
   // thread scrolls and nothing tells you which of the bubbles now on screen
@@ -316,20 +301,13 @@ export function MessageList({
         markFound(target);
         return;
       }
-      // Not on the current filtered page: the target is either filtered out
-      // (present in allItems) or on an older, not-yet-loaded page. Either way,
-      // mark it pending + restore all categories; the effect below finishes the
-      // jump, pulling older pages until it appears (previously a silent no-op
-      // for a pin on an unloaded page).
-      if (
-        allItems.some((item) => itemHasTarget(item, target)) ||
-        messagesQuery.hasNextPage
-      ) {
+      // On an older page: the effect below pulls pages until it appears.
+      if (messagesQuery.hasNextPage) {
         pendingJump.current = target;
-        onFilterChange(ALL_CATEGORIES_ON);
+        void messagesQuery.fetchNextPage();
       }
     },
-    [items, allItems, virtualizer, onFilterChange, messagesQuery, markFound],
+    [items, virtualizer, messagesQuery, markFound],
   );
   // #3: jump to a pinned message from the banner.
   const scrollToMessage = useCallback(
@@ -342,12 +320,12 @@ export function MessageList({
     if (!findHit || findHit === lastFindHit.current || !messagesQuery.data) return;
     lastFindHit.current = findHit;
     const target = { kind: "message", id: findHit.id } as const;
-    if (allItems.some((item) => itemHasTarget(item, target))) {
+    if (items.some((item) => itemHasTarget(item, target))) {
       scrollToMessage(findHit.id);
     } else {
       updateSearch((params) => params.set(THREAD_MESSAGE_PARAM, findHit.id));
     }
-  }, [allItems, findHit, messagesQuery.data, scrollToMessage]);
+  }, [items, findHit, messagesQuery.data, scrollToMessage]);
 
   // #718: opened at a message (or a call) by a link. The window the API sent
   // is already the first page, so this is the same jump as a pin's, just
@@ -368,10 +346,9 @@ export function MessageList({
     atBottomRef.current = false;
     setAtBottom(false);
     pendingJump.current = target;
-    onFilterChange(ALL_CATEGORIES_ON);
-  }, [messagesQuery.data, anchorId, anchorMissing, callSessionId, onFilterChange]);
+  }, [messagesQuery.data, anchorId, anchorMissing, callSessionId]);
 
-  // Finish a pending jump: once the (restored, possibly older) stream includes
+  // Finish a pending jump: once the (possibly older) stream includes
   // the target, scroll to it. While it's still absent, pull the next older page
   // and re-check on the next render; give up cleanly when the whole thread is
   // loaded and the target genuinely isn't there.
@@ -492,6 +469,18 @@ export function MessageList({
     if (el) el.scrollTop = el.scrollHeight;
   }, [totalSize, items, virtualizer]);
 
+  // The space under the list grows and shrinks with what is above the message
+  // box, and the newest message stays in view through that too.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || listPending) return;
+    const watcher = new ResizeObserver(() => {
+      if (didInitialScroll.current && atBottomRef.current && !prependAnchor.current) el.scrollTop = el.scrollHeight;
+    });
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, [listPending]);
+
   // A window shorter than the viewport never scrolls, so it asks on its own.
   useEffect(() => {
     loadNewerIfNear();
@@ -499,6 +488,9 @@ export function MessageList({
 
   // New tail message: stick when at bottom; pill when scrolled up (G5).
   const lastMessage: Message | undefined = messages[messages.length - 1];
+  // Only the last text says whether it arrived, and only when it is ours.
+  const lastText = messages.findLast((message) => message.direction !== "note");
+  const lastTextId = lastText?.direction === "outbound" ? lastText.id : undefined;
   const lastMessageId = lastMessage?.id;
   const prevLastMessageId = useRef(lastMessageId);
   const [announcement, setAnnouncement] = useState("");
@@ -555,38 +547,17 @@ export function MessageList({
 
   const virtualItems = virtualizer.getVirtualItems();
   const contactName = contactDisplayName(contact);
+  // A pinned note is first in the notes beside the conversation, where there is room for them.
+  const pinnedAbove = wide ? pinnedMessages.filter((message) => message.direction !== "note") : pinnedMessages;
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
-      {/* #76: what to show is picked in the header's "Show" menu. A narrowed
-          view says so here, so hidden messages never look deleted. */}
-      {!isAllOn(filter) && (
-        <div className="shrink-0 px-4 pb-1 pt-2 md:px-6">
-          <div className="mx-auto flex max-w-[42rem] justify-center">
-            <button
-              type="button"
-              onClick={() => onFilterChange(ALL_CATEGORIES_ON)}
-              aria-label={t("thread.showingFilterAria", {
-                kinds: shownCategoriesLabel,
-              })}
-              className="tap-target inline-flex items-center gap-1 rounded-full bg-app-tint px-3 py-1 text-[13px] font-medium text-app-olive-deep"
-            >
-              {t("thread.showingFilter", { kinds: shownCategoriesLabel })}
-              <X className="size-3.5" strokeWidth={1.75} aria-hidden />
-            </button>
-          </div>
-        </div>
-      )}
-      {pinnedMessages.length > 0 && (
-        <div className="shrink-0 px-4 pb-1 pt-2 md:px-6 md:pt-0">
-            <div className="mx-auto w-full max-w-[42rem]">
-              <PinnedStack
-                conversationId={conversationId}
-                messages={pinnedMessages}
-                onJump={scrollToMessage}
-              />
-            </div>
-          </div>
+    <div className="relative flex min-h-0 flex-1 flex-col bg-app-thread">
+      {pinnedAbove.length > 0 && (
+        <PinnedStack
+          conversationId={conversationId}
+          messages={pinnedAbove}
+          onJump={scrollToMessage}
+        />
       )}
       {/* #247, BELOW the pinned strip on purpose: a pin is a crew member's own
           deliberate act and a catch-up is Lou's reading of the thread, so the
@@ -634,7 +605,7 @@ export function MessageList({
         {items.length === 0 ? (
           <div className="flex h-full items-center justify-center">
             <p className="text-sm text-muted-foreground">
-              {threadFilterEmptyCopy(filter, t)}
+              {t("thread.emptyAll")}
             </p>
           </div>
         ) : (
@@ -663,19 +634,9 @@ export function MessageList({
                   style={{ transform: `translateY(${virtualItem.start}px)` }}
                 >
                   {item.kind === "divider" ? (
-                    <DayDivider label={item.label} />
+                    <TimeHeading label={item.label} />
                   ) : (item.kind === "event" ? (
-                    <SystemLine
-                      event={item.event}
-                      memberName={memberName}
-                      messageBody={messageBody}
-                      customerName={contactDisplayName(contact)}
-                      // #465: a done/undone line names a message, so it takes
-                      // you to it. The jump is the SAME one the pinned banner
-                      // uses, so a target that is filtered out or on an older
-                      // page still resolves instead of dead-ending.
-                      onJumpToMessage={scrollToMessage}
-                    />
+                    <CallLine event={item.event} when={item.when} memberName={memberName} customerName={contactName} />
                   ) : (
                     <div className="flex flex-col gap-0.5 py-1.5">
                       {item.messages.map((message, index) => (
@@ -695,15 +656,16 @@ export function MessageList({
                           <MessageBubble
                             message={message}
                             reaction={reactions.get(message.id)}
-                            isLastOfCluster={index === item.messages.length - 1}
+                            showsArrival={message.id === lastTextId}
                             conversationId={conversationId}
                             contactName={contactName}
                             contactTimeZone={contactTimeZone}
                             onSelectPhone={onSelectPhone}
                             allowFailureActions={allowFailureActions}
                             // #101: clusters split per author (clusters.ts), so
-                            // one name is honest for the whole run. Null for
-                            // inbound and for system sends.
+                            // one name is honest for the whole run, and said once.
+                            namesSender={index === 0 && item.direction === "outbound" && (item.automated || item.senderUserId !== userId)}
+                            task={taskById.get(taskOf(message)?.id ?? "")}
                             senderName={
                               item.direction === "inbound"
                                 ? null

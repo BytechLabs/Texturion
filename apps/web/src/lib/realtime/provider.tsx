@@ -795,6 +795,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       refreshSoon(keys.tasks.checklist(companyId, event.conversation_id));
       refreshSoon(keys.tasks.lists(companyId));
       refreshSoon(keys.tasks.plannerWeeks(companyId));
+      // D223: an accepted quote offers to book its task until the task has a day.
+      refreshSoon(keys.quotes.forConversation(companyId, event.conversation_id));
       // #89: refresh the /for-you "Your tasks" section DIRECTLY (a teammate
       // assigning ME a task must move it into my For-you at once). We no longer
       // lean on useForYouNotificationsRealtime's cache-subscription for this: it
@@ -865,6 +867,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         queryKey: keys.payments.requests(companyId, event.conversation_id),
         refetchType: "active",
       });
+      void queryClient.invalidateQueries({ queryKey: keys.payments.owed(companyId), refetchType: "active" });
       // AND THE TIMELINE, because the same insert is also an audit row and both
       // halves are on the screen at once (#607 A3). Leaving it out put "Paid"
       // above a composer whose transcript still had no line saying so until the
@@ -879,7 +882,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       // screens. All three clients now say the same five sentences, so the
       // refetch buys the line it always should have.
       //
-      // Two invalidations and no detail fetch: no message was written (the
+      // Three invalidations and no detail fetch: no message was written (the
       // request went out as a text when it was ASKED for, which
       // `message.created` already covered) and the conversation row is
       // untouched, so the third round trip would buy nothing.

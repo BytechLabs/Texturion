@@ -2,7 +2,6 @@ package com.loonext.android.features.thread
 
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.core.model.AcknowledgeResult
 import com.loonext.android.core.model.BlockedSender
 import com.loonext.android.core.model.MemberThreadState
@@ -83,6 +82,8 @@ data class ComposeBody(
     /** #274: whether the words changed after it was inserted. */
     val template_edited: Boolean? = null,
     val contact_phone_e164: String? = null,
+    /** Send it then rather than now. */
+    val send_at: String? = null,
 )
 
 /** POST /v1/conversations/:id/notes request body. */
@@ -350,6 +351,7 @@ class MessagingRepository(private val api: ApiClient) {
         sendAtIso: String,
         quietHoursConfirmed: Boolean = false,
         idempotencyKey: String? = null,
+        media: List<OutboundMedia> = emptyList(),
     ): ScheduledMessage = api.post<ScheduledMessageEnvelope, JsonObject>(
         "/v1/scheduled-messages",
         buildJsonObject {
@@ -357,6 +359,16 @@ class MessagingRepository(private val api: ApiClient) {
             put("body", body)
             put("send_at", sendAtIso)
             if (quietHoursConfirmed) put("quiet_hours_confirmed", true)
+            if (media.isNotEmpty()) {
+                putJsonArray("media") {
+                    media.forEach { file ->
+                        add(buildJsonObject {
+                            put("content_type", file.content_type)
+                            put("base64", file.base64)
+                        })
+                    }
+                }
+            }
         },
         companyId = companyId,
         idempotencyKey = idempotencyKey,
@@ -448,6 +460,10 @@ class MessagingRepository(private val api: ApiClient) {
         query = mapOf("cursor" to cursor, "limit" to limit.toString()),
         companyId = companyId,
     )
+
+    /** The crew's notes alone, newest first, however far back they are (D245). */
+    suspend fun notes(companyId: String, conversationId: String): Page<Message> =
+        api.get("/v1/conversations/$conversationId/messages", query = mapOf("only" to "notes"), companyId = companyId)
 
     /**
      * #718: the window around [messageId] (newest-first), with a cursor for
@@ -719,6 +735,8 @@ class MessagingRepository(private val api: ApiClient) {
         taskId: String? = null,
         mentionUserIds: List<String> = emptyList(),
         workPhase: String? = null,
+        idempotencyKey: String? = null,
+        expectedUserId: String? = null,
     ): Message = api.post(
         "/v1/conversations/$conversationId/notes",
         NoteBody(
@@ -728,6 +746,8 @@ class MessagingRepository(private val api: ApiClient) {
             work_phase = workPhase,
         ),
         companyId = companyId,
+        idempotencyKey = idempotencyKey,
+        expectedUserId = expectedUserId,
     )
 
     /** Who this member may name on a note here (already number-access filtered). */
@@ -742,22 +762,11 @@ class MessagingRepository(private val api: ApiClient) {
 
     // --- Per-message facets --------------------------------------------------
 
-    suspend fun setDone(companyId: String, messageId: String, done: Boolean): Message =
-        api.patch(
-            "/v1/messages/$messageId",
-            buildJsonObject { put("done", done) },
-            companyId = companyId,
-        )
-
-    /** D64: a task promoted from a call has no message; its done is written on the task. */
-    suspend fun setCallTaskDone(companyId: String, taskId: String, done: Boolean) {
-        // The answer is the raw task row; nothing here reads it, so it is not decoded as one.
-        api.patch<JsonObject, JsonObject>(
-            "/v1/tasks/$taskId",
-            buildJsonObject { put("done", done) },
-            companyId = companyId,
-        )
-    }
+    suspend fun editNote(companyId: String, messageId: String, words: String): Message = api.patch(
+        "/v1/messages/$messageId",
+        buildJsonObject { put("body", words) },
+        companyId = companyId,
+    )
 
     suspend fun setMessagePinned(
         companyId: String,
@@ -999,18 +1008,18 @@ class MessagingRepository(private val api: ApiClient) {
     }
 
     /**
-     * The conversation gallery (D21): MMS + note/task attachments merged,
+     * The gallery of a conversation or a customer (D21): MMS + note/task attachments merged,
      * newest first, cursor-paged. Every item carries a freshly-minted
      * short-lived signed URL — fetched per view, NEVER cached (each visit to
      * the gallery refetches, which is the per-view mint).
      */
     suspend fun gallery(
         companyId: String,
-        conversationId: String,
+        scope: GalleryScope,
         cursor: String? = null,
         limit: Int = 50,
     ): Page<GalleryItem> = api.get(
-        "/v1/conversations/$conversationId/attachments",
+        "/v1/${scope.owner}/${scope.id}/attachments",
         query = mapOf("cursor" to cursor, "limit" to limit.toString()),
         companyId = companyId,
     )

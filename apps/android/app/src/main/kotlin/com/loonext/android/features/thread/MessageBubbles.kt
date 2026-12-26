@@ -1,16 +1,8 @@
 package com.loonext.android.features.thread
 
+import androidx.compose.foundation.layout.heightIn
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.IconSize
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,14 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Call
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -70,21 +54,33 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.stateDescription
+import com.loonext.android.core.model.MessageTaskLink
+import com.loonext.android.features.tasks.formatWhen
+import com.loonext.android.features.tasks.warningInk
+import java.time.ZonedDateTime
 import coil3.compose.AsyncImage
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.AttachmentSummary
-import com.loonext.android.core.model.CarrierFailureReason
-import com.loonext.android.core.model.failureReasonOf
 import com.loonext.android.core.model.SendFailureAction
 import com.loonext.android.core.model.sendFailureAction
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.model.MessageStatus
 import com.loonext.android.core.model.sendFailureMessage
-import com.loonext.android.core.model.VoicemailIntake
-import com.loonext.android.features.calls.VoicemailIntakeSummary
 import com.loonext.android.features.compose.MmsKind
 import com.loonext.android.features.compose.icon
 import com.loonext.android.features.compose.mmsKindOf
@@ -93,18 +89,20 @@ import com.loonext.android.features.tasks.ReferenceText
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.touchTarget
-import com.loonext.android.ui.common.VoicemailTranscript
 import com.loonext.android.ui.common.announcesChanges
-import com.loonext.android.ui.theme.BrandColor
-import com.loonext.android.ui.theme.isDarkTheme
 import java.time.ZoneId
 import com.loonext.android.core.time.TimestampFormat
 
-// Paper & Olive bubble grammar (spec 21/30): radius 20 with a 6dp tail-side
-// corner — inbound tails bottom-start, outbound bottom-end.
-private val INBOUND_SHAPE = RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)
-private val OUTBOUND_SHAPE = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)
+// 18dp with a 5dp corner on the side of whoever said it: theirs bottom-start, ours bottom-end.
+internal val INBOUND_SHAPE = RoundedCornerShape(18.dp, 18.dp, 18.dp, 5.dp)
+private val OUTBOUND_SHAPE = RoundedCornerShape(18.dp, 18.dp, 5.dp, 18.dp)
 private val NOTE_SHAPE = RoundedCornerShape(18.dp)
+
+/** What a text leaves free on the other side, so whose it is shows at a glance. */
+internal val OTHER_SIDE = 52.dp
+
+/** On a tablet a line of text stops being easy to read past this. */
+internal val TALK_WIDTH = 672.dp
 
 fun bubbleTime(iso: String): String =
     parseServerTime(iso)?.let { TimestampFormat.clock(it, ZoneId.systemDefault()) }.orEmpty()
@@ -131,24 +129,23 @@ fun deliveryLabel(message: Message, locale: String? = null): String? =
         else -> null
     }
 
-/** The cream internal-note well fill (dark theme falls back to raised paper). */
-@Composable
-private fun noteWellColor(): Color =
-    if (isDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHigh
-    else BrandColor.Cream
+/** The task a text became, or the one a note is on. */
+internal fun taskOf(message: Message): MessageTaskLink? =
+    message.promoted_task ?: message.promoted_tasks?.firstOrNull() ?: message.task
 
-/** The lime "delivered" mark — brighter in light so it reads on paper. */
+/**
+ * One message (D245): theirs on the left in green, ours on the right in ink, and
+ * a note for the crew across the middle in yellow. It says its words and at most
+ * one line under them; everything else is in the menu that a press opens. A done
+ * message is crossed out, with a check.
+ */
 @Composable
-private fun limeMark(): Color =
-    if (isDarkTheme()) MaterialTheme.colorScheme.tertiary else BrandColor.LimeBright
-
-/** One message bubble: inbound on paper, outbound on ink, note a cream well. */
-@Composable
-fun MessageBubble(
+internal fun MessageBubble(
     message: Message,
-    authorName: String?,
-    doneByName: String?,
-    onLongPress: () -> Unit,
+    /** The customer, the teammate who sent or wrote it, or the automation. */
+    authorName: String,
+    /** Opens everything that can be done with it. */
+    onPress: () -> Unit,
     onRetry: () -> Unit,
     mintAttachmentUrl: suspend (String) -> String,
     onOpenAttachment: (AttachmentSummary) -> Unit,
@@ -164,185 +161,204 @@ fun MessageBubble(
     /** Only a note's files can be deleted. What a customer sent or was sent stays. */
     onDeleteFile: ((AttachmentSummary) -> Unit)? = null,
     gettingFiles: Boolean = false,
+    /** The first of somebody else's texts says whose they are. */
+    namesSender: Boolean = false,
+    /** The last thing said, and ours: whether it arrived is news. */
+    showsArrival: Boolean = false,
+    /** The task it became, once its day is loaded. */
+    task: TaskRow? = null,
+    /** Its menu is open, and this shows which one that is about. */
+    pressed: Boolean = false,
 ) {
     val outbound = message.direction == MessageDirection.OUTBOUND
     val note = message.direction == MessageDirection.NOTE
     val done = message.done_at != null
-    val authorSemantics = if (!outbound && !note && authorName != null) {
-        val label = t("thread.messageAuthorPrefix", "name" to authorName)
-        Modifier.semantics { text = AnnotatedString(label) }
-    } else {
-        Modifier
+    val side = when {
+        outbound -> Alignment.End
+        else -> Alignment.Start
+    }
+    val media: @Composable () -> Unit = {
+        MessageMedia(
+            message = message,
+            mintAttachmentUrl = mintAttachmentUrl,
+            mintOriginalAttachmentUrl = mintOriginalAttachmentUrl,
+            onLongPress = onPress,
+            onOpenAttachment = onOpenAttachment,
+            onDeleteFile = onDeleteFile.takeIf { note },
+        )
     }
 
     Column(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 4.dp),
-        horizontalAlignment = when {
-            note -> Alignment.CenterHorizontally
-            outbound -> Alignment.End
-            else -> Alignment.Start
-        },
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalAlignment = side,
     ) {
-        val shape = when {
-            note -> NOTE_SHAPE
-            outbound -> OUTBOUND_SHAPE
-            else -> INBOUND_SHAPE
-        }
-        val bubbleModifier = Modifier
-            .widthIn(max = if (note) 340.dp else 300.dp)
-            .clip(shape)
-            .background(
-                when {
-                    note -> noteWellColor()
-                    outbound -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.surface
-                },
+        if (namesSender) {
+            // Read out with the words below, so it isn't a stop of its own.
+            Text(
+                authorName,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp).clearAndSetSemantics {},
             )
-            // 12dp makes a one-line bubble 44dp, the product's target size.
-            .padding(horizontal = 14.dp, vertical = 12.dp)
-
-        // The bubble and its time and delivery line are one stop for a screen reader, so a
-        // swipe moves message by message. Retry and the task icon stay their own controls.
-        Column(
-            Modifier.combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-                onLongClick = onLongPress,
-            ).then(authorSemantics),
-            horizontalAlignment = when {
-                note -> Alignment.CenterHorizontally
-                outbound -> Alignment.End
-                else -> Alignment.Start
-            },
+        }
+        Row(
+            Modifier.padding(start = if (outbound) OTHER_SIDE else 0.dp, end = if (outbound || note) 0.dp else OTHER_SIDE),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(bubbleModifier) {
-                if (note) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Outlined.Lock,
-                            contentDescription = t("thread.internalNote"),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(IconSize.Small),
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            authorName ?: t("thread.internalNote"),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.height(3.dp))
-                }
-
-                val media: @Composable () -> Unit = {
-                    MessageMedia(
+            if (done && outbound) DoneCheck()
+            Column(
+                Modifier.weight(1f, fill = note).alpha(if (done) DONE_ALPHA else 1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalAlignment = side,
+            ) {
+                if (!note && message.attachments.isNotEmpty()) media()
+                if (note || message.body.isNotBlank()) {
+                    MessageWords(
                         message = message,
-                        mintAttachmentUrl = mintAttachmentUrl,
-                        mintOriginalAttachmentUrl = mintOriginalAttachmentUrl,
-                        onLongPress = onLongPress,
-                        onOpenAttachment = onOpenAttachment,
-                        onDeleteFile = onDeleteFile.takeIf { note },
+                        authorName = authorName,
+                        onPress = onPress,
+                        references = references,
+                        onSelectPhone = onSelectPhone,
+                        pressed = pressed,
+                        gettingFiles = gettingFiles,
+                        // Inside the card, so an internal photo never looks like one the customer got.
+                        files = media.takeIf { note && message.attachments.isNotEmpty() },
                     )
                 }
-                if (!note) media()
-
-                if (message.body.isNotBlank() && note && references != null) {
-                    // An internal note only: the words to a customer are never read for references.
-                    ReferenceText(
-                        text = message.body,
-                        source = references,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            textDecoration = if (done) TextDecoration.LineThrough else null,
-                        ),
-                    )
-                } else if (message.body.isNotBlank()) {
-                    val body = message.body
-                    val annotated = remember(body, onSelectPhone) {
-                        buildAnnotatedString {
-                            append(body)
-                            if (onSelectPhone != null) {
-                                for (phone in messagePhones(body)) {
-                                    addLink(
-                                        LinkAnnotation.Clickable(
-                                            tag = phone.e164,
-                                            styles = TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline)),
-                                            linkInteractionListener = { onSelectPhone(phone.e164) },
-                                        ),
-                                        phone.start,
-                                        phone.end,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Text(
-                        annotated,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                        ),
-                        color = if (outbound) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurface,
-                        textDecoration = if (done) TextDecoration.LineThrough else null,
-                    )
-                }
-
-                if (note) {
-                    if (message.body.isNotBlank() && message.attachments.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    media()
-                    if (gettingFiles) {
-                        Text(
-                            t("thread.addingFiles"),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp).announcesChanges(),
-                        )
-                    }
-                    val taskLink = message.task ?: message.promoted_task
-                    if (taskLink != null) {
-                        Text(
-                            t("thread.noteOnTask", "title" to taskLink.title),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                }
             }
+            if (done && !outbound) DoneCheck()
+        }
+        reaction?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+        val made = taskOf(message).takeUnless { done || task?.task?.done == true }
+        val unsent = outbound && (message.status == MessageStatus.FAILED || message.status == MessageStatus.QUEUED)
+        when {
+            unsent || (showsArrival && made == null) -> DeliveryLine(message, onRetry, onSendAgain, onCall)
+            made != null -> TaskWords(made, task, ours = outbound, onOpenTask)
+        }
+    }
+}
 
-            if (reaction != null) {
-                Text(
-                    reaction,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier
-                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                )
+private const val DONE_ALPHA = 0.65f
+
+@Composable
+private fun DoneCheck() {
+    Icon(
+        Icons.Outlined.CheckCircle,
+        contentDescription = t("thread.done"),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(IconSize.Default),
+    )
+}
+
+/** The words, on the colour that says whose they are. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MessageWords(
+    message: Message,
+    authorName: String,
+    onPress: () -> Unit,
+    references: ReferenceSource?,
+    onSelectPhone: ((String) -> Unit)?,
+    pressed: Boolean,
+    gettingFiles: Boolean,
+    files: (@Composable () -> Unit)?,
+) {
+    val outbound = message.direction == MessageDirection.OUTBOUND
+    val note = message.direction == MessageDirection.NOTE
+    val failed = outbound && message.status == MessageStatus.FAILED
+    val scheme = MaterialTheme.colorScheme
+    val shape = when {
+        note -> NOTE_SHAPE
+        outbound -> OUTBOUND_SHAPE
+        else -> INBOUND_SHAPE
+    }
+    val (fill, ink) = when {
+        note -> NoteYellow.fill() to NoteYellow.ink()
+        // They never got it, so it isn't one of ours in the talk.
+        failed -> scheme.surface to scheme.onSurface
+        outbound -> scheme.primary to scheme.onPrimary
+        else -> bubbleInColor() to scheme.onSurface
+    }
+    val from = t(if (note) "thread.noteFrom" else "thread.messageAuthorPrefix", "name" to authorName)
+    val sentAt = TimestampFormat.exact(message.created_at, LocalAppLocale.current)
+    val words = MaterialTheme.typography.bodyLarge.copy(
+        lineHeight = 23.sp,
+        textDecoration = if (message.done_at != null) TextDecoration.LineThrough else null,
+    )
+    Column(
+        Modifier
+            .then(if (note) Modifier.fillMaxWidth() else Modifier)
+            .then(if (pressed) Modifier.border(2.dp, scheme.onSurface.copy(alpha = 0.4f), shape) else Modifier)
+            .clip(shape)
+            .background(fill)
+            .then(if (failed) Modifier.dashed(scheme.error.copy(alpha = 0.6f), shape) else Modifier)
+            // A tap and a hold both open it: nobody has to know which.
+            .combinedClickable(onClickLabel = t("thread.more"), onLongClick = onPress, onClick = onPress)
+            .semantics {
+                if (!note) text = AnnotatedString(from)
+                stateDescription = sentAt
             }
-            val links = message.promoted_tasks.orEmpty()
-            if (links.size > 1 && onOpenTask != null) {
-                Column {
-                    links.forEach { link -> SecondaryButton(onClick = { onOpenTask(link.id) }, compact = true) { Text(link.title) } }
-                }
-            }
-            MessageMetaLine(
-                message = message,
-                authorName = authorName,
-                doneByName = doneByName,
-                onRetry = onRetry,
-                onOpenTask = onOpenTask,
-                onSendAgain = onSendAgain,
-                onCall = onCall,
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (note) Text(from, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = ink)
+        if (message.body.isNotBlank() && note && references != null) {
+            // An internal note only: the words to a customer are never read for references.
+            ReferenceText(text = message.body, source = references, style = words.copy(color = ink))
+        } else if (message.body.isNotBlank()) {
+            Text(phonesPressable(message.body, onSelectPhone), style = words, color = ink)
+        }
+        files?.let {
+            Spacer(Modifier.height(8.dp))
+            it()
+        }
+        if (gettingFiles) {
+            Text(
+                t("thread.addingFiles"),
+                style = MaterialTheme.typography.bodySmall,
+                color = ink,
+                modifier = Modifier.padding(top = 4.dp).announcesChanges(),
+            )
+        }
+    }
+}
+
+private fun Modifier.dashed(color: Color, shape: Shape): Modifier = drawBehind {
+    val width = 2.dp.toPx()
+    drawOutline(
+        shape.createOutline(size, layoutDirection, this),
+        color,
+        // Half of it is outside the shape, and clipped.
+        style = Stroke(width * 2, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+    )
+}
+
+/** A phone number in a text can be pressed. */
+@Composable
+private fun phonesPressable(body: String, onSelect: ((String) -> Unit)?): AnnotatedString = remember(body, onSelect) {
+    buildAnnotatedString {
+        append(body)
+        if (onSelect == null) return@buildAnnotatedString
+        for (phone in messagePhones(body)) {
+            addLink(
+                LinkAnnotation.Clickable(
+                    tag = phone.e164,
+                    styles = TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline)),
+                    linkInteractionListener = { onSelect(phone.e164) },
+                ),
+                phone.start,
+                phone.end,
             )
         }
     }
@@ -393,28 +409,39 @@ private fun MessageMedia(
     }
 }
 
-/** The quiet line under a bubble: time · delivery state · done · pin · task. */
+/** The one line under a text that is a task: when it is, and the way to open it. Gone once it is done. */
+@Composable
+private fun TaskWords(link: MessageTaskLink, planned: TaskRow?, ours: Boolean, onOpenTask: ((taskId: String) -> Unit)?) {
+    val locale = LocalAppLocale.current
+    val opens = t("thread.openTaskAria", "title" to link.title)
+    // Right under the text it belongs to; the rest of the room a thumb needs is the gap to the next one.
+    Box(
+        Modifier
+            .clickable(enabled = onOpenTask != null, onClickLabel = opens, role = Role.Button) { onOpenTask?.invoke(link.id) }
+            .heightIn(min = 44.dp)
+            .widthIn(min = 48.dp)
+            .padding(horizontal = 4.dp),
+        contentAlignment = if (ours) Alignment.TopEnd else Alignment.TopStart,
+    ) {
+        Text(
+            planned?.time?.let { t("thread.taskWhen", "when" to formatWhen(it, ZonedDateTime.now(), locale)) } ?: t("thread.task"),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (planned?.late == true) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Whether the last text arrived, or why one didn't and the one thing to do about it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MessageMetaLine(
+private fun DeliveryLine(
     message: Message,
-    /** The teammate who sent this, for an outbound message in a shared inbox. */
-    authorName: String?,
-    doneByName: String?,
     onRetry: () -> Unit,
-    onOpenTask: ((taskId: String) -> Unit)? = null,
-    onSendAgain: (() -> Unit)? = null,
-    onCall: (() -> Unit)? = null,
+    onSendAgain: (() -> Unit)?,
+    onCall: (() -> Unit)?,
 ) {
-    val outbound = message.direction == MessageDirection.OUTBOUND
-    val locale = LocalAppLocale.current
+    val label = deliveryLabel(message, LocalAppLocale.current) ?: return
     val failed = message.status == MessageStatus.FAILED
-    // #241: the reason, not the vendor code it was derived from.
-    val optedOut = failed &&
-        failureReasonOf(message.error_reason, message.error_code) ==
-        CarrierFailureReason.OPT_OUT
-    val delivered = outbound && !failed &&
-        (message.status == MessageStatus.SENT || message.status == MessageStatus.DELIVERED)
     val failureAction = if (failed && !message.automated) {
         sendFailureAction(message.error_reason, message.error_code)
     } else {
@@ -429,124 +456,19 @@ private fun MessageMetaLine(
         message.retryable -> t("thread.retry") to onRetry
         else -> null
     }
-
-    // Flows onto a second line at a large text size, so Retry is never squeezed out.
+    // Flows onto a second line at a large text size, so the button is never squeezed out.
     FlowRow(
-        Modifier.padding(top = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        Modifier.padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        if (message.pinned_at != null) {
-            Icon(
-                Icons.Outlined.PushPin,
-                contentDescription = t("thread.pinned"),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(IconSize.Small),
-            )
-        }
-        // #217: the task indicator opens that message's task detail. The link
-        // id rides promoted_task / task / task_id; when present the icon becomes
-        // a tap target (olive-tinted to read as actionable). A has_task with no
-        // resolvable id (shouldn't happen) stays a static muted marker.
-        val taskId = message.promoted_task?.id ?: message.task?.id ?: message.task_id
-        if (message.promoted_tasks.orEmpty().size <= 1 && (message.has_task || taskId != null)) {
-            val openTask: (() -> Unit)? =
-                if (taskId != null && onOpenTask != null) {
-                    { onOpenTask(taskId) }
-                } else {
-                    null
-                }
-            Icon(
-                Icons.Outlined.TaskAlt,
-                contentDescription = if (openTask != null) t("thread.openTask")
-                else t("thread.hasTask"),
-                tint = if (openTask != null) MaterialTheme.colorScheme.secondary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = if (openTask != null) {
-                    Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = openTask)
-                        .padding(4.dp)
-                        .size(IconSize.Small)
-                } else {
-                    Modifier.size(IconSize.Small)
-                },
-            )
-        }
-
-        val quiet = buildList {
-            // "Dana · 7:18 AM · Delivered", matching the web's order.
-            if (outbound && authorName != null) add(authorName)
-            add(bubbleTime(message.created_at))
-            if (outbound && !failed) deliveryLabel(message, locale)?.let { add(it) }
-        }
-        // Delivery-state swaps (Sending… → Sent → Delivered) fade instead of
-        // snapping; the initial cached paint renders without animation.
-        AnimatedContent(
-            targetState = quiet.joinToString(", "),
-            transitionSpec = {
-                fadeIn(tween(durationMillis = 180)) togetherWith
-                    fadeOut(tween(durationMillis = 120))
-            },
-            label = "delivery-line",
-        ) { line ->
-            Text(
-                line,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        // The lime mark lands with a small spring when delivery confirms.
-        AnimatedVisibility(
-            visible = delivered,
-            enter = scaleIn(
-                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                initialScale = 0.4f,
-            ) + fadeIn(),
-            exit = fadeOut(),
-        ) {
-            Icon(
-                Icons.Outlined.Check,
-                contentDescription = null,
-                tint = limeMark(),
-                modifier = Modifier.size(IconSize.Small),
-            )
-        }
-        if (failed) {
-            Text(
-                deliveryLabel(message, locale).orEmpty(),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = if (optedOut) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.error,
-            )
-        }
-        if (followUp != null) {
-            Text(
-                followUp.first,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier
-                    .touchTarget()
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.errorContainer)
-                    .clickable(onClick = followUp.second)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-        }
-        if (message.done_at != null) {
-            Text(
-                doneByName?.let { t("thread.doneBy", "name" to it) } ?: t("thread.done"),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.announcesChanges(),
+        )
+        followUp?.let { (words, act) -> SecondaryButton(onClick = act, compact = true) { Text(words) } }
     }
 }
 
@@ -565,19 +487,36 @@ fun PendingBubble(
     modifier: Modifier = Modifier,
     onSendNow: () -> Unit = {},
     onDelete: () -> Unit = {},
+    onDeleteNote: () -> Unit = {},
 ) {
+    if (pending.note != null) {
+        Column(
+            modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
+        ) {
+            WaitingNoteText(
+                pending.note,
+                onRetry = onSendNow,
+                onDelete = onDeleteNote,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(NOTE_SHAPE)
+                    .background(NoteYellow.fill())
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+        }
+        return
+    }
     Column(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 4.dp),
+            .padding(start = 16.dp + OTHER_SIDE, end = 16.dp, top = 3.dp, bottom = 3.dp),
         horizontalAlignment = Alignment.End,
     ) {
         Column(
             Modifier
-                .widthIn(max = 300.dp)
                 .clip(OUTBOUND_SHAPE)
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.85f))
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             if (pending.mediaCount > 0) {
                 Text(
@@ -593,10 +532,7 @@ fun PendingBubble(
             if (pending.body.isNotBlank()) {
                 Text(
                     pending.body,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                    ),
+                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 23.sp),
                     color = MaterialTheme.colorScheme.onPrimary,
                 )
             }
@@ -611,7 +547,7 @@ fun PendingBubble(
                 pending.queued -> t("thread.queuedOffline")
                 else -> t("thread.sending")
             },
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+            style = MaterialTheme.typography.bodySmall,
             color = if (pending.blockedReason != null) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 3.dp),
@@ -626,147 +562,29 @@ fun PendingBubble(
                     modifier = Modifier.touchTarget(),
                     compact = true,
                 ) {
-                    Text(t("thread.sendNow"), style = MaterialTheme.typography.labelSmall)
+                    Text(t("thread.sendNow"))
                 }
                 SecondaryButton(
                     compact = true,
                     onClick = onDelete,
                     modifier = Modifier.touchTarget(),
                 ) {
-                    Text(
-                        t("common.delete"),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
+                    Text(t("common.delete"))
                 }
             }
         }
     }
 }
 
-/** Icon for a system/task micro-row, by audit event type. */
-private fun eventIcon(type: String?): ImageVector = when {
-    type == null -> Icons.Outlined.Info
-    type.startsWith("task_") || type == "message_done" || type == "message_undone" ->
-        Icons.Outlined.Checklist
-
-    type == "missed_call" || type == "call_completed" -> Icons.Outlined.Call
-    type.startsWith("opt") || type == "consent_attested" -> Icons.Outlined.Lock
-    else -> Icons.Outlined.Info
-}
-
-/**
- * System/task micro-row ("Dana moved this to Closed"): a 22dp icon well and a
- * quiet 12sp line, indented off the bubble rail (spec 21).
- *
- * #465: a line that NAMES something the reader can go to (a task, the message
- * a done line quotes) takes them there. The rest state has to say so on its
- * own — there is no hover on a phone — so the icon well fills with the primary
- * tint and the sentence is underlined. Ripple on press comes free with
- * `clickable`. Lines that name nothing stay exactly as quiet as they were.
- */
+/** When a stretch of talk began: "Today 8:27 AM". */
 @Composable
-fun EventLine(
-    text: String,
-    timeIso: String,
-    modifier: Modifier = Modifier,
-    eventType: String? = null,
-    /** A transcribed voicemail's words, shown under the line. Null otherwise. */
-    transcript: String? = null,
-    voicemailIntake: VoicemailIntake? = null,
-    /** Where this line goes, if anywhere. Null leaves the row inert. */
-    onClick: (() -> Unit)? = null,
-    /** Read out in place of the bare sentence, so the target is spoken too. */
-    clickLabel: String? = null,
-    /** An action beside the line, e.g. "Make a task" on an answered call (D64). */
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    val actionable = onClick != null
-    Row(
-        modifier
-            .fillMaxWidth()
-            .then(
-                if (onClick != null) {
-                    Modifier
-                        .touchTarget()
-                        .clickable(
-                            onClickLabel = clickLabel,
-                            onClick = onClick,
-                        )
-                } else {
-                    Modifier
-                }
-            )
-            .padding(horizontal = 30.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Box(
-            Modifier
-                .size(22.dp)
-                .background(
-                    if (actionable) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                    CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                eventIcon(eventType),
-                contentDescription = null,
-                tint = if (actionable) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.secondary
-                },
-                modifier = Modifier.size(IconSize.Small),
-            )
-        }
-        Spacer(Modifier.width(9.dp))
-        Column(Modifier.weight(1f, fill = false).padding(top = 2.dp)) {
-            Text(
-                "$text, ${bubbleTime(timeIso)}",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    textDecoration =
-                        if (actionable) TextDecoration.Underline else null,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            VoicemailIntakeSummary(voicemailIntake)
-            // The voicemail's words, right where the message is. Without them
-            // this line only says a voicemail exists, which still leaves the
-            // reader having to go and play it.
-            if (transcript != null) {
-                VoicemailTranscript(
-                    transcript,
-                    // An actionable event line is clickable; forward it, or the
-                    // copy gesture would swallow the tap that follows the link.
-                    onRowTap = onClick,
-                    modifier = Modifier.padding(top = 3.dp),
-                )
-            }
-        }
-        trailing?.invoke()
-    }
-}
-
-/** Centered day label ("Today"), no hairlines (spec 21). */
-@Composable
-fun DayDividerLine(label: String, modifier: Modifier = Modifier) {
+internal fun TimeHeadingLine(label: String, modifier: Modifier = Modifier) {
     Text(
         label,
-        style = MaterialTheme.typography.labelSmall.copy(
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-        ),
+        style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics { heading() },
     )
 }
 

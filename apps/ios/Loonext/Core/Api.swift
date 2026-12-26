@@ -418,23 +418,6 @@ struct TasksApi: Sendable {
         try await api.get("/v1/tags", companyId: companyId)
     }
 
-    /// THE one completion path (D14/T2): flip done on the SOURCE MESSAGE.
-    /// Idempotent server-side; derived task done updates ride message.status.
-    func setDone(companyId: String, messageId: String, done: Bool) async throws -> Message {
-        try await api.patch(
-            "/v1/messages/\(messageId)",
-            body: JSONValue.object(["done": .bool(done)]),
-            companyId: companyId
-        )
-    }
-
-    /// D64: done for a task of either source (see `taskDoneRoute`).
-    func setTaskDone(companyId: String, taskId: String, messageId: String?, done: Bool) async throws {
-        try await writeTaskDone(
-            api: api, companyId: companyId, taskId: taskId, messageId: messageId, done: done
-        )
-    }
-
     func members(companyId: String) async throws -> Page<Member> {
         try await api.get("/v1/members", companyId: companyId, cacheInMemory: true)
     }

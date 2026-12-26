@@ -1,7 +1,7 @@
-import { BILLING_CURRENCIES, DEFAULT_BILLING_CURRENCY, formatMoney } from '@loonext/shared';
-import type { BillingCurrency, Locale } from '@loonext/shared';
+import { BILLING_CURRENCIES, DEFAULT_BILLING_CURRENCY, formatMoney, PAID_BY_HAND } from '@loonext/shared';
+import type { BillingCurrency, Locale, PaidBy, PaidByHand } from '@loonext/shared';
 
-import type { Translate } from "@/i18n/translate";
+import type { MessageKey, Translate } from "@/i18n/translate";
 import type { ConversationEvent, ConversationEventType } from "@/lib/api/types";
 
 /**
@@ -28,6 +28,23 @@ import type { ConversationEvent, ConversationEventType } from "@/lib/api/types";
  * moved: the currency fallback and the refund's zero-is-absent rule below are
  * theirs, not a web opinion.
  */
+
+/** What each way of paying is called. */
+export const PAID_BY_KEYS: Record<PaidBy, MessageKey> = {
+  card: "payments.byCard",
+  cash: "payments.byCash",
+  cheque: "payments.byCheque",
+  transfer: "payments.byTransfer",
+  other: "payments.byOther",
+};
+
+/** The same ways, as a whole thing to press. */
+export const PAID_WAY_KEYS: Record<PaidByHand, MessageKey> = {
+  cash: "payments.paidCash",
+  cheque: "payments.paidCheque",
+  transfer: "payments.paidTransfer",
+  other: "payments.paidOther",
+};
 
 const AMOUNT_KEY = "amount_cents";
 const REFUNDED_AMOUNT_KEY = "amount_refunded_cents";
@@ -179,11 +196,29 @@ export function paymentEventLine(
   locale: Locale,
 ): string {
   const amount = paymentEventAmount(event, locale);
-  const line = paymentHeadline(type, by, amount, t);
+  const line = byHandLine(event, type, by, amount, t) ?? paymentHeadline(type, by, amount, t);
   const description = paymentEventDescription(event);
   return description
     ? t("thread.sysPaymentWithDescription", { line, description })
     : line;
+}
+
+/** D230: what somebody wrote down themselves, which names them and not the customer. */
+function byHandLine(
+  { payload }: ConversationEvent,
+  type: NarratedPaymentEventType,
+  by: string,
+  amount: string | null,
+  t: Translate,
+): string | null {
+  if (amount === null) return null;
+  const how = PAID_BY_HAND.find((way) => way === payload.paid_by);
+  if (type === "payment_paid" && how) {
+    return t("thread.sysPaymentByHand", { by, amount, how: t(PAID_BY_KEYS[how]).toLocaleLowerCase(t.locale) });
+  }
+  if (type !== "payment_requested") return null;
+  if (payload.reopened === true) return t("thread.sysPaymentReopened", { by, amount });
+  return payload.written_down === true ? t("thread.sysPaymentOwed", { by, amount }) : null;
 }
 
 function paymentHeadline(

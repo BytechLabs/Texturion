@@ -1,6 +1,11 @@
 package com.loonext.android.features.thread
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.IconButton
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.IconSize
 import android.content.Context
@@ -8,18 +13,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -110,7 +111,11 @@ internal fun catchUpHintShown(
     answeredId: String?,
 ): Boolean = offered && !recapOpen && newestNotMineId != null && answeredId != newestNotMineId
 
-/** Remembers whether each conversation's pin list was left open. */
+/**
+ * What somebody pinned, said in full words on one line (D245): an address, a
+ * gate code. Pressing it goes to the message. With several, the newest shows
+ * and the rest open under it, which each conversation remembers.
+ */
 @Composable
 internal fun PinnedStack(
     conversationId: String,
@@ -118,86 +123,61 @@ internal fun PinnedStack(
     onJump: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    var expanded by remember(conversationId) {
+    var open by remember(conversationId) {
         mutableStateOf(readPinsOpen(context, conversationId))
     }
-    val newest = pinned.firstOrNull() ?: return
+    if (pinned.isEmpty()) return
     val multiple = pinned.size > 1
-    val actionLabel = if (multiple) {
-        t(if (expanded) "thread.collapse" else "thread.expand")
-    } else {
-        t("thread.pinnedJump")
-    }
-    val photo = t("thread.photo")
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 5.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(MaterialTheme.colorScheme.surface)
+            .then(if (open) Modifier.heightIn(max = 192.dp).verticalScroll(rememberScrollState()) else Modifier),
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClickLabel = actionLabel) {
-                    if (multiple) {
-                        expanded = !expanded
-                        writePinsOpen(context, conversationId, expanded)
-                    } else {
-                        onJump(newest.id)
+        (if (open) pinned else pinned.take(1)).forEachIndexed { index, message ->
+            val words = snippetOf(message)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .clickable(role = Role.Button, onClickLabel = t("thread.pinnedJump")) { onJump(message.id) }
+                        .heightIn(min = 48.dp)
+                        .padding(start = 16.dp, end = if (multiple) 0.dp else 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Outlined.PushPin,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(IconSize.Small),
+                    )
+                    Text(
+                        words,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (!multiple) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(IconSize.Default),
+                        )
                     }
                 }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Icons.Filled.PushPin,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(IconSize.Small),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                t("thread.pinnedCount", "count" to pinned.size.toString()),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (multiple) {
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (multiple && expanded) {
-            Column(Modifier.heightIn(max = 192.dp).verticalScroll(rememberScrollState())) {
-                pinned.forEach { message ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable(role = Role.Button) { onJump(message.id) }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            message.body.ifBlank { photo },
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            bubbleTime(message.created_at),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (multiple && index == 0) {
+                    IconButton(onClick = {
+                        open = !open
+                        writePinsOpen(context, conversationId, open)
+                    }) {
+                        Icon(
+                            if (open) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = if (open) t("thread.collapse") else t("thread.pinnedCount", "count" to "${pinned.size}"),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(IconSize.Default),
                         )
                     }
                 }

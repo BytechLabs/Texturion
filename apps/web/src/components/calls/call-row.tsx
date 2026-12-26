@@ -5,36 +5,33 @@
  * /calls log and the contact detail's call history render the identical row
  * grammar: 38px tinted-initial avatar, 14px name, 11.5px tabular time, a muted
  * direction glyph, the outcome pill (inbound missed = the row's ONE tinted
- * element, accent budget #64), inline voicemail playback. #734: the row is quiet. It
- * draws ONE primary action (Call back for a missed call or voicemail, Message
- * for any other), and a tap on the row opens the call's details, never the
- * conversation. Everything else is in the row's ⋯ / right-click menu.
+ * element, accent budget #64), inline voicemail playback. #734: the row is quiet. A
+ * missed call or a voicemail draws Call back, no other call draws a button, and
+ * a tap on the row opens the call's details, never the conversation. Everything
+ * else is on that page and in the row's right-click menu.
  */
 import { avatarInitials, hasVoicemailIntake } from "@loonext/shared";
 import {
-  MessageSquare,
   Phone,
   PhoneIncoming,
   PhoneMissed,
   PhoneOutgoing,
+  Voicemail,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 
 import {
   screeningLabel,
   VoicemailPlayer,
 } from "@/components/calls/voicemail-player";
 import { VoicemailIntakeSummary } from "@/components/calls/voicemail-intake-summary";
+import { BlockedBadge } from "@/components/blocked/blocked-badge";
 import {
-  CallActionsMenu,
-  callMessageHref,
-  callPrimaryAction,
+  callBackTarget,
+  callWantsCallBack,
   useCallActions,
 } from "@/components/calls/call-actions";
 import { usePlaceCall } from "@/components/calls/call-button";
-import { openNewTask } from "@/components/tasks/new-task";
-import { NewContactDialog } from "@/components/contacts/new-contact-dialog";
 import { VoicemailTranscript } from "@/components/calls/voicemail-transcript";
 import { avatarColorClass } from "@/components/shell/avatar-color";
 import { useT } from '@/i18n/provider';
@@ -43,7 +40,6 @@ import { useAiSettings } from "@/lib/api/ai-settings";
 import { useActiveCompany } from "@/lib/company/provider";
 import { callerName, callOutcomeLabel, knownCaller } from "@/lib/format/call";
 import { RecordContextMenu } from "@/components/ui/record-menu";
-import { CopyablePhoneNumber, phoneCopyOnHover } from "@/components/ui/copyable-phone-number";
 import { Timestamp } from "@/components/ui/timestamp";
 import { cn } from "@/lib/utils";
 
@@ -52,12 +48,9 @@ import { cn } from "@/lib/utils";
  *  call PhoneIncoming, outbound calls PhoneOutgoing. Muted always; the
  *  warning tint stays the OutcomePill's alone (accent budget #64). */
 function DirectionIcon({ call }: { call: Call }) {
-  const Icon =
-    call.direction === "outbound"
-      ? PhoneOutgoing
-      : (call.outcome === "missed"
-        ? PhoneMissed
-        : PhoneIncoming);
+  const incoming = call.outcome === "voicemail" ? Voicemail : PhoneIncoming;
+  const received = call.outcome === "missed" ? PhoneMissed : incoming;
+  const Icon = call.direction === "outbound" ? PhoneOutgoing : received;
   return (
     <Icon
       aria-hidden
@@ -68,11 +61,12 @@ function DirectionIcon({ call }: { call: Call }) {
 }
 
 /** The one tinted element per row (accent budget): INBOUND misses only —
- *  an outbound no-answer is not crew-actionable urgency. */
-function OutcomePill({ call }: { call: Call }) {
+ *  an outbound no-answer is not crew-actionable urgency, and nobody calls a
+ *  blocked number back. */
+function OutcomePill({ call, blocked }: { call: Call; blocked: boolean }) {
   const t = useT();
   const label = callOutcomeLabel(call, t);
-  if (call.outcome === "missed" && call.direction !== "outbound") {
+  if (call.outcome === "missed" && call.direction !== "outbound" && !blocked) {
     // "Missed" / "No answer" — fixed and short, so it never yields. `shrink-0`
     // matters even here: a pill that shrinks breaks its text at the space and
     // becomes a two-line rounded rect, which is worse than anything it saves.
@@ -102,30 +96,9 @@ export function CallRow({ call }: { call: Call }) {
   const t = useT();
   const name = callerName(call, t);
   const screening = screeningLabel(call.screening_result, call.caller_name, t);
-  const [adding, setAdding] = useState(false);
-  const canMakeTask = call.outcome === "answered" && Boolean(call.conversation_id);
   // #712: one action list for the ⋯ button and the right-click menu. #734:
   // it holds every action that leaves the row, so the row draws only one.
-  const { actions, deleteDialog } = useCallActions({
-    callSessionId: call.call_session_id,
-    canMakeTask,
-    // Radix closes the menu and gives focus back first; opening in the same tick loses it.
-    onMakeTask: () => setTimeout(() => openNewTask({
-      conversationId: call.conversation_id ?? undefined,
-      contactId: call.contact_id ?? undefined,
-      contactName: name,
-      title: t("thread.callTaskTitle", { name }),
-      call: { id: call.id },
-    }), 0),
-    onAddContact: () => setAdding(true),
-    callId: call.id,
-    callerName: name,
-    hasVoicemail: (call.voicemail_seconds ?? 0) > 0,
-    conversationId: call.conversation_id,
-    contactId: call.contact_id,
-    callerE164: call.caller_e164,
-    allowedActions: call.allowed_actions,
-  });
+  const { actions, dialogs, blocked } = useCallActions(call);
   const body = (
     <>
       <span
@@ -142,20 +115,13 @@ export function CallRow({ call }: { call: Call }) {
           {/* #734: the name is the row's one link, stretched over the row, so
               a tap anywhere opens the call's details and the keyboard has one
               stop for it. The controls below sit above it (z-[1]). */}
-          <span className="group/phone flex min-w-0 items-center gap-1">
+          <span className="flex min-w-0 items-center gap-1">
             <Link
               href={`/calls/${call.call_session_id}`}
               className="truncate text-[14px] font-medium text-app-ink after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               {name}
             </Link>
-            {!call.contact_name && !call.caller_name && call.caller_e164 && (
-              <CopyablePhoneNumber
-                number={call.caller_e164}
-                iconOnly
-                className={cn("relative z-[1] size-6 shrink-0 justify-center text-app-muted", phoneCopyOnHover)}
-              />
-            )}
           </span>
           <span className="shrink-0 text-[11.5px] tabular-nums text-app-muted-2">
             <Timestamp at={call.started_at} style="short" />
@@ -178,12 +144,13 @@ export function CallRow({ call }: { call: Call }) {
               stop reading. It is also a judgement about the CALLER, not about how
               the call went, so it belongs before the outcome rather than after
               it: it tells you whether the rest of the line is worth reading. */}
-          {screening && (
+          {blocked && <BlockedBadge />}
+          {screening && !blocked && (
             <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-app-inset px-2 py-0.5 text-[11px] font-medium text-app-muted dark:bg-white/5">
               {screening}
             </span>
           )}
-          <OutcomePill call={call} />
+          <OutcomePill call={call} blocked={blocked} />
         </span>
         {/* D43: the message itself, playable in place. */}
         {call.outcome === "voicemail" && call.voicemail_seconds ? (
@@ -216,20 +183,8 @@ export function CallRow({ call }: { call: Call }) {
           </span>
         ) : null}
       </span>
-      <span className="relative z-[1] -my-1 flex shrink-0 items-center">
-        <PrimaryAction call={call} name={name} />
-        {/* The rest of what a call offers, and delete (#691). Renders nothing
-            when no action is allowed. */}
-        <CallActionsMenu actions={actions} callerName={name} />
-      </span>
-      {adding && (
-        <NewContactDialog
-          open={adding}
-          onOpenChange={setAdding}
-          prefillPhone={call.caller_e164 ?? ""}
-        />
-      )}
-      {deleteDialog}
+      {callWantsCallBack(call) && !blocked && <CallBackButton call={call} name={name} />}
+      {dialogs}
     </>
   );
 
@@ -258,38 +213,19 @@ function VoicemailIntakeSetup() {
  * #734: the one inline action, an icon button with its name spoken. A full
  * touch target (`tap-target` pads the 32px button to 44px).
  */
-function PrimaryAction({ call, name }: { call: Call; name: string }) {
-  const t = useT();
+function CallBackButton({ call, name }: { call: Call; name: string }) {
   const { place, busy } = usePlaceCall();
-  const kind = callPrimaryAction(call);
-  if (kind === null) return null;
-  const className =
-    "tap-target grid size-8 shrink-0 place-items-center rounded-full text-app-ink transition-colors duration-150 hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
-  if (kind === "call-back") {
-    const label = t("shell.callActionCallBackFor", { name });
-    return (
-      <button
-        type="button"
-        aria-label={label}
-        title={label}
-        className={className}
-        disabled={busy}
-        onClick={() =>
-          place({
-            conversationId: call.conversation_id ?? undefined,
-            contactId: call.conversation_id ? undefined : (call.contact_id ?? undefined),
-            contactName: name,
-          })
-        }
-      >
-        <Phone aria-hidden className="size-4" strokeWidth={1.75} />
-      </button>
-    );
-  }
-  const label = t("shell.callActionMessageFor", { name });
+  const label = useT()("shell.callActionCallBackFor", { name });
   return (
-    <Link href={callMessageHref(call) ?? "/inbox"} aria-label={label} title={label} className={className}>
-      <MessageSquare aria-hidden className="size-4" strokeWidth={1.75} />
-    </Link>
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className="tap-target relative z-[1] -my-1 grid size-8 shrink-0 place-items-center rounded-full text-app-ink transition-colors duration-150 hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      disabled={busy}
+      onClick={() => place({ ...callBackTarget(call), contactName: name })}
+    >
+      <Phone aria-hidden className="size-4" strokeWidth={1.75} />
+    </button>
   );
 }

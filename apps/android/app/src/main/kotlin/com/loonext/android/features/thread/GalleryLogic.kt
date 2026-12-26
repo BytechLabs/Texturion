@@ -1,6 +1,9 @@
 package com.loonext.android.features.thread
 
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.GalleryItem
+import com.loonext.android.features.compose.MmsKind
+import com.loonext.android.features.compose.mmsKindOf
 import java.util.Locale
 
 /**
@@ -25,13 +28,25 @@ fun galleryItemsFor(view: GalleryView, items: List<GalleryItem>): List<GalleryIt
         GalleryView.Files -> items.filterNot { isGalleryImage(it) }
     }
 
-/** A file row's display name — MMS attachments have no file_name on record. */
-fun galleryFileName(item: GalleryItem): String =
+/** Whose photos and files: one conversation's, or everything a customer has. */
+data class GalleryScope(val owner: String, val id: String) {
+    companion object {
+        fun conversation(id: String) = GalleryScope("conversations", id)
+        fun contact(id: String) = GalleryScope("contacts", id)
+    }
+}
+
+/** What an item is called: its file name, or what it is when a text gave it none. */
+fun galleryItemLabel(item: GalleryItem, locale: String?): String =
     item.file_name?.takeIf { it.isNotBlank() }
-        ?: when (item.source) {
-            "mms" -> "Text-message attachment"
-            else -> "Attachment"
-        }
+        ?: AppStrings.translate(
+            locale,
+            when {
+                isGalleryImage(item) -> "thread.photo"
+                mmsKindOf(item.content_type) == MmsKind.Video -> "thread.mmsKindVideo"
+                else -> "thread.mmsKindFile"
+            },
+        )
 
 /** "312 B" / "48 KB" / "2.4 MB" — null when the size wasn't recorded. */
 fun gallerySizeLabel(sizeBytes: Long?): String? {

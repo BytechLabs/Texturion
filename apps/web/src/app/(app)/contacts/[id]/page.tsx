@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { isCarrierEnforcedOptOut } from "@/lib/api/types";
 
 import { useBlockedNumber } from "@/components/blocked/block-number";
+import { BlockedBadge } from "@/components/blocked/blocked-badge";
 import { CallButton } from "@/components/calls/call-button";
 import { NewTaskButton } from "@/components/tasks/new-task";
 import { ContactLanguage } from "@/components/contact-panel/contact-language";
@@ -32,6 +33,7 @@ import type {
   PhoneTab,
 } from "@/components/contacts/contact-tabs";
 import { ContactTags } from "@/components/contacts/contact-tags";
+import { QuoteCustomerButton } from "@/components/contacts/quote-customer";
 import { MergedFrom } from "@/components/contacts/merged-from";
 import { SettingsCard } from "@/components/settings/section";
 import { TimezoneSelect } from "@/components/settings/timezone-select";
@@ -375,11 +377,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
                   {t("appShell.contactOptedOutBadge")}
                 </Badge>
               )}
-              {blockedNumber.blocked && (
-                <Badge variant="outline">
-                  {t("blockedNumbers.blockedBadge")}
-                </Badge>
-              )}
+              {blockedNumber.blocked && <BlockedBadge />}
             </div>
           }
           meta={
@@ -412,6 +410,12 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
                     contact.name?.trim() || formatPhone(contact.phone_e164),
                 }}
               />
+              {!contact.opted_out && (
+                <QuoteCustomerButton
+                  contactId={contact.id}
+                  customerName={contact.name?.trim() || formatPhone(contact.phone_e164)}
+                />
+              )}
               <Button asChild>
                 <Link
                   href={
@@ -618,11 +622,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
             onChange={selectTab}
           />
         )}
-        <ContactHistory
-          contact={contact}
-          pane={paneOf(tab)}
-          conversationId={existingConversation?.id ?? null}
-        />
+        <ContactHistory contact={contact} pane={paneOf(tab)} />
       </div>
 
       {menuDialogs}

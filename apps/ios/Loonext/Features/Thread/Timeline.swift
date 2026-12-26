@@ -1,7 +1,80 @@
 import Foundation
 
-// The note itself shows its files, so a line per file would only repeat it.
-private let shownOnTheNote = "note_attachment_added"
+/// Nothing has come of it yet, and the money behind the line under the name says so.
+private let stillOpen: Set<String> = ["payment_requested", "quote_sent"]
+
+/// Taking something back leaves the line there was before it.
+private let takesBack: Set<String> = [
+    "quote_acceptance_reverted", "message_undone", "tag_removed", "spam_unmarked",
+]
+
+/// What a line is about, when several lines can be about one thing.
+private func subject(of event: ConversationEvent) -> String? {
+    if event.type == "assigned" || event.type == "status_changed" { return event.type }
+    let key: String
+    switch event.type.prefix(while: { $0 != "_" }) {
+    case "spam": return "spam"
+    case "payment": key = "payment_request_id"
+    case "quote": key = "quote_id"
+    case "task": key = "task_id"
+    case "tag": key = "tag_id"
+    case "message": key = "message_id"
+    default: return nil
+    }
+    return event.payload[key]?.stringValue.map { "\(key):\($0)" }
+}
+
+/// One line per thing, with the latest that happened to it (D243, D245): each
+/// payment, quote, task, tag and finished text, who has the conversation, and
+/// whether it is open. Something done and taken back leaves no line. While somebody
+/// still owes it or hasn't answered it, the money says so, and this says nothing.
+/// `fold-events.ts` and `Timeline.kt` fold the same way.
+func foldEvents(_ events: [ConversationEvent]) -> [ConversationEvent] {
+    var histories: [String: [ConversationEvent]] = [:]
+    for event in events.sorted(by: { $0.created_at < $1.created_at }) {
+        guard let about = subject(of: event) else { continue }
+        var history = histories[about] ?? []
+        let undone = event.payload["reopened"]?.boolValue == true || takesBack.contains(event.type)
+        if event.type == "assigned", event.payload["to"]?.stringValue == nil {
+            // Nobody has it, whoever had it before.
+            history = []
+        } else if event.type == "task_assigned", event.payload["to_user_id"]?.stringValue == nil {
+            history.removeAll { $0.type == "task_assigned" }
+        } else if undone, !history.isEmpty {
+            history.removeLast()
+        } else {
+            history.append(event)
+        }
+        histories[about] = history
+    }
+    let shown = Set(histories.values.compactMap(\.last).filter { !stillOpen.contains($0.type) }.map(\.id))
+    return events.filter { subject(of: $0) == nil || shown.contains($0.id) }
+}
+
+/// What sits among the texts: the calls, and a file of theirs that could not be kept.
+private let amongTheTexts: Set<String> = ["call_completed", "media_refused"]
+
+/// The events drawn among the texts. A call that ended in a voicemail is only the voicemail.
+func eventsAmongTexts(_ events: [ConversationEvent]) -> [ConversationEvent] {
+    func kind(_ event: ConversationEvent) -> String? { event.payload["kind"]?.stringValue }
+    func session(_ event: ConversationEvent) -> String? { event.payload["call_session_id"]?.stringValue }
+    let voicemails = Set(events.filter { kind($0) == "voicemail" }.map(session))
+    return events.filter { event in
+        guard amongTheTexts.contains(event.type) else { return false }
+        let becameVoicemail = kind(event) == nil && event.payload["outcome"]?.stringValue == "voicemail"
+        return !(becameVoicemail && voicemails.contains(session(event)))
+    }
+}
+
+/// What the conversation already shows, or what says nothing on its own.
+private let toldElsewhere: Set<String> = ["call_completed", "missed_call", "note_attachment_added"]
+
+/// What happened in a conversation that nobody said, newest first: behind "What happened" (D245).
+func whatHappened(_ events: [ConversationEvent]) -> [ConversationEvent] {
+    let shown = Set(eventsAmongTexts(events).map(\.id))
+    return foldEvents(events.filter { !shown.contains($0.id) && !toldElsewhere.contains($0.type) })
+        .sorted { $0.created_at > $1.created_at }
+}
 
 func foldTapbacks(_ messages: [Message]) -> (messages: [Message], reactions: [String: String]) {
     let loaded = Set(messages.map(\.id))
@@ -22,44 +95,6 @@ func foldTapbacks(_ messages: [Message]) -> (messages: [Message], reactions: [St
         folded.insert(event.id)
     }
     return (messages.filter { !folded.contains($0.id) }, reactions)
-}
-
-/// Pure thread-timeline assembly: messages + optimistic pending sends + audit
-/// events interleaved newest-first (the flipped scroll view renders index 0 at
-/// the bottom of the screen) with day dividers appended after each day's
-/// oldest item so they paint ABOVE the day — a 1:1 port of the Android
-/// Timeline.kt twin.
-
-/// The in-thread Messages · Notes · Events toggles; the last one can't turn off.
-struct ThreadFilter: Equatable, Sendable {
-    var messages = true
-    var notes = true
-    var events = true
-
-    var enabledCount: Int {
-        [messages, notes, events].filter { $0 }.count
-    }
-
-    func toggledMessages() -> ThreadFilter {
-        if messages && enabledCount == 1 { return self }
-        var next = self
-        next.messages.toggle()
-        return next
-    }
-
-    func toggledNotes() -> ThreadFilter {
-        if notes && enabledCount == 1 { return self }
-        var next = self
-        next.notes.toggle()
-        return next
-    }
-
-    func toggledEvents() -> ThreadFilter {
-        if events && enabledCount == 1 { return self }
-        var next = self
-        next.events.toggle()
-        return next
-    }
 }
 
 /// A locally-queued outbound send awaiting the server's queued row.
@@ -88,45 +123,41 @@ struct PendingSend: Identifiable, Equatable, Sendable {
     /// automatically — an answer is not an outage — so the row waits for the
     /// person and says why.
     var blockedReason: String? = nil
+    /// D226: set for a private note, which the customer never sees.
+    var note: WaitingNote? = nil
 
     var id: String { localId }
 }
 
 enum TimelineItem: Identifiable {
-    case message(Message)
+    /// `opensRun` is true on the first of several from one person in a row.
+    case message(Message, opensRun: Bool)
     case pending(PendingSend)
-    case event(ConversationEvent)
-    case dayDivider(label: String, isoDay: String)
+    /// A call carries the time a heading would have said: one line, not two.
+    case event(ConversationEvent, time: String?)
+    /// When a stretch of talk began: "Today 8:27 AM", so no text needs a time of its own.
+    case timeHeading(label: String, firstKey: String)
 
     var key: String {
         switch self {
-        case .message(let message): "m:\(message.id)"
+        case .message(let message, _): "m:\(message.id)"
         case .pending(let pending): "p:\(pending.localId)"
-        case .event(let event): "e:\(event.id)"
-        case .dayDivider(_, let isoDay): "d:\(isoDay)"
+        case .event(let event, _): "e:\(event.id)"
+        case .timeHeading(_, let firstKey): "t:\(firstKey)"
         }
     }
 
     var id: String { key }
-
-    var createdAt: String {
-        switch self {
-        case .message(let message): message.created_at
-        case .pending(let pending): pending.createdAt
-        case .event(let event): event.created_at
-        case .dayDivider(_, let isoDay): isoDay
-        }
-    }
 }
 
-private func matchesFilter(_ message: Message, _ filter: ThreadFilter) -> Bool {
-    message.direction == MessageDirection.note ? filter.notes : filter.messages
-}
+/// After this long a new time heading starts.
+private let timeGap: TimeInterval = 60 * 60
 
-/// Events older than the oldest loaded message would interleave at the wrong
-/// place, so they stay hidden until the message history is at least that deep
-/// (the web applies the same rule). Once all messages are loaded, everything
-/// shows.
+/// Texts from one person this close together are one run, and the name is said once.
+private let runGap: TimeInterval = 3 * 60
+
+/// The events to draw among the texts. One older than the oldest loaded text would
+/// sit in the wrong place, so it waits until the texts go back that far.
 func visibleEvents(
     _ events: [ConversationEvent],
     oldestLoadedMessageAt: String?,
@@ -136,7 +167,7 @@ func visibleEvents(
     /// stray lines floating above a gap.
     newestLoadedMessageAt: String? = nil
 ) -> [ConversationEvent] {
-    let lines = events.filter { $0.type != shownOnTheNote }
+    let lines = eventsAmongTexts(events)
     let inWindow: [ConversationEvent]
     if allMessagesLoaded {
         inWindow = lines
@@ -149,107 +180,93 @@ func visibleEvents(
     return inWindow.filter { $0.created_at <= newestLoadedMessageAt }
 }
 
-/// Build the newest-first item list. `messages` and `events` arrive in server
-/// DESC order; `pending` rows always render newest (they were typed just now).
+private func sender(of message: Message) -> String {
+    if message.direction == MessageDirection.inbound { return message.direction }
+    // An automated text is written in the owner's name; it is still not theirs.
+    if message.automated { return "\(message.direction):automation:\(message.automation ?? "")" }
+    return "\(message.direction):\(message.sent_by_user_id ?? "")"
+}
+
+private struct Said {
+    let at: Date
+    let id: String
+    let item: TimelineItem
+}
+
+/// What the conversation draws (D245): texts and the crew's notes, the calls where
+/// they happened, and a heading for each new day and each long silence. Newest
+/// first, because the list is drawn from the bottom up. A text still going out was
+/// typed just now, so it is always the newest.
 func buildTimeline(
     messages: [Message],
     events: [ConversationEvent],
     pending: [PendingSend],
-    filter: ThreadFilter,
     allMessagesLoaded: Bool,
     calendar: Calendar,
     now: Date,
-    /// #228: the reader's language, for the day dividers this builds. Defaults
-    /// to English so the pure callers — and the tests that pin the divider text
-    /// — read exactly as they did; the screen passes `\.appLocale`. The Android
-    /// twin takes it in the same place, for the same reason.
+    /// #228: the reader's language, for the headings. Nil reads as English.
     locale: String? = nil,
     /// #718: the window ends below the newest message (see `visibleEvents`).
     awayFromNewest: Bool = false
 ) -> [TimelineItem] {
-    let oldestMessageAt = messages.last?.created_at
-    let shownEvents = filter.events
-        ? visibleEvents(
-            events,
-            oldestLoadedMessageAt: oldestMessageAt,
-            allMessagesLoaded: allMessagesLoaded,
-            newestLoadedMessageAt: awayFromNewest ? messages.first?.created_at : nil
-        )
-        : []
-    let shownMessages = messages.filter { matchesFilter($0, filter) }
-
-    // Merge two DESC streams by (created_at, id) DESC.
-    var merged: [TimelineItem] = []
-    merged.reserveCapacity(shownMessages.count + shownEvents.count)
-    var mi = 0
-    var ei = 0
-    while mi < shownMessages.count || ei < shownEvents.count {
-        let message = mi < shownMessages.count ? shownMessages[mi] : nil
-        let event = ei < shownEvents.count ? shownEvents[ei] : nil
-        let takeMessage: Bool
-        switch (message, event) {
-        case (nil, _):
-            takeMessage = false
-        case (_, nil):
-            takeMessage = true
-        case (let m?, let e?):
-            takeMessage = m.created_at != e.created_at
-                ? m.created_at > e.created_at
-                : m.id >= e.id
-        }
-        if takeMessage, let message {
-            merged.append(.message(message))
-            mi += 1
-        } else if let event {
-            merged.append(.event(event))
-            ei += 1
-        }
+    let shownEvents = visibleEvents(
+        events,
+        oldestLoadedMessageAt: messages.last?.created_at,
+        allMessagesLoaded: allMessagesLoaded,
+        newestLoadedMessageAt: awayFromNewest ? messages.first?.created_at : nil
+    )
+    func said(_ at: String, _ id: String, _ item: TimelineItem) -> Said? {
+        parseWireTimestamp(at).map { Said(at: $0, id: id, item: item) }
     }
+    let texts = messages.compactMap { said($0.created_at, $0.id, .message($0, opensRun: true)) }
+    let calls = shownEvents.compactMap { said($0.created_at, $0.id, .event($0, time: nil)) }
+    let waiting = pending
+        .sorted { $0.createdAt < $1.createdAt }
+        .compactMap { said($0.createdAt, $0.localId, .pending($0)) }
+    let rows = (texts + calls).sorted { ($0.at, $0.id) < ($1.at, $1.id) } + waiting
 
-    // Pending sends sit at the very bottom (newest) — newest pending first.
-    var withPending: [TimelineItem] = []
-    withPending.reserveCapacity(merged.count + pending.count + 8)
-    for row in pending.sorted(by: { $0.createdAt > $1.createdAt }) {
-        withPending.append(.pending(row))
-    }
-    withPending.append(contentsOf: merged)
-
-    // Day dividers: in a newest-first list a day's divider must come AFTER the
-    // day's oldest item so it renders above the day in the flipped layout.
     var out: [TimelineItem] = []
-    out.reserveCapacity(withPending.count + 8)
-    var currentDay: Date?
-    for item in withPending {
-        guard let day = localDayOf(item.createdAt, calendar: calendar) else { continue }
-        if let previous = currentDay, day != previous {
-            out.append(.dayDivider(
-                label: dayLabel(
-                    previous, now: now, calendar: calendar, locale: locale
-                ),
-                isoDay: isoDayString(previous, calendar: calendar)
-            ))
+    out.reserveCapacity(rows.count + 8)
+    var last: Date?
+    var lastSaid: Message?
+    for row in rows {
+        let starts = last.map {
+            row.at.timeIntervalSince($0) >= timeGap || !calendar.isDate($0, inSameDayAs: row.at)
+        } ?? true
+        last = row.at
+        let heading = starts ? headingLabel(row.at, now: now, calendar: calendar, locale: locale) : nil
+        if case .event(let event, _) = row.item,
+           event.type == "call_completed", event.payload["kind"]?.stringValue == nil {
+            out.append(.event(event, time: heading))
+            lastSaid = nil
+            continue
         }
-        currentDay = day
-        out.append(item)
+        if let heading { out.append(.timeHeading(label: heading, firstKey: row.item.key)) }
+        if case .message(let message, _) = row.item {
+            out.append(.message(message, opensRun: starts || !isSameRun(lastSaid, message)))
+            lastSaid = message
+        } else {
+            out.append(row.item)
+            lastSaid = nil
+        }
     }
-    if let currentDay {
-        out.append(.dayDivider(
-            label: dayLabel(
-                currentDay, now: now, calendar: calendar, locale: locale
-            ),
-            isoDay: isoDayString(currentDay, calendar: calendar)
-        ))
-    }
-    return out
+    return out.reversed()
 }
 
-/// The local calendar day (start-of-day Date) of a wire timestamp, or nil.
-func localDayOf(_ iso: String, calendar: Calendar) -> Date? {
-    guard let date = parseWireTimestamp(iso) else { return nil }
-    return calendar.startOfDay(for: date)
+private func isSameRun(_ earlier: Message?, _ message: Message) -> Bool {
+    guard let earlier, sender(of: earlier) == sender(of: message),
+          let from = parseWireTimestamp(earlier.created_at),
+          let to = parseWireTimestamp(message.created_at)
+    else { return false }
+    return to.timeIntervalSince(from) <= runGap
 }
 
-/// "2026-07-15" — the stable divider key for one local day.
+private func headingLabel(_ at: Date, now: Date, calendar: Calendar, locale: String?) -> String {
+    let day = dayLabel(calendar.startOfDay(for: at), now: now, calendar: calendar, locale: locale)
+    return "\(day) \(TimestampFormat.clock(at, locale: locale, timeZone: calendar.timeZone))"
+}
+
+/// "2026-07-15"
 func isoDayString(_ day: Date, calendar: Calendar) -> String {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -259,11 +276,7 @@ func isoDayString(_ day: Date, calendar: Calendar) -> String {
     return formatter.string(from: day)
 }
 
-/// "Today" / "Yesterday" / "Tue, Jul 14" / "Jul 14, 2025".
-///
-/// #228: only the two relative words are ours to translate. The dated arms are
-/// a `DateFormatter`'s, and reformatting them from a catalogue would be a second
-/// date implementation to keep in step with the system's.
+/// "Today", "Yesterday", "Jul 14" or "Jul 14, 2025".
 func dayLabel(
     _ day: Date,
     now: Date,
@@ -275,13 +288,8 @@ func dayLabel(
     if let yesterday = calendar.date(byAdding: .day, value: -1, to: today), day == yesterday {
         return AppStrings.translate(locale, "thread.dayYesterday")
     }
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.calendar = calendar
-    formatter.timeZone = calendar.timeZone
     let sameYear = calendar.component(.year, from: day) == calendar.component(.year, from: now)
-    formatter.dateFormat = sameYear ? "EEE, MMM d" : "MMM d, yyyy"
-    return formatter.string(from: day)
+    return TimestampFormat.shortDate(day, includeYear: !sameYear, locale: locale, timeZone: calendar.timeZone)
 }
 
 /// "3:04 PM" for the quiet line under a bubble.
@@ -294,15 +302,12 @@ func bubbleTime(_ iso: String, calendar: Calendar = .current) -> String {
 ///
 /// #228: `locale` defaults to English so the pure callers (and their tests) read
 /// exactly as they did; every view call site passes the reader's. The FAILED arm
-/// is the API's own sentence, which is translated where it is written. The
-/// check marks are punctuation rather than words, so they stay outside the
-/// catalogue and outside the translator's way.
+/// is the API's own sentence, which is translated where it is written.
 func deliveryLabel(_ message: Message, locale: String? = nil) -> String? {
     switch message.status {
     case MessageStatus.queued: AppStrings.translate(locale, "thread.sending")
-    case MessageStatus.sent: AppStrings.translate(locale, "thread.sent") + " ✓"
-    case MessageStatus.delivered:
-        AppStrings.translate(locale, "thread.delivered") + " ✓✓"
+    case MessageStatus.sent: AppStrings.translate(locale, "thread.sent")
+    case MessageStatus.delivered: AppStrings.translate(locale, "thread.delivered")
     // #228: the locale goes on, exactly as it does on Android. Without it this
     // one branch rendered English while "Sending", "Sent" and "Delivered" above
     // it were translated — and it is the branch that says why a text did NOT go.
@@ -411,7 +416,9 @@ func eventLine(
     _ event: ConversationEvent,
     memberNames: [String: String],
     contactName: String,
-    locale: String? = nil
+    locale: String? = nil,
+    /// The words of a text that is loaded, so a line about it can quote it.
+    bodyOf: (_ messageId: String) -> String? = { _ in nil }
 ) -> String {
     func say(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(locale, key, vars)
@@ -471,8 +478,12 @@ func eventLine(
         )
     case "spam_marked": return say("thread.sysSpamMarked", ["by": actor])
     case "spam_unmarked": return say("thread.sysSpamUnmarked", ["by": actor])
-    case "message_done": return say("thread.sysMessageDone", ["by": actor])
-    case "message_undone": return say("thread.sysMessageUndone", ["by": actor])
+    case "message_done", "message_undone":
+        let body = event.payload["message_id"]?.stringValue.flatMap(bodyOf)
+        return say(
+            event.type == "message_done" ? "thread.doneMarkedDone" : "thread.doneMarkedNotDone",
+            ["by": actor, "excerpt": excerpt(of: body, locale: locale)]
+        )
     case "task_created": return say("thread.sysTaskCreated", ["by": actor])
     case "task_assigned": return say("thread.sysTaskAssigned", ["by": actor])
     case "task_due_set": return say("thread.sysTaskDueSet", ["by": actor])
@@ -508,17 +519,34 @@ func eventLine(
          "payment_refunded",
          "payment_disputed":
         return paymentEventLine(event, actor: actor, locale: locale)
+    case "quote_sent",
+         "quote_accepted",
+         "quote_declined",
+         "quote_withdrawn",
+         "quote_acceptance_reverted":
+        return quoteEventLine(event, actor: actor, locale: locale)
     default:
         return humanizedEventType(event.type)
     }
 }
+
+/// The start of a text, in quotes.
+private func excerpt(of body: String?, locale: String?) -> String {
+    guard let body else { return AppStrings.translate(locale, "thread.doneExcerptMessage") }
+    let words = body.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    if words.isEmpty { return AppStrings.translate(locale, "thread.doneExcerptAttachment") }
+    if words.count <= excerptMax { return "\"\(words)\"" }
+    return "\"\(String(words.prefix(excerptMax)).trimmingCharacters(in: .whitespaces))…\""
+}
+
+private let excerptMax = 48
 
 /**
  #607 A3 — what a payment did, in the history that outlives the strip.
 
  ## Why the timeline says this at all
 
- `ThreadPaymentsPane` is the live surface and it is deliberately short-lived:
+ The line under the name is the live surface and it is deliberately short-lived:
  `paymentRequestWorthShowing` keeps a settled request for a week and its own
  comment already states where it goes afterwards — "the request is history and
  the timeline holds it". It did not hold it. All five `payment_*` rows fell
@@ -543,7 +571,7 @@ func eventLine(
  carry their name.
 
  Every verb here is one this feature already ships: "asked for" is the composer's
- own button, "called off" is what `ThreadPaymentsPane` calls cancelling an ask,
+ own button, "called off" is what the money rows call cancelling an ask,
  "went back to them" is the strip's refund line verbatim, and the strip's dispute
  row already says their bank pulled it back.
 
@@ -587,6 +615,18 @@ func paymentEventLine(
 
     let head: String
     switch event.type {
+    // D230: written down by the crew, so it was never asked for.
+    case "payment_requested" where money(cents) != nil && event.payload["reopened"]?.boolValue == true:
+        head = say("thread.sysPaymentReopened", ["by": actor, "amount": money(cents) ?? ""])
+
+    case "payment_requested" where money(cents) != nil && event.payload["written_down"]?.boolValue == true:
+        head = say("thread.sysPaymentOwed", ["by": actor, "amount": money(cents) ?? ""])
+
+    // Paid by hand names whoever wrote it down, because the customer didn't press anything.
+    case "payment_paid" where money(cents) != nil && paidByHand.contains(event.payload["paid_by"]?.stringValue ?? ""):
+        let how = say(paidByKey(event.payload["paid_by"]?.stringValue) ?? "payments.byOther").lowercased()
+        head = say("thread.sysPaymentByHand", ["by": actor, "amount": money(cents) ?? "", "how": how])
+
     case "payment_requested":
         head = money(cents)
             .map { say("thread.sysPaymentRequested", ["by": actor, "amount": $0]) }
@@ -635,6 +675,39 @@ func paymentEventLine(
             "thread.sysPaymentWithDescription",
             ["line": head, "description": description]
         )
+}
+
+/// The five quote lines (D223). Word for word with web and Android.
+func quoteEventLine(_ event: ConversationEvent, actor: String, locale: String? = nil) -> String {
+    let line: String
+    switch event.type {
+    case "quote_sent":
+        line = AppStrings.translate(locale, "thread.sysQuoteSent", ["by": actor])
+    case "quote_accepted":
+        line = AppStrings.translate(locale, "thread.sysQuoteAccepted")
+    case "quote_declined":
+        // The customer from their link, or somebody here who heard it on the phone.
+        line = event.actor_user_id == nil
+            ? AppStrings.translate(locale, "thread.sysQuoteDeclined")
+            : AppStrings.translate(locale, "thread.sysQuoteDeclinedBy", ["by": actor])
+    case "quote_withdrawn":
+        line = AppStrings.translate(locale, "thread.sysQuoteWithdrawn", ["by": actor])
+    default:
+        line = AppStrings.translate(locale, "thread.sysQuoteReopened", ["by": actor])
+    }
+    // Older rows and a reopened quote carry no figure, so the line stands alone.
+    guard let cents = event.payload["amount_cents"]?.intValue,
+          let description = event.payload["description"]?.stringValue else { return line }
+    let currency = BillingCurrency(rawValue: event.payload["currency"]?.stringValue ?? "") ?? .usd
+    return AppStrings.translate(
+        locale,
+        "thread.sysQuoteDetail",
+        [
+            "line": line,
+            "amount": formatMoneyIn(cents, currency, audience: currency, locale: locale),
+            "description": description,
+        ]
+    )
 }
 
 /**

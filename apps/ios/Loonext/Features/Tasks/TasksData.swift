@@ -36,29 +36,15 @@ func taskDoneRoute(messageId: String?, taskId: String) -> String {
     messageId.map { "/v1/messages/\($0)" } ?? "/v1/tasks/\(taskId)"
 }
 
-func writeTaskDone(
-    api: ApiClient,
-    companyId: String,
-    taskId: String,
-    messageId: String?,
-    done: Bool
-) async throws {
-    let _: JSONValue = try await api.patch(
-        taskDoneRoute(messageId: messageId, taskId: taskId),
-        body: messageDoneBody(done),
-        companyId: companyId
-    )
+/// The label is always sent, because taking it off is a null.
+func photoLabelBody(_ phase: String?) -> JSONValue {
+    .object(["work_phase": phase.map { .string($0) } ?? .null])
 }
 
 /// `{"done": true|false}` — the ONE completion body: the message route for a
 /// message task, the task route for a call task (D64).
 func messageDoneBody(_ done: Bool) -> JSONValue {
     .object(["done": .bool(done)])
-}
-
-/// `{"body": "…", "task_id": "…"}` — a task-linked internal note (D-D).
-func taskNoteBody(body: String, taskId: String) -> JSONValue {
-    .object(["body": .string(body), "task_id": .string(taskId)])
 }
 
 /// POST /v1/tasks body — optional fields are OMITTED, not nulled. #214: an
@@ -261,6 +247,16 @@ struct TaskTagAdded: Decodable, Sendable {
     var labels: [TaskLabel]? = nil
 }
 
+private struct NewChecklistLines: Encodable, Sendable {
+    let items: [ChecklistLine]
+    let at: Int?
+}
+
+private struct ChecklistLineEdit: Encodable, Sendable {
+    let text: String?
+    let done: Bool?
+}
+
 // MARK: - Mutations
 
 struct TaskMutations: Sendable {
@@ -287,6 +283,20 @@ struct TaskMutations: Sendable {
     /// again, so whatever the caller does with the URL it does immediately.
     func shareJobPhotos(companyId: String, taskId: String) async throws -> JobPhotoLink {
         try await api.post("/v1/tasks/\(taskId)/photos/share", companyId: companyId)
+    }
+
+    /// D224: texts the customer their photos.
+    func sendJobPhotos(companyId: String, taskId: String) async throws -> JobPhotoShare {
+        try await api.post("/v1/tasks/\(taskId)/photos/send", companyId: companyId)
+    }
+
+    /// D224: says whether one visit's photos are before or after. Nil takes the label off.
+    func labelJobPhotos(companyId: String, taskId: String, noteId: String, phase: String?) async throws {
+        let _: JSONValue = try await api.patch(
+            "/v1/tasks/\(taskId)/photos/\(noteId)",
+            body: photoLabelBody(phase),
+            companyId: companyId
+        )
     }
 
     /// #294 — the customer should not be able to open it any more.
@@ -361,11 +371,37 @@ struct TaskMutations: Sendable {
         )
     }
 
-    /// D64: done for a task of either source (see `taskDoneRoute`).
-    func setTaskDone(companyId: String, taskId: String, messageId: String?, done: Bool) async throws {
-        try await writeTaskDone(
-            api: api, companyId: companyId, taskId: taskId, messageId: messageId, done: done
+    /// D64: done for a task of either source (see `taskDoneRoute`). Screens call
+    /// `OutboxCoordinator.setTaskDone`, which keeps the tick when there is no signal.
+    func setTaskDone(
+        companyId: String, taskId: String?, messageId: String?, done: Bool, expectedUserId: String?
+    ) async throws {
+        let _: JSONValue = try await api.patch(
+            taskDoneRoute(messageId: messageId, taskId: taskId ?? ""),
+            body: messageDoneBody(done),
+            companyId: companyId,
+            expectedUserId: expectedUserId
         )
+    }
+
+    /// D236: sends one change to a task's checklist. Screens call `OutboxCoordinator.changeChecklist`.
+    func changeChecklist(
+        companyId: String, taskId: String, change: ChecklistChange, expectedUserId: String?
+    ) async throws {
+        let list = "/v1/tasks/\(taskId)/checklist"
+        if let line = change.remove {
+            _ = try await api.raw("DELETE", "\(list)/\(line)", companyId: companyId, expectedUserId: expectedUserId)
+        } else if let lines = change.add {
+            let _: JSONValue = try await api.post(
+                list, body: NewChecklistLines(items: lines, at: change.at),
+                companyId: companyId, expectedUserId: expectedUserId
+            )
+        } else if let line = change.id {
+            let _: JSONValue = try await api.patch(
+                "\(list)/\(line)", body: ChecklistLineEdit(text: change.text, done: change.done),
+                companyId: companyId, expectedUserId: expectedUserId
+            )
+        }
     }
 
     /// Makes a task from a `taskCreateBody`. 409 = that text or call is a task already.
@@ -436,11 +472,16 @@ struct TaskMutations: Sendable {
         )
     }
 
-    func addComment(companyId: String, taskId: String, body: String) async throws -> TaskFeedItem {
+    /// `commentId` is the comment's own id, so sending it twice saves it once (D226).
+    func addComment(
+        companyId: String, taskId: String, body: String, commentId: String, expectedUserId: String?
+    ) async throws -> TaskFeedItem {
         try await api.post(
             "/v1/tasks/\(taskId)/comments",
             body: taskCommentBody(body),
-            companyId: companyId
+            companyId: companyId,
+            idempotencyKey: commentId,
+            expectedUserId: expectedUserId
         )
     }
 
@@ -459,20 +500,6 @@ struct TaskMutations: Sendable {
 
     func deleteComment(companyId: String, taskId: String, commentId: String) async throws {
         try await api.delete("/v1/tasks/\(taskId)/comments/\(commentId)", companyId: companyId)
-    }
-
-    /// Task discussion: an internal note linked to a live task (D-D).
-    func postNote(
-        companyId: String,
-        conversationId: String,
-        body: String,
-        taskId: String
-    ) async throws -> Message {
-        try await api.post(
-            "/v1/conversations/\(conversationId)/notes",
-            body: taskNoteBody(body: body, taskId: taskId),
-            companyId: companyId
-        )
     }
 
     /// Mint a short-lived signed URL — call per view, NEVER cache the result.

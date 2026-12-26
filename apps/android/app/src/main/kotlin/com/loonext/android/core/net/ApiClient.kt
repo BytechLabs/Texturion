@@ -6,7 +6,9 @@ import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
 import com.loonext.android.core.auth.await
 import com.loonext.android.core.data.OfflineReadCache
+import com.loonext.android.core.data.SavedTick
 import com.loonext.android.core.data.isOfflineRead
+import com.loonext.android.core.data.showSavedTicks
 import com.loonext.android.core.diag.RecentErrors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +42,8 @@ class ApiClient(
     private val supabaseAuth: SupabaseAuth,
     private val offlineReads: OfflineReadCache? = null,
     private val isOffline: () -> Boolean = { false },
+    /** D226: ticks still waiting for a signal, shown in everything that is read. */
+    private val savedTicks: suspend () -> List<SavedTick> = { emptyList() },
 ) {
     companion object {
         /**
@@ -119,7 +123,7 @@ class ApiClient(
         val cache = offlineReads
         val userId = if (cache != null && companyId != null) sessionStore.current()?.userId else null
         if (cache == null || companyId == null || userId == null || !isOfflineRead(path, query, userId)) {
-            return decode(raw("GET", path, query = query, companyId = companyId))
+            return decode(showSavedTicks(raw("GET", path, query = query, companyId = companyId), query, savedTicks()))
         }
         val keyParts = listOf(userId, companyId, path) +
             query.toSortedMap().mapNotNull { (name, value) -> value?.let { listOf(name, it) } }.flatten()
@@ -127,12 +131,12 @@ class ApiClient(
         suspend fun fromCache(): T? {
             val saved = cache.read(key) ?: return null
             if (sessionStore.current()?.userId != userId) return null
-            return runCatching { decode(saved) }.getOrNull()
+            return runCatching { decode(showSavedTicks(saved, query, savedTicks())) }.getOrNull()
         }
         if (isOffline()) fromCache()?.let { return it }
         return try {
             val body = raw("GET", path, query = query, companyId = companyId, expectedUserId = userId)
-            val response = decode(body)
+            val response = decode(showSavedTicks(body, query, savedTicks()))
             cache.write(key, body) { sessionStore.current()?.userId == userId }
             response
         } catch (failure: ApiException) {
@@ -173,9 +177,10 @@ class ApiClient(
         path: String,
         body: B,
         companyId: String? = null,
+        expectedUserId: String? = null,
     ): T = decodeBody(
         path,
-        raw("PATCH", path, body = json.encodeToString(body), companyId = companyId),
+        raw("PATCH", path, body = json.encodeToString(body), companyId = companyId, expectedUserId = expectedUserId),
     )
 
     suspend inline fun <reified T, reified B> put(

@@ -1,79 +1,95 @@
 import SwiftUI
 
-/// The photos and files on a task, by the visit they came in on.
+/// The photos of a task as small squares, with Before or After on them, then its other
+/// files. Who took a photo and what can be done with it is asked once it is open.
 struct TaskFilesSection: View {
     let task: TaskDetail
-    let mutations: TaskMutations
-    let companyId: String
+    let model: TaskDetailModel
     let nameOf: (String?) -> String?
-    /// Nil when this member can't delete files.
-    let onDelete: (@MainActor (TaskAttachmentItem) -> Void)?
-    let onError: @MainActor (String) -> Void
+    /// Whether this member may label and delete files.
+    let canWrite: Bool
 
     @Environment(\.appLocale) private var appLocale
 
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
+
     var body: some View {
+        // Oldest visit first, so the before sits ahead of the after.
+        let listed = groupJobPhotos(task.attachments).flatMap { visit in
+            visit.items.map { ListedFile(item: $0, visit: visit) }
+        }
         VStack(alignment: .leading, spacing: 6) {
             TaskSectionTitle(text: AppStrings.translate(appLocale, "contactsTasks.files"))
-            ForEach(groupJobPhotos(task.attachments)) { group in
-                PhotoGroupHeader(
-                    phase: group.workPhase,
-                    at: group.at,
-                    addedByUserId: group.addedByUserId,
-                    fromCustomer: group.noteId == nil,
-                    nameOf: nameOf
-                )
-                TaskFileRow(
-                    files: group.items,
-                    mutations: mutations,
-                    companyId: companyId,
-                    onDelete: onDelete,
-                    onError: onError
-                )
-                .padding(.bottom, 6)
+            LazyVGrid(columns: columns, spacing: 6) {
+                ForEach(listed.filter(\.isPhoto)) { photo($0) }
             }
+            ForEach(listed.filter { !$0.isPhoto }) { cell($0) }
             if task.allowed_actions?.contains("share_photos") == true {
-                ShareJobPhotos(
-                    taskId: task.id,
-                    photoCount: task.attachments.filter { $0.kind == "image" }.count,
-                    mutations: mutations,
-                    companyId: companyId,
-                    onError: onError
-                )
+                ShareJobPhotos(task: task, model: model)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private struct ListedFile: Identifiable {
+        let item: TaskAttachmentItem
+        let visit: JobPhotoGroup<TaskAttachmentItem>
+        var id: String { item.id }
+        var isPhoto: Bool { item.kind == "image" }
+    }
+
+    private func photo(_ file: ListedFile) -> some View {
+        cell(file).aspectRatio(1, contentMode: .fit)
+    }
+
+    private func cell(_ file: ListedFile) -> some View {
+        TaskFileCell(
+            item: file.item,
+            mutations: model.mutations,
+            companyId: model.companyId,
+            about: about(file.visit),
+            phase: file.visit.workPhase,
+            onLabel: labelAction(for: file.visit),
+            onDelete: deleteAction(for: file.item),
+            onError: { AppRouter.shared.say($0) }
+        )
+    }
+
+    /// "Priya, Dec 21".
+    private func about(_ visit: JobPhotoGroup<TaskAttachmentItem>) -> String {
+        let from = visit.noteId == nil ? "contactsTasks.photosFromCustomer" : "contactsTasks.photosFromCrew"
+        let taker = visit.noteId == nil ? nil : nameOf(visit.addedByUserId)
+        return (taker ?? AppStrings.translate(appLocale, from)) + ", " + absoluteTime(visit.at)
+    }
+
+    /// What a customer texted stays, as part of the conversation.
+    private func deleteAction(for file: TaskAttachmentItem) -> (@MainActor () -> Void)? {
+        guard canWrite, file.source != "mms" else { return nil }
+        return { Task { await model.deleteFile(file.id) } }
+    }
+
+    private func labelAction(for visit: JobPhotoGroup<TaskAttachmentItem>) -> (@MainActor (String?) -> Void)? {
+        guard canWrite, let noteId = visit.noteId else { return nil }
+        return { model.labelPhotos(noteId: noteId, phase: $0) }
+    }
 }
 
-/// Files side by side, scrolling sideways when there are many.
+/// The files on something written about the task that the task doesn't show itself.
 struct TaskFileRow: View {
     let files: [TaskAttachmentItem]
     let mutations: TaskMutations
     let companyId: String
-    var onDelete: (@MainActor (TaskAttachmentItem) -> Void)?
     let onError: @MainActor (String) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(files, id: \.id) { file in
-                    TaskFileCell(
-                        item: file,
-                        mutations: mutations,
-                        companyId: companyId,
-                        onDelete: deleteAction(for: file),
-                        onError: onError
-                    )
+                    TaskFileCell(item: file, mutations: mutations, companyId: companyId, onError: onError)
+                        .frame(width: file.kind == "image" ? 96 : nil, height: file.kind == "image" ? 96 : nil)
                 }
             }
         }
-    }
-
-    /// What a customer texted stays, as part of the conversation.
-    private func deleteAction(for file: TaskAttachmentItem) -> (@MainActor () -> Void)? {
-        guard file.source != "mms", let onDelete else { return nil }
-        return { onDelete(file) }
     }
 }
 
@@ -83,9 +99,15 @@ struct TaskFileCell: View {
     let item: TaskAttachmentItem
     let mutations: TaskMutations
     let companyId: String
+    /// Who took it and when, said over the open photo.
+    var about: String?
+    var phase: String?
+    /// Nil when it can't be labelled: the customer sent it, or this member only reads.
+    var onLabel: (@MainActor (String?) -> Void)?
     var onDelete: (@MainActor () -> Void)?
     let onError: @MainActor (String) -> Void
 
+    @State private var attempt = 0
     @State private var url: URL?
     @State private var failed = false
     @State private var isOpen = false
@@ -101,59 +123,85 @@ struct TaskFileCell: View {
     }
 
     private var photoName: String {
-        item.file_name ?? AppStrings.translate(appLocale, "contactsTasks.photo")
+        let words = [AppStrings.translate(appLocale, "contactsTasks.photo"), label, about]
+        return words.compactMap(\.self).joined(separator: ", ")
+    }
+
+    private var label: String? {
+        phase.map { WorkPhase.label($0, locale: appLocale) }
     }
 
     private var photo: some View {
-        Button { isOpen = true } label: {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(BrandColor.inset)
-                if let url {
-                    AsyncImage(url: url) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image.resizable().scaledToFill()
-                        case .failure:
-                            couldNotLoad
-                        default:
-                            ProgressView()
-                        }
-                    }
-                } else if failed {
-                    couldNotLoad
-                }
-            }
-            .frame(width: 96, height: 96)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .contentShape(Rectangle())
+        Button(action: press) {
+            Color.clear
+                .overlay { picture }
+                .overlay(alignment: .bottomLeading) { tag }
+                .background(BrandColor.inset)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .task(id: item.id) {
-            do {
-                url = URL(string: try await address(item.id, "preview"))
-            } catch {
-                failed = !(error is CancellationError)
-            }
-        }
+        .task(id: attempt) { await load() }
         .accessibilityLabel(photoName)
-        .fullScreenCover(isPresented: $isOpen) {
-            AttachmentViewer(
-                label: photoName,
-                contentType: summary.content_type,
-                fileName: item.file_name,
-                preview: url,
-                mintOriginal: { try await address(item.id, "original") },
-                onDelete: onDelete
-            )
+        .fullScreenCover(isPresented: $isOpen) { viewer }
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        if failed {
+            Text(AppStrings.translate(appLocale, "thread.mediaRetry"))
+                .font(.golos(12))
+                .foregroundStyle(BrandColor.muted600)
+                .multilineTextAlignment(.center)
+                .padding(4)
+        } else if let url {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill()
+                } else if phase.error != nil {
+                    Color.clear.onAppear { failed = true }
+                }
+            }
         }
     }
 
-    private var couldNotLoad: some View {
-        Text(AppStrings.translate(appLocale, "contactsTasks.couldntLoad"))
-            .font(.golos(12))
-            .foregroundStyle(BrandColor.muted600)
-            .padding(4)
+    @ViewBuilder
+    private var tag: some View {
+        if let label {
+            Text(label)
+                .font(.golos(11.5, weight: .medium))
+                .foregroundStyle(BrandColor.ink)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 6))
+                .padding(4)
+        }
+    }
+
+    private var viewer: some View {
+        AttachmentViewer(
+            label: about ?? photoName,
+            contentType: summary.content_type,
+            fileName: item.file_name,
+            preview: url,
+            mintOriginal: { try await address(item.id, "original") },
+            phase: phase,
+            onLabel: onLabel,
+            onDelete: onDelete
+        )
+    }
+
+    private func press() {
+        if failed { attempt += 1 } else { isOpen = true }
+    }
+
+    private func load() async {
+        failed = false
+        do {
+            url = URL(string: try await address(item.id, "preview"))
+        } catch {
+            failed = !(error is CancellationError)
+        }
     }
 
     private var summary: AttachmentSummary {

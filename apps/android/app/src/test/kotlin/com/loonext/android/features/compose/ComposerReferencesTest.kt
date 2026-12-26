@@ -166,7 +166,7 @@ class ComposerReferencesTest {
         val state = ComposerState("internal-note", NoDrafts)
         show(state)
         compose.onNodeWithContentDescription("Add to message").performClick()
-        compose.onNodeWithText("Note").performClick()
+        compose.onNodeWithText("Note for the crew").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("see #T-1")
         compose.waitForIdle()
         // The picker waits a beat after the last keystroke before it searches.
@@ -187,14 +187,13 @@ class ComposerReferencesTest {
         val state = ComposerState("mode-switch", NoDrafts)
         show(state)
 
-        compose.onNodeWithText("Note").assertDoesNotExist()
+        compose.onNodeWithText("Note, only your crew sees it").assertDoesNotExist()
         compose.onNode(hasSetTextAction()).performTextInput("Ready to review")
         compose.onNodeWithContentDescription("Add to message").performClick()
         compose.onNodeWithText("Take photo").assertExists()
-        compose.onNodeWithText("Note").performClick()
-        compose.onNodeWithText("Note").performClick()
-        compose.onNodeWithText("Take photo").assertExists()
-        compose.onNodeWithText("Text").performClick()
+        compose.onNodeWithText("Note for the crew").performClick()
+        compose.onNodeWithText("Note, only your crew sees it").assertExists()
+        compose.onNodeWithContentDescription("Back to texting").performClick()
 
         assertEquals(ComposerMode.Text, state.mode)
         assertEquals("Ready to review", state.text)
@@ -207,6 +206,6 @@ class ComposerReferencesTest {
         compose.onNodeWithContentDescription("Add to message").assertDoesNotExist()
         compose.onNodeWithContentDescription("Attach files to this note").performClick()
         compose.onNodeWithText("Take photo").assertExists()
-        compose.onNodeWithText("Text").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back to texting").assertDoesNotExist()
     }
 }

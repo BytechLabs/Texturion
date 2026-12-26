@@ -154,3 +154,13 @@ it("goes back to the form as it was filled in", async () => {
   expect(screen.getByLabelText<HTMLInputElement>(/name/i).value).toBe("Ana");
   expect(screen.getByLabelText<HTMLInputElement>(/email/i).value).toBe("ana@example.test");
 });
+
+it("goes back to the invitation instead of setting up a business", async () => {
+  const link = `/invite/${"A".repeat(43)}`;
+  window.history.replaceState(null, "", `/signup?next=${encodeURIComponent(link)}`);
+  await signUp();
+  expect(auth.signUp.mock.calls[0][0].options.emailRedirectTo).toBe(`${window.location.origin}${link}`);
+  auth.verifyOtp.mockResolvedValueOnce({ data: { session: { user: {} } }, error: null });
+  await type("12345678");
+  expect(router.replace).toHaveBeenLastCalledWith(link);
+});

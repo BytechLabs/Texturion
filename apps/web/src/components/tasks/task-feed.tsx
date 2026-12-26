@@ -6,8 +6,9 @@ import { toast } from "sonner";
 
 import { ActivityTimeline } from '@/components/activity/activity-timeline';
 import type { ActivityExtraItem } from '@/components/activity/activity-timeline';
-import { AttachmentItem } from "@/components/attachments/attachment-item";
+import { AttachmentItem, isImageAttachment } from "@/components/attachments/attachment-item";
 import { MemberAvatar } from "@/components/inbox/member-avatar";
+import { EditNoteDialog } from "@/components/thread/edit-note-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,9 +19,12 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
 import { useDeleteTaskComment, useEditTaskComment, useTaskActivity } from "@/lib/api/task-activity";
+import { useDeleteMessage } from "@/lib/api/trash";
 import type { TaskCommentFile, TaskFeedItem } from "@/lib/api/types";
+import { useDeletedToast } from "@/lib/hooks/use-records-delete";
 import { reducedMotionScrollBehavior } from "@/lib/motion";
 import { Timestamp } from "@/components/ui/timestamp";
+import { cn } from "@/lib/utils";
 
 import { ReferenceText } from "./reference-text";
 
@@ -40,7 +44,7 @@ export function TaskFeed({
   userId,
   canModerate,
   postedId,
-  taskFileCount,
+  taskFileIds,
 }: {
   taskId: string;
   userId: string | undefined;
@@ -48,8 +52,8 @@ export function TaskFeed({
   canModerate: boolean;
   /** What this person just posted, which is scrolled to once it is in the list. */
   postedId: string | null;
-  /** The files listed above the activity, which push it down when one is added. */
-  taskFileCount: number;
+  /** The files shown above the activity. They push it down when one is added, and aren't shown twice. */
+  taskFileIds: readonly string[];
 }) {
   const activity = useTaskActivity(taskId);
 
@@ -70,7 +74,7 @@ export function TaskFeed({
                   canEdit={item.author?.user_id === userId}
                   canDelete={canModerate || item.author?.user_id === userId}
                   isJustPosted={item.id === postedId}
-                  taskFileCount={taskFileCount}
+                  taskFileIds={taskFileIds}
                 />
               ),
             },
@@ -81,13 +85,16 @@ export function TaskFeed({
             {
               id: item.id,
               occurred_at: item.created_at,
-              node: <Note item={item} isJustPosted={item.id === postedId} taskFileCount={taskFileCount} />,
+              node: (
+                <Note item={item} isOwn={item.author?.user_id === userId} canModerate={canModerate}
+                  isJustPosted={item.id === postedId} taskFileIds={taskFileIds} />
+              ),
             },
           ];
         }
         return [];
       }),
-    [activity.items, taskId, userId, canModerate, postedId, taskFileCount],
+    [activity.items, taskId, userId, canModerate, postedId, taskFileIds],
   );
 
   return (
@@ -117,49 +124,105 @@ function useScrollToPosted(isJustPosted: boolean, fileCount: number, taskFileCou
   return ref;
 }
 
-function Files({ files }: { files: TaskCommentFile[] }) {
-  if (files.length === 0) return null;
+/** What was added, in words. The task shows the files themselves above. */
+function Files({ files, taskFileIds, className }: { files: TaskCommentFile[]; taskFileIds: readonly string[]; className?: string }) {
+  const t = useT();
+  const listed = files.filter((file) => taskFileIds.includes(file.id));
+  const others = files.filter((file) => !taskFileIds.includes(file.id));
+  const arePhotos = listed.every(isImageAttachment);
+  const one = arePhotos ? "tasks.addedPhoto" : "tasks.addedFile";
+  const many = arePhotos ? "tasks.addedPhotos" : "tasks.addedFiles";
   return (
-    <div className="mt-2 space-y-2">
-      {files.map((file) => (
-        <AttachmentItem key={file.id} attachment={file} />
-      ))}
-    </div>
+    <>
+      {listed.length > 0 && (
+        <p className={cn("mt-0.5 text-[13px] text-app-muted", className)}>
+          {listed.length === 1 ? t(one) : t(many, { count: listed.length })}
+        </p>
+      )}
+      {others.length > 0 && (
+        <div className="mt-2 space-y-2">
+          {others.map((file) => (
+            <AttachmentItem key={file.id} attachment={file} />
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
 function Note({
   item,
+  isOwn,
+  canModerate,
   isJustPosted,
-  taskFileCount,
+  taskFileIds,
 }: {
   item: NoteItem;
+  isOwn: boolean;
+  canModerate: boolean;
   isJustPosted: boolean;
-  taskFileCount: number;
+  taskFileIds: readonly string[];
 }) {
   const t = useT();
-  const ref = useScrollToPosted(isJustPosted, item.attachments.length, taskFileCount);
+  const ref = useScrollToPosted(isJustPosted, item.attachments.length, taskFileIds.length);
   const name = item.author?.display_name ?? t("tasks.aTeammate");
+  const [editing, setEditing] = useState(false);
+  const remove = useDeleteMessage();
+  const announceDeleted = useDeletedToast();
+  const deleteNote = () => remove.mutate({ id: item.id, includeTasks: false }, {
+    onSuccess: () => announceDeleted(t("trash.noteDeleted"), [{ kind: "message", id: item.id }]),
+    onError: () => toast.error(t("trash.messageDeleteFailed")),
+  });
   return (
     <div ref={ref} className="flex scroll-mb-5 gap-2.5">
       <MemberAvatar name={name} className="mt-0.5 size-6" />
       <div className="min-w-0 flex-1 rounded-app-card border border-app-amber-line bg-app-amber-bg px-3 py-2">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-baseline gap-2">
           <span className="text-[12px] font-semibold text-app-amber-ink">{name}</span>
-          <Timestamp
-            at={item.created_at}
-            style="long"
-            className="shrink-0 text-[11px] text-app-amber-ink/70"
-          />
+          <span className="ml-auto shrink-0 text-[11px] text-app-amber-ink/70">
+            <Timestamp at={item.created_at} style="long" />
+            {item.edited_at && `, ${t("tasks.commentEdited")}`}
+          </span>
+          {(isOwn || canModerate) && (
+            <EntryMenu label={t("thread.moreActions")} className="text-app-amber-ink"
+              onEdit={isOwn ? () => setEditing(true) : undefined} onDelete={deleteNote} />
+          )}
         </div>
         {item.body !== "" && (
           <p className="mt-0.5 text-[13px] text-app-amber-ink">
             <ReferenceText text={item.body} />
           </p>
         )}
-        <Files files={item.attachments} />
+        <Files files={item.attachments} taskFileIds={taskFileIds} className="text-app-amber-ink" />
       </div>
+      {editing && (
+        <EditNoteDialog note={{ id: item.id, body: item.body, hasFiles: item.attachments.length > 0 }}
+          onClose={() => setEditing(false)} />
+      )}
     </div>
+  );
+}
+
+/** What somebody can do to an entry they wrote, or that they look after. */
+function EntryMenu({ label, className, onEdit, onDelete }: {
+  label: string;
+  className?: string;
+  onEdit?: () => void;
+  onDelete?: () => void;
+}) {
+  const t = useT();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} className={cn("size-6", className)}>
+          <MoreHorizontal className="size-4" strokeWidth={1.75} />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {onEdit && <DropdownMenuItem onSelect={onEdit}>{t("tasks.commentEdit")}</DropdownMenuItem>}
+        {onDelete && <DropdownMenuItem onSelect={onDelete}>{t("tasks.commentDelete")}</DropdownMenuItem>}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -169,21 +232,21 @@ function Comment({
   canEdit,
   canDelete,
   isJustPosted,
-  taskFileCount,
+  taskFileIds,
 }: {
   taskId: string;
   item: CommentItem;
   canEdit: boolean;
   canDelete: boolean;
   isJustPosted: boolean;
-  taskFileCount: number;
+  taskFileIds: readonly string[];
 }) {
   const t = useT();
   const edit = useEditTaskComment(taskId);
   const remove = useDeleteTaskComment(taskId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(item.body);
-  const ref = useScrollToPosted(isJustPosted, item.attachments.length, taskFileCount);
+  const ref = useScrollToPosted(isJustPosted, item.attachments.length, taskFileIds.length);
   const name = item.author?.display_name ?? t("tasks.aTeammate");
   const isEmpty = draft.trim() === "" && item.attachments.length === 0;
 
@@ -214,45 +277,17 @@ function Comment({
             {item.edited_at !== null && `, ${t("tasks.commentEdited")}`}
           </span>
           {(canEdit || canDelete) && !editing && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t("tasks.commentActionsAria")}
-                  className="ml-auto size-6 text-app-muted"
-                >
-                  <MoreHorizontal className="size-4" strokeWidth={1.75} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {canEdit && (
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      setDraft(item.body);
-                      setEditing(true);
-                    }}
-                  >
-                    {t("tasks.commentEdit")}
-                  </DropdownMenuItem>
-                )}
-                {canDelete && (
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      remove.mutate(
-                        { commentId: item.id },
-                        {
-                          onError: () => toast.error(t("tasks.commentDeleteFailed")),
-                        },
-                      )
-                    }
-                  >
-                    {t("tasks.commentDelete")}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <EntryMenu
+              label={t("tasks.commentActionsAria")}
+              className="ml-auto text-app-muted"
+              onEdit={canEdit ? () => {
+                setDraft(item.body);
+                setEditing(true);
+              } : undefined}
+              onDelete={canDelete ? () => remove.mutate({ commentId: item.id }, {
+                onError: () => toast.error(t("tasks.commentDeleteFailed")),
+              }) : undefined}
+            />
           )}
         </div>
         {editing ? (
@@ -291,7 +326,7 @@ function Comment({
             </p>
           )
         )}
-        <Files files={item.attachments} />
+        <Files files={item.attachments} taskFileIds={taskFileIds} />
       </div>
     </div>
   );

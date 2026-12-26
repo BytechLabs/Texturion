@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { InviteLinkIntro } from "@/components/auth/invite-link-intro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +18,7 @@ import { fetchMe, useUpdateDisplayName } from "@/lib/api/me";
 import { useAcceptInvite } from "@/lib/api/team";
 import { writeCompanyCookie } from "@/lib/company/cookie";
 import { endSessionOnThisDevice } from "@/lib/auth/end-session";
+import { isInviteLink } from "@/lib/auth/invite-link";
 import { authErrorMessage } from "@/lib/auth/messages";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
@@ -106,14 +108,14 @@ export default function InviteAcceptPage() {
             state === "checking" ? "anonymous" : state,
           );
         }
-      }, 2500);
+      }, isInviteLink(token) ? 0 : 2500);
     });
 
     return () => {
       cancelled = true;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [token]);
 
   const acceptInvite = useRef(() => {
     if (attempted.current) return;
@@ -193,6 +195,8 @@ export default function InviteAcceptPage() {
     await endSessionOnThisDevice(null);
     router.push(`/login?next=${encodeURIComponent(`/invite/${token}`)}`);
   }
+
+  if (sessionState === "anonymous" && isInviteLink(token)) return <InviteLinkIntro token={token} />;
 
   if (sessionState === "checking") {
     return (

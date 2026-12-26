@@ -29,6 +29,7 @@ const ROOT = join(import.meta.dirname, "..", "..", "..", "..");
 const MIGRATIONS = join(ROOT, "supabase", "migrations");
 const CAPTURE_MIGRATION = "supabase/migrations/20261111420000_every_state_transition_is_recorded.sql";
 const SCHEDULE_UNDO_MIGRATION = join(MIGRATIONS, "20261118004800_restore_canceled_scheduled_message.sql");
+const MONEY_OWED_MIGRATION = join(MIGRATIONS, "20261229060000_what_a_customer_owes.sql");
 const QUOTE_WITHDRAWAL_MIGRATION = join(MIGRATIONS, "20261119195601_withdraw_quotes.sql");
 const ACTIVITY_MIGRATION = join(MIGRATIONS, "20261111230000_one_activity_for_every_record.sql");
 
@@ -200,7 +201,7 @@ describe("every machine's transitions are recorded (#722 phase 4)", () => {
   });
 
   it("keeps the generated edge list equal to the definitions", () => {
-    const additions = [SCHEDULE_UNDO_MIGRATION, QUOTE_WITHDRAWAL_MIGRATION].map((file) => readFileSync(file, "utf8"));
+    const additions = [SCHEDULE_UNDO_MIGRATION, QUOTE_WITHDRAWAL_MIGRATION, MONEY_OWED_MIGRATION].map((file) => readFileSync(file, "utf8"));
     const inMigration = new Set([migration, ...additions].flatMap((sql) => {
       const body = /from \(values([\s\S]*?)\) e\(machine, from_state, to_state\)/.exec(sql);
       expect(body, "the edge list is missing from the migration").not.toBeNull();

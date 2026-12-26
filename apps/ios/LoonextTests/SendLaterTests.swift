@@ -212,4 +212,30 @@ final class SendLaterTests: XCTestCase {
         )
         XCTAssertNotEqual(sendAtOf(row), "Scheduled")
     }
+
+    // MARK: - The first text to a new customer (D232)
+
+    func testAContactsOwnZoneOutranksTheirAreaCode() {
+        let known = Nanp.sendLaterClock("+16045550142", contactTimezone: "America/Toronto")
+        XCTAssertEqual(known?.timezone, "America/Toronto")
+        XCTAssertEqual(known?.source, "contact")
+
+        let guessed = Nanp.sendLaterClock("+16045550142", contactTimezone: nil)
+        XCTAssertEqual(guessed?.timezone, "America/Vancouver")
+        XCTAssertEqual(guessed?.source, "area_code")
+    }
+
+    func testAWaitingTextSaysWhatGoesWithIt() {
+        var row = ScheduledMessage(
+            id: "s4",
+            conversation_id: "c1",
+            body: "",
+            send_at: "2026-01-15T16:00:00Z",
+            clock_timezone: "America/Vancouver",
+            status: "pending"
+        )
+        XCTAssertNil(scheduledMediaLabel(row))
+        row.media = [ScheduledMedia(content_type: "image/jpeg"), ScheduledMedia(content_type: "image/png")]
+        XCTAssertEqual(scheduledMediaLabel(row), "2 photos")
+    }
 }

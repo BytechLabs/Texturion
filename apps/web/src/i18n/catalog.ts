@@ -87,6 +87,32 @@ const paymentsEn = {
   settingsDescription:
     "Ask a customer for a deposit or a final payment, right in the conversation.",
   askAction: "Ask for payment",
+  recordAction: "Money owed or paid",
+  workDone: "Work done",
+  alreadyPaid: "Already paid",
+  stillOwed: "They still owe it",
+  markPaid: "Mark paid",
+  paidCash: "Paid in cash",
+  paidCheque: "Paid by cheque",
+  paidTransfer: "Paid by transfer",
+  paidOther: "Paid another way",
+  byCard: "Card",
+  byCash: "Cash",
+  byCheque: "Cheque",
+  byTransfer: "Transfer",
+  byOther: "Another way",
+  markedPaid: "Marked as paid.",
+  notPaid: "Mark not paid",
+  openConversation: "Open the conversation",
+  owes: "{amount} owed",
+  lineIs: "{state}, {amount}",
+  cancelRequest: "No longer owed",
+  showMore: "{count} more",
+  showLess: "Show less",
+  moreFor: "More for {what}",
+  recorded: "{amount} recorded.",
+  changeFailed: "That didn't save. Try again.",
+  owedTitle: "Money you're owed",
   amountLabel: "Amount",
   descriptionLabel: "What for",
   deposit: "Deposit",
@@ -95,9 +121,6 @@ const paymentsEn = {
   askFor: "Ask for {amount}",
   asked: "Asked for {amount}.",
   sendFailed: "That didn't send.",
-  footnote:
-    "Goes out as a text with a secure payment link. The money lands in your " +
-    "bank account. We take nothing on top.",
 
   /*
    * What Stripe is still waiting for, in words rather than in its own
@@ -151,7 +174,7 @@ const paymentsEn = {
    * server, which is why these could become keys while the payout sentences
    * below could not.
    */
-  stateWaiting: "Waiting",
+  stateWaiting: "Owed",
   statePaid: "Paid",
   stateRefunded: "Refunded",
   stateDisputed: "Disputed",
@@ -173,7 +196,6 @@ const paymentsEn = {
   refundedBack: "{amount} went back to them.",
   disputedNote:
     "Their bank has pulled this back. Stripe has emailed you what it needs.",
-  cancelAria: "Cancel the {amount} request for {description}",
   // The customer's page (#224). Drawn in the BUSINESS's language, because the
   // reader has a relationship with them and not with us.
   linkUnavailableTitle: "This link isn't available",
@@ -222,6 +244,32 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   settingsDescription:
     "Demandez un acompte ou le paiement final à un client, directement dans la conversation.",
   askAction: "Demander un paiement",
+  recordAction: "Montant dû ou payé",
+  workDone: "Travaux effectués",
+  alreadyPaid: "Déjà payé",
+  stillOwed: "Reste à payer",
+  markPaid: "Marquer payé",
+  paidCash: "Payé en argent comptant",
+  paidCheque: "Payé par chèque",
+  paidTransfer: "Payé par virement",
+  paidOther: "Payé autrement",
+  byCard: "Carte",
+  byCash: "Comptant",
+  byCheque: "Chèque",
+  byTransfer: "Virement",
+  byOther: "Autre moyen",
+  markedPaid: "Indiqué comme payé.",
+  notPaid: "Marquer non payé",
+  openConversation: "Ouvrir la conversation",
+  owes: "{amount} à payer",
+  lineIs: "{state}, {amount}",
+  cancelRequest: "N'est plus dû",
+  showMore: "{count} de plus",
+  showLess: "Afficher moins",
+  moreFor: "Autres actions : {what}",
+  recorded: "{amount} noté.",
+  changeFailed: "L'enregistrement a échoué. Réessayez.",
+  owedTitle: "On vous doit",
   amountLabel: "Montant",
   descriptionLabel: "Pour quoi",
   deposit: "Acompte",
@@ -230,9 +278,6 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   askFor: "Demander {amount}",
   asked: "Demande de {amount} envoyée.",
   sendFailed: "L'envoi a échoué.",
-  footnote:
-    "Envoyé par texto avec un lien de paiement sécurisé. L'argent arrive dans " +
-    "votre compte bancaire. Nous ne prenons rien de plus.",
   reqBankAccount: "Les coordonnées de votre compte bancaire",
   reqWebsite: "Votre site web ou une description de ce que vous faites",
   reqWorkKind: "Le type de travail que vous faites",
@@ -261,7 +306,7 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   payoutActionSetUp: "Configurer les paiements",
 
   /* #228 — the six states of a payment request. See the English. */
-  stateWaiting: "En attente",
+  stateWaiting: "À payer",
   statePaid: "Payé",
   stateRefunded: "Remboursé",
   stateDisputed: "Contesté",
@@ -284,7 +329,6 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   refundedBack: "{amount} leur a été remboursé.",
   disputedNote:
     "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",
-  cancelAria: "Annuler la demande de {amount} pour {description}",
   linkUnavailableTitle: "Ce lien n'est pas disponible",
   customerPageTitle: "Payer",
   linkUnavailableDetail:

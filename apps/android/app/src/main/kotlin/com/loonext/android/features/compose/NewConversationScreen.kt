@@ -74,6 +74,7 @@ import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.features.thread.ComposeBody
 import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.features.thread.quietHoursOutcome
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.CenteredLoading
 import com.loonext.android.ui.common.CopyablePhoneNumber
@@ -85,6 +86,8 @@ import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
 import com.loonext.android.ui.theme.isDarkTheme
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
+import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -97,6 +100,7 @@ private data class ComposeIntentKey(
     val recipient: String,
     val body: String,
     val photoIds: List<String>,
+    val sendAt: String?,
 )
 
 /**
@@ -229,6 +233,9 @@ private fun NewConversationLoaded(
     )
     var sending by remember { mutableStateOf(false) }
     var quietHoursPrompt by remember { mutableStateOf<ComposeBody?>(null) }
+    var sendLaterOpen by remember { mutableStateOf(false) }
+    var pickTimeOpen by remember { mutableStateOf(false) }
+    var quietSchedule by remember { mutableStateOf<ScheduleQuietHoursConfirmation?>(null) }
     var templatePickerOpen by remember { mutableStateOf(false) }
     /** #475: which saved reply is in the box, and what it said on arrival. */
     var templateUse by remember { mutableStateOf<TemplateUse?>(null) }
@@ -278,7 +285,9 @@ private fun NewConversationLoaded(
             cause.code == ApiErrorCode.QUIET_HOURS_CONFIRMATION_REQUIRED
         ) {
             // lastIntent keeps its key — the confirmed resend replays under it.
-            quietHoursPrompt = body
+            val at = parseServerTime(body.send_at)
+            if (at == null) quietHoursPrompt = body
+            else quietSchedule = ScheduleQuietHoursConfirmation(at, quietHoursOutcome(cause)?.localHour)
             return
         }
         scope.launch { snackbar.showSnackbar(cause.userMessage(locale)) }
@@ -299,12 +308,14 @@ private fun NewConversationLoaded(
         }
     }
 
-    fun send(confirmedQuietHours: Boolean = false, resend: ComposeBody? = null) {
+    fun send(confirmedQuietHours: Boolean = false, resend: ComposeBody? = null, at: Instant? = null) {
         if (resend == null && !canSend) return
         val photos = composer.photos
         val bodyText = composer.text.trim()
         val recipientKey = recipientE164 ?: return
-        val intentKey = ComposeIntentKey(recipientKey, bodyText, photos.map { it.id })
+        val intentKey = ComposeIntentKey(
+            recipientKey, bodyText, photos.map { it.id }, at?.toString() ?: resend?.send_at,
+        )
         val existing = lastIntent
         val key = if (existing != null && existing.first == intentKey) existing.second
         else UUID.randomUUID().toString()
@@ -323,6 +334,7 @@ private fun NewConversationLoaded(
             template_id = used?.templateId,
             template_edited = if (used != null) used.body.trim() != bodyText.trim() else null,
             contact_phone_e164 = alternateNumber,
+            send_at = at?.toString(),
         )
         dispatch(request, key)
     }
@@ -684,8 +696,18 @@ private fun NewConversationLoaded(
                 // clearance: 20dp sides, 16dp off the bottom edge.
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 10.dp),
             )
+            SecondaryButton(
+                onClick = { sendLaterOpen = true },
+                enabled = canSend,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
+            ) {
+                Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(IconSize.Small))
+                Text(t("thread.sendLater"), Modifier.padding(start = 8.dp))
+            }
         }
         AppSnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
@@ -706,6 +728,45 @@ private fun NewConversationLoaded(
                 composer.onTextChange(next)
             },
             onDismiss = { templatePickerOpen = false },
+        )
+    }
+
+    val sendLaterClock = recipientE164?.let { Nanp.sendLaterClock(it, selectedContact?.timezone) }
+    if (sendLaterOpen) {
+        SendLaterSheet(
+            clock = sendLaterClock,
+            onPick = { at ->
+                sendLaterOpen = false
+                send(at = at)
+            },
+            onPickCustom = {
+                sendLaterOpen = false
+                pickTimeOpen = true
+            },
+            onDismiss = { sendLaterOpen = false },
+        )
+    }
+    if (pickTimeOpen) {
+        SendLaterPicker(
+            clock = sendLaterClock,
+            onConfirm = { at ->
+                pickTimeOpen = false
+                send(at = at)
+            },
+            onDismiss = { pickTimeOpen = false },
+        )
+    }
+    quietSchedule?.let { pending ->
+        QuietHoursScheduleDialog(
+            localHour = pending.localHour,
+            onConfirm = {
+                quietSchedule = null
+                send(confirmedQuietHours = true, at = pending.sendAt)
+            },
+            onDismiss = {
+                quietSchedule = null
+                pickTimeOpen = true
+            },
         )
     }
 

@@ -181,7 +181,7 @@ fun TasksTab(
         val moved = listOf(task.copy(done = isDone))
         show(TaskStatus.OPEN) { rows -> rows.filterNot { it.id == task.id } + moved.filterNot { isDone } }
         show(TaskStatus.DONE) { rows -> moved.filter { isDone } + rows.filterNot { it.id == task.id } }
-        return save { mutations.setTaskDone(companyId, task.id, task.message_id, isDone) }
+        return save { graph.outbox.setTaskDone(companyId, task.id, task.message_id, isDone) }
     }
 
     fun toggleDone(task: Task, isDone: Boolean) {
@@ -387,6 +387,7 @@ fun TasksTab(
                 graph = graph,
                 companyId = companyId,
                 role = role,
+                meUserId = me.user_id,
                 timezone = me.company?.timezone,
                 onClose = { plannerOpen = false },
                 onOpenTask = {

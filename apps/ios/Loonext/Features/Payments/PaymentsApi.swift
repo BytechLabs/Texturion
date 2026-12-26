@@ -155,6 +155,9 @@ struct PaymentRequest: Codable, Sendable, Identifiable {
     /// The server's six-state answer. Read through `resolvedState`.
     @Default<DefaultEmptyString> var state: String
     var paid_at: String?
+    /// How the money came: card, or one of `paidByHand`. Nil from an older API.
+    var paid_by: String? = nil
+    var reminded_at: String? = nil
     var refunded_at: String?
     var amount_refunded_cents: Int?
     var disputed_at: String?
@@ -162,8 +165,13 @@ struct PaymentRequest: Codable, Sendable, Identifiable {
     @Default<DefaultEmptyString> var expires_at: String
     @Default<DefaultEmptyString> var created_at: String
     var created_by: String?
-    /// #722: What this member may do to the request now (cancel). Nil from an older API, and nil keeps the screen's own check.
+    /// #722: What this member may do to the request now (mark_paid, remind, cancel, mark_unpaid). Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil
+    /// Who owes it. Only on the workspace's own list, not on a thread's.
+    var contact: PaymentContact? = nil
+
+    /// An action the server names. An older API names none of the newer ones.
+    func can(_ action: String) -> Bool { allowed_actions?.contains(action) == true }
 
     var facts: PaymentRequestFacts {
         PaymentRequestFacts(
@@ -200,6 +208,28 @@ struct PaymentRequest: Codable, Sendable, Identifiable {
 /// GET /v1/conversations/:id/payment-requests.
 struct PaymentRequestPage: Codable, Sendable {
     let payment_requests: [PaymentRequest]
+}
+
+struct PaymentContact: Codable, Sendable {
+    var name: String? = nil
+    @Default<DefaultEmptyString> var phone_e164: String
+}
+
+struct MoneyTotal: Codable, Sendable {
+    let currency: String
+    let amount_cents: Int
+
+    func label(locale: String?) -> String {
+        let money = BillingCurrency(rawValue: currency.lowercased()) ?? .usd
+        return formatMoneyIn(amount_cents, money, audience: money, locale: locale)
+    }
+}
+
+/// GET /v1/payment-requests: everything customers still owe, oldest first (D230).
+struct MoneyOwed: Codable, Sendable {
+    let data: [PaymentRequest]
+    let total: Int
+    let totals: [MoneyTotal]
 }
 
 // MARK: - The calls
@@ -281,6 +311,52 @@ struct PaymentsApi: Sendable {
     /// the customer still has on their phone.
     func cancelRequest(companyId: String, requestId: String) async throws -> PaymentRequest {
         try await api.post("/v1/payment-requests/\(requestId)/cancel", companyId: companyId)
+    }
+
+    func owed(companyId: String) async throws -> MoneyOwed {
+        try await api.get("/v1/payment-requests", companyId: companyId)
+    }
+
+    /// Money taken by hand, or an amount they still owe (`paidBy` nil). No text goes out.
+    func record(
+        companyId: String,
+        conversationId: String,
+        id: String,
+        amountCents: Int,
+        description: String,
+        paidBy: String?
+    ) async throws {
+        let _: PaymentRequest = try await api.post(
+            "/v1/conversations/\(conversationId)/payments",
+            body: JSONValue.object([
+                "id": .string(id),
+                "amount_cents": .number(Double(amountCents)),
+                "description": .string(description),
+                "paid_by": paidBy.map { JSONValue.string($0) } ?? .null,
+            ]),
+            companyId: companyId
+        )
+    }
+
+    func markPaid(companyId: String, requestId: String, paidBy: String) async throws {
+        let _: PaymentRequest = try await api.post(
+            "/v1/payment-requests/\(requestId)/paid",
+            body: JSONValue.object(["paid_by": .string(paidBy)]),
+            companyId: companyId
+        )
+    }
+
+    func markUnpaid(companyId: String, requestId: String) async throws {
+        let _: PaymentRequest = try await api.post(
+            "/v1/payment-requests/\(requestId)/unpaid", companyId: companyId
+        )
+    }
+
+    /// Texts the customer about it again.
+    func remind(companyId: String, requestId: String) async throws {
+        let _: PaymentRequest = try await api.post(
+            "/v1/payment-requests/\(requestId)/remind", companyId: companyId
+        )
     }
 }
 

@@ -9,11 +9,11 @@ const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23"];
 
 function person(id: string, days: Partial<PlannerPerson["days"]> = {}): PlannerPerson {
   const usual = Object.fromEntries(DAYS.map((date) => [date, { off: false, start: "08:00", end: "17:00", free: "08:00" }]));
-  return { id, name: id, hours: {}, own_hours: false, days: { ...usual, ...days } as PlannerPerson["days"] };
+  return { id, name: id, hours: {}, own_hours: false, time_off: [], days: { ...usual, ...days } as PlannerPerson["days"] };
 }
 
 function task(id: string, minutes: number | null = null): PlannerTask {
-  return { id, title: id, due: null, done: false, booked: false, minutes, assignee_ids: [], customer_text: null };
+  return { id, title: id, due: null, done: false, booked: false, repeats: false, minutes, assignee_ids: [], customer_text: null };
 }
 
 function booking(id: string, fields: Partial<PlannerBooking> = {}): PlannerBooking {

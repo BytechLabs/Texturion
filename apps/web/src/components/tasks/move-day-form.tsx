@@ -29,7 +29,10 @@ export function MoveDayForm({ week: opened, date, saving, onMove }: {
   const bookings = bookedOn(opened, date);
   const busy = opened.people.filter((person) => bookings.some((booking) => booking.assignee_id === person.id));
   const isOnePerson = busy.length === 1 && bookings.every((booking) => booking.assignee_id !== null);
-  const [person, setPerson] = useState(() => (isOnePerson ? busy[0].id : undefined));
+  // Somebody who is off that day is why the day is being moved.
+  const away = busy.filter(({ days }) => days[date]?.off);
+  const [likely] = isOnePerson ? busy : away;
+  const [person, setPerson] = useState(isOnePerson || (away.length === 1 && busy.length > 1) ? likely.id : undefined);
   const [giveTo, setGiveTo] = useState<string>();
   const [to, setTo] = useState<string>();
   const [text, setText] = useState(true);

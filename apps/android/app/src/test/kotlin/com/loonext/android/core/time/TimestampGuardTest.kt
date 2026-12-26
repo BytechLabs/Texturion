@@ -48,7 +48,6 @@ class TimestampGuardTest {
         Entry("features/tasks/TaskFormat.kt", "DateTimeFormatter", "The offset-bearing ISO a picked due time is sent to the API as; a machine format."),
         Entry("features/tasks/TaskPlanning.kt", "getDisplayName", "A weekday NAME for a repeat rule, not a moment."),
         Entry("features/tasks/TaskPlanningUi.kt", "getDisplayName", "Weekday chips for a repeat rule, not a moment."),
-        Entry("features/thread/Timeline.kt", "DateTimeFormatter", "The day divider in a thread: a calendar day, never a time."),
     )
 
     private fun stripComments(text: String): String =
@@ -111,7 +110,7 @@ class TimestampGuardTest {
      * compact time a screen draws needs its spoken twin: `timedText { time -> ... time(iso) }`
      * and `Modifier.spokenAs`, or `Modifier.spokenTimeOf(iso)` beside a lone `relativeTime`.
      * A file may draw no more compact times than it speaks, unless the file only DEFINES
-     * those helpers (below). LONG labels name the day and clock and are not counted.
+     * those helpers (below). LONG and CLOCK labels name the day and clock and are not counted.
      *
      * T-4  the compact-time scan found the calls it is about.
      * T-5  no unlisted file draws a compact time it does not speak.
@@ -121,10 +120,12 @@ class TimestampGuardTest {
     private val labelCalls = Regex("""TimestampFormat\.label\(""")
     private val spokenCalls = Regex("""\bspokenTimeOf\(""")
 
-    /** Compact draws in [text]: relativeTime, and a TimestampFormat.label that is not LONG. */
+    /** Compact draws in [text]: a relativeTime or a TimestampFormat.label in the SHORT style. */
     private fun compactDraws(text: String): Int =
-        compactCalls.findAll(text).count() +
-            labelCalls.findAll(text).count { text.substring(it.range.first, minOf(text.length, it.range.first + 220)).let { call -> "Style.LONG" !in call } }
+        (compactCalls.findAll(text) + labelCalls.findAll(text)).count {
+            val call = text.substring(it.range.first, minOf(text.length, it.range.first + 220))
+            "Style.LONG" !in call && "Style.CLOCK" !in call
+        }
 
     private val compactRoster = mapOf(
         "ui/common/Ui.kt" to "Defines relativeTime and timedText, which draw the compact label and build its spoken twin.",

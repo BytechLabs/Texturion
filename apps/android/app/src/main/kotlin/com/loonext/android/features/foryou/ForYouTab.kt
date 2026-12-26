@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -44,6 +45,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -61,12 +63,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.snooze.DeferralKind
-import com.loonext.android.core.snooze.SnoozeTiming
-import com.loonext.android.core.snooze.followUpPresets
 import com.loonext.android.features.settings.formatMoney
-import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.features.payments.paidWays
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.outlined.MoreHoriz
+import com.loonext.android.features.thread.ActionMenu
+import com.loonext.android.features.thread.LineAction
+import com.loonext.android.features.payments.MoneyOwed
+import com.loonext.android.features.payments.PaymentChanger
+import com.loonext.android.features.payments.PaymentRequest
+import com.loonext.android.features.payments.PaymentsRepository
+import com.loonext.android.features.settings.BillingCurrency
+import com.loonext.android.features.settings.billingCurrencyOrNull
+import com.loonext.android.features.thread.PAYMENT_UPDATED
 import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuoteStatus
 import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.ui.common.rememberCacheFirst
 import androidx.compose.runtime.setValue
@@ -134,13 +145,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.loonext.android.core.model.SpamReviewItem
 import com.loonext.android.core.model.forYouHeadlineWork
 import com.loonext.android.core.model.spamReviewReason
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import java.time.Instant
 import java.time.ZonedDateTime
 import com.loonext.android.ui.common.asButton
 import androidx.compose.ui.semantics.stateDescription
@@ -195,6 +206,8 @@ fun ForYouTab(
      * above — this row shipped inert on both phones while web linked it.
      */
     onOpenUnanswered: () -> Unit,
+    /** Opens another workspace, once an invite to it was accepted here. */
+    onSwitchWorkspace: (companyId: String) -> Unit,
 ) {
     // Threads and notifications are ROUTES above the shell now (founder
     // mandate: nothing pushed shows the pill nav) — this tab is only ever the
@@ -233,6 +246,12 @@ fun ForYouTab(
         refreshKey = refreshKey,
     ) { graph.forYouRepo.scheduleDecisions(companyId).attention }
 
+    val invites = rememberCacheFirst(
+        cache = graph.storeCache,
+        key = CacheKeys.MY_INVITES,
+        refreshKey = refreshKey,
+    ) { graph.settingsRepo.myInvites().data }
+
     // #239: the response-time report. Its own cache-first read rather than a
     // section of /v1/for-you, because it answers a different question (how are
     // we doing) from the queue (what needs doing) and it is windowed — folding
@@ -269,22 +288,15 @@ fun ForYouTab(
         refreshKey = refreshKey,
     ) { QuotesRepository(graph.api).outstanding(companyId) }
 
-    /*
-     * #287 — which rows have been chased in this session.
-     *
-     * The queue returns QUOTES and a deferral lives on the CONVERSATION, so
-     * there is no field on a quote to read this back from. A second fetch per
-     * row to answer a question that only matters for the seconds after a tap
-     * would be a worse trade than forgetting it on the next cold start.
-     */
-    var chasedQuotes by remember(companyId) { mutableStateOf(emptySet<String>()) }
-    // Chasing writes a note on a thread, which read_only cannot do. The queue
-    // itself stays — the list is the report, and an observer who can see every
-    // thread should be able to see the money in them.
-    val canChase = MemberRole.has(
-        me.memberships.firstOrNull { it.company_id == companyId }?.role,
-        Capability.CONVERSATIONS_NOTE,
-    )
+    // D230: who still owes money, with what to do about it.
+    val moneyOwed = rememberCacheFirst(
+        cache = graph.storeCache,
+        key = CacheKeys.moneyOwed(companyId),
+        refreshKey = refreshKey,
+    ) { PaymentsRepository(graph.api).owed(companyId) }
+
+    /** D223: the quote whose reminder is on its way out. */
+    var remindingQuote by remember(companyId) { mutableStateOf<String?>(null) }
 
     // #354: quoted, won, still out. Its own cache-first read for the same
     // reason as the response time above, and fixed at 30 days — the pipeline
@@ -375,6 +387,7 @@ fun ForYouTab(
             if (event.event.startsWith("message.") ||
                 event.event.startsWith("conversation.") ||
                 event.event.startsWith("task.") ||
+                event.event == PAYMENT_UPDATED ||
                 event.event.startsWith("call.") || ownRead
             ) {
                 refreshKey++
@@ -417,7 +430,6 @@ fun ForYouTab(
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
     val snackbar = remember { SnackbarHostState() }
-    val taskMutations = remember { TaskMutations(graph.api) }
 
     // #540: the whole set goes up, matching the route — the body describes the
     // screen they want rather than a delta against a state two devices may
@@ -454,6 +466,23 @@ fun ForYouTab(
         }
     }
 
+    val payments = remember(graph, companyId, locale) {
+        PaymentChanger(
+            repo = PaymentsRepository(graph.api),
+            companyId = companyId,
+            scope = coroutines,
+            locale = locale,
+            onNotice = { said -> coroutines.launch { snackbar.showSnackbar(said) } },
+            onUndoable = { said, undo ->
+                coroutines.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showUndo(said, AppStrings.translate(locale, "thread.undo")) { undo() }
+                }
+            },
+            onChanged = { refreshKey++ },
+        )
+    }
+
     fun setDone(task: ForYouTask, done: Boolean) {
         val before = graph.storeCache.flowOf<ForYou>(queueKey).value
         if (done) {
@@ -463,7 +492,7 @@ fun ForYouTab(
         coroutines.launch {
             // Saved even when they leave this screen straight away.
             val failure = withContext(NonCancellable) {
-                runCatching { taskMutations.setTaskDone(companyId, task.task_id, task.message_id, done) }.exceptionOrNull()
+                runCatching { graph.outbox.setTaskDone(companyId, task.task_id, task.message_id, done) }.exceptionOrNull()
             }
             if (failure != null) before?.let { graph.storeCache.put(queueKey, it) }
             refreshKey++
@@ -522,8 +551,16 @@ fun ForYouTab(
                 })
                 LoadState.Loading -> null
             }
+            val waitingInvites = (invites as? LoadState.Ready)?.value.orEmpty()
             ForYouList(
                 forYou = current.value,
+                invites = if (waitingInvites.isEmpty()) null else ({
+                    WorkspaceInvitesCard(waitingInvites) { invite ->
+                        val joined = graph.settingsRepo.acceptInvite(invite.id).company_id
+                        graph.storeCache.put(CacheKeys.MY_INVITES, waitingInvites - invite)
+                        onSwitchWorkspace(joined)
+                    }
+                }),
                 linePicker = linePicker,
                 lineFiltered = selectedLine != null,
                 // #342: spam marks that do not look like spam.
@@ -539,38 +576,24 @@ fun ForYouTab(
                     }
                 },
                 recentCalls = recentCalls,
+                moneyOwed = (moneyOwed as? LoadState.Ready)?.value,
+                payments = payments,
                 // #287: money asked for and not yet answered.
                 outstandingQuotes = (outstandingQuotes as? LoadState.Ready)?.value?.data.orEmpty(),
                 outstandingQuoteTotal = (outstandingQuotes as? LoadState.Ready)?.value?.total,
-                chasedQuotes = if (canChase) chasedQuotes else null,
-                onChaseQuote = { quote, note ->
-                    /*
-                     * #293's ladder, not a fourth clock. Its own comment says
-                     * "this afternoon" is a meaningless time to chase a quote,
-                     * which is why that ladder exists — and the soonest rung on
-                     * it is three days out.
-                     *
-                     * ONE TAP, no picker. The thread's own menu re-times it for
-                     * the member who wants Friday.
-                     */
-                    val soonest = followUpPresets().firstOrNull()
-                    if (soonest != null) {
-                        chasedQuotes = chasedQuotes + quote.id
-                        coroutines.launch {
-                            val ok = runCatching {
-                                MessagingRepository(graph.api).snooze(
-                                    companyId = companyId,
-                                    conversationId = quote.conversation_id,
-                                    untilIso = Instant.ofEpochMilli(soonest.at)
-                                        .toString(),
-                                    note = note,
-                                    kind = DeferralKind.FOLLOW_UP,
-                                )
-                            }.isSuccess
-                            // Put the button back on failure. A row saying
-                            // "Chasing" with nothing scheduled is worse than one
-                            // that never claimed to.
-                            if (!ok) chasedQuotes = chasedQuotes - quote.id
+                remindingQuote = remindingQuote,
+                onRemindQuote = { quote ->
+                    remindingQuote = quote.id
+                    coroutines.launch {
+                        try {
+                            QuotesRepository(graph.api).remind(companyId, quote.id)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            snackbar.showSnackbar(failure.userMessage(locale))
+                        } finally {
+                            remindingQuote = null
+                            refreshKey += 1
                         }
                     }
                 },
@@ -633,13 +656,15 @@ internal fun ForYouList(
     spamReview: List<SpamReviewItem>,
     onAnswerSpamReview: (conversationId: String, notSpam: Boolean) -> Unit,
     recentCalls: LoadState<List<Call>>,
+    /** D230: null while it loads, and the panel says nothing. */
+    moneyOwed: MoneyOwed? = null,
+    payments: PaymentChanger? = null,
     /** #287: already server-filtered to unanswered — see QuotesRepository. */
     outstandingQuotes: List<Quote>,
     outstandingQuoteTotal: Int? = null,
-    /** #287: chased this session. NULL when this member cannot write a note. */
-    chasedQuotes: Set<String>?,
-    /** #287: the quote, and the note to file against its thread. */
-    onChaseQuote: (Quote, String) -> Unit,
+    /** D223: the quote whose reminder is on its way out. */
+    remindingQuote: String?,
+    onRemindQuote: (Quote) -> Unit,
     /** #239: null while it loads — the card says so rather than showing a zero. */
     responseTime: ResponseTimeReport?,
     responseDays: Int,
@@ -681,10 +706,12 @@ internal fun ForYouList(
     onAnnounce: (String) -> Unit,
     modifier: Modifier = Modifier,
     scheduleDecisions: (@Composable () -> Unit)? = null,
+    invites: (@Composable () -> Unit)? = null,
     linePicker: (@Composable () -> Unit)? = null,
     lineFiltered: Boolean = false,
 ) {
     val locale = LocalAppLocale.current
+    var allQuotes by remember { mutableStateOf(false) }
     // #306: what each section HOLDS, not how many rows came back. Counting the
     // rows meant a member 60 conversations behind read "20 things need you",
     // and the queue looked finished after twenty items — the product reassuring
@@ -741,6 +768,10 @@ internal fun ForYouList(
                     )
                 }
             }
+        }
+
+        if (invites != null) {
+            item(key = "workspace-invites") { invites() }
         }
 
         // #310: only while the carriers have it. Above the queue because during
@@ -985,9 +1016,8 @@ internal fun ForYouList(
          * deliberately: a quote sent this morning needs nothing, and one sent nine
          * days ago is the one going cold.
          */
-        val waitingQuotes = outstandingQuotes
-            .sortedWith(compareBy(nullsLast()) { it.sent_at })
-            .take(OUTSTANDING_QUOTES_LIMIT)
+        val everyQuote = outstandingQuotes.sortedWith(compareBy(nullsLast()) { it.sent_at })
+        val waitingQuotes = if (allQuotes) everyQuote else everyQuote.take(MONEY_ROWS_SHOWN)
 
         shown.forEach { entry ->
             when (entry.id) {
@@ -1082,33 +1112,22 @@ internal fun ForYouList(
                     }
                 }
 
+                "money_owed" -> panelItem(entry, moneyOwed?.data?.isNotEmpty() == true) {
+                    moneyOwed?.let { MoneyOwedPanel(it, payments, onOpenConversation) }
+                }
+
                 "outstanding_quotes" -> panelItem(entry, waitingQuotes.isNotEmpty()) {
-                    QueueSection(
-                        t("quotes.outstandingTitle"),
-                        count = outstandingQuoteTotal ?: outstandingQuotes.size,
-                    ) {
+                    QueueSection(t("quotes.outstandingTitle")) {
                         waitingQuotes.forEachIndexed { index, quote ->
                             if (index > 0) RowDivider()
-                            // Built HERE rather than in the click lambda, because
-                            // `t` is @Composable and a lambda is not.
-                            //
-                            // The note is what makes the reminder actionable three
-                            // days later: "Chase this" is a chore, and "Chase the
-                            // $450 quote - replace the water heater" is a job.
-                            val amount = formatMoney(quote.amount_cents, quote.money, locale = locale)
-                            val chaseNote = t(
-                                "quotes.chaseNote",
-                                "amount" to amount,
-                                "description" to quote.description,
-                            ).take(SnoozeTiming.NOTE_MAX)
                             OutstandingQuoteRow(
                                 quote = quote,
-                                amount = amount,
+                                sending = remindingQuote == quote.id,
                                 onOpen = { onOpenConversation(quote.conversation_id) },
-                                chased = chasedQuotes?.contains(quote.id),
-                                onChase = { onChaseQuote(quote, chaseNote) },
+                                onRemind = { onRemindQuote(quote) },
                             )
                         }
+                        if (everyQuote.size > waitingQuotes.size) ShowAllRow(everyQuote.size) { allQuotes = true }
                     }
                 }
 
@@ -1203,81 +1222,177 @@ internal fun QueueSection(
     label: String,
     count: Int? = null,
     modifier: Modifier = Modifier,
+    /** What the rows add up to, where that says more than how many there are. */
+    note: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.padding(top = 14.dp)) {
-        SectionHeader(label, count = count)
+        SectionHeader(label, count = count, note = note)
         PaperCard(Modifier.fillMaxWidth()) { content() }
     }
 }
 
-/** #287: a morning's worth. The rest is the thread list's job. */
-private const val OUTSTANDING_QUOTES_LIMIT = 6
+/** A morning's worth, until somebody asks for the rest. */
+private const val MONEY_ROWS_SHOWN = 3
 
-/**
- * One unanswered quote: what it is worth, what it is for, and how long it has
- * been waiting.
- *
- * The AGE, not the deadline. "Sent 9 days ago" is the fact that decides whether
- * to chase; the deadline is only the reason the row will vanish on its own.
- */
+/** Who, what for and how much. Pressing it says what can be done about it (D243). */
 @Composable
-private fun OutstandingQuoteRow(
-    quote: Quote,
+private fun MoneyRow(
+    name: String?,
+    detail: String,
     amount: String,
-    onOpen: () -> Unit,
-    /** True once chased; NULL when this member cannot chase at all. */
-    chased: Boolean?,
-    onChase: () -> Unit,
+    /** When it was asked for, or what has happened since. */
+    since: String?,
+    note: String?,
+    busy: Boolean,
+    actions: List<LineAction>,
+    /** Stands before [note], so it doesn't read as a date. */
+    sign: ImageVector? = null,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onOpen)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            amount,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-            fontWeight = FontWeight.Medium,
-        )
-        Text(
-            quote.description,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        quote.sent_at?.let { sent ->
-            Timestamp(
-                sent,
-                textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        when (chased) {
-            null -> Unit
-            true -> Text(
-                t("quotes.chasing"),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            false -> SecondaryButton(
-                onClick = onChase,
-                compact = true,
-            ) {
-                Text(
-                    t("quotes.chase"),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                    fontWeight = FontWeight.Medium,
-                )
+    val small = MaterialTheme.typography.bodySmall
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(enabled = !busy, role = Role.Button) { open = true }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Two lines of their own, so a long note never cuts the name or number above it.
+            Column(Modifier.weight(1f)) {
+                val strong = MaterialTheme.typography.bodyMedium
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        name ?: detail,
+                        style = strong,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(amount, style = strong, fontWeight = FontWeight.Medium)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (name == null) "" else detail,
+                        style = small,
+                        color = quiet,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (note != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            sign?.let { Icon(it, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Small)) }
+                            Text(note, style = small, color = quiet)
+                        }
+                    } else {
+                        since?.let { Timestamp(it, textStyle = small, color = quiet) }
+                    }
+                }
             }
+            Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Small))
         }
+        // The menu belongs under the amount, where the row's own sign for it is.
+        Box(Modifier.align(Alignment.BottomEnd)) { ActionMenu(open, { open = false }, actions) }
     }
+}
+
+@Composable
+private fun ShowAllRow(count: Int, onClick: () -> Unit) {
+    RowDivider()
+    SecondaryButton(onClick = onClick, compact = true, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Text(t("quotes.showAll", "count" to count.toString()))
+    }
+}
+
+/** One unanswered quote. "Send a reminder" texts the customer (D223). */
+@Composable
+internal fun OutstandingQuoteRow(
+    quote: Quote,
+    sending: Boolean,
+    onOpen: () -> Unit,
+    onRemind: () -> Unit,
+) {
+    val canRemind = quote.allowed_actions?.contains("remind") == true
+    val reminded = quote.reminded_at != null && !canRemind
+    val opened = quote.shownStatus(System.currentTimeMillis()) == QuoteStatus.VIEWED
+    MoneyRow(
+        name = quote.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) },
+        detail = quote.description,
+        amount = formatMoney(quote.amount_cents, quote.money, locale = LocalAppLocale.current),
+        // The age, not the deadline: it decides whether to chase.
+        since = quote.sent_at,
+        note = when {
+            sending -> t("quotes.sending")
+            reminded -> t("quotes.reminded")
+            opened -> t("quotes.opened")
+            else -> null
+        },
+        sign = when {
+            sending -> null
+            reminded -> Icons.Outlined.Notifications
+            opened -> Icons.Outlined.Visibility
+            else -> null
+        },
+        busy = sending,
+        actions = listOfNotNull(
+            LineAction(t("payments.openConversation"), onSelect = onOpen),
+            if (canRemind) LineAction(t("quotes.remind"), onSelect = onRemind) else null,
+        ),
+    )
+}
+
+/** Who still owes money, oldest first: they paid, or they need a reminder (D230). */
+@Composable
+internal fun MoneyOwedPanel(
+    owed: MoneyOwed,
+    changer: PaymentChanger?,
+    onOpenConversation: (String) -> Unit,
+) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    val rows = if (all) owed.data else owed.data.take(MONEY_ROWS_SHOWN)
+    val locale = LocalAppLocale.current
+    QueueSection(
+        t("payments.owedTitle"),
+        note = owed.totals.joinToString(" + ") {
+            formatMoney(it.amount_cents.toInt(), billingCurrencyOrNull(it.currency) ?: BillingCurrency.USD, locale = locale)
+        },
+    ) {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) RowDivider()
+            MoneyOwedRow(row, changer, onOpen = { onOpenConversation(row.conversation_id) })
+        }
+        if (owed.data.size > rows.size) ShowAllRow(owed.data.size) { all = true }
+    }
+}
+
+@Composable
+private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: () -> Unit) {
+    val canRemind = changer != null && row.can("remind")
+    val sending = changer?.remindingId == row.id
+    val reminded = row.reminded_at != null && !row.can("remind")
+    MoneyRow(
+        name = row.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) },
+        detail = row.description,
+        amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current),
+        since = row.created_at,
+        note = when {
+            sending -> t("quotes.sending")
+            reminded -> t("quotes.reminded")
+            else -> null
+        },
+        sign = if (reminded && !sending) Icons.Outlined.Notifications else null,
+        busy = changer?.busyId == row.id,
+        actions = buildList {
+            add(LineAction(t("payments.openConversation"), onSelect = onOpen))
+            if (changer != null && row.can("mark_paid")) addAll(paidWays { changer.markPaid(row, it) })
+            if (changer != null && canRemind) add(LineAction(t("quotes.remind")) { changer.remind(row) })
+        },
+    )
 }
 
 @Composable

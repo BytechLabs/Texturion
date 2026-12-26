@@ -110,6 +110,33 @@ export function paymentRequestCancellable(row: PaymentRequestFacts): boolean {
   return paymentRequestState(row) === "requested";
 }
 
+/** How the money came. Card is written by Stripe, the rest by whoever took it (D230). */
+export const PAID_BY = ["card", "cash", "cheque", "transfer", "other"] as const;
+export type PaidBy = (typeof PAID_BY)[number];
+
+/** What somebody can say they were paid with. */
+export const PAID_BY_HAND = ["cash", "cheque", "transfer", "other"] as const satisfies readonly PaidBy[];
+export type PaidByHand = (typeof PAID_BY_HAND)[number];
+
+/** A request is owed until it is settled. A link that ran out doesn't settle it. */
+export function isMoneyOwed(row: PaymentRequestFacts): boolean {
+  const state = paymentRequestState(row);
+  return state === "requested" || state === "expired";
+}
+
+/** A customer hears about the same money at most this often (D230). */
+export const PAYMENT_REMINDER_GAP_MS = 20 * 60 * 60 * 1000;
+
+/** An amount written down was never texted, so its first text can go at once. */
+export function canRemindAboutPayment(
+  row: PaymentRequestFacts & { message_id?: string | null; created_at: string; reminded_at?: string | null },
+  now: Date = new Date(),
+): boolean {
+  if (!isMoneyOwed(row)) return false;
+  const last = row.reminded_at ?? (row.message_id ? row.created_at : null);
+  return last === null || now.getTime() - Date.parse(last) >= PAYMENT_REMINDER_GAP_MS;
+}
+
 /**
  * The floor, in cents.
  *

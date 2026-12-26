@@ -75,18 +75,13 @@ const DRAG_SURFACES: Record<
   },
   "components/thread/panel-width.tsx": {
     pointerAlternative: [
-      'aria-label={t("thread.panelOptionsAria")}',
-      "PANEL_WIDTH_PRESETS.map(",
-      "onSelect={() => onCommit(preset.width)}",
-      "{ width: PANEL_MIN_WIDTH,",
-      "{ width: PANEL_DEFAULT_WIDTH,",
-      "onDoubleClick={() => onCommit(PANEL_DEFAULT_WIDTH)}",
+      "dragged ||= Math.abs(moveEvent.clientX - startX) > 2;",
+      'onCommit(dragged || upEvent.type === "pointercancel" ? latest : nextPanelWidth(startWidth));',
     ],
     why:
-      "#742: the panel's own ⋯ menu lists Narrow, Default and Wide under " +
-      "'Panel width', each one click, and a double-click on the border resets. " +
-      "The grip itself only drags (drag-handles-open-no-menu.test.ts), so the " +
-      "presets live on a control of their own.",
+      "A press on the edge without a drag goes to the next of three widths " +
+      "(D245), so one click at a time reaches each. #742's ⋯ menu held the same " +
+      "three and was one more control on the panel.",
   },
 };
 
@@ -175,14 +170,11 @@ describe("#238 every draggable operation has a way out (WCAG 2.2 2.5.7)", () => 
     }
   });
 
-  it("DA-6: the panel-width record pins the menu's one-click presets", () => {
-    // The old record cited only `event.key`, so the test stayed green while
-    // arbitrary non-drag resizing was keyboard-only. #742 moved the presets
-    // off the grip into the panel's ⋯ menu; the record must follow them.
+  it("DA-6: the panel-width record pins the press, not the arrow keys", () => {
+    // An older record cited only `event.key`, so the test stayed green while
+    // resizing without a drag was keyboard-only.
     const panel = DRAG_SURFACES["components/thread/panel-width.tsx"];
-    expect(panel.pointerAlternative).toContain('aria-label={t("thread.panelOptionsAria")}');
-    expect(panel.pointerAlternative).toContain("PANEL_WIDTH_PRESETS.map(");
-    expect(panel.pointerAlternative).toContain("onSelect={() => onCommit(preset.width)}");
+    expect(panel.pointerAlternative.join(" ")).toContain("nextPanelWidth(startWidth)");
     expect(panel.pointerAlternative.join(" ")).not.toContain("event.key");
   });
 

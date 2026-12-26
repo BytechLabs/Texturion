@@ -35,6 +35,7 @@ import {
 } from "@loonext/shared";
 import type { AssignableRole, MemberRole } from "@loonext/shared";
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import type { Context } from "hono";
 import { z } from "zod";
 
@@ -64,6 +65,8 @@ import {
   unwrap,
 } from "./core/http";
 import { seatLimit } from "./core/plans";
+import { publicLinkGuard, publicLinkNotAvailable } from "../public-links/guard";
+import { generateToken, hashToken } from "../public-links/tokens";
 
 const SELF_DOWNGRADE_REQUIRED_MESSAGE =
   "Confirm that you understand what you're giving up before changing your own role.";
@@ -73,10 +76,14 @@ const INVITE_COLUMNS =
   "id,company_id,email,role,invited_by,expires_at,accepted_at,revoked_at,created_at," +
   // #521: the inviter's own words. Read by the team list so an owner can see
   // what they said, and by the accept path so it can reach the new member.
-  "note";
+  "note,numbers";
 
+/** D237: what they can do on each number, by its id. A number left out follows its own rules. */
+const inviteNumbersSchema = z.record(z.uuid(), z.enum(["text", "note", "none"]));
+
+/** An address to email, or none for a link the inviter passes on themselves (D225). */
 const inviteSchema = z.object({
-  email: z.email(),
+  email: z.email().nullable().optional(),
   role: z.enum(ASSIGNABLE_ROLES),
   /**
    * #521: why this person is being added, in the inviter's own words.
@@ -97,11 +104,21 @@ const inviteSchema = z.object({
     .nullable()
     .optional()
     .transform((value) => (value || null)),
+  numbers: inviteNumbersSchema.optional(),
 });
 
-const acceptSchema = z.object({
-  invite_id: z.uuid(),
+const inviteChangeSchema = z.object({
+  role: z.enum(ASSIGNABLE_ROLES).optional(),
+  numbers: inviteNumbersSchema.optional(),
+}).refine((change) => change.role !== undefined || change.numbers !== undefined, {
+  error: "Nothing to change.",
 });
+
+/** An emailed invite is named by its id and checked against the address. A link carries its own secret. */
+const acceptSchema = z.union([
+  z.object({ invite_id: z.uuid() }),
+  z.object({ token: z.string().min(40).max(64) }),
+]);
 
 const roleSchema = z.object({
   role: z.enum(ASSIGNABLE_ROLES),
@@ -728,6 +745,7 @@ async function endMemberAccess(
 }
 
 type InviteRow = {
+  email: string | null;
   accepted_at: string | null;
   revoked_at: string | null;
   expires_at: string | null;
@@ -743,11 +761,16 @@ type InviteDetails = {
 type InviteCreation =
   | {
       outcome: "created";
-      invite: InviteDetails & { id: string; email: string };
+      invite: InviteDetails & { id: string; email: string | null; numbers?: Record<string, string> };
       previous_invite: (InviteDetails & { last_resent_at: string | null }) | null;
     }
   | { outcome: "seat_limit"; active: number; pending: number }
   | { outcome: "not_found" | "invite_not_found" | "plan_changed" | "duplicate" | "revoke_cooldown" | "daily_limit" | "resend_limit" };
+
+/** Apps from before links read `email` as text that is always there, so a link's is empty. */
+function publicInvite<T extends { email: string | null }>(row: T) {
+  return { ...row, email: row.email ?? "", kind: row.email === null ? "link" : "email" } as const;
+}
 
 /** The derived invite state; the same rule as SQL invite_state(). */
 function inviteState(row: InviteRow, now: Date): stateMachines.InviteState {
@@ -773,7 +796,7 @@ teamRoutes.get("/invites", requireCapability("team.manage"), async (c) => {
   const now = new Date();
   return c.json({
     data: rows.map((row) => ({
-      ...row,
+      ...publicInvite(row),
       // #722: what this member may do to the invite now, from the shared machine.
       allowed_actions: stateMachines.allowedActions(
         stateMachines.inviteMachine,
@@ -807,7 +830,10 @@ async function createOrResendInvite(c: Context<AppEnv>) {
   }
   const resendInviteId = c.req.param("id") ? pathUuid(c, "id") : null;
   const body = resendInviteId ? null : await parseJsonBody(c, inviteSchema);
+  if (body && !body.email && roleHasCapability(body.role, "team.manage")) return linkNeedsAnEmail(c);
   const db = getDb(env);
+  // Used only when the invite turns out to be a link.
+  const token = generateToken();
 
   const { plan, seatPlan, locale } = await companyPlan(db, companyId);
   const seats = seatLimit(seatPlan);
@@ -819,6 +845,7 @@ async function createOrResendInvite(c: Context<AppEnv>) {
     p_note: body?.note ?? null,
     p_plan: plan,
     p_seats: seats,
+    p_token_hash: await hashToken(token),
     ...(resendInviteId ? { p_resend_invite_id: resendInviteId } : {}),
   });
   if (reservation.error?.code === PENDING_PLAN_SEAT_LIMIT) {
@@ -861,7 +888,7 @@ async function createOrResendInvite(c: Context<AppEnv>) {
     const messages = {
       revoke_cooldown: "Wait 10 minutes after revoking an invite before inviting this address again.",
       daily_limit: "Your workspace reached its invite limit for the past 24 hours.",
-      resend_limit: "An invite can be resent once every 24 hours.",
+      resend_limit: "That invite was just sent. Wait 10 minutes to send it again.",
     };
     return errorResponse(c, "rate_limited", messages[result.outcome]);
   }
@@ -869,6 +896,30 @@ async function createOrResendInvite(c: Context<AppEnv>) {
 
   const { invite } = result;
   const { id: inviteId, email, note, role } = invite;
+  const chosen = body?.numbers ?? {};
+  // An invite that ran out and is made again takes what was chosen this time.
+  if (Object.keys(chosen).length > 0 || (body && result.previous_invite)) {
+    invite.numbers = chosen;
+    expectOk(
+      await db.from("invites").update({ numbers: invite.numbers }).eq("company_id", companyId).eq("id", inviteId),
+      "invite numbers",
+    );
+  }
+  if (email === null) {
+    await recordAuditFromRequest(db, c, {
+      companyId,
+      action: "member.invite_link_made",
+      targetType: "invite",
+      targetId: inviteId,
+      after: { role },
+    });
+    if (!resendInviteId) await capture(env, "team_invited", companyId, { role, by: "link" });
+    return c.json(
+      // The ONLY time the link exists outside the hands it is given to.
+      { ...publicInvite(invite), email_sent: false, link: new URL(`/invite/${token}`, env.APP_ORIGIN).href },
+      resendInviteId ? 200 : 201,
+    );
+  }
   const { data: linkData, error } = await db.auth.admin.generateLink({
     type: "invite",
     email,
@@ -940,8 +991,51 @@ async function createOrResendInvite(c: Context<AppEnv>) {
   // inviting a tech.
   if (!resendInviteId) await capture(env, "team_invited", companyId, { role });
 
-  return c.json({ ...invite, email_sent: emailSent }, resendInviteId ? 200 : 201);
+  return c.json({ ...publicInvite(invite), email_sent: emailSent }, resendInviteId ? 200 : 201);
 }
+
+function linkNeedsAnEmail(c: Context<AppEnv>) {
+  return errorResponse(c, "validation_failed", "An admin can only be invited by email.", {
+    key: "apiRefusals.teamAdminInviteNeedsEmail",
+  });
+}
+
+/** PATCH /v1/invites/:id: the role and the numbers they will join with, while nobody has joined yet. */
+teamRoutes.patch("/invites/:id", requireCapability("team.manage"), async (c) => {
+  const id = pathUuid(c, "id");
+  const { role, numbers } = await parseJsonBody(c, inviteChangeSchema);
+  const companyId = c.get("companyId");
+  const db = getDb(getEnv(c.env));
+  const [current] = unwrap<{ email: string | null; role: string }[]>(
+    await db.from("invites").select("email,role")
+      .eq("company_id", companyId).eq("id", id).is("accepted_at", null).is("revoked_at", null)
+      .limit(1),
+    "invite lookup",
+  );
+  if (!current) return errorResponse(c, "not_found", "No pending invite to change.");
+  if (role && current.email === null && roleHasCapability(role, "team.manage")) return linkNeedsAnEmail(c);
+
+  const changed = unwrap<unknown>(
+    await db.from("invites").update({ role, numbers })
+      .eq("company_id", companyId).eq("id", id).is("accepted_at", null).is("revoked_at", null)
+      .select(INVITE_COLUMNS),
+    "invite update",
+  ) as InviteRow[];
+  if (changed.length === 0) return errorResponse(c, "not_found", "No pending invite to change.");
+  await recordAuditFromRequest(db, c, {
+    companyId,
+    action: role ? "member.invite_role_changed" : "member.invite_numbers_changed",
+    targetType: "invite",
+    targetId: id,
+    ...(role ? { before: { role: current.role }, after: { role } } : {}),
+  });
+  return c.json({
+    ...publicInvite(changed[0]),
+    allowed_actions: stateMachines.allowedActions(
+      stateMachines.inviteMachine, inviteState(changed[0], new Date()), c.get("role"),
+    ),
+  });
+});
 
 async function sendWorkspaceInvite(
   db: Db,
@@ -1097,20 +1191,25 @@ teamRoutes.post("/invites/accept", async (c) => {
   interface ExistingInviteRow {
     id: string;
     company_id: string;
-    email: string;
+    email: string | null;
     role: string;
     expires_at: string;
     accepted_at: string | null;
     revoked_at: string | null;
     /** #521: why the owner said they were adding this person, or null. */
     note: string | null;
+    numbers: Record<string, string> | null;
   }
   const invites = unwrap<unknown>(
-    await db.from("invites").select(INVITE_COLUMNS).eq("id", body.invite_id).limit(1),
+    "token" in body
+      ? await db.from("invites").select(INVITE_COLUMNS).eq("token_hash", await hashToken(body.token)).limit(1)
+      : await db.from("invites").select(INVITE_COLUMNS).eq("id", body.invite_id).limit(1),
     "invite lookup",
   ) as ExistingInviteRow[];
   const [invite] = invites;
-  if (!invite) {
+  // A link's id is on the team page. Only the link itself lets somebody in.
+  const byLink = "token" in body;
+  if (!invite || (invite.email === null && !byLink)) {
     return errorResponse(c, "not_found", "No such invite.");
   }
   if (
@@ -1140,7 +1239,7 @@ teamRoutes.post("/invites/accept", async (c) => {
   if (
     !user.email ||
     !user.email_confirmed_at ||
-    user.email.toLowerCase() !== invite.email.toLowerCase()
+    (invite.email !== null && user.email.toLowerCase() !== invite.email.toLowerCase())
   ) {
     return errorResponse(
       c,
@@ -1167,6 +1266,11 @@ teamRoutes.post("/invites/accept", async (c) => {
         },
       },
     );
+  }
+
+  if (invite.email === null) {
+    const refused = await claimLink(c, db, invite, user.email);
+    if (refused) return refused;
   }
 
   const insertResult = await db
@@ -1235,6 +1339,14 @@ teamRoutes.post("/invites/accept", async (c) => {
     );
   }
 
+  // D237: before they can open anything, so a number they were left out of is never seen.
+  if (Object.keys(invite.numbers ?? {}).length > 0) {
+    expectOk(
+      await db.rpc("api_apply_invite_numbers", { p_invite_id: invite.id, p_user_id: userId }),
+      "invite numbers apply",
+    );
+  }
+
   // notification_prefs row, defaults true/true (SPEC §7).
   expectOk(
     await db
@@ -1290,6 +1402,68 @@ teamRoutes.post("/invites/accept", async (c) => {
     { ...memberRows[0], company_id: invite.company_id },
     201,
   );
+});
+
+/**
+ * A link lets in whoever opens it first, so it takes that person's address before the
+ * membership is made: two people pressing at once get one seat between them, and a join
+ * that fails half way can be tried again. Somebody already on the team is told so and the
+ * link stays good, because the boss often opens it to see what it does.
+ */
+async function claimLink(
+  c: Context<AppEnv>,
+  db: Db,
+  invite: { id: string; company_id: string },
+  email: string,
+): Promise<Response | null> {
+  const members = unwrap<{ id: string }[]>(
+    await db.from("company_members").select("id")
+      .eq("company_id", invite.company_id).eq("user_id", c.get("userId")).is("deactivated_at", null)
+      .limit(1),
+    "membership lookup",
+  );
+  if (members.length > 0) {
+    return errorResponse(c, "conflict", "Already a member of this company.", { key: "apiRefusals.teamAlreadyMember" });
+  }
+  const claimed = unwrap<{ id: string }[]>(
+    await db.from("invites").update({ email })
+      .eq("id", invite.id).is("email", null).is("accepted_at", null).is("revoked_at", null)
+      .select("id"),
+    "invite link claim",
+  );
+  return claimed.length > 0 ? null : errorResponse(
+    c, "conflict", "This invite is no longer valid (accepted, revoked, or expired).",
+    { key: "apiRefusals.teamInviteNoLongerValid" },
+  );
+}
+
+/** No account needed: who is asking, for the page a link opens. */
+export const publicInviteRoutes = new Hono<AppEnv>();
+
+// The app's own page asks from the browser, because somebody signed in never needs the answer.
+publicInviteRoutes.use("/invite/:token", cors({
+  origin: (origin, c) => (origin === getEnv(c.env).APP_ORIGIN ? origin : null),
+  allowMethods: ["GET"],
+}));
+publicInviteRoutes.get("/invite/:token", publicLinkGuard(), async (c) => {
+  const db = getDb(getEnv(c.env));
+  const [invite] = unwrap<unknown>(
+    await db.from("invites").select("invited_by,companies!inner(name,deleted_at)")
+      .eq("token_hash", await hashToken(c.req.param("token")))
+      .is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString())
+      .is("companies.deleted_at", null)
+      .limit(1),
+    "invite link lookup",
+  ) as { invited_by: string; companies: { name: string | null } }[];
+  if (!invite) return publicLinkNotAvailable(c);
+  const [inviter] = unwrap<{ display_name: string | null }[]>(
+    await db.from("profiles").select("display_name").eq("user_id", invite.invited_by).limit(1),
+    "inviter name lookup",
+  );
+  return c.json({
+    company_name: invite.companies.name?.trim() || null,
+    invited_by: inviter?.display_name?.trim() || null,
+  });
 });
 
 /**

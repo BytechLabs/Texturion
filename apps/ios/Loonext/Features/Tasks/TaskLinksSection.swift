@@ -130,10 +130,6 @@ struct LinkedTasksSection: View {
     let companyId: String
     let target: LinkedTasksTarget
     let onOpenTask: @MainActor (String) -> Void
-    /// #717: tasks a list beside this one already shows, so none appears
-    /// twice. Passing it also means this list continues that one, so it says
-    /// nothing at all rather than "none" when nothing is left.
-    var shownElsewhere: Set<String>? = nil
     /// #740: show this many rows, then "Show all". Nil shows every row.
     var limit: Int? = nil
 
@@ -144,23 +140,18 @@ struct LinkedTasksSection: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private var visibleTasks: [LinkedTask] {
-        guard let shownElsewhere else { return tasks }
-        return tasks.filter { !shownElsewhere.contains($0.id) }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if failed && tasks.isEmpty {
                 Text(AppStrings.translate(appLocale, "taskRefs.linkedLoadFailed"))
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.muted500)
-            } else if loaded && tasks.isEmpty && shownElsewhere == nil {
+            } else if loaded && tasks.isEmpty {
                 Text(AppStrings.translate(appLocale, "taskRefs.linkedEmpty"))
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.muted500)
             }
-            ForEach(limit == nil || showAll ? visibleTasks : Array(visibleTasks.prefix(limit ?? 0))) { task in
+            ForEach(limit == nil || showAll ? tasks : Array(tasks.prefix(limit ?? 0))) { task in
                 Button {
                     onOpenTask(task.id)
                 } label: {
@@ -189,12 +180,12 @@ struct LinkedTasksSection: View {
                 }
                 .buttonStyle(.plain)
             }
-            if let limit, !showAll, visibleTasks.count > limit {
+            if let limit, !showAll, tasks.count > limit {
                 Button(
                     AppStrings.translate(
                         appLocale,
                         "contactsTasks.showAll",
-                        ["count": String(visibleTasks.count)]
+                        ["count": String(tasks.count)]
                     )
                 ) { showAll = true }
                     .buttonStyle(.secondary)

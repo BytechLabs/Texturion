@@ -377,19 +377,8 @@ export const shellEn = {
   callFromAria: "Call from {name}, {outcome}",
   loadingCall: "Loading call",
   allCalls: "All calls",
-  directionLabel: "Direction",
-  directionOutgoing: "Outgoing",
-  directionIncoming: "Incoming",
-  numberLabel: "Number",
-  placedBy: "Placed by",
-  answeredBy: "Answered by",
-  startedLabel: "Started",
-  endedLabel: "Ended",
   callerVerified: "Caller verified",
-  callerVerifiedYes: "Yes",
   callerVerifiedPartly: "Partly ({attestation})",
-  /** #721: the call detail row naming why nobody was rung. */
-  whyNoPhoneRang: "Why no phone rang",
   /** #734: what a call row offers, each its own control. */
   callActionMessage: "Message",
   /** #735: the Trash in the main navigation, and the words that find it. */
@@ -401,23 +390,12 @@ export const shellEn = {
   callActionTask: "Task",
   callActionDetails: "Details",
   /** #734: the row's one inline action, naming who it is for. */
-  callActionMessageFor: "Message {name}",
   callActionCallBackFor: "Call back {name}",
-  /** #725: the call page's row for why the call ended. */
-  howItEnded: "How it ended",
-  openConversation: "Open the conversation",
-  viewContact: "View contact",
 
-  /** What happened, in the words an owner would use (call-detail-copy.ts). */
   outcomeInProgress: "In progress",
-  outcomeAnswered: "Answered",
-  outcomeNoAnswer: "No answer",
-  outcomeLeftVoicemail: "Left a voicemail",
-  outcomeMissed: "Missed",
   /** The four honest not-transcribed states. */
   transcriptRecordingLost:
     "They started leaving a voicemail, but the recording didn't save.",
-  transcriptNoVoicemail: "No voicemail was left on this call.",
   transcriptNoWords:
     "We couldn't make out any words in this one. The recording still plays.",
   transcriptNotYet:
@@ -800,18 +778,8 @@ export const shellFr: Translated<typeof shellEn> = {
   callFromAria: "Appel de {name}, {outcome}",
   loadingCall: "Chargement de l'appel",
   allCalls: "Tous les appels",
-  directionLabel: "Sens",
-  directionOutgoing: "Sortant",
-  directionIncoming: "Entrant",
-  numberLabel: "Numéro",
-  placedBy: "Placé par",
-  answeredBy: "Répondu par",
-  startedLabel: "Début",
-  endedLabel: "Fin",
   callerVerified: "Appelant vérifié",
-  callerVerifiedYes: "Oui",
   callerVerifiedPartly: "Partiellement ({attestation})",
-  whyNoPhoneRang: "Pourquoi aucun téléphone n'a sonné",
   callActionMessage: "Texto",
   navTrash: "Corbeille",
   navTrashKeywords: "poubelle supprimé restaurer",
@@ -820,21 +788,12 @@ export const shellFr: Translated<typeof shellEn> = {
   callActionAddContact: "Ajouter le contact",
   callActionTask: "Tâche",
   callActionDetails: "Détails",
-  callActionMessageFor: "Envoyer un texto à {name}",
   callActionCallBackFor: "Rappeler {name}",
-  howItEnded: "Comment il s'est terminé",
-  openConversation: "Ouvrir la conversation",
-  viewContact: "Voir le contact",
 
   outcomeInProgress: "En cours",
-  outcomeAnswered: "Répondu",
-  outcomeNoAnswer: "Sans réponse",
-  outcomeLeftVoicemail: "A laissé un message vocal",
-  outcomeMissed: "Manqué",
   transcriptRecordingLost:
     "Le client a commencé à laisser un message vocal, mais l'enregistrement " +
     "n'a pas été conservé.",
-  transcriptNoVoicemail: "Aucun message vocal n'a été laissé sur cet appel.",
   transcriptNoWords:
     "Nous n'avons distingué aucun mot dans celui-ci. L'enregistrement se lit " +
     "toujours.",

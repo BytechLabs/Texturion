@@ -62,6 +62,7 @@ import {
   recordOutboundTemplateUse,
   runPreSendGates,
 } from "../messaging/send";
+import { scheduledQuietHoursError, scheduleText } from "../messaging/schedule-text";
 import type { AttachmentSummary, MessageRow } from "../messaging/types";
 import { insertConversationEvents } from './core/events';
 import type { ConversationEventRow } from './core/events';
@@ -104,6 +105,8 @@ const composeSchema = z
     template_id: z.uuid().optional(),
     /** #274: whether the words changed after the template was inserted. */
     template_edited: z.boolean().optional(),
+    /** Send it then rather than now. The conversation is made straight away. */
+    send_at: z.iso.datetime().optional(),
     // #97 outbound MMS: same shape/limits as POST /v1/messages/send — ≤3
     // items from the #189 deliverable set (images/audio/video/vCard/PDF/
     // text), ≤1 MB each (decoded + byte-checked server-side). Ungated
@@ -342,7 +345,7 @@ async function createOrReuseConversation(
   return { conversation: row, created: false };
 }
 
-type ComposeBody = Omit<z.infer<typeof composeSchema>, "phone_number_id"> & { phone_number_id?: string };
+type ComposeBody = Omit<z.infer<typeof composeSchema>, "phone_number_id" | "send_at"> & { phone_number_id?: string };
 
 async function defaultComposeNumber(db: Db, actor: Parameters<typeof resolveNumberAccess>[1]) {
   const access = await resolveNumberAccess(db, actor);
@@ -366,7 +369,14 @@ export const composeRoutes = new Hono<AppEnv>();
 composeRoutes.post("/conversations", requireCapability("conversations.send"), async (c) => {
   const idempotencyKey = requireIdempotencyKey(c);
   assertBodyWithinLimit(c, MAX_OUTBOUND_MEDIA_BODY_BYTES);
-  const body = await parseJsonBody(c, composeSchema);
+  const { send_at, ...body } = await parseJsonBody(c, composeSchema);
+  if (send_at !== undefined) {
+    const scheduled = await composeScheduledText(c, body, new Date(send_at), idempotencyKey);
+    return c.json(
+      { conversation: scheduled.conversation, scheduled_message: scheduled.scheduledMessage },
+      scheduled.replayed ? 200 : 201,
+    );
+  }
   const result = await composeConversation(c, body, idempotencyKey);
   return c.json(
     { conversation: result.conversation, message: result.message },
@@ -374,61 +384,73 @@ composeRoutes.post("/conversations", requireCapability("conversations.send"), as
   );
 });
 
-export async function composeConversation(
+/**
+ * The conversation a quote written from a customer's own page goes into (D233):
+ * the newest one this member may text in, or a new one on the number a first
+ * text would go out from. A new one is refused for the reasons its first text
+ * would be, so nobody writes a price that can't be sent.
+ */
+export async function conversationForContact(c: Context<AppEnv>, contactId: string): Promise<string> {
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  const actor = { companyId: c.get("companyId"), userId: c.get("userId"), role: c.get("role") };
+  const { companyId, userId } = actor;
+  const [contact] = unwrap<{ phone_e164: string; consent_source: string | null }[]>(
+    await db.from("contacts").select("phone_e164,consent_source")
+      .eq("company_id", companyId).eq("id", contactId)
+      .is("merged_into", null).is("deleted_at", null).limit(1),
+    "quote contact",
+  );
+  if (!contact) throw new ApiError("not_found", "No such contact.");
+
+  const threads = unwrap<{ id: string; closed_at: string | null; phone_number_id: string }[]>(
+    await db.from("conversations").select("id,closed_at,phone_number_id,phone_numbers!inner(status)")
+      .eq("company_id", companyId).eq("contact_id", contactId).eq("is_spam", false)
+      .is("deleted_at", null).is("purged_at", null).eq("phone_numbers.status", "active")
+      .order("last_message_at", { ascending: false, nullsFirst: false }).order("id").limit(50),
+    "quote contact conversations",
+  );
+  if (threads.length > 0) {
+    const access = await resolveNumberAccess(db, actor);
+    const mine = threads.filter((thread) => access.levelFor(thread.phone_number_id) === "text");
+    const thread = mine.find((row) => row.closed_at === null) ?? mine[0];
+    if (thread) return thread.id;
+  }
+
+  await runPreSendGates(env, companyId, contact.phone_e164);
+  const phoneNumberId = await defaultComposeNumber(db, actor);
+  const { conversation, created } = await createOrReuseConversation(db, {
+    companyId, contactId, phoneNumberId, destination: contact.phone_e164,
+  });
+  const conversationId = conversation.id as string;
+  if (created) {
+    await insertConversationEvents(db, [{
+      company_id: companyId,
+      conversation_id: conversationId,
+      actor_user_id: userId,
+      type: "consent_attested",
+      payload: { consent_source: "attested" },
+    }]);
+    if (contact.consent_source === null) await attestContactConsent(db, { companyId, contactId, userId });
+  }
+  return conversationId;
+}
+
+/**
+ * Everything a first text needs before it is written: the number, who it is
+ * going to, whether it may go, the conversation it starts, and its words.
+ * `sendAt` is null for a text that goes now.
+ */
+async function prepareCompose(
   c: Context<AppEnv>,
   body: ComposeBody,
-  idempotencyKey: string,
-  origin: "app" | "api" = "app",
+  origin: "app" | "api",
+  sendAt: Date | null,
 ) {
   const env = getEnv(c.env);
   const companyId = c.get("companyId");
   const userId = c.get("userId");
-  const media = body.media ? decodeOutboundMedia(body.media) : [];
   const db = getDb(env);
-
-  // Idempotent replay (§7): the same key returns the existing conversation
-  // and message with 200 — before re-running any side effect.
-  const [replay] = unwrap<MessageRow[]>(
-    await db
-      .from("messages")
-      .select("*")
-      .eq("company_id", companyId)
-      .eq("idempotency_key", idempotencyKey)
-      .limit(1),
-    "idempotency lookup",
-  );
-  if (replay) {
-    const [conversation] = unwrap<unknown>(
-      await db
-        .from("conversations")
-        .select(CONVERSATION_COLUMNS)
-        .eq("company_id", companyId)
-        .eq("id", replay.conversation_id)
-        .limit(1),
-      "conversation lookup",
-    ) as Record<string, unknown>[];
-    if (!conversation) {
-      throw new ApiError("not_found", "No such conversation.", {
-        key: "apiRefusals.conversationNotFound",
-      });
-    }
-    if (typeof conversation.phone_number_id === "string") {
-      await assertNumberLevel(db, {
-        companyId,
-        userId,
-        role: c.get("role"),
-        phoneNumberId: conversation.phone_number_id,
-        need: "text",
-      });
-    }
-    const attachments = await loadAttachments(db, companyId, [replay.id]);
-    return {
-      conversation,
-      message: messageJson(replay, attachments.get(replay.id) ?? []),
-      existing: true,
-      created: false,
-    };
-  }
 
   // Sending number: must belong to the company and be usable.
   const phoneNumberId = body.phone_number_id ?? await defaultComposeNumber(db, {
@@ -528,9 +550,18 @@ export async function composeConversation(
   // confirmation. #292/D49: through the ONE resolver, so this path and every
   // automated one share an implementation rather than agreeing by accident —
   // and so a contact whose area code lies can be corrected in one place.
-  const clock = isTollFreeDestination(destination)
+  // A text for later is asked about the moment it will arrive.
+  const clock = isTollFreeDestination(destination) && sendAt === null
     ? null
-    : await resolveDestinationClock(db, { companyId, phoneE164: destination, contactTimezone });
+    : await resolveDestinationClock(db, {
+        companyId,
+        phoneE164: destination,
+        contactTimezone,
+        ...(sendAt ? { atUtc: sendAt } : {}),
+      });
+  if (sendAt && clock?.quiet && body.quiet_hours_confirmed !== true) {
+    throw scheduledQuietHoursError(clock.localHour);
+  }
   // #225 ask 5: an admin may switch the confirmation STEP off — for a 24-hour
   // emergency trade it fires on every 2am job, and a prompt that is always
   // dismissed teaches people to dismiss prompts. THIS IS THE ONLY PLACE THAT
@@ -538,7 +569,7 @@ export async function composeConversation(
   // flag governs a human's confirmation dialog, never an automated send's right
   // to fire at 3am. Absent/undefined reads as ON, so a company row loaded
   // before the migration lands keeps the prompt.
-  const confirmationRequired = company.quiet_hours_confirm_enabled !== false;
+  const confirmationRequired = sendAt === null && company.quiet_hours_confirm_enabled !== false;
   if (clock?.quiet && confirmationRequired && body.quiet_hours_confirmed !== true) {
     // Structural signal: dedicated code (409, same envelope) so the UI shows
     // the quiet-hours confirm dialog by CODE, not by sniffing the message.
@@ -597,7 +628,7 @@ export async function composeConversation(
     // The row is a Record<string, unknown> here, like every other read of
     // it in this handler (see the `as string` casts below).
     conversationId: conversation.id as string,
-    userId: c.get("userId"),
+    userId,
     timeZone: contact.timezone ?? null,
     locale: resolveLocale(contact.locale, company.locale),
   });
@@ -619,6 +650,125 @@ export async function composeConversation(
     alreadyIdentifiedAt: contact.first_identification_sent_at,
   });
   const text = identify ? appendIdentification(merged, company.name) : merged;
+  return {
+    number: { ...number, number_e164: number.number_e164 },
+    destination, clearance, clock, contact, conversation, created, identify, text,
+  };
+}
+
+/**
+ * The first text to a customer, sent later. The conversation opens now with the
+ * text waiting in it, so everybody can see it is coming and change it. The
+ * signature it carries is not recorded as sent, because it has not been.
+ */
+async function composeScheduledText(
+  c: Context<AppEnv>,
+  body: ComposeBody,
+  sendAt: Date,
+  idempotencyKey: string,
+) {
+  const companyId = c.get("companyId");
+  const userId = c.get("userId");
+  const media = body.media ? decodeOutboundMedia(body.media) : [];
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  const { clock, contact, conversation, created, text } = await prepareCompose(c, body, "app", sendAt);
+  if (!clock) throw new Error("a scheduled text has no clock");
+
+  let scheduled: Awaited<ReturnType<typeof scheduleText>>;
+  try {
+    scheduled = await scheduleText(db, {
+      companyId,
+      conversationId: conversation.id as string,
+      userId,
+      body: text,
+      sendAt,
+      clock,
+      needsQuietConfirmation: false,
+      idempotencyKey,
+      media,
+    });
+  } catch (error) {
+    if (created) await reapEmptyConversation(db, companyId, conversation.id as string);
+    throw error;
+  }
+  if (!scheduled.replayed) {
+    await insertConversationEvents(db, [{
+      company_id: companyId,
+      conversation_id: conversation.id as string,
+      actor_user_id: userId,
+      type: "consent_attested",
+      payload: { consent_source: "attested" },
+    }]);
+    if (contact.consent_source === null) {
+      await attestContactConsent(db, { companyId, contactId: contact.id, userId });
+    }
+    if (body.template_id) {
+      await recordOutboundTemplateUse(env, db, companyId, body.template_id, body.template_edited ?? false);
+    }
+  }
+  return { conversation, ...scheduled };
+}
+
+export async function composeConversation(
+  c: Context<AppEnv>,
+  body: ComposeBody,
+  idempotencyKey: string,
+  origin: "app" | "api" = "app",
+) {
+  const env = getEnv(c.env);
+  const companyId = c.get("companyId");
+  const userId = c.get("userId");
+  const media = body.media ? decodeOutboundMedia(body.media) : [];
+  const db = getDb(env);
+
+  // Idempotent replay (§7): the same key returns the existing conversation
+  // and message with 200 — before re-running any side effect.
+  const [replay] = unwrap<MessageRow[]>(
+    await db
+      .from("messages")
+      .select("*")
+      .eq("company_id", companyId)
+      .eq("idempotency_key", idempotencyKey)
+      .limit(1),
+    "idempotency lookup",
+  );
+  if (replay) {
+    const [conversation] = unwrap<unknown>(
+      await db
+        .from("conversations")
+        .select(CONVERSATION_COLUMNS)
+        .eq("company_id", companyId)
+        .eq("id", replay.conversation_id)
+        .limit(1),
+      "conversation lookup",
+    ) as Record<string, unknown>[];
+    if (!conversation) {
+      throw new ApiError("not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
+    }
+    if (typeof conversation.phone_number_id === "string") {
+      await assertNumberLevel(db, {
+        companyId,
+        userId,
+        role: c.get("role"),
+        phoneNumberId: conversation.phone_number_id,
+        need: "text",
+      });
+    }
+    const attachments = await loadAttachments(db, companyId, [replay.id]);
+    return {
+      conversation,
+      message: messageJson(replay, attachments.get(replay.id) ?? []),
+      existing: true,
+      created: false,
+    };
+  }
+
+  const {
+    number, destination, clearance, clock, contact, conversation, created, identify, text,
+  } = await prepareCompose(c, body, origin, null);
 
   // §9/§10 estimate: MMS meters (and pre-checks) as 3 segments.
   const segmentsEstimate =

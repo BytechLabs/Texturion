@@ -57,9 +57,7 @@ struct RemoveMemberSheet: View {
     }
 
     private var takesOverField: some View {
-        let list = ListFormatter()
-        list.locale = Locale(identifier: appLocale)
-        let question = t("settingsMore.takesOver", ["work": list.string(from: work) ?? ""])
+        let question = t("settingsMore.takesOver", ["work": listed(work, locale: appLocale)])
         return VStack(alignment: .leading, spacing: 6) {
             Text(question)
                 .font(.golos(14, weight: .medium))

@@ -1,21 +1,12 @@
 "use client";
 
-import { ChevronDown, Pin } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp, Pin } from "lucide-react";
 import { mmsMediaKind } from "@loonext/shared";
 
-import { CountPill } from "@/components/ui/count-pill";
 import { useT } from "@/i18n/provider";
 import type { Message } from "@/lib/api/types";
 import { useLocalStorageFlag } from "@/lib/hooks/use-local-storage-flag";
 import { cn } from "@/lib/utils";
-
-/**
- * #3 pinned-messages banner: a calm strip above the thread scroll holding the
- * pinned messages so a crew member finds the address / quote / gate code
- * without scrolling. Derived from the LOADED thread pages (a pin on a not-yet-
- * loaded older page appears once its page scrolls in; a conversation-wide pinned
- * query is a later increment). Clicking a row jumps to the source message.
- */
 
 /** The one-line label a pinned row shows: the trimmed body, else a media note
  * derived from the first attachment's kind (#189: MMS is not photos-only). */
@@ -62,7 +53,11 @@ export function sortPinned(messages: readonly Message[]): Message[] {
     });
 }
 
-/** Remembers whether each conversation's pin list was left open. */
+/**
+ * What somebody pinned, said in full words on one line (D245): an address, a
+ * gate code. Pressing it goes to the message. With several, the newest shows
+ * and the rest open under it, which each conversation remembers.
+ */
 export function PinnedStack({
   conversationId,
   messages,
@@ -73,68 +68,40 @@ export function PinnedStack({
   onJump: (messageId: string) => void;
 }) {
   const t = useT();
-  const storageKey = `jt-pins-open:${conversationId}`;
-  const [open, setOpen] = useLocalStorageFlag(storageKey, false);
+  const [open, setOpen] = useLocalStorageFlag(`jt-pins-open:${conversationId}`, false);
   if (messages.length === 0) return null;
-
-  const [newest] = messages;
   const multiple = messages.length > 1;
-  const buttonLabel = multiple
-    ? t("thread.pinnedCount", { count: messages.length })
-    : t("thread.pinnedJump");
-  const toggle = () => setOpen(!open);
+  const Chevron = open ? ChevronUp : ChevronDown;
 
   return (
-    <section
-      aria-label={t("thread.pinnedMessagesAria")}
-      className="overflow-hidden rounded-app-card border border-app-line bg-app-paper"
-    >
-      <button
-        type="button"
-        aria-label={buttonLabel}
-        aria-expanded={multiple ? open : undefined}
-        onClick={multiple ? toggle : () => onJump(newest.id)}
-        className="tap-target flex w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      >
-        <Pin className="size-3 shrink-0 text-app-muted-2" strokeWidth={2} aria-hidden />
-        <span className="flex min-w-0 flex-1 items-center gap-1.5">
-          <span className="truncate text-[13px] text-app-ink">{t("thread.pinned")}</span>
-          <CountPill aria-hidden>{messages.length}</CountPill>
-        </span>
-        {multiple ? (
-          <ChevronDown
-            className={cn(
-              "size-3.5 shrink-0 text-app-muted-2 transition-transform duration-150",
-              open && "rotate-180",
-            )}
-            strokeWidth={1.75}
-            aria-hidden
-          />
-        ) : (
-          <span className="shrink-0 text-[11px] font-medium text-app-muted">{t("thread.jump")}</span>
-        )}
-      </button>
-      {multiple && open && (
-        <ul className="max-h-40 overflow-y-auto border-t border-app-line-soft pb-1">
-          {messages.map((message) => (
-            <li key={message.id}>
+    <section aria-label={t("thread.pinnedMessagesAria")} className="shrink-0 border-b border-app-line bg-app-paper">
+      <ul className={cn(open && "max-h-40 overflow-y-auto")}>
+        {(open ? messages : messages.slice(0, 1)).map((message, index) => (
+          <li key={message.id} className="flex items-center">
+            <button
+              type="button"
+              onClick={() => onJump(message.id)}
+              aria-label={t("thread.jumpToPinnedAria", { snippet: pinnedSnippet(message) })}
+              className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 px-4 text-left text-[14px] text-app-ink transition-colors hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <Pin className="size-3.5 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />
+              <span className="min-w-0 flex-1 truncate">{pinnedSnippet(message)}</span>
+              {!multiple && <ChevronRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />}
+            </button>
+            {multiple && index === 0 && (
               <button
                 type="button"
-                onClick={() => onJump(message.id)}
-                aria-label={t("thread.jumpToPinnedAria", { snippet: pinnedSnippet(message) })}
-                className="tap-target flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                aria-expanded={open}
+                aria-label={open ? t("thread.hidePinned") : t("thread.pinnedCount", { count: messages.length })}
+                onClick={() => setOpen(!open)}
+                className="grid h-10 w-11 shrink-0 place-items-center text-app-muted transition-colors hover:bg-app-hover hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <span className="min-w-0 flex-1 truncate text-[13px] text-app-ink">
-                  {pinnedSnippet(message)}
-                </span>
-                <span className="shrink-0 text-[11px] font-medium text-app-muted">
-                  {t("thread.jump")}
-                </span>
+                <Chevron className="size-4" strokeWidth={1.75} aria-hidden />
               </button>
-            </li>
-          ))}
-        </ul>
-      )}
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

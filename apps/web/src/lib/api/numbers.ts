@@ -1,3 +1,4 @@
+import type { AssignableRole, NumberAccessExplanation, NumberAccessLevel } from "@loonext/shared";
 import {
   useMutation,
   useQuery,
@@ -233,6 +234,49 @@ export function useMemberNumberAccess(userId: string, enabled = true) {
         companyId,
       }),
     enabled,
+  });
+}
+
+/** D237: what somebody invited in this role would start with. */
+export function useNewcomerNumbers(role: AssignableRole, enabled = true) {
+  const companyId = useCompanyId();
+  return useQuery({
+    queryKey: [...keys.numberAccess(companyId, "newcomer"), role],
+    queryFn: () =>
+      apiFetch<{ numbers: NumberAccessExplanation[] }>("/v1/numbers/access/newcomer", {
+        companyId,
+        searchParams: { role },
+      }),
+    enabled,
+  });
+}
+
+/** D237: one person's level on one number. Shown at once, and put back if it doesn't go through. */
+export function useSetMemberNumber(userId: string) {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  const key = [...keys.numberAccess(companyId, "explain"), userId];
+  const show = (numberId: string, level: NumberAccessLevel) =>
+    queryClient.setQueryData<MemberNumberAccess>(key, (access) =>
+      access && {
+        ...access,
+        numbers: access.numbers.map((row) => (row.phone_number_id === numberId ? { ...row, level } : row)),
+      },
+    );
+  return useMutation({
+    mutationFn: ({ numberId, level }: { numberId: string; level: NumberAccessLevel }) =>
+      apiFetch(`/v1/numbers/${numberId}/access/people/${userId}`, { method: "PUT", companyId, body: { level } }),
+    onMutate: ({ numberId, level }) => {
+      const before = queryClient.getQueryData<MemberNumberAccess>(key)
+        ?.numbers.find((row) => row.phone_number_id === numberId)?.level;
+      show(numberId, level);
+      return before;
+    },
+    onError: (_error, { numberId }, before) => {
+      if (before) show(numberId, before);
+    },
+    onSuccess: (_saved, { numberId }) =>
+      queryClient.invalidateQueries({ queryKey: keys.numberAccess(companyId, numberId) }),
   });
 }
 

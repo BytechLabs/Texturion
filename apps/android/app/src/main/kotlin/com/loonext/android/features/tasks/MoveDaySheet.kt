@@ -53,7 +53,9 @@ internal fun MoveDaySheet(
     val bookings = remember { opened.movableOn(date) }
     val onIt = remember { opened.people.filter { person -> bookings.any { it.assignee_id == person.id } } }
     val onePerson = remember { onIt.singleOrNull()?.takeIf { bookings.all { it.assignee_id != null } } }
-    var ask by remember { mutableStateOf(DayMoveAsk(date, person = onePerson?.id)) }
+    // Somebody who is off that day is why the day is being moved.
+    val away = remember { onIt.singleOrNull { it.days[date]?.off == true }?.takeIf { onIt.size > 1 } }
+    var ask by remember { mutableStateOf(DayMoveAsk(date, person = (onePerson ?: away)?.id)) }
     var answer by remember { mutableStateOf<Pair<DayMoveAsk, DayMove>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }

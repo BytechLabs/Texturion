@@ -343,32 +343,16 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertEqual("Note", noteControlLabel(linked: true, resolving: true))
     }
 
-    /// #734 — mirrors CallsLogicTest.kt's `each outcome gets its one primary
-    /// action`, case for case.
-    func testEachOutcomeGetsItsOnePrimaryAction() {
+    /// #734: only a missed call or a voicemail has a button in the list.
+    func testOnlyAMissedCallOrAVoicemailDrawsCallBack() {
         let number = "+14155550101"
-        // Missed and voicemail want a call back.
-        XCTAssertEqual(CallRowAction.callBack, callPrimaryAction(call(outcome: "missed", callerE164: number)))
-        XCTAssertEqual(CallRowAction.callBack, callPrimaryAction(call(outcome: "voicemail", callerE164: number)))
-        // Answered and outbound want a message, whatever their outcome.
-        XCTAssertEqual(CallRowAction.message, callPrimaryAction(call(outcome: "answered", callerE164: number)))
-        XCTAssertEqual(
-            CallRowAction.message,
-            callPrimaryAction(call(outcome: "answered", direction: "outbound", callerE164: number))
-        )
-        XCTAssertEqual(
-            CallRowAction.message,
-            callPrimaryAction(call(outcome: "missed", direction: "outbound", callerE164: number))
-        )
-        // A caller we cannot reach gets none; a thread alone can still be messaged.
-        XCTAssertNil(callPrimaryAction(call(outcome: "missed")))
-        XCTAssertEqual(
-            CallRowAction.message,
-            callPrimaryAction(call(outcome: "missed", conversationId: "conv-1"))
-        )
-        // The spoken name is the same key on both, and carries whose it is.
-        XCTAssertEqual("shell.callActionCallBackFor", callRowActionLabelKey(.callBack))
-        XCTAssertEqual("shell.callActionMessageFor", callRowActionLabelKey(.message))
+        XCTAssertTrue(callWantsCallBack(call(outcome: "missed", callerE164: number)))
+        XCTAssertTrue(callWantsCallBack(call(outcome: "voicemail", callerE164: number)))
+        XCTAssertFalse(callWantsCallBack(call(outcome: "answered", callerE164: number)))
+        XCTAssertFalse(callWantsCallBack(call(outcome: "missed", direction: "outbound", callerE164: number)))
+        // A caller we cannot reach gets none; a thread alone can still be rung.
+        XCTAssertFalse(callWantsCallBack(call(outcome: "missed")))
+        XCTAssertTrue(callWantsCallBack(call(outcome: "missed", conversationId: "conv-1")))
     }
 
     /// #734 — everything else that leaves the row is in the record menu, and the

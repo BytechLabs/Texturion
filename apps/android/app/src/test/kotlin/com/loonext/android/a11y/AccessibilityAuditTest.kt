@@ -60,12 +60,11 @@ import com.loonext.android.features.settings.SettingsIndex
 import com.loonext.android.features.tasks.TaskListRow
 import com.loonext.android.features.tasks.noTaskRowActions
 import com.loonext.android.features.tasks.taskWhen
-import com.loonext.android.features.thread.DayDividerLine
-import com.loonext.android.features.thread.EventLine
 import com.loonext.android.features.thread.MessageBubble
 import com.loonext.android.features.thread.PendingBubble
 import com.loonext.android.features.thread.PendingSend
 import com.loonext.android.features.thread.PickedMention
+import com.loonext.android.features.thread.TimeHeadingLine
 import com.loonext.android.ui.common.PreviewHarness
 import com.loonext.android.ui.common.previewCompany
 import com.loonext.android.ui.common.previewMe
@@ -177,18 +176,11 @@ class AccessibilityAuditTest(private val fontScale: Float) {
 
     @Test fun `thread messages`() = audit("thread") {
         Column(Modifier.fillMaxWidth()) {
-            DayDividerLine("Today")
+            TimeHeadingLine("Today 8:27 AM")
             bubble(message("m1", MessageDirection.INBOUND, "Can you come by Tuesday?"))
             bubble(message("m2", MessageDirection.OUTBOUND, "Yes, 9am works.", MessageStatus.DELIVERED))
             bubble(message("m3", MessageDirection.OUTBOUND, "On my way.", MessageStatus.FAILED))
             bubble(message("m4", MessageDirection.NOTE, "Gate code is 4411."))
-            EventLine(text = "Assigned to Dana", timeIso = "2026-07-15T12:00:00Z")
-            EventLine(
-                text = "Missed call",
-                timeIso = "2026-07-15T12:01:00Z",
-                onClick = {},
-                clickLabel = "Open the call",
-            )
             PendingBubble(
                 PendingSend("p1", "Sending this", 0, "2026-07-15T12:02:00Z", "k1", queued = true),
             )
@@ -356,8 +348,7 @@ class AccessibilityAuditTest(private val fontScale: Float) {
         MessageBubble(
             message = message,
             authorName = "Dana",
-            doneByName = null,
-            onLongPress = {},
+            onPress = {},
             onRetry = {},
             mintAttachmentUrl = { "" },
             onOpenAttachment = {},

@@ -160,6 +160,8 @@ internal fun FieldText(
     references: ReferenceSource? = null,
     /** Counts the saves that failed: what was typed stays, and leaving the field tries again. */
     saveFailures: Int = 0,
+    /** It was just asked for, so the keyboard comes up with it. */
+    startsFocused: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
@@ -168,7 +170,7 @@ internal fun FieldText(
     var saved by remember { mutableStateOf(value) }
     var failures by remember { mutableIntStateOf(saveFailures) }
     var focused by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(startsFocused) }
     val currentOnSave by rememberUpdatedState(onSave)
 
     // During composition, because a key pressed before an effect runs would be undone by it.

@@ -15,6 +15,7 @@ const PREFIX = "loonext:composer-draft:";
 const SEND_ATTEMPT_PREFIX = "loonext:composer-send-attempt:";
 const DRAFT_RESTORED = "loonext:composer-draft-restored";
 const SEND_AGAIN = "loonext:composer-send-again";
+const WRITE_NOTE = "loonext:composer-write-note";
 const STARTED_AT_PREFIX = "loonext:composer-draft-started-at:";
 export const MODE_PREFIX = "loonext:composer-draft-mode:";
 
@@ -109,6 +110,19 @@ export function onComposerDraftRestored(conversationId: string, listener: () => 
 
 export function requestSendAgain(conversationId: string, body: string): void {
   window.dispatchEvent(new CustomEvent(SEND_AGAIN, { detail: { conversationId, body } }));
+}
+
+/** Turns the box under the texts into a note for the crew, ready to type. */
+export function requestNote(conversationId: string): void {
+  window.dispatchEvent(new CustomEvent(WRITE_NOTE, { detail: conversationId }));
+}
+
+export function onNoteRequested(conversationId: string, listener: () => void): () => void {
+  const receive = (event: Event) => {
+    if (event instanceof CustomEvent && event.detail === conversationId) listener();
+  };
+  window.addEventListener(WRITE_NOTE, receive);
+  return () => window.removeEventListener(WRITE_NOTE, receive);
 }
 
 export function onSendAgain(conversationId: string, listener: (body: string) => void): () => void {

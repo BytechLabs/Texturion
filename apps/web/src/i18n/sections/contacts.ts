@@ -43,8 +43,6 @@ export const contactsEn = {
   copyNumber: "Copy number",
   numberCopied: "Number copied",
   openContact: "Open contact",
-  /** #717: the panel's sections. */
-  detailsGroup: "Details",
   preferencesGroup: "Preferences",
   /** An inline field's accessible name: what it is, then what it says. */
   fieldValueAria: "{label}: {value}",
@@ -72,15 +70,7 @@ export const contactsEn = {
   working: "Working…",
   optedInAgain: "Marked opted in again.",
   optOutUpdateFailed: "Couldn't update opt-out.",
-  optOutAction: "Opt out this contact",
-  optOutTitle: "Opt out {name}?",
-  optOutConfirmBody:
-    "They won't receive texts from you anymore. Use this when a customer asks " +
-    "to stop hearing from you in any words.",
-  optingOut: "Opting out…",
   optOut: "Opt out",
-  contactOptedOut: "Contact opted out.",
-  optOutFailed: "Couldn't opt out the contact.",
 
   // ── The language this customer hears from us in ─────────────────────────
   languageGroup: "Language of automatic texts",
@@ -91,13 +81,6 @@ export const contactsEn = {
   languageSaveFailed: "Couldn't save the language. Try again.",
 
   // ── The conversation's task checklist ───────────────────────────────────
-  tasksGroup: "Tasks",
-  tasksLoadFailed: "Couldn't load tasks for this conversation.",
-  tasksEmpty:
-    "No tasks yet. Add one with New task, or promote a message from its {menu} menu.",
-  taskFilesTitle: "Open the task to see its files",
-  fileOnTask: "file on this task",
-  filesOnTask: "files on this task",
   markDone: "Mark done",
   markNotDone: "Mark not done",
   taskMarkedDone: "Task marked done",
@@ -129,9 +112,8 @@ export const contactsEn = {
   tagCreateFailed: "Couldn't create the tag.",
 
   // ── Prior conversations with this contact ───────────────────────────────
-  conversationsGroup: "Conversations",
+  otherConversationsGroup: "Other conversations",
   priorConversationsFailed: "Couldn't load prior conversations.",
-  noPriorConversations: "No other conversations with this contact.",
 
   // ── Field names, shared by the forms and the tables that show them ──────
   fieldLabel: "Label",
@@ -522,7 +504,6 @@ export const contactsFr: Translated<typeof contactsEn> = {
   copyNumber: "Copier le numéro",
   numberCopied: "Numéro copié",
   openContact: "Ouvrir la fiche",
-  detailsGroup: "Détails",
   preferencesGroup: "Préférences",
   fieldValueAria: "{label} : {value}",
   notesPlaceholder: "Notes sur ce client…",
@@ -549,15 +530,7 @@ export const contactsFr: Translated<typeof contactsEn> = {
   working: "En cours…",
   optedInAgain: "Envois réactivés.",
   optOutUpdateFailed: "Impossible de modifier le désabonnement.",
-  optOutAction: "Désabonner ce client",
-  optOutTitle: "Désabonner {name} ?",
-  optOutConfirmBody:
-    "Ce client ne recevra plus vos textos. Utilisez cette option quand un " +
-    "client demande, dans ses mots à lui, de ne plus être contacté.",
-  optingOut: "Désabonnement…",
   optOut: "Désabonner",
-  contactOptedOut: "Client désabonné.",
-  optOutFailed: "Impossible de désabonner ce client.",
 
   // ── La langue dans laquelle ce client nous lit ──────────────────────────
   languageGroup: "Langue des textos automatiques",
@@ -568,14 +541,6 @@ export const contactsFr: Translated<typeof contactsEn> = {
   languageSaveFailed: "Impossible d'enregistrer la langue. Réessayez.",
 
   // ── Les tâches de la conversation ───────────────────────────────────────
-  tasksGroup: "Tâches",
-  tasksLoadFailed: "Impossible de charger les tâches de cette conversation.",
-  tasksEmpty:
-    "Aucune tâche. Ajoutez-en une avec Nouvelle tâche, ou transformez un " +
-    "message en tâche depuis son menu {menu}.",
-  taskFilesTitle: "Ouvrir la tâche pour voir ses fichiers",
-  fileOnTask: "fichier sur cette tâche",
-  filesOnTask: "fichiers sur cette tâche",
   markDone: "Marquer comme faite",
   markNotDone: "Marquer comme non faite",
   taskMarkedDone: "Tâche marquée comme faite",
@@ -607,10 +572,9 @@ export const contactsFr: Translated<typeof contactsEn> = {
   tagCreateFailed: "Impossible de créer l'étiquette.",
 
   // ── Les conversations précédentes ───────────────────────────────────────
-  conversationsGroup: "Conversations",
+  otherConversationsGroup: "Autres conversations",
   priorConversationsFailed:
     "Impossible de charger les conversations précédentes.",
-  noPriorConversations: "Aucune autre conversation avec ce client.",
 
   // ── Noms de champs, partagés par les formulaires et les tableaux ────────
   fieldLabel: "Libellé",

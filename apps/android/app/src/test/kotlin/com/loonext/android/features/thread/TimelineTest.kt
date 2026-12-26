@@ -12,6 +12,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Test
 
 /** Timeline assembly: interleave, filters, pending rows, day dividers. */
@@ -57,140 +59,111 @@ class TimelineTest {
         assertEquals(listOf(target) to emptyMap<String, String>(), foldTapbacks(listOf(removal, reaction, target)))
     }
 
+    private fun timeline(
+        messages: List<Message>,
+        events: List<ConversationEvent> = emptyList(),
+        pending: List<PendingSend> = emptyList(),
+        allMessagesLoaded: Boolean = true,
+        awayFromNewest: Boolean = false,
+    ) = buildTimeline(messages, events, pending, allMessagesLoaded, zone, today, awayFromNewest = awayFromNewest)
+
+    private fun call(id: String, at: String, vararg payload: Pair<String, String>) =
+        event(id, at, type = "call_completed").copy(payload = JsonObject(payload.associate { (key, value) -> key to JsonPrimitive(value) }))
+
     @Test
-    fun `messages and events interleave newest-first by created_at`() {
-        val timeline = buildTimeline(
-            messages = listOf(
-                message("m2", "2026-07-15T12:00:00Z"),
-                message("m1", "2026-07-15T10:00:00Z"),
-            ),
-            events = listOf(event("e1", "2026-07-15T11:00:00Z")),
-            pending = emptyList(),
-            filter = ThreadFilter(),
-            allMessagesLoaded = true,
-            zone = zone,
-            today = today,
+    fun `texts and calls interleave newest-first, under the time the talk began`() {
+        val rows = timeline(
+            messages = listOf(message("m2", "2026-07-15T10:40:00Z"), message("m1", "2026-07-15T10:00:00Z")),
+            events = listOf(call("e1", "2026-07-15T10:20:00Z")),
         )
-        assertEquals(
-            listOf("m:m2", "e:e1", "m:m1", "d:2026-07-15"),
-            timeline.map { it.key },
-        )
+        assertEquals(listOf("m:m2", "e:e1", "m:m1", "t:m:m1"), rows.map { it.key })
+        assertNull(rows.filterIsInstance<TimelineItem.EventItem>().single().time)
     }
 
     @Test
     fun `pending sends render newest (bottom of a reversed list)`() {
-        val timeline = buildTimeline(
+        val rows = timeline(
             messages = listOf(message("m1", "2026-07-15T10:00:00Z")),
-            events = emptyList(),
-            pending = listOf(
-                PendingSend("p1", "hi", 0, "2026-07-15T12:00:00Z", "k1"),
-            ),
-            filter = ThreadFilter(),
-            allMessagesLoaded = true,
-            zone = zone,
-            today = today,
+            pending = listOf(PendingSend("p1", "hi", 0, "2026-07-15T12:00:00Z", "k1")),
         )
-        assertEquals("p:p1", timeline.first().key)
+        assertEquals("p:p1", rows.first().key)
     }
 
     @Test
-    fun `day dividers append after each day's oldest item`() {
-        val timeline = buildTimeline(
-            messages = listOf(
-                message("m2", "2026-07-15T09:00:00Z"),
-                message("m1", "2026-07-14T09:00:00Z"),
-            ),
-            events = emptyList(),
-            pending = emptyList(),
-            filter = ThreadFilter(),
-            allMessagesLoaded = true,
-            zone = zone,
-            today = today,
-        )
-        assertEquals(
-            listOf("m:m2", "d:2026-07-15", "m:m1", "d:2026-07-14"),
-            timeline.map { it.key },
-        )
-        val labels = timeline.filterIsInstance<TimelineItem.DayDivider>().map { it.label }
-        assertEquals(listOf("Today", "Yesterday"), labels)
+    fun `a heading says the day and the time`() {
+        val rows = timeline(messages = listOf(message("m2", "2026-07-15T09:00:00Z"), message("m1", "2026-07-14T09:00:00Z")))
+        assertEquals(listOf("m:m2", "t:m:m2", "m:m1", "t:m:m1"), rows.map { it.key })
+        val labels = rows.filterIsInstance<TimelineItem.TimeHeading>().map { it.label.replace('\u202f', ' ') }
+        assertEquals(listOf("Today 9:00 AM", "Yesterday 9:00 AM"), labels)
     }
 
     @Test
-    fun `notes filter hides note rows`() {
-        val timeline = buildTimeline(
-            messages = listOf(
-                message("m2", "2026-07-15T12:00:00Z", MessageDirection.NOTE),
-                message("m1", "2026-07-15T10:00:00Z"),
-            ),
-            events = emptyList(),
-            pending = emptyList(),
-            filter = ThreadFilter(notes = false),
-            allMessagesLoaded = true,
-            zone = zone,
-            today = today,
-        )
-        assertEquals(listOf("m:m1", "d:2026-07-15"), timeline.map { it.key })
+    fun `a new heading starts after an hour of silence, and not before`() {
+        fun headings(vararg times: String) =
+            timeline(times.map { message("m$it", "2026-07-15T${it}Z") }.asReversed()).count { it is TimelineItem.TimeHeading }
+        assertEquals(1, headings("10:00:00", "10:59:59"))
+        assertEquals(2, headings("10:00:00", "11:00:00"))
     }
 
     @Test
-    fun `a file added to a note has no line of its own`() {
-        val added = event("e1", "2026-07-15T10:00:00Z", type = "note_attachment_added")
-        val removed = event("e2", "2026-07-15T11:00:00Z", type = "note_attachment_removed")
-        assertEquals(
-            listOf(removed),
-            visibleEvents(listOf(removed, added), oldestLoadedMessageAt = null, allMessagesLoaded = true),
+    fun `a call after a silence says the time itself`() {
+        val rows = timeline(
+            messages = listOf(message("m1", "2026-07-15T08:00:00Z")),
+            events = listOf(call("e1", "2026-07-15T12:00:00Z")),
         )
+        assertEquals(listOf("e:e1", "m:m1", "t:m:m1"), rows.map { it.key })
+        assertEquals("Today 12:00 PM", (rows.first() as TimelineItem.EventItem).time?.replace('\u202f', ' '))
     }
 
     @Test
-    fun `an anchored window leaves out events newer than its newest message`() {
-        val timeline = buildTimeline(
+    fun `the name is due again when somebody else writes, or the automation does`() {
+        fun ours(id: String, at: String, by: String, automation: String? = null) =
+            message(id, at, MessageDirection.OUTBOUND).copy(sent_by_user_id = by, automated = automation != null, automation = automation)
+        val rows = timeline(
+            listOf(
+                ours("m1", "2026-07-15T10:00:00Z", "u1"),
+                ours("m2", "2026-07-15T10:01:00Z", "u1"),
+                ours("m3", "2026-07-15T10:02:00Z", "u2"),
+                ours("m4", "2026-07-15T10:03:00Z", "u2", automation = "away_reply"),
+                ours("m5", "2026-07-15T10:20:00Z", "u2"),
+            ).asReversed(),
+        )
+        val opens = rows.filterIsInstance<TimelineItem.MessageItem>().associate { it.message.id to it.opensRun }
+        assertEquals(mapOf("m1" to true, "m2" to false, "m3" to true, "m4" to true, "m5" to true), opens.toSortedMap())
+    }
+
+    @Test
+    fun `only the calls sit among the texts, and a voicemail's call once`() {
+        val quiet = listOf("assigned", "status_changed", "quote_sent", "payment_paid", "note_attachment_added")
+            .map { event("e-$it", "2026-07-15T10:00:00Z", type = it) }
+        assertEquals(emptyList<ConversationEvent>(), eventsAmongTexts(quiet))
+        val missed = call("e1", "2026-07-15T10:00:00Z", "call_session_id" to "s1", "outcome" to "voicemail")
+        val voicemail = call("e2", "2026-07-15T10:00:20Z", "call_session_id" to "s1", "kind" to "voicemail")
+        assertEquals(listOf(voicemail), eventsAmongTexts(listOf(missed, voicemail)))
+        assertEquals("until the voicemail is written", listOf(missed), eventsAmongTexts(listOf(missed)))
+        assertEquals("what is among the texts is not told again", listOf(quiet[0]), whatHappened(listOf(voicemail, missed, quiet[0], quiet[4])))
+    }
+
+    @Test
+    fun `an anchored window leaves out calls newer than its newest text`() {
+        val rows = timeline(
             messages = listOf(message("m1", "2026-07-15T10:00:00Z")),
-            events = listOf(
-                event("newer", "2026-07-20T10:00:00Z"),
-                event("inside", "2026-07-15T09:00:00Z"),
-            ),
-            pending = emptyList(),
-            filter = ThreadFilter(),
-            allMessagesLoaded = true,
-            zone = zone,
-            today = today,
+            events = listOf(call("newer", "2026-07-20T10:00:00Z"), call("inside", "2026-07-15T09:30:00Z")),
             awayFromNewest = true,
         )
-        assertFalse(timeline.any { it.key == "e:newer" })
-        assertTrue(timeline.any { it.key == "e:inside" })
+        assertFalse(rows.any { it.key == "e:newer" })
+        assertTrue(rows.any { it.key == "e:inside" })
     }
 
     @Test
-    fun `events older than the loaded message window stay hidden`() {
-        val timeline = buildTimeline(
+    fun `calls older than the loaded texts stay hidden`() {
+        fun rows(loaded: Boolean) = timeline(
             messages = listOf(message("m1", "2026-07-15T10:00:00Z")),
-            events = listOf(event("e0", "2026-07-10T10:00:00Z")),
-            pending = emptyList(),
-            filter = ThreadFilter(),
-            allMessagesLoaded = false,
-            zone = zone,
-            today = today,
+            events = listOf(call("e0", "2026-07-10T10:00:00Z")),
+            allMessagesLoaded = loaded,
         )
-        assertFalse(timeline.any { it.key == "e:e0" })
-
-        val loaded = buildTimeline(
-            messages = listOf(message("m1", "2026-07-15T10:00:00Z")),
-            events = listOf(event("e0", "2026-07-10T10:00:00Z")),
-            pending = emptyList(),
-            filter = ThreadFilter(),
-            allMessagesLoaded = true,
-            zone = zone,
-            today = today,
-        )
-        assertTrue(loaded.any { it.key == "e:e0" })
-    }
-
-    @Test
-    fun `the last enabled filter toggle cannot turn off`() {
-        val onlyEvents = ThreadFilter(messages = false, notes = false, events = true)
-        assertEquals(onlyEvents, onlyEvents.toggledEvents())
-        assertTrue(onlyEvents.toggledMessages().messages)
+        assertFalse(rows(loaded = false).any { it.key == "e:e0" })
+        assertTrue(rows(loaded = true).any { it.key == "e:e0" })
     }
 
     @Test
@@ -462,5 +435,44 @@ class TimelineTest {
                 eventTargetOf(payloadEvent(type, "task_id", "t1")),
             )
         }
+    }
+
+    private fun about(id: String, type: String, at: String, vararg payload: Pair<String, String?>) = ConversationEvent(
+        id = id,
+        conversation_id = "c1",
+        type = type,
+        payload = JsonObject(payload.associate { (key, value) -> key to JsonPrimitive(value) }),
+        created_at = "2026-07-01T${at}Z",
+    )
+
+    @Test
+    fun `what happened keeps the latest of each payment and quote, once something came of it`() {
+        val opened = about("e0", "status_changed", "08:00:00", "to" to "open")
+        val sent = about("e1", "quote_sent", "09:00:00", "quote_id" to "q1")
+        val accepted = about("e2", "quote_accepted", "09:30:00", "quote_id" to "q1")
+        val asked = about("e3", "payment_requested", "10:00:00", "payment_request_id" to "p1")
+        val other = about("e4", "payment_requested", "10:30:00", "payment_request_id" to "p2")
+        val paid = about("e5", "payment_paid", "11:00:00", "payment_request_id" to "p1")
+        assertEquals(listOf(paid, accepted, opened), foldEvents(listOf(paid, other, asked, accepted, sent, opened)))
+        val back = about("e6", "payment_requested", "12:00:00", "payment_request_id" to "p1")
+            .let { it.copy(payload = JsonObject(it.payload.orEmpty() + ("reopened" to JsonPrimitive(true)))) }
+        assertEquals(emptyList<ConversationEvent>(), foldEvents(listOf(back, paid, asked)))
+        val old = about("e7", "payment_paid", "12:00:00")
+        assertEquals("a line that names nothing stays", listOf(old, old), foldEvents(listOf(old, old)))
+    }
+
+    @Test
+    fun `what happened keeps the latest of each task, and who has the conversation now`() {
+        val made = about("e1", "task_created", "09:00:00", "task_id" to "t1")
+        val given = about("e2", "task_assigned", "09:30:00", "task_id" to "t1", "to_user_id" to "u2")
+        val nobodys = about("e3", "task_assigned", "09:40:00", "task_id" to "t1", "to_user_id" to null)
+        val first = about("e4", "assigned", "10:00:00", "to" to "u1")
+        val second = about("e5", "assigned", "11:00:00", "to" to "u2")
+        val nobody = about("e6", "assigned", "12:00:00", "to" to null)
+        assertEquals(listOf(second, given), foldEvents(listOf(second, first, given, made)))
+        assertEquals(listOf(made), foldEvents(listOf(nobody, second, first, nobodys, given, made)))
+        val done = about("e7", "message_done", "09:00:00", "message_id" to "m1")
+        val undone = about("e8", "message_undone", "09:01:00", "message_id" to "m1")
+        assertEquals("done and taken back", emptyList<ConversationEvent>(), foldEvents(listOf(undone, done)))
     }
 }

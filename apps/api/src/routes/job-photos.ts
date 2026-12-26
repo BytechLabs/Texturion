@@ -57,9 +57,12 @@ import {
   mintPublicLink,
   resolvePublicLink,
   revokeLinksForSubject,
+  revokePublicLink,
 } from "../public-links/tokens";
-import { parseOptionalJsonBody, pathUuid } from "./core/http";
-import { resolveLocale } from "@loonext/shared";
+import { loadSendView, sendTextToConversation } from "../messaging/send-text";
+import { parseJsonBody, parseOptionalJsonBody, pathUuid, unwrap } from "./core/http";
+import { requireTask } from "./task-activity";
+import { jobPhotosSms, resolveLocale, WORK_PHASES } from "@loonext/shared";
 
 /** Authenticated: the crew mints and revokes. Mounted under /v1. */
 export const jobPhotoShareRoutes = new Hono<AppEnv>();
@@ -83,6 +86,8 @@ const shareSchema = z.object({
   /** Reserved for a future "expires sooner" control; absent means the default. */
   days: z.number().int().min(1).max(SHARE_DAYS).optional(),
 });
+
+const phaseSchema = z.object({ work_phase: z.enum(WORK_PHASES).nullable() });
 
 /**
  * The refusal for a job the caller may not share, or null when they may: 404 for
@@ -141,7 +146,6 @@ jobPhotoShareRoutes.post(
   requireCapability("conversations.send"),
   async (c) => {
     const taskId = pathUuid(c, "id");
-    const companyId = c.get("companyId");
     const db = getDb(getEnv(c.env));
     const body = await parseOptionalJsonBody(c, shareSchema);
 
@@ -150,40 +154,128 @@ jobPhotoShareRoutes.post(
     const refused = await refuseShare(c, db, taskId);
     if (refused) return refused;
 
-    // Replace rather than accumulate. Two live links to the same photos is two
-    // things to remember to revoke, and the crew asking again means the first one
-    // did not reach anybody.
-    await revokeLinksForSubject(
-      db,
-      companyId,
-      "task_photos",
-      taskId,
-      "replaced by a new link",
-    );
-
     const expiresAt = new Date(Date.now() + (body.days ?? SHARE_DAYS) * 86_400_000);
-    const link = await mintPublicLink(db, {
-      companyId,
-      purpose: "photo_set",
-      subjectType: "task_photos",
-      subjectId: taskId,
-      expiresAt,
-      actorUserId: c.get("userId"),
-    });
-
-    await recordAuditFromRequest(db, c, {
-      companyId,
-      action: "job_photos.shared",
-      targetType: "task",
-      targetId: taskId,
-      after: { expires_at: expiresAt.toISOString() },
-    });
-
+    const { url } = await mintPhotoLink(c, db, taskId, expiresAt);
     return c.json({
       // The ONLY time the plaintext exists outside the customer's hands.
-      url: `${getEnv(c.env).APP_ORIGIN}/photos/${link.token}`,
+      url,
       expires_at: expiresAt.toISOString(),
     });
+  },
+);
+
+/** Another link to the task's photos. Earlier ones keep opening, since a customer may hold one; stopping ends them all. */
+async function mintPhotoLink(
+  c: Context<AppEnv>,
+  db: ReturnType<typeof getDb>,
+  taskId: string,
+  expiresAt: Date,
+): Promise<{ id: string; url: string }> {
+  const companyId = c.get("companyId");
+  const link = await mintPublicLink(db, {
+    companyId,
+    purpose: "photo_set",
+    subjectType: "task_photos",
+    subjectId: taskId,
+    expiresAt,
+    actorUserId: c.get("userId"),
+  });
+  await recordAuditFromRequest(db, c, {
+    companyId,
+    action: "job_photos.shared",
+    targetType: "task",
+    targetId: taskId,
+    after: { expires_at: expiresAt.toISOString() },
+  });
+  return { id: link.id, url: `${getEnv(c.env).APP_ORIGIN}/photos/${link.token}` };
+}
+
+/**
+ * POST /v1/tasks/:id/photos/send: text the customer their photos, in their language,
+ * in the conversation the task belongs to (D224).
+ */
+jobPhotoShareRoutes.post(
+  "/tasks/:id/photos/send",
+  requireCapability("conversations.send"),
+  async (c) => {
+    const taskId = pathUuid(c, "id");
+    const companyId = c.get("companyId");
+    const env = getEnv(c.env);
+    const db = getDb(env);
+    const refused = await refuseShare(c, db, taskId);
+    if (refused) return refused;
+
+    const [task] = unwrap<{ conversation_id: string | null }[]>(
+      await db.from("tasks").select("conversation_id").eq("company_id", companyId).eq("id", taskId).limit(1),
+      "photo task conversation",
+    );
+    if (!task?.conversation_id) {
+      return errorResponse(c, "conflict", "This task has no conversation to send the photos in.", {
+        key: "apiRefusals.photosNoConversation",
+      });
+    }
+
+    const view = await loadSendView(db, companyId, task.conversation_id);
+    const expiresAt = new Date(Date.now() + SHARE_DAYS * 86_400_000);
+    const { id: linkId, url } = await mintPhotoLink(c, db, taskId, expiresAt);
+    let sent: Awaited<ReturnType<typeof sendTextToConversation>>;
+    try {
+      sent = await sendTextToConversation(env, db, {
+        companyId,
+        conversationId: view.id,
+        userId: c.get("userId"),
+        role: c.get("role"),
+        body: jobPhotosSms({
+          businessName: view.companies.name,
+          url,
+          locale: resolveLocale(view.contacts.locale, view.companies.locale),
+        }),
+        idempotencyKey: crypto.randomUUID(),
+      });
+    } catch (error) {
+      // Nobody has this link, so it must not read as shared.
+      await revokePublicLink(db, linkId, "the text was refused");
+      throw error;
+    }
+    if (!sent.message.telnyx_message_id) {
+      return errorResponse(c, "conflict", "The text with the photos failed. Retry it in the conversation.", {
+        key: "apiRefusals.photosTextRetry",
+      });
+    }
+    return c.json({ expires_at: expiresAt.toISOString() });
+  },
+);
+
+/** PATCH /v1/tasks/:id/photos/:noteId: say whether one visit's photos are before or after. */
+jobPhotoShareRoutes.patch(
+  "/tasks/:id/photos/:noteId",
+  requireCapability("conversations.note"),
+  async (c) => {
+    const taskId = pathUuid(c, "id");
+    const noteId = pathUuid(c, "noteId");
+    const companyId = c.get("companyId");
+    const db = getDb(getEnv(c.env));
+    const { work_phase } = await parseJsonBody(c, phaseSchema);
+    const gate = await requireTask(c, db, taskId, "note");
+    if (gate instanceof Response) return gate;
+
+    const [comments, notes] = await Promise.all([
+      db.from("task_comments").update({ work_phase })
+        .eq("company_id", companyId).eq("id", noteId).eq("task_id", taskId).is("deleted_at", null)
+        .select("id"),
+      db.from("messages").update({ work_phase })
+        .eq("company_id", companyId).eq("id", noteId).eq("task_id", taskId).eq("direction", "note")
+        .is("deleted_at", null)
+        .select("id"),
+    ]);
+    const changed = [
+      ...unwrap<{ id: string }[]>(comments, "photo comment label"),
+      ...unwrap<{ id: string }[]>(notes, "photo note label"),
+    ];
+    if (changed.length === 0) {
+      return errorResponse(c, "not_found", "Those photos were already deleted.", { key: "apiRefusals.photosGone" });
+    }
+    return c.json({ work_phase });
   },
 );
 
@@ -289,12 +381,10 @@ publicJobPhotoRoutes.get("/photos/:token", publicLinkGuard(), async (c) => {
       .is("deleted_at", null)
       .maybeSingle(),
     db.from("tasks")
-      .select("contact:contacts!contact_id(locale),conversations!inner(contact:contacts!contact_id(locale))")
+      .select("contact:contacts!contact_id(locale),conversations(deleted_at,purged_at,contact:contacts!contact_id(locale))")
       .eq("company_id", resolved.company_id)
       .eq("id", resolved.subject_id)
       .is("deleted_at", null)
-      .is("conversations.deleted_at", null)
-      .is("conversations.purged_at", null)
       .maybeSingle(),
   ]);
   if (companyError) throw new Error(`company lookup failed: ${companyError.message}`);
@@ -302,8 +392,14 @@ publicJobPhotoRoutes.get("/photos/:token", publicLinkGuard(), async (c) => {
   if (!company || !task) return publicLinkNotAvailable(c);
   const locales = task as unknown as {
     contact: { locale: string | null } | null;
-    conversations: { contact: { locale: string | null } | null } | null;
+    conversations: {
+      deleted_at: string | null;
+      purged_at: string | null;
+      contact: { locale: string | null } | null;
+    } | null;
   };
+  // A task without a conversation has nothing to be in the Trash.
+  if (locales.conversations?.deleted_at || locales.conversations?.purged_at) return publicLinkNotAvailable(c);
 
   let loaded: { photos: SharedPhoto[]; truncated: boolean };
   try {
@@ -367,36 +463,49 @@ async function loadSharedPhotos(
   companyId: string,
   taskId: string,
 ): Promise<{ photos: SharedPhoto[]; truncated: boolean }> {
-  const { data: noteRows, error: noteError } = await db
-    .from("messages")
-    .select("id,work_phase,created_at,conversations!inner()")
-    .eq("company_id", companyId)
-    .eq("direction", "note")
-    .eq("task_id", taskId)
-    .is("deleted_at", null)
-    .is("conversations.deleted_at", null)
-    .is("conversations.purged_at", null)
-    // Oldest first, so the bound below keeps the job in the order it happened
-    // rather than an arbitrary slice of it.
-    .order("created_at", { ascending: true })
-    .limit(MAX_SHARED_NOTES);
-  if (noteError) throw new Error(`note lookup failed: ${noteError.message}`);
-  const notes = (noteRows ?? []) as {
+  interface VisitRow {
     id: string;
     work_phase: "before" | "after" | null;
     created_at: string;
-  }[];
-  if (notes.length === 0) return { photos: [], truncated: false };
+  }
+  // Oldest first, so the bound keeps the job in the order it happened rather than
+  // an arbitrary slice of it.
+  const [notes, comments] = await Promise.all([
+    db
+      .from("messages")
+      .select("id,work_phase,created_at,conversations!inner()")
+      .eq("company_id", companyId)
+      .eq("direction", "note")
+      .eq("task_id", taskId)
+      .is("deleted_at", null)
+      .is("conversations.deleted_at", null)
+      .is("conversations.purged_at", null)
+      .order("created_at", { ascending: true })
+      .limit(MAX_SHARED_NOTES)
+      .then((res) => unwrap<unknown>(res, "photo notes") as VisitRow[]),
+    // A task without a conversation keeps its photos on its own comments.
+    db
+      .from("task_comments")
+      .select("id,work_phase,created_at")
+      .eq("company_id", companyId)
+      .eq("task_id", taskId)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: true })
+      .limit(MAX_SHARED_NOTES)
+      .then((res) => unwrap<VisitRow[]>(res, "photo comments")),
+  ]);
+  const byNote = new Map([...notes, ...comments].map((note) => [note.id, note]));
+  if (byNote.size === 0) return { photos: [], truncated: false };
 
-  const byNote = new Map(notes.map((note) => [note.id, note]));
   const { data: fileRows, error: fileError } = await db
     .from("attachments")
     .select(
       "id,owner_id,content_type,storage_path,preview_path,preview_bytes,size_bytes,created_at",
     )
     .eq("company_id", companyId)
-    .eq("owner_type", "note")
+    .in("owner_type", ["note", "task_comment"])
     .in("owner_id", [...byNote.keys()])
+    .ilike("content_type", "image/%")
     .is("deleted_at", null)
     // NOT QUARANTINED. A file the scanner pulled stops being downloadable for the
     // crew at the mint (#317), and this page mints too — it was simply never told.
