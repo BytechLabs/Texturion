@@ -23,6 +23,7 @@ import { ArrowRight, Check } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { CountryText } from "@/components/marketing/country";
+import { FairUseText } from "@/components/marketing/fair-use-text";
 import {
   ConvergedField,
   CtaButton,
@@ -41,7 +42,6 @@ import { appLink } from "@/lib/marketing/site";
 import { localizedPath } from "@/lib/marketing/translated-pages";
 import { cn } from "@/lib/utils";
 import { HeadlinePriceFigure } from "@/components/marketing/pricing/headline-price-figure";
-import { PlanPrice } from "@/components/marketing/pricing/plan-price";
 
 /* -------------------------------------------------------------------------- */
 /* DATELINE HEADER (§5.1): the static converged-arrival mark, the ink fact    */
@@ -210,9 +210,11 @@ export interface TruthItem {
 export function TruthStrip({
   items,
   className,
+  locale = "en",
 }: {
   items: TruthItem[];
   className?: string;
+  locale?: MarketingLocale;
 }) {
   return (
     <div
@@ -237,7 +239,7 @@ export function TruthStrip({
               />
             )}
             <span className="fr-mono-data leading-relaxed text-[color:var(--fr-ink)]">
-              {item.text}
+              <FairUseText text={item.text} locale={locale} />
             </span>
           </li>
         ))}
@@ -251,10 +253,12 @@ export function TruthStripSection({
   heading,
   items,
   ground = "white",
+  locale = "en",
 }: {
   heading?: string;
   items: TruthItem[];
   ground?: "white" | "frost";
+  locale?: MarketingLocale;
 }) {
   return (
     <FrSection ground={ground} className="py-10 md:py-14">
@@ -262,7 +266,7 @@ export function TruthStripSection({
         {heading && (
           <h2 className="fr-h3 mb-4 text-[color:var(--fr-ink)]">{heading}</h2>
         )}
-        <TruthStrip items={items} />
+        <TruthStrip items={items} locale={locale} />
       </div>
     </FrSection>
   );
@@ -455,7 +459,7 @@ export function FeatureCta({
   locale = "en",
 }: {
   heading: ReactNode;
-  sub: string;
+  sub: ReactNode;
   locale?: MarketingLocale;
 }) {
   return (
@@ -470,10 +474,6 @@ export function FeatureCta({
             {navCopy(locale).ctaPrimary}
           </CtaButton>
         </div>
-        <p className="fr-eyebrow mt-6 text-[color:var(--fr-ink-55)]">
-          <PlanPrice plan="starter" />
-          {pricingCopy(locale).featureCtaTerms}
-        </p>
       </div>
     </FrSection>
   );

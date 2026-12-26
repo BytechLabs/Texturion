@@ -165,7 +165,7 @@ describe("llms.txt keeps up with what shipped", () => {
 
     const aiSection = LLMS.slice(
       LLMS.indexOf("## AI features"),
-      LLMS.indexOf("## Optional add-on modules"),
+      LLMS.indexOf("## Keep your existing number"),
     );
     expect(aiSection.length).toBeGreaterThan(100);
     // Never the #434 claim, whatever the defaults are.

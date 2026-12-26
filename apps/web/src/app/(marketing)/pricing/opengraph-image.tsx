@@ -1,4 +1,4 @@
-import { formatMoney, PLAN_PRICE_CENTS } from "@loonext/shared";
+import { formatMoney, PLAN_PRICE_CENTS, PLAN_SEATS } from "@loonext/shared";
 import { ImageResponse } from "next/og";
 
 /**
@@ -21,7 +21,7 @@ import { ImageResponse } from "next/og";
  */
 const STARTER_USD = formatMoney(PLAN_PRICE_CENTS.usd.starter, "usd", "usd", "en");
 
-export const alt = `Loonext pricing, ${STARTER_USD}/mo flat for the whole crew`;
+export const alt = `Loonext pricing, ${STARTER_USD}/mo flat for up to ${PLAN_SEATS.starter} people`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -134,7 +134,7 @@ export default function PricingOpengraphImage() {
                 fontWeight: 600,
               }}
             >
-              {`${STARTER_USD}/mo flat`}
+              {`${STARTER_USD}/mo, up to ${PLAN_SEATS.starter} people`}
             </div>
           </div>
         </div>

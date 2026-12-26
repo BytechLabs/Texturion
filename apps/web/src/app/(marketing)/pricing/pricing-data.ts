@@ -109,7 +109,6 @@ export function plansFor(
         fill(copy.planSeats, { seats: String(S.seats) }),
         fill(copy.planOneNumber, { numbers: String(S.numbers) }),
         copy.planTexts,
-        copy.planMonthly,
       ],
       cta: copy.planStarterCta,
     },
@@ -124,7 +123,6 @@ export function plansFor(
         fill(copy.planSeats, { seats: String(P.seats) }),
         fill(copy.planTwoNumbers, { numbers: String(P.numbers) }),
         copy.planTexts,
-        copy.planMonthly,
       ],
       cta: copy.planProCta,
     },
@@ -165,24 +163,12 @@ function ledgerFor(
   const copy = pricingCopy(locale);
   return [
     {
-      id: "plan",
-      term: copy.ledgerPlanTerm,
-      figure: fill(copy.ledgerPlanFigure, { starter: price("starter", currency, locale), pro: price("pro", currency, locale) }),
-      detail: fill(copy.ledgerPlanDetail, {
-        starterSeats: String(S.seats),
-        proSeats: String(P.seats),
-      }),
-    },
-    {
       id: "registration",
       term: copy.ledgerRegisterTerm,
       figure: fill(copy.ledgerRegisterFigure, {
         fee: registrationFee(currency, locale),
       }),
-      detail: fill(copy.ledgerRegisterDetail, {
-        firstMonth: firstMonth("starter", currency, locale),
-        starter: price("starter", currency, locale),
-      }),
+      detail: copy.ledgerRegisterDetail,
     },
     {
       id: "extra-texts",
@@ -214,7 +200,7 @@ function ledgerFor(
     {
       id: "whole-list",
       term: copy.ledgerWholeListTerm,
-      detail: copy.ledgerWholeListDetailUs,
+      detail: copy.ledgerWholeListDetail,
     },
   ];
 }
@@ -238,9 +224,6 @@ export const ledgerCa = (locale: MarketingLocale = "en"): LedgerEntry[] => {
         }),
         detail: copy.ledgerNoRegisterDetail,
       };
-    }
-    if (entry.id === "whole-list") {
-      return { ...entry, detail: copy.ledgerWholeListDetailCa };
     }
     return entry;
   });
@@ -326,13 +309,8 @@ export const elsewhereFootnote = (locale: MarketingLocale = "en") =>
 /** The English footnote, for tests and any English-only surface. */
 export const ELSEWHERE_FOOTNOTE = elsewhereFootnote("en");
 
-/* Pricing FAQ (9). COPY-DECK v2 + #121 amendment: all nine kept, dash-free.
-   The photo answer states the included-pictures and free-storage truth
-   (#97/#103/#121: no add-on, no caps; counting mechanics live on
-   /legal/fair-use), the "not getting" answer carries the included-calling
-   facts (#134/D42: the $8 module retired — calling ships on every plan,
-   both directions), and the keep-my-number answer mirrors the verified
-   porting story. NO FAQPage JSON-LD. */
+/* Pricing FAQ: only what the page above hasn't answered. Both countries read
+   this one list, so no figure goes in it (#328). NO FAQPage JSON-LD. */
 export const faqs = (
   locale: MarketingLocale = "en",
 ): { q: string; a: string }[] => {
@@ -340,18 +318,7 @@ export const faqs = (
   return [
     { q: copy.faqTrialQ, a: copy.faqTrialA },
     { q: copy.faqInboundQ, a: copy.faqInboundA },
-    { q: copy.faqPhotosQ, a: copy.faqPhotosA },
-    { q: copy.faqOverageQ, a: copy.faqOverageA },
-    // #328: the question dropped its figure rather than gaining a currency.
-    // This is the one FAQ list on the page, read by both countries, so a
-    // hard-coded fee here was wrong for half its readers; and the answer is
-    // "at most once, ever" no matter what the number is, so the figure was
-    // carrying nothing. The amount is stated in the honesty ledger above, in
-    // the reader's own money.
-    { q: copy.faqFeeTwiceQ, a: copy.faqFeeTwiceA },
-    { q: copy.faqChangeQ, a: copy.faqChangeA },
     { q: copy.faqPortQ, a: copy.faqPortA },
-    { q: copy.faqCurrencyQ, a: copy.faqCurrencyA },
     { q: copy.faqNotGettingQ, a: copy.faqNotGettingA },
   ];
 };

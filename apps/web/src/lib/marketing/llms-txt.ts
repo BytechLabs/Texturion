@@ -70,7 +70,7 @@ const AI_FEATURES: Record<AiDisclosure["key"], { label: string; cap: number; des
 const PAGE_NOTES: Record<keyof typeof LIVE_ROUTES, string | null> = {
   home: null, // the file opens with the site URL; a second link adds nothing
   pricing:
-    "the interactive plan builder with the live total, both plans, and every cost on one page",
+    "the interactive plan builder with the live total, both plans, and the other costs",
   developers: null,
   // #321: what SHIPPED, dated, newest first. Listed because "is this product
   // still being worked on" is a question a buyer asks and an answer we have.
@@ -298,9 +298,6 @@ ${AI_DISCLOSURES.map(({ key, defaultOn }) => {
   return `- ${label}, ${defaultOn ? "on" : "off"} by default, ${cap.toLocaleString("en-US")} per month. ${description}`;
 }).join("\n")}
 - The models run on Cloudflare Workers AI, in the same account that hosts the app. Message content and voicemail audio are not used to train models, by Cloudflare's published policy and by ours. What comes back is stored in the workspace like any other message and deleted with it. Details at https://loonext.com/legal/privacy and https://loonext.com/legal/subprocessors.
-
-## Optional add-on modules
-- Canadian numbers alongside a US number ($5/mo): the one add-on that exists; coming soon, listed in the catalog but not yet purchasable.
 
 ## Keep your existing number (porting)
 - Porting in is free and self-serve for US and Canadian local numbers: choose "Bring my number" at signup, or start a port later from Settings → Numbers. Loonext handles the carrier paperwork and shows the port's status the whole way.

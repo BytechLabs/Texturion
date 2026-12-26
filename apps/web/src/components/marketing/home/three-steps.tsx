@@ -11,7 +11,7 @@ import { FirstWeekTimeline } from "./first-week-timeline";
  * from a hidden gotcha into a trust signal.
  *
  * Numbered Steps (§5.5: mono numerals in cobalt circles), then the
- * first-week timeline flagship with its Flare YOU ARE HERE tab.
+ * first-week timeline.
  */
 
 const steps = (copy: HomeCopy): readonly { title: string; body: string }[] => [
@@ -52,8 +52,8 @@ export function ThreeSteps({
         ))}
       </ol>
 
-      <div className="mt-14" data-reveal="">
-        <FirstWeekTimeline locale={locale} />
+      <div data-reveal="">
+        <FirstWeekTimeline className="mt-14" locale={locale} />
       </div>
     </FrSection>
   );

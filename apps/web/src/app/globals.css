@@ -1282,7 +1282,7 @@
     var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 500;
   font-size: clamp(3rem, 2rem + 3vw, 4.5rem);
-  line-height: 1;
+  line-height: 1.15;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }

@@ -121,7 +121,6 @@ export const assistantEn = {
   ctaTitle: "Let the typing be somebody else's job.",
   ctaSubBefore:
     "Drafted replies, voicemails in writing, and jobs that fill themselves in,",
-  ctaSubAfter: ". See the price.",
 
   visualBadge: "AI writes texts",
   visualIncoming:
@@ -236,7 +235,6 @@ export const assistantFr: Translated<typeof assistantEn> = {
   ctaTitle: "Laissez la dactylographie à quelqu'un d'autre.",
   ctaSubBefore:
     "Des réponses rédigées, des messages vocaux par écrit, et des travaux qui se remplissent tout seuls,",
-  ctaSubAfter: ". Voyez le prix.",
 
   visualBadge: "L'IA écrit des textos",
   visualIncoming:

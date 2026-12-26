@@ -36,7 +36,7 @@ export const businessNumberEn = {
   areaCodeAvailability: "Local numbers are available across the US and Canada, in the area code you choose.",
   edgesCaLead: "A phone number is a serious thing to hand your customers, so here is exactly how Loonext numbers work, including the limits.",
   visualNew: "{count} new",
-  h1: "A local number that belongs to the business, not to somebody's phone.",
+  h1: "A local number for your business.",
   heroSub:
     "Pick a local number in the area code you choose, usually live in a minute or two, and give your customers one place to text. Your personal cell goes back to being personal, and the number, the contacts, and every conversation stay with the company when a tech moves on.",
   visualCaption:
@@ -101,7 +101,7 @@ export const businessNumberEn = {
     "If you register without an EIN through the sole-proprietor path, US carrier rules cap you at a single number regardless of plan. Register with an EIN to use Pro's second number.",
 
   pricingStarterBefore: "One local number comes with Starter at",
-  pricingStarterAfter: "/mo for up to 3 people; a second number comes with Pro at",
+  pricingStarterAfter: "/mo for up to 3 people; two come with Pro at",
   pricingProAfter:
     "/mo for up to 15. Both are flat, month to month, with receiving texts always free and unlimited. Porting a number in is free.",
   pricingExtraBefore:
@@ -119,7 +119,7 @@ export const businessNumberEn = {
 
   relatedEyebrow: "Where a business number does the most work",
   relatedTitle:
-    "A dedicated number matters most for crews spread across jobs. Here's where it fits, and how the flat price compares to tools that charge for every extra number.",
+    "A dedicated number matters most for crews spread across jobs.",
   relatedContractorsTitle: "Texting for contractors",
   relatedContractorsBody:
     "Keep subs, GCs, and clients off one personal cell, on the company's number.",
@@ -130,7 +130,7 @@ export const businessNumberEn = {
   relatedCanadaBody: "How Loonext works for Canadian crews.",
   relatedCompareTitle: "Loonext vs Quo",
   relatedCompareBody:
-    "Two numbers included on Pro, next to a tool that charges $5/mo per extra number.",
+    "What a crew of three pays with each.",
 
   faqTitle: "Number questions, straight answers.",
   faqAreaQ: "Can I choose my area code?",
@@ -146,6 +146,8 @@ export const businessNumberEn = {
   faqOwnA:
     "Yes. The number is owned by the company account and shared by the crew. Teammates open a link to join and reply from their own phones, but the number, the contacts, and every conversation stay with the business when someone leaves.",
   faqReadyQ: "How fast is a new number ready?",
+  faqReadyA:
+    "Usually a minute or two after you subscribe. Receiving texts works as soon as the number is active.",
   faqReadyUs:
     "Texting US customers turns on after carrier approval, typically 3 to 7 business days.",
   faqReadyCa:
@@ -161,7 +163,6 @@ export const businessNumberEn = {
   visualActive: "Active",
   ctaSubBefore:
     "Pick your local area code or bring the number you have, keep your personal cell private, and give the whole crew a business number they share.",
-  ctaSubAfter: ".",
 } as const;
 
 export const businessNumberFr: Translated<typeof businessNumberEn> = {
@@ -184,7 +185,7 @@ export const businessNumberFr: Translated<typeof businessNumberEn> = {
   areaCodeAvailability: "Choisissez l’indicatif de votre numéro local au Canada ou aux États-Unis.",
   edgesCaLead: "Voici comment fonctionnent les numéros d’entreprise Loonext et quelles limites s’appliquent.",
   visualNew: "{count} non lus",
-  h1: "Un numéro local qui appartient à l'entreprise, pas au téléphone de quelqu'un.",
+  h1: "Un numéro local pour votre entreprise.",
   heroSub:
     "Choisissez un numéro local dans l'indicatif régional de votre choix, actif en général en une minute ou deux, et donnez à vos clients un seul endroit où écrire. Votre cellulaire personnel redevient personnel, et le numéro, les contacts et chaque conversation restent à l'entreprise quand un technicien s'en va.",
   visualCaption:
@@ -250,7 +251,7 @@ export const businessNumberFr: Translated<typeof businessNumberEn> = {
 
   pricingStarterBefore: "Un numéro local vient avec Starter à",
   pricingStarterAfter:
-    "/mois pour un maximum de 3 personnes ; un deuxième numéro vient avec Pro à",
+    "/mois pour un maximum de 3 personnes ; deux viennent avec Pro à",
   pricingProAfter:
     "/mois pour un maximum de 15. Les deux sont fixes, de mois en mois, et recevoir des textos est toujours gratuit et illimité. Transférer un numéro est gratuit.",
   pricingExtraBefore:
@@ -268,7 +269,7 @@ export const businessNumberFr: Translated<typeof businessNumberEn> = {
 
   relatedEyebrow: "Là où un numéro d'entreprise travaille le plus",
   relatedTitle:
-    "Un numéro dédié compte le plus pour les équipes dispersées sur des chantiers. Voici où il s'insère, et comment le prix fixe se compare aux outils qui facturent chaque numéro supplémentaire.",
+    "Un numéro dédié compte le plus pour les équipes dispersées sur des chantiers.",
   relatedContractorsTitle: "Les textos pour les entrepreneurs",
   relatedContractorsBody:
     "Gardez les sous-traitants, les entrepreneurs généraux et les clients hors d'un cellulaire personnel, sur le numéro de l'entreprise.",
@@ -279,7 +280,7 @@ export const businessNumberFr: Translated<typeof businessNumberEn> = {
   relatedCanadaBody: "Comment Loonext fonctionne pour les équipes canadiennes.",
   relatedCompareTitle: "Loonext vs Quo",
   relatedCompareBody:
-    "Deux numéros inclus sur Pro, à côté d'un outil qui facture 5 $/mois par numéro supplémentaire.",
+    "Ce qu'une équipe de trois personnes paie avec chacun.",
 
   faqTitle: "Questions sur les numéros, réponses directes.",
   faqAreaQ: "Puis-je choisir mon indicatif régional ?",
@@ -296,6 +297,8 @@ export const businessNumberFr: Translated<typeof businessNumberEn> = {
   faqOwnA:
     "Oui. Le numéro appartient au compte de l'entreprise et est partagé par l'équipe. Les collègues ouvrent un lien pour se joindre et répondent depuis leur propre téléphone, mais le numéro, les contacts et chaque conversation restent à l'entreprise quand quelqu'un part.",
   faqReadyQ: "En combien de temps un nouveau numéro est-il prêt ?",
+  faqReadyA:
+    "Habituellement une minute ou deux après votre abonnement. La réception des textos fonctionne dès que le numéro est actif.",
   faqReadyUs:
     "Écrire à des clients américains s'active après l'approbation des transporteurs, généralement de 3 à 7 jours ouvrables.",
   faqReadyCa:
@@ -311,7 +314,6 @@ export const businessNumberFr: Translated<typeof businessNumberEn> = {
   visualActive: "Actif",
   ctaSubBefore:
     "Choisissez votre indicatif régional ou amenez le numéro que vous avez, gardez votre cellulaire personnel privé, et donnez à toute l'équipe un numéro d'entreprise qu'elle partage.",
-  ctaSubAfter: ".",
 };
 
 const BUSINESS_NUMBER_COPY = {
