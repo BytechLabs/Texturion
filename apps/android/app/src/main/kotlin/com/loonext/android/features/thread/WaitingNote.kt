@@ -3,7 +3,13 @@ package com.loonext.android.features.thread
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,10 +17,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.ConfirmDialog
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.announcesChanges
 
@@ -27,7 +35,10 @@ data class WaitingNote(
     /** It was tried and nobody answered, so it goes by itself when there is a signal. */
     val noSignal: Boolean,
     val refusal: String?,
-)
+) {
+    /** Asking again can help the words. A file that was turned down is turned down again. */
+    val canTryAgain: Boolean get() = body.isNotBlank()
+}
 
 internal fun QueuedSend.asWaitingNote() = WaitingNote(
     localId = localId,
@@ -37,6 +48,7 @@ internal fun QueuedSend.asWaitingNote() = WaitingNote(
     refusal = lastError.takeIf { blocked },
 )
 
+/** One that only waits needs nobody, so it says so and offers nothing. One that was refused asks. */
 @Composable
 internal fun WaitingNoteText(
     note: WaitingNote,
@@ -54,23 +66,37 @@ internal fun WaitingNoteText(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        Text(
-            note.refusal ?: if (note.noSignal) t("thread.noteWaiting") else t("common.saving"),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (note.refusal != null) MaterialTheme.colorScheme.error
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.announcesChanges(),
-        )
-        if (note.refusal != null || note.noSignal) {
+        val color = if (note.refusal != null) MaterialTheme.colorScheme.error
+        else MaterialTheme.colorScheme.onSurfaceVariant
+        Row(
+            Modifier.announcesChanges(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (note.refusal != null || note.noSignal) {
+                Icon(
+                    if (note.refusal != null) Icons.Outlined.ErrorOutline else Icons.Outlined.WifiOff,
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(IconSize.Small),
+                )
+            }
+            Text(
+                note.refusal ?: if (note.noSignal) t("thread.noteWaiting") else t("common.saving"),
+                style = MaterialTheme.typography.bodySmall,
+                color = color,
+            )
+        }
+        if (note.refusal != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton(onClick = onRetry, compact = true) { Text(t("common.retry")) }
+                if (note.canTryAgain) SecondaryButton(onClick = onRetry, compact = true) { Text(t("common.retry")) }
                 SecondaryButton(onClick = { deleting = true }, compact = true) { Text(t("common.delete")) }
             }
         }
     }
     if (deleting) {
         ConfirmDialog(
-            title = t("thread.deleteNoteTitle"),
+            title = t(if (note.canTryAgain) "thread.deleteNoteTitle" else "thread.deleteFileTitle"),
             body = t("thread.deleteNoteBody"),
             confirmLabel = t("common.delete"),
             onConfirm = {

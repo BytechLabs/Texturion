@@ -39,7 +39,6 @@ import com.loonext.android.core.model.TaskAttachmentItem
 import com.loonext.android.core.model.TaskFeedFile
 import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.features.activity.LONG_LIST_ROWS
 import com.loonext.android.features.activity.ActivityCategory
 import com.loonext.android.features.activity.ActivityEmpty
 import com.loonext.android.features.activity.ActivityFailed
@@ -48,7 +47,10 @@ import com.loonext.android.features.activity.ActivityItem
 import com.loonext.android.features.activity.ActivityPages
 import com.loonext.android.features.activity.ActivityRecordType
 import com.loonext.android.features.activity.ActivityRow
+import com.loonext.android.features.activity.LONG_LIST_ROWS
 import com.loonext.android.features.activity.ShowEarlier
+import com.loonext.android.features.thread.WaitingNote
+import com.loonext.android.features.thread.WaitingNoteText
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.RecordAction
@@ -200,6 +202,20 @@ internal fun TaskActivity(
                 }
                 is TaskActivityRow.Note -> key(row.item.id) { note(row.item) }
             }
+        }
+    }
+}
+
+/** A note this phone has kept and the server does not have yet. It stands where the saved one will. */
+@Composable
+internal fun WaitingTaskNote(author: String, userId: String, note: WaitingNote, onRetry: () -> Unit, onDelete: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = TASK_ROW_START, end = TASK_SIDE)) {
+        Box(Modifier.width(TASK_TOUCH).padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
+            TaskAvatar(author, size = 24.dp, fontSize = 9.sp, memberId = userId)
+        }
+        Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(author, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            WaitingNoteText(note, onRetry = onRetry, onDelete = onDelete)
         }
     }
 }

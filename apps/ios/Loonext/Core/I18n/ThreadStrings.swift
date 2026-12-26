@@ -149,7 +149,7 @@ enum ThreadStrings {
             "thread.outboxNotSent": "Not sent",
             "thread.outboxNoticeBody": "Open the conversation to review your message.",
             // D226: notes and ticks made with no signal.
-            "thread.noteWaiting": "Waiting for a signal. If you close Loonext, open it again to save this.",
+            "thread.noteWaiting": "Waiting for a signal",
             "thread.noteCannotKeep": "Couldn’t keep this note on your phone. Try again.",
             "thread.deleteNoteTitle": "Delete this note?",
             "thread.deleteNoteBody": "What isn’t saved yet is only on this phone.",
@@ -981,8 +981,7 @@ enum ThreadStrings {
             "thread.outboxQueued": "En attente",
             "thread.outboxNotSent": "Non envoyé",
             "thread.outboxNoticeBody": "Ouvrez la conversation pour vérifier votre message.",
-            "thread.noteWaiting":
-                "En attente de réseau. Si vous fermez Loonext, rouvrez-le pour enregistrer ceci.",
+            "thread.noteWaiting": "En attente de réseau",
             "thread.noteCannotKeep": "Impossible de garder cette note sur votre téléphone. Réessayez.",
             "thread.deleteNoteTitle": "Supprimer cette note ?",
             "thread.deleteNoteBody": "Ce qui n’est pas encore enregistré se trouve seulement sur ce téléphone.",

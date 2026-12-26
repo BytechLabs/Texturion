@@ -21,6 +21,7 @@ final class LoadErrorPatternGuardTests: XCTestCase {
         ],
         exceptions: [
             PatternException(file: "Features/Settings/BillingSection.swift", rule: "hand-rolled Retry", reason: "Retries the pause check on the plan card, a bordered button under a status line that is already on screen; there is no failed load to replace."),
+            PatternException(file: "Features/Thread/WaitingNote.swift", rule: "hand-rolled Retry", reason: "Try again on one note this phone is keeping, an action on a note; there is no failed load to replace."),
         ],
         usePattern: #"\bLoadError\("#,
         minUsers: 20

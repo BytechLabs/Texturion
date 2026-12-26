@@ -81,7 +81,6 @@ import com.loonext.android.features.activity.rememberActivityPages
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailPlayerRow
 import com.loonext.android.features.thread.QueuedKind
-import com.loonext.android.features.thread.WaitingNoteText
 import com.loonext.android.features.thread.asWaitingNote
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
@@ -543,11 +542,12 @@ private fun TaskDetailContent(
                     }
                     waitingNotes.forEach { row ->
                         key(row.localId) {
-                            WaitingNoteText(
+                            WaitingTaskNote(
+                                nameOf(me.user_id) ?: me.display_name.ifBlank { t("contactsTasks.you") },
+                                me.user_id,
                                 row.asWaitingNote(),
                                 onRetry = { graph.appScope.launch { graph.outbox.retry(row.localId) } },
                                 onDelete = { graph.appScope.launch { graph.outbox.store.remove(row.localId) } },
-                                modifier = Modifier.padding(start = TASK_ROW_START + TASK_TOUCH, end = TASK_SIDE),
                             )
                         }
                     }

@@ -10,6 +10,9 @@ struct WaitingNote: Equatable, Sendable {
     let hasNoSignal: Bool
     let refusal: String?
 
+    /// Asking again can help the words. A file that was turned down is turned down again.
+    var canTryAgain: Bool { !body.isBlank }
+
     init(_ row: QueuedSend) {
         localId = row.localId
         body = row.savedNoteId == nil ? row.body : ""
@@ -24,6 +27,7 @@ extension QueuedSend {
     var isAddingFiles: Bool { savedNoteId != nil && lastError == nil }
 }
 
+/// One that only waits needs nobody, so it says so and offers nothing. One that was refused asks.
 struct WaitingNoteText: View {
     let note: WaitingNote
     let onRetry: @MainActor () -> Void
@@ -44,10 +48,17 @@ struct WaitingNoteText: View {
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.ink)
             }
-            Text(status)
-                .font(.golos(13))
-                .foregroundStyle(note.refusal == nil ? BrandColor.muted600 : BrandColor.destructive)
-            if note.refusal != nil || note.hasNoSignal {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let sign {
+                    Image(systemName: sign)
+                        .font(.scaled(IconSize.small))
+                        .accessibilityHidden(true)
+                }
+                Text(status)
+                    .font(.golos(13))
+            }
+            .foregroundStyle(note.refusal == nil ? BrandColor.muted600 : BrandColor.destructive)
+            if note.refusal != nil {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { buttons }
                     VStack(alignment: .leading, spacing: 8) { buttons }
@@ -57,7 +68,7 @@ struct WaitingNoteText: View {
             }
         }
         .confirmDialog(
-            text("thread.deleteNoteTitle"),
+            text(note.canTryAgain ? "thread.deleteNoteTitle" : "thread.deleteFileTitle"),
             isPresented: $isDeleting,
             message: text("thread.deleteNoteBody"),
             confirmLabel: text("common.delete"),
@@ -68,8 +79,10 @@ struct WaitingNoteText: View {
 
     @ViewBuilder
     private var buttons: some View {
-        Button(text("common.retry"), action: onRetry)
-            .buttonStyle(.secondary)
+        if note.canTryAgain {
+            Button(text("common.retry"), action: onRetry)
+                .buttonStyle(.secondary)
+        }
         Button(text("common.delete")) { isDeleting = true }
             .buttonStyle(.secondary)
     }
@@ -82,6 +95,11 @@ struct WaitingNoteText: View {
         note.fileCount == 1
             ? text("thread.oneAttachment")
             : AppStrings.translate(appLocale, "thread.manyAttachments", ["count": String(note.fileCount)])
+    }
+
+    private var sign: String? {
+        if note.refusal != nil { return "exclamationmark.circle" }
+        return note.hasNoSignal ? "wifi.slash" : nil
     }
 
     private var status: String {

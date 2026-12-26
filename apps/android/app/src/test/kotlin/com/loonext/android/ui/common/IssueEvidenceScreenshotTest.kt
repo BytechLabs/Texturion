@@ -31,6 +31,9 @@ import com.loonext.android.features.thread.EditNoteSheet
 import com.loonext.android.features.thread.MessageActionsSheet
 import com.loonext.android.features.thread.PendingBubble
 import com.loonext.android.features.thread.PendingSend
+import com.loonext.android.features.thread.QueuedKind
+import com.loonext.android.features.thread.QueuedMedia
+import com.loonext.android.features.thread.QueuedSend
 import com.loonext.android.features.thread.MoneyLines
 import com.loonext.android.features.thread.threadQuotes
 import com.loonext.android.features.thread.WaitingNote
@@ -232,7 +235,7 @@ class IssueEvidenceScreenshotTest {
 
     @After
     fun tearDown() {
-        if (::graph.isInitialized) runBlocking { graph.appScope.coroutineContext.job.cancelAndJoin() }
+        if (::graph.isInitialized) runBlocking { graph.outbox.store.clear(); graph.appScope.coroutineContext.job.cancelAndJoin() }
         if (::server.isInitialized) server.close()
     }
 
@@ -532,6 +535,37 @@ class IssueEvidenceScreenshotTest {
     }
 
     @Test fun `task-repeat light`() = task("task-repeat", dark = false) { press("Repeat", then = "Every month") }
+
+    @Test fun `task-waiting-notes light`() = taskWithWaitingNotes("task-waiting-notes", dark = false)
+    @Test fun `task-waiting-notes dark`() = taskWithWaitingNotes("task-waiting-notes", dark = true)
+
+    @Test
+    fun `task-waiting-notes-fr light`() =
+        taskWithWaitingNotes("task-waiting-notes-fr", dark = false, widthDp = 320, locale = MessageLocale.FR_CA, fontScale = 1.4f)
+
+    private fun taskWithWaitingNotes(
+        name: String,
+        dark: Boolean,
+        widthDp: Int = 390,
+        locale: String = MessageLocale.EN,
+        fontScale: Float = 1f,
+    ) {
+        if (locale != MessageLocale.EN || fontScale != 1f) setUpPhone(locale, fontScale)
+        extraJson["/v1/tasks/t1/activity"] = """{"data":[
+          {"kind":"comment","id":"n1","created_at":"2026-12-21T16:10:00Z","body":"Gate code is 4411. The shutoff is behind the washer.","author":{"user_id":"usr_3","display_name":"Sam Okafor"}}
+        ],"next_cursor":null}"""
+        fun kept(id: String, body: String, files: Int, error: String, blocked: Boolean, saved: String? = null) = QueuedSend(
+            id, "co_1", "", body, "2026-12-25T10:00:0${id.last()}Z", lastError = error, blocked = blocked,
+            media = List(files) { QueuedMedia("$it.bin", "image/jpeg", "after.jpg") },
+            ownerUserId = previewMe().user_id, kind = QueuedKind.NOTE, taskId = "t1", savedNoteId = saved,
+        )
+        runBlocking {
+            graph.outbox.store.put(kept("w1", "Old tank is out, new one goes in tomorrow", 2, "No signal", blocked = false))
+            graph.outbox.store.put(kept("w2", "Needs a second valve", 0, "You can no longer see this task.", blocked = true))
+            graph.outbox.store.put(kept("w3", "", 1, "That file is too big.", blocked = true, saved = "n1"))
+        }
+        task(name, dark, widthDp = widthDp, locale = locale) { waitForText("Old tank is out, new one goes in tomorrow") }
+    }
 
     @Test fun `task-menu light`() = task("task-menu", dark = false, fields = bookedTask()) {
         compose.onNodeWithContentDescription("Task actions").performClick()

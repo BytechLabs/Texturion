@@ -301,13 +301,28 @@ struct TaskDetailView: View {
         }
         TaskActivitySection(model: model, me: me, onOpenConversation: onOpenConversation)
         ForEach(waitingNotes) { row in
-            WaitingNoteText(
-                note: WaitingNote(row),
-                onRetry: { graph.outbox.retry(row.localId) },
-                onDelete: { graph.outbox.store.remove(row.localId) }
-            )
-            .padding(.leading, 34)
+            waitingNote(row)
         }
+    }
+
+    /// It stands where the saved note will.
+    private func waitingNote(_ row: QueuedSend) -> some View {
+        let author = model.name(of: me.user_id) ?? me.display_name
+        return HStack(alignment: .top, spacing: 12) {
+            InitialsAvatar(name: author, size: 22, memberId: me.user_id)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(author)
+                    .font(.golos(14, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                WaitingNoteText(
+                    note: WaitingNote(row),
+                    onRetry: { graph.outbox.retry(row.localId) },
+                    onDelete: { graph.outbox.store.remove(row.localId) }
+                )
+            }
+        }
+        .padding(.vertical, 8)
     }
 
     /// Notes on this task that this phone has kept and the server does not have yet.

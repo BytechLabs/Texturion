@@ -132,7 +132,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.outboxNotSent" to "Not sent",
         "thread.outboxNoticeBody" to "Open the conversation to review your message.",
         // D226: notes and ticks made with no signal.
-        "thread.noteWaiting" to "Waiting for a signal. It saves by itself.",
+        "thread.noteWaiting" to "Waiting for a signal",
         "thread.noteCannotKeep" to "Couldn’t keep this note on your phone. Try again.",
         "thread.deleteNoteTitle" to "Delete this note?",
         "thread.deleteNoteBody" to "What isn’t saved yet is only on this phone.",
@@ -968,7 +968,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.outboxQueued" to "En attente",
         "thread.outboxNotSent" to "Non envoyé",
         "thread.outboxNoticeBody" to "Ouvrez la conversation pour vérifier votre message.",
-        "thread.noteWaiting" to "En attente de réseau. L’enregistrement se fera tout seul.",
+        "thread.noteWaiting" to "En attente de réseau",
         "thread.noteCannotKeep" to "Impossible de garder cette note sur votre téléphone. Réessayez.",
         "thread.deleteNoteTitle" to "Supprimer cette note ?",
         "thread.deleteNoteBody" to "Ce qui n’est pas encore enregistré se trouve seulement sur ce téléphone.",
