@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 
 import {
   API_KEY_REQUESTS_PER_MINUTE,
-  API_KEY_SCOPES,
   PUBLIC_API_BASE,
   PUBLIC_API_VERSION,
   WEBHOOK_EVENT_SCOPE,
@@ -32,7 +31,7 @@ export function DevelopersPageBody({
 }) {
   const copy = developersCopy(locale);
   const routes = [
-    { method: "GET", path: "/me", scope: "—", what: copy.routeMe },
+    { method: "GET", path: "/me", what: copy.routeMe },
     {
       method: "GET",
       path: "/contacts",
@@ -128,14 +127,6 @@ export function DevelopersPageBody({
             {copy.authDetail}
           </p>
         </div>
-
-        <div className="mt-10 grid gap-3 sm:grid-cols-2">
-          {API_KEY_SCOPES.map((scope) => (
-            <FrCard key={scope} className="p-4">
-              <Mono>{scope}</Mono>
-            </FrCard>
-          ))}
-        </div>
       </FrSection>
 
       <FrSection ground="white">
@@ -159,9 +150,11 @@ export function DevelopersPageBody({
                   {route.method} {route.path}
                 </Mono>
               </p>
-              <p className="mt-2 text-[0.8125rem] text-[color:var(--fr-ink-55)]">
-                <Mono>{route.scope}</Mono>
-              </p>
+              {route.scope ? (
+                <p className="mt-2 text-[0.8125rem] text-[color:var(--fr-ink-55)]">
+                  <Mono>{route.scope}</Mono>
+                </p>
+              ) : null}
               <p className="mt-3 text-[0.9375rem] leading-relaxed text-[color:var(--fr-ink-70)]">
                 {route.what}
               </p>
@@ -186,14 +179,19 @@ export function DevelopersPageBody({
           </p>
         </div>
 
-        <div className="mt-10 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-8 max-w-3xl space-y-3">
           {WEBHOOK_EVENT_TYPES.map((event) => (
-            <FrCard key={event} className="flex flex-wrap items-center justify-between gap-2 p-4">
+            <li
+              key={event}
+              className="flex flex-wrap items-baseline justify-between gap-x-6"
+            >
               <Mono>{event}</Mono>
-              <Mono>{WEBHOOK_EVENT_SCOPE[event]}</Mono>
-            </FrCard>
+              <span className="text-[0.8125rem] text-[color:var(--fr-ink-55)]">
+                <Mono>{WEBHOOK_EVENT_SCOPE[event]}</Mono>
+              </span>
+            </li>
           ))}
-        </div>
+        </ul>
       </FrSection>
 
       <FrSection ground="white">
@@ -247,7 +245,7 @@ export function DevelopersPageBody({
             {copy.breakingTitle}
           </h3>
           <p className="fr-body mt-3 text-[color:var(--fr-ink-70)]">
-            {copy.breakingBefore} <Mono>{NEXT_VERSION}</Mono>{" "}
+            {copy.breakingBefore} <Mono>{NEXT_VERSION}</Mono>
             {copy.breakingBeside} <strong>{copy.breakingStrong}</strong>{" "}
             {PUBLIC_API_VERSION}, {copy.breakingAfter}{" "}
             <Mono>{VERSION_HEADER}</Mono>, {copy.breakingEnd}

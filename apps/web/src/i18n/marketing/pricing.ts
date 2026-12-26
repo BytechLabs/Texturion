@@ -44,9 +44,9 @@ export const pricingEn = {
   timelineDayOneTitle: "You're live the same day you sign up.",
   timelineDayOneBody:
     "Your number is up, receiving texts works, and texting Canadian customers works right away, usually a minute or two after you subscribe. Invite the crew and start today.",
-  builderStep1: "Step 1 · Pick your plan",
+  builderPlanTitle: "Pick your plan",
   builderPlanAria: "Plan",
-  builderStep2: "Step 2 · Add only what you need",
+  builderAddonsTitle: "Add only what you need",
   builderAddonsNote:
     "Every add-on is off by default and none is required to text. Turn them on here or later in settings, and off the same way.",
   builderChangePlans:
@@ -71,17 +71,10 @@ export const pricingEn = {
   toggleHelperCa:
     "No registration fee, and texting Canadian customers works the same day.",
 
-  addonsTitle: "The add-ons, in plain words.",
-  addonsBody:
-    "The base plan is the complete product, calling included, nothing above is held back. Canada numbers is the only add-on that exists, optional and priced right here, with the limits written out before you pay.",
   addonPerMo: "/mo",
-  addonBillingNote:
-    "The same add-on, at the same price, is what you'll see in billing settings once it goes on sale. There is no other list.",
   addonRegionsCaLabel: "Canada numbers",
   addonRegionsCaBlurb:
     "Get and text Canadian numbers alongside your US number.",
-  addonRegionsCaFinePrint:
-    "Adds Canadian phone numbers you can get and text alongside your US number. It isn't switchable on quite yet: we sell it when it works, not before, and this is the price it will be.",
 
   counterHint:
     "Type your usual message. We count it with the same code that does our billing.",
@@ -123,28 +116,9 @@ export const pricingEn = {
   enterpriseCta: "Talk to us",
 
   sliderTitle: "Flat beats per-user. Slide to see by how much.",
+  compareLink: "Compare Loonext with Heymarket and Quo",
 
   ledgerTitle: "Every cost, before you pay.",
-  truthUsWorks:
-    "Receiving texts works the moment your number is ready, usually live in a minute or two.",
-  truthUsWait:
-    "Texting US numbers turns on after the phone companies approve you, typically 3 to 7 business days. We file everything and email you the moment you're approved.",
-  truthCaWorks:
-    "Texting Canadian customers works the same day your number is active, usually live in a minute or two after you subscribe. No registration, no fee, no wait.",
-  truthCaReceiving:
-    "Receiving texts works right away too, the moment your number is ready.",
-  meterCaption:
-    "Well within fair use, and a spending cap you control. We reach out early if a month ever runs hot. No surprise bills.",
-  meterAria:
-    "The app usage screen: well within fair use this month, with the owner-set spending cap",
-
-  elsewhereTitle: "The same crew, priced elsewhere.",
-  elsewhereIntroBefore:
-    "The workload we price: a 3-person crew sending 500 plain texts a month, at published prices {asOf} (every number below cites its source on our",
-  elsewhereIntroLink: "comparison pages",
-  elsewhereIntroAfter: "):",
-  elsewhereTableCaption:
-    "Monthly cost for a 3-person crew sending 500 texts: Loonext next to Heymarket and Quo, at published prices {asOf}.",
 
   segmentTitle: 'What\'s a "text," exactly?',
   segmentBody:
@@ -194,7 +168,7 @@ export const pricingEn = {
   ledgerExtraTerm: "Extra texts",
   ledgerExtraFigure: "Capped by you",
   ledgerExtraDetail:
-    "Texting and pictures are included under our automated fair-use policy, and almost every crew stays well inside it. If a month runs hot, extra texts bill at a small per-text rate, only up to the spending cap you control, and we email you at 80% and 100% of your included texting first. The exact rates live in our fair use policy.",
+    "If a month runs hot, extra texts bill at a small per-text rate, only up to the spending cap you control, and we email you at 80% and 100% of your included texting first. The exact rates live in our fair use policy.",
   ledgerStorageTerm: "Storage",
   ledgerStorageFigure: "$0",
   ledgerStorageDetail:
@@ -227,7 +201,7 @@ export const pricingEn = {
   planStarterCta: "Start with Starter",
   planProCta: "Start with Pro",
   planFairUseNote:
-    "* Texting, pictures, and calling are included under fair use, not a hard wall: almost every crew stays well inside it, a busy month now and then is fine, and we reach out early if usage ever paces past what your plan covers. Extra texts, if a month runs hot, bill at a small per-text rate up to a spending cap you control. Storage is free on every plan.",
+    "* Texting, pictures, and calling are included under fair use, not a hard wall: almost every crew stays well inside it, a busy month now and then is fine, and we reach out early if usage ever paces past what your plan covers.",
 
   datelineUs: "{firstMonth} FIRST MONTH (US) · {starter} AFTER",
   datelineCa: "{starter}/MO · NO REGISTRATION FEE",
@@ -291,9 +265,9 @@ export const pricingFr: Translated<typeof pricingEn> = {
   timelineDayOneTitle: "Vous êtes en service le jour même de votre inscription.",
   timelineDayOneBody:
     "Votre numéro est actif, la réception des textos fonctionne, et écrire à des clients canadiens fonctionne tout de suite, habituellement une minute ou deux après votre abonnement. Invitez l'équipe et commencez aujourd'hui.",
-  builderStep1: "Étape 1 · Choisissez votre forfait",
+  builderPlanTitle: "Choisissez votre forfait",
   builderPlanAria: "Forfait",
-  builderStep2: "Étape 2 · Ajoutez seulement ce dont vous avez besoin",
+  builderAddonsTitle: "Ajoutez seulement ce dont vous avez besoin",
   builderAddonsNote:
     "Chaque supplément est désactivé par défaut et aucun n'est requis pour envoyer des textos. Activez-les ici ou plus tard dans les réglages, et désactivez-les de la même façon.",
   builderChangePlans:
@@ -321,17 +295,10 @@ export const pricingFr: Translated<typeof pricingEn> = {
   toggleHelperCa:
     "Aucuns frais d'enregistrement, et écrire à des clients canadiens fonctionne le jour même.",
 
-  addonsTitle: "Les suppléments, en mots simples.",
-  addonsBody:
-    "Le forfait de base est le produit complet, appels compris, rien de ce qui précède n'est retenu. Les numéros canadiens sont le seul supplément qui existe, optionnel et chiffré ici même, avec les limites écrites avant que vous payiez.",
   addonPerMo: "/mois",
-  addonBillingNote:
-    "Vous verrez ce même supplément au même prix dans les réglages de facturation dès qu’il sera offert. Il n’y a pas d’autre liste.",
   addonRegionsCaLabel: "Numéros canadiens",
   addonRegionsCaBlurb:
     "Obtenez des numéros canadiens et écrivez avec, à côté de votre numéro américain.",
-  addonRegionsCaFinePrint:
-    "Ajoute des numéros de téléphone canadiens que vous pouvez obtenir et utiliser à côté de votre numéro américain. Il n'est pas encore activable : on le vend quand il fonctionne, pas avant, et voici le prix qu'il aura.",
 
   counterHint:
     "Tapez votre message habituel. On le compte avec le même code que celui de notre facturation.",
@@ -373,28 +340,9 @@ export const pricingFr: Translated<typeof pricingEn> = {
   enterpriseCta: "Parlez-nous",
 
   sliderTitle: "Le prix fixe bat le prix par personne. Glissez pour voir de combien.",
+  compareLink: "Comparer Loonext à Heymarket et à Quo",
 
   ledgerTitle: "Chaque coût, avant de payer.",
-  truthUsWorks:
-    "La réception des textos fonctionne dès que votre numéro est prêt, habituellement en service en une minute ou deux.",
-  truthUsWait:
-    "L'envoi vers des numéros américains s'active après l'approbation des compagnies de téléphone, généralement de 3 à 7 jours ouvrables. On dépose tout et on vous écrit dès que vous êtes approuvé.",
-  truthCaWorks:
-    "Écrire à des clients canadiens fonctionne le jour même où votre numéro est actif, habituellement en service une minute ou deux après votre abonnement. Aucun enregistrement, aucuns frais, aucune attente.",
-  truthCaReceiving:
-    "La réception des textos fonctionne tout de suite aussi, dès que votre numéro est prêt.",
-  meterCaption:
-    "Bien à l'intérieur de l'utilisation équitable, et un plafond de dépenses que vous contrôlez. On vous contacte d'avance si un mois chauffe. Aucune facture surprise.",
-  meterAria:
-    "L'écran d'utilisation de l'application : bien à l'intérieur de l'utilisation équitable ce mois-ci, avec le plafond de dépenses fixé par le propriétaire",
-
-  elsewhereTitle: "La même équipe, tarifée ailleurs.",
-  elsewhereIntroBefore:
-    "La charge de travail qu'on tarife : une équipe de 3 personnes envoyant 500 textos simples par mois, aux prix publiés en {asOf} (chaque chiffre ci-dessous cite sa source sur nos",
-  elsewhereIntroLink: "pages de comparaison",
-  elsewhereIntroAfter: ") :",
-  elsewhereTableCaption:
-    "Coût mensuel pour une équipe de 3 personnes envoyant 500 textos : Loonext à côté de Heymarket et Quo, aux prix publiés en {asOf}.",
 
   segmentTitle: "C'est quoi un « texto », exactement ?",
   segmentBody:
@@ -444,7 +392,7 @@ export const pricingFr: Translated<typeof pricingEn> = {
   ledgerExtraTerm: "Textos supplémentaires",
   ledgerExtraFigure: "Plafonnés par vous",
   ledgerExtraDetail:
-    "Les textos et les photos sont inclus sous notre politique d'utilisation équitable automatisée, et presque toutes les équipes restent bien à l'intérieur. Si un mois chauffe, les textos supplémentaires sont facturés à un petit tarif à l'unité, seulement jusqu'au plafond de dépenses que vous contrôlez, et on vous écrit à 80 % puis à 100 % de vos textos inclus avant. Les tarifs exacts vivent dans notre politique d'utilisation équitable.",
+    "Si un mois chauffe, les textos supplémentaires sont facturés à un petit tarif à l'unité, seulement jusqu'au plafond de dépenses que vous contrôlez, et on vous écrit à 80 % puis à 100 % de vos textos inclus avant. Les tarifs exacts vivent dans notre politique d'utilisation équitable.",
   ledgerStorageTerm: "Stockage",
   ledgerStorageFigure: "0 $",
   ledgerStorageDetail:
@@ -478,7 +426,7 @@ export const pricingFr: Translated<typeof pricingEn> = {
   planStarterCta: "Commencer avec Starter",
   planProCta: "Commencer avec Pro",
   planFairUseNote:
-    "* Les textos, les photos et les appels sont inclus sous l'utilisation équitable, pas un mur rigide : presque toutes les équipes restent bien à l'intérieur, un mois occupé de temps en temps est correct, et on vous contacte d'avance si l'utilisation dépasse ce que votre forfait couvre. Les textos supplémentaires, si un mois chauffe, sont facturés à un petit tarif à l'unité jusqu'à un plafond de dépenses que vous contrôlez. Le stockage est gratuit sur tous les forfaits.",
+    "* Les textos, les photos et les appels sont inclus sous l'utilisation équitable, pas un mur rigide : presque toutes les équipes restent bien à l'intérieur, un mois occupé de temps en temps est correct, et on vous contacte d'avance si l'utilisation dépasse ce que votre forfait couvre.",
 
   datelineUs: "{firstMonth} PREMIER MOIS (É.-U.) · {starter} ENSUITE",
   datelineCa: "{starter}/MOIS · AUCUNS FRAIS D'ENREGISTREMENT",

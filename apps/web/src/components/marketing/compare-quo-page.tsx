@@ -11,11 +11,8 @@ import {
   compareMonth,
 } from "@/app/(marketing)/compare/verification";
 import { compareQuoCopy } from "@/i18n/marketing/compare-quo";
-import { footerCopy } from "@/i18n/marketing/footer";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
-import { LIVE_ROUTES } from "@/lib/marketing/site";
-import { localizedPath } from "@/lib/marketing/translated-pages";
 
 import {
   CompareCta,
@@ -98,7 +95,6 @@ export function CompareQuoPageBody({
 
       <HonestFit
         heading={copy.fitTitle}
-        intro={copy.fitIntro}
         loonextTitle={copy.loonextTitle}
         loonextBody={
           <>
@@ -109,14 +105,6 @@ export function CompareQuoPageBody({
             <CountryOnly country="ca">
               <p>{copy.loonextCa}</p>
             </CountryOnly>
-            <p>
-              <Link
-                href={localizedPath(LIVE_ROUTES.developers, locale)}
-                className="font-medium text-[color:var(--fr-olive)] underline-offset-2 hover:underline"
-              >
-                {footerCopy(locale).developers}
-              </Link>
-            </p>
           </>
         }
         competitorTitle={copy.rivalTitle}
@@ -127,7 +115,6 @@ export function CompareQuoPageBody({
           </>
         }
         points={[
-          { title: copy.pointCallingTitle, body: copy.pointCallingBody },
           { title: copy.pointFeesTitle, body: copy.pointFeesBody },
           { title: copy.pointAppsTitle, body: copy.pointAppsBody },
         ]}
@@ -142,7 +129,6 @@ export function CompareQuoPageBody({
             { text: copy.switchNumber, good: true },
             { text: copy.switchLive, good: true },
             { text: copy.switchUsGuarantee, good: true },
-            { text: copy.switchCalling },
           ]}
         />
       </CountryOnly>
@@ -154,7 +140,6 @@ export function CompareQuoPageBody({
             { text: copy.switchNumber, good: true },
             { text: copy.switchLive, good: true },
             { text: copy.switchCaGuarantee, good: true },
-            { text: copy.switchCalling },
           ]}
         />
       </CountryOnly>

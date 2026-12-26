@@ -49,18 +49,18 @@ const PATH = "/canada";
 /* shown is one the app could actually assign (nothing invented, Law 7).     */
 /* -------------------------------------------------------------------------- */
 
-/** Canada Post province/territory code → display name, in ledger order. */
-const PROVINCE_KEYS: [string, keyof CanadaCopy][] = [
-  ["BC", "provinceBc"],
-  ["AB", "provinceAb"],
-  ["SK", "provinceSk"],
-  ["MB", "provinceMb"],
-  ["ON", "provinceOn"],
-  ["QC", "provinceQc"],
-  ["NB", "provinceNb"],
-  ["NS", "provinceNs"],
-  ["PE", "provincePe"],
-  ["NL", "provinceNl"],
+/** Canada Post province/territory codes → display name, in ledger order. */
+const PROVINCE_KEYS: [string[], keyof CanadaCopy][] = [
+  [["BC"], "provinceBc"],
+  [["AB"], "provinceAb"],
+  [["SK"], "provinceSk"],
+  [["MB"], "provinceMb"],
+  [["ON"], "provinceOn"],
+  [["QC"], "provinceQc"],
+  [["NB"], "provinceNb"],
+  // They share their codes, and the table files both under Nova Scotia.
+  [["NS", "PE"], "provinceNsPe"],
+  [["NL"], "provinceNl"],
 ];
 
 /** The territories share one geographic code; shown as a single ledger row. */
@@ -81,9 +81,9 @@ function codesForRegions(regions: string[]): string[] {
 
 function ProvinceLedger({ copy }: { copy: CanadaCopy }) {
   const rows: { label: string; codes: string[] }[] = [
-    ...PROVINCE_KEYS.map(([region, key]) => ({
+    ...PROVINCE_KEYS.map(([regions, key]) => ({
       label: copy[key],
-      codes: codesForRegions([region]),
+      codes: codesForRegions(regions),
     })),
     { label: copy.provinceTerritories, codes: codesForRegions(TERRITORIES) },
   ];

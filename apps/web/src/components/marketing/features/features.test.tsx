@@ -266,6 +266,12 @@ describe("factual claims survive the v4 restage (Law 7)", () => {
     expect(html).not.toContain("Calling add-on");
   });
 
+  it.each(["en", "fr-CA"] as const)("calls: no minute figures in %s, they live in the fair use policy", (locale) => {
+    const html = renderToStaticMarkup(<CallsPageBody locale={locale} />);
+    expect(html).not.toMatch(/2[, \u00A0\u202F]500|6[, \u00A0\u202F]000/);
+    expect(html).toContain(locale === "en" ? 'href="/legal/fair-use"' : 'href="/fr/utilisation-equitable"');
+  });
+
   it("business-number: free porting and live status, the sole-prop cap, the US wait", () => {
     const html = PAGES["business-number"];
     expect(html).toMatch(/Porting is free/i);

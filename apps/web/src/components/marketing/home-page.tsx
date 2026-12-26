@@ -9,11 +9,10 @@ import { Pattern } from "@/components/marketing/home/pattern";
 import { RulesCanada } from "@/components/marketing/home/rules-canada";
 import { TheDeal } from "@/components/marketing/home/the-deal";
 import { ThreeSteps } from "@/components/marketing/home/three-steps";
-import { TruthBar } from "@/components/marketing/home/truth-bar";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 
 /**
- * The home page's eleven sections, composed once for both languages.
+ * The home page's ten sections, composed once for both languages.
  *
  * The route files own the URL and its metadata; this owns the arc. Splitting
  * it this way is what the feature pages already do, and it matters more here:
@@ -32,7 +31,6 @@ export function HomePageBody({
     <>
       <HomeJsonLd />
       <Hero locale={locale} />
-      <TruthBar locale={locale} />
       <Pattern locale={locale} />
       <FixShown locale={locale} />
       <ThreeSteps locale={locale} />

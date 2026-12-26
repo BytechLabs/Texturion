@@ -127,17 +127,10 @@ export function CallsPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
         heading={copy.factsEyebrow}
         items={[
           {
-            text: copy.factsIncluded,
-            good: true,
-          },
-          {
             text: copy.factsMinutes,
           },
           {
             text: copy.factsTranscripts,
-          },
-          {
-            text: copy.factsNoHardware,
           },
         ]}
       />

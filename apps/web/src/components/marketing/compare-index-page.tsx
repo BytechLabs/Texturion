@@ -79,7 +79,6 @@ export function CompareIndexPageBody({
 
       <LedgerBand
         heading={copy.ledgerTitle}
-        lead={copy.ledgerLead}
         footnote={elsewhereFootnote(locale)}
       >
         <LedgerTable

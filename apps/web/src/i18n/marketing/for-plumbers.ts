@@ -121,11 +121,9 @@ export const plumbersEn = {
   featureCrawlspaceBody:
     "Any phone, no app to install, one-handed. Dark mode for the 6am starts, push notifications when a customer texts.",
 
-  pricingH2After: "a month. The whole crew.",
   pricingBodyBefore:
-    "Starter covers 3 people, 1 local number, and texting included on a fair-use basis, not a hard cap: almost every 2 or 3 person shop stays comfortably inside it, and the composer shows the count before you send. Bigger crew? Pro runs",
-  pricingBodyAfter:
-    ", fits up to 15 people, and adds a second number. Month to month, no contracts.",
+    "Starter covers 3 people and 1 local number. Bigger crew? Pro runs",
+  pricingBodyAfter: ", fits up to 15 people, and adds a second number.",
 
   faqH2: "Plumber questions, straight answers.",
   faqPhotosQ: "Can customers text us photos of the job?",
@@ -256,11 +254,10 @@ export const plumbersFr: Translated<typeof plumbersEn> = {
   featureCrawlspaceBody:
     "N'importe quel téléphone, aucune application à installer, à une main. Mode sombre pour les départs à 6 h, notifications quand un client écrit.",
 
-  pricingH2After: "par mois. Toute l'équipe.",
   pricingBodyBefore:
-    "Starter couvre 3 personnes, 1 numéro local, et les textos inclus sur une base d'utilisation équitable, pas un plafond rigide : presque tous les commerces de 2 ou 3 personnes restent confortablement à l'intérieur, et le champ de saisie montre le compte avant l'envoi. Une plus grosse équipe ? Pro coûte",
+    "Starter couvre 3 personnes et 1 numéro local. Une plus grosse équipe ? Pro coûte",
   pricingBodyAfter:
-    ", convient jusqu'à 15 personnes, et ajoute un deuxième numéro. Au mois, aucun contrat.",
+    ", convient jusqu'à 15 personnes, et ajoute un deuxième numéro.",
 
   faqH2: "Questions de plombiers, réponses directes.",
   faqPhotosQ: "Les clients peuvent-ils nous envoyer des photos de la job ?",

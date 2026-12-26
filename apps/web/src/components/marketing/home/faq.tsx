@@ -7,6 +7,9 @@ import type { BillingCurrency } from '@loonext/shared';
 import { CountryOnly } from '@/components/marketing/country';
 import type { Country } from '@/components/marketing/country';
 import { FrSection } from "@/components/marketing/fr";
+import { LIVE_ROUTES } from "@/lib/marketing/site";
+import { localizedPath } from "@/lib/marketing/translated-pages";
+import Link from "next/link";
 
 /**
  * S11 · FAIR QUESTIONS (COPY-DECK v2), country-aware (owner ruling v1,
@@ -196,7 +199,32 @@ const CSS = `
 }
 `;
 
-function FaqList({ items }: { items: { q: string; a: string }[] }) {
+/** The answer, with the fair use policy as a link the one time it is named as the place for the rates. */
+function Answer({ text, locale }: { text: string; locale: MarketingLocale }) {
+  const copy = homeCopy(locale);
+  if (text !== copy.faqOverageA) return text;
+  const [before, after] = text.split(copy.faqFairUseLink);
+  return (
+    <>
+      {before}
+      <Link
+        href={localizedPath(LIVE_ROUTES.fairUse, locale)}
+        className="font-semibold text-[color:var(--fr-olive)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)]"
+      >
+        {copy.faqFairUseLink}
+      </Link>
+      {after}
+    </>
+  );
+}
+
+function FaqList({
+  items,
+  locale,
+}: {
+  items: { q: string; a: string }[];
+  locale: MarketingLocale;
+}) {
   return (
     <>
       {items.map((item) => (
@@ -205,7 +233,7 @@ function FaqList({ items }: { items: { q: string; a: string }[] }) {
             {item.q}
           </summary>
           <p className="font-body-mkt px-[1.375rem] pb-5 text-[0.9375rem] leading-[1.65] text-[color:var(--fr-ink-70)]">
-            {item.a}
+            <Answer text={item.a} locale={locale} />
           </p>
         </details>
       ))}
@@ -224,10 +252,10 @@ export function Faq({ locale = "en" }: { locale?: MarketingLocale } = {}) {
           a returning Canadian swaps to the Canada set after hydration. */}
       <div className="mx-auto mt-12 max-w-3xl space-y-3">
         <CountryOnly country="us">
-          <FaqList items={faqsForCountry("us", locale)} />
+          <FaqList items={faqsForCountry("us", locale)} locale={locale} />
         </CountryOnly>
         <CountryOnly country="ca">
-          <FaqList items={faqsForCountry("ca", locale)} />
+          <FaqList items={faqsForCountry("ca", locale)} locale={locale} />
         </CountryOnly>
       </div>
     </FrSection>

@@ -71,8 +71,8 @@ describe("the French /canada is French", () => {
     // Not stylings — the names of the places, as Canada Post writes them.
     expect(canadaFr.provinceBc).toBe("Colombie-Britannique");
     expect(canadaFr.provinceQc).toBe("Québec");
-    expect(canadaFr.provinceNs).toBe("Nouvelle-Écosse");
-    expect(canadaFr.provincePe).toBe("Île-du-Prince-Édouard");
+    expect(canadaFr.provinceNsPe).toContain("Nouvelle-Écosse");
+    expect(canadaFr.provinceNsPe).toContain("Île-du-Prince-Édouard");
     expect(canadaFr.provinceNl).toBe("Terre-Neuve-et-Labrador");
     expect(canadaFr.provinceTerritories).toContain("Territoires du Nord-Ouest");
   });

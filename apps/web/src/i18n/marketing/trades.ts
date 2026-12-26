@@ -44,6 +44,11 @@ export const tradesEn = {
 
   truthReceiving:
     "Receiving texts is free and unlimited on every plan. Photos are free to receive and saved for you; storage is free.",
+  truthRegisterBefore:
+    "US shops register once with the phone companies before US texting turns on, usually 3 to 7 business days. The fee is a one-time",
+  truthRegisterMiddle: ", so your first month is",
+  truthCanada:
+    "Text your Canadian customers the same day your number is active. No registration, no fee, no wait.",
 
   fairUseBefore:
     "Texting and pictures are included under an automated fair-use policy, and almost every crew stays well inside it. The concrete numbers live in our",
@@ -69,6 +74,11 @@ export const tradesFr: Translated<typeof tradesEn> = {
 
   truthReceiving:
     "La réception des textos est gratuite et illimitée sur tous les forfaits. Les photos sont gratuites à recevoir et conservées pour vous ; le stockage est gratuit.",
+  truthRegisterBefore:
+    "Les commerces américains s'enregistrent une seule fois auprès des compagnies de téléphone avant que l'envoi vers les États-Unis s'active, habituellement de 3 à 7 jours ouvrables. Les frais uniques sont de",
+  truthRegisterMiddle: ", alors votre premier mois est de",
+  truthCanada:
+    "Écrivez à vos clients canadiens le jour même où votre numéro est actif. Aucun enregistrement, aucuns frais, aucune attente.",
 
   fairUseBefore:
     "Les textos et les photos sont inclus sous une politique d'utilisation équitable automatisée, et presque toutes les équipes restent bien à l'intérieur. Les chiffres concrets vivent dans notre",

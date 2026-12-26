@@ -24,7 +24,6 @@ import type { BillingCurrency } from '@loonext/shared';
 
 import { MonoFigure } from "@/components/marketing/fr";
 import {
-  PlanPrice,
   usePriceAudience,
 } from "@/components/marketing/pricing/plan-price";
 
@@ -176,11 +175,7 @@ export function MissedTextCalculator({
       </div>
 
       <p className="mt-4 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-55)]">
-        {copy.mathNoteBefore}{" "}
-        <span className="fr-mono-data text-[color:var(--fr-ink)]">
-          <PlanPrice plan="starter" />
-        </span>{" "}
-        {copy.mathNoteAfter}
+        {copy.mathNote}
       </p>
     </div>
   );

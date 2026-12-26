@@ -85,7 +85,7 @@ export function LedgerBand({
   footnote,
 }: {
   heading: string;
-  lead: ReactNode;
+  lead?: ReactNode;
   children: ReactNode;
   footnote: ReactNode;
 }) {
@@ -93,9 +93,11 @@ export function LedgerBand({
     <FrSection ground="frost">
       <div className="mx-auto max-w-5xl">
         <h2 className="fr-h2 text-[color:var(--fr-ink)]">{heading}</h2>
-        <p className="fr-body mt-4 max-w-2xl text-[color:var(--fr-ink-70)]">
-          {lead}
-        </p>
+        {lead ? (
+          <p className="fr-body mt-4 max-w-2xl text-[color:var(--fr-ink-70)]">
+            {lead}
+          </p>
+        ) : null}
         <Reveal className="mt-8">{children}</Reveal>
         <p className="mt-4 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-55)]">
           {footnote}
@@ -163,7 +165,7 @@ export function HonestFit({
   recommendation,
 }: {
   heading: string;
-  intro: ReactNode;
+  intro?: ReactNode;
   loonextTitle: string;
   loonextBody: ReactNode;
   competitorTitle: string;
@@ -175,9 +177,11 @@ export function HonestFit({
     <FrSection>
       <div className="mx-auto max-w-4xl">
         <h2 className="fr-h2 text-[color:var(--fr-ink)]">{heading}</h2>
-        <p className="fr-body mt-4 max-w-2xl text-[color:var(--fr-ink-70)]">
-          {intro}
-        </p>
+        {intro ? (
+          <p className="fr-body mt-4 max-w-2xl text-[color:var(--fr-ink-70)]">
+            {intro}
+          </p>
+        ) : null}
 
         <div className="mt-10 grid gap-6 md:grid-cols-2">
           <Reveal className="h-full">

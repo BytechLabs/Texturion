@@ -1,6 +1,6 @@
 /**
- * Home-crew tests (v4 "FIRST RESPONSE"): the eleven-section home page, the
- * hero Arrival Field contract, and the S6/S9 product embeds.
+ * Home-crew tests (v4 "FIRST RESPONSE"): the ten-section home page, the
+ * hero Arrival Field contract, and the S6 product embeds.
  *
  * What must hold (DESIGN-DIRECTION v4 + owner amendments 2026-07-07):
  *  - Law 1: no artifact talk anywhere; product demos render unlabeled, with
@@ -51,8 +51,6 @@ import { FirstWeekTimeline } from "./first-week-timeline";
 import { Pattern } from "./pattern";
 import { RulesCanada } from "./rules-canada";
 import { HOME_PLANS, planItemText, TheDeal } from "./the-deal";
-import { TruthBar } from "./truth-bar";
-import { UsageMeterEmbed } from "./usage-meter";
 
 // next/font/local needs the Next build plugin; in vitest we only need the
 // stable variable/class contract (AppSurface mounts --font-golos).
@@ -102,7 +100,6 @@ const EMBEDS: Record<string, string> = {
   assignTrack: renderToStaticMarkup(<AssignTrackEmbed />),
   notes: renderToStaticMarkup(<NotesEmbed />),
   savedReplies: renderToStaticMarkup(<SavedRepliesEmbed />),
-  usageMeter: renderToStaticMarkup(<UsageMeterEmbed />),
   darkPhoneThread: renderToStaticMarkup(
     <AppSurface>
       <StaticThread script={DARK_BAND_SCRIPT} framing="phone" />
@@ -146,7 +143,7 @@ describe("laws that hold across the whole page (Laws 1, 6, 11)", () => {
     ).toBe(1); // the dateline chip; the footer band lives in the layout
   });
 
-  it("keeps the nav-trigger home anchors and the eleven-section ids", () => {
+  it("keeps the nav-trigger home anchors and the section ids", () => {
     for (const id of [
       "after-dark",
       "see-it-work",
@@ -179,12 +176,12 @@ describe("laws that hold across the whole page (Laws 1, 6, 11)", () => {
 });
 
 describe("plan cards (#70 unit-language guard, ported from night/pricing.test.ts)", () => {
-  it("uses plain de-emphasized bullets with a fair-use asterisk, no 'unlimited' (#121)", () => {
+  it("uses plain de-emphasized bullets under fair use, no 'unlimited' (#121)", () => {
     const starter = HOME_PLANS.find((plan) => plan.name === "Starter");
     const pro = HOME_PLANS.find((plan) => plan.name === "Pro");
     for (const plan of [starter, pro]) {
       const joined = plan!.items.map(planItemText).join(" ");
-      expect(joined).toContain("Send and receive texts and pictures*");
+      expect(joined).toContain("Texts, pictures and calls, under fair use");
       expect(joined.toLowerCase()).not.toContain("unlimited");
       // No allowance count or per-text figure on the home cards (#121).
       expect(joined).not.toMatch(/\d(\.\d+)?¢/);
@@ -207,9 +204,7 @@ describe("plan cards (#70 unit-language guard, ported from night/pricing.test.ts
     // plan data no longer owns it. SSR default is "us".
     expect(PAGE).toContain(USD.starter);
     expect(PAGE).toContain(USD.pro);
-    expect(PAGE).toContain(`${USD.firstMonth} your first month`);
-    expect(PAGE).toContain("3 to 7 business days");
-    expect(PAGE).toContain("That&#x27;s the whole list.");
+    expect(PAGE).toContain(`your first month is ${USD.firstMonth}`);
     expect(PAGE).toContain(
       "30-day money-back guarantee. Full refund, including the registration fee. No fine print.",
     );
@@ -340,9 +335,6 @@ describe("product embeds keep APP tokens (Law 2)", () => {
 
   it("the embeds draw with the app's own utility tokens", () => {
     expect(EMBEDS.assignTrack).toMatch(/text-app-ink/);
-    // #85/#95: the usage embed is the CALM resting state now (count + cap, no
-    // "of N" fill bar), so it uses the app's surface/secondary tokens.
-    expect(EMBEDS.usageMeter).toMatch(/bg-secondary/);
     expect(EMBEDS.savedReplies).toContain("{first_name}");
     expect(EMBEDS.darkPhoneThread).toContain("On my way, should be with you");
   });
@@ -359,12 +351,8 @@ describe("the Flare whitelist, counted per component (§3.4)", () => {
     expect(flareCount(renderToStaticMarkup(<FirstWeekTimeline />))).toBe(1);
   });
 
-  it("the deal: exactly the rival climbing line (§3.4.5)", () => {
-    expect(flareCount(renderToStaticMarkup(<TheDeal />))).toBe(1);
-  });
-
-  it("truth bar, bento, FAQ, and the final CTA carry no Flare at all", () => {
-    expect(flareCount(renderToStaticMarkup(<TruthBar />))).toBe(0);
+  it("bento, the deal, FAQ, and the final CTA carry no Flare at all", () => {
+    expect(flareCount(renderToStaticMarkup(<TheDeal />))).toBe(0);
     expect(flareCount(renderToStaticMarkup(<Bento />))).toBe(0);
     expect(flareCount(renderToStaticMarkup(<Faq />))).toBe(0);
     expect(flareCount(renderToStaticMarkup(<FinalCta />))).toBe(0);
@@ -418,8 +406,8 @@ describe("country branching: the home never pairs the two stories (owner ruling 
 
   it("the deal: US carries the first-month/registration story, CA is flat", () => {
     const usD = us(<TheDeal />);
-    expect(usD).toContain(`${USD.firstMonth} your first month`);
-    expect(usD).toContain(`one-time ${USD.fee} to register`);
+    expect(usD).toContain(`your first month is ${USD.firstMonth}`);
+    expect(usD).toContain(`one-time ${USD.fee}`);
     expect(usD).toContain("including the registration fee");
 
     const caD = ca(<TheDeal />);
@@ -428,10 +416,8 @@ describe("country branching: the home never pairs the two stories (owner ruling 
     // that escaped its CountryOnly and got localised on the way out).
     expect(caD).not.toContain(USD.firstMonth);
     expect(caD).not.toContain(CANADA.firstMonth);
-    expect(caD).not.toContain(`one-time ${USD.fee} to register`);
-    expect(caD).not.toContain(`one-time ${CANADA.fee} to register`);
+    expect(caD).not.toContain("one-time");
     expect(caD).not.toContain("including the registration fee");
-    expect(caD).toContain(`${CANADA.starter} a month, flat`);
   });
 
   it("the deal: the plan cards quote the price the reader will be charged", () => {
@@ -482,28 +468,23 @@ describe("country branching: the home never pairs the two stories (owner ruling 
     expect(caF).toContain(`one-time ${CANADA.fee}`);
   });
 
-  it("rules band: US shows the carrier proof + registration-tracked card; CA shows CASL + the day-one card, never the other's", () => {
+  it("rules band: US shows the carrier proof points, CA shows CASL, never the other's", () => {
     const usR = us(<RulesCanada />);
-    // US: the carrier proof points and the US reassurance card.
     expect(usR).toContain("The carrier stuff, handled");
     expect(usR).toContain("Registration, filed for you.");
-    expect(usR).toContain("Your registration, filed and tracked.");
-    expect(usR).toContain("3 to 7 business days");
+    expect(usR).toContain('href="/features/compliance"');
+    // The timeline and the FAQ tell the wait; this band doesn't repeat it.
+    expect(usR).not.toContain("3 to 7 business days");
     // No Canadian content reaches a US visitor.
     expect(usR).not.toContain("In Canada");
-    expect(usR).not.toContain("Texting Canadian customers, day one.");
     expect(usR).not.toContain("CASL");
-    expect(usR).not.toContain("Local Canadian numbers");
     expect(usR).not.toContain("same day you sign up");
 
     const caR = ca(<RulesCanada />);
-    // CA: the CASL-framed proof points and the day-one card, stated as fact.
     expect(caR).toContain("The rules, handled");
     expect(caR).toContain("No registration to file.");
     expect(caR).toContain("CASL");
-    expect(caR).toContain("Texting Canadian customers, day one.");
-    expect(caR).toContain("Local Canadian numbers");
-    expect(caR).toContain("same day you sign up");
+    expect(caR).toContain('href="/canada"');
     // No US wait, fee, or 10DLC copy reaches a Canadian.
     expect(caR).not.toContain("3 to 7 business days");
     expect(caR).not.toContain("about a week");
@@ -525,6 +506,19 @@ describe("country branching: the home never pairs the two stories (owner ruling 
       expect(html).not.toContain("–");
       expect(html).not.toMatch(/\d–\d/);
     }
+  });
+});
+
+describe("each fact once", () => {
+  it("tells the US wait in the timeline and the FAQ, nowhere else", () => {
+    for (const html of [us(<RulesCanada />), us(<TheDeal />), us(<Bento />)]) {
+      expect(html).not.toContain("business days");
+    }
+  });
+
+  it("offers seven feature cards, which fill both grids", () => {
+    const cards = renderToStaticMarkup(<Bento />).match(/<h3 class="fr-h3/g);
+    expect(cards).toHaveLength(7);
   });
 });
 

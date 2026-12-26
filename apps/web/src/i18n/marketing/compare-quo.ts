@@ -23,8 +23,6 @@ export const compareQuoEn = {
   sliderLead:
     "The per-user line in this chart is Quo Starter's published $19/user monthly price, and it doesn't include their carrier fees or extra numbers. Slide your crew size and watch the gap.",
   fitTitle: "When Quo fits better.",
-  fitIntro:
-    "Quo is a mature product with a real edge over us, and the biggest one is the obvious one: it's a phone system.",
   loonextTitle: "Reach for Loonext if",
   loonextBody:
     "Texting is the job: customers text photos of the problem, the crew answers from the truck, and you want all of it in one shared inbox at one flat price with the texts included.",
@@ -34,12 +32,9 @@ export const compareQuoEn = {
     "You're texting Canadian customers, or splitting work across US and Canadian customers: Canadian texting works the day you sign up, with no registration wait.",
   rivalTitle: "Reach for Quo if",
   rivalBody:
-    "Your business lives on phone calls. Quo makes and receives them, with unlimited US and Canada calling on every tier, voicemail, and an AI agent. Loonext answers calls too, on every plan: they ring your whole crew in the app, unanswered ones take a voicemail we write down, you call customers back on your business number, and the ones you miss get a text back. What it is not is a call center: no phone menus, no queues, no desk phones.",
+    "Your business lives on phone calls. Quo makes and receives them, with unlimited US and Canada calling on every tier, voicemail, and an AI agent. If your customers expect to reach you by voice all day, Quo is genuinely the better tool and a shared inbox does not replace a phone system.",
   rivalBodyTwo:
     "You want desktop and mobile apps for a distributed team that treats the phone number, not the text conversation, as home base.",
-  pointCallingTitle: "Calling is the honest headline.",
-  pointCallingBody:
-    "Unlimited US/Canada calling ships on every Quo tier. If your customers expect to reach you by voice all day, Quo is genuinely the better tool and a shared inbox does not replace a phone system.",
   pointFeesTitle: "Their fee disclosure sets a high bar.",
   pointFeesBody:
     "Quo prints its $19.50 one-time registration and its $1.50 to $3 monthly carrier maintenance right on the pricing page, and even reminds you before a trial ends. Credit where due; we aim to beat it, not match it, with one $29 fee, once, and no recurring carrier line at all.",
@@ -59,8 +54,6 @@ export const compareQuoEn = {
     "Month to month, with a 30-day full money-back guarantee, registration fee included.",
   switchCaGuarantee:
     "Month to month, with a 30-day full money-back guarantee.",
-  switchCalling:
-    "If your team makes calls from the app all day, read the calling section above before you switch; Loonext won't do that job.",
   ctaTitle: "Flat for the crew, texts included.",
   ctaBody:
     "$29 a month covers up to three people with texting included; $79 covers up to fifteen, with a second number in the price. No seat math, no carrier maintenance line, and a full refund in your first 30 days if it's not for you.",
@@ -158,8 +151,6 @@ export const compareQuoFr: Translated<typeof compareQuoEn> = {
   sliderLead:
     "La ligne par personne reprend le prix mensuel publié de 19 $ US/personne de Quo Starter et n'inclut ni ses frais de fournisseur ni ses numéros supplémentaires. Faites varier la taille de l'équipe et regardez l'écart.",
   fitTitle: "Quand Quo convient mieux.",
-  fitIntro:
-    "Quo est un produit mûr qui possède un vrai avantage sur nous, et le plus important est évident : c'est un système téléphonique.",
   loonextTitle: "Choisissez Loonext si",
   loonextBody:
     "Le texto est le travail : les clients envoient des photos du problème, l'équipe répond du camion, et vous voulez tout réunir dans une boîte partagée à prix fixe, textos compris.",
@@ -169,12 +160,9 @@ export const compareQuoFr: Translated<typeof compareQuoEn> = {
     "Vous textez des clients canadiens ou partagez le travail entre clients américains et canadiens : les textos canadiens fonctionnent le jour de l'inscription, sans attente d'enregistrement.",
   rivalTitle: "Choisissez Quo si",
   rivalBody:
-    "Votre entreprise vit au téléphone. Quo fait et reçoit les appels, avec appels illimités aux États-Unis et au Canada sur chaque forfait, messagerie vocale et agent IA. Loonext répond aussi aux appels sur chaque forfait : ils sonnent chez toute l'équipe dans l'application, les appels sans réponse prennent un message vocal que nous transcrivons, vous rappelez au moyen du numéro d'entreprise et les appels manqués reçoivent un texto. Ce n'est toutefois pas un centre d'appels : aucun menu, aucune file, aucun téléphone de bureau.",
+    "Votre entreprise vit au téléphone. Quo fait et reçoit les appels, avec appels illimités aux États-Unis et au Canada sur chaque forfait, messagerie vocale et agent IA. Si vos clients doivent vous joindre par la voix toute la journée, Quo est réellement le meilleur outil et une ligne partagée ne remplace pas un système téléphonique.",
   rivalBodyTwo:
     "Vous voulez des applications de bureau et mobiles pour une équipe distribuée qui considère la ligne téléphonique, plutôt que le fil de textos, comme point de départ.",
-  pointCallingTitle: "Les appels sont le titre honnête.",
-  pointCallingBody:
-    "Les appels illimités aux États-Unis et au Canada sont inclus dans chaque forfait Quo. Si vos clients doivent vous joindre par la voix toute la journée, Quo est réellement le meilleur outil et une ligne partagée ne remplace pas un système téléphonique.",
   pointFeesTitle: "Leur divulgation des frais place la barre haut.",
   pointFeesBody:
     "Quo affiche ses frais uniques d'inscription de 19,50 $ US et ses frais mensuels de fournisseur de 1,50 à 3 $ US sur la page des tarifs, et rappelle même la fin de l'essai. Le mérite leur revient; nous cherchons à faire mieux avec 29 $ US une seule fois et aucuns frais récurrents de fournisseur.",
@@ -194,8 +182,6 @@ export const compareQuoFr: Translated<typeof compareQuoEn> = {
     "De mois en mois, avec remboursement complet sous 30 jours, frais d'inscription compris.",
   switchCaGuarantee:
     "De mois en mois, avec remboursement complet sous 30 jours.",
-  switchCalling:
-    "Si votre équipe appelle toute la journée depuis l'application, lisez la section sur les appels avant de changer; Loonext ne remplit pas ce rôle.",
   ctaTitle: "Prix fixe pour l'équipe, textos inclus.",
   ctaBody:
     "29 $ US par mois couvrent jusqu'à trois personnes, textos compris; 79 $ US couvrent jusqu'à quinze personnes avec un deuxième numéro. Aucun calcul de places, aucuns frais mensuels de fournisseur et remboursement complet pendant les 30 premiers jours si le produit ne vous convient pas.",

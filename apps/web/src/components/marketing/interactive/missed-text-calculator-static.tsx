@@ -16,7 +16,6 @@ import { formatMoney } from "@loonext/shared";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { homeCopy } from "@/i18n/marketing/home";
 import { MonoFigure } from "@/components/marketing/fr";
-import { PlanPrice } from "@/components/marketing/pricing/plan-price";
 
 const MISSED = 5;
 const RATE_PCT = 25;
@@ -89,11 +88,7 @@ export function MissedTextCalculatorStatic({
       </div>
 
       <p className="mt-4 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-55)]">
-        {copy.mathNoteBefore}{" "}
-        <span className="fr-mono-data text-[color:var(--fr-ink)]">
-          <PlanPrice plan="starter" />
-        </span>{" "}
-        {copy.mathNoteAfter}
+        {copy.mathNote}
       </p>
     </div>
   );

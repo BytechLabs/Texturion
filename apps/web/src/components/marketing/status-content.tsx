@@ -22,12 +22,6 @@ import { statusCopy } from "@/i18n/marketing/status";
 import { formatConfirmedDisplay } from '@/lib/marketing/status-feed';
 import type { StatusFeed } from '@/lib/marketing/status-feed';
 
-/**
- * When a report was last POSTED — not when the service was last checked.
- * #242: those are different facts and the page must not blur them.
- */
-const LAST_POSTED = { iso: "2026-07-07" };
-
 /** Posted incident reports, newest first. Empty means none to report. */
 const INCIDENTS: {
   date: string;
@@ -81,11 +75,7 @@ export function StatusContent({
               difference between a quiet page and a misleading one. Without this,
               no report reads as a claim that nothing is wrong. */}
           <p className="fr-body mt-3 text-[color:var(--fr-ink-70)]">
-            {copy.manualBefore}{" "}
-            <a href={`mailto:${SUPPORT_EMAIL}`} className={inlineLink}>
-              {copy.writeToUs}
-            </a>
-            . {copy.manualAfter}
+            {copy.manual}
           </p>
 
           {/* #242: the live line, ABOVE the historical card, because during an
@@ -110,15 +100,9 @@ export function StatusContent({
           ) : null}
 
           <FrCard className="mt-10 p-6 sm:p-8">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-              <h2 className="fr-eyebrow text-[color:var(--fr-ink)]">
-                {copy.reports}
-              </h2>
-              <p className="fr-eyebrow text-[color:var(--fr-ink-55)]">
-                {copy.lastPosted}{" "}
-                <time dateTime={LAST_POSTED.iso}>{copy.lastPostedDisplay}</time>
-              </p>
-            </div>
+            <h2 className="fr-eyebrow text-[color:var(--fr-ink)]">
+              {copy.reports}
+            </h2>
 
             {INCIDENTS.length === 0 ? (
               <p className="fr-mono-data mt-6 text-[color:var(--fr-ink-70)]">

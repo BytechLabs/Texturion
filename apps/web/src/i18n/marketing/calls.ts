@@ -32,7 +32,7 @@ export const callsEn = {
   breadcrumbSelf: "Calls and voicemail",
 
   dateline: "WHOEVER IS FREE PICKS UP",
-  h1: "Your number rings the whole crew, not one person's pocket.",
+  h1: "Your number rings the whole crew.",
   heroSub:
     "A customer calls the number on your van. Every teammate's Loonext rings at once and whoever is free takes it. Nobody picks up because you're all under a sink? They leave a voicemail, we write it down so you can read it between jobs, and they get a text back before they call the next business. Calling is included on every plan, with nothing to switch on.",
   visualCaption:
@@ -43,7 +43,7 @@ export const callsEn = {
   coreEyebrow: "The core idea",
   coreTitle: "The app is the phone.",
   coreBodyOne:
-    "There is no forwarding, no bridge to somebody's cell, and no handset to buy. The call arrives inside Loonext on every phone and computer the crew is signed in on, and the first person to hit Answer gets it. The rest stop ringing. That is the whole mechanism, and it is why a call no longer depends on one person being free.",
+    "The call arrives inside Loonext on every phone and computer the crew is signed in on, and the first person to hit Answer gets it. The rest stop ringing. That is the whole mechanism, and it is why a call no longer depends on one person being free.",
   coreBodyTwo:
     "When you call a customer back, it goes out from your business number, never from the phone in your hand. They see the same number they called, they can call it again, and no tech ever hands out a personal mobile to get a job done.",
   coreBodyThree:
@@ -71,14 +71,10 @@ export const callsEn = {
     "Calls are not recorded. Voicemails are, because the caller chose to leave one, and the recording plus its transcript live in the conversation like any other message.",
 
   factsEyebrow: "The plain facts",
-  factsIncluded:
-    "Calling is included on every plan, both directions, with nothing to turn on and no add-on to buy.",
   factsMinutes:
-    "Starter includes 2,500 calling minutes a month and Pro includes 6,000, shared across incoming and outgoing. A minute counts only when somebody actually talked; ringing never does.",
+    "Incoming and outgoing calls share the same included minutes. A minute counts only when somebody actually talked; ringing never does.",
   factsTranscripts:
     "Voicemail transcripts are written by Lou, our assistant, and are capped at 500 a month per workspace. Past the cap the recording still arrives, just without the write-up.",
-  factsNoHardware:
-    "No cell forwarding, no desk phones, no phone menus or queues. The app is the phone, and it needs microphone permission to be one.",
 
   pricingBefore: "Calling costs nothing extra:",
   pricingStarterAfter: "/mo on Starter covers up to 3 people and",
@@ -150,7 +146,7 @@ export const callsFr: Translated<typeof callsEn> = {
   breadcrumbSelf: "Appels et messagerie vocale",
 
   dateline: "LA PERSONNE LIBRE RÉPOND",
-  h1: "Votre numéro sonne chez toute l'équipe, pas dans la poche d'une seule personne.",
+  h1: "Votre numéro sonne chez toute l'équipe.",
   heroSub:
     "Un client appelle le numéro sur votre camionnette. Le Loonext de chaque membre de l'équipe sonne en même temps et la personne libre le prend. Personne ne répond parce que vous êtes tous sous un évier ? Le client laisse un message vocal, nous l'écrivons pour que vous puissiez le lire entre deux travaux, et il reçoit un texto de retour avant d'appeler l'entreprise suivante. Les appels sont inclus dans tous les forfaits, sans rien à activer.",
   visualCaption:
@@ -161,7 +157,7 @@ export const callsFr: Translated<typeof callsEn> = {
   coreEyebrow: "L'idée de départ",
   coreTitle: "L'application est le téléphone.",
   coreBodyOne:
-    "Il n'y a aucun renvoi d'appel, aucun pont vers le cellulaire de quelqu'un, et aucun combiné à acheter. L'appel arrive dans Loonext sur chaque téléphone et chaque ordinateur où l'équipe est connectée, et la première personne à appuyer sur Répondre l'obtient. Les autres cessent de sonner. C'est tout le mécanisme, et c'est pourquoi un appel ne dépend plus d'une seule personne libre.",
+    "L'appel arrive dans Loonext sur chaque téléphone et chaque ordinateur où l'équipe est connectée, et la première personne à appuyer sur Répondre l'obtient. Les autres cessent de sonner. C'est tout le mécanisme, et c'est pourquoi un appel ne dépend plus d'une seule personne libre.",
   coreBodyTwo:
     "Quand vous rappelez un client, l'appel part de votre numéro d'entreprise, jamais du téléphone que vous avez en main. Le client voit le même numéro qu'il a appelé, il peut le rappeler, et aucun technicien ne donne jamais son cellulaire personnel pour faire une job.",
   coreBodyThree:
@@ -189,14 +185,10 @@ export const callsFr: Translated<typeof callsEn> = {
     "Les appels ne sont pas enregistrés. Les messages vocaux le sont, parce que la personne a choisi d'en laisser un, et l'enregistrement ainsi que sa transcription vivent dans la conversation comme n'importe quel autre message.",
 
   factsEyebrow: "Les faits, simplement",
-  factsIncluded:
-    "Les appels sont inclus dans tous les forfaits, dans les deux sens, sans rien à activer et sans supplément à acheter.",
   factsMinutes:
-    "Starter comprend 2 500 minutes d'appel par mois et Pro en comprend 6 000, partagées entre les appels entrants et sortants. Une minute ne compte que si quelqu'un a vraiment parlé ; la sonnerie ne compte jamais.",
+    "Les appels entrants et sortants partagent les mêmes minutes incluses. Une minute ne compte que si quelqu'un a vraiment parlé ; la sonnerie ne compte jamais.",
   factsTranscripts:
     "Les transcriptions de messages vocaux sont écrites par Lou, notre adjoint, et sont plafonnées à 500 par mois par espace de travail. Passé le plafond, l'enregistrement arrive quand même, simplement sans la mise par écrit.",
-  factsNoHardware:
-    "Aucun renvoi vers un cellulaire, aucun téléphone de bureau, aucun menu ni file d'attente. L'application est le téléphone, et il lui faut la permission du micro pour en être un.",
 
   pricingBefore: "Les appels ne coûtent rien de plus :",
   pricingStarterAfter: "/mois sur Starter pour un maximum de 3 personnes et",

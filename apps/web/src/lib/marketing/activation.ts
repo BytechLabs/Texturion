@@ -131,6 +131,12 @@ export function activationClaim(locale: MarketingLocale = "en"): string {
   return locale === "fr-CA" ? ACTIVATION_CLAIM_FR : ACTIVATION_CLAIM;
 }
 
+/** The full claim where a sentence starts with it. */
+export function activationSentence(locale: MarketingLocale = "en"): string {
+  const claim = activationClaim(locale);
+  return claim[0].toUpperCase() + claim.slice(1);
+}
+
 export function activationClaimShort(locale: MarketingLocale = "en"): string {
   return locale === "fr-CA" ? ACTIVATION_CLAIM_SHORT_FR : ACTIVATION_CLAIM_SHORT;
 }

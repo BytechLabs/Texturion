@@ -4,19 +4,18 @@
  * (marketing)/layout.tsx supplies <Nav/> + <Footer/> + fonts + the shared
  * RevealActivator, so this file composes ONLY the ordered sections.
  *
- * The eleven-section arc (owner ruling 2026-07-07: S7 merged into S6 cell 9):
+ * The section arc (S2 and S7 are gone):
  *  - Hero         S1  #tonight      9:04 dateline, LCP H1, the Arrival Field
  *                                   (the site's ONLY live canvas, Law 3)
  *                                   docking into the real inbox
- *  - TruthBar     S2                the Starter display figure + three chips
  *  - Pattern      S3  #after-dark   the three pain cards (Frost band)
  *  - FixShown     S4  #see-it-work  the steppable water-heater thread in the
  *                                   product frame (app tokens, Law 2)
  *  - ThreeSteps   S5  #steps        signup-to-texting + first-week timeline
- *  - Bento        S6  #day          nine cells, four real-component anchors
+ *  - Bento        S6  #day          seven cells, four real-component anchors
  *  - DoTheMath    S8  #math         the calculator (the one Flare display)
- *  - TheDeal      S9  #deal         plan cards, Truth Strip, slider, meter
- *  - RulesCanada  S10 #rules        carrier proof points + the Canada card
+ *  - TheDeal      S9  #deal         plan cards, guarantee, the one US fee
+ *  - RulesCanada  S10 #rules        carrier or CASL proof points, by country
  *  - Faq          S11 #faq          native-disclosure fair questions
  *  - FinalCta     S12 #start        the ONE cobalt band, static SVG backdrop
  *
@@ -40,7 +39,7 @@ import { absoluteUrl } from "@/lib/marketing/site";
 /**
  * #328 — the ONE price figure on this page that cannot follow the visitor.
  *
- * Everything the page RENDERS (the truth bar, the plan cards, the calculator)
+ * Everything the page RENDERS (the plan cards, the calculator)
  * reads the site-wide country and shows CAD to a Canadian. Metadata cannot:
  * `metadata` is evaluated on the server, once, for one URL, and the country
  * signal is a client-side choice in localStorage. There is nothing to read.

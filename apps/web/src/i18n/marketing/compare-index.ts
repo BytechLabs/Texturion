@@ -13,8 +13,6 @@ export const compareIndexEn = {
   heroLead:
     "One workload, priced three ways: a 3-person crew sending 500 texts a month, at Loonext and at the two tools you're most likely weighing it against. Every competitor number is dated, comes from their own public pricing page, and is sourced cell by cell on the matching head-to-head page, where we also say when the other tool fits you better.",
   ledgerTitle: "Three pricing pages, one table.",
-  ledgerLead:
-    "This is the same table our pricing page shows, rendered from the same data, so the two can never quietly disagree.",
   ledgerCaption:
     "Monthly cost for a 3-person crew sending 500 texts: Loonext next to Heymarket and Quo, at published prices {asOf}.",
   emailTitle: "Not the one who signs off?",
@@ -75,8 +73,6 @@ export const compareIndexFr: Translated<typeof compareIndexEn> = {
   heroLead:
     "Une même charge de travail, trois prix : une équipe de 3 personnes qui envoie 500 textos par mois, chez Loonext et chez les deux outils que vous comparez le plus probablement. Chaque chiffre concurrent est daté, vient de sa page publique de tarifs et est sourcé cellule par cellule sur la page correspondante, où nous expliquons aussi quand l'autre outil vous convient mieux.",
   ledgerTitle: "Trois pages de tarifs, un seul tableau.",
-  ledgerLead:
-    "C'est le même tableau que sur notre page de tarifs, rendu à partir des mêmes données pour que les deux ne puissent jamais se contredire en silence.",
   ledgerCaption:
     "Coût mensuel d'une équipe de 3 personnes qui envoie 500 textos : Loonext, Heymarket et Quo aux prix publiés {asOf}.",
   emailTitle: "Ce n'est pas vous qui donnez l'approbation finale?",

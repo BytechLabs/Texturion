@@ -7,7 +7,7 @@ import { JsonLd } from "@/components/marketing/ui/json-ld";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { salonsCopy } from "@/i18n/marketing/for-salons";
 import { fill } from "@/i18n/marketing/home";
-import { activationChip, activationClaim } from "@/lib/marketing/activation";
+import { activationChip, activationSentence } from "@/lib/marketing/activation";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
 
 const PATH = "/for/salons";
@@ -72,12 +72,6 @@ export function SalonsPageBody({
       { title: copy.featureNoAppTitle, body: copy.featureNoAppBody },
     ],
 
-    pricingH2: (
-      <>
-        <PlanPrice plan="starter" />
-        {` ${copy.pricingH2After}`}
-      </>
-    ),
     pricingBody: (
       <>
         {`${copy.pricingBodyBefore} `}
@@ -100,7 +94,7 @@ export function SalonsPageBody({
     ],
 
     finalH2: copy.finalH2,
-    finalSub: fill(copy.finalSub, { claim: activationClaim(locale) }),
+    finalSub: fill(copy.finalSub, { claim: activationSentence(locale) }),
   };
 
   return (

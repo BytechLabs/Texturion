@@ -7,6 +7,7 @@ import {
   ACTIVATION_CHIP,
   ACTIVATION_CLAIM,
   ACTIVATION_CLAIM_SHORT,
+  activationSentence,
   RETIRED_ACTIVATION_CLAIM,
 } from "./activation";
 
@@ -95,4 +96,9 @@ describe("#437 — no marketing surface promises US texting is live immediately"
       expect(phrase.endsWith(".")).toBe(false);
     }
   });
+});
+
+it("starts a sentence with a capital, in both languages", () => {
+  expect(activationSentence()).toMatch(/^Set up today/);
+  expect(activationSentence("fr-CA")).toMatch(/^Configuré aujourd'hui/);
 });

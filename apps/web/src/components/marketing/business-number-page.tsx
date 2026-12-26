@@ -2,8 +2,8 @@
  * /features/business-number, on the v4 "FIRST RESPONSE" FEATURE template
  * (DESIGN-DIRECTION v4 §6, COPY-DECK v2).
  *
- * Dateline `THE NUMBER BELONGS TO THE BUSINESS` → H1 "A local number that
- * belongs to the business, not to somebody's phone." → sections: pick a
+ * Dateline `THE NUMBER BELONGS TO THE BUSINESS` → H1 "A local number for
+ * your business." → sections: pick a
  * local number (set up today, US texting after carrier approval), bring your
  * number (free porting,
  * self-serve, the old number keeps working until the scheduled cutover),
@@ -42,7 +42,7 @@ import {
 } from "@/components/marketing/features/feature-page";
 import { NumberCardsVisual } from "@/components/marketing/features/number-cards-visual";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
-import { activationClaim } from "@/lib/marketing/activation";
+import { activationSentence } from "@/lib/marketing/activation";
 
 const PATH = "/features/business-number";
 
@@ -280,8 +280,7 @@ export function BusinessNumberPageBody({
             q: copy.faqReadyQ,
             a: (
               <>
-                Usually a minute or two after you subscribe. Receiving texts
-                works as soon as the number is active.{" "}
+                {copy.faqReadyA}{" "}
                 <CountryText
                   us={copy.faqReadyUs}
                   ca={copy.faqReadyCa}
@@ -294,7 +293,7 @@ export function BusinessNumberPageBody({
 
       <FeatureCta locale={locale}
         heading={copy.ctaTitle}
-        sub={`${copy.ctaSubBefore} ${activationClaim(locale)}${copy.ctaSubAfter}`}
+        sub={`${copy.ctaSubBefore} ${activationSentence(locale)}${copy.ctaSubAfter}`}
       />
     </>
   );

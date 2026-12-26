@@ -7,7 +7,7 @@ import { JsonLd } from "@/components/marketing/ui/json-ld";
 import { cleanersCopy } from "@/i18n/marketing/for-cleaners";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { fill } from "@/i18n/marketing/home";
-import { activationChip, activationClaim } from "@/lib/marketing/activation";
+import { activationChip, activationSentence } from "@/lib/marketing/activation";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
 
 const PATH = "/for/cleaners";
@@ -72,12 +72,6 @@ export function CleanersPageBody({
       { title: copy.featureApronTitle, body: copy.featureApronBody },
     ],
 
-    pricingH2: (
-      <>
-        <PlanPrice plan="starter" />
-        {` ${copy.pricingH2After}`}
-      </>
-    ),
     pricingBody: (
       <>
         {`${copy.pricingBodyBefore} `}
@@ -100,7 +94,7 @@ export function CleanersPageBody({
     ],
 
     finalH2: copy.finalH2,
-    finalSub: fill(copy.finalSub, { claim: activationClaim(locale) }),
+    finalSub: fill(copy.finalSub, { claim: activationSentence(locale) }),
   };
 
   return (

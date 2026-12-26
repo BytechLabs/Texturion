@@ -50,9 +50,10 @@ describe("/status — the instrument page, unwired posture (amendment 11)", () =
   });
 
   it("timestamps and figures read in mono (fr-eyebrow / fr-mono-data)", () => {
-    expect(html).toContain("fr-eyebrow");
-    expect(html).toContain("fr-mono-data");
-    expect(html).toMatch(/<time[^>]*datetime="20\d\d-\d\d-\d\d"/i);
+    const out = render({ ...EMPTY_STATUS_FEED, confirmedIso: "2026-07-29", confirmedIsStale: false });
+    expect(out).toContain("fr-eyebrow");
+    expect(out).toContain("fr-mono-data");
+    expect(out).toMatch(/<time[^>]*datetime="2026-07-29"/i);
   });
 
   it("keeps the not-an-outage facts: the approval wait and carrier dependence", () => {
@@ -74,13 +75,10 @@ describe("/status — the instrument page, unwired posture (amendment 11)", () =
 });
 
 describe("/status — #242: the page says what it is, and does not imply a probe", () => {
-  it("dates the last POST, not a last check", () => {
-    // "UPDATED <date>" was ambiguous in the one direction that matters: a reader
-    // takes it as the last time somebody CHECKED the service, so an 18-day-old
-    // date read as 18 days of confirmed health when it meant nobody had touched
-    // the page.
-    expect(html).toContain("LAST POSTED");
-    expect(html).not.toContain("UPDATED ");
+  it("shows no date while there is no report and no recent check", () => {
+    // With nothing posted, any date reads as the last time somebody checked.
+    expect(html).not.toMatch(/last posted|updated /i);
+    expect(html).not.toContain("<time");
   });
 
   it("says a person writes it, so silence is not read as health", () => {
@@ -94,8 +92,7 @@ describe("/status — #242: the page says what it is, and does not imply a probe
   it("points at a channel that does not share the deploy failure domain", () => {
     // Posting here needs CI and a deploy, so it cannot report an outage caused
     // by CI or the deploy. Email can.
-    expect(html).toContain("mailto:");
-    expect(html).toContain("whether or not this page has caught up");
+    expect(html.match(/href="mailto:/g)).toHaveLength(1);
   });
 });
 

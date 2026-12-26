@@ -140,7 +140,7 @@ All 25 routes assemble from these named parts. Nothing bespoke.
 
 ## 6. Page-type templates (see COVERAGE-MAP for the route-to-template mapping)
 
-- **HOME:** the twelve-band arc defined in COPY-DECK v2. Only page with live p5.
+- **HOME:** the arc defined in COPY-DECK v2. Only page with live p5.
 - **FEATURE (x4):** Dateline Header → one large Panel Frame with that capability's real component staged mid-task → three use-case blocks (Numbered Steps) → Truth Strip for any honest limitation → pricing snippet → feature FAQ → CTA band (Frost, not cobalt; cobalt band is home-only).
 - **TRADE (x6):** Dateline Header (the trade's after-hours moment, matching its scripted thread) → pain section → "A Tuesday, in texts" static thread in a Panel Frame (no demo-labeling chip; a content-descriptive caption only) → use cases → saved-replies pack rendered in the REAL template-picker component → features strip → pricing snippet → trade FAQ → CTA.
 - **COMPARE (x3 + index):** Dateline Header (the arithmetic) → Honesty Ledger as the centerpiece with sourced figures → slider chart (cobalt flat line vs Flare climbing line) → "when they fit better" honest section → switching/porting Truth Strip → CTA. No competitor logos, no dark patterns.

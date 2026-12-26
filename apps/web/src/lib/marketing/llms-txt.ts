@@ -299,9 +299,6 @@ ${AI_DISCLOSURES.map(({ key, defaultOn }) => {
 }).join("\n")}
 - The models run on Cloudflare Workers AI, in the same account that hosts the app. Message content and voicemail audio are not used to train models, by Cloudflare's published policy and by ours. What comes back is stored in the workspace like any other message and deleted with it. Details at https://loonext.com/legal/privacy and https://loonext.com/legal/subprocessors.
 
-## Optional add-on modules
-- Canadian numbers alongside a US number ($5/mo): the one add-on that exists; coming soon, listed in the catalog but not yet purchasable.
-
 ## Keep your existing number (porting)
 - Porting in is free and self-serve for US and Canadian local numbers: choose "Bring my number" at signup, or start a port later from Settings → Numbers. Loonext handles the carrier paperwork and shows the port's status the whole way.
 - Your number keeps working on your old carrier during the transfer and switches to Loonext on a scheduled cutover date.

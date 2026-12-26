@@ -159,8 +159,7 @@ export const canadaEn = {
   provinceOn: "Ontario",
   provinceQc: "Quebec",
   provinceNb: "New Brunswick",
-  provinceNs: "Nova Scotia",
-  provincePe: "Prince Edward Island",
+  provinceNsPe: "Nova Scotia and Prince Edward Island",
   provinceNl: "Newfoundland and Labrador",
   provinceTerritories: "Yukon, Northwest Territories, Nunavut",
 } as const;
@@ -291,8 +290,7 @@ export const canadaFr: Translated<typeof canadaEn> = {
   provinceOn: "Ontario",
   provinceQc: "Québec",
   provinceNb: "Nouveau-Brunswick",
-  provinceNs: "Nouvelle-Écosse",
-  provincePe: "Île-du-Prince-Édouard",
+  provinceNsPe: "Nouvelle-Écosse et Île-du-Prince-Édouard",
   provinceNl: "Terre-Neuve-et-Labrador",
   provinceTerritories: "Yukon, Territoires du Nord-Ouest, Nunavut",
 };

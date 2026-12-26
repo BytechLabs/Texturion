@@ -7,7 +7,7 @@ import { JsonLd } from "@/components/marketing/ui/json-ld";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { hvacCopy } from "@/i18n/marketing/for-hvac";
 import { fill } from "@/i18n/marketing/home";
-import { activationChip, activationClaim } from "@/lib/marketing/activation";
+import { activationChip, activationSentence } from "@/lib/marketing/activation";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
 
 const PATH = "/for/hvac";
@@ -75,12 +75,6 @@ export function HvacPageBody({
       { title: copy.featureMechanicalTitle, body: copy.featureMechanicalBody },
     ],
 
-    pricingH2: (
-      <>
-        <PlanPrice plan="starter" />
-        {` ${copy.pricingH2After}`}
-      </>
-    ),
     pricingBody: (
       <>
         {`${copy.pricingBodyBefore} `}
@@ -114,7 +108,7 @@ export function HvacPageBody({
     ],
 
     finalH2: copy.finalH2,
-    finalSub: fill(copy.finalSub, { claim: activationClaim(locale) }),
+    finalSub: fill(copy.finalSub, { claim: activationSentence(locale) }),
   };
 
   return (

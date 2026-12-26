@@ -7,7 +7,7 @@ import { JsonLd } from "@/components/marketing/ui/json-ld";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { landscapersCopy } from "@/i18n/marketing/for-landscapers";
 import { fill } from "@/i18n/marketing/home";
-import { activationChip, activationClaim } from "@/lib/marketing/activation";
+import { activationChip, activationSentence } from "@/lib/marketing/activation";
 import { breadcrumbJsonLd } from "@/lib/marketing/seo";
 
 const PATH = "/for/landscapers";
@@ -72,12 +72,6 @@ export function LandscapersPageBody({
       { title: copy.featurePhotosTitle, body: copy.featurePhotosBody },
     ],
 
-    pricingH2: (
-      <>
-        <PlanPrice plan="starter" />
-        {` ${copy.pricingH2After}`}
-      </>
-    ),
     pricingBody: (
       <>
         {`${copy.pricingBodyBefore} `}
@@ -111,7 +105,7 @@ export function LandscapersPageBody({
     ],
 
     finalH2: copy.finalH2,
-    finalSub: fill(copy.finalSub, { claim: activationClaim(locale) }),
+    finalSub: fill(copy.finalSub, { claim: activationSentence(locale) }),
   };
 
   return (

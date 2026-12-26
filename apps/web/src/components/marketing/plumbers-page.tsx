@@ -80,12 +80,6 @@ export function PlumbersPageBody({
       { title: copy.featureCrawlspaceTitle, body: copy.featureCrawlspaceBody },
     ],
 
-    pricingH2: (
-      <>
-        <PlanPrice plan="starter" />
-        {` ${copy.pricingH2After}`}
-      </>
-    ),
     pricingBody: (
       <>
         {`${copy.pricingBodyBefore} `}

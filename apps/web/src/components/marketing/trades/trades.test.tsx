@@ -269,7 +269,7 @@ describe("factual claims (Law 7): the billing truths render on every page", () =
     // never the Canada-only line.
     expect(page.html).toContain(
       "US shops register once with the phone companies before US texting turns on, usually 3 to 7 business days. The fee is a one-time " +
-        `${USD.fee}, so ${USD.firstMonth} your first month, then ${USD.starter} after.`,
+        `${USD.fee}, so your first month is ${USD.firstMonth}.`,
     );
     expect(page.html).not.toContain(
       "In Canada you text customers the same day, with no registration and no fee.",
@@ -278,12 +278,12 @@ describe("factual claims (Law 7): the billing truths render on every page", () =
       "Text your Canadian customers the same day your number is active.",
     );
     // The pricing snippet figure and the deck's pricing link line. #96/#121:
-    // the pricing body speaks fair use, never a pinned per-plan message count,
-    // never a per-text ¢ rate, and links the policy where the numbers live.
+    // one line links the fair use policy, where the numbers live; the page never
+    // pins a per-plan message count or a per-text ¢ rate.
     // The SSR default country is "us", so these are the US figures.
     expect(page.html).toContain(USD.starter);
     expect(page.html).toContain(USD.pro);
-    expect(page.html).toContain("fair-use basis");
+    expect(page.html).toContain("automated fair-use policy");
     expect(page.html).not.toContain("500 texts a month");
     expect(page.html).not.toMatch(/\b500\b|\b2,500\b/);
     expect(page.html).not.toMatch(/\d(\.\d+)?¢/);
@@ -292,6 +292,11 @@ describe("factual claims (Law 7): the billing truths render on every page", () =
     expect(page.html).toContain(
       "See full pricing. Every cost is on that page.",
     );
+  });
+
+  it.each(PAGES)("$name starts every sentence with a capital", (page) => {
+    const texts = page.html.replaceAll(/<script.*?<\/script>/g, "").split(/<[^>]+>/);
+    expect(texts.filter((text) => /\. [a-z]/.test(text))).toEqual([]);
   });
 
   it("the Canada branch shows the same-day story and never the US wait/fee", () => {
@@ -303,8 +308,7 @@ describe("factual claims (Law 7): the billing truths render on every page", () =
       </CountryProvider>,
     );
     expect(html).toContain(
-      "Text your Canadian customers the same day your number is active. No registration, no fee, no wait, just a flat " +
-        `${CANADA.starter} a month.`,
+      "Text your Canadian customers the same day your number is active. No registration, no fee, no wait.",
     );
     expect(html).not.toContain("3 to 7 business days");
     expect(html).not.toContain(USD.firstMonth);

@@ -106,9 +106,8 @@ export const salonsEn = {
   featureNoAppBody:
     "It works like texting on the phone your team already carries. Open a link and you're in, with push notifications when a client replies.",
 
-  pricingH2After: "a month for the whole salon.",
   pricingBodyBefore:
-    "Starter covers 3 people, 1 local number, and texting sized for confirming a full book and working a waitlist on a fair-use basis, not a hard cap; a plain confirmation counts as one text, and the composer shows the count before you send. More chairs, or a second location? Pro is",
+    "Starter covers 3 people and 1 local number. More chairs, or a second location? Pro is",
   pricingBodyAfter:
     "for up to 15 people and a second number to keep two shops separate.",
 
@@ -234,9 +233,8 @@ export const salonsFr: Translated<typeof salonsEn> = {
   featureNoAppBody:
     "Ça fonctionne comme des textos sur le téléphone que votre équipe a déjà. Ouvrez un lien et vous êtes dedans, avec des notifications quand une cliente répond.",
 
-  pricingH2After: "par mois pour tout le salon.",
   pricingBodyBefore:
-    "Starter couvre 3 personnes, 1 numéro local, et des textos taillés pour confirmer un carnet complet et travailler une liste d'attente sur une base d'utilisation équitable, pas un plafond rigide ; une confirmation simple compte pour un texto, et le champ de saisie montre le compte avant l'envoi. Plus de chaises, ou un deuxième emplacement ? Pro est à",
+    "Starter couvre 3 personnes et 1 numéro local. Plus de chaises, ou un deuxième emplacement ? Pro est à",
   pricingBodyAfter:
     "pour un maximum de 15 personnes et un deuxième numéro pour garder deux salons séparés.",
 

@@ -402,18 +402,16 @@ describe("#370 the crew-size chart states THIS page's rival rate", () => {
   });
 
   it.each([
-    { Page: CompareHeymarketPageBody, name: "Heymarket", slug: "heymarket", pricing: HEYMARKET_SEAT_PRICING },
-    { Page: CompareQuoPageBody, name: "Quo", slug: "quo", pricing: QUO_SEAT_PRICING },
-  ])("renders $name's slider rate and source in both languages", ({ Page, name, slug, pricing }) => {
+    { Page: CompareHeymarketPageBody, name: "Heymarket", pricing: HEYMARKET_SEAT_PRICING },
+    { Page: CompareQuoPageBody, name: "Quo", pricing: QUO_SEAT_PRICING },
+  ])("renders $name's slider rate and source in both languages", ({ Page, name, pricing }) => {
     for (const locale of ["en", "fr-CA"] as const) {
       const html = renderToStaticMarkup(createElement(Page, { locale }));
       const rate = formatMoney(pricing.perUserMonthly * 100, "usd", "usd", locale);
       const lead = locale === "en"
         ? `The ${name} plan shown costs ${rate}`
         : `Le forfait ${name} présenté coûte ${rate}`;
-      const href = locale === "en" ? `/compare/${slug}` : `/fr/comparer/${slug}`;
-      const note = html.split("</p>").find((paragraph) => paragraph.includes(lead));
-      expect(note).toContain(`href="${href}"`);
+      expect(html).toContain(lead);
     }
   });
 });

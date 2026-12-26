@@ -187,7 +187,7 @@ export function PlanBuilder({
       {/* ------------------------------------------------------------------ */}
       <div>
         <p className="fr-eyebrow text-[color:var(--fr-ink-55)]">
-          {copy.builderStep1}
+          {copy.builderPlanTitle}
         </p>
         <div
           role="radiogroup"
@@ -284,7 +284,7 @@ export function PlanBuilder({
         {SELLABLE_ADDON_CARDS.length > 0 && (
           <>
             <p className="fr-eyebrow mt-10 text-[color:var(--fr-ink-55)]">
-              {copy.builderStep2}
+              {copy.builderAddonsTitle}
             </p>
             <div className="mt-4 space-y-3">
               {SELLABLE_ADDON_CARDS.map((card) => {

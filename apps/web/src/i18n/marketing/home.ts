@@ -47,7 +47,7 @@ export const homeEn = {
   heroH1: "Somebody texted your business at 9:04 last night. Did anybody see it?",
   heroSub:
     "Loonext gives your business a local number and one shared inbox for everything that reaches it. Texts and calls both land where the whole crew can see them, so the next 9 PM message gets answered by whoever is free instead of dying on somebody's personal cell.",
-  heroPriceAfter: "a month for the whole team, flat.",
+  heroPriceAfter: "a month, flat, for up to 3 people.",
   heroActivationUs:
     "Your number is live and receiving texts the day you sign up. Texting US customers turns on in about a week, once the phone companies approve you. We file everything the minute you pay.",
   heroActivationCa:
@@ -61,9 +61,6 @@ export const homeEn = {
   arrivalTextBack:
     "Sorry we missed your call. Text us right here and someone will get back to you.",
   arrivalComingToday: "Is he coming today?",
-
-  truthChipTexts: "Send and receive texts and pictures",
-  truthChipMonthly: "Month to month, cancel anytime",
 
   patternTitle:
     "Your business runs on a phone number. That number runs on one phone.",
@@ -88,7 +85,7 @@ export const homeEn = {
     "Type your city or area code and we'll find you a local number. It's usually live in a minute or two, and it belongs to your business, not to anyone's phone.",
   stepsCrewTitle: "Invite the crew.",
   stepsCrewBody:
-    "Send your team a link. They open it on whatever phone they already have. Nothing to install, nothing to configure. Starter covers 3 people, Pro covers 15.",
+    "Send your team a link. They open it on whatever phone they already have. Nothing to install, nothing to configure.",
   stepsAnswerTitle: "Answer customers.",
   stepsAnswerBody:
     'Put "call or text" on your trucks, your site, and your invoices. Every text and every call lands in the shared inbox, where anyone can pick it up.',
@@ -130,34 +127,17 @@ export const homeEn = {
     "Talk about the job inside the conversation. Notes are marked, locked, and never sent to the customer.",
   bentoTemplatesBody:
     'Type "/" and send your on-my-way, quote-follow-up, or booking text in two taps. Write them once, stop retyping them forever.',
-  bentoTagsTitle: "Tags that match how you sell.",
-  bentoTagsBody:
-    "Quote sent, scheduled, won, lost. Ready out of the box, editable to fit how you actually work.",
-  bentoPhotosTitle: "Photos, both ways.",
-  bentoPhotosBody:
-    "Customers text you a picture of the problem, and receiving photos is always free, on every plan. Texting back a photo of the finished job is included too, on every plan, and every photo is stored free.",
   bentoSearchTitle: "Search everything.",
   bentoSearchBody:
     'Every message and contact, searchable. "What did we quote the Nguyens in March?" takes five seconds, not a phone poll.',
-  bentoHistoryTitle: "One history per customer.",
-  bentoHistoryBody:
-    "Every text, call, voicemail and photo you have ever exchanged with somebody, on one timeline, with their address and your private notes. Bring your list in with a CSV; we show you exactly what will import before anything does.",
   bentoCallsTitle: "Calls ring the whole crew.",
   bentoCallsBody:
-    "A customer calls your business number and every teammate's app rings at once, so whoever is free answers. Nobody free? They leave a voicemail we write down for you to read, and they get a text back before they try the next business. Included on every plan.",
+    "A customer calls your business number and every teammate's app rings at once, so whoever is free answers. Included on every plan.",
   bentoJobTitle: "Turn it into a job.",
   bentoJobBody:
-    "A text or a call becomes a task with an owner, an address and a due date, linked back to what the customer actually said. Book the Hendersons for Tuesday stops living in one person's head.",
-  bentoLouTitle: "Lou drafts, you send.",
-  bentoLouBody:
-    "Our assistant writes a reply for you to edit, puts voicemails in writing, and fills in a job's address and due date from the customer's own words. A person always reads it before it goes. Every part of it can be switched off.",
-  bentoDoneTitle: "Mark it done.",
-  bentoDoneBody:
-    "Tap any message to check it off, right in the conversation. The whole crew sees what's handled. No separate to-do app.",
-  bentoTwoNumbersBody:
-    "Two locations, or an office number and a field number? Pro gives you two separate numbers, each with its own inbox.",
+    "A text or a call becomes a task with an owner, an address and a due date, linked back to what the customer actually said.",
   bentoPhoneBody:
-    "Works on every phone your crew already carries. No download, no app store, no IT day. Open the link, add it to your home screen, and it behaves like an app: push notifications when a customer texts or calls, one-handed replies from the job site, calls you can take or place straight from the conversation, and a dark mode that doesn't blind you at 6am.",
+    "Works on every phone your crew already carries. No download, no app store. Open the link, add it to your home screen, and get a push notification when a customer texts or calls.",
 
   embedTomorrow: "Tomorrow between 9 and 11 works",
   embedComingToday: "Is he coming today?",
@@ -181,7 +161,7 @@ export const homeEn = {
   mathEyebrow: "Do the math",
   mathTitle: "What's a missed conversation worth?",
   mathClose:
-    "A missed call and an unanswered text cost the same job. Loonext rings your whole crew when somebody calls, writes down the voicemail when nobody can pick up, and puts every text where whoever's free answers it, not whoever's phone it is. That's",
+    "A missed call and an unanswered text cost the same job. Loonext puts both where whoever's free can answer. That's",
   mathCloseAfter: "a month against the number above.",
 
   planStarterAudience: "For crews of one to three.",
@@ -190,7 +170,7 @@ export const homeEn = {
   planTeammates: " teammates included",
   planOneNumber: " local business number",
   planTwoNumbers: " local business numbers (two locations, or office and field)",
-  planTexts: "Send and receive texts and pictures*",
+  planTexts: "Texts, pictures and calls, under fair use",
   planStarterCta: "Start with Starter",
   planProCta: "Start with Pro",
   mathMissed: "Calls or texts you miss in a week",
@@ -199,31 +179,14 @@ export const homeEn = {
   mathThatsAbout: "That's about",
   mathPerMonth: "a month",
   mathWeeks: "4.33 weeks",
-  mathNoteBefore: "This is arithmetic on your numbers, not a claim of ours. Change any of them. We only multiply what you type. That's",
-  mathNoteAfter: "a month against the figure above.",
+  mathNote: "Change any of the numbers.",
   mathLost: "in work that went somewhere else.",
   dealTitle: "One flat price for the whole crew.",
-  dealSub:
-    "No per-user fees. No quote calls. No annual contracts. This is the whole price list.",
+  dealSub: "No per-user fees. No quote calls. No annual contracts.",
   dealGuaranteeUs: priceCopy.en.guaranteeUs,
   dealGuaranteeCa: priceCopy.en.guaranteeCa,
-  dealActivationUs:
-    "Day one you're not idle: receiving texts works right away. Texting US customers turns on in about a week, 3 to 7 business days, once the phone companies approve you.",
-  dealActivationCa:
-    "Day one you're texting: your number is active and you can text Canadian customers the same day, usually a minute or two after signup. No waiting.",
-  dealTruthUsPrice:
-    "US shops: {starter} a month plus a one-time {registration} to register with the phone companies. That's {firstMonth} your first month, then {starter} every month after. The registration fee is charged once, ever.",
-  dealTruthCaPrice:
-    "Canadian shops: {starter} a month, flat. No registration, no setup fee, no first-month bump; {starter} is {starter} from month one.",
-  dealTaxUs: "Prices in USD, plus sales tax where it applies. That's the whole list.",
-  dealTaxCa:
-    "Prices in US dollars, plus tax where it applies. Your card issuer may convert the charge to Canadian dollars.",
-  dealFairUse: "The concrete numbers live in our fair use policy.",
-  dealFairUseIntro:
-    "* Texting, pictures, and calling are included under an automated fair-use policy, and almost every crew stays well inside it.",
-  dealEnterprise: "Talk to us about Enterprise",
-  dealEnterpriseIntro: "More than 15 on the crew?",
-  dealEnterpriseOutro: ", unlimited seats at the same flat, no-per-user price.",
+  dealFeeUs:
+    "A one-time {registration} registers you with the US phone companies, so your first month is {firstMonth}.",
   dealMonthly: "/mo",
   sliderCrew: "People on your crew",
   sliderLoonext: "Loonext Pro",
@@ -236,27 +199,11 @@ export const homeEn = {
   sliderLessAMonth: "less a month",
   sliderWithLoonext: "with Loonext,",
   sliderFlatInsteadOf: "flat instead of",
-  meterHeadline: "Well within fair use this month.",
-  meterBody:
-    "That's the whole screen for almost every crew. We reach out early if usage ever paces past what your plan covers, so you can just text.",
-  meterCapLabel: "Spending cap",
-  meterCapValue: "you set it",
-  dealSliderCaption:
-    "Slide from 1 to 10 people and watch a typical per-user tool climb past Loonext's flat line.",
-  dealMeterCaption:
-    "This is the usage screen you'll see in the app: well within fair use, and a spending cap you control, with a heads-up early if a month ever runs hot. No surprise bills.",
-  dealMeterAria: "The Loonext usage screen resting well within fair use",
-  dealSeePricing: "See full pricing. Every cost is on that page.",
+  dealSeePricing: "See full pricing",
 
   rulesEyebrowUs: "The carrier stuff, handled",
-  rulesTitleUs: "Your registration, filed and tracked.",
-  rulesBodyUs:
-    "The US registration is filed the minute you pay and carried all the way through carrier approval, resubmissions included. Receiving texts works right away, and we email you the moment US texting goes live, usually 3 to 7 business days after signup.",
   rulesLinkUs: "How Loonext handles the rules",
   rulesEyebrowCa: "The rules, handled",
-  rulesTitleCa: "Texting Canadian customers, day one.",
-  rulesBodyCa:
-    "The US phone-company registration doesn't apply to a Canadian business texting Canadian customers, so on Loonext you're texting the same day you sign up. Local numbers in every province, CASL-aware consent records, and a privacy policy that says plainly where your data lives.",
   rulesLinkCa: "How Loonext works in Canada",
   rulesCardHeading: "Texting rules are real. We deal with them so you don't have to.",
   rulesRegTitle: "Registration, filed for you.",
@@ -276,12 +223,6 @@ export const homeEn = {
   rulesNoRegTitle: "No registration to file.",
   rulesNoRegBody:
     "Texting Canadian customers doesn't go through the US phone-company registration, so there's nothing to file and nothing to wait on. You pick a local number and start the same day.",
-  rulesChipFiled: "Filed for you at signup",
-  rulesChipReceiving: "Receiving texts, day one",
-  rulesChipPrivacy: "Plain-English privacy",
-  rulesChipLocal: "Local Canadian numbers",
-  rulesChipDayOne: "Texting works day one",
-  rulesInCanada: "In Canada?",
 
   faqTitle: "Fair questions, straight answers.",
   faqNumberQ:
@@ -325,6 +266,7 @@ export const homeEn = {
   faqOverageQ: "What happens if we go over our included texting?",
   faqOverageA:
     "Nothing surprising. We email you at 80% and again at 100% of your included texting, and past it extra texts bill at a small per-text rate, up to a spending cap you control that stops things before they run away. The exact rates live in our fair use policy.",
+  faqFairUseLink: "fair use policy",
   faqCancelQ: "What happens if I cancel?",
   faqCancelA:
     "Your subscription is month to month. Cancel anytime from your billing settings, no phone call required. We hold your number for 30 days after cancellation, so if you come back within a month, you keep it.",
@@ -333,8 +275,7 @@ export const homeEn = {
     "It covers registering your business with the phone companies so you're allowed to text customers. They charge a real fee to review and approve every business, and we pay it on your behalf, including a resubmission if the first try bounces. You pay it once, ever: cancel and come back later and you won't pay it again.",
 
   ctaTitle: "One inbox for the whole crew. No strings attached.",
-  ctaSub:
-    "See the price, pay, and start answering customers today, with a full refund in your first 30 days if it's not for you. Month to month, the whole time.",
+  ctaSub: "See the price, pay, and start answering customers today.",
   ctaEmail: "Email us anytime",
   ctaPriceLine: "/MO FLAT · MONTH TO MONTH · 30-DAY MONEY-BACK",
   ctaFounderBefore:
@@ -361,7 +302,7 @@ export const homeFr: Translated<typeof homeEn> = {
     "Quelqu'un a écrit à votre entreprise à 21 h 04 hier soir. Est-ce que quelqu'un l'a vu ?",
   heroSub:
     "Loonext donne à votre entreprise un numéro local et une seule boîte partagée pour tout ce qui y arrive. Les textos et les appels atterrissent là où toute l'équipe les voit, alors le prochain message de 21 h est pris par qui est libre au lieu de mourir dans le cellulaire personnel de quelqu'un.",
-  heroPriceAfter: "par mois pour toute l'équipe, prix fixe.",
+  heroPriceAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   heroActivationUs:
     "Votre numéro est en service et reçoit des textos le jour de votre inscription. L'envoi aux clients américains s'active en environ une semaine, une fois que les compagnies de téléphone vous approuvent. Nous déposons tout dès que vous payez.",
   heroActivationCa:
@@ -376,9 +317,6 @@ export const homeFr: Translated<typeof homeEn> = {
   arrivalTextBack:
     "Désolés d'avoir manqué votre appel. Écrivez-nous ici même et quelqu'un vous reviendra.",
   arrivalComingToday: "Est-ce qu'il vient aujourd'hui ?",
-
-  truthChipTexts: "Envoyez et recevez textos et photos",
-  truthChipMonthly: "Au mois, annulez quand vous voulez",
 
   patternTitle:
     "Votre entreprise roule sur un numéro de téléphone. Ce numéro roule sur un seul téléphone.",
@@ -403,7 +341,7 @@ export const homeFr: Translated<typeof homeEn> = {
     "Tapez votre ville ou votre indicatif régional et on vous trouve un numéro local. Il est habituellement en service en une minute ou deux, et il appartient à votre entreprise, pas au téléphone de quelqu'un.",
   stepsCrewTitle: "Invitez l'équipe.",
   stepsCrewBody:
-    "Envoyez un lien à votre monde. Ils l'ouvrent sur le téléphone qu'ils ont déjà. Rien à installer, rien à configurer. Starter couvre 3 personnes, Pro en couvre 15.",
+    "Envoyez un lien à votre monde. Ils l'ouvrent sur le téléphone qu'ils ont déjà. Rien à installer, rien à configurer.",
   stepsAnswerTitle: "Répondez aux clients.",
   stepsAnswerBody:
     "Mettez « appelez ou écrivez » sur vos camions, votre site et vos factures. Chaque texto et chaque appel atterrit dans la boîte partagée, où n'importe qui peut le prendre.",
@@ -448,34 +386,17 @@ export const homeFr: Translated<typeof homeEn> = {
     "Parlez de la job à l'intérieur de la conversation. Les notes sont marquées, verrouillées, et ne sont jamais envoyées au client.",
   bentoTemplatesBody:
     "Tapez « / » et envoyez votre texto « en route », votre relance de soumission ou votre confirmation en deux touches. Écrivez-les une fois, arrêtez de les retaper pour toujours.",
-  bentoTagsTitle: "Des étiquettes qui suivent votre façon de vendre.",
-  bentoTagsBody:
-    "Soumission envoyée, planifié, gagné, perdu. Prêtes à l'emploi, modifiables pour coller à votre façon de travailler.",
-  bentoPhotosTitle: "Des photos, dans les deux sens.",
-  bentoPhotosBody:
-    "Les clients vous envoient une photo du problème, et la réception des photos est toujours gratuite, sur tous les forfaits. Renvoyer une photo de la job terminée est inclus aussi, sur tous les forfaits, et chaque photo est stockée gratuitement.",
   bentoSearchTitle: "Cherchez dans tout.",
   bentoSearchBody:
     "Chaque message et chaque contact, cherchables. « Combien a-t-on soumissionné aux Nguyen en mars ? » prend cinq secondes, pas un sondage téléphonique.",
-  bentoHistoryTitle: "Un seul historique par client.",
-  bentoHistoryBody:
-    "Chaque texto, appel, message vocal et photo que vous avez échangés avec quelqu'un, sur une seule ligne du temps, avec son adresse et vos notes privées. Amenez votre liste avec un CSV ; on vous montre exactement ce qui sera importé avant que quoi que ce soit le soit.",
   bentoCallsTitle: "Les appels font sonner toute l'équipe.",
   bentoCallsBody:
-    "Un client appelle votre numéro d'entreprise et l'application de chaque coéquipier sonne en même temps, alors celui qui est libre répond. Personne de libre ? Il laisse un message vocal qu'on met par écrit pour vous, et il reçoit un texto de retour avant d'essayer le commerce suivant. Inclus sur tous les forfaits.",
+    "Un client appelle votre numéro d'entreprise et l'application de chaque coéquipier sonne en même temps, alors celui qui est libre répond. Inclus sur tous les forfaits.",
   bentoJobTitle: "Transformez-le en job.",
   bentoJobBody:
-    "Un texto ou un appel devient une tâche avec un responsable, une adresse et une échéance, reliée à ce que le client a réellement dit. « Réserver les Henderson pour mardi » arrête de vivre dans la tête d'une seule personne.",
-  bentoLouTitle: "Lou rédige, vous envoyez.",
-  bentoLouBody:
-    "Notre assistant écrit une réponse que vous modifiez, met les messages vocaux par écrit, et remplit l'adresse et l'échéance d'une job à partir des mots du client. Une personne le lit toujours avant que ça parte. Chaque partie peut être désactivée.",
-  bentoDoneTitle: "Marquez-le terminé.",
-  bentoDoneBody:
-    "Touchez n'importe quel message pour le cocher, directement dans le fil. Toute l'équipe voit ce qui est réglé. Aucune application de tâches à part.",
-  bentoTwoNumbersBody:
-    "Deux emplacements, ou une ligne de bureau et une ligne de terrain ? Pro vous donne deux numéros distincts, chacun avec sa propre boîte.",
+    "Un texto ou un appel devient une tâche avec un responsable, une adresse et une échéance, reliée à ce que le client a réellement dit.",
   bentoPhoneBody:
-    "Fonctionne sur tous les téléphones que votre équipe transporte déjà. Aucun téléchargement, aucune boutique d'applications, aucune journée d'informatique. Ouvrez le lien, ajoutez-le à votre écran d'accueil, et ça se comporte comme une application : des notifications quand un client écrit ou appelle, des réponses à une main depuis le chantier, des appels que vous prenez ou placez directement depuis la conversation, et un mode sombre qui ne vous aveugle pas à 6 h du matin.",
+    "Fonctionne sur tous les téléphones que votre équipe transporte déjà. Aucun téléchargement, aucune boutique d'applications. Ouvrez le lien, ajoutez-le à votre écran d'accueil, et recevez une notification quand un client écrit ou appelle.",
 
   embedTomorrow: "Demain entre 9 h et 11 h, ça marche",
   embedComingToday: "Est-ce qu'il vient aujourd'hui ?",
@@ -500,7 +421,7 @@ export const homeFr: Translated<typeof homeEn> = {
   mathEyebrow: "Faisons le calcul",
   mathTitle: "Combien vaut une conversation manquée ?",
   mathClose:
-    "Un appel manqué et un texto sans réponse coûtent la même job. Loonext fait sonner toute votre équipe quand quelqu'un appelle, met le message vocal par écrit quand personne ne peut répondre, et place chaque texto là où celui qui est libre y répond, pas celui à qui appartient le téléphone. Ça fait",
+    "Un appel manqué et un texto sans réponse coûtent la même job. Loonext place les deux là où celui qui est libre peut répondre. Ça fait",
   mathCloseAfter: "par mois contre le chiffre ci-dessus.",
 
   planStarterAudience: "Pour les équipes de une à trois personnes.",
@@ -511,7 +432,7 @@ export const homeFr: Translated<typeof homeEn> = {
   planOneNumber: " numéro d'entreprise local",
   planTwoNumbers:
     " numéros d'entreprise locaux (deux emplacements, ou bureau et terrain)",
-  planTexts: "Envoyez et recevez textos et photos*",
+  planTexts: "Textos, photos et appels, selon l'utilisation équitable",
   planStarterCta: "Commencer avec Starter",
   planProCta: "Commencer avec Pro",
   mathMissed: "Appels ou textos que vous manquez en une semaine",
@@ -520,33 +441,15 @@ export const homeFr: Translated<typeof homeEn> = {
   mathThatsAbout: "Ça fait environ",
   mathPerMonth: "par mois",
   mathWeeks: "4,33 semaines",
-  mathNoteBefore: "Le calcul repose sur vos chiffres. Modifiez-les pour voir leur effet sur l’estimation. Loonext vous coûte",
-  mathNoteAfter: "par mois, à comparer au montant ci-dessus.",
+  mathNote: "Changez n'importe quel chiffre.",
   mathLost: "en travail qui est allé ailleurs.",
   dealTitle: "Un seul prix fixe pour toute l'équipe.",
   dealSub:
-    "Aucuns frais par personne. Aucun appel pour une soumission. Aucun contrat annuel. Voici la liste de prix au complet.",
+    "Aucuns frais par personne. Aucun appel pour une soumission. Aucun contrat annuel.",
   dealGuaranteeUs: priceCopy["fr-CA"].guaranteeUs,
   dealGuaranteeCa: priceCopy["fr-CA"].guaranteeCa,
-  dealActivationUs:
-    "Dès le premier jour vous n'êtes pas inactif : la réception des textos fonctionne tout de suite. L'envoi aux clients américains s'active en environ une semaine, de 3 à 7 jours ouvrables, une fois que les compagnies de téléphone vous approuvent.",
-  dealActivationCa:
-    "Dès le premier jour vous écrivez : votre numéro est actif et vous pouvez écrire à des clients canadiens le jour même, habituellement une minute ou deux après l'inscription. Aucune attente.",
-  dealTruthUsPrice:
-    "Commerces américains : {starter} par mois plus des frais uniques de {registration} pour s'enregistrer auprès des compagnies de téléphone. Ça fait {firstMonth} votre premier mois, puis {starter} chaque mois ensuite. Les frais d'enregistrement sont facturés une seule fois, à vie.",
-  dealTruthCaPrice:
-    "Commerces canadiens : {starter} par mois, prix fixe. Aucun enregistrement, aucuns frais d'installation, aucune hausse le premier mois ; {starter} reste {starter} dès le premier mois.",
-  dealTaxUs:
-    "Prix en dollars américains, plus les taxes de vente là où elles s'appliquent. C'est toute la liste.",
-  dealTaxCa:
-    "Prix en dollars américains, plus les taxes applicables. L’émetteur de votre carte peut convertir le montant en dollars canadiens.",
-  dealFairUse:
-    "Les chiffres concrets vivent dans notre politique d'utilisation équitable.",
-  dealFairUseIntro:
-    "* Les textos, les photos et les appels sont inclus selon une politique d’utilisation équitable automatisée. Presque toutes les équipes restent bien en deçà des limites.",
-  dealEnterprise: "Parlez-nous d'Enterprise",
-  dealEnterpriseIntro: "Votre équipe compte plus de 15 personnes ?",
-  dealEnterpriseOutro: " : places illimitées au même prix fixe, sans frais par personne.",
+  dealFeeUs:
+    "Des frais uniques de {registration} vous enregistrent auprès des compagnies de téléphone américaines, alors votre premier mois est de {firstMonth}.",
   dealMonthly: "/mois",
   sliderCrew: "Personnes dans votre équipe",
   sliderLoonext: "Loonext Pro",
@@ -559,28 +462,11 @@ export const homeFr: Translated<typeof homeEn> = {
   sliderLessAMonth: "de moins par mois",
   sliderWithLoonext: "avec Loonext,",
   sliderFlatInsteadOf: "prix fixe au lieu de",
-  meterHeadline: "Bien à l'intérieur de l'utilisation équitable ce mois-ci.",
-  meterBody:
-    "C'est tout l'écran pour presque toutes les équipes. On vous contacte d'avance si l'utilisation dépasse ce que votre forfait couvre, pour que vous puissiez simplement écrire.",
-  meterCapLabel: "Plafond de dépenses",
-  meterCapValue: "vous le fixez",
-  dealSliderCaption:
-    "Glissez de 1 à 10 personnes et regardez un outil typique facturé par personne grimper au-dessus de la ligne fixe de Loonext.",
-  dealMeterCaption:
-    "Voici l'écran d'utilisation que vous verrez dans l'application : bien à l'intérieur de l'utilisation équitable, et un plafond de dépenses que vous contrôlez, avec un avertissement d'avance si un mois chauffe. Aucune facture surprise.",
-  dealMeterAria:
-    "L'écran d'utilisation de Loonext, bien à l'intérieur de l'utilisation équitable",
-  dealSeePricing: "Voir tous les prix. Chaque coût est sur cette page.",
+  dealSeePricing: "Voir tous les prix",
 
   rulesEyebrowUs: "Les affaires d'opérateurs, réglées",
-  rulesTitleUs: "Votre enregistrement, déposé et suivi.",
-  rulesBodyUs:
-    "L'enregistrement américain est déposé dès que vous payez et porté jusqu'à l'approbation des opérateurs, les nouvelles soumissions comprises. La réception des textos fonctionne tout de suite, et nous vous écrivons dès que l'envoi vers les États-Unis est en service, habituellement de 3 à 7 jours ouvrables après l'inscription.",
   rulesLinkUs: "Comment Loonext gère les règles",
   rulesEyebrowCa: "Les règles, réglées",
-  rulesTitleCa: "Écrire à des clients canadiens, dès le premier jour.",
-  rulesBodyCa:
-    "L'enregistrement auprès des compagnies de téléphone américaines ne s'applique pas à une entreprise canadienne qui écrit à des clients canadiens, alors sur Loonext vous écrivez le jour même de votre inscription. Des numéros locaux dans chaque province, des dossiers de consentement conformes à la LCAP, et une politique de confidentialité qui dit clairement où vivent vos données.",
   rulesLinkCa: "Comment Loonext fonctionne au Canada",
   rulesCardHeading:
     "Les règles du texto sont réelles. On s'en occupe pour que vous n'ayez pas à le faire.",
@@ -601,12 +487,6 @@ export const homeFr: Translated<typeof homeEn> = {
   rulesNoRegTitle: "Aucun enregistrement à déposer.",
   rulesNoRegBody:
     "Écrire à des clients canadiens ne passe pas par l'enregistrement auprès des compagnies de téléphone américaines, alors il n'y a rien à déposer et rien à attendre. Vous choisissez un numéro local et vous commencez le jour même.",
-  rulesChipFiled: "Déposé pour vous à l'inscription",
-  rulesChipReceiving: "Réception des textos, jour un",
-  rulesChipPrivacy: "Confidentialité en langage clair",
-  rulesChipLocal: "Numéros canadiens locaux",
-  rulesChipDayOne: "Le texto fonctionne jour un",
-  rulesInCanada: "Au Canada ?",
 
   faqTitle: "Questions légitimes, réponses directes.",
   faqNumberQ:
@@ -650,6 +530,7 @@ export const homeFr: Translated<typeof homeEn> = {
   faqOverageQ: "Que se passe-t-il si on dépasse les textos inclus ?",
   faqOverageA:
     "Rien de surprenant. On vous écrit à 80 % puis à 100 % de vos textos inclus, et au-delà les textos supplémentaires sont facturés à un petit tarif à l'unité, jusqu'à un plafond de dépenses que vous contrôlez et qui arrête les choses avant qu'elles s'emballent. Les tarifs exacts vivent dans notre politique d'utilisation équitable.",
+  faqFairUseLink: "politique d'utilisation équitable",
   faqCancelQ: "Que se passe-t-il si j'annule ?",
   faqCancelA:
     "Votre abonnement est au mois. Annulez quand vous voulez depuis vos réglages de facturation, sans appel téléphonique. On garde votre numéro 30 jours après l'annulation, alors si vous revenez dans le mois, vous le gardez.",
@@ -659,7 +540,7 @@ export const homeFr: Translated<typeof homeEn> = {
 
   ctaTitle: "Une seule boîte pour toute l'équipe. Sans conditions.",
   ctaSub:
-    "Voyez le prix, payez, et commencez à répondre à vos clients aujourd'hui, avec un remboursement complet dans vos 30 premiers jours si ça ne vous convient pas. Au mois, tout du long.",
+    "Voyez le prix, payez, et commencez à répondre à vos clients aujourd'hui.",
   ctaEmail: "Écrivez-nous n'importe quand",
   ctaPriceLine: "/MOIS PRIX FIXE · AU MOIS · REMBOURSEMENT 30 JOURS",
   ctaFounderBefore:

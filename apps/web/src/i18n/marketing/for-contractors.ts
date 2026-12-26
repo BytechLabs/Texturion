@@ -108,9 +108,8 @@ export const contractorsEn = {
   featureNumberBody:
     "A local number on the estimate that stays with the company. When a crew member moves on, the conversations and contacts don't leave with their phone.",
 
-  pricingH2After: "a month for the whole crew.",
   pricingBodyBefore:
-    "Starter covers 3 people, 1 local number, and texting sized for a small crew running a couple of jobs on a fair-use basis, not a hard cap, and the composer shows the count before you send. Running a bigger crew with subs, or want the office and the field on separate numbers? Pro is",
+    "Starter covers 3 people and 1 local number. Running a bigger crew with subs, or want the office and the field on separate numbers? Pro is",
   pricingBodyAfter: "for up to 15 people and 2 numbers.",
 
   truthSuiteBefore:
@@ -247,9 +246,8 @@ export const contractorsFr: Translated<typeof contractorsEn> = {
   featureNumberBody:
     "Un numéro local sur la soumission qui reste avec la compagnie. Quand un membre de l'équipe s'en va, les conversations et les contacts ne partent pas avec son téléphone.",
 
-  pricingH2After: "par mois pour toute l'équipe.",
   pricingBodyBefore:
-    "Starter couvre 3 personnes, 1 numéro local, et des textos taillés pour une petite équipe qui mène quelques chantiers sur une base d'utilisation équitable, pas un plafond rigide, et le champ de saisie montre le compte avant l'envoi. Vous menez une plus grosse équipe avec des sous-traitants, ou vous voulez le bureau et le terrain sur des lignes séparées ? Pro est à",
+    "Starter couvre 3 personnes et 1 numéro local. Vous menez une plus grosse équipe avec des sous-traitants, ou vous voulez le bureau et le terrain sur des lignes séparées ? Pro est à",
   pricingBodyAfter: "pour un maximum de 15 personnes et 2 numéros.",
 
   truthSuiteBefore:

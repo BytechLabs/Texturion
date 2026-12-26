@@ -114,7 +114,8 @@ describe("/pricing rendered strings (Law 6)", () => {
     expect(PLAN_FAIR_USE_NOTE.toLowerCase()).toContain("not a hard wall");
     // #121: storage is free, never an "allowance".
     expect(PLAN_FAIR_USE_NOTE.toLowerCase()).not.toContain("storage allowance");
-    expect(PLAN_FAIR_USE_NOTE).toContain("Storage is free");
+    // The price list says storage is free; the note under the cards doesn't repeat it.
+    expect(LEDGER.find((e) => e.term === "Storage")?.figure).toBe("$0");
   });
 
   /**
@@ -188,9 +189,9 @@ describe("/pricing figures trace to the shared constants (QA gate 8)", () => {
         expect(f.toLowerCase()).not.toContain("segment");
       }
     }
-    // The overage + cap mechanics move to the asterisk footnote, not the cards.
+    // The overage and cap live in the price list, not on the cards or the note.
     expect(PLAN_FAIR_USE_NOTE.startsWith("*")).toBe(true);
-    expect(PLAN_FAIR_USE_NOTE).toContain("spending cap you control");
+    expect(LEDGER.find((e) => e.term === "Extra texts")?.detail).toContain("spending cap you control");
     expect(PLAN_FAIR_USE_NOTE).not.toMatch(/\d(\.\d+)?¢/);
   });
 
@@ -219,7 +220,6 @@ describe("/pricing figures trace to the shared constants (QA gate 8)", () => {
     // the concrete rates live only on /legal/fair-use.
     const overage = LEDGER.find((e) => e.term === "Extra texts");
     expect(overage?.figure).toBe("Capped by you");
-    expect(overage?.detail).toContain("fair-use policy");
     expect(overage?.detail).toContain("80% and 100%");
     expect(overage?.detail).toContain("fair use policy");
     expect(overage?.detail).not.toMatch(/\d(\.\d+)?¢/);
