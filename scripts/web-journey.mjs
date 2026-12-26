@@ -381,7 +381,7 @@ async function checkJourney(page, web, api, telnyx) {
     await inbox.getByRole("textbox", { name: "The work", exact: true }).fill(quote);
     await inbox.getByRole("button", { name: "Save draft", exact: true }).click();
     // The draft is listed with the money, its next step under it and the rest behind a press.
-    const row = inbox.getByRole("button", { name: new RegExp(`^More for .*${marker}`) });
+    const row = inbox.getByRole("button", { name: new RegExp(`^Quote for .*${marker}`) });
     await row.click();
     const remove = inbox.getByRole("menuitem", { name: "Delete quote", exact: true });
     for (const item of [inbox.getByRole("menuitem", { name: "Change", exact: true }), remove]) {

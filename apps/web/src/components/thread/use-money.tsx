@@ -191,7 +191,6 @@ export function MoneyLines({ lines, pressing }: { lines: MoneyLine[]; pressing: 
 }
 
 function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
-  const t = useT();
   // Work they said yes to is green until it is booked, what is late is amber and what never
   // arrived is red, also where the conversation leads with something else.
   const tone = lead?.tone ?? (line.toBook ? "good" : (line.tone === "late" || line.tone === "failed" ? line.tone : undefined));
@@ -234,9 +233,7 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
       {more.length === 0 ? <div className={look}>{words}</div> : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className={look} aria-label={t("payments.moreFor", { what: `${title}, ${detail}` })}>
-              {words}
-            </button>
+            <button type="button" className={look}>{words}</button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             {more.map((action) => (
