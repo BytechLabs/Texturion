@@ -30,11 +30,11 @@ const week: PlannerWeek = {
 const save = [{ id: "b1", task_id: "paint", assignee_id: "sam", date: "2026-12-09", start: "09:00", end: "11:00" }];
 const visit = { task_id: "paint", title: "Paint the hall", date: "2026-12-09", start: "09:00", end: "11:00", assignee_ids: ["sam"], warning: null };
 
-function open(shown = week) {
+function open(shown = week, personId?: string) {
   const onMove = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Dialog open><MoveDayForm week={shown} date="2026-12-08" saving={false} onMove={onMove} /></Dialog>
+      <Dialog open><MoveDayForm week={shown} date="2026-12-08" personId={personId} saving={false} onMove={onMove} /></Dialog>
     </QueryClientProvider>,
   );
   return onMove;
@@ -69,9 +69,8 @@ describe("moving a day", () => {
     expect(onMove).toHaveBeenCalledWith({ save, remove: [], texts: ["paint"] }, "Moved to Wed, Dec 9.");
   });
 
-  it("starts with the one person who is off that day", async () => {
-    const away = { ...usual, "2026-12-08": { ...usual["2026-12-08"], off: true } };
-    open({ ...week, people: week.people.map((person) => (person.id === "sam" ? { ...person, days: away } : person)) });
+  it("starts with the person it was opened from", async () => {
+    open(week, "sam");
     await waitFor(() => expect(asked()).toMatchObject({ from: "2026-12-08", person: "sam" }));
   });
 

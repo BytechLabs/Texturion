@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, TriangleAlert } from "lucide-react";
+import { Clock, Repeat, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -20,9 +20,11 @@ import type { BookingChange, PlannerWeek } from "./planner-data";
 const EVERYBODY = "everybody";
 
 /** Moves everything on one day, or gives one person's day to somebody else, showing where each visit lands first. */
-export function MoveDayForm({ week: opened, date, saving, onMove }: {
+export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
   week: PlannerWeek;
   date: string;
+  /** Whose visits, when it was opened from their name. */
+  personId?: string;
   saving: boolean;
   onMove: (change: BookingChange, message: string) => void;
 }) {
@@ -32,10 +34,7 @@ export function MoveDayForm({ week: opened, date, saving, onMove }: {
   const bookings = bookedOn(opened, date);
   const busy = opened.people.filter((person) => bookings.some((booking) => booking.assignee_id === person.id));
   const isOnePerson = busy.length === 1 && bookings.every((booking) => booking.assignee_id !== null);
-  // Somebody who is off that day is why the day is being moved.
-  const away = busy.filter(({ days }) => days[date]?.off);
-  const [likely] = isOnePerson ? busy : away;
-  const [person, setPerson] = useState(isOnePerson || (away.length === 1 && busy.length > 1) ? likely.id : undefined);
+  const [person, setPerson] = useState(isOnePerson ? busy[0].id : personId);
   const [giveTo, setGiveTo] = useState<string>();
   const [to, setTo] = useState<string>();
   const [text, setText] = useState(true);
@@ -95,8 +94,8 @@ export function MoveDayForm({ week: opened, date, saving, onMove }: {
         <fieldset className="min-w-0 space-y-1.5">
           <legend className="sr-only">{t("tasks.planDays")}</legend>
           <BookingDaysGrid shown={shown} chosen={move ? [to ?? move.to] : []} today={week.today} onPick={setTo}
-            isFaded={(day) => working.length > 0 && working.every(({ days }) => days[day]?.off ?? false)}
-            isAway={(day) => working.some((candidate) => awayOn(candidate, day))}
+            isOff={(day) => working.some((candidate) => awayOn(candidate, day)) ||
+              (working.length > 0 && working.every(({ days }) => days[day]?.off ?? false))}
             isDisabled={(day) => day < week.today || (day === date && !giveTo)} />
         </fieldset>
         {isError && <LoadError variant="inline" onRetry={() => void refetch()} />}
@@ -112,7 +111,15 @@ export function MoveDayForm({ week: opened, date, saving, onMove }: {
                   <p className="break-words text-sm font-medium">{visit.title}</p>
                   <p className="text-[13px] text-app-muted tabular-nums">
                     {[formatWallTimes(visit.start, visit.end, t.locale), ...(week.people.length > 1 ? visit.assignee_ids.map(nameOf) : [])].join(", ")}
+                    {week.tasks.find((task) => task.id === visit.task_id)?.repeats &&
+                      <Repeat className="ml-1 inline size-3 align-[-1px]" strokeWidth={2} role="img" aria-label={t("tasks.repeats")} />}
                   </p>
+                  {visit.assignee_ids.length === 0 && (
+                    <p className="mt-0.5 flex items-start gap-1 text-[13px]">
+                      <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warning" strokeWidth={2} aria-hidden />
+                      {t("tasks.planNobody")}
+                    </p>
+                  )}
                   {timeBefore(visit) && (
                     <p className="mt-0.5 flex items-start gap-1 text-[13px] font-medium tabular-nums">
                       <Clock className="mt-0.5 size-3 shrink-0" strokeWidth={2} aria-hidden />

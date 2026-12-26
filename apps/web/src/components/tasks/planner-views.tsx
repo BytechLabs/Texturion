@@ -1,15 +1,16 @@
 "use client";
 
-import { CalendarOff, ChevronDown, ChevronRight, ListTodo, Plus, Repeat, TriangleAlert } from "lucide-react";
+import { CalendarOff, ChevronDown, ChevronLeft, ChevronRight, ListTodo, Plus, Repeat, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { MemberAvatar } from "@/components/inbox/member-avatar";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useT } from "@/i18n/provider";
-import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallTimes } from "@/lib/format/time";
+import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallDays, formatWallTimes } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
-import { WEEK_DAYS } from "./day-keys";
+import { mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
 import { awayOn, bookedOn, needsLook, tasksToBook, warningText } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek, TimeOff } from "./planner-data";
 
@@ -19,15 +20,14 @@ const BOOKING_MIME = "application/x-loonext-booking";
 export interface PlannerActions {
   /** False for somebody who can look but not book. */
   canBook: boolean;
-  /** Null books a day nobody is going to yet. */
-  onBook: (personId: string | null, date: string) => void;
+  /** Null books a day nobody is going to yet. Without a day, the first one with room. */
+  onBook: (personId: string | null, date?: string) => void;
   onOpen: (booking: PlannerBooking) => void;
-  /** Moves everything on a day. */
-  onMoveDay: (date: string) => void;
+  /** Moves everything on a day, or only what one person has. */
+  onMoveDay: (date: string, personId?: string) => void;
   /** Whether this person's days off are theirs to change. */
   canSetOff: (person: PlannerPerson) => boolean;
-  /** Without a person, whoever's days off are likeliest wanted. */
-  onTimeOff: (person?: PlannerPerson) => void;
+  onTimeOff: (person: PlannerPerson) => void;
 }
 
 const RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
@@ -36,22 +36,48 @@ function bookingsOn(week: PlannerWeek, personId: string | null, date: string) {
   return week.bookings.filter((booking) => booking.assignee_id === personId && booking.date === date);
 }
 
-function PersonName({ person }: { person: PlannerPerson }) {
+/** Somebody, and behind their name what can be done for them. */
+function PersonName({ person, note, actions, className }: {
+  person: PlannerPerson;
+  note?: string;
+  actions: { label: string; onSelect: () => void }[];
+  className?: string;
+}) {
   const t = useT();
   const name = person.name ?? t("tasks.teammate");
+  const shape = cn("flex w-full min-w-0 items-center gap-2 text-left text-sm font-medium", className);
+  const content = (
+    <>
+      <MemberAvatar name={name} memberId={person.id} />
+      <span className="min-w-0">
+        <span className="block break-words">
+          {name}
+          {/* The space keeps the arrow on the line of the last word. */}
+          {actions.length > 0 && "\u00A0"}
+          {actions.length > 0 && <ChevronDown className="inline size-4 align-[-3px] text-app-muted" strokeWidth={1.75} aria-hidden />}
+        </span>
+        {note && <span className="block text-[13px] font-normal text-app-muted">{note}</span>}
+      </span>
+    </>
+  );
+  if (actions.length === 0) return <p className={shape}>{content}</p>;
   return (
-    <p className="flex min-w-0 items-start gap-2 text-sm font-medium">
-      <MemberAvatar name={name} memberId={person.id} className="mt-px" />
-      <span className="min-w-0 break-words">{name}</span>
-    </p>
+    <DropdownMenu>
+      <DropdownMenuTrigger className={cn(shape, "hover:bg-app-hover", RING)}>
+        {content}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {actions.map(({ label, onSelect }) => <DropdownMenuItem key={label} onSelect={() => onSelect()}>{label}</DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 /** Over the visits that still need somebody. */
-function NobodyYet() {
+function NobodyYet({ className }: { className?: string }) {
   const t = useT();
   return (
-    <p className="flex items-center gap-2 text-sm font-medium">
+    <p className={cn("flex items-center gap-2 text-sm font-medium", className)}>
       <TriangleAlert className="size-4 shrink-0 text-warning" strokeWidth={2} aria-hidden />{t("tasks.planNobody")}
     </p>
   );
@@ -86,15 +112,18 @@ function AwayBand({ person, off, shownUntil, onTimeOff, className }: {
   );
 }
 
-function BookingCard({ booking, task, draggable, roomy, onOpen }: {
+function BookingCard({ booking, task, isUnderOff, draggable, roomy, onOpen }: {
   booking: PlannerBooking;
   task: PlannerTask;
+  /** Their day off is said right above, so the card has only the sign. */
+  isUnderOff: boolean;
   draggable: boolean;
   roomy?: boolean;
   onOpen: (booking: PlannerBooking) => void;
 }) {
   const t = useT();
   const warning = booking.warning && warningText(booking.warning, t);
+  const isSaidAbove = isUnderOff && booking.warning?.reason === "off";
   const time = formatWallTimes(booking.start, booking.end, t.locale);
   return (
     <button type="button" draggable={draggable} title={roomy ? undefined : [task.title, time, warning].filter(Boolean).join("\n")}
@@ -110,13 +139,39 @@ function BookingCard({ booking, task, draggable, roomy, onOpen }: {
       <span className={cn("block text-app-muted tabular-nums", roomy ? "text-[13px]" : "text-[11px] leading-4")}>
         {time}
         {task.repeats && <Repeat className="ml-1 inline size-3 align-[-1px]" strokeWidth={2} role="img" aria-label={t("tasks.repeats")} />}
+        {isSaidAbove && <TriangleAlert className="ml-1 inline size-3 align-[-1px] text-warning" strokeWidth={2} role="img" aria-label={t("tasks.planNeedsLook")} />}
       </span>
       <span className={cn("block break-words font-medium", roomy ? "text-sm" : "line-clamp-3 text-xs", task.done && "line-through")}>{task.title}</span>
-      {warning && <span className={cn("mt-0.5 flex items-start gap-1", roomy ? "text-[13px]" : "text-[11px] leading-4")}>
+      {warning && !isSaidAbove && <span className={cn("mt-0.5 flex items-start gap-1", roomy ? "text-[13px]" : "text-[11px] leading-4")}>
         <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warning" strokeWidth={2} aria-hidden />
         <span className={cn(!roomy && "line-clamp-2")}>{warning}</span>
       </span>}
     </button>
+  );
+}
+
+/** The week on screen, the ones before and after it, and the way back to this one. */
+export function WeekNav({ date, today, onDate, className }: {
+  date: string;
+  today: string;
+  onDate: (date: string) => void;
+  className?: string;
+}) {
+  const t = useT();
+  const monday = mondayOf(date);
+  return (
+    <div className={cn("flex items-center gap-1", className)}>
+      <Button variant="ghost" size="icon" aria-label={t("tasks.planPrevWeek")} onClick={() => onDate(shiftDay(date, -WEEK_DAYS))}>
+        <ChevronLeft strokeWidth={1.75} aria-hidden />
+      </Button>
+      <span className="min-w-32 text-center text-sm font-medium tabular-nums">
+        {formatWallDays(monday, shiftDay(monday, WEEK_DAYS - 1), t.locale)}
+      </span>
+      <Button variant="ghost" size="icon" aria-label={t("tasks.planNextWeek")} onClick={() => onDate(shiftDay(date, WEEK_DAYS))}>
+        <ChevronRight strokeWidth={1.75} aria-hidden />
+      </Button>
+      {date !== today && <Button variant="ghost" size="sm" className="ml-auto" onClick={() => onDate(today)}>{t("tasks.today")}</Button>}
+    </div>
   );
 }
 
@@ -138,7 +193,7 @@ export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, 
     <div className="overflow-hidden rounded-app-card border border-app-line bg-app-paper">
       <table className="w-full table-fixed border-collapse text-left">
         <colgroup>
-          <col className="w-32" />
+          <col className="w-36" />
           {days.map((date) => <col key={date} className={cn(quiet(date) && "w-14")} />)}
         </colgroup>
         <thead>
@@ -154,8 +209,11 @@ export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, 
         <tbody>
           {[...(hasNobodyRow ? [null] : []), ...week.people].map((person) => (
             <tr key={person?.id ?? "nobody"} className="border-b border-app-line last:border-b-0">
-              <th scope="row" className="p-3 align-top font-normal">
-                {person ? <PersonName person={person} /> : <NobodyYet />}
+              <th scope="row" className="p-1 align-top font-normal">
+                {person ? <PersonName person={person} className="min-h-11 rounded-app-ctrl p-2" actions={[
+                  ...(canBook ? [{ label: t("tasks.planBookTask"), onSelect: () => onBook(person.id) }] : []),
+                  ...(canSetOff(person) ? [{ label: t("tasks.planTimeOff"), onSelect: () => onTimeOff(person) }] : []),
+                ]} /> : <NobodyYet className="p-2" />}
               </th>
               {days.map((date, index) => {
                 const personId = person?.id ?? null;
@@ -167,7 +225,7 @@ export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, 
                   ? t("tasks.planBookOn", { name: person.name ?? t("tasks.teammate"), day })
                   : t("tasks.planBookNobodyOn", { day });
                 return (
-                  <td key={date} className={cn("relative p-1 align-top", person ? "h-24" : "h-14", off ? "app-hatch" : person?.days[date]?.off && "bg-app-inset", over === cell && "outline-2 -outline-offset-2 outline-ring")}
+                  <td key={date} className={cn("relative p-1 align-top", person ? "h-24" : "h-14", person?.days[date]?.off && "app-hatch", over === cell && "outline-2 -outline-offset-2 outline-ring")}
                     onDragOver={(event) => {
                       if (!canBook || !event.dataTransfer.types.some((type) => type === TASK_MIME || type === BOOKING_MIME)) return;
                       event.preventDefault();
@@ -194,7 +252,7 @@ export function WeekGrid({ week, canBook, onBook, onOpen, canSetOff, onTimeOff, 
                         className="text-xs" />}
                       {bookingsOn(week, personId, date).map((booking) => {
                         const task = tasks.get(booking.task_id);
-                        return task && <BookingCard key={booking.id} booking={booking} task={task} draggable={canBook} onOpen={onOpen} />;
+                        return task && <BookingCard key={booking.id} booking={booking} task={task} isUnderOff={isOffStart ?? false} draggable={canBook} onOpen={onOpen} />;
                       })}
                     </div>
                   </td>
@@ -215,8 +273,7 @@ function DayHeading({ date, today, onMove }: { date: string; today: string; onMo
   const shown = (
     <span aria-hidden className={cn("inline-flex items-center gap-1.5", date !== today && "text-app-muted")}>
       {formatShortWeekday(date, t.locale)}
-      <span className={cn("tabular-nums", date === today &&
-        "grid size-6 place-items-center rounded-full bg-primary text-xs text-primary-foreground")}>
+      <span className={cn("tabular-nums", date === today && "grid size-6 place-items-center rounded-full text-xs ring-[1.5px] ring-current")}>
         {Number(date.slice(-2))}
       </span>
       {onMove && <ChevronDown className="size-3.5 shrink-0" strokeWidth={1.75} />}
@@ -224,7 +281,7 @@ function DayHeading({ date, today, onMove }: { date: string; today: string; onMo
   );
   if (!onMove) return <span className="flex min-h-9 items-center px-1.5"><span className="sr-only">{day}</span>{shown}</span>;
   return (
-    <button type="button" onClick={onMove} aria-label={t("tasks.planMoveDayTitle", { day })}
+    <button type="button" onClick={onMove} title={t("tasks.planMoveDay")} aria-label={t("tasks.planMoveDayTitle", { day })}
       className={cn("flex min-h-9 w-full items-center rounded-app-ctrl px-1.5 text-left hover:bg-app-hover", RING)}>
       {shown}
     </button>
@@ -246,12 +303,13 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff
   const isIdle = (person: PlannerPerson) => !isAlone && (person.days[date]?.off ?? false) &&
     !awayOn(person, date) && bookingsOn(week, person.id, date).length === 0;
   const idle = week.people.filter(isIdle);
-  const card = (booking: PlannerBooking) => {
+  const cards = (bookings: PlannerBooking[], isUnderOff = false) => bookings.map((booking) => {
     const task = tasks.get(booking.task_id);
-    return task && <BookingCard key={booking.id} booking={booking} task={task} draggable={false} roomy onOpen={onOpen} />;
-  };
+    return task && <BookingCard key={booking.id} booking={booking} task={task} isUnderOff={isUnderOff} draggable={false} roomy onOpen={onOpen} />;
+  });
   return (
     <div className="space-y-3">
+      <WeekNav date={date} today={week.today} onDate={onDate} className="-mx-2" />
       <WeekStrip week={week} date={date} onDate={onDate} />
       <div className="flex min-h-9 items-center justify-between gap-2">
         <h2 className="text-base font-semibold first-letter:uppercase">{formatWallDay(date, t.locale)}</h2>
@@ -263,7 +321,7 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff
         {nobodyYet.length > 0 && (
           <li className="space-y-2 px-4 pt-3 pb-4">
             <NobodyYet />
-            {nobodyYet.map(card)}
+            {cards(nobodyYet)}
           </li>
         )}
         {week.people.filter((person) => !isIdle(person)).map((person) => {
@@ -271,15 +329,17 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff
           const off = awayOn(person, date);
           return (
             <li key={person.id}>
-              {!(isAlone && (off !== undefined || bookings.length > 0)) && (
-                <PersonHead person={person} isAlone={isAlone} isFree={bookings.length === 0 && !off} date={date}
-                  onBook={canBook && !off ? () => onBook(person.id, date) : undefined} />
-              )}
+              <PersonName person={person} className="min-h-12 gap-3 px-4 py-2"
+                note={bookings.length === 0 && !off ? t("tasks.planNothing") : undefined} actions={[
+                  ...(canBook && !off ? [{ label: t("tasks.planBookTask"), onSelect: () => onBook(person.id, date) }] : []),
+                  ...(canBook && bookings.length > 0 ? [{ label: t("tasks.planMoveVisits"), onSelect: () => onMoveDay(date, person.id) }] : []),
+                  ...(canSetOff(person) ? [{ label: t("tasks.planTimeOff"), onSelect: () => onTimeOff(person) }] : []),
+                ]} />
               {(off !== undefined || bookings.length > 0) && (
-                <div className={cn("space-y-2 px-4 pb-4", isAlone && "pt-4")}>
+                <div className="space-y-2 px-4 pb-4">
                   {off && <AwayBand person={person} off={off} shownUntil={date} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
                     className="app-hatch min-h-11 items-center rounded-md px-1.5 text-sm" />}
-                  {bookings.map(card)}
+                  {cards(bookings, off !== undefined)}
                 </div>
               )}
             </li>
@@ -288,15 +348,6 @@ export function DayList({ week, date, canBook, onDate, onBook, onOpen, canSetOff
         {idle.length > 0 && (
           <li className="px-4 py-3 text-sm text-app-muted">
             {t("tasks.planNotWorking", { names: new Intl.ListFormat(t.locale, { style: "short", type: "unit" }).format(idle.map(nameOf)) })}
-          </li>
-        )}
-        {week.people.some(canSetOff) && (
-          <li>
-            <button type="button" onClick={() => onTimeOff()} className={cn("flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium hover:bg-app-hover", RING)}>
-              <CalendarOff className="size-5 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />
-              <span className="flex-1">{t("tasks.planTimeOff")}</span>
-              <ChevronRight className="size-4 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />
-            </button>
           </li>
         )}
       </ul>
@@ -319,7 +370,8 @@ function WeekStrip({ week, date, onDate }: { week: PlannerWeek; date: string; on
               "flex h-14 flex-col items-center justify-center rounded-app-ctrl text-sm font-medium tabular-nums",
               RING,
               isChosen ? "bg-primary text-primary-foreground" : "text-app-ink hover:bg-app-hover",
-              !isChosen && isEverybodyOff && (week.people.some((person) => awayOn(person, day)) ? "app-hatch" : "text-app-muted"),
+              !isChosen && isEverybodyOff && "app-hatch",
+              !isChosen && day === week.today && "ring-[1.5px] ring-inset ring-app-ink",
             )}>
             <span className={cn("text-[11px] font-normal", !isChosen && "text-app-muted")}>{formatShortWeekday(day, t.locale)}</span>
             {` ${Number(day.slice(-2))}`}
@@ -330,37 +382,6 @@ function WeekStrip({ week, date, onDate }: { week: PlannerWeek; date: string; on
         );
       })}
     </div>
-  );
-}
-
-/** A person's name over their day. Pressing it books them that day. */
-function PersonHead({ person, isAlone, isFree, date, onBook }: {
-  person: PlannerPerson;
-  /** The only person there is doesn't need their own name. */
-  isAlone: boolean;
-  isFree: boolean;
-  date: string;
-  onBook?: () => void;
-}) {
-  const t = useT();
-  const name = person.name ?? t("tasks.teammate");
-  const shape = "flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left";
-  const content = (
-    <>
-      {!isAlone && <MemberAvatar name={name} memberId={person.id} />}
-      <span className="min-w-0 flex-1">
-        {!isAlone && <span className="block text-sm font-medium break-words">{name}</span>}
-        {isFree && <span className="block text-[13px] text-app-muted">{t("tasks.planNothing")}</span>}
-      </span>
-      {onBook && <Plus className="size-5 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />}
-    </>
-  );
-  if (!onBook) return <div className={shape}>{content}</div>;
-  return (
-    <button type="button" onClick={onBook} className={cn(shape, "hover:bg-app-hover", RING)}
-      aria-label={[t("tasks.planBookOn", { name, day: formatWallDay(date, t.locale) }), isFree && t("tasks.planNothing")].filter(Boolean).join(", ")}>
-      {content}
-    </button>
   );
 }
 
@@ -419,7 +440,9 @@ function WaitingTask({ task, today, canBook, onPick, className }: {
         className={cn("block w-full text-left hover:bg-app-hover", RING, canBook && "lg:cursor-grab", className)}>
         <span className="block break-words text-sm font-medium">{task.title}</span>
         {task.due && <span className={cn("block text-[13px]", task.due < today ? "text-warning" : "text-app-muted")}>
-          {t("tasks.planDue", { day: formatScheduleDay(task.due, t.locale) })}
+          {task.due < today
+            ? t("inbox.forYouWhyOverdueSince", { when: formatScheduleDay(task.due, t.locale) })
+            : t("tasks.planDue", { day: formatScheduleDay(task.due, t.locale) })}
         </span>}
       </button>
     </li>

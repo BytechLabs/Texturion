@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal } from "lucide-react";
+import { CalendarOff, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -110,6 +110,8 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
                 <ChoiceChip key={person.id} chosen={people.includes(person.id)} aria-pressed={people.includes(person.id)}
                   className="min-h-9 px-3 text-[13px]" onClick={() => setPeople(several ? toggled(people, person.id) : [person.id])}>
                   {person.name ?? t("tasks.teammate")}
+                  {dates.length > 0 && dates.every((date) => person.days[date]?.off) &&
+                    <CalendarOff className="size-3.5" strokeWidth={1.75} role="img" aria-label={t("tasks.planOff")} />}
                 </ChoiceChip>
               ))}
               <ChoiceChip chosen={people.length === 0} aria-pressed={people.length === 0}
@@ -126,8 +128,8 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
             chosen={dates}
             today={week.today}
             onPick={(date) => setDates(adding ? toggled(dates, date) : [date])}
-            isFaded={(date) => (chosen.length > 0 ? chosen : week.people).every((person) => person.days[date]?.off ?? false)}
-            isAway={(date) => chosen.some((person) => awayOn(person, date))}
+            isOff={(date) => chosen.some((person) => awayOn(person, date)) ||
+              (chosen.length > 0 ? chosen : week.people).every((person) => person.days[date]?.off ?? false)}
             isDisabled={(date) => date < week.today && !dates.includes(date) && date !== start.date}
           />
         </fieldset>

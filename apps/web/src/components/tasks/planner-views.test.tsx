@@ -36,6 +36,17 @@ function actions() {
   };
 }
 
+/** Opens what can be done for somebody, and says what is there. */
+function itemsBehind(name: RegExp) {
+  fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
+  return screen.getAllByRole("menuitem").map((item) => item.textContent);
+}
+
+function choose(name: RegExp, item: string) {
+  itemsBehind(name);
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+}
+
 afterEach(cleanup);
 
 describe("a day on a phone", () => {
@@ -47,14 +58,31 @@ describe("a day on a phone", () => {
     expect(container.querySelectorAll("li .app-hatch")).toHaveLength(1);
   });
 
-  it("books somebody from their name, and changes a day off from the day off", () => {
-    const { onBook, onTimeOff, ...rest } = actions();
-    render(<DayList week={week} date={TUE} onBook={onBook} onTimeOff={onTimeOff} {...rest} onDate={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /Book Ali on/ }));
+  it("books somebody from their name, moves what they have, and changes a day off from the day off", () => {
+    const { onBook, onMoveDay, onTimeOff, ...rest } = actions();
+    render(<DayList week={week} date={TUE} {...{ onBook, onMoveDay, onTimeOff }} {...rest} onDate={vi.fn()} />);
+    choose(/^S Sam$|^Sam$/, "Move visits");
+    expect(onMoveDay).toHaveBeenCalledWith(TUE, "sam");
+    choose(/Ali/, "Book a task");
     expect(onBook).toHaveBeenCalledWith("ali", TUE);
-    expect(screen.queryByRole("button", { name: /Book Mia on/ })).toBeNull();
+    choose(/Ali/, "Time off");
+    expect(onTimeOff).toHaveBeenCalledWith(week.people[2]);
+    expect(itemsBehind(/^M Mia$|^Mia$/)).toEqual(["Time off"]);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: /Time off for Mia/ }));
-    expect(onTimeOff).toHaveBeenCalledWith(week.people[1]);
+    expect(onTimeOff).toHaveBeenLastCalledWith(week.people[1]);
+  });
+
+  it("is only a name to somebody who can't change anything", () => {
+    render(<DayList week={week} date={TUE} {...actions()} canBook={false} canSetOff={() => false} onDate={vi.fn()} />);
+    expect(screen.getByText("Ali").closest("button")).toBeNull();
+  });
+
+  it("says a visit on a day off needs a look, without saying the day off twice", () => {
+    const booked = { ...week, bookings: [visit("b3", "mia", WED, { warning: { reason: "off" } })] };
+    render(<DayList week={booked} date={WED} {...actions()} onDate={vi.fn()} />);
+    expect(screen.getAllByText(/Day off/)).toHaveLength(1);
+    expect(within(screen.getByRole("button", { name: /Paint the hall/ })).getByRole("img", { name: "Needs a look" })).toBeInstanceOf(Element);
   });
 
   it("folds the people who never work that day into one line", () => {
@@ -68,19 +96,14 @@ describe("a day on a phone", () => {
     expect(within(screen.getByRole("button", { name: /^Wed/ })).getByRole("img", { name: "Needs a look" })).toBeInstanceOf(Element);
     expect(within(screen.getByRole("button", { name: /^Tue/ })).queryByRole("img")).toBeNull();
   });
-
-  it("leaves out the name of the only person there is", () => {
-    render(<DayList week={{ ...week, people: [week.people[0]] }} date={MON} {...actions()} onDate={vi.fn()} />);
-    expect(screen.queryByText("Sam")).toBeNull();
-    expect(screen.getByText("Nothing booked").isConnected).toBe(true);
-  });
 });
 
 describe("the week", () => {
   it("says a day off once, on its first day, and moves a day from its heading", () => {
     const { onMoveDay, ...rest } = actions();
     const { container } = render(<WeekGrid week={week} onMoveDay={onMoveDay} {...rest} onDropTask={vi.fn()} onMove={vi.fn()} />);
-    expect(container.querySelectorAll("td.app-hatch")).toHaveLength(2);
+    // Two days off, and three people's weekends.
+    expect(container.querySelectorAll("td.app-hatch")).toHaveLength(8);
     expect(screen.getAllByText(/Day off/)).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Move Tuesday, December 8" }));
     expect(onMoveDay).toHaveBeenCalledWith(TUE);

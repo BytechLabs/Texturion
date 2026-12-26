@@ -1,7 +1,7 @@
 "use client";
 
 import { roleHasCapability } from "@loonext/shared";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -19,18 +19,18 @@ import { useMe } from "@/lib/api/me";
 import { useCreateTask } from "@/lib/api/tasks";
 import type { BusinessHours } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
-import { browserTimezone, formatScheduleDay, formatWallDays } from "@/lib/format/time";
+import { browserTimezone, formatScheduleDay } from "@/lib/format/time";
 import { replaceSearch } from "@/lib/url/search-state";
 import { cn } from "@/lib/utils";
 
 import { BookingForm } from "./booking-form";
 import type { BookingStart } from "./booking-form";
-import { dayKey, mondayOf, shiftDay, todayInZone, WEEK_DAYS } from "./day-keys";
+import { dayKey, mondayOf, todayInZone } from "./day-keys";
 import { FillWeekForm } from "./fill-week-form";
 import { MoveDayForm } from "./move-day-form";
 import { changeFor, tasksToBook, usePlannerWeek, useSaveBookings, useSaveHours, useTimeOff, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek, TimeOff } from "./planner-data";
-import { DayList, ToBook, ToBookLine, WeekGrid } from "./planner-views";
+import { DayList, ToBook, ToBookLine, WeekGrid, WeekNav } from "./planner-views";
 import { NO_CONVERSATION } from "./task-format";
 import { TimeOffForm } from "./time-off-form";
 import { useTaskDrawer } from "./use-task-drawer";
@@ -60,9 +60,8 @@ export function Planner() {
   const createTask = useCreateTask(NO_CONVERSATION);
   const [form, setForm] = useState<BookingStart | null>(() => (askedTask ? { taskId: askedTask } : null));
   const [filling, setFilling] = useState(false);
-  const [moving, setMoving] = useState<string | null>(null);
-  /** Whose days off are open. Undefined is nobody chosen yet. */
-  const [offFor, setOffFor] = useState<{ personId?: string } | null>(null);
+  const [moving, setMoving] = useState<{ date: string; personId?: string } | null>(null);
+  const [offFor, setOffFor] = useState<PlannerPerson | null>(null);
   const [hoursFor, setHoursFor] = useState<PlannerPerson | null>(null);
   const week = query.data;
 
@@ -142,7 +141,6 @@ export function Planner() {
   }
 
   const canSetOff = (person: PlannerPerson) => canSetHours || person.id === me.data?.user_id;
-  const canSetAnyOff = week?.people.some(canSetOff) ?? false;
   const toBook = week && {
     week, canBook, onBookAll: () => setFilling(true),
     onPick: (task: PlannerTask) => (canBook ? setForm({ taskId: task.id, from: date < today ? today : date }) : openTask(task.id)),
@@ -151,33 +149,17 @@ export function Planner() {
 
   const actions = {
     canBook,
-    onBook: (assigneeId: string | null, day: string) => setForm({ assigneeId, date: day }),
+    onBook: (assigneeId: string | null, day?: string) => setForm(day ? { assigneeId, date: day } : { assigneeId, from: date < today ? today : date }),
     onOpen: (booking: PlannerBooking) => (canBook ? setForm({ booking }) : openTask(booking.task_id)),
-    onMoveDay: setMoving,
+    onMoveDay: (day: string, personId?: string) => setMoving({ date: day, personId }),
     canSetOff,
-    onTimeOff: (person?: PlannerPerson) => setOffFor({ personId: person?.id }),
+    onTimeOff: setOffFor,
   };
 
   return (
     <PageFrame className="space-y-5">
       <PageHeader title={t("tasks.planner")}
-        views={
-          <div className="flex flex-wrap items-center gap-1">
-            <Button variant="ghost" size="icon" aria-label={t("tasks.planPrevWeek")} onClick={() => goTo(shiftDay(date, -WEEK_DAYS))}>
-              <ChevronLeft strokeWidth={1.75} aria-hidden />
-            </Button>
-            <span className="min-w-32 text-center text-sm font-medium tabular-nums">
-              {formatWallDays(monday, shiftDay(monday, WEEK_DAYS - 1), t.locale)}
-            </span>
-            <Button variant="ghost" size="icon" aria-label={t("tasks.planNextWeek")} onClick={() => goTo(shiftDay(date, WEEK_DAYS))}>
-              <ChevronRight strokeWidth={1.75} aria-hidden />
-            </Button>
-            {date !== today && <Button variant="ghost" size="sm" onClick={() => goTo(today)}>{t("tasks.today")}</Button>}
-          </div>
-        }
-        secondary={canSetAnyOff && <Button variant="outline" size="sm" className="hidden lg:inline-flex" onClick={() => setOffFor({})}>
-          {t("tasks.planTimeOff")}
-        </Button>}
+        views={<WeekNav date={date} today={today} onDate={goTo} className="hidden lg:flex" />}
         primary={canBook && <Button size="sm" disabled={!week} onClick={() => setForm({ from: date < today ? today : date })}>
           <Plus strokeWidth={1.75} aria-hidden />{t("tasks.planBookTask")}
         </Button>}
@@ -206,14 +188,14 @@ export function Planner() {
         }} />}
       </Dialog>
       <Dialog open={moving !== null && week !== undefined} onOpenChange={(open) => { if (!open) setMoving(null); }}>
-        {moving && week && <MoveDayForm week={week} date={moving} saving={saving} onMove={(change, message) => {
+        {moving && week && <MoveDayForm week={week} {...moving} saving={saving} onMove={(change, message) => {
           save(change, message);
           setMoving(null);
         }} />}
       </Dialog>
       <Dialog open={offFor !== null && week !== undefined} onOpenChange={(open) => { if (!open) setOffFor(null); }}>
         {offFor && week && <TimeOffForm week={week} people={week.people.filter(canSetOff)}
-          startWith={offFor.personId ?? me.data?.user_id} saving={timeOff.saving}
+          startWith={offFor.id} saving={timeOff.saving}
           onSave={(person, from, to) => void saveTimeOff(person.id, from, to).catch(() => {})}
           onRemove={(person, off) => void removeTimeOff(person.id, off).catch(() => {})}
           onHours={canSetHours ? (person) => {
