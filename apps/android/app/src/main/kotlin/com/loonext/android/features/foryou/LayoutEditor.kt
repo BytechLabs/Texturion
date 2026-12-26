@@ -1,15 +1,18 @@
 package com.loonext.android.features.foryou
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragIndicator
@@ -28,14 +31,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +50,8 @@ import com.loonext.android.core.dashboard.LayoutEntry
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.features.thread.ActionMenu
+import com.loonext.android.features.thread.LineAction
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
@@ -100,8 +105,9 @@ internal class PageArrangement(
 }
 
 /**
- * The page as one list, in its order. Each row is dragged to its place, and
- * says whether it is a line, stays open, or isn't there. Mirrors
+ * The page as one list, in its order. Each row is dragged to its place, or
+ * moved from what pressing its handle opens, and says whether it is a line,
+ * stays open, or isn't there. Mirrors
  * apps/web/src/components/for-you/arrange-page.tsx.
  */
 @Composable
@@ -143,6 +149,7 @@ private fun ShownPanels(page: PageArrangement) {
     var order by remember(saved) { mutableStateOf(saved) }
     var dragged by remember { mutableStateOf<String?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
+    var menuOf by remember { mutableStateOf<String?>(null) }
     val heights = remember { mutableStateMapOf<String, Int>() }
 
     fun drag(id: String, by: Float) {
@@ -160,10 +167,10 @@ private fun ShownPanels(page: PageArrangement) {
             val label = DashboardLayouts.label(id, LocalAppLocale.current)
             val held = dragged == id
             val up = saved.getOrNull(saved.indexOf(id) - 1)?.let { over ->
-                CustomAccessibilityAction(t("inbox.forYouMoveUp")) { page.moveTo(id, over); true }
+                LineAction(t("inbox.forYouMoveUp")) { page.moveTo(id, over) }
             }
             val down = saved.getOrNull(saved.indexOf(id) + 1)?.let { under ->
-                CustomAccessibilityAction(t("inbox.forYouMoveDown")) { page.moveTo(id, under); true }
+                LineAction(t("inbox.forYouMoveDown")) { page.moveTo(id, under) }
             }
             val move = t("inbox.forYouMovePanel", "panel" to label)
             Column(
@@ -175,29 +182,32 @@ private fun ShownPanels(page: PageArrangement) {
             ) {
                 if (index > 0) RowDivider()
                 ArrangeRow(id, sizes[id], page) {
-                    Icon(
-                        Icons.Outlined.DragIndicator,
-                        contentDescription = move,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .semantics { customActions = listOfNotNull(up, down) }
-                            .draggable(
-                                rememberDraggableState { by -> drag(id, by) },
-                                Orientation.Vertical,
-                                startDragImmediately = true,
-                                onDragStarted = {
-                                    dragged = id
-                                    offset = 0f
-                                },
-                                onDragStopped = {
-                                    dragged = null
-                                    val target = saved.getOrNull(order.indexOf(id))
-                                    if (target != null && target != id) page.moveTo(id, target)
-                                },
-                            )
-                            .size(48.dp)
-                            .padding(14.dp),
-                    )
+                    Box {
+                        Icon(
+                            Icons.Outlined.DragIndicator,
+                            contentDescription = move,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(enabled = saved.size > 1, role = Role.DropdownList) { menuOf = id }
+                                .draggable(
+                                    rememberDraggableState { by -> drag(id, by) },
+                                    Orientation.Vertical,
+                                    onDragStarted = {
+                                        dragged = id
+                                        offset = 0f
+                                    },
+                                    onDragStopped = {
+                                        dragged = null
+                                        val target = saved.getOrNull(order.indexOf(id))
+                                        if (target != null && target != id) page.moveTo(id, target)
+                                    },
+                                )
+                                .size(48.dp)
+                                .padding(14.dp),
+                        )
+                        ActionMenu(menuOf == id, onDismiss = { menuOf = null }, listOfNotNull(up, down))
+                    }
                 }
             }
         }

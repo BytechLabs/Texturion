@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
@@ -249,13 +248,13 @@ class ForYouPageTest {
     }
 
     @Test
-    fun `a screen reader moves a panel too, past one that is hidden`() {
+    fun `a panel moves without dragging it, past one that is hidden`() {
         layout = DashboardLayout(listOf("unassigned", "pipeline", "tasks").map { LayoutEntry(it, DashboardLayouts.LINE) })
         hidden = listOf("pipeline")
         arrange()
-        val actions = compose.onNodeWithContentDescription("Move My other tasks").fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        assertEquals(listOf("Move up"), actions.map { it.label })
-        compose.runOnUiThread { actions.single().action() }
+        compose.onNodeWithContentDescription("Move My other tasks").performClick()
+        compose.onNodeWithText("Move down").assertDoesNotExist()
+        compose.onNodeWithText("Move up").performClick()
         assertEquals(listOf("tasks", "unassigned", "pipeline"), layout!!.panels.map { it.id })
     }
 

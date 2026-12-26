@@ -599,6 +599,21 @@ describe("a page the member arranged (#736)", () => {
     expect(howItShows("Recent calls").textContent).toBe("Open, full width");
   });
 
+  it("moves one without dragging it", () => {
+    seeded();
+    state.layout = { panels: [{ id: "tasks", size: "line" }, { id: "recent_calls", size: "line" }] };
+    show();
+    fireEvent.click(line(/^Arrange this page$/));
+    const handle = line(/^Move Recent calls$/);
+    handle.setPointerCapture = () => undefined;
+    fireEvent.pointerDown(handle, { pointerId: 1 });
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    expect(screen.queryByRole("menuitem", { name: "Move down" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
+    expect(lastSaved().map(({ id }) => id)).toEqual(["recent_calls", "tasks"]);
+  });
+
   it("moves one with the arrow keys", () => {
     seeded();
     state.layout = { panels: [{ id: "tasks", size: "line" }, { id: "recent_calls", size: "line" }] };

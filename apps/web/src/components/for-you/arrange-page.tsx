@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 
 import { PANEL_LABEL_KEYS, PANEL_SIZE_KEYS } from "@/components/for-you/panel-catalogue";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { useT } from "@/i18n/provider";
@@ -25,8 +26,9 @@ export interface Arranging {
 
 /**
  * #736: the page as one list, in its order. Each row is dragged to its place,
- * and says whether it is a line, stays open, or isn't there. Beside the page
- * on a computer, which changes as they go.
+ * or moved from what pressing its handle opens, and says whether it is a line,
+ * stays open, or isn't there. Beside the page on a computer, which changes as
+ * they go.
  */
 export function ArrangePage({
   open,
@@ -45,6 +47,7 @@ export function ArrangePage({
   const hasWidths = useIsXl();
   const list = useRef<HTMLUListElement>(null);
   const [dragged, setDragged] = useState<{ id: LayoutPanelId; to: number } | null>(null);
+  const [menuOf, setMenuOf] = useState<LayoutPanelId | null>(null);
   const shown = new Map(entries.map(({ id, size }) => [id, size]));
   const ids = entries.map(({ id }) => id);
   const order = dragged
@@ -58,6 +61,7 @@ export function ArrangePage({
   };
   const drop = () => {
     if (dragged && ids[dragged.to] !== dragged.id) onMoveTo(dragged.id, ids[dragged.to]);
+    else if (dragged && ids.length > 1) setMenuOf(dragged.id);
     setDragged(null);
   };
 
@@ -96,30 +100,37 @@ export function ArrangePage({
                 key={id}
                 className={cn("flex min-h-14 items-center gap-1 bg-app-paper pl-1 pr-4", dragged?.id === id && "relative bg-app-hover app-shadow-float")}
               >
-                <button
-                  type="button"
-                  aria-label={t("inbox.forYouMovePanel", { panel })}
-                  onPointerDown={(event) => {
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    setDragged({ id, to: ids.indexOf(id) });
-                  }}
-                  onPointerMove={(event) => dragged && drag(id, event.clientY)}
-                  onPointerUp={drop}
-                  onPointerCancel={() => setDragged(null)}
-                  onKeyDown={(event) => {
-                    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
-                    const target = step && ids[ids.indexOf(id) + step];
-                    if (!target) return;
-                    event.preventDefault();
-                    onMoveTo(id, target);
-                    // Its row has moved, which takes the focus off it.
-                    const handle = event.currentTarget;
-                    requestAnimationFrame(() => handle.focus());
-                  }}
-                  className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-app-ctrl text-app-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
-                >
-                  <GripVertical className="size-4" strokeWidth={1.75} aria-hidden />
-                </button>
+                <DropdownMenu open={menuOf === id} onOpenChange={(isOpen) => setMenuOf(isOpen ? id : null)}>
+                  <DropdownMenuTrigger
+                    aria-label={t("inbox.forYouMovePanel", { panel })}
+                    onPointerDown={(event) => {
+                      // Its menu waits for the finger to lift, in case it is dragged.
+                      event.preventDefault();
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      setDragged({ id, to: ids.indexOf(id) });
+                    }}
+                    onPointerMove={(event) => dragged && drag(id, event.clientY)}
+                    onPointerUp={drop}
+                    onPointerCancel={() => setDragged(null)}
+                    onKeyDown={(event) => {
+                      const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+                      const target = step && ids[ids.indexOf(id) + step];
+                      if (!target) return;
+                      event.preventDefault();
+                      onMoveTo(id, target);
+                      // Its row has moved, which takes the focus off it.
+                      const handle = event.currentTarget;
+                      requestAnimationFrame(() => handle.focus());
+                    }}
+                    className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-app-ctrl text-app-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+                  >
+                    <GripVertical className="size-4" strokeWidth={1.75} aria-hidden />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    {id !== ids[0] && <DropdownMenuItem onSelect={() => onMoveTo(id, ids[ids.indexOf(id) - 1])}>{t("inbox.forYouMoveUp")}</DropdownMenuItem>}
+                    {id !== ids.at(-1) && <DropdownMenuItem onSelect={() => onMoveTo(id, ids[ids.indexOf(id) + 1])}>{t("inbox.forYouMoveDown")}</DropdownMenuItem>}
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <span className="min-w-0 flex-1 text-[14px] font-medium text-app-ink">{panel}</span>
                 {picker(id)}
               </li>
