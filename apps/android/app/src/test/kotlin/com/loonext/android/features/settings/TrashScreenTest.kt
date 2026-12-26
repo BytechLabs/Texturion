@@ -90,6 +90,8 @@ class TrashScreenTest {
     fun `pressing a row opens what it was, and restoring closes it`() {
         press("(416) 555-0134")
         waitFor("Includes the task \u201CReplace the tap\u201D")
+        // On the row and in the sheet.
+        assertEquals(2, count("Erased within a day"))
         compose.onNodeWithContentDescription("by Sam Okafor", substring = true).assertIsDisplayed()
         press("Restore")
         waitFor("Restored")

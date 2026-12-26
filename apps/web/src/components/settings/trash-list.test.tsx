@@ -89,6 +89,7 @@ describe(TrashList, () => {
     expect([...signs].map((sign) => sign.textContent)).toEqual(["Erased within a day"]);
     expect(signs[0].querySelector("svg")).not.toBeNull();
     expect(screen.getAllByText("30 days left")).toHaveLength(1);
+    expect(openRow(/Erased within a day/).getByText("Erased within a day")).toBeInstanceOf(Element);
   });
 
   it("opens what it was and who deleted it, with Restore as the one main action", () => {

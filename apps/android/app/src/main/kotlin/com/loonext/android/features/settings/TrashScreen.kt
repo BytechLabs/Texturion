@@ -3,6 +3,7 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -279,6 +280,11 @@ private fun kindIcon(item: TrashItem): ImageVector = when (item.kind) {
     else -> Icons.Outlined.Delete
 }
 
+/** The sign of a thing about to go, in the list and in what the row opens. */
+@Composable
+private fun LastDaySign(item: TrashItem, say: Say) =
+    StatusPill(trashDaysLeftLabel(item.purge_after, say), PillTone.Warn, icon = Icons.Outlined.WarningAmber)
+
 /** One deleted thing. Only one about to go has a sign; the rest say how many days they have. */
 @Composable
 private fun TrashRow(item: TrashItem, onOpen: () -> Unit) {
@@ -301,11 +307,7 @@ private fun TrashRow(item: TrashItem, onOpen: () -> Unit) {
                 modifier = Modifier.size(IconSize.Large),
             )
         },
-        state = if (isLastDay) {
-            { StatusPill(left, PillTone.Warn, icon = Icons.Outlined.WarningAmber) }
-        } else {
-            null
-        },
+        state = if (isLastDay) ({ LastDaySign(item, say) }) else null,
         onOpen = onOpen,
     )
 }
@@ -382,6 +384,10 @@ private fun TrashSheet(
 
     SettingSheet(title = kind, onDismiss = onDismiss) {
         if (trashIsPhoto(item)) TrashedPhoto(kind, loadPhoto)
+        if (trashDaysLeft(item.purge_after) == 0) {
+            LastDaySign(item, say)
+            Spacer(Modifier.height(8.dp))
+        }
         // A file with no name, or a voicemail with no length, has only its kind to show.
         if (who != kind) {
             CopyablePhoneNumber(
