@@ -66,6 +66,7 @@ class QuoteRowTest {
         onRevise = { pressed += "revise" },
         onBook = { pressed += "book $it" },
         onAskForPayment = if (canCharge) ({ pressed += "pay" }) else null,
+        onSaidYes = { pressed += "yes" },
         onDecision = { pressed += it.name },
         onEdit = {},
         onDelete = {},
@@ -100,15 +101,17 @@ class QuoteRowTest {
 
     @Test
     fun `an open quote can be followed up and changed by pressing it`() {
-        show(quote(QuoteStatus.SENT, listOf("remind", "revise", "withdraw", "decline")))
+        show(quote(QuoteStatus.SENT, listOf("remind", "revise", "accept", "withdraw", "decline")))
         compose.onNodeWithText("Send a reminder").assertDoesNotExist()
         more()
         compose.onNodeWithText("Send a reminder").performClick()
         more()
         compose.onNodeWithText("Change").performClick()
         more()
+        compose.onNodeWithText("They said yes").performClick()
+        more()
         compose.onNodeWithText("Withdraw").performClick()
-        assertEquals(listOf("remind", "revise", "Withdraw"), pressed)
+        assertEquals(listOf("remind", "revise", "yes", "Withdraw"), pressed)
     }
 
     @Test

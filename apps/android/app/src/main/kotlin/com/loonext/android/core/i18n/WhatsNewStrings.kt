@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.yesOnThePhoneTitle" to "A yes on the phone counts too",
+        "whatsNew.yesOnThePhoneBody" to "When a customer says yes to a quote in a call, press the quote and choose “They said yes”. The work is ready to book, and Undo takes back a slip.",
         "whatsNew.whatTheyNeedFirstTitle" to "See what a customer needs first",
         "whatsNew.whatTheyNeedFirstBody" to "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
         "whatsNew.taskChecklistsTitle" to "Give a task a checklist",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.setupInTheAppBody" to "Set up a business in the Android and iPhone apps: its name, a number, the plan and US registration. If the carriers ever need something from you, your phone says so and opens the page to fix it.",
         "whatsNew.moreOnThePhoneTitle" to "Do more from your phone",
         "whatsNew.moreOnThePhoneBody" to "Pick several contacts or conversations, then tag or delete them together. Add files to a note you saved, unblock a number in Settings, and fix a paused text right where you write it.",
-        "whatsNew.teamJoinAndLeaveTitle" to "Joining and leaving your team is easier",
-        "whatsNew.teamJoinAndLeaveBody" to "People you invite can join from the website or a phone, without the email link. When you remove someone, their conversations, tasks and visits move to you or whoever you pick.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.yesOnThePhoneTitle" to "Un oui au téléphone compte aussi",
+        "whatsNew.yesOnThePhoneBody" to "Quand un client dit oui à un devis au téléphone, touchez le devis et choisissez « Le client a dit oui ». Le travail est prêt à planifier, et Annuler corrige une erreur.",
         "whatsNew.whatTheyNeedFirstTitle" to "Voyez d’abord ce qu’il faut au client",
         "whatsNew.whatTheyNeedFirstBody" to "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
         "whatsNew.taskChecklistsTitle" to "Ajoutez une liste de contrôle à une tâche",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.setupInTheAppBody" to "Configurez une entreprise dans les apps Android et iPhone : nom, numéro, forfait et inscription américaine. Si les opérateurs ont besoin de vous, votre téléphone vous le dit et ouvre la bonne page.",
         "whatsNew.moreOnThePhoneTitle" to "Faites-en plus sur votre téléphone",
         "whatsNew.moreOnThePhoneBody" to "Choisissez plusieurs clients ou conversations, puis étiquetez-les ou supprimez-les ensemble. Ajoutez des fichiers à une note, débloquez un numéro et réglez un texto bloqué sur place.",
-        "whatsNew.teamJoinAndLeaveTitle" to "Rejoindre et quitter l’équipe, plus simplement",
-        "whatsNew.teamJoinAndLeaveBody" to "Une personne invitée rejoint l’équipe sur le site ou un téléphone, sans le lien du courriel. Quand vous retirez quelqu’un, ses conversations, tâches et visites passent à vous ou à la personne choisie.",
     )
 }

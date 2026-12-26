@@ -119,7 +119,7 @@ final class ConversationPicturesTests: XCTestCase {
         {"id":"q1","conversation_id":"c1","contact_id":"k1","amount_cents":185000,"currency":"usd",
          "description":"Replace the water heater","status":"viewed","effective_status":"viewed",
          "expires_at":"\(from(hours: 200))","sent_at":"\(at(3, 11, 0))","created_at":"\(at(3, 11, 0))",
-         "allowed_actions":["remind","revise","withdraw","decline"],"task":null}
+         "allowed_actions":["remind","revise","accept","decline","withdraw"],"task":null}
         """
     }
 
@@ -241,7 +241,7 @@ final class ConversationPicturesTests: XCTestCase {
 
     private var lostQuote: String {
         quoted.replacingOccurrences(of: "viewed", with: "draft")
-            .replacingOccurrences(of: #"["remind","revise","withdraw","decline"]"#, with: #"["send","edit","delete"]"#)
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: #"["send","edit","delete"]"#)
             .replacingOccurrences(of: #""task":null"#, with: #""failed_text":{"message_id":"m0","send_again":true}"#)
     }
 
@@ -287,6 +287,16 @@ final class ConversationPicturesTests: XCTestCase {
         try await keepBehind(
             "conversation behind the line today",
             customer(tasks: [visitToday(), task("t2", "Order the filters"), waits])
+        ) { open in self.behindTheLine(open) }
+    }
+
+    func testAYesToAQuoteOffersTheBookingBesideIt() async throws {
+        let yes = quoted.replacingOccurrences(of: "viewed", with: "accepted")
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: #"["undo_acceptance"]"#)
+            .replacingOccurrences(of: #""task":null"#, with: #""task":{"id":"t9","booked":false}"#)
+        try await keepBehind(
+            "conversation said yes behind the line",
+            customer(tasks: [task("t9", "Replace the water heater"), task("t2", "Order the filters")], owesMoney: false, quotes: [yes])
         ) { open in self.behindTheLine(open) }
     }
 

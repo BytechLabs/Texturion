@@ -159,7 +159,7 @@ const ALLOWED_NEXT: Record<QuoteStatus, readonly QuoteStatus[]> = {
   sent: ["viewed", "accepted", "declined", "withdrawn", "expired"],
   // Viewing is not answering: a customer who opened it can still do either.
   viewed: ["accepted", "declined", "withdrawn", "expired"],
-  accepted: ["viewed"],
+  accepted: ["sent", "viewed"],
   declined: [],
   withdrawn: [],
   expired: [],
