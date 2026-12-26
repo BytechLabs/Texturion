@@ -232,13 +232,23 @@ export const VOICE_OVERAGE_CENTS_PER_MINUTE = 1;
 // usage pipeline, so the segment quota + overage billing bound them like text.
 
 /**
- * #121 (supersedes D30's budgets): storage is FREE — no per-plan pools, no
- * caps, nothing pauses. The only storage backstop left is ALERTING: when a
+ * The most file storage a workspace may fill with its own uploads: files on notes,
+ * comments and tasks, with the Trash included. A customer's texted photos are never
+ * refused and do not count. Both numbers are tiers below, so the warning emails
+ * arrive before the ceiling does.
+ */
+export const PLAN_FILE_STORAGE_GB: Record<PlanId, number> = {
+  starter: 100,
+  pro: 400,
+};
+
+/**
+ * #121 (supersedes D30's budgets): storage is FREE — nothing is billed. When a
  * company's total stored bytes (attachments + MMS media) crosses one of
  * these absolute tiers, the usage-alerts cron emails the customer AND
  * alerts ops once per tier per period, and a human takes it from
  * there under the fair-use policy. Tiers escalate so a runaway tenant keeps
- * re-alerting as it doubles.
+ * re-alerting as it doubles. Uploads stop at PLAN_FILE_STORAGE_GB.
  */
 export const STORAGE_ABUSE_TIERS_GB = [25, 50, 100, 200, 400] as const;
 

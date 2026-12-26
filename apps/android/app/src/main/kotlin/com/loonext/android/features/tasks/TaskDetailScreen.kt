@@ -67,6 +67,7 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.model.addressProvenanceLabel
+import com.loonext.android.core.model.canDeleteFile
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.core.net.ApiErrorCode
@@ -447,14 +448,11 @@ private fun TaskDetailContent(
                         mutations = mutations,
                         companyId = companyId,
                         nameOf = nameOf,
-                        onDeleted = if (MemberRole.has(role, Capability.CONVERSATIONS_NOTE)) {
-                            {
-                                onChanged()
-                                editor.refresh()
-                            }
-                        } else {
-                            null
+                        onDeleted = {
+                            onChanged()
+                            editor.refresh()
                         },
+                        canDeleteFile = { canDeleteFile(role, me.user_id, it.uploaded_by_user_id) },
                         onError = editor::report,
                     )
                     TaskLinksSection(

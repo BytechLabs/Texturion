@@ -1,5 +1,7 @@
 "use client";
 
+import { roleHasCapability } from "@loonext/shared";
+
 import { PageFrame } from "@/components/ui/page-frame";
 import { PageHeader } from "@/components/ui/page-header";
 import { Upload } from "lucide-react";
@@ -19,8 +21,8 @@ import { useActiveCompany } from "@/lib/company/provider";
 import { contactsViewFromSearch } from "@/lib/url/contact-list-url";
 
 /**
- * /contacts (G6): searchable table + the import/export toolbar (D20). Export is
- * any member (read-only); import (CSV · vCard · Pick from phone) is owner/admin.
+ * /contacts (G6): searchable table + the import/export toolbar (D20). Export and
+ * import (CSV · vCard · Pick from phone) are owner/admin.
  * The search and the tag live in the URL, so export mirrors the current view;
  * the page owns the open import dialog so the empty state can open the CSV
  * wizard too.
@@ -29,6 +31,7 @@ export default function ContactsPage() {
   const t = useT();
   const { role } = useActiveCompany();
   const canImport = role === "owner" || role === "admin";
+  const canExport = roleHasCapability(role, "contacts.bulk");
   const [importSource, setImportSource] = useState<ImportSource>(null);
   const [picking, setPicking] = useState(false);
   const { query, tagId } = contactsViewFromSearch(useSearchParams());
@@ -50,6 +53,7 @@ export default function ContactsPage() {
         secondary={
           <ContactsActions
             canImport={canImport}
+            canExport={canExport}
             query={query}
             tagId={tagId}
             importSource={importSource}

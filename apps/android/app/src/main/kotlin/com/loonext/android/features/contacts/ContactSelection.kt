@@ -164,6 +164,7 @@ internal fun BoxScope.ContactSelectionBar(
     canTag: Boolean,
     canMerge: Boolean,
     canDelete: Boolean,
+    canExport: Boolean,
     exporting: Boolean,
     onExport: () -> Unit,
     onMerge: (DuplicatePair) -> Unit,
@@ -181,10 +182,15 @@ internal fun BoxScope.ContactSelectionBar(
             SELECT_ALL_ACTION, "contactsTasks.selectAll", ActionGroup.PRIMARY,
             allowed = picked.size < shown.size, count = shown.size,
         ),
-        RecordAction(EXPORT_ACTION, "contactsTasks.exportCsv", ActionGroup.PRIMARY),
+        RecordAction(EXPORT_ACTION, "contactsTasks.exportCsv", ActionGroup.PRIMARY, allowed = canExport),
         RecordAction(
             MERGE_ACTION, "contactsTasks.merge", ActionGroup.STATE,
             allowed = canMerge && picked.size == 2,
+        ),
+        RecordAction(
+            DELETE_ACTION, "common.delete", ActionGroup.DANGER,
+            // One contact's own menu has its own Delete.
+            allowed = canDelete && single == null, destructive = true,
         ),
     )
     fun run(actionId: String) {
@@ -207,6 +213,7 @@ internal fun BoxScope.ContactSelectionBar(
         menuLabel = single?.let {
             t("recordMenu.moreActionsFor", "name" to (it.name?.ifBlank { null } ?: formatPhone(it.phone_e164)))
         },
+        hasMenu = single != null || listActions.any { it.allowed },
     ) { isOpen, onDismiss ->
         if (single != null) {
             menuForOne(single, ContactMenuExtras(listActions, ::run), isOpen, onDismiss)
@@ -214,10 +221,7 @@ internal fun BoxScope.ContactSelectionBar(
             RecordMenu(
                 expanded = isOpen,
                 onDismiss = onDismiss,
-                actions = listActions + RecordAction(
-                    DELETE_ACTION, "common.delete", ActionGroup.DANGER,
-                    allowed = canDelete, destructive = true,
-                ),
+                actions = listActions,
                 onSelect = { actionId, _ -> run(actionId) },
             )
         }

@@ -100,9 +100,9 @@ export const miscEn = {
   fileDeleteFailed: "Couldn't delete that file. Try again.",
   deleteFileTitle: "Delete this file?",
   deleteFileNamedBody:
-    "\"{name}\" is removed for everyone on the crew. This can't be undone.",
+    "\"{name}\" is removed for everyone on the crew. An owner or admin can restore it from the Trash for 30 days.",
   deleteFileBody:
-    "This file is removed for everyone on the crew. This can't be undone.",
+    "This file is removed for everyone on the crew. An owner or admin can restore it from the Trash for 30 days.",
   deleteFileAction: "Delete file",
 
   /* Attachments — drawing on a photo (photo-markup-dialog.tsx). The tool
@@ -426,9 +426,9 @@ export const miscFr: Translated<typeof miscEn> = {
   fileDeleteFailed: "Impossible de supprimer ce fichier. Réessayez.",
   deleteFileTitle: "Supprimer ce fichier ?",
   deleteFileNamedBody:
-    "« {name} » est retiré pour toute l'équipe. Cette action est irréversible.",
+    "« {name} » est retiré pour toute l'équipe. Un propriétaire ou un administrateur peut le restaurer depuis la corbeille pendant 30 jours.",
   deleteFileBody:
-    "Ce fichier est retiré pour toute l'équipe. Cette action est irréversible.",
+    "Ce fichier est retiré pour toute l'équipe. Un propriétaire ou un administrateur peut le restaurer depuis la corbeille pendant 30 jours.",
   deleteFileAction: "Supprimer le fichier",
 
   markupTitle: "Pointez quelque chose",

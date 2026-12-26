@@ -875,10 +875,10 @@ export const settingsMoreEn = {
   storageOther: "Other files",
   storageEmpty:
     "Nothing stored yet. Attachments in and out, files on notes, and " +
-    "voicemail recordings are all free on every plan, with no caps.",
+    "voicemail recordings are all free on every plan.",
   storageTotal: "{size} stored",
-  storageFree: "Free on every plan, no caps",
-  storageBarAria: "Storage: {parts}. Free on every plan, no caps.",
+  storageFree: "Free on every plan",
+  storageBarAria: "Storage: {parts}. Free on every plan.",
   storageBarPart: "{size} {kind}",
 
   /* The timezone picker (D15) */
@@ -1946,11 +1946,11 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   storageEmpty:
     "Rien de stocké pour l'instant. Les pièces jointes reçues et envoyées, " +
     "les fichiers sur les notes et les enregistrements de boîte vocale sont " +
-    "gratuits sur tous les forfaits, sans plafond.",
+    "gratuits sur tous les forfaits.",
   storageTotal: "{size} stockés",
-  storageFree: "Gratuit sur tous les forfaits, sans plafond",
+  storageFree: "Gratuit sur tous les forfaits",
   storageBarAria:
-    "Stockage : {parts}. Gratuit sur tous les forfaits, sans plafond.",
+    "Stockage : {parts}. Gratuit sur tous les forfaits.",
   storageBarPart: "{size} de {kind}",
 
   timezoneSearchPlaceholder: "Rechercher un fuseau horaire…",

@@ -78,6 +78,8 @@ fun BoxScope.SelectionBar(
     isBusy: Boolean = false,
     /** What the menu's button is called when one row is picked and the menu is that row's own. */
     menuLabel: String? = null,
+    /** False when nothing in the menu is allowed: no button that opens an empty menu. */
+    hasMenu: Boolean = true,
     menu: @Composable (isOpen: Boolean, onDismiss: () -> Unit) -> Unit,
 ) {
     var isMenuOpen by remember { mutableStateOf(false) }
@@ -135,7 +137,7 @@ fun BoxScope.SelectionBar(
             Box(contentAlignment = Alignment.Center) {
                 if (isBusy) {
                     LoadingIndicator()
-                } else {
+                } else if (hasMenu) {
                     IconButton(onClick = { isMenuOpen = true }) {
                         Icon(Icons.Outlined.MoreVert, contentDescription = menuLabel ?: t("recordMenu.moreActions"))
                     }

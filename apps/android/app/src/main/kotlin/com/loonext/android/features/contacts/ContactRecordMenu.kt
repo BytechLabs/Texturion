@@ -98,6 +98,7 @@ internal fun ContactRecordMenu(
                 canBlock = false,
                 canDelete = canDelete,
                 canExport = false,
+                canOptIn = contact.can_opt_in != false,
             ),
         ).filterNot { it.id == ContactActionId.OPEN } + extras.actions,
         onSelect = { actionId, _ ->

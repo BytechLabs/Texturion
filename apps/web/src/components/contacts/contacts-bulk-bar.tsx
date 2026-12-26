@@ -35,6 +35,7 @@ export function ContactsBulkBar({
   selected,
   canEdit,
   canMerge,
+  canExport,
   onClear,
 }: {
   selected: ContactListItem[];
@@ -42,6 +43,8 @@ export function ContactsBulkBar({
   canEdit: boolean;
   /** Merging needs `settings.manage`, the same gate as the merge route. */
   canMerge: boolean;
+  /** Exporting needs `contacts.bulk`. */
+  canExport: boolean;
   onClear: () => void;
 }) {
   const t = useT();
@@ -105,6 +108,7 @@ export function ContactsBulkBar({
         }
       : null;
 
+  const hasMenu = canExport || canDeleteRecords || (canMerge && mergePair !== null);
   const exportSelected = () =>
     exportContacts.mutate(
       { q: "", ids },
@@ -140,27 +144,31 @@ export function ContactsBulkBar({
             : undefined
         }
         menu={
-          <>
-            <DropdownMenuItem onSelect={exportSelected}>
-              <Download strokeWidth={1.75} aria-hidden />
-              {t("contacts.bulkExport")}
-            </DropdownMenuItem>
-            {canMerge && mergePair && (
-              <DropdownMenuItem onSelect={() => setMerging(mergePair)}>
-                <Merge strokeWidth={1.75} aria-hidden />
-                {t("contacts.bulkMerge")}
-              </DropdownMenuItem>
-            )}
-            {canDeleteRecords && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => setConfirmingDelete(true)}>
-                  <Trash2 strokeWidth={1.75} aria-hidden />
-                  {t("contacts.bulkDelete")}
+          hasMenu && (
+            <>
+              {canExport && (
+                <DropdownMenuItem onSelect={exportSelected}>
+                  <Download strokeWidth={1.75} aria-hidden />
+                  {t("contacts.bulkExport")}
                 </DropdownMenuItem>
-              </>
-            )}
-          </>
+              )}
+              {canMerge && mergePair && (
+                <DropdownMenuItem onSelect={() => setMerging(mergePair)}>
+                  <Merge strokeWidth={1.75} aria-hidden />
+                  {t("contacts.bulkMerge")}
+                </DropdownMenuItem>
+              )}
+              {canDeleteRecords && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onSelect={() => setConfirmingDelete(true)}>
+                    <Trash2 strokeWidth={1.75} aria-hidden />
+                    {t("contacts.bulkDelete")}
+                  </DropdownMenuItem>
+                </>
+              )}
+            </>
+          )
         }
       />
 

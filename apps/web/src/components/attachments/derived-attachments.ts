@@ -42,7 +42,7 @@ export function isImageAttachment(
  *     text's MMS media), "Note" (a file on a note in the discussion), or
  *     "Legacy" (a pre-D28 direct task upload; that door is closed).
  *   - `deletable`: ONLY generic rows (note/legacy-task) can be deleted
- *     (DELETE /v1/attachments/:id — the D30 free-space path). MMS media is a
+ *     (DELETE /v1/attachments/:id), and only by who may delete them. MMS media is a
  *     conversation's carrier record: view/download only, never deletable.
  *   - `image`: preview vs. file chip, from the API's own `kind` split.
  */

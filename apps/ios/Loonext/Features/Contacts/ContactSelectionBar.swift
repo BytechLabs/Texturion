@@ -29,6 +29,7 @@ struct ContactSelectionBar: View {
 
     private var single: Contact? { picked.count == 1 ? picked.first : nil }
     private var canTag: Bool { MemberRole.has(role, Capability.conversationsNote) }
+    private var canExport: Bool { MemberRole.has(role, Capability.contactsBulk) }
     private var canDelete: Bool { RecordDeletion.canDelete(role: role) }
     private var canMerge: Bool {
         picked.count == 2 && MemberRole.atLeast(role, required: MemberRole.admin)
@@ -40,7 +41,8 @@ struct ContactSelectionBar: View {
             onLeave: onClear,
             main: canTag && !tags.isEmpty ? .tags(tagsMenu) : nil,
             isBusy: isWorking || isExporting,
-            menuLabel: menuLabel
+            menuLabel: menuLabel,
+            hasMenu: single != nil || listActions.contains(where: \.allowed)
         ) {
             RecordMenuContent(actions: (single.map(actionsForOne) ?? []) + listActions) { actionId, _ in
                 run(actionId)
@@ -62,7 +64,9 @@ struct ContactSelectionBar: View {
                 id: "select-all", labelKey: "contactsTasks.selectAll", group: .primary,
                 allowed: picked.count < shownCount, count: shownCount
             ),
-            RecordAction(id: "export-csv", labelKey: "contactsTasks.exportCsv", group: .primary),
+            RecordAction(
+                id: "export-csv", labelKey: "contactsTasks.exportCsv", group: .primary, allowed: canExport
+            ),
             RecordAction(id: "merge", labelKey: "contactsTasks.merge", group: .state, allowed: canMerge),
             RecordAction(
                 id: "delete", labelKey: "common.delete", group: .danger,

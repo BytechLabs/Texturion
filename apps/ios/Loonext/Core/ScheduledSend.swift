@@ -77,6 +77,7 @@ enum ScheduledSend {
         // is identical, and three near-identical sentences is the drift this
         // roster exists to prevent.
         "job_no_longer_scheduled": "domain.scheduledHoldJobUnscheduled",
+        "author_lost_access": "domain.scheduledHoldAuthorLostAccess",
     ]
 
     /// Every reason, resolved, in the reader's language.
@@ -109,7 +110,8 @@ enum ScheduledSend {
         // destroy a workspace's scheduled work.
         case "subscription_inactive", "workspace_paused", "registration_pending",
              "service_unavailable", "calendar_unverified", "customer_replied",
-        "usage_cap_reached", "rate_limited", "quiet_hours", "opt_out_unresolved":
+        "usage_cap_reached", "rate_limited", "quiet_hours", "opt_out_unresolved",
+             "author_lost_access":
             return true
         default:
             return false

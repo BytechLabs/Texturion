@@ -16,6 +16,8 @@ struct SelectionBar<MenuItems: View>: View {
     var isBusy = false
     /// What the menu's button is called when one row is picked and the menu is that row's own.
     var menuLabel: String?
+    /// False when nothing in the menu is allowed: no button that opens an empty menu.
+    var hasMenu = true
     @ViewBuilder let menu: () -> MenuItems
 
     @Environment(\.appLocale) private var appLocale
@@ -37,7 +39,7 @@ struct SelectionBar<MenuItems: View>: View {
                 .fixedSize()
             if isBusy {
                 ProgressView().frame(width: 44, height: 44)
-            } else {
+            } else if hasMenu {
                 Menu(content: menu) { icon("ellipsis") }
                     .accessibilityLabel(menuLabel ?? text("recordMenu.moreActions"))
             }

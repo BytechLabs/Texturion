@@ -272,6 +272,18 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.carrierOptOutNeedsStart" to
             "This customer texted STOP, so their carrier is blocking your texts. Only they can undo it, by texting START to your number.",
         "apiRefusals.contactNotFound" to "No such contact.",
+        "apiRefusals.contactInTrash" to
+            "This contact is in the Trash. Ask an owner or admin to restore it.",
+        "apiRefusals.fileDeleteNotYours" to
+            "Only the person who added this file, or an owner or admin, can delete it.",
+        "apiRefusals.fileStorageFull" to
+            "Your workspace's file storage is full. Delete files you don't need, then delete them forever from the Trash. Contact support if you need more room.",
+        "apiRefusals.uploadNeedsPlan" to
+            "Adding files needs an active plan. An owner can restart it in billing.",
+        "apiRefusals.exportsTooFast" to
+            "Too many exports in a row. Wait a minute and try again.",
+        "apiRefusals.uploadsTooFast" to
+            "Too many files at once. Wait a minute and add the rest.",
         "apiRefusals.contactNumberNotFound" to
             "No such contact number.",
         "apiRefusals.contactUnmergeMainNumberInUse" to
@@ -668,6 +680,18 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.carrierOptOutNeedsStart" to
             "Ce client a texté STOP. Son fournisseur bloque vos textos. Seul le client peut lever ce blocage en textant START à votre numéro.",
         "apiRefusals.contactNotFound" to "Ce contact est introuvable.",
+        "apiRefusals.contactInTrash" to
+            "Ce contact est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
+        "apiRefusals.fileDeleteNotYours" to
+            "Seule la personne qui a ajouté ce fichier, un propriétaire ou un administrateur peut le supprimer.",
+        "apiRefusals.fileStorageFull" to
+            "L'espace de stockage de vos fichiers est plein. Supprimez les fichiers inutiles, puis supprimez-les définitivement de la corbeille. Écrivez au soutien s'il vous faut plus d'espace.",
+        "apiRefusals.uploadNeedsPlan" to
+            "Il faut un forfait actif pour ajouter des fichiers. Un propriétaire peut le réactiver dans la facturation.",
+        "apiRefusals.exportsTooFast" to
+            "Trop d'exportations de suite. Attendez une minute, puis réessayez.",
+        "apiRefusals.uploadsTooFast" to
+            "Trop de fichiers à la fois. Attendez une minute, puis ajoutez les autres.",
         "apiRefusals.contactNumberNotFound" to
             "Ce numéro ne figure pas dans cette fiche de contact.",
         "apiRefusals.contactUnmergeMainNumberInUse" to

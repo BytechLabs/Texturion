@@ -52,10 +52,10 @@ const ROWS = [
   { id: "c2", name: "Ben", phone_e164: "+16135550102", tags: [] },
 ] as unknown as ContactListItem[];
 
-function renderBar(canMerge: boolean) {
+function renderBar(canMerge: boolean, canExport = false) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ContactsBulkBar selected={ROWS} canEdit canMerge={canMerge} onClear={vi.fn()} />
+      <ContactsBulkBar selected={ROWS} canEdit canMerge={canMerge} canExport={canExport} onClear={vi.fn()} />
     </QueryClientProvider>,
   );
 }
@@ -78,10 +78,13 @@ describe(ContactsBulkBar, () => {
       return screen.getAllByRole("menuitem").map((item) => item.textContent);
     };
     renderBar(false);
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    cleanup();
+    renderBar(false, true);
     expect(more()).toEqual(["Export"]);
     cleanup();
     state.canDelete = true;
-    renderBar(true);
+    renderBar(true, true);
     expect(more()).toEqual(["Export", "Merge", "Delete"]);
   });
 

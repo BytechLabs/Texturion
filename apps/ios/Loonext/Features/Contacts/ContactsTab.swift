@@ -147,6 +147,8 @@ struct ContactsTab: View {
         (me ?? resolvedMe)?.memberships.first { $0.company_id == companyId }?.role
     }
 
+    private var canExport: Bool { MemberRole.has(listRole, Capability.contactsBulk) }
+
     /// The contact's one action list, without Open: pressing the row does that. The list row does
     /// not know whether the number is blocked, so Block is not offered here rather than
     /// offered on a guess; the contact's own screen has it.
@@ -283,7 +285,7 @@ struct ContactsTab: View {
                 .padding(.top, 2)
             }
             content
-            if !isSelecting { actionsRow }
+            if !isSelecting, canImport || canExport { actionsRow }
         }
         .selectionBar(isShown: isSelecting) { selectionBar }
         .background(BrandColor.canvas.ignoresSafeArea())
@@ -485,20 +487,22 @@ struct ContactsTab: View {
     /// spec 27's footer hint made functional. New contact moved to the header.
     private var actionsRow: some View {
         HStack(spacing: 10) {
-            Button(
-                exporting
-                    ? t("contactsTasks.exporting")
-                    : t("contactsTasks.exportCsv")
-            ) {
-                exportCsv()
+            if canExport {
+                Button(
+                    exporting
+                        ? t("contactsTasks.exporting")
+                        : t("contactsTasks.exportCsv")
+                ) {
+                    exportCsv()
+                }
+                .buttonStyle(.plain)
+                .font(.golos(11, weight: .semibold))
+                .foregroundStyle(BrandColor.muted700)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(BrandColor.insetDeep, in: Capsule())
+                .disabled(exporting)
             }
-            .buttonStyle(.plain)
-            .font(.golos(11, weight: .semibold))
-            .foregroundStyle(BrandColor.muted700)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(BrandColor.insetDeep, in: Capsule())
-            .disabled(exporting)
             if canImport {
                 Menu {
                     Button(t("contactsTasks.csvFile")) {
