@@ -22,7 +22,6 @@ export const statusEn = {
     "When texting, calls, the inbox, or notifications have a problem, the report goes here: what's affected, what we know, and when it's resolved.",
   confirmedBefore:
     "A person last checked texting, calls, the inbox and notifications on",
-  stale: "There's no recent check to show here.",
   outageHeading: "Looks like an outage, usually isn't",
   usApprovalBefore: "US texting activates after carrier approval, typically",
   usApprovalDays: "3 to 7",
@@ -58,7 +57,6 @@ export const statusFr: Translated<typeof statusEn> = {
     "Lorsqu'un problème touche les textos, les appels, la boîte de réception ou les notifications, le rapport paraît ici : ce qui est touché, ce que nous savons et le moment où le problème est réglé.",
   confirmedBefore:
     "Une personne a vérifié les textos, les appels, la boîte de réception et les notifications pour la dernière fois le",
-  stale: "Il n'y a pas de vérification récente à afficher ici.",
   outageHeading: "Ça ressemble à une panne, mais ce n'en est généralement pas une",
   usApprovalBefore:
     "Les textos vers les États-Unis s'activent après l'approbation des fournisseurs, habituellement",

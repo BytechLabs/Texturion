@@ -9,7 +9,7 @@ export const compareHeymarketEn = {
   home: "Home",
   compare: "Compare",
   breadcrumb: "Loonext vs Heymarket",
-  dateline: "$49/USER/MO · THEIR PUBLISHED STARTER SEAT",
+  dateline: "$49/USER/MO · THEIR PUBLISHED STANDARD SEAT",
   title: "Loonext vs Heymarket: flat $29 vs $49 a person.",
   lead:
     "Heymarket is a polished, enterprise-grade shared inbox, and its price model is per user: $49 a seat with a two-seat minimum, texts billed on top at 3¢ a segment, plus a $10 monthly carrier fee. Loonext is $29 a month for up to 3 people, texts included. Here is the arithmetic, dated and sourced, {month}.",
@@ -142,7 +142,7 @@ export const compareHeymarketFr: Translated<typeof compareHeymarketEn> = {
   home: "Accueil",
   compare: "Comparer",
   breadcrumb: "Loonext vs Heymarket",
-  dateline: "49 $ US/PERSONNE/MOIS · PLACE STARTER PUBLIÉE",
+  dateline: "49 $ US/PERSONNE/MOIS · PLACE STANDARD PUBLIÉE",
   title: "Loonext vs Heymarket : 29 $ US fixe contre 49 $ US par personne.",
   lead:
     "Heymarket est une boîte de réception partagée soignée, de calibre entreprise, facturée par personne : 49 $ US la place avec un minimum de deux places, les textos à 3 ¢ US le segment et 10 $ US de frais mensuels de fournisseur. Loonext coûte 29 $ US par mois pour un maximum de 3 personnes, textos inclus. Voici le calcul daté et sourcé, {month}.",

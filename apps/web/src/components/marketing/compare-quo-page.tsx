@@ -5,6 +5,7 @@ import {
   quoColumns,
   quoFootnote,
   quoRows,
+  withExtraNumberPrice,
 } from "@/app/(marketing)/compare/quo/page-data";
 import {
   compareAsOf,
@@ -114,11 +115,6 @@ export function CompareQuoPageBody({
             <p>{copy.rivalBodyTwo}</p>
           </>
         }
-        points={[
-          { title: copy.pointFeesTitle, body: copy.pointFeesBody },
-          { title: copy.pointAppsTitle, body: copy.pointAppsBody },
-        ]}
-        recommendation={copy.recommendation}
       />
 
       <CountryOnly country="us">
@@ -152,8 +148,10 @@ export function CompareQuoPageBody({
             q: copy.faqPriceQ,
             a: copy.faqPriceA.replace("{month}", compareMonth(locale)),
           },
-          { q: copy.faqExtrasQ, a: copy.faqExtrasA },
-          { q: copy.faqFitQ, a: copy.faqFitA },
+          {
+            q: copy.faqExtrasQ,
+            a: withExtraNumberPrice(copy.faqExtrasA, locale),
+          },
         ]}
       />
 

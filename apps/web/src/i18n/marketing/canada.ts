@@ -35,16 +35,11 @@ import type { MarketingLocale } from "./footer";
  * of the places, and Canada Post uses them.
  */
 export const canadaEn = {
-  timelineDayZero: "Day 0",
   heroPriceAfter: "a month, flat, for up to 3 people.",
   truthPlansBefore: "The same flat plans as everyone:",
   truthPlansStarterAfter: "/mo on Starter for up to 3 people and one local number,",
   truthPlansProAfter:
     "/mo on Pro for up to 15 people and two numbers. Receiving texts is always free and unlimited, month to month.",
-  truthFeeBefore:
-    "A Canadian business texting Canadian customers pays no registration fee and waits for nothing. The one-time",
-  truthFeeAfter:
-    "fee and the 3 to 7 business day approval only ever apply if you choose to enable US texting later. A Canadian workspace is billed in US dollars, plus sales tax where it applies.",
   metaTitle: "Business texting in Canada: text customers today",
   metaDescription:
     "Canadian crews text customers the day they sign up. No US carrier registration to wait on, local numbers in every province, CASL-aware consent records. One flat price for the crew, billed in US dollars.",
@@ -52,25 +47,15 @@ export const canadaEn = {
   breadcrumbHome: "Home",
   breadcrumbSelf: "Canada",
 
-  dateline: "DAY ONE · NO WAIT",
+  dateline: "TEXT FROM DAY ONE",
   h1: "In Canada? You can text customers today.",
 
   timelineLiveTitle: "Live the day you sign up.",
   timelineLiveBody:
     "Your number works right away, and you can text Canadian customers from it the same day.",
-  timelineReviewTitle: "Days 1 to 7 · US carrier review",
-  timelineReviewBody:
-    "Doesn't apply here. A Canadian business texting Canadian customers has no registration to wait on, so this segment does not exist.",
 
   heroBody:
     "The US phone-company registration that makes American shops wait about a week doesn't apply to a Canadian business texting Canadian customers. So on Loonext, you pick a local number, invite the crew, and start texting the same day you sign up. One shared inbox,",
-
-  noWaitEyebrow: "Why there's no wait",
-  noWaitTitle: "No registration wait. Just text.",
-  noWaitBodyOne:
-    "Here's the whole reason, in one plain sentence: the phone-company registration that US texting requires, the thing that adds 3 to 7 business days for American shops, isn't required for a Canadian business texting Canadian customers. No brand-and-campaign approval to sit through, no carrier review, no countdown banner. Your number is live, and it can send.",
-  noWaitBodyTwo:
-    "That's not a workaround or a trial mode; it's how the rules work north of the border, and Loonext is built to take advantage of it. Pick your number, add your crew, put “call or text” on your trucks, and you're in business the same afternoon.",
 
   numbersEyebrow: "Local numbers",
   numbersTitle: "A local number, in every province.",
@@ -101,13 +86,11 @@ export const canadaEn = {
   usBodyBefore:
     "Plenty of Canadian shops have customers, suppliers, or a second location across the border. When you're ready, enable US texting from settings: the one-time",
   usBodyAfter:
-    "registration fee and the 3 to 7 business day carrier approval apply then, the same wait US shops have. Until you enable it, you never pay the fee and never wait, and everything you've built stays exactly as it is.",
+    "registration fee and the 3 to 7 business day carrier approval apply then, the same wait US shops have. Everything you've built stays exactly as it is.",
   dataBody:
     "And a plain word about where your data lives: it's stored and processed in the United States, and our privacy policy discloses the cross-border transfer the way PIPEDA and Quebec's Law 25 expect. Message content stays out of our analytics and error logs.",
 
   truthEyebrow: "Stated plainly",
-  truthDayOne:
-    "Texting Canadian customers works day one. No registration, no fee, no wait.",
   truthBilling:
     "Canadian workspaces are billed in US dollars, plus tax where it applies. Your card issuer may convert the charge to Canadian dollars.",
   truthData:
@@ -131,7 +114,7 @@ export const canadaEn = {
   faqTitle: "Canada questions, straight answers.",
   faqSameDayQ: "Can I really text customers the same day I sign up?",
   faqSameDayA:
-    "Yes, if you're a Canadian business texting Canadian customers. The US carrier registration that makes American shops wait about a week doesn't apply to Canada-to-Canada texting, so your number can send as soon as it's active, usually a minute or two after you subscribe.",
+    "Yes, if you're a Canadian business texting Canadian customers. Your number can send as soon as it's active, usually a minute or two after you subscribe.",
   faqNumberQ: "Do I get a real Canadian number?",
   faqNumberA:
     "Yes, a local number in the area code you choose, available across every province. The ledger on this page comes from the same numbering data the app assigns your number from.",
@@ -150,7 +133,7 @@ export const canadaEn = {
 
   ctaTitle: "Text your Canadian customers today.",
   ctaBody:
-    "Pick a local number, invite the crew, and start texting the same afternoon. No registration wait, no sales call, month to month.",
+    "Pick a local number, invite the crew, and start texting the same afternoon. No sales call, month to month.",
 
   provinceBc: "British Columbia",
   provinceAb: "Alberta",
@@ -165,16 +148,11 @@ export const canadaEn = {
 } as const;
 
 export const canadaFr: Translated<typeof canadaEn> = {
-  timelineDayZero: "Jour 0",
   heroPriceAfter: "par mois, prix fixe, pour un maximum de 3 personnes.",
   truthPlansBefore: "Les mêmes forfaits fixes que tout le monde :",
   truthPlansStarterAfter: "/mois sur Starter pour un maximum de 3 personnes et un numéro local,",
   truthPlansProAfter:
     "/mois sur Pro pour un maximum de 15 personnes et deux numéros. La réception de textos reste gratuite et illimitée tous les mois.",
-  truthFeeBefore:
-    "Une entreprise canadienne qui écrit à des clients canadiens ne paie aucuns frais d'inscription et n'attend rien. Les frais uniques de",
-  truthFeeAfter:
-    "et l'approbation des transporteurs de 3 à 7 jours ouvrables ne s'appliquent que si vous choisissez d'activer la messagerie texte américaine plus tard. Un espace de travail canadien est facturé en dollars américains, plus les taxes de vente là où elles s'appliquent.",
   metaTitle: "Textos d'entreprise au Canada : écrivez à vos clients dès aujourd'hui",
   metaDescription:
     "Les équipes canadiennes écrivent à leurs clients le jour de leur inscription. Aucune inscription auprès des transporteurs américains à attendre, des numéros locaux dans chaque province, des consentements notés selon la LCAP. Un seul prix fixe pour toute l’équipe, facturé en dollars américains.",
@@ -182,25 +160,15 @@ export const canadaFr: Translated<typeof canadaEn> = {
   breadcrumbHome: "Accueil",
   breadcrumbSelf: "Canada",
 
-  dateline: "JOUR UN · AUCUNE ATTENTE",
+  dateline: "DES TEXTOS DÈS LE PREMIER JOUR",
   h1: "Au Canada ? Vous pouvez écrire à vos clients aujourd'hui.",
 
   timelineLiveTitle: "En service le jour de votre inscription.",
   timelineLiveBody:
     "Votre numéro fonctionne tout de suite, et vous pouvez écrire à vos clients canadiens le jour même.",
-  timelineReviewTitle: "Jours 1 à 7 · examen des transporteurs américains",
-  timelineReviewBody:
-    "Ne s'applique pas ici. Une entreprise canadienne qui écrit à des clients canadiens n'a aucune inscription à attendre, alors cette étape n'existe pas.",
 
   heroBody:
     "L'inscription auprès des compagnies de téléphone américaines, celle qui fait attendre environ une semaine aux commerces des États-Unis, ne s'applique pas à une entreprise canadienne qui écrit à des clients canadiens. Sur Loonext, vous choisissez un numéro local, vous invitez l'équipe et vous commencez à écrire le jour même de votre inscription. Une seule boîte de réception partagée,",
-
-  noWaitEyebrow: "Pourquoi il n'y a pas d'attente",
-  noWaitTitle: "Aucune attente d'inscription. Écrivez, tout simplement.",
-  noWaitBodyOne:
-    "Voici toute la raison, en une phrase simple : l'inscription auprès des compagnies de téléphone qu'exige la messagerie texte américaine, celle qui ajoute de 3 à 7 jours ouvrables pour les commerces des États-Unis, n'est pas exigée d'une entreprise canadienne qui écrit à des clients canadiens. Aucune approbation de marque et de campagne à subir, aucun examen des transporteurs, aucune bannière de compte à rebours. Votre numéro est actif, et il peut envoyer.",
-  noWaitBodyTwo:
-    "Ce n'est ni un contournement ni un mode d'essai : c'est ainsi que fonctionnent les règles au nord de la frontière, et Loonext est bâti pour en profiter. Choisissez votre numéro, ajoutez votre équipe, écrivez « appelez ou textez » sur vos camions, et vous êtes en affaires le jour même.",
 
   numbersEyebrow: "Numéros locaux",
   numbersTitle: "Un numéro local, dans chaque province.",
@@ -231,13 +199,11 @@ export const canadaFr: Translated<typeof canadaEn> = {
   usBodyBefore:
     "Beaucoup de commerces canadiens ont des clients, des fournisseurs ou une deuxième adresse de l'autre côté de la frontière. Quand vous serez prêt, activez la messagerie texte américaine dans les réglages : les frais d'inscription uniques de",
   usBodyAfter:
-    "et l'approbation des transporteurs de 3 à 7 jours ouvrables s'appliquent alors, la même attente que les commerces américains. Tant que vous ne l'activez pas, vous ne payez jamais ces frais et vous n'attendez jamais, et tout ce que vous avez bâti reste exactement tel quel.",
+    "et l'approbation des transporteurs de 3 à 7 jours ouvrables s'appliquent alors, la même attente que les commerces américains. Tout ce que vous avez bâti reste exactement tel quel.",
   dataBody:
     "Et un mot simple sur l'endroit où vivent vos données : elles sont stockées et traitées aux États-Unis, et notre politique de confidentialité divulgue le transfert transfrontalier comme la LPRPDE (PIPEDA) et la Loi 25 du Québec l'exigent. Le contenu des messages reste à l'écart de nos statistiques et de nos journaux d'erreurs.",
 
   truthEyebrow: "Dit clairement",
-  truthDayOne:
-    "Écrire à des clients canadiens fonctionne dès le premier jour. Aucune inscription, aucuns frais, aucune attente.",
   truthBilling:
     "Les espaces de travail canadiens sont facturés en dollars américains, plus les taxes applicables. L’émetteur de votre carte peut convertir le montant en dollars canadiens.",
   truthData:
@@ -262,7 +228,7 @@ export const canadaFr: Translated<typeof canadaEn> = {
   faqTitle: "Questions sur le Canada, réponses directes.",
   faqSameDayQ: "Puis-je vraiment écrire à des clients le jour de mon inscription ?",
   faqSameDayA:
-    "Oui, si vous êtes une entreprise canadienne qui écrit à des clients canadiens. L'inscription auprès des transporteurs américains, celle qui fait attendre environ une semaine aux commerces des États-Unis, ne s'applique pas aux textos du Canada vers le Canada. Votre numéro peut donc envoyer dès qu'il est actif, en général une minute ou deux après votre abonnement.",
+    "Oui, si vous êtes une entreprise canadienne qui écrit à des clients canadiens. Votre numéro peut envoyer dès qu'il est actif, en général une minute ou deux après votre abonnement.",
   faqNumberQ: "Est-ce que j'obtiens un vrai numéro canadien ?",
   faqNumberA:
     "Oui, un numéro local dans l'indicatif régional de votre choix, offert dans chaque province. Le tableau de cette page provient des mêmes données de numérotation que l'application utilise pour vous attribuer votre numéro.",
@@ -281,7 +247,7 @@ export const canadaFr: Translated<typeof canadaEn> = {
 
   ctaTitle: "Écrivez à vos clients canadiens dès aujourd'hui.",
   ctaBody:
-    "Choisissez un numéro local, invitez l'équipe et commencez à écrire le jour même. Aucune attente d'inscription, aucun appel de vente, de mois en mois.",
+    "Choisissez un numéro local, invitez l'équipe et commencez à écrire le jour même. Aucun appel de vente, de mois en mois.",
 
   provinceBc: "Colombie-Britannique",
   provinceAb: "Alberta",

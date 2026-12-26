@@ -131,20 +131,17 @@ export function StatusContent({
             </p>
 
             {/* #242 acceptance: state when status was last CONFIRMED, which is a
-                different fact from when a report was last posted. The stale
-                branch is the honest one and it is the default: a date is only
-                offered as reassurance while it still is any. */}
-            <p className="mt-4 text-sm leading-relaxed text-[color:var(--fr-ink-70)]">
-              {feed.confirmedIso && !feed.confirmedIsStale ? (
-                <>
-                  {copy.confirmedBefore}{" "}
-                  <time dateTime={feed.confirmedIso} className="fr-mono-data text-[0.8125rem]">
-                    {formatConfirmedDisplay(feed.confirmedIso, locale)}
-                  </time>
-                  .
-                </>
-              ) : copy.stale}
-            </p>
+                different fact from when a report was last posted. A date is
+                only offered as reassurance while it still is any. */}
+            {feed.confirmedIso && !feed.confirmedIsStale ? (
+              <p className="mt-4 text-sm leading-relaxed text-[color:var(--fr-ink-70)]">
+                {copy.confirmedBefore}{" "}
+                <time dateTime={feed.confirmedIso} className="fr-mono-data text-[0.8125rem]">
+                  {formatConfirmedDisplay(feed.confirmedIso, locale)}
+                </time>
+                .
+              </p>
+            ) : null}
           </FrCard>
 
           <div className="mt-12">

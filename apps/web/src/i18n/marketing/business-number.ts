@@ -101,7 +101,7 @@ export const businessNumberEn = {
     "If you register without an EIN through the sole-proprietor path, US carrier rules cap you at a single number regardless of plan. Register with an EIN to use Pro's second number.",
 
   pricingStarterBefore: "One local number comes with Starter at",
-  pricingStarterAfter: "/mo for up to 3 people; a second number comes with Pro at",
+  pricingStarterAfter: "/mo for up to 3 people; two come with Pro at",
   pricingProAfter:
     "/mo for up to 15. Both are flat, month to month, with receiving texts always free and unlimited. Porting a number in is free.",
   pricingExtraBefore:
@@ -119,7 +119,7 @@ export const businessNumberEn = {
 
   relatedEyebrow: "Where a business number does the most work",
   relatedTitle:
-    "A dedicated number matters most for crews spread across jobs. Here's where it fits, and how the flat price compares to tools that charge for every extra number.",
+    "A dedicated number matters most for crews spread across jobs.",
   relatedContractorsTitle: "Texting for contractors",
   relatedContractorsBody:
     "Keep subs, GCs, and clients off one personal cell, on the company's number.",
@@ -130,7 +130,7 @@ export const businessNumberEn = {
   relatedCanadaBody: "How Loonext works for Canadian crews.",
   relatedCompareTitle: "Loonext vs Quo",
   relatedCompareBody:
-    "Two numbers included on Pro, next to a tool that charges $5/mo per extra number.",
+    "What a crew of three pays with each.",
 
   faqTitle: "Number questions, straight answers.",
   faqAreaQ: "Can I choose my area code?",
@@ -251,7 +251,7 @@ export const businessNumberFr: Translated<typeof businessNumberEn> = {
 
   pricingStarterBefore: "Un numéro local vient avec Starter à",
   pricingStarterAfter:
-    "/mois pour un maximum de 3 personnes ; un deuxième numéro vient avec Pro à",
+    "/mois pour un maximum de 3 personnes ; deux viennent avec Pro à",
   pricingProAfter:
     "/mois pour un maximum de 15. Les deux sont fixes, de mois en mois, et recevoir des textos est toujours gratuit et illimité. Transférer un numéro est gratuit.",
   pricingExtraBefore:
@@ -269,7 +269,7 @@ export const businessNumberFr: Translated<typeof businessNumberEn> = {
 
   relatedEyebrow: "Là où un numéro d'entreprise travaille le plus",
   relatedTitle:
-    "Un numéro dédié compte le plus pour les équipes dispersées sur des chantiers. Voici où il s'insère, et comment le prix fixe se compare aux outils qui facturent chaque numéro supplémentaire.",
+    "Un numéro dédié compte le plus pour les équipes dispersées sur des chantiers.",
   relatedContractorsTitle: "Les textos pour les entrepreneurs",
   relatedContractorsBody:
     "Gardez les sous-traitants, les entrepreneurs généraux et les clients hors d'un cellulaire personnel, sur le numéro de l'entreprise.",
@@ -280,7 +280,7 @@ export const businessNumberFr: Translated<typeof businessNumberEn> = {
   relatedCanadaBody: "Comment Loonext fonctionne pour les équipes canadiennes.",
   relatedCompareTitle: "Loonext vs Quo",
   relatedCompareBody:
-    "Deux numéros inclus sur Pro, à côté d'un outil qui facture 5 $/mois par numéro supplémentaire.",
+    "Ce qu'une équipe de trois personnes paie avec chacun.",
 
   faqTitle: "Questions sur les numéros, réponses directes.",
   faqAreaQ: "Puis-je choisir mon indicatif régional ?",

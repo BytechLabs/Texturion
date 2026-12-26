@@ -260,7 +260,7 @@ describe("/pricing figures trace to the shared constants (QA gate 8)", () => {
     const total = ELSEWHERE_ROWS.find((r) => r.total);
     expect(total?.cells[0]).toBe(`$${PLAN_PRICING.starter.monthlyDollars}`);
     expect(total?.cells[1]).toBe("~$172");
-    expect(total?.cells[2]).toBe("~$59 + extra numbers at $5 ea.");
+    expect(total?.cells[2]).toBe("~$59");
     expect(
       // #403: derived, so it cannot outlive the verification it describes.
       ELSEWHERE_COLUMNS.filter((c) => c.sub === COMPARE_AS_OF),

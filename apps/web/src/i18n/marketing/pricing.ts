@@ -174,9 +174,9 @@ export const pricingEn = {
   elsewhereCarrier: "Monthly carrier line item",
   elsewhereTotal: "Monthly total",
   elsewhereFlat: "{starter} flat",
-  elsewhereQuoTotal: "~$59 + extra numbers at $5 ea.",
+  elsewhereQuoTotal: "~$59",
   elsewhereFootnote:
-    "Competitor prices are from their public pricing pages as of November 2026. Each figure is sourced on the matching comparison page. Every figure in this table is in US dollars. Loonext bills in US dollars in the US and Canada. Heymarket's texting total assumes 500 single-segment texts at their published 3¢/segment plus their $10/mo per-campaign carrier fee. Quo's total is $57 in seats plus their published $1.50 to $3 monthly carrier maintenance. Quo includes US and Canada texting under its fair usage policy and meters only automated texts (1¢/segment), and extra numbers are $5 each. The totals exclude one-time registration fees. Ours is {fee}, Quo discloses $19.50, and others don't say. If any number changes, tell us and we'll fix it.",
+    "Competitor prices are from their public pricing pages as of November 2026. Each figure is sourced on the matching comparison page. Every figure in this table is in US dollars. Loonext bills in US dollars in the US and Canada. Heymarket's texting total assumes 500 single-segment texts at their published 3¢/segment plus their $10/mo per-campaign carrier fee. Quo's total is $57 in seats plus their published $1.50 to $3 monthly carrier maintenance. Quo includes US and Canada texting under its fair usage policy and meters only automated texts (1¢/segment). The totals exclude one-time registration fees. Ours is {fee}, Quo discloses $19.50, and others don't say. If any number changes, tell us and we'll fix it.",
 
   faqTrialQ: "Is there a free trial?",
   faqTrialA:
@@ -342,9 +342,9 @@ export const pricingFr: Translated<typeof pricingEn> = {
   elsewhereCarrier: "Ligne mensuelle d'opérateur",
   elsewhereTotal: "Total mensuel",
   elsewhereFlat: "{starter} prix fixe",
-  elsewhereQuoTotal: "~59 $ + numéros supplémentaires à 5 $ ch.",
+  elsewhereQuoTotal: "~59 $ US",
   elsewhereFootnote:
-    "Prix des concurrents tirés de leurs pages publiques en novembre 2026. Chaque chiffre est sourcé sur la page de comparaison correspondante. Tous les montants du tableau sont en dollars américains. Loonext facture en dollars américains aux États-Unis et au Canada. Le total de textos de Heymarket suppose 500 textos d'un seul segment à leur tarif publié de 3 ¢/segment plus leurs frais d'opérateur de 10 $/mois par campagne. Le total de Quo est de 57 $ en sièges plus leur entretien d'opérateur publié de 1,50 $ à 3 $ par mois. Quo inclut les textos aux États-Unis et au Canada sous sa politique d'utilisation équitable et ne facture à l'unité que les textos automatisés (1 ¢/segment), et les numéros supplémentaires sont à 5 $ chacun. Les totaux excluent les frais d'enregistrement uniques. Les nôtres sont de {fee}, Quo déclare 19,50 $ et les autres ne précisent pas de montant. Si un chiffre change, dites-le-nous et on le corrigera.",
+    "Prix des concurrents tirés de leurs pages publiques en novembre 2026. Chaque chiffre est sourcé sur la page de comparaison correspondante. Tous les montants du tableau sont en dollars américains. Loonext facture en dollars américains aux États-Unis et au Canada. Le total de textos de Heymarket suppose 500 textos d'un seul segment à leur tarif publié de 3 ¢ US/segment plus leurs frais d'opérateur de 10 $ US/mois par campagne. Le total de Quo est de 57 $ US en sièges plus leur entretien d'opérateur publié de 1,50 à 3 $ US par mois. Quo inclut les textos aux États-Unis et au Canada sous sa politique d'utilisation équitable et ne facture à l'unité que les textos automatisés (1 ¢ US/segment). Les totaux excluent les frais d'enregistrement uniques. Les nôtres sont de {fee}, Quo déclare 19,50 $ US et les autres ne précisent pas de montant. Si un chiffre change, dites-le-nous et on le corrigera.",
 
   faqTrialQ: "Y a-t-il un essai gratuit ?",
   faqTrialA:

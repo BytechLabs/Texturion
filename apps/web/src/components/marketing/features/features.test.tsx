@@ -211,7 +211,7 @@ describe("laws that hold across every features/canada page (Laws 1, 6)", () => {
     );
     expect(PAGES.compliance).toContain("STOP MEANS STOP · INSTANTLY");
     expect(PAGES["templates-and-tags"]).toContain("TYPE / · TAP · SENT");
-    expect(PAGES.canada).toContain("DAY ONE · NO WAIT");
+    expect(PAGES.canada).toContain("TEXT FROM DAY ONE");
   });
 
   it("bands alternate (Law 10): no two adjacent Frost section bands on any page", () => {
@@ -324,6 +324,12 @@ describe("factual claims survive the v4 restage (Law 7)", () => {
 
     expect(html).toMatch(/billed in US dollars/);
     expect(html).toMatch(/card issuer may convert/);
+  });
+
+  it("canada: says there is no registration in the hero and one question, and nowhere else", () => {
+    expect(PAGES.canada).not.toMatch(/no wait|Days 1 to 7/i);
+    expect(PAGES.canada.match(/doesn&#x27;t apply/g)).toHaveLength(1);
+    expect(PAGES.canada.match(/no registration/gi)).toHaveLength(1);
   });
 
   it("canada: the province ledger is generated from the app's NANP table", () => {

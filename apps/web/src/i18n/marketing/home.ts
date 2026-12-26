@@ -270,7 +270,7 @@ export const homeFr: Translated<typeof homeEn> = {
   patternTitle:
     "Votre entreprise roule sur un numéro de téléphone. Ce numéro roule sur un seul téléphone.",
   patternSub:
-    "Les clients appellent le numéro sur le camion, ou ils l'écrivent. Dans les deux cas, ça aboutit dans une seule poche, et ça marche jusqu'au jour où ça ne marche plus.",
+    "Les clients appellent le numéro sur le camion, ou ils y écrivent. Dans les deux cas, ça aboutit dans une seule poche, et ça marche jusqu'au jour où ça ne marche plus.",
   patternBuriedArtifact: "LIVRÉ À 21 H 04 · AUCUNE RÉPONSE",
   patternBuriedTitle: "Enterré dans un seul téléphone.",
   patternBuriedBody:
@@ -308,7 +308,7 @@ export const homeFr: Translated<typeof homeEn> = {
   timelineApprovedBody: "Nous vous écrivons dès que c'est fait.",
 
   bentoTitle:
-    "Tout ce qu'une équipe a besoin. Rien qu'une équipe de vente a inventé.",
+    "Tout ce dont une équipe a besoin. Rien d'inventé par une équipe de vente.",
   bentoTruckTitle: "Bâti pour le camion, pas pour le bureau.",
   bentoTruckAria:
     "Une conversation « plus d'eau chaude » à 6 h, répondue depuis un téléphone",

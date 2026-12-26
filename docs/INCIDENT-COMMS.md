@@ -83,8 +83,8 @@ error as its cause. There is no syntax. Type a sentence.
 **Key `confirmed` in the same namespace, `YYYY-MM-DD`.** It means *a person
 actually checked texting, calls, the inbox and notifications on this date* — nothing
 else. While it is within a week the page says so; past that, and whenever it is
-absent or unparseable, the page says there is no recent check to show, rather than
-showing a date that answers a different question.
+absent or unparseable, the page leaves the line out, rather than showing a date
+that answers a different question.
 
 **Only set it when you have actually looked.** It is deliberately left EMPTY at
 the time of writing, because nobody had, and a status page asserting a check that

@@ -362,7 +362,7 @@ export function PlanBuilder({
             <span className="text-[0.9375rem] font-semibold text-[color:var(--fr-ink)]">
               {copy.builderEveryMonth}
             </span>
-            <span className="fr-figure text-[color:var(--fr-ink)]">
+            <span className="fr-figure whitespace-nowrap text-4xl text-[color:var(--fr-ink)] sm:text-5xl">
               {price(monthly)}
               <span className="fr-mono-data ml-1 text-[color:var(--fr-ink-55)]">
                 {copy.addonPerMo}

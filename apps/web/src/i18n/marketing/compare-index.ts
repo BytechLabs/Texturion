@@ -21,11 +21,11 @@ export const compareIndexEn = {
   pickTitle: "Pick the one you're deciding between.",
   pickLead:
     "Each page carries the full sourced ledger, the crew-size math, and a plain section on when that tool is the better buy.",
-  heymarketFact: "$49/user/mo · their published Starter seat",
+  heymarketFact: "$49/user/mo · their published Standard seat",
   heymarketCardTitle: "Loonext vs Heymarket",
   heymarketAngle:
     "An enterprise-grade shared inbox with SOC 2, HIPAA support, and email, priced per user with a two-seat minimum and texts billed on top.",
-  quoFact: "$19/user/mo + $5/extra number",
+  quoFact: "$19/user/mo",
   quoCardTitle: "Loonext vs Quo",
   quoAngle:
     "A full business phone system (formerly OpenPhone) with calling included, billed per user, with texting included under fair use.",
@@ -81,11 +81,11 @@ export const compareIndexFr: Translated<typeof compareIndexEn> = {
   pickTitle: "Choisissez l'outil que vous comparez.",
   pickLead:
     "Chaque page présente le tableau sourcé complet, le calcul selon la taille de l'équipe et une section claire sur les cas où l'autre outil est le meilleur achat.",
-  heymarketFact: "49 $ US/personne/mois · place Starter publiée",
+  heymarketFact: "49 $ US/personne/mois · place Standard publiée",
   heymarketCardTitle: "Loonext vs Heymarket",
   heymarketAngle:
     "Une boîte de réception partagée de calibre entreprise avec SOC 2, prise en charge HIPAA et courriel, facturée par personne avec un minimum de deux places et les textos en supplément.",
-  quoFact: "19 $ US/personne/mois + 5 $ US/numéro supplémentaire",
+  quoFact: "19 $ US/personne/mois",
   quoCardTitle: "Loonext vs Quo",
   quoAngle:
     "Un système téléphonique d'entreprise complet (anciennement OpenPhone), appels inclus, facturé par personne, textos inclus selon l'utilisation équitable.",
