@@ -22,6 +22,8 @@ object TrashStrings : AppStrings.Section {
         "trash.retryLinkedJob" to "Try again",
         "trash.linkedJob" to "Linked task #{number}",
         "trash.includesJob" to "Includes task #{number}",
+        "trash.linkedTask" to "Linked to the task “{title}”",
+        "trash.includesTask" to "Includes the task “{title}”",
         "trash.deleteMessage" to "Delete message",
         "trash.deleteMessageOnly" to "Delete text only",
         "trash.deleteMessageAndJob" to "Delete text and task",
@@ -32,13 +34,11 @@ object TrashStrings : AppStrings.Section {
         "trash.deleteCallOnly" to "Delete call only",
         "trash.deleteCallAndJob" to "Delete call and task",
         "trash.description" to
-            "Deleted contacts, conversations, messages, calls, voicemails and files wait here for 30 days, then they're erased for good.",
+            "Deleted items stay here for 30 days, then they're erased for good.",
         "trash.loadFailed" to
             "Couldn't load the Trash.",
         "trash.emptyTitle" to
             "The Trash is empty",
-        "trash.emptyBody" to
-            "When someone deletes a contact, conversation, message, call, voicemail or file, it waits here for 30 days.",
         "trash.kindConversation" to
             "Conversation",
         "trash.kindMessage" to
@@ -49,6 +49,7 @@ object TrashStrings : AppStrings.Section {
             "Call",
         "trash.kindContact" to "Contact",
         "trash.kindFile" to "File",
+        "trash.kindPhoto" to "Photo",
         "trash.contactDeleted" to "Contact moved to Trash",
         "trash.kindVoicemail" to
             "Voicemail",
@@ -74,6 +75,7 @@ object TrashStrings : AppStrings.Section {
             "Deleted {when} by {who}",
         "trash.deletedByUnknown" to
             "Deleted {when}",
+        "trash.someone" to "someone",
         "trash.you" to
             "you",
         "trash.daysLeftMany" to
@@ -94,8 +96,16 @@ object TrashStrings : AppStrings.Section {
             "Loading…",
         "trash.deleteForeverTitle" to
             "Delete this forever?",
-        "trash.deleteForeverBody" to
-            "{what} will be erased now, along with its recordings, photos and transcripts. This can't be undone and nobody can restore it. Opt-outs and billing records are kept.",
+        "trash.purgeConversation" to "This conversation with {who} can't be brought back.",
+        "trash.purgeMessageFrom" to "This message from {who} can't be brought back.",
+        "trash.purgeMessageTo" to "This message to {who} can't be brought back.",
+        "trash.purgeNote" to "This note about {who} can't be brought back.",
+        "trash.purgeCall" to "This call with {who} can't be brought back.",
+        "trash.purgeVoicemail" to "This voicemail from {who} can't be brought back.",
+        "trash.purgeContact" to "The contact {who} can't be brought back.",
+        "trash.purgePhoto" to "This photo can't be brought back.",
+        "trash.purgeFile" to "The file “{name}” can't be brought back.",
+        "trash.purgeUnnamed" to "This can't be brought back.",
         "trash.deleteForeverConfirm" to
             "Delete forever",
         "trash.deletedForever" to
@@ -120,6 +130,8 @@ object TrashStrings : AppStrings.Section {
         "trash.retryLinkedJob" to "Réessayer",
         "trash.linkedJob" to "Tâche liée nº {number}",
         "trash.includesJob" to "Inclut la tâche nº {number}",
+        "trash.linkedTask" to "Lié à la tâche « {title} »",
+        "trash.includesTask" to "Inclut la tâche « {title} »",
         "trash.deleteMessage" to "Supprimer le message",
         "trash.deleteMessageOnly" to "Supprimer le texto seulement",
         "trash.deleteMessageAndJob" to "Supprimer le texto et la tâche",
@@ -130,13 +142,11 @@ object TrashStrings : AppStrings.Section {
         "trash.deleteCallOnly" to "Supprimer l’appel seulement",
         "trash.deleteCallAndJob" to "Supprimer l’appel et la tâche",
         "trash.description" to
-            "Les contacts, conversations, messages, appels, messages vocaux et fichiers supprimés attendent ici pendant 30 jours, puis ils sont effacés définitivement.",
+            "Les éléments supprimés restent ici pendant 30 jours, puis ils sont effacés définitivement.",
         "trash.loadFailed" to
             "Impossible de charger la corbeille.",
         "trash.emptyTitle" to
             "La corbeille est vide",
-        "trash.emptyBody" to
-            "Quand quelqu'un supprime un contact, une conversation, un message, un appel, un message vocal ou un fichier, il attend ici pendant 30 jours.",
         "trash.kindConversation" to
             "Conversation",
         "trash.kindMessage" to
@@ -147,6 +157,7 @@ object TrashStrings : AppStrings.Section {
             "Appel",
         "trash.kindContact" to "Contact",
         "trash.kindFile" to "Fichier",
+        "trash.kindPhoto" to "Photo",
         "trash.contactDeleted" to "Contact déplacé dans la corbeille",
         "trash.kindVoicemail" to
             "Message vocal",
@@ -172,6 +183,7 @@ object TrashStrings : AppStrings.Section {
             "Supprimé {when} par {who}",
         "trash.deletedByUnknown" to
             "Supprimé {when}",
+        "trash.someone" to "quelqu'un",
         "trash.you" to
             "vous",
         "trash.daysLeftMany" to
@@ -192,8 +204,16 @@ object TrashStrings : AppStrings.Section {
             "Chargement…",
         "trash.deleteForeverTitle" to
             "Supprimer définitivement?",
-        "trash.deleteForeverBody" to
-            "{what} sera effacé maintenant, avec ses enregistrements, photos et transcriptions. Cette action est irréversible et personne ne pourra le restaurer. Les désabonnements et les dossiers de facturation sont conservés.",
+        "trash.purgeConversation" to "Cette conversation avec {who} ne pourra pas être récupérée.",
+        "trash.purgeMessageFrom" to "Ce message de {who} ne pourra pas être récupéré.",
+        "trash.purgeMessageTo" to "Ce message à {who} ne pourra pas être récupéré.",
+        "trash.purgeNote" to "Cette note sur {who} ne pourra pas être récupérée.",
+        "trash.purgeCall" to "Cet appel avec {who} ne pourra pas être récupéré.",
+        "trash.purgeVoicemail" to "Ce message vocal de {who} ne pourra pas être récupéré.",
+        "trash.purgeContact" to "Le contact {who} ne pourra pas être récupéré.",
+        "trash.purgePhoto" to "Cette photo ne pourra pas être récupérée.",
+        "trash.purgeFile" to "Le fichier « {name} » ne pourra pas être récupéré.",
+        "trash.purgeUnnamed" to "Cet élément ne pourra pas être récupéré.",
         "trash.deleteForeverConfirm" to
             "Supprimer définitivement",
         "trash.deletedForever" to

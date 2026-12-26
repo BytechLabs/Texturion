@@ -22,6 +22,8 @@ struct VoicemailGreeting: Codable, Sendable, Identifiable {
     var mime_type = ""
     var byte_size = 0
     var created_at = ""
+    /// Whether callers hear it now. Nil from an API that doesn't say.
+    var in_use: Bool?
 }
 
 /// Two minutes, the same ceiling the API and the column enforce.

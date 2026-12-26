@@ -51,9 +51,13 @@ export function kindLabel(row: TrashRow, t: Translate): string {
       return t("trash.kindVoicemail");
     }
     case "file": {
-      return t("trash.kindFile");
+      return t(isPhoto(row) ? "trash.kindPhoto" : "trash.kindFile");
     }
   }
+}
+
+export function isPhoto(row: TrashRow): boolean {
+  return row.kind === "file" && (row.file.content_type?.startsWith("image/") ?? false);
 }
 
 export function detailsOf(row: TrashRow) {
@@ -79,14 +83,51 @@ export function detailsOf(row: TrashRow) {
   }
 }
 
-/** The file's name, or the customer: a name when there is one, a number when there is not. */
+/** The customer's name, or their number when there is no name. */
+function customerLabel(row: TrashRow): string | null {
+  const { contact_name, contact_phone } = detailsOf(row);
+  return contact_name?.trim() || (contact_phone ? formatPhone(contact_phone) : null);
+}
+
+function fileName(row: TrashRow): string | null {
+  return (row.kind === "file" && row.file.file_name?.trim()) || null;
+}
+
+/** Whose it is. A file on a task without a customer goes by its own name. */
 export function whoLabel(row: TrashRow, t: Translate): string {
-  if (row.kind === "file") return row.file.file_name?.trim() || t("trash.kindFile");
-  const details = detailsOf(row);
-  const name = details.contact_name?.trim();
-  if (name) return name;
-  if (details.contact_phone) return formatPhone(details.contact_phone);
-  return t("trash.unknownContact");
+  return (
+    customerLabel(row) ??
+    fileName(row) ??
+    (row.kind === "file" ? kindLabel(row, t) : t("trash.unknownContact"))
+  );
+}
+
+/** The one sentence before something is erased for good. */
+export function purgeLabel(row: TrashRow, t: Translate): string {
+  if (isPhoto(row)) return t("trash.purgePhoto");
+  const name = fileName(row);
+  if (name) return t("trash.purgeFile", { name });
+  const who = customerLabel(row);
+  if (!who || row.kind === "file") return t("trash.purgeUnnamed");
+  switch (row.kind) {
+    case "contact": {
+      return t("trash.purgeContact", { who });
+    }
+    case "conversation": {
+      return t("trash.purgeConversation", { who });
+    }
+    case "message": {
+      const { direction } = row.message;
+      if (direction === "note") return t("trash.purgeNote", { who });
+      return t(direction === "outbound" ? "trash.purgeMessageTo" : "trash.purgeMessageFrom", { who });
+    }
+    case "call": {
+      return t("trash.purgeCall", { who });
+    }
+    case "voicemail": {
+      return t("trash.purgeVoicemail", { who });
+    }
+  }
 }
 
 /** The second line: what is inside, in a few words. */
@@ -125,8 +166,9 @@ export function detailLabel(row: TrashRow, t: Translate): string {
         : t("trash.kindVoicemail");
     }
     case "file": {
-      const { contact_name, contact_phone } = row.file;
-      return contact_name?.trim() || (contact_phone ? formatPhone(contact_phone) : "");
+      // Under the customer: what it is, by name only when the name says more than "Photo".
+      if (customerLabel(row)) return (!isPhoto(row) && fileName(row)) || kindLabel(row, t);
+      return isPhoto(row) && fileName(row) ? kindLabel(row, t) : "";
     }
   }
 }

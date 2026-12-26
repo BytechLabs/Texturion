@@ -1,10 +1,19 @@
 import SwiftUI
 
-/// #735: the Trash, native. Deleted conversations, messages, calls and voicemails
-/// wait here for 30 days. Each row has the two things a person can do to it:
-/// Restore (the safe direction, one tap, reported by a toast) and Delete forever
-/// (the one with no way back, so it asks first through the shared destructive
-/// confirmation and names what will be erased).
+/// What pressing a row opened. One at a time: Delete forever takes the sheet's place.
+private struct TrashPanel: Identifiable {
+    enum Step: String { case details, purge }
+
+    let step: Step
+    let row: TrashRow
+
+    var id: String { "\(step.rawValue):\(row.rowKey)" }
+}
+
+/// #735: the Trash, native. Deleted things wait here for 30 days, a line each.
+/// Pressing a line opens what it was, with Restore as the one main action. Delete
+/// forever has no way back, so it asks first through the shared destructive
+/// confirmation and names what will be erased.
 ///
 /// Reached from the account sheet's Trash row, the thread's "View Trash" and the
 /// delete toast, all through `AppRouter.openTrash`; the shell presents it as a sheet.
@@ -17,7 +26,8 @@ struct TrashView: View {
     let meUserId: String
 
     @State private var model: TrashModel
-    @State private var purging: TrashRow?
+    @State private var panel: TrashPanel?
+    @State private var refusal: String?
     @State private var refreshKey = 0
     @State private var notice: ThreadNotice?
     @State private var noticeSeq: Int64 = 0
@@ -35,21 +45,14 @@ struct TrashView: View {
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     var body: some View {
-        let locale = appLocale
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             TrashHeader()
             content
         }
         .background(BrandColor.canvas.ignoresSafeArea())
         .overlay(alignment: .bottom) { noticeToast }
-        .confirmDialog(
-            t("trash.deleteForeverTitle"),
-            item: $purging,
-            message: { row in TrashText.deleteForeverBody(row, locale: locale) },
-            confirmLabel: t("trash.deleteForeverConfirm"),
-            cancelLabel: t("trash.keep")
-        ) { row in
-            purge(row)
+        .sheet(item: $panel, onDismiss: { if panel == nil { refusal = nil } }) { opened in
+            sheet(opened)
         }
         .task(id: "\(companyId)#\(refreshKey)") { await model.refresh() }
     }
@@ -68,35 +71,71 @@ struct TrashView: View {
             if model.rows.isEmpty {
                 EmptyState(
                     title: t("trash.emptyTitle"),
-                    description: t("trash.emptyBody"),
                     systemImage: "trash",
                     fill: true
                 )
             } else {
                 TrashRowsList(
                     rows: model.rows,
-                    meUserId: meUserId,
-                    memberNames: model.memberNames,
-                    busy: model.busy,
                     hasMore: model.nextCursor != nil,
                     loadingMore: model.loadingMore,
-                    onRestore: { restore($0) },
-                    onPurge: { purging = $0 },
+                    onOpen: { open(.details, $0) },
                     onLoadMore: { loadMore() }
                 )
             }
         }
     }
 
-    private func restore(_ row: TrashRow) {
-        Task {
-            if let text = await model.restore(row, locale: appLocale) { show(text) }
+    @ViewBuilder
+    private func sheet(_ opened: TrashPanel) -> some View {
+        let row = opened.row
+        let busy = model.busy.contains(row.rowKey)
+        switch opened.step {
+        case .details:
+            TrashSheet(
+                row: row,
+                meUserId: meUserId,
+                memberNames: model.memberNames,
+                loadPhoto: { try await model.photoUrl(row) },
+                busy: busy,
+                error: refusal,
+                onRestore: { act(on: row) { await model.restore(row, locale: appLocale) } },
+                onPurge: { open(.purge, row) }
+            )
+        case .purge:
+            ConfirmSheet(
+                title: t("trash.deleteForeverTitle"),
+                message: TrashText.purgeLabel(row, locale: appLocale),
+                confirmLabel: t("trash.deleteForeverConfirm"),
+                destructive: true,
+                pending: busy,
+                error: refusal,
+                dismissLabel: t("trash.keep"),
+                onConfirm: { act(on: row) { await model.purge(row, locale: appLocale) } },
+                onDismiss: { panel = nil }
+            )
         }
     }
 
-    private func purge(_ row: TrashRow) {
+    private func open(_ step: TrashPanel.Step, _ row: TrashRow) {
+        refusal = nil
+        panel = TrashPanel(step: step, row: row)
+    }
+
+    /// Closes the sheet with a toast, or leaves it open with the server's reason.
+    private func act(on row: TrashRow, _ work: @escaping @MainActor () async -> TrashOutcome?) {
+        refusal = nil
         Task {
-            if let text = await model.purge(row, locale: appLocale) { show(text) }
+            guard let outcome = await work() else { return }
+            // The sheet may have been closed by the time the answer comes.
+            let isOpen = panel?.row.rowKey == row.rowKey
+            switch outcome {
+            case .done(let text):
+                if isOpen { panel = nil }
+                show(text)
+            case .refused(let text):
+                if isOpen { refusal = text } else { show(text) }
+            }
         }
     }
 
@@ -151,13 +190,9 @@ struct TrashHeader: View {
 /// model and the #238 accessibility audit draws it from fixtures.
 struct TrashRowsList: View {
     let rows: [TrashRow]
-    let meUserId: String
-    let memberNames: [String: String]
-    let busy: Set<String>
     let hasMore: Bool
     let loadingMore: Bool
-    let onRestore: @MainActor (TrashRow) -> Void
-    let onPurge: @MainActor (TrashRow) -> Void
+    let onOpen: @MainActor (TrashRow) -> Void
     let onLoadMore: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -168,14 +203,8 @@ struct TrashRowsList: View {
                 PaperCard {
                     ForEach(Array(rows.enumerated()), id: \.element.rowKey) { index, row in
                         if index > 0 { RowDivider() }
-                        TrashRowView(
-                            row: row,
-                            meUserId: meUserId,
-                            memberNames: memberNames,
-                            busy: busy.contains(row.rowKey),
-                            onRestore: { onRestore(row) },
-                            onPurge: { onPurge(row) }
-                        )
+                        TrashRowView(row: row, onOpen: { onOpen(row) })
+                            .padding(.horizontal, 16)
                     }
                 }
                 if hasMore {
@@ -199,82 +228,129 @@ struct TrashRowsList: View {
     }
 }
 
-/// One deleted item: who and what, what is inside, who deleted it and how long is
-/// left, then Restore and Delete forever.
+/// One deleted thing. Only one about to go has a sign; the rest say how many days they have.
 struct TrashRowView: View {
+    let row: TrashRow
+    let onOpen: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        let who = TrashText.whoLabel(row, locale: appLocale)
+        let detail = TrashText.detailLabel(row, locale: appLocale)
+        let left = TrashText.daysLeftLabel(purgeAfter: row.purge_after, locale: appLocale)
+        let isLastDay = TrashText.daysLeft(purgeAfter: row.purge_after) == 0
+        return ItemRow(
+            title: who,
+            copyValue: TrashText.number(in: who, of: row),
+            detail: detail.isEmpty ? nil : TimedText(visible: detail, spoken: detail),
+            detailLines: 1,
+            value: isLastDay ? nil : left,
+            onOpen: onOpen
+        ) {
+            Image(systemName: TrashText.symbol(row))
+                .font(.scaled(IconSize.standard))
+                .foregroundStyle(BrandColor.muted600)
+                .frame(width: 22)
+                .accessibilityLabel(TrashText.kindLabel(row, locale: appLocale))
+        } sign: {
+            if isLastDay {
+                StatusPill(label: left, tone: .warn, systemImage: "exclamationmark.triangle")
+            }
+        }
+    }
+}
+
+/// The photo itself, small enough that Restore stays in view. It takes no room when it can't be shown.
+private struct TrashedPhoto: View {
+    let label: String
+    let load: @MainActor () async throws -> URL?
+
+    @State private var url: URL?
+    @State private var failed = false
+
+    var body: some View {
+        if !failed {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().scaledToFit().accessibilityLabel(label)
+                case .failure:
+                    Color.clear.onAppear { failed = true }
+                default:
+                    Color.clear
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 160)
+            .background(BrandColor.inset)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(.bottom, 12)
+            .task {
+                url = try? await load()
+                failed = url == nil && !Task.isCancelled
+            }
+        }
+    }
+}
+
+/// What one deleted thing was, and the way back.
+struct TrashSheet: View {
     let row: TrashRow
     let meUserId: String
     let memberNames: [String: String]
+    let loadPhoto: @MainActor () async throws -> URL?
     let busy: Bool
+    let error: String?
     let onRestore: @MainActor () -> Void
     let onPurge: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
+    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
+
     var body: some View {
-        let subject = TrashText.subject(row, locale: appLocale)
-        let phone = row.details?.contact_phone
+        let kind = TrashText.kindLabel(row, locale: appLocale)
+        let who = TrashText.whoLabel(row, locale: appLocale)
         let detail = TrashText.detailLabel(row, locale: appLocale)
-        return VStack(alignment: .leading, spacing: 6) {
-            CopyablePhoneNumber(
-                number: phone.flatMap { subject.contains(formatPhone($0)) ? $0 : nil },
-                label: subject,
-                minimumHeight: 44
+        let deleted = timedText(
+            locale: appLocale,
+            drawTime: { TimestampFormat.label($0, style: .long, locale: appLocale) }
+        ) { time in
+            TrashText.deletedLine(
+                row, when: time(row.deleted_at), locale: appLocale, meUserId: meUserId, memberNames: memberNames
             )
-            .font(.golos(15, weight: .semibold))
-            .foregroundStyle(BrandColor.ink)
-            CopyablePhoneNumber(
-                number: phone.flatMap { detail == formatPhone($0) ? $0 : nil },
-                label: detail,
-                minimumHeight: 44
-            )
-            .font(.golos(13))
-            .foregroundStyle(BrandColor.muted700)
-            .lineLimit(2)
-            ForEach(row.details?.linked_tasks ?? []) { job in
-                Text(AppStrings.translate(
-                    appLocale,
-                    job.trashed ? "trash.includesJob" : "trash.linkedJob",
-                    ["number": String(job.number)]
-                ))
-                .font(.golos(13))
-                .foregroundStyle(BrandColor.muted700)
-            }
-            Text(TrashText.metaLine(
-                row,
-                locale: appLocale,
-                meUserId: meUserId,
-                memberNames: memberNames
-            ))
-            .font(.golos(12))
-            .foregroundStyle(BrandColor.muted700)
-            HStack(spacing: 8) {
-                Button {
-                    onRestore()
-                } label: {
-                    Text(AppStrings.translate(appLocale, "trash.restore"))
-                        .frame(minHeight: 32)
-                }
-                .buttonStyle(.secondary)
-                .accessibilityLabel(
-                    AppStrings.translate(appLocale, "trash.restoreAria", ["what": subject])
-                )
-                Button {
-                    onPurge()
-                } label: {
-                    Text(AppStrings.translate(appLocale, "trash.deleteForever"))
-                }
-                .buttonStyle(.secondary(BrandColor.destructive))
-                .accessibilityLabel(
-                    AppStrings.translate(appLocale, "trash.deleteForeverAria", ["what": subject])
-                )
-            }
-            .disabled(busy)
-            .padding(.top, 2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        SettingSheet(title: kind) {
+            if TrashText.isPhoto(row) { TrashedPhoto(label: kind, load: loadPhoto) }
+            VStack(alignment: .leading, spacing: 8) {
+                // A file with no name, or a voicemail with no length, has only its kind to show.
+                if who != kind {
+                    CopyablePhoneNumber(number: TrashText.number(in: who, of: row), label: who)
+                        .font(.golos(17, weight: .semibold))
+                }
+                if !detail.isEmpty, detail != kind {
+                    CopyablePhoneNumber(number: TrashText.number(in: detail, of: row), label: detail)
+                }
+                ForEach(row.details?.linked_tasks ?? []) { job in
+                    Text(TrashText.taskLabel(job, locale: appLocale))
+                }
+                Text(deleted.visible)
+                    .spokenAs(deleted)
+                    .foregroundStyle(BrandColor.muted600)
+                InlineError(error)
+            }
+            .font(.golos(15))
+            .foregroundStyle(BrandColor.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            Button(t(busy ? "common.working" : "trash.restore")) { onRestore() }
+                .buttonStyle(.filled)
+                .disabled(busy)
+                .padding(.vertical, 16)
+            RowDivider()
+            ItemRow(title: t("trash.deleteForever"), onOpen: onPurge)
+                .disabled(busy)
+        }
     }
 }
 
@@ -289,6 +365,8 @@ func trashListFixture() -> some View {
 
 @MainActor
 private struct TrashAuditScreen: View {
+    @State private var opened: TrashPanel?
+
     private static func isoAfter(days: Double) -> String {
         ISO8601DateFormatter().string(from: Date().addingTimeInterval(days * 86_400))
     }
@@ -317,7 +395,19 @@ private struct TrashAuditScreen: View {
                     contact_phone: "+14155550188",
                     conversation_id: "c2",
                     direction: MessageDirection.outbound,
-                    snippet: "Thursday"
+                    snippet: "Thursday",
+                    linked_tasks: [TrashLinkedTask(id: "k1", number: 7, trashed: true, title: "Replace the tap")]
+                )
+            ),
+            TrashRow(
+                id: "t5",
+                kind: "file",
+                deleted_at: Self.isoAfter(days: -5),
+                purge_after: Self.isoAfter(days: 25),
+                file: TrashDetails(
+                    contact_name: "Priya Nair",
+                    file_name: "IMG_4021.jpg",
+                    content_type: "image/jpeg"
                 )
             ),
             TrashRow(
@@ -350,17 +440,25 @@ private struct TrashAuditScreen: View {
             TrashHeader()
             TrashRowsList(
                 rows: rows,
-                meUserId: "u-me",
-                memberNames: ["u-other": "Ari Bell"],
-                busy: [],
                 hasMore: true,
                 loadingMore: false,
-                onRestore: { _ in },
-                onPurge: { _ in },
+                onOpen: { opened = TrashPanel(step: .details, row: $0) },
                 onLoadMore: {}
             )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(BrandColor.canvas)
+        .sheet(item: $opened) { panel in
+            TrashSheet(
+                row: panel.row,
+                meUserId: "u-me",
+                memberNames: ["u-other": "Sam Okafor"],
+                loadPhoto: { nil },
+                busy: false,
+                error: nil,
+                onRestore: {},
+                onPurge: {}
+            )
+        }
     }
 }

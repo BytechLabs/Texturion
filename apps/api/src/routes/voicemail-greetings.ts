@@ -97,21 +97,51 @@ interface GreetingRow {
   created_at: string;
 }
 
-/** GET /v1/voicemail-greetings — what this workspace has recorded (O/A). */
+const GREETING_POINTERS = "voicemail_greeting_id,after_hours_greeting_id";
+
+/** The greetings callers hear today: picked for the workspace, or for a number it still has. */
+async function greetingsInUse(db: SupabaseClient, companyId: string): Promise<Set<string>> {
+  const answers = await Promise.all([
+    db.from("companies").select(GREETING_POINTERS).eq("id", companyId),
+    db
+      .from("phone_numbers")
+      .select(GREETING_POINTERS)
+      .eq("company_id", companyId)
+      .neq("status", "released")
+      .neq("status", "ported_out"),
+  ]);
+  const ids = new Set<string>();
+  for (const { data, error } of answers) {
+    if (error) throw new Error(`greeting use lookup failed: ${error.message}`);
+    for (const { voicemail_greeting_id, after_hours_greeting_id } of data) {
+      if (voicemail_greeting_id) ids.add(voicemail_greeting_id);
+      if (after_hours_greeting_id) ids.add(after_hours_greeting_id);
+    }
+  }
+  return ids;
+}
+
+/** GET /v1/voicemail-greetings — what this workspace has recorded, and which of it callers hear (O/A). */
 voicemailGreetingsRoutes.get(
   "/voicemail-greetings",
   requireCapability("numbers.manage"),
   async (c) => {
     const db = getDb(getEnv(c.env));
-    const { data, error } = await db
-      .from("voicemail_greetings")
-      .select("id,name,duration_ms,mime_type,byte_size,created_at")
-      .eq("company_id", c.get("companyId"))
-      .order("created_at", { ascending: false });
+    const companyId = c.get("companyId");
+    const [{ data, error }, inUse] = await Promise.all([
+      db
+        .from("voicemail_greetings")
+        .select("id,name,duration_ms,mime_type,byte_size,created_at")
+        .eq("company_id", companyId)
+        .order("created_at", { ascending: false }),
+      greetingsInUse(db, companyId),
+    ]);
     if (error) {
       throw new Error(`voicemail_greetings lookup failed: ${error.message}`);
     }
-    return c.json({ data: (data ?? []) });
+    return c.json({
+      data: data.map((greeting) => ({ ...greeting, in_use: inUse.has(greeting.id) })),
+    });
   },
 );
 

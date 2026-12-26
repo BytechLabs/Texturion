@@ -180,15 +180,13 @@ export function useFinishCalendarConnection() {
         `/v1/calendar/connections/${provider}/finish`,
         { companyId, method: "POST", body: { state, code } },
       ),
+    // Pending until the list is read again, or it would still say that nothing is connected.
     onSuccess: () => {
-      // Connecting also turns the read-only link off.
-      for (const queryKey of [
-        calendarConnectionsKey(companyId),
-        calendarAttentionKey(companyId),
-        ["calendar-feed", companyId],
-      ]) {
+      // Connecting also turns the calendar link off.
+      for (const queryKey of [calendarAttentionKey(companyId), ["calendar-feed", companyId]]) {
         void queryClient.invalidateQueries({ queryKey });
       }
+      return queryClient.invalidateQueries({ queryKey: calendarConnectionsKey(companyId) });
     },
   });
 }

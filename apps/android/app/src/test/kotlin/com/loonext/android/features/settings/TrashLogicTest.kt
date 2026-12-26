@@ -6,6 +6,7 @@ import com.loonext.android.core.model.TrashCallDetail
 import com.loonext.android.core.model.TrashConversationDetail
 import com.loonext.android.core.model.TrashFileDetail
 import com.loonext.android.core.model.TrashItem
+import com.loonext.android.core.model.TrashLinkedTask
 import com.loonext.android.core.model.TrashMessageDetail
 import com.loonext.android.core.model.TrashVoicemailDetail
 import java.time.Instant
@@ -50,17 +51,68 @@ class TrashLogicTest {
         assertEquals("Message vocal", trashKindLabel(item("voicemail"), fr))
     }
 
+    private fun file(detail: TrashFileDetail?) = item("file") { it.copy(file = detail) }
+
     @Test
-    fun `a file is shown by its name, then the customer it belongs to`() {
-        fun file(detail: TrashFileDetail?) = item("file") { it.copy(file = detail) }
-        val named = file(TrashFileDetail(contact_name = "Dana", contact_phone = "+14165550134", file_name = "quote.pdf"))
-        assertEquals("File", trashKindLabel(named, en))
-        assertEquals("quote.pdf", trashWhoLabel(named, en))
-        assertEquals("Dana", trashDetailLabel(named, en))
-        val unnamed = file(TrashFileDetail(contact_phone = "+14165550134"))
-        assertEquals("File", trashWhoLabel(unnamed, en))
-        assertEquals("(416) 555-0134", trashDetailLabel(unnamed, en))
+    fun `a photo is shown by its customer, and never by its file name`() {
+        val named = TrashFileDetail(
+            contact_name = "Dana",
+            contact_phone = "+14165550134",
+            file_name = "IMG_4021.jpg",
+            content_type = "image/jpeg",
+        )
+        assertEquals("Photo", trashKindLabel(file(named), en))
+        assertEquals("Dana", trashWhoLabel(file(named), en))
+        assertEquals("Photo", trashDetailLabel(file(named), en))
+        assertEquals("(416) 555-0134", trashWhoLabel(file(named.copy(contact_name = null)), en))
+        val alone = file(TrashFileDetail(file_name = "IMG_4021.jpg", content_type = "image/jpeg"))
+        assertEquals("IMG_4021.jpg", trashWhoLabel(alone, en))
+        assertEquals("Photo", trashDetailLabel(alone, en))
+        val bare = file(TrashFileDetail(content_type = "image/jpeg"))
+        assertEquals("Photo", trashWhoLabel(bare, en))
+        assertEquals("", trashDetailLabel(bare, en))
+    }
+
+    @Test
+    fun `any other file says its name under the customer`() {
+        val named = TrashFileDetail(contact_name = "Dana", file_name = "quote.pdf", content_type = "application/pdf")
+        assertEquals("File", trashKindLabel(file(named), en))
+        assertEquals("Dana", trashWhoLabel(file(named), en))
+        assertEquals("quote.pdf", trashDetailLabel(file(named), en))
+        assertEquals("File", trashDetailLabel(file(named.copy(file_name = null)), en))
+        assertEquals("quote.pdf", trashWhoLabel(file(named.copy(contact_name = null)), en))
+        assertEquals("", trashDetailLabel(file(named.copy(contact_name = null)), en))
+        assertEquals("File", trashWhoLabel(file(null), en))
         assertEquals("", trashDetailLabel(file(null), en))
+    }
+
+    @Test
+    fun `a task goes by its title, and by its number when there is no title`() {
+        val task = TrashLinkedTask("t1", 7, trashed = true, title = "Replace the tap")
+        assertEquals("Includes the task \u201CReplace the tap\u201D", trashTaskLabel(task, en))
+        assertEquals("Linked to the task \u201CReplace the tap\u201D", trashTaskLabel(task.copy(trashed = false), en))
+        assertEquals("Includes task #7", trashTaskLabel(task.copy(title = null), en))
+        assertEquals("Linked task #7", trashTaskLabel(task.copy(trashed = false, title = null), en))
+    }
+
+    @Test
+    fun `delete forever says only what is true of what is erased`() {
+        fun message(direction: String) =
+            item("message") { it.copy(message = TrashMessageDetail(contact_name = "Dana", direction = direction)) }
+        assertEquals("This message from Dana can't be brought back.", trashPurgeLabel(message("inbound"), en))
+        assertEquals("This message to Dana can't be brought back.", trashPurgeLabel(message("outbound"), en))
+        assertEquals("This note about Dana can't be brought back.", trashPurgeLabel(message("note"), en))
+        assertEquals(
+            "This call with (416) 555-0134 can't be brought back.",
+            trashPurgeLabel(item("call") { it.copy(call = TrashCallDetail(contact_phone = "+14165550134")) }, en),
+        )
+        assertEquals("This can't be brought back.", trashPurgeLabel(item("conversation"), en))
+        val photo = TrashFileDetail(contact_name = "Dana", file_name = "IMG_4021.jpg", content_type = "image/jpeg")
+        assertEquals("This photo can't be brought back.", trashPurgeLabel(file(photo), en))
+        assertEquals(
+            "The file \u201Cquote.pdf\u201D can't be brought back.",
+            trashPurgeLabel(file(photo.copy(file_name = "quote.pdf", content_type = "application/pdf")), en),
+        )
     }
 
     @Test
@@ -93,12 +145,24 @@ class TrashLogicTest {
     }
 
     @Test
-    fun `deleted line names you, and stays silent about somebody else`() {
+    fun `deleted line names you or a colleague, and nobody when the server doesn't know`() {
         val mine = item("call") { it.copy(deleted_by_user_id = "me") }
         val theirs = item("call") { it.copy(deleted_by_user_id = "other") }
-        assertEquals("Deleted 3:42 PM by you", trashDeletedLine(mine, "me", "3:42 PM", en))
-        assertEquals("Deleted 3:42 PM", trashDeletedLine(theirs, "me", "3:42 PM", en))
-        assertEquals("Deleted 3:42 PM", trashDeletedLine(item("call"), "me", "3:42 PM", en))
+        val names = mapOf("other" to "Sam Okafor")
+        assertEquals("Deleted 3:42 PM by you", trashDeletedLine(mine, "me", names, "3:42 PM", en))
+        assertEquals("Deleted 3:42 PM by Sam Okafor", trashDeletedLine(theirs, "me", names, "3:42 PM", en))
+        assertEquals("Deleted 3:42 PM by someone", trashDeletedLine(theirs, "me", emptyMap(), "3:42 PM", en))
+        assertEquals("Deleted 3:42 PM", trashDeletedLine(item("call"), "me", names, "3:42 PM", en))
+    }
+
+    @Test
+    fun `a label is a number to copy only when it is the customer's number`() {
+        val numbered = item("call") { it.copy(call = TrashCallDetail(contact_phone = "+14165550134")) }
+        assertEquals("+14165550134", trashNumberIn("(416) 555-0134", numbered))
+        assertEquals(null, trashNumberIn("Missed", numbered))
+        val file = item("file") { it.copy(file = TrashFileDetail(contact_phone = "+14165550134", file_name = "quote.pdf")) }
+        assertEquals("+14165550134", trashNumberIn(trashWhoLabel(file, en), file))
+        assertEquals(null, trashNumberIn(trashDetailLabel(file, en), file))
     }
 
     @Test

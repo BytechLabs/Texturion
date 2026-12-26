@@ -34,10 +34,10 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LinkButton
+import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.SelectField
-import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -131,7 +131,7 @@ internal fun GreetingRecorderControls(
     var error by remember { mutableStateOf<String?>(null) }
     var micFailed by remember { mutableStateOf(false) }
     var phoneCall by remember { mutableStateOf<PhoneCall?>(null) }
-    var deleting by remember { mutableStateOf<VoicemailGreeting?>(null) }
+    var isDeletingOne by remember { mutableStateOf(false) }
     var callError by remember { mutableStateOf<String?>(null) }
     // The recording a call will add. Closing the window does not end the call.
     var awaitedName by remember { mutableStateOf<String?>(null) }
@@ -141,6 +141,7 @@ internal fun GreetingRecorderControls(
     val name = typedName ?: suggestedName
     // One recording needs no name; a second one has to be told apart from it.
     val hasEarlier = recordings.isNotEmpty()
+    val isFull = recordings.size >= MAX_GREETINGS
 
     fun message(key: String) = AppStrings.translate(locale, key)
 
@@ -241,22 +242,6 @@ internal fun GreetingRecorderControls(
         }
     }
 
-    fun delete(recordingId: String) {
-        coroutines.launch {
-            pending = true
-            error = null
-            try {
-                scope.repo.deleteGreeting(scope.companyId, recordingId)
-                onRecorded()
-                scope.showMessage(message("settingsMore.deletedToast"))
-            } catch (cause: Exception) {
-                error = cause.userMessage(locale)
-            } finally {
-                pending = false
-            }
-        }
-    }
-
     fun callMe(call: PhoneCall) {
         val wantedName = call.name.trim()
         coroutines.launch {
@@ -337,21 +322,14 @@ internal fun GreetingRecorderControls(
                 }
             }
 
-            recordings.size >= MAX_GREETINGS -> {
+            isFull -> {
                 Text(
-                    t("apiRefusals.greetingLimit", "count" to recordings.size.toString()),
+                    t("settingsMore.greetingsFull", "count" to recordings.size.toString()),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                SelectField<String?>(
-                    options = recordings.map {
-                        SelectOption<String?>(it.id, "${it.name} (${formatGreetingDuration(it.duration_ms)})")
-                    },
-                    selected = null,
-                    onSelect = { id -> deleting = recordings.firstOrNull { it.id == id } },
-                    enabled = !pending,
-                    placeholder = t("settingsMore.greetingPickToDelete"),
-                    fillWidth = true,
-                )
+                SecondaryButton(onClick = { isDeletingOne = true }) {
+                    Text(t("settingsMore.greetingDeleteOne"))
+                }
             }
 
             else -> SecondaryButton(onClick = ::record) {
@@ -359,23 +337,13 @@ internal fun GreetingRecorderControls(
             }
         }
         InlineError(error)
-        if (recording || micFailed) {
+        if ((recording || micFailed) && !isFull) {
             LinkButton(onClick = ::recordByPhone) { Text(t("settingsMore.recordOnPhone")) }
         }
     }
 
-    deleting?.let { recording ->
-        ConfirmDialog(
-            title = t("settingsMore.deleteGreetingTitle", "name" to recording.name),
-            body = t("settingsMore.deleteGreetingBody"),
-            confirmLabel = t("common.delete"),
-            onConfirm = {
-                deleting = null
-                delete(recording.id)
-            },
-            onDismiss = { deleting = null },
-            dismissLabel = t("settingsMore.keepIt"),
-        )
+    if (isDeletingOne) {
+        DeleteGreeting(scope, recordings, onDeleted = onRecorded, onDismiss = { isDeletingOne = false })
     }
 
     phoneCall?.let { call ->
@@ -427,6 +395,77 @@ internal fun GreetingRecorderControls(
                     SecondaryButton(onClick = { phoneCall = null }) { Text(t("common.cancel")) }
                 },
             )
+        }
+    }
+}
+
+/** The greetings, any of which can go without being put to use first, and then the question about the picked one. */
+@Composable
+private fun DeleteGreeting(
+    scope: SettingsScope,
+    recordings: List<VoicemailGreeting>,
+    onDeleted: suspend () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val coroutines = rememberCoroutineScope()
+    val locale = LocalAppLocale.current
+    val deleted = t("settingsMore.deletedToast")
+    var deleting by remember { mutableStateOf<VoicemailGreeting?>(null) }
+    var pending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun delete(recording: VoicemailGreeting) {
+        coroutines.launch {
+            pending = true
+            error = null
+            try {
+                scope.repo.deleteGreeting(scope.companyId, recording.id)
+                onDeleted()
+                scope.showMessage(deleted)
+                onDismiss()
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                error = cause.userMessage(locale)
+            } finally {
+                pending = false
+            }
+        }
+    }
+
+    // One at a time. Keeping the picked one goes back to the list.
+    val picked = deleting
+    if (picked != null) {
+        ConfirmDialog(
+            title = t("settingsMore.deleteGreetingTitle", "name" to picked.name),
+            body = if (picked.in_use == false) null else t("settingsMore.deleteGreetingBody"),
+            confirmLabel = t("common.delete"),
+            destructive = true,
+            pending = pending,
+            error = error,
+            onConfirm = { delete(picked) },
+            onDismiss = {
+                deleting = null
+                error = null
+            },
+            dismissLabel = t("settingsMore.keepIt"),
+        )
+    } else {
+        SettingSheet(t("settingsMore.greetingDeleteOne"), onDismiss = onDismiss) {
+            // The ones that can go without a caller noticing come first.
+            recordings.sortedBy { it.in_use == true }.forEachIndexed { index, recording ->
+                if (index > 0) RowDivider()
+                ItemRow(
+                    recording.name,
+                    state = if (recording.in_use == true) {
+                        { StatusPill(t("settingsMore.greetingInUse"), PillTone.Neutral) }
+                    } else {
+                        null
+                    },
+                    value = formatGreetingDuration(recording.duration_ms),
+                    onOpen = { deleting = recording },
+                )
+            }
         }
     }
 }

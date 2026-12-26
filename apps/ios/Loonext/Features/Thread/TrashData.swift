@@ -19,6 +19,7 @@ struct TrashDetails: Codable, Sendable {
     var voicemail_seconds: Int? = nil
     var linked_tasks: [TrashLinkedTask]? = nil
     var file_name: String? = nil
+    var content_type: String? = nil
 }
 
 struct TrashRow: Codable, Sendable {
@@ -63,6 +64,11 @@ struct TrashRepository: Sendable {
         )
     }
 
+    /// A signed address for a deleted photo, good for a few minutes.
+    func photoUrl(companyId: String, id: String) async throws -> AttachmentUrl {
+        try await api.get("/v1/trash/file/\(id)/url", companyId: companyId)
+    }
+
     /// Delete forever. 409 under a legal hold, with the server's sentence.
     func purge(companyId: String, kind: String, id: String) async throws {
         try await api.delete("/v1/trash/\(kind)/\(id)", companyId: companyId)
@@ -99,7 +105,7 @@ enum TrashText {
         case "contact":
             return AppStrings.translate(locale, "trash.kindContact")
         case "file":
-            return AppStrings.translate(locale, "trash.kindFile")
+            return AppStrings.translate(locale, isPhoto(row) ? "trash.kindPhoto" : "trash.kindFile")
         case "conversation":
             return AppStrings.translate(locale, "trash.kindConversation")
         case "message":
@@ -112,16 +118,86 @@ enum TrashText {
         }
     }
 
-    /// The file's name, or the customer: a name when there is one, a number when there is not.
+    static func isPhoto(_ row: TrashRow) -> Bool {
+        row.kind == "file" && row.details?.content_type?.hasPrefix("image/") == true
+    }
+
+    private static func trimmed(_ text: String?) -> String? {
+        let text = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
+    /// The customer's name, or their number when there is no name.
+    private static func customerLabel(_ row: TrashRow) -> String? {
+        trimmed(row.details?.contact_name) ?? trimmed(row.details?.contact_phone).map { formatPhone($0) }
+    }
+
+    private static func fileName(_ row: TrashRow) -> String? {
+        trimmed(row.file?.file_name)
+    }
+
+    /// Whose it is. A file on a task without a customer goes by its own name.
     static func whoLabel(_ row: TrashRow, locale: String?) -> String {
-        if row.kind == "file" {
-            let file = (row.details?.file_name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return file.isEmpty ? AppStrings.translate(locale, "trash.kindFile") : file
+        if let who = customerLabel(row) ?? fileName(row) { return who }
+        return row.kind == "file"
+            ? kindLabel(row, locale: locale)
+            : AppStrings.translate(locale, "trash.unknownContact")
+    }
+
+    /// The one sentence before something is erased for good.
+    static func purgeLabel(_ row: TrashRow, locale: String?) -> String {
+        if isPhoto(row) { return AppStrings.translate(locale, "trash.purgePhoto") }
+        if let name = fileName(row) {
+            return AppStrings.translate(locale, "trash.purgeFile", ["name": name])
         }
-        let name = (row.details?.contact_name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !name.isEmpty { return name }
-        if let phone = row.details?.contact_phone, !phone.isEmpty { return formatPhone(phone) }
-        return AppStrings.translate(locale, "trash.unknownContact")
+        guard let who = customerLabel(row), let key = purgeKey(row) else {
+            return AppStrings.translate(locale, "trash.purgeUnnamed")
+        }
+        return AppStrings.translate(locale, key, ["who": who])
+    }
+
+    private static func purgeKey(_ row: TrashRow) -> String? {
+        switch row.kind {
+        case "contact": return "trash.purgeContact"
+        case "conversation": return "trash.purgeConversation"
+        case "message":
+            switch row.details?.direction {
+            case MessageDirection.note: return "trash.purgeNote"
+            case MessageDirection.outbound: return "trash.purgeMessageTo"
+            default: return "trash.purgeMessageFrom"
+            }
+        case "call": return "trash.purgeCall"
+        case "voicemail": return "trash.purgeVoicemail"
+        default: return nil
+        }
+    }
+
+    /// A task by its title, or by its number when the API sends no title.
+    static func taskLabel(_ task: TrashLinkedTask, locale: String?) -> String {
+        guard let title = trimmed(task.title) else {
+            let key = task.trashed ? "trash.includesJob" : "trash.linkedJob"
+            return AppStrings.translate(locale, key, ["number": String(task.number)])
+        }
+        return AppStrings.translate(
+            locale, task.trashed ? "trash.includesTask" : "trash.linkedTask", ["title": title]
+        )
+    }
+
+    /// SF Symbol for what the row is.
+    static func symbol(_ row: TrashRow) -> String {
+        switch row.kind {
+        case "contact": return "person"
+        case "file": return isPhoto(row) ? "photo" : "doc"
+        case "conversation": return "bubble.left.and.bubble.right"
+        case "message": return row.details?.direction == MessageDirection.note ? "note.text" : "bubble.left"
+        case "call": return "phone"
+        default: return "recordingtape"
+        }
+    }
+
+    /// The customer's number, when it is what `label` says, so it can be copied.
+    static func number(in label: String, of row: TrashRow) -> String? {
+        row.details?.contact_phone.flatMap { formatPhone($0) == label ? $0 : nil }
     }
 
     /// The second line: what is inside, in a few words.
@@ -134,8 +210,10 @@ enum TrashText {
             }
             return ""
         case "file":
-            let name = (details?.contact_name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return name.isEmpty ? details?.contact_phone.map { formatPhone($0) } ?? "" : name
+            // Under the customer: what it is, by name only when the name says more than "Photo".
+            let kind = kindLabel(row, locale: locale)
+            if customerLabel(row) == nil { return isPhoto(row) && fileName(row) != nil ? kind : "" }
+            return isPhoto(row) ? kind : fileName(row) ?? kind
         case "conversation":
             let count = details?.message_count ?? 0
             let key = count == 1 ? "trash.messageCountOne" : "trash.messageCountMany"
@@ -166,37 +244,21 @@ enum TrashText {
         }
     }
 
-    /// "Deleted Sep 9, 3:42 PM by you · 29 days left".
-    static func metaLine(
+    /// "Deleted Sep 9, 3:42 PM by you". `when` is the time as it is drawn or read out.
+    static func deletedLine(
         _ row: TrashRow,
+        when: String,
         locale: String?,
         meUserId: String,
-        memberNames: [String: String],
-        now: Date = Date()
+        memberNames: [String: String]
     ) -> String {
-        let when = TimestampFormat.label(row.deleted_at, style: .long, locale: locale, now: now)
-        let deleted: String
-        if let by = row.deleted_by_user_id {
-            let who: String
-            if by == meUserId {
-                who = AppStrings.translate(locale, "trash.you")
-            } else {
-                who = memberNames[by] ?? AppStrings.translate(locale, "trash.someone")
-            }
-            deleted = AppStrings.translate(locale, "trash.deletedByLine", ["when": when, "who": who])
-        } else {
-            deleted = AppStrings.translate(locale, "trash.deletedByUnknown", ["when": when])
+        guard let by = row.deleted_by_user_id else {
+            return AppStrings.translate(locale, "trash.deletedByUnknown", ["when": when])
         }
-        return deleted + ". " + daysLeftLabel(purgeAfter: row.purge_after, locale: locale, now: now)
-    }
-
-    /// "Conversation · Dana Whitcomb": what a row is, for the confirmation and for VoiceOver.
-    static func subject(_ row: TrashRow, locale: String?) -> String {
-        kindLabel(row, locale: locale) + ", " + whoLabel(row, locale: locale)
-    }
-
-    static func deleteForeverBody(_ row: TrashRow, locale: String?) -> String {
-        AppStrings.translate(locale, "trash.deleteForeverBody", ["what": subject(row, locale: locale)])
+        let who = by == meUserId
+            ? AppStrings.translate(locale, "trash.you")
+            : memberNames[by] ?? AppStrings.translate(locale, "trash.someone")
+        return AppStrings.translate(locale, "trash.deletedByLine", ["when": when, "who": who])
     }
 
     /// Rows this build can act on. A kind added server-side later is hidden
@@ -204,6 +266,13 @@ enum TrashText {
     static func usable(_ rows: [TrashRow]) -> [TrashRow] {
         rows.filter { TrashKind(rawValue: $0.kind) != nil }
     }
+}
+
+/// How a restore or a purge ended, with the sentence to show for it.
+enum TrashOutcome: Sendable {
+    case done(String)
+    /// The server's own words on a refusal ("Restore the conversation first").
+    case refused(String)
 }
 
 /// State and mutations for the Trash screen.
@@ -266,9 +335,12 @@ final class TrashModel {
         nextCursor = page.next_cursor
     }
 
-    /// Puts one item back. The returned sentence (nil when nothing was attempted) is the toast: the server's own
-    /// words on a refusal ("Restore the conversation first").
-    func restore(_ row: TrashRow, locale: String?) async -> String? {
+    func photoUrl(_ row: TrashRow) async throws -> URL? {
+        URL(string: try await repo.photoUrl(companyId: companyId, id: row.id).url)
+    }
+
+    /// Puts one item back. Nil when nothing was attempted.
+    func restore(_ row: TrashRow, locale: String?) async -> TrashOutcome? {
         guard let kind = TrashKind(rawValue: row.kind), !busy.contains(row.rowKey) else {
             return nil
         }
@@ -279,23 +351,23 @@ final class TrashModel {
             rows.removeAll { $0.rowKey == row.rowKey }
             // Restoring a conversation also takes its calls out of the Trash.
             await refresh()
-            return result.notice(locale: locale, fallback: "trash.restored")
+            return .done(result.notice(locale: locale, fallback: "trash.restored"))
         } catch {
-            return error.userMessage
+            return .refused(error.userMessage)
         }
     }
 
-    /// Deletes one item for good. The returned sentence (nil when nothing was attempted) is the toast.
-    func purge(_ row: TrashRow, locale: String?) async -> String? {
+    /// Deletes one item for good. Nil when nothing was attempted.
+    func purge(_ row: TrashRow, locale: String?) async -> TrashOutcome? {
         guard !busy.contains(row.rowKey) else { return nil }
         busy.insert(row.rowKey)
         defer { busy.remove(row.rowKey) }
         do {
             try await repo.purge(companyId: companyId, kind: row.kind, id: row.id)
             rows.removeAll { $0.rowKey == row.rowKey }
-            return AppStrings.translate(locale, "trash.deletedForever")
+            return .done(AppStrings.translate(locale, "trash.deletedForever"))
         } catch {
-            return error.userMessage
+            return .refused(error.userMessage)
         }
     }
 }

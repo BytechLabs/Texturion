@@ -1,43 +1,64 @@
 "use client";
 
 import { ListSkeleton } from "@/components/ui/list-skeleton";
-import { Trash2, Undo2 } from "lucide-react";
+import { FileText, ImageIcon, MessageSquare, MessagesSquare, Phone, StickyNote, Trash2, UserRound, Voicemail } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SettingsCard } from "@/components/settings/section";
+import { WarnBadge } from "@/components/settings/warn-badge";
 import { LoadError } from "@/components/ui/load-error";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ItemRow } from "@/components/ui/item-row";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useMembers } from "@/lib/api/team";
-import { usePurgeTrashItem, useRestoreFromTrash, useTrash } from '@/lib/api/trash';
+import { usePurgeTrashItem, useRestoreFromTrash, useTrash, useTrashedPhoto } from '@/lib/api/trash';
 import type { TrashRow } from '@/lib/api/trash';
 import { useActiveCompany } from "@/lib/company/provider";
+import { formatPhone } from "@/lib/format/phone";
 import { formatTimestamp } from "@/lib/format/time";
 import { restoreNotice } from "@/lib/hooks/use-records-delete";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
+  daysLeft,
   daysLeftLabel,
   detailLabel,
   detailsOf,
+  isPhoto,
   kindLabel,
+  purgeLabel,
   whoLabel,
 } from "@/lib/settings/trash-row";
 
+const KIND_ICON: Record<TrashRow["kind"] | "note" | "photo", LucideIcon> = {
+  contact: UserRound,
+  conversation: MessagesSquare,
+  message: MessageSquare,
+  call: Phone,
+  voicemail: Voicemail,
+  file: FileText,
+  note: StickyNote,
+  photo: ImageIcon,
+};
+
+function iconKind(row: TrashRow): keyof typeof KIND_ICON {
+  if (row.kind === "message" && row.message.direction === "note") return "note";
+  return isPhoto(row) ? "photo" : row.kind;
+}
+
 /**
- * #691 — the Trash: everything deleted in the last 30 days, with the two
- * things a person can do to it.
+ * #691 — the Trash: everything deleted in the last 30 days, a line each.
  *
- * Restore is one click and says so; it is the safe direction. Delete forever is
- * the opposite and is drawn that way: a quiet text button that opens a dialog
- * naming exactly what will be erased, stating that it cannot be undone, and
- * keeping the confirm button disabled until the person types the word. A
- * pointed-at row is not enough warning for something with no way back.
+ * Pressing a line opens what it was, with Restore as the one main action.
+ * Delete forever takes that dialog's place, says what can't be brought back,
+ * and waits until the person types the word.
  * *Applying: Ethical Friction, Loss Aversion.*
  */
 export function TrashList() {
@@ -45,27 +66,17 @@ export function TrashList() {
   const trash = useTrash();
   // Not flattenPages: it dedupes by id, and a call and its voicemail share one.
   const rows = trash.data?.pages.flatMap((page) => page.data) ?? [];
-  const [purging, setPurging] = useState<TrashRow | null>(null);
+  // The row stays set as a dialog closes, so its words don't vanish on the way out.
+  const [row, setRow] = useState<TrashRow | null>(null);
+  const [panel, setPanel] = useState<"details" | "purge" | null>(null);
+  const close = () => setPanel(null);
 
   if (trash.isError) return <LoadError onRetry={() => void trash.refetch()} />;
 
   if (trash.isPending) {
     return (
       <SettingsCard>
-        <ListSkeleton rows={3} className="p-4" />
-      </SettingsCard>
-    );
-  }
-
-  if (rows.length === 0) {
-    return (
-      <SettingsCard>
-        <EmptyState
-          size="panel"
-          icon={<Trash2 strokeWidth={1.75} />}
-          title={t("trash.emptyTitle")}
-          description={t("trash.emptyBody")}
-        />
+        <ListSkeleton rows={3} />
       </SettingsCard>
     );
   }
@@ -73,17 +84,28 @@ export function TrashList() {
   return (
     <>
       <SettingsCard>
-        <ul className="divide-y">
-          {rows.map((row) => (
-            <TrashItem
-              key={`${row.kind}:${row.id}`}
-              row={row}
-              onPurge={() => setPurging(row)}
-            />
-          ))}
-        </ul>
+        {rows.length === 0 ? (
+          <EmptyState
+            size="panel"
+            icon={<Trash2 strokeWidth={1.75} />}
+            title={t("trash.emptyTitle")}
+          />
+        ) : (
+          <div className="divide-y divide-border-subtle">
+            {rows.map((item) => (
+              <TrashItem
+                key={`${item.kind}:${item.id}`}
+                row={item}
+                onOpen={() => {
+                  setRow(item);
+                  setPanel("details");
+                }}
+              />
+            ))}
+          </div>
+        )}
         {trash.hasNextPage && (
-          <div className="border-t p-3 text-center">
+          <div className="border-t border-border-subtle pt-3 text-center">
             <Button
               variant="outline"
               size="sm"
@@ -97,16 +119,92 @@ export function TrashList() {
           </div>
         )}
       </SettingsCard>
-      <PurgeDialog row={purging} onClose={() => setPurging(null)} />
+      {row && (
+        <TrashDetails
+          key={`${row.kind}:${row.id}`}
+          row={row}
+          open={panel === "details"}
+          onClose={close}
+          onPurge={() => setPanel("purge")}
+        />
+      )}
+      <PurgeDialog row={panel === "purge" ? row : null} onClose={close} />
     </>
   );
 }
 
-function TrashItem({ row, onPurge }: { row: TrashRow; onPurge: () => void }) {
+function TrashItem({ row, onOpen }: { row: TrashRow; onOpen: () => void }) {
+  const t = useT();
+  const Icon = KIND_ICON[iconKind(row)];
+  const left = daysLeftLabel(row.purge_after, t);
+  const isLastDay = daysLeft(row.purge_after) === 0;
+  const detail = detailLabel(row, t);
+
+  return (
+    <ItemRow
+      leading={
+        <>
+          <Icon className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+          <span className="sr-only">{kindLabel(row, t)}</span>
+        </>
+      }
+      title={whoLabel(row, t)}
+      detail={detail && <span className="block truncate">{detail}</span>}
+      state={isLastDay && <WarnBadge>{left}</WarnBadge>}
+      value={isLastDay ? undefined : left}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** A phone number here can be copied; a name or a sentence is only read. */
+function NumberOrWords({ row, label }: { row: TrashRow; label: string }) {
+  const { contact_phone } = detailsOf(row);
+  return contact_phone && formatPhone(contact_phone) === label ? (
+    <CopyablePhoneNumber number={contact_phone} />
+  ) : (
+    label
+  );
+}
+
+/** The deleted photo itself. Where it can't be shown there is nothing in its place. */
+function TrashedPhoto({ id }: { id: string }) {
+  const t = useT();
+  const { data, isError } = useTrashedPhoto(id);
+  const [isBroken, setIsBroken] = useState(false);
+  if (isError || isBroken) return null;
+  return (
+    <div className="h-56 overflow-hidden rounded-md bg-muted">
+      {data && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={data.url}
+          alt={t("trash.kindPhoto")}
+          className="size-full object-contain"
+          onError={() => setIsBroken(true)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** What one deleted thing was, and the way back. */
+function TrashDetails({
+  row,
+  open,
+  onClose,
+  onPurge,
+}: {
+  row: TrashRow;
+  open: boolean;
+  onClose: () => void;
+  onPurge: () => void;
+}) {
   const t = useT();
   const restore = useRestoreFromTrash();
   const members = useMembers();
   const { userId } = useActiveCompany();
+  const [error, setError] = useState<string | null>(null);
 
   const deletedBy =
     row.deleted_by_user_id === null
@@ -116,71 +214,79 @@ function TrashItem({ row, onPurge }: { row: TrashRow; onPurge: () => void }) {
         : (members.data?.data.find((m) => m.user_id === row.deleted_by_user_id)
             ?.display_name ?? t("trash.someone")));
   const when = formatTimestamp(row.deleted_at, { style: "long", t });
-  const { contact_name, contact_phone } = detailsOf(row);
+  const kind = kindLabel(row, t);
+  const who = whoLabel(row, t);
+  const detail = detailLabel(row, t);
   const linked = row.kind === "message" ? row.message.linked_tasks :
     (row.kind === "call" ? row.call.linked_tasks : undefined);
 
+  const leave = (then: () => void) => {
+    setError(null);
+    then();
+  };
+
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="text-[15px] leading-snug">
-          {row.kind !== "file" && contact_phone && !contact_name?.trim() ? (
-            <CopyablePhoneNumber number={contact_phone} className="font-medium" />
-          ) : (
-            <span className="font-medium">{whoLabel(row, t)}</span>
+    <Dialog open={open} onOpenChange={(next) => !next && !restore.isPending && leave(onClose)}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-sm" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{kind}</DialogTitle>
+        </DialogHeader>
+        {isPhoto(row) && <TrashedPhoto id={row.id} />}
+        <div className="space-y-2 text-sm">
+          {/* A file with no name, or a voicemail with no length, has only its kind to show. */}
+          {who !== kind && (
+            <p className="font-medium break-words">
+              <NumberOrWords row={row} label={who} />
+            </p>
           )}
-          <span className="text-muted-foreground"> {kindLabel(row, t)}</span>
-        </p>
-        <p className="truncate text-sm text-muted-foreground">
-          {row.kind === "contact" && contact_phone && contact_name ? (
-            <CopyablePhoneNumber number={contact_phone} />
-          ) : detailLabel(row, t)}
-        </p>
-        {linked?.map((job) => (
-          <p key={job.id} className="text-sm text-muted-foreground">
-            {t(job.trashed ? "trash.includesJob" : "trash.linkedJob", { number: job.number })}
+          {detail && detail !== kind && (
+            <p className="break-words whitespace-pre-line">
+              <NumberOrWords row={row} label={detail} />
+            </p>
+          )}
+          {linked?.map((job) => (
+            <p key={job.id} className="break-words">
+              {job.title
+                ? t(job.trashed ? "trash.includesTask" : "trash.linkedTask", { title: job.title })
+                : t(job.trashed ? "trash.includesJob" : "trash.linkedJob", { number: job.number })}
+            </p>
+          ))}
+          <p className="text-muted-foreground">
+            {deletedBy
+              ? t("trash.deletedByLine", { when, who: deletedBy })
+              : t("trash.deletedByUnknown", { when })}
           </p>
-        ))}
-        <p className="text-xs text-muted-foreground">
-          {deletedBy
-            ? t("trash.deletedByLine", { when, who: deletedBy })
-            : t("trash.deletedByUnknown", { when })}
-          {". "}
-          {daysLeftLabel(row.purge_after, t)}
-        </p>
-      </div>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={restore.isPending}
-          onClick={() =>
-            restore.mutate([{ kind: row.kind, id: row.id }], {
-              onSuccess: ({ scheduledMissed }) => toast.success(restoreNotice(t, scheduledMissed)),
-              onError: (error) =>
-                // A 409 here is "restore the conversation first": the server
-                // wrote that sentence, so show it.
-                toast.error(
-                  error instanceof ApiError
-                    ? error.message
-                    : t("trash.restoreFailed"),
-                ),
-            })
-          }
-        >
-          <Undo2 className="size-4" strokeWidth={1.75} aria-hidden />
-          {restore.isPending ? t("trash.restoring") : t("trash.restore")}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-muted-foreground hover:text-destructive"
-          onClick={onPurge}
-        >
-          {t("trash.deleteForever")}
-        </Button>
-      </div>
-    </li>
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <div>
+          <Button
+            disabled={restore.isPending}
+            onClick={() => {
+              setError(null);
+              restore.mutate([{ kind: row.kind, id: row.id }], {
+                onSuccess: ({ scheduledMissed }) => {
+                  toast.success(restoreNotice(t, scheduledMissed));
+                  onClose();
+                },
+                onError: (cause) =>
+                  // A 409 here is "restore the conversation first": the server
+                  // wrote that sentence, so show it.
+                  setError(cause instanceof ApiError ? cause.message : t("trash.restoreFailed")),
+              });
+            }}
+          >
+            {restore.isPending ? t("trash.restoring") : t("trash.restore")}
+          </Button>
+        </div>
+        <div className="border-t border-border-subtle">
+          <ItemRow title={t("trash.deleteForever")} disabled={restore.isPending} onOpen={() => leave(onPurge)} />
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -213,13 +319,7 @@ function PurgeDialog({
       open={row !== null}
       onOpenChange={(open) => !open && close()}
       title={t("trash.deleteForeverTitle")}
-      description={
-        row
-          ? t("trash.deleteForeverBody", {
-              what: `${kindLabel(row, t)}, ${whoLabel(row, t)}`,
-            })
-          : null
-      }
+      description={row && purgeLabel(row, t)}
       cancelLabel={t("trash.keep")}
       confirmLabel={t("trash.deleteForeverConfirm")}
       pendingLabel={t("trash.deleteForeverWorking")}

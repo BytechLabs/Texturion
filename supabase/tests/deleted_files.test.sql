@@ -226,7 +226,57 @@ begin
   raise notice 'DF-6 PASSED: the conversation files';
 end $$;
 
--- DF-7. Only the API may call any of this.
+-- DF-7. The Trash can show a photo that is waiting in it, and nothing else.
+do $$
+declare
+  co uuid := 'f1100000-0000-4000-8000-0000000000c1';
+  other uuid := 'f1100000-0000-4000-8000-0000000000c2';
+  note uuid := 'f1100000-0000-4000-8000-000000000101';
+  photo uuid := 'f1100000-0000-4000-8000-000000000204';
+  pdf uuid := 'f1100000-0000-4000-8000-000000000202';
+begin
+  update public.messages set deleted_at = null where id = note;
+  insert into public.attachments
+    (id, company_id, owner_type, owner_id, conversation_id, storage_path, preview_path,
+     file_name, content_type, size_bytes, preview_bytes)
+  values (photo, co, 'note', note, 'f1100000-0000-4000-8000-0000000000e1', 'files/e.jpg',
+          'files/e-preview.jpg', 'e.jpg', 'image/jpeg', 1000, 100);
+  if exists (select 1 from public.api_trashed_photo(co, photo, null)) then
+    raise exception 'DF-7 FAILED: a photo that is not in the Trash was given';
+  end if;
+
+  update public.attachments set deleted_at = now(), trashed_at = now() where id = photo;
+  if (select p.preview_path from public.api_trashed_photo(co, photo, null) p)
+       is distinct from 'files/e-preview.jpg' then
+    raise exception 'DF-7 FAILED: a photo in the Trash was not given';
+  end if;
+  if exists (select 1 from public.api_trashed_photo(other, photo, null)) then
+    raise exception 'DF-7 FAILED: another workspace was given the photo';
+  end if;
+  if exists (select 1 from public.api_trashed_photo(co, photo,
+              array['f1100000-0000-4000-8000-0000000000f1'::uuid])) then
+    raise exception 'DF-7 FAILED: a hidden number gave its photo';
+  end if;
+  if not exists (select 1 from public.api_list_trash(co, 50, null, null, null, true) t
+                  where t ->> 'id' = pdf::text)
+     or exists (select 1 from public.api_trashed_photo(co, pdf, null)) then
+    raise exception 'DF-7 FAILED: a file that is not a photo was given';
+  end if;
+
+  update public.attachments set quarantined_at = now() where id = photo;
+  if exists (select 1 from public.api_trashed_photo(co, photo, null)) then
+    raise exception 'DF-7 FAILED: a reported photo was given';
+  end if;
+  update public.attachments set quarantined_at = null where id = photo;
+
+  update public.messages set deleted_at = now() where id = note;
+  if exists (select 1 from public.api_trashed_photo(co, photo, null)) then
+    raise exception 'DF-7 FAILED: a photo was given while its note is in the Trash';
+  end if;
+  raise notice 'DF-7 PASSED: a photo in the Trash';
+end $$;
+
+-- DF-8. Only the API may call any of this.
 do $$
 declare
   fn regprocedure;
@@ -235,14 +285,14 @@ begin
     select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.proname in (
        'trashed_files', 'restore_trashed_file', 'trashed_file_paths', 'purge_trashed_file',
-       'api_list_trash', 'api_conversation_files', 'claim_attachment_storage')
+       'api_list_trash', 'api_trashed_photo', 'api_conversation_files', 'claim_attachment_storage')
   loop
     if has_function_privilege('anon', fn, 'execute')
        or has_function_privilege('authenticated', fn, 'execute') then
-      raise exception 'DF-7 FAILED: % is open to signed-in browsers', fn;
+      raise exception 'DF-8 FAILED: % is open to signed-in browsers', fn;
     end if;
   end loop;
-  raise notice 'DF-7 PASSED: service role only';
+  raise notice 'DF-8 PASSED: service role only';
 end $$;
 
 rollback;

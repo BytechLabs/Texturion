@@ -1,10 +1,11 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "@/lib/api/error";
 import type { TrashRow } from "@/lib/api/trash";
 import { TrashList } from "./trash-list";
 
@@ -12,7 +13,7 @@ afterEach(cleanup);
 
 const purgeMutate = vi.fn();
 const restoreMutate = vi.fn();
-const state = { rows: [] as TrashRow[] };
+const state = { rows: [] as TrashRow[], photo: undefined as string | undefined, askedFor: [] as string[] };
 
 vi.mock("@/lib/api/trash", () => ({
   useTrash: () => ({
@@ -24,6 +25,10 @@ vi.mock("@/lib/api/trash", () => ({
   }),
   usePurgeTrashItem: () => ({ mutate: purgeMutate, isPending: false }),
   useRestoreFromTrash: () => ({ mutate: restoreMutate, isPending: false }),
+  useTrashedPhoto: (id: string) => {
+    state.askedFor.push(id);
+    return { data: state.photo && { url: state.photo }, isError: !state.photo };
+  },
 }));
 vi.mock("@/lib/api/team", () => ({
   useMembers: () => ({
@@ -56,30 +61,81 @@ beforeEach(() => {
   purgeMutate.mockReset();
   restoreMutate.mockReset();
   state.rows = [CONVERSATION];
+  state.photo = undefined;
+  state.askedFor = [];
 });
 
+/** Presses the row that says `words`, and answers with the dialog it opened. */
+function openRow(words: string | RegExp) {
+  fireEvent.click(screen.getByRole("button", { name: words }));
+  return within(screen.getByRole("dialog"));
+}
+
 describe(TrashList, () => {
-  it("says who, what, who deleted it, and how long is left", () => {
+  it("shows each thing as one row with no button on it but the row itself", () => {
     render(<TrashList />);
-    expect(screen.getByText("Dana Rivera")).toBeInstanceOf(Element);
-    expect(screen.getByText("4 messages")).toBeInstanceOf(Element);
-    expect(screen.getByText(/by Priya Natarajan/)).toBeInstanceOf(Element);
-    expect(screen.getByText(/30 days left/)).toBeInstanceOf(Element);
+    const row = screen.getByRole("button", { name: /Dana Rivera/ });
+    expect(row.textContent).toBe("ConversationDana Rivera4 messages30 days left");
+    expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 
-  it("restores the row's kind and id", () => {
+  it("puts the warning sign on a thing erased within a day, and on no other", () => {
+    state.rows = [
+      CONVERSATION,
+      { ...CONVERSATION, id: "c-2", purge_after: new Date(Date.now() + 3_600_000).toISOString() },
+    ];
+    const { container } = render(<TrashList />);
+    const signs = container.querySelectorAll("[data-slot=badge]");
+    expect([...signs].map((sign) => sign.textContent)).toEqual(["Erased within a day"]);
+    expect(signs[0].querySelector("svg")).not.toBeNull();
+    expect(screen.getAllByText("30 days left")).toHaveLength(1);
+  });
+
+  it("opens what it was and who deleted it, with Restore as the one main action", () => {
     render(<TrashList />);
-    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    const dialog = openRow(/Dana Rivera/);
+    expect(dialog.getByRole("heading", { name: "Conversation" })).toBeInstanceOf(Element);
+    expect(dialog.getByText("4 messages")).toBeInstanceOf(Element);
+    expect(dialog.getByText(/by Priya Natarajan/)).toBeInstanceOf(Element);
+    const filled = dialog.getAllByRole("button").filter((button) => button.dataset.variant === "default");
+    expect(filled.map((button) => button.textContent)).toEqual(["Restore"]);
+  });
+
+  it("offers to copy the number of somebody with no name", () => {
+    state.rows = [{
+      ...CONVERSATION,
+      conversation: { contact_name: null, contact_phone: "+12125550123", message_count: 4 },
+    }];
+    render(<TrashList />);
+    const dialog = openRow(/555-0123/);
+    expect(dialog.getByRole("button", { name: /Copy.*555-0123/ })).toBeInstanceOf(Element);
+  });
+
+  it("restores the row's kind and id, then closes", () => {
+    restoreMutate.mockImplementation((_targets, options) => options.onSuccess({ scheduledMissed: 0 }));
+    render(<TrashList />);
+    fireEvent.click(openRow(/Dana Rivera/).getByRole("button", { name: "Restore" }));
     expect(restoreMutate.mock.calls[0][0]).toEqual([
       { kind: "conversation", id: "c-1" },
     ]);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("tells the crew how many scheduled texts missed their send time", () => {
     restoreMutate.mockImplementation((_targets, options) => options.onSuccess({ scheduledMissed: 2 }));
     render(<TrashList />);
-    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    fireEvent.click(openRow(/Dana Rivera/).getByRole("button", { name: "Restore" }));
     expect(toast.success).toHaveBeenCalledWith("Restored. 2 scheduled texts missed their send times.");
+  });
+
+  it("stays open with the server's own sentence when a restore is refused", () => {
+    restoreMutate.mockImplementation((_targets, options) =>
+      options.onError(new ApiError("conflict", "Restore the conversation first.", 409)),
+    );
+    render(<TrashList />);
+    const dialog = openRow(/Dana Rivera/);
+    fireEvent.click(dialog.getByRole("button", { name: "Restore" }));
+    expect(dialog.getByRole("alert").textContent).toBe("Restore the conversation first.");
   });
 
   it("keeps a call and its voicemail apart even though they share an id", () => {
@@ -96,7 +152,12 @@ describe(TrashList, () => {
           outcome: "voicemail",
           started_at: new Date().toISOString(),
           has_voicemail: true,
-          linked_tasks: [{ id: "job-1", number: 123, trashed: true }],
+          linked_tasks: [
+            { id: "job-1", number: 123, title: "Fix upstairs tap", trashed: true },
+            { id: "job-2", number: 124, title: "Order a new tap", trashed: false },
+            // As a server from before titles were sent has it.
+            { id: "job-3", number: 125, trashed: true },
+          ],
         },
       },
       {
@@ -114,19 +175,28 @@ describe(TrashList, () => {
       },
     ];
     render(<TrashList />);
-    expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(2);
-    expect(screen.getByText("Includes task #123")).toBeDefined();
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    const dialog = openRow(/Went to voicemail/);
+    expect(dialog.getByRole("heading", { name: "Call" })).toBeInstanceOf(Element);
+    expect(dialog.getAllByText(/task/).map((line) => line.textContent)).toEqual([
+      "Includes the task “Fix upstairs tap”",
+      "Linked to the task “Order a new tap”",
+      "Includes task #125",
+    ]);
   });
 
   it("makes Delete forever wait for the typed word, and purges only then", () => {
     render(<TrashList />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete forever" }));
+    fireEvent.click(openRow(/Dana Rivera/).getByRole("button", { name: "Delete forever" }));
 
-    expect(screen.getByText("Delete this forever?")).toBeInstanceOf(Element);
-    expect(screen.getByText(/can't be undone/)).toBeInstanceOf(Element);
-    const confirm = screen
-      .getAllByRole("button", { name: "Delete forever" })
-      .find((button) => button.closest("[role=dialog]")) as HTMLButtonElement;
+    // One dialog: this one took the place of the first.
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("heading", { name: "Delete this forever?" })).toBeInstanceOf(Element);
+    expect(dialog.getByText("This conversation with Dana Rivera can't be brought back.")).toBeInstanceOf(
+      Element,
+    );
+    expect(dialog.queryByRole("button", { name: "Restore" })).toBeNull();
+    const confirm = dialog.getByRole<HTMLButtonElement>("button", { name: "Delete forever" });
     expect(confirm.disabled).toBe(true);
 
     const field = screen.getByLabelText("Type DELETE to confirm");
@@ -143,24 +213,55 @@ describe(TrashList, () => {
     });
   });
 
-  it("restores a deleted file by its name", () => {
-    state.rows = [{
+  describe("a deleted file", () => {
+    const file = (file_name: string, content_type: string): TrashRow => ({
       kind: "file",
       id: "f-1",
       deleted_at: new Date().toISOString(),
       deleted_by_user_id: "u-2",
       purge_after: inDays(29),
       file: {
-        contact_name: null,
+        contact_name: "Kevin Tran",
         contact_phone: "+12125550123",
-        file_name: "quote.pdf",
-        content_type: "application/pdf",
+        file_name,
+        content_type,
         size_bytes: 2048,
       },
-    }];
-    render(<TrashList />);
-    expect(screen.getByText("quote.pdf")).toBeInstanceOf(Element);
-    fireEvent.click(screen.getByRole("button", { name: /restore/i }));
-    expect(restoreMutate.mock.calls[0][0]).toEqual([{ kind: "file", id: "f-1" }]);
+    });
+
+    it("is the customer's photo, never a file name, and is shown once opened", () => {
+      state.rows = [file("IMG_2231.jpg", "image/jpeg")];
+      state.photo = "https://files.test/preview";
+      render(<TrashList />);
+      expect(screen.getByRole("button").textContent).toBe("PhotoKevin TranPhoto30 days left");
+      expect(state.askedFor).toEqual([]);
+
+      const dialog = openRow(/Kevin Tran/);
+      expect(dialog.getByRole("heading", { name: "Photo" })).toBeInstanceOf(Element);
+      expect(dialog.queryByText(/IMG_2231/)).toBeNull();
+      const photo = dialog.getByRole<HTMLImageElement>("img", { name: "Photo" });
+      expect(photo.src).toBe("https://files.test/preview");
+      expect(new Set(state.askedFor)).toEqual(new Set(["f-1"]));
+      // A format the browser can't draw leaves nothing in its place.
+      fireEvent.error(photo);
+      expect(dialog.queryByRole("img")).toBeNull();
+    });
+
+    it("still opens where the server doesn't give the photo", () => {
+      state.rows = [file("IMG_2231.jpg", "image/jpeg")];
+      render(<TrashList />);
+      const dialog = openRow(/Kevin Tran/);
+      expect(dialog.queryByRole("img")).toBeNull();
+      fireEvent.click(dialog.getByRole("button", { name: "Restore" }));
+      expect(restoreMutate.mock.calls[0][0]).toEqual([{ kind: "file", id: "f-1" }]);
+    });
+
+    it("goes by its name under the customer when it is not a photo", () => {
+      state.rows = [file("quote.pdf", "application/pdf")];
+      render(<TrashList />);
+      expect(screen.getByRole("button").textContent).toBe("FileKevin Tranquote.pdf30 days left");
+      openRow(/quote\.pdf/);
+      expect(state.askedFor).toEqual([]);
+    });
   });
 });

@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -81,6 +82,11 @@ class CallingSectionTest {
     @Volatile private var isRecorded = false
     @Volatile private var isFull = false
 
+    /** The greeting callers hear, or null for an API that doesn't say. */
+    @Volatile private var usedGreeting: Int? = null
+
+    private fun inUse(number: Int) = usedGreeting?.let { ""","in_use":${it == number}""" }.orEmpty()
+
     private lateinit var server: MockWebServer
     private lateinit var repo: SettingsRepository
 
@@ -90,7 +96,7 @@ class CallingSectionTest {
         return when (call) {
             "GET /v1/voicemail-greetings" -> {
                 val rows = when {
-                    isFull -> (1..25).joinToString(",") { """{"id":"g$it","name":"Greeting $it","duration_ms":8200}""" }
+                    isFull -> (1..25).joinToString(",") { """{"id":"g$it","name":"Greeting $it","duration_ms":8200${inUse(it)}}""" }
                     isRecorded -> GREETING
                     else -> ""
                 }
@@ -105,6 +111,7 @@ class CallingSectionTest {
             "POST /v1/voicemail-greetings" -> MockResponse(code = 201, body = GREETING)
             "DELETE /v1/voicemail-greetings/g1" -> {
                 isRecorded = false
+                isFull = false
                 MockResponse(code = 204)
             }
             else -> MockResponse(code = 404, body = """{"error":"not in this test"}""")
@@ -189,6 +196,49 @@ class CallingSectionTest {
         show()
         waitFor(hasText("You have 25 greetings", substring = true))
         assertFalse(isShown(hasText("Record another")))
+    }
+
+    @Test
+    fun `the greeting in use comes last, has a sign, and is the only one with a warning`() {
+        isFull = true
+        usedGreeting = 1
+        show()
+        waitFor(hasText("Delete a greeting"))
+        compose.onNodeWithText("Delete a greeting").performScrollTo().performClick()
+        compose.onAllNodes(hasText("In use")).assertCountEquals(1)
+        val inUseTop = compose.onNodeWithText("In use").fetchSemanticsNode().positionInRoot.y
+        val lastTop = compose.onNodeWithText("Greeting 25").fetchSemanticsNode().positionInRoot.y
+        assertTrue(inUseTop > lastTop)
+
+        val warning = hasText("goes back to the written words", substring = true)
+        compose.onNodeWithText("Greeting 7").performScrollTo().performClick()
+        compose.onNodeWithText("Delete \"Greeting 7\"?").assertExists()
+        assertFalse(isShown(warning))
+        compose.onNodeWithText("Keep it").performClick()
+        compose.onNodeWithText("Greeting 1").performScrollTo().performClick()
+        assertTrue(isShown(warning))
+    }
+
+    @Test
+    fun `any of a full list of greetings can be deleted, after asking`() {
+        isFull = true
+        show()
+        waitFor(hasText("Delete a greeting"))
+        compose.onNodeWithText("Delete a greeting").performScrollTo().performClick()
+        compose.onNodeWithText("Greeting 7").performScrollTo().performClick()
+        compose.onNodeWithText("Delete \"Greeting 7\"?").assertExists()
+        compose.onNodeWithText("Greeting 8").assertDoesNotExist()
+
+        compose.onNodeWithText("Keep it").performClick()
+        compose.onNodeWithText("Greeting 1").performScrollTo().performClick()
+        assertFalse(calls.any { it.first.startsWith("DELETE") })
+        compose.onNodeWithText("Delete").performClick()
+        // The list and the workspace are both read again before the question closes.
+        compose.waitUntil(timeoutMillis = 30_000) {
+            sent("GET /v1/company").isNotEmpty() && !isShown(hasText("Delete \"Greeting 1\"?"))
+        }
+        assertEquals(1, sent("DELETE /v1/voicemail-greetings/g1").size)
+        compose.onNodeWithText("Record your own voice").assertExists()
     }
 
     @Test
