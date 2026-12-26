@@ -8,7 +8,6 @@ import {
   CalendarClock,
   CircleDot,
   FileText,
-  Home,
   Image as ImageIcon,
   Inbox,
   ListChecks,
@@ -20,7 +19,9 @@ import {
   UserRoundPlus,
   Users,
   Voicemail,
+  Zap,
 } from "lucide-react";
+import { normalizeSettingsQuery } from "@loonext/shared";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -36,6 +37,7 @@ import {
 } from "@/components/ui/command";
 import { useT } from '@/i18n/provider';
 import type { MessageKey } from '@/i18n/provider';
+import type { Translate } from "@/i18n/translate";
 import { useConversation, useUpdateConversation } from "@/lib/api/conversations";
 import { ApiError } from "@/lib/api/error";
 import { useSearch } from "@/lib/api/search";
@@ -65,7 +67,7 @@ function Chip({ children }: { children: React.ReactNode }) {
 }
 
 const NAV_ACTIONS = [
-  { labelKey: "shell.navForYou", href: "/for-you", icon: Home },
+  { labelKey: "shell.navForYou", href: "/for-you", icon: Zap },
   { labelKey: "shell.navInbox", href: "/inbox", icon: Inbox },
   { labelKey: "shell.navCalls", href: "/calls", icon: PhoneIncoming },
   { labelKey: "shell.navTasks", href: "/tasks", icon: ListChecks },
@@ -84,6 +86,18 @@ const NAV_ACTIONS = [
   },
   { labelKey: "shell.navSettings", href: "/settings", icon: Settings },
 ] as const;
+
+/** What a page is found by: its name, and what people call it. */
+function navWords(action: (typeof NAV_ACTIONS)[number], t: Translate): string {
+  return "keywordsKey" in action ? `${t(action.labelKey)} ${t(action.keywordsKey)}` : t(action.labelKey);
+}
+
+/** Whether each word typed starts a word of `text`. */
+function hasWords(text: string, query: string): boolean {
+  const words = normalizeSettingsQuery(text).split(" ");
+  const typed = normalizeSettingsQuery(query);
+  return typed !== "" && typed.split(" ").every((token) => words.some((word) => word.startsWith(token)));
+}
 
 const STATUS_LABEL_KEYS: Record<ConversationStatus, MessageKey> = {
   new: "shell.statusNew",
@@ -269,10 +283,6 @@ export function CommandPalette() {
   // #515: which Settings destinations this role may actually be offered.
   const canOpen = useCanOpenSettings();
   const searching = query.trim().length >= 2;
-  // #719: the same index the settings page searches, so "time zone" works from
-  // anywhere. Already limited to what this role may open.
-  const settingHits = useSettingsHits(searching ? query : "");
-
   // cmdk's <CommandEmpty> is driven by its own filtered count, which is
   // meaningless while `shouldFilter` is off (the API already ranked). So in
   // search mode we render the empty/loading line ourselves: "Searching…" until
@@ -285,13 +295,31 @@ export function CommandPalette() {
     results.attachments.length === 0 &&
     results.templates.length === 0 &&
     results.voicemails.length === 0;
+  // #719: the same index the settings page searches, so "time zone" works from
+  // anywhere. Already limited to what this role may open. A misspelling is only
+  // guessed at when nothing has the word as it was typed.
+  const settingHits = useSettingsHits(searching ? query : "", noHits);
+  // The actions and pages are results like the others: only those that match.
+  const offers = (words: string) => !searching || hasWords(words, query);
+  const newConversation = offers(t("shell.newConversation"));
+  const newTask = offers(t("tasks.newTask"));
+  const pages = NAV_ACTIONS.filter((action) => offers(navWords(action, t)));
+  // Settings wait for the search, so the first row stays the one Enter opens.
+  const settled = !searching || results !== undefined || search.isError;
   let searchStatus: "searching" | "empty" | "error" | null;
   if (searching) {
     if (search.isError) {
       searchStatus = "error";
     } else if (search.isFetching && !results) {
       searchStatus = "searching";
-    } else if (noHits && !search.isFetching && settingHits.length === 0) {
+    } else if (
+      noHits &&
+      !search.isFetching &&
+      settingHits.length === 0 &&
+      pages.length === 0 &&
+      !newConversation &&
+      !newTask
+    ) {
       searchStatus = "empty";
     } else {
       searchStatus = null;
@@ -354,6 +382,45 @@ export function CommandPalette() {
           <ConversationActions conversationId={conversationId} onDone={close} />
         )}
 
+        {/* What was typed names these outright, so they come before what mentions it. */}
+        {(newConversation || newTask) && (
+          <CommandGroup heading={t("shell.groupActions")}>
+            {newConversation && (
+              <CommandItem value="new conversation" onSelect={() => go("/inbox/new")}>
+                <PenSquare className="size-4" strokeWidth={1.75} />
+                {t("shell.newConversation")}
+              </CommandItem>
+            )}
+            {newTask && (
+              <CommandItem
+                value="new task"
+                onSelect={() => {
+                  close();
+                  openNewTask(conversationId ? { conversationId } : {});
+                }}
+              >
+                <ListChecks className="size-4" strokeWidth={1.75} />
+                {t("tasks.newTask")}
+              </CommandItem>
+            )}
+          </CommandGroup>
+        )}
+        {!searching && <CommandSeparator />}
+        {pages.length > 0 && (
+          <CommandGroup heading={t("shell.groupGoTo")}>
+            {pages.map((action) => (
+              <CommandItem
+                key={action.href}
+                value={`go to ${navWords(action, t)}`}
+                onSelect={() => go(action.href)}
+              >
+                <action.icon className="size-4" strokeWidth={1.75} />
+                {t(action.labelKey)}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+
         {searching && search.data && search.data.conversations.length > 0 && (
           <CommandGroup heading={t("shell.groupConversations")}>
             {search.data.conversations.map((hit) => (
@@ -377,6 +444,12 @@ export function CommandPalette() {
                 {hit.direction === "note" && <Chip>{t("shell.chipNote")}</Chip>}
               </CommandItem>
             ))}
+            <CommandItem
+              value="see-all-in-inbox"
+              onSelect={() => go(`/inbox?${new URLSearchParams({ q: query.trim() })}`)}
+            >
+              {t("shell.searchSeeAll")}
+            </CommandItem>
           </CommandGroup>
         )}
 
@@ -509,20 +582,8 @@ export function CommandPalette() {
           </CommandGroup>
         )}
 
-        {searching && (
-          <CommandGroup>
-            <CommandItem
-              value="see-all-in-inbox"
-              onSelect={() => go(`/inbox?${new URLSearchParams({ q: query.trim() })}`)}
-            >
-              <Inbox className="size-4" strokeWidth={1.75} />
-              {t("shell.searchSeeAll")}
-            </CommandItem>
-          </CommandGroup>
-        )}
-
         {/* #719: settings, by what they do rather than where they live. */}
-        {searching && settingHits.length > 0 && (
+        {searching && settled && settingHits.length > 0 && (
           <CommandGroup heading={t("shell.navSettings")}>
             {settingHits.slice(0, 8).map((hit) => (
               <CommandItem
@@ -543,38 +604,6 @@ export function CommandPalette() {
           </CommandGroup>
         )}
 
-        <CommandGroup heading={t("shell.groupActions")}>
-          <CommandItem
-            value="new conversation"
-            onSelect={() => go("/inbox/new")}
-          >
-            <PenSquare className="size-4" strokeWidth={1.75} />
-            {t("shell.newConversation")}
-          </CommandItem>
-          <CommandItem
-            value="new task"
-            onSelect={() => {
-              close();
-              openNewTask(conversationId ? { conversationId } : {});
-            }}
-          >
-            <ListChecks className="size-4" strokeWidth={1.75} />
-            {t("tasks.newTask")}
-          </CommandItem>
-        </CommandGroup>
-        <CommandSeparator />
-        <CommandGroup heading={t("shell.groupGoTo")}>
-          {NAV_ACTIONS.map((action) => (
-            <CommandItem
-              key={action.href}
-              value={`go to ${t(action.labelKey)}${"keywordsKey" in action ? ` ${t(action.keywordsKey)}` : ""}`}
-              onSelect={() => go(action.href)}
-            >
-              <action.icon className="size-4" strokeWidth={1.75} />
-              {t(action.labelKey)}
-            </CommandItem>
-          ))}
-        </CommandGroup>
       </CommandList>
     </CommandDialog>
   );

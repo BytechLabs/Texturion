@@ -214,13 +214,13 @@ export function useMarkAllNotificationsRead() {
 }
 
 /**
- * Per-item read: return feed data with the `unread` dot cleared on the ONE item
- * with this id, leaving every other item — newer AND older — exactly as it was.
- * Pure — the optimistic mirror of POST /v1/notifications/:id/read.
+ * Return feed data with the `unread` dot cleared on the items with these ids,
+ * leaving every other item, newer and older, exactly as it was. Pure: the
+ * optimistic mirror of POST /v1/notifications/:id/read.
  */
-export function markFeedReadItem(
+export function markFeedReadItems(
   data: NotificationFeedData | undefined,
-  id: string,
+  ids: ReadonlySet<string>,
 ): NotificationFeedData | undefined {
   if (!data) return data;
   return {
@@ -228,50 +228,51 @@ export function markFeedReadItem(
     pages: data.pages.map((page) => ({
       ...page,
       data: page.data.map((item) =>
-        item.id === id && item.unread ? { ...item, unread: false } : item,
+        ids.has(item.id) && item.unread ? { ...item, unread: false } : item,
       ),
     })),
   };
 }
 
 /**
- * POST /v1/notifications/:id/read — mark ONE notification read (#188). Older
- * notifications stay unread, which is the whole point: opening the newest thing
+ * POST /v1/notifications/:id/read — mark what one row stands for read (#188): one
+ * notification, or the texts of one conversation. Older notifications stay unread, which is the whole point: opening the newest thing
  * in the list must not silently bury the three below it you have not looked at.
  * Both phone apps already read this way; this is the same behaviour on web.
  *
  * `created_at` rides along exactly as the feed returned it — the server matches
  * on it, and re-serializing a Date drops the milliseconds that make it match.
- * Optimistic: the tapped dot clears and the badge drops by one.
+ * Optimistic: the pressed dot clears and the badge drops with it.
  */
-export function useMarkNotificationReadItem() {
+export function useMarkNotificationsRead() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (item: { id: string; created_at: string }) =>
-      apiFetch<MarkReadResult>(
-        `/v1/notifications/${encodeURIComponent(item.id)}/read`,
-        {
-          method: "POST",
-          companyId,
-          body: { created_at: item.created_at },
-        },
+    mutationFn: (items: readonly { id: string; created_at: string }[]) =>
+      Promise.all(
+        items.map((item) =>
+          apiFetch<MarkReadResult>(`/v1/notifications/${encodeURIComponent(item.id)}/read`, {
+            method: "POST",
+            companyId,
+            body: { created_at: item.created_at },
+          }),
+        ),
       ),
-    onMutate: async (item) => {
+    onMutate: async (items) => {
       const countKey = keys.notifications.unreadCount(companyId);
       const feedKey = keys.notifications.feed(companyId);
       await queryClient.cancelQueries({ queryKey: countKey });
       const previousCount = queryClient.getQueryData<UnreadCount>(countKey);
       queryClient.setQueryData<UnreadCount>(countKey, (current) =>
         // #343: spread, for the same reason as mark-all-read above.
-        current ? { ...current, count: Math.max(0, current.count - 1) } : current,
+        current ? { ...current, count: Math.max(0, current.count - items.length) } : current,
       );
       queryClient.setQueryData<NotificationFeedData>(feedKey, (data) =>
-        markFeedReadItem(data, item.id),
+        markFeedReadItems(data, new Set(items.map((item) => item.id))),
       );
       return { previousCount };
     },
-    onError: (_error, _item, context) => {
+    onError: (_error, _items, context) => {
       if (context?.previousCount) {
         queryClient.setQueryData(
           keys.notifications.unreadCount(companyId),

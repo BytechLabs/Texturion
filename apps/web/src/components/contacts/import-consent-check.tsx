@@ -41,24 +41,6 @@ export function importConsentLabel(
   );
 }
 
-/**
- * The three facts that make ticking the box an informed act rather than a
- * shrug. Each one answers a question people actually ask at this screen, and
- * each is true of the shipped import path — the middle one is carrier truth
- * (an active STOP survives any import), and the last one is what #248 changed:
- * a re-uploaded spreadsheet used to overwrite the recorded basis of contacts
- * who already had a stronger one.
- *
- * Three, not five. The reader is one click from a bulk write and will read a
- * short list; a long one is skipped entirely, which is worse than not printing
- * it.
- */
-export const IMPORT_CONSENT_FACT_KEYS = [
-  "contacts.consentFactNoTexts",
-  "contacts.consentFactStop",
-  "contacts.consentFactExisting",
-] as const;
-
 export function ImportConsentCheck({
   source,
   checked,
@@ -74,29 +56,18 @@ export function ImportConsentCheck({
 }) {
   const t = useT();
   return (
-    <div className="rounded-lg border border-dashed bg-muted/40 px-3 py-3">
-      <div className="flex items-start gap-3">
-        {/* mt-[0.15rem]: the box is optically centred on the cap-height of the
-            first line, not on its line box — mathematically flush with the top
-            of the text block it reads as sitting slightly high. */}
-        <Checkbox
-          id={id}
-          checked={checked}
-          disabled={disabled}
-          onCheckedChange={(next) => onCheckedChange(next === true)}
-          className="mt-[0.15rem]"
-        />
-        <div className="space-y-2">
-          <Label htmlFor={id} className="block text-sm leading-snug">
-            {importConsentLabel(t, source)}
-          </Label>
-          <ul className="space-y-1 text-xs leading-snug text-muted-foreground">
-            {IMPORT_CONSENT_FACT_KEYS.map((key) => (
-              <li key={key}>{t(key)}</li>
-            ))}
-          </ul>
-        </div>
-      </div>
+    <div className="flex items-start gap-3">
+      {/* Level with the first line's capitals. */}
+      <Checkbox
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(next) => onCheckedChange(next === true)}
+        className="mt-[0.15rem]"
+      />
+      <Label htmlFor={id} className="block text-sm leading-snug">
+        {importConsentLabel(t, source)}
+      </Label>
     </div>
   );
 }

@@ -28,7 +28,7 @@ vi.mock("@/lib/api/notifications", () => ({
   }),
   useNotificationsUnreadCount: () => ({ data: { count: 0 } }),
   useMarkAllNotificationsRead: () => ({ mutate: vi.fn(), isPending: false }),
-  useMarkNotificationReadItem: () => ({ mutate: vi.fn(), isPending: false }),
+  useMarkNotificationsRead: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/lib/realtime/for-you-notifications", () => ({
@@ -50,18 +50,15 @@ describe("the notification list's push offer", () => {
     expect(html).toContain("Get these when Loonext");
   });
 
-  it("says where a block can be undone, and offers nothing that cannot work", () => {
-    // Only the browser's own site settings can reverse a denial, so a button
-    // here would do nothing at all.
+  it("says nothing once the browser blocks them, which only its own settings can undo", () => {
     const html = render("denied");
-    expect(html).toContain("blocked for this site");
+    expect(html).not.toContain("blocked");
     expect(html).not.toContain("Turn on");
   });
 
   it("stays out of the way once notifications are on", () => {
     const html = render("subscribed");
     expect(html).not.toContain("Turn on");
-    expect(html).not.toContain("blocked for this site");
   });
 
   it("says nothing while the browser support check is still settling", () => {
