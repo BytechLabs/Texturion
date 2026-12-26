@@ -15,13 +15,13 @@ test("the AI shim posts the inputs to the guard's AI route with the caller token
   const guard = await startStubGuard({ aiAnswer: (model, inputs) => ({ model, echoed: inputs }) });
   try {
     const url = `${guard.origin}/g/ai`;
-    const answer = await forwardAiRun({ url, token: STUB_TOKEN, fetch }, "@cf/meta/llama-3.2-1b-instruct", { prompt: "hi" });
-    assert.deepEqual(answer, { model: "@cf/meta/llama-3.2-1b-instruct", echoed: { prompt: "hi" } });
-    assert.equal(guard.requests[0].path, "/g/ai/run/@cf/meta/llama-3.2-1b-instruct");
+    const answer = await forwardAiRun({ url, token: STUB_TOKEN, fetch }, "@cf/google/gemma-4-26b-a4b-it", { prompt: "hi" });
+    assert.deepEqual(answer, { model: "@cf/google/gemma-4-26b-a4b-it", echoed: { prompt: "hi" } });
+    assert.equal(guard.requests[0].path, "/g/ai/run/@cf/google/gemma-4-26b-a4b-it");
     assert.equal(guard.requests[0].authorization, `Bearer ${STUB_TOKEN}`);
 
     await assert.rejects(
-      forwardAiRun({ url, token: "wrong", fetch }, "@cf/meta/llama-3.2-1b-instruct", {}),
+      forwardAiRun({ url, token: "wrong", fetch }, "@cf/google/gemma-4-26b-a4b-it", {}),
       /the guard refused \(403: class\.not_allowed\)/,
     );
     await assert.rejects(forwardAiRun({ url, token: STUB_TOKEN, fetch }, "../admin", {}), /not a Workers AI model id/);

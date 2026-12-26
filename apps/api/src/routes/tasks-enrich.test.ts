@@ -20,6 +20,7 @@ import { authorizeRoute, completeEnv, createTestAuth, jwksRoute, stubFetch } fro
 import type { FetchRoute, TestAuth } from '../test/support';
 import { companiesRoutes } from "./companies";
 import { tasksRoutes } from "./tasks";
+import { ENRICHMENT_FALLBACK_MODEL, ENRICHMENT_MODEL } from "../tasks/enrichment";
 
 const COMPANY_ID = "cccccccc-0000-4000-8000-00000000000c";
 const CONVERSATION_ID = "bbbbbbbb-0000-4000-8000-00000000000b";
@@ -170,6 +171,27 @@ describe("POST /v1/tasks/enrich", () => {
     expect(json.enrichment_disabled).toBe(true);
     expect(json.address).toBeNull();
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("still fills the task in when the first model has been retired", async () => {
+    const run = vi.fn(async (model: string) => {
+      if (model === ENRICHMENT_MODEL) throw new Error("5028: 410 Gone");
+      return { response: '{"street":"5 King St W","city":"Toronto","source":"message"}' };
+    });
+    stubFetch(
+      jwksRoute(auth),
+      membersRoute(),
+      settingsRoute({ enrich_task_address: true, enrich_task_due: true }).route,
+      reserveRoute({ count: 1, over_cap: false, reached_cap: false }).route,
+      companyRoute().route,
+    );
+
+    const res = await enrich({ text: "fix sink at 5 King St W" }, { ...baseEnv, AI: { run } });
+    await expect(res.json()).resolves.toMatchObject({ address: { street: "5 King St W" } });
+    expect(run.mock.calls.map(([model]) => model)).toEqual([
+      ENRICHMENT_MODEL,
+      ENRICHMENT_FALLBACK_MODEL,
+    ]);
   });
 
   it("happy path → parses the model result and names provenance", async () => {
