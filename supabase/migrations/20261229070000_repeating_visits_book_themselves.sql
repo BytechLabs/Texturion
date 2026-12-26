@@ -315,3 +315,6 @@ update public.task_series s
      order by t.series_id, t.occurrence_no desc
   ) booked
  where booked.series_id = s.id and s.stopped_at is null;
+
+-- Every migration can run in one session, where this would still be there for the next.
+drop function pg_temp.reword(regprocedure, text, text);
