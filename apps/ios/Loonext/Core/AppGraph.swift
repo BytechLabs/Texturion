@@ -258,7 +258,7 @@ final class AppGraph {
             store: outboxStore,
             repository: MessagingRepository(api: api),
             tasks: TaskMutations(api: api),
-            files: MultipartClient(api: api, sessionStore: sessionStore),
+            files: MultipartClient(api: api, sessionStore: sessionStore, transport: transport),
             sessionStore: sessionStore
         )
 

@@ -45,6 +45,8 @@ const M = (n) => `c0000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")
 const T = (n) => `d0000000-0000-4000-8000-00000000000${n}`; // tags
 const K = (n) => `e0000000-0000-4000-8000-00000000000${n}`; // tasks
 const E = (n) => `f0000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`; // events
+const MARIAS_FILE = `mms-media/${COMPANY}/${M(1)}/0`;
+const PDF = "%PDF-1.4\n%%EOF\n";
 
 function resolveSupabase() {
   try {
@@ -98,6 +100,20 @@ async function ensureUser(apiUrl, secretKey, { email, displayName }) {
     throw new Error(`admin create ${email} failed: ${res.status} ${JSON.stringify(body)}`);
   }
   return body.id;
+}
+
+async function storeFile(apiUrl, secretKey, path, bytes, contentType) {
+  const res = await fetch(`${apiUrl}/storage/v1/object/${path}`, {
+    method: "POST",
+    headers: {
+      apikey: secretKey,
+      Authorization: `Bearer ${secretKey}`,
+      "Content-Type": contentType,
+      "x-upsert": "true",
+    },
+    body: bytes,
+  });
+  if (!res.ok) throw new Error(`storing ${path} failed: ${res.status} ${await res.text()}`);
 }
 
 const { apiUrl, secretKey } = resolveSupabase();
@@ -260,7 +276,7 @@ on conflict (id) do nothing;
 -- A file in Maria's thread, so her photos and files can be opened.
 insert into public.message_attachments (id, message_id, company_id, storage_path, content_type, size_bytes)
 values ('c2000000-0000-4000-8000-000000000001', '${M(1)}', '${COMPANY}',
-        'mms-media/${COMPANY}/${M(1)}/0', 'application/pdf', 48213)
+        '${MARIAS_FILE}', 'application/pdf', ${PDF.length})
 on conflict (id) do nothing;
 
 insert into public.opt_outs (company_id, phone_e164, source)
@@ -435,6 +451,7 @@ ${customerFixtureSql(dana)}
 
 commit;
 `);
+await storeFile(apiUrl, secretKey, MARIAS_FILE, PDF, "application/pdf");
 
 console.log("seeded: Brightside Plumbing (pro/active) with 6 conversations");
 console.log(`log in at /login: ${USERS[0].email} / ${PASSWORD}`);
