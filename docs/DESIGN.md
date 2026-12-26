@@ -144,7 +144,8 @@ ratios, which fail only when something is genuinely wrong.
 - The signed-in sidebar groups Search, For you and Lou above the selected number.
   The number expands Inbox and Calls, with Scheduled under Inbox. Calls
   and its voicemail view follow the same number.
-  Tasks, Planner and Contacts use workspace data. The icon rail has the same
+  Tasks, Planner and Contacts use workspace data. The Lou page is where people ask
+  about the business (D260); its switches are in Settings, Lou. The icon rail has the same
   order. Trash and the sidebar toggle are in the footer.
 - **Desktop (≥1024px):** three-region shell.
   Left sidebar 232px when labeled and 56px as an icon rail. The workspace

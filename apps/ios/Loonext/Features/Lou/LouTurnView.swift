@@ -141,11 +141,12 @@ func sourceValue(
         let day = TimestampFormat.shortDate(date, locale: locale, timeZone: timeZone)
         return TimedText(visible: day, spoken: day)
     }
-    let label = TimestampFormat.label(
-        at, style: source.kind == "task" ? .long : .short, locale: locale, now: now, timeZone: timeZone
-    )
-    guard !label.isEmpty else { return nil }
-    return TimedText(
-        visible: label, spoken: TimestampFormat.spoken(at, locale: locale, now: now, timeZone: timeZone)
-    )
+    // A task is ahead of now, so its day and hour are what matters.
+    guard source.kind == "task" else {
+        return timedText(locale: locale, now: now, timeZone: timeZone) { time in time(at) }
+    }
+    return timedText(
+        locale: locale, now: now, timeZone: timeZone,
+        drawTime: { TimestampFormat.label($0, style: .long, locale: locale, now: now, timeZone: timeZone) }
+    ) { time in time(at) }
 }

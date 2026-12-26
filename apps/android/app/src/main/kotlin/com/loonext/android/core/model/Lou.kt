@@ -37,6 +37,3 @@ data class LouAnswer(
     /** Why there is no answer. */
     val reason: String? = null,
 )
-
-/** One question of this sitting. [result] is null while Lou is still looking. */
-data class LouTurn(val id: String, val question: String, val result: LouAnswer? = null)

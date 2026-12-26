@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.LouSource
-import com.loonext.android.core.model.LouTurn
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
@@ -46,6 +45,7 @@ import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.TimedText
+import com.loonext.android.ui.common.timedText
 import java.time.LocalDate
 
 private val QUESTION_SHAPE = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)
@@ -128,7 +128,7 @@ internal fun LouTurnItem(
 private fun SourceRow(source: LouSource, onOpen: (() -> Unit)?) {
     // A kind this version doesn't know still opens its conversation.
     val kind = KINDS[source.kind] ?: KINDS.getValue("conversation")
-    val value = sourceValue(source, LocalAppLocale.current)
+    val value = sourceValue(source)
     ItemRow(
         title = source.title.ifEmpty { t("trash.unknownContact") },
         leading = {
@@ -147,7 +147,9 @@ private fun SourceRow(source: LouSource, onOpen: (() -> Unit)?) {
 }
 
 /** One figure: what it costs, or else when it was. */
-internal fun sourceValue(source: LouSource, locale: String?): TimedText? {
+@Composable
+private fun sourceValue(source: LouSource): TimedText? {
+    val locale = LocalAppLocale.current
     val currency = source.currency?.let(::billingCurrencyOrNull)
     if (source.amount_cents != null && currency != null) {
         return formatMoney(source.amount_cents, currency, locale = locale).let { TimedText(it, it) }
@@ -157,7 +159,9 @@ internal fun sourceValue(source: LouSource, locale: String?): TimedText? {
         val day = runCatching { LocalDate.parse(at.take(10)) }.getOrNull() ?: return null
         return TimestampFormat.shortDate(day, locale).let { TimedText(it, it) }
     }
-    val style = if (source.kind == "task") TimestampFormat.Style.LONG else TimestampFormat.Style.SHORT
-    return TimestampFormat.label(at, style, locale).takeIf { it.isNotEmpty() }
-        ?.let { TimedText(it, TimestampFormat.spoken(at, locale)) }
+    // A task is ahead of now, so its day and hour are what matters.
+    if (source.kind == "task") {
+        return timedText(label = { TimestampFormat.label(it, TimestampFormat.Style.LONG, locale) }) { time -> time(at) }
+    }
+    return timedText { time -> time(at) }
 }

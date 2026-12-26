@@ -75,6 +75,7 @@ const SURFACES = [
   { key: "contacts", web: "contacts", android: "contacts", ios: "Contacts" },
   { key: "for-you", web: "for-you", android: "foryou", ios: "ForYou" },
   { key: "inbox", web: "inbox", android: "inbox", ios: "Inbox" },
+  { key: "lou", web: "lou", android: "lou", ios: "Lou" },
   { key: "notifications", web: "notifications", android: "notifications", ios: "Notifications" },
   { key: "settings", web: "settings", android: "settings", ios: "Settings" },
   { key: "shell", web: "shell", android: "shell", ios: "Shell" },

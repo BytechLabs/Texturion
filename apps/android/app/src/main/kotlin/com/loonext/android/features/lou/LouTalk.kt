@@ -5,12 +5,14 @@ import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.model.ASK_LOU_EARLIER_MAX
 import com.loonext.android.core.model.LouAnswer
 import com.loonext.android.core.model.LouExchange
-import com.loonext.android.core.model.LouTurn
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** One question of this sitting. [result] is null while Lou is still looking. */
+internal data class LouTurn(val id: String, val question: String, val result: LouAnswer? = null)
 
 /**
  * The questions asked in this sitting. They live in the store cache and nowhere else, so opening a

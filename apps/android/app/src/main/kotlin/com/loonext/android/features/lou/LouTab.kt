@@ -44,7 +44,6 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ASK_LOU_QUESTION_MAX
 import com.loonext.android.core.model.CompanyAiSettings
 import com.loonext.android.core.model.LouSource
-import com.loonext.android.core.model.LouTurn
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.features.compose.AiOutcome
 import com.loonext.android.features.compose.ComposerField

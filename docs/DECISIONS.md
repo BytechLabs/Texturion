@@ -11603,3 +11603,16 @@ Both pages explained themselves at length, and what mattered most came last or h
 - The result says what was added and updated, then only who was left out and why.
 - **One customer's texts on one day are one notification**, with how many. Pressing it marks them all read.
 - **Lou's skills have one short line each.** People who can't change them see the skills that are on, without switches.
+
+## D260 - Lou answers questions about the business (amends D214)
+
+Lou did six small things and couldn't be asked anything. The Lou page was a list of switches that Settings already had.
+
+- **The Lou page is one box to ask in.** Its switches are in Settings, Lou, one press away.
+- **An answer shows the records it came from**, and pressing one opens it. An answer with a sum of money that is in none of the records Lou read is never shown.
+- **Lou sees what the person asking can see.** It reads through the same requests the apps make, with that person's own sign-in, so nothing has to be kept in step.
+- **It only reads.** It can't send, change or book anything yet. When it can, whatever reaches a customer waits for a press.
+- **Nothing asked or answered is kept.** It is there until the app is closed or somebody signs out, so a crew member can ask freely.
+- **It is on until somebody turns it off**, like the other skills only the crew reads. An owner or admin can turn it off.
+- **500 questions a month for each workspace**, and at most three looks in the records for each. One question costs about half a cent.
+- Asking is reading, so whoever can read conversations can ask. Somebody who only does the books can't.

@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.askLouTitle" to "Ask Lou about your customers and money",
+        "whatsNew.askLouBody" to "Open Lou and ask who still owes you, what is booked for tomorrow or what a customer said. Every answer shows the texts, calls, tasks and payments it came from, and one press opens them. Lou sees only what you can see.",
         "whatsNew.planTheWeekTitle" to "Plan the whole week from your phone",
         "whatsNew.planTheWeekBody" to "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
         "whatsNew.tasksOneListTitle" to "One simple Tasks list",
@@ -23,13 +25,13 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.exportRecordsBody" to "Export your task list, every text and call with one customer, or all your data and photos in one zip. Look in the menu on Tasks or on a contact, or in Settings, Workspace.",
         "whatsNew.prepaidYearOnPhonesTitle" to "Pay for a year from your phone",
         "whatsNew.prepaidYearOnPhonesBody" to "Pay once and your plan is covered for 12 months, for less than paying monthly. It's in Billing settings on the website and in both apps, once you've sent your first text.",
-        "whatsNew.emailCodesTitle" to "Safer sign-in for you and your team",
-        "whatsNew.emailCodesBody" to "Forgot your password? We email you a code instead of a link, on the website and in both apps. Owners can now require two-factor for everyone from their phone too.",
-        "whatsNew.auditLogEverywhereTitle" to "See who changed what, on any app",
-        "whatsNew.auditLogEverywhereBody" to "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down.",
+        "whatsNew.emailCodesTitle" to "Safer sign-in, and who changed what",
+        "whatsNew.emailCodesBody" to "Forgot your password? We email you a code instead of a link. Owners can require two-factor for everyone from their phone. And Settings, Audit log says each change in one sentence, on the website and in both apps.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.askLouTitle" to "Interrogez Lou sur vos clients et votre argent",
+        "whatsNew.askLouBody" to "Demandez qui vous doit encore de l’argent, ce qui est prévu demain ou ce qu’un client a dit. Chaque réponse montre les textos, tâches et paiements d’où elle vient. Lou ne voit que ce que vous voyez.",
         "whatsNew.planTheWeekTitle" to "Planifiez toute la semaine sur votre téléphone",
         "whatsNew.planTheWeekBody" to "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
         "whatsNew.tasksOneListTitle" to "Une seule liste de tâches",
@@ -50,9 +52,7 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.exportRecordsBody" to "Exportez votre liste de tâches, les textos et appels d’un client, ou toutes vos données et photos dans un zip. C’est dans le menu des Tâches ou d’un client, ou dans Paramètres, Espace de travail.",
         "whatsNew.prepaidYearOnPhonesTitle" to "Payez pour un an depuis votre téléphone",
         "whatsNew.prepaidYearOnPhonesBody" to "Payez une seule fois et votre forfait est couvert pour 12 mois, pour moins cher qu'au mois. C'est dans les paramètres de facturation, sur le site et dans les deux applications, dès votre premier texto envoyé.",
-        "whatsNew.emailCodesTitle" to "Une connexion plus sûre pour votre équipe",
-        "whatsNew.emailCodesBody" to "Mot de passe oublié? Nous vous envoyons un code au lieu d’un lien, sur le site et dans les apps. Le propriétaire peut aussi exiger la double authentification depuis son téléphone.",
-        "whatsNew.auditLogEverywhereTitle" to "Voyez qui a changé quoi, sur toutes les applis",
-        "whatsNew.auditLogEverywhereBody" to "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois.",
+        "whatsNew.emailCodesTitle" to "Une connexion plus sûre, et qui a changé quoi",
+        "whatsNew.emailCodesBody" to "Mot de passe oublié? Vous recevez un code, plus de lien. Le propriétaire peut exiger la double authentification depuis son téléphone. Le journal d’audit dit chaque changement en une phrase, partout.",
     )
 }

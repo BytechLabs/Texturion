@@ -146,6 +146,7 @@ class AiRepositoryTest {
                 voicemail_intake = true,
                 call_wrapup = false,
                 summarize_threads = false,
+                ask_lou = false,
             ),
         )
         val recorded = server.takeRequest()
@@ -171,7 +172,7 @@ class AiRepositoryTest {
         assertEquals(
             """{"enrich_task_address":true,"enrich_task_due":true,"suggest_replies":true,""" +
                 """"transcribe_voicemail":false,"voicemail_intake":true,"call_wrapup":false,""" +
-                """"summarize_threads":false}""",
+                """"summarize_threads":false,"ask_lou":false}""",
             recorded.body?.utf8(),
         )
     }

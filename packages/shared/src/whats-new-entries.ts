@@ -4,6 +4,12 @@ import type { WhatsNewEntry } from "./whats-new";
 export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   {
     date: "2026-12-26",
+    title: "whatsNew.askLouTitle",
+    body: "whatsNew.askLouBody",
+    href: "/lou",
+  },
+  {
+    date: "2026-12-26",
     title: "whatsNew.planTheWeekTitle",
     body: "whatsNew.planTheWeekBody",
     href: "/tasks/planner",
@@ -67,11 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.emailCodesTitle",
     body: "whatsNew.emailCodesBody",
     href: "/settings/team",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.auditLogEverywhereTitle",
-    body: "whatsNew.auditLogEverywhereBody",
-    href: "/settings/audit-log",
   },
 ];
