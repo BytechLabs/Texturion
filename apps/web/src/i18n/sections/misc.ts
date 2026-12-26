@@ -58,10 +58,7 @@ export const miscEn = {
   ...boundariesEn,
   notFoundTitle: "Page not found",
   notFoundHeading: "That page doesn't exist.",
-  notFoundBody:
-    "The link is old or mistyped. The shared inbox is real, though, and it " +
-    "is one click away.",
-  seePricing: "See pricing",
+  notFoundBody: "The link is old or mistyped.",
 
   /* Attachments — one row (components/attachments/attachment-item.tsx) */
   attachmentActionsAria: "Actions for {name}",
@@ -336,10 +333,7 @@ export const miscFr: Translated<typeof miscEn> = {
   /* No em-dash and no en-dash, in either language: not-found.test.tsx pins
      that for this page, and the French has to hold the same rule the English
      is held to. */
-  notFoundBody:
-    "Le lien est ancien ou mal saisi. La boîte de réception partagée, elle, " +
-    "existe bel et bien, à un clic d'ici.",
-  seePricing: "Voir les tarifs",
+  notFoundBody: "Le lien est ancien ou mal saisi.",
 
   attachmentActionsAria: "Actions pour {name}",
   attachmentOpenAria: "Ouvrir {name}",
