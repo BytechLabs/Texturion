@@ -49,7 +49,7 @@ import { recordAuditFromRequest } from "../audit/log";
 import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { resolveDestinationClock } from "../messaging/destination-clock";
 import { requireCapability } from "../auth/company";
-import { resolveNumberAccess } from "../auth/number-access";
+import { NOTE_ONLY_MESSAGE, resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { answerersByCall } from "../calls/answerers";
 import { getDb } from "../db";
@@ -62,7 +62,7 @@ import { csvResponse, csvSafeText, csvUnguardText, CsvUnterminatedQuoteError, pa
 import type { CsvRow } from './core/csv';
 import { insertConversationEvents, latestConversationId } from './core/events';
 import type { ConversationEventRow } from './core/events';
-import { contactNumberConflict, contactNumberOwner, contactNumberOwners, contactNumberTaken } from "./core/contact-number";
+import { contactInTrash, contactNumberConflict, contactNumberOwner, contactNumberOwners, contactNumberTaken } from "./core/contact-number";
 import {
   assertBodyWithinLimit,
   expectOk,
@@ -544,6 +544,27 @@ export async function assertImportWithinRateLimit(
         "An import that was interrupted picks up where it left off.",
     );
   }
+}
+
+async function assertExportWithinRateLimit(
+  env: Env,
+  companyId: string,
+  userId: string,
+): Promise<void> {
+  const answers = await Promise.all([
+    env.CONTACT_EXPORT_MEMBER_RATE_LIMITER?.limit({ key: `contact-export:${companyId}:${userId}` }),
+    env.CONTACT_EXPORT_RATE_LIMITER?.limit({ key: `contact-export:${companyId}` }),
+  ]);
+  if (answers.some((answer) => answer?.success === false)) {
+    throw new ApiError("rate_limited", "Too many exports in a row. Wait a minute and try again.", {
+      key: "apiRefusals.exportsTooFast",
+    });
+  }
+}
+
+/** PostgREST filter: keep rows on lines the caller can see, and rows on no line. */
+function onVisibleLines(hiddenNumberIds: string[]): string {
+  return `phone_number_id.is.null,phone_number_id.not.in.(${hiddenNumberIds.join(",")})`;
 }
 
 /**
@@ -1316,6 +1337,7 @@ async function listSortedContacts(
   rawCursor: string | undefined,
   limit: number,
   legacyCursor: boolean,
+  hiddenNumberIds: string[],
 ) {
   let cursor: z.infer<typeof sortedContactCursor> | undefined;
   if (legacyCursor) {
@@ -1329,8 +1351,10 @@ async function listSortedContacts(
     }
   }
 
+  const restricted = hiddenNumberIds.length > 0;
   const rows = unwrap<unknown>(
-    await db.rpc("api_sorted_contacts", {
+    await db.rpc(restricted ? "api_sorted_contacts_on_visible_lines" : "api_sorted_contacts", {
+      ...(restricted ? { p_hidden_number_ids: hiddenNumberIds } : {}),
       p_company: companyId,
       p_sort: sort,
       p_limit: limit + 1,
@@ -1513,8 +1537,15 @@ contactsRoutes.get("/contacts", requireCapability("conversations.read"), async (
   if (rawQ && rawQ.length > 200) throw new ApiError("validation_failed", "q: too long (max 200).");
   const filters = { companyId, rawQ, tagFilter: byTag ? tagFilter : undefined, filterField, filterValue };
   const sorted = !t9 && (sortParameter !== undefined || Boolean(rawQ));
+  const hiddenNumberIds = (await resolveNumberAccess(db, {
+    companyId,
+    userId: c.get("userId"),
+    role: c.get("role"),
+  })).hiddenNumberIds ?? [];
   const page = sorted
-    ? await listSortedContacts(db, filters, sort, c.req.query("cursor"), limit, sortParameter === undefined)
+    ? await listSortedContacts(
+      db, filters, sort, c.req.query("cursor"), limit, sortParameter === undefined, hiddenNumberIds,
+    )
     : await listLegacyContacts(db, filters, parseCursor(c), limit);
 
   // Three independent per-page decorations — the opted-out badge (G6), last
@@ -1526,6 +1557,17 @@ contactsRoutes.get("/contacts", requireCapability("conversations.read"), async (
   let actorNames = new Map<string, string>();
   let tagsByContact = new Map<string, ContactTagRef[]>();
   if (page.data.length > 0) {
+    let activityQuery = db
+      .from("conversations")
+      .select("contact_id,last_message_at")
+      .eq("company_id", companyId)
+      .in(
+        "contact_id",
+        page.data.map((row) => row.id),
+      )
+      .is("deleted_at", null);
+    if (hiddenNumberIds.length > 0) activityQuery = activityQuery.or(onVisibleLines(hiddenNumberIds));
+
     const [optOut, activity, resolvedActorNames, resolvedTags] = await Promise.all([
       // Opted-out badge: same app-side state as GET /v1/contacts/:id.
       db
@@ -1538,16 +1580,9 @@ contactsRoutes.get("/contacts", requireCapability("conversations.read"), async (
         ]),
       // "Last activity" = newest conversations.last_message_at per contact
       // (messages + notes both move it); DESC so first-seen per contact wins.
-      sorted ? { data: [], error: null } : db
-        .from("conversations")
-        .select("contact_id,last_message_at")
-        .eq("company_id", companyId)
-        .in(
-          "contact_id",
-          page.data.map((row) => row.id),
-        )
-        .is("deleted_at", null)
-        .order("last_message_at", { ascending: false }),
+      sorted
+        ? { data: [], error: null }
+        : activityQuery.order("last_message_at", { ascending: false }),
       // #191 attribution: created/updated actor display names for the page.
       resolveActorNames(
         db,
@@ -1629,17 +1664,19 @@ export const EXPORT_HEADER = [
 /**
  * GET /v1/contacts/export (D20 §3.1) — stream a UTF-8 CSV (BOM for Excel) of
  * the company's contacts respecting the current `q` filter ("export what I'm
- * looking at"), excluding soft-deleted. Any member (read-only visibility). The
+ * looking at"), excluding soft-deleted. Needs `contacts.bulk`, like the import. The
  * `tags` column carries the contact's conversation tags, ';'-joined, so the
  * export round-trips with the importer's columns.
  *
  * Registered before `/contacts/:id` so the literal path is never captured by
  * the param route.
  */
-contactsRoutes.get("/contacts/export", requireCapability("conversations.read"), async (c) => {
+contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async (c) => {
   const companyId = c.get("companyId");
   const rawQ = c.req.query("q")?.trim();
-  const db = getDb(getEnv(c.env));
+  const env = getEnv(c.env);
+  await assertExportWithinRateLimit(env, companyId, c.get("userId"));
+  const db = getDb(env);
 
   // #695: the export honours the list's tag filter, and an explicit selection
   // ("export these 12") as comma-separated ids.
@@ -1745,15 +1782,13 @@ contactsRoutes.get("/contacts/export", requireCapability("conversations.read"), 
   const exportContactIds = rows.map((row) => row.id);
   for (let i = 0; i < exportContactIds.length; i += IMPORT_CHUNK) {
     const chunk = exportContactIds.slice(i, i + IMPORT_CHUNK);
-    const joins = unwrap<unknown>(
-      await db
-        .from("conversations")
-        .select("contact_id,conversation_tags(tags(name))")
-        .eq("company_id", companyId)
-        .is("deleted_at", null)
-        .in("contact_id", chunk),
-      "contacts export tags",
-    ) as TagJoinRow[];
+    const tagQuery = db
+      .from("conversations")
+      .select("contact_id,conversation_tags(tags(name))")
+      .eq("company_id", companyId)
+      .is("deleted_at", null)
+      .in("contact_id", chunk);
+    const joins = unwrap<unknown>(await tagQuery, "contacts export tags") as TagJoinRow[];
     for (const join of joins) {
       const set = tagsByContact.get(join.contact_id) ?? new Set<string>();
       for (const entry of join.conversation_tags ?? []) {
@@ -1828,7 +1863,7 @@ contactsRoutes.get("/contacts/export", requireCapability("conversations.read"), 
       filtered: Boolean(rawQ) || byTag || selectedIds !== null,
     },
   });
-  alarmOnBulkContactAccess(c, getEnv(c.env), db, {
+  alarmOnBulkContactAccess(c, env, db, {
     companyId,
     actorUserId: c.get("userId"),
     event: "exported",
@@ -1876,6 +1911,20 @@ contactsRoutes.post("/contacts", requireCapability("conversations.note"), async 
   const existing = await contactNumberOwner(db, companyId, phone);
   if (existing && existing.phone_e164 !== phone) return contactNumberTaken(c, existing.id);
   const live = existing?.deleted_at === null ? existing : null;
+  if (existing && !live && !roleHasCapability(c.get("role"), "records.delete")) {
+    const inTrash = unwrap<{ id: string }[]>(
+      await db
+        .from("contacts")
+        .select("id")
+        .eq("company_id", companyId)
+        .eq("id", existing.id)
+        .not("deleted_at", "is", null)
+        .is("purged_at", null)
+        .limit(1),
+      "contact in trash lookup",
+    );
+    if (inTrash.length > 0) throw contactInTrash();
+  }
 
   const write = live
     ? await db
@@ -2137,7 +2186,7 @@ contactsRoutes.get("/contacts/:id", requireCapability("conversations.read"), asy
     mergedRows,
     actorNames,
     clock,
-    relationship,
+    { access, relationship },
   ] = await Promise.all([
     // #291: the addresses ride the detail rather than a second endpoint. A
     // contact panel that had to ask twice would paint the record and then the
@@ -2197,13 +2246,14 @@ contactsRoutes.get("/contacts/:id", requireCapability("conversations.read"), asy
       companyId,
       userId: c.get("userId"),
       role: c.get("role"),
-    }).then((access) =>
-      contactRelationship(db, {
+    }).then(async (numbers) => ({
+      access: numbers,
+      relationship: await contactRelationship(db, {
         companyId,
         contactId: id,
-        hiddenNumberIds: access.hiddenNumberIds,
+        hiddenNumberIds: numbers.hiddenNumberIds,
       }),
-    ),
+    })),
   ]);
   const addresses = unwrap<Record<string, unknown>[]>(addressesRes, "contact addresses");
   const phones = unwrap<{ id: string; phone_e164: string; label: string | null; created_at: string }[]>(phonesRes, "contact phones");
@@ -2238,6 +2288,8 @@ contactsRoutes.get("/contacts/:id", requireCapability("conversations.read"), asy
     // in here: 'stop_keyword' is a carrier-level block the customer created and
     // only the customer can clear. Null when they are not opted out.
     opt_out_source: (optOuts[0]?.source as string | undefined) ?? null,
+    // Whether this caller may allow texts again, so the app shows the button only then.
+    can_opt_in: optOuts.length > 0 && (await mayAllowTexts(db, companyId, id, access)),
     // #410: the relationship, summarised. Absent history reads as a
     // first-time caller, which is what it is.
     conversation_count: relationship.conversation_count,
@@ -3319,8 +3371,52 @@ contactsRoutes.post(
   (c) => changeManualOptOut(c, getDb(getEnv(c.env)), { type: "contact", id: pathUuid(c, "id") }, true),
 );
 
-function revokeOptOut(c: Context<AppEnv>) {
-  return changeManualOptOut(c, getDb(getEnv(c.env)), { type: "contact", id: pathUuid(c, "id") }, false);
+/**
+ * Allowing texts again needs a line the caller may text this customer from: one they
+ * already have a conversation on, or any line when there is no conversation yet.
+ */
+async function mayAllowTexts(
+  db: SupabaseClient,
+  companyId: string,
+  contactId: string,
+  access: Awaited<ReturnType<typeof resolveNumberAccess>>,
+): Promise<boolean> {
+  if (!access.nonTextNumberIds?.length) return true;
+  let lines = unwrap<{ phone_number_id: string | null }[]>(
+    await db
+      .from("conversations")
+      .select("phone_number_id")
+      .eq("company_id", companyId)
+      .eq("contact_id", contactId)
+      .is("deleted_at", null),
+    "contact lines lookup",
+  );
+  if (lines.length === 0) {
+    lines = unwrap<{ id: string }[]>(
+      await db
+        .from("phone_numbers")
+        .select("id")
+        .eq("company_id", companyId)
+        .eq("status", "active"),
+      "active lines lookup",
+    ).map((line) => ({ phone_number_id: line.id }));
+  }
+  return lines.some((line) => access.levelFor(line.phone_number_id) === "text");
+}
+
+async function revokeOptOut(c: Context<AppEnv>) {
+  const id = pathUuid(c, "id");
+  const companyId = c.get("companyId");
+  const db = getDb(getEnv(c.env));
+  const access = await resolveNumberAccess(db, {
+    companyId,
+    userId: c.get("userId"),
+    role: c.get("role"),
+  });
+  if (!(await mayAllowTexts(db, companyId, id, access))) {
+    throw new ApiError("forbidden", NOTE_ONLY_MESSAGE);
+  }
+  return changeManualOptOut(c, db, { type: "contact", id }, false);
 }
 
 contactsRoutes.post(
@@ -3695,6 +3791,20 @@ contactsRoutes.post(
           "contact bulk delete",
         );
         for (const row of rows) applied.push({ id: row.id, previous: {} });
+      }
+      if (applied.length > 0) {
+        await recordAuditFromRequest(db, c, {
+          companyId,
+          action: "contacts.bulk_deleted",
+          targetType: "contact",
+          after: { count: applied.length },
+        });
+        alarmOnBulkContactAccess(c, getEnv(c.env), db, {
+          companyId,
+          actorUserId: c.get("userId"),
+          event: "bulk_deleted",
+          count: applied.length,
+        });
       }
       return c.json({ action: body.action, matched: ids.length, applied, failed });
     }

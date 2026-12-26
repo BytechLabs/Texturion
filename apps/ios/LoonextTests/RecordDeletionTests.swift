@@ -36,6 +36,18 @@ final class RecordDeletionTests: XCTestCase {
         XCTAssertTrue(RecordDeletion.canDelete(role: MemberRole.owner))
     }
 
+    func testAFileMayBeDeletedByWhoeverAddedItOrMayDeleteRecords() {
+        func may(_ role: String, _ uploadedBy: String?) -> Bool {
+            RecordDeletion.canDeleteFile(role: role, meUserId: "me", uploadedBy: uploadedBy)
+        }
+        XCTAssertTrue(may(MemberRole.member, "me"))
+        XCTAssertFalse(may(MemberRole.member, "somebody-else"))
+        XCTAssertFalse(may(MemberRole.member, nil))
+        XCTAssertFalse(may(MemberRole.readOnly, "me"))
+        XCTAssertTrue(may(MemberRole.owner, "somebody-else"))
+        XCTAssertTrue(may(MemberRole.admin, nil))
+    }
+
     func testAnUnknownOrMissingRoleCannotDelete() {
         XCTAssertFalse(RecordDeletion.canDelete(role: nil))
         XCTAssertFalse(RecordDeletion.canDelete(role: "somebody_new"))

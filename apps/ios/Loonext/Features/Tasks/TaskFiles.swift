@@ -8,6 +8,7 @@ struct TaskFilesSection: View {
     let nameOf: (String?) -> String?
     /// Nil when this member can't delete files.
     let onDelete: (@MainActor (TaskAttachmentItem) -> Void)?
+    let canDelete: (TaskAttachmentItem) -> Bool
     let onError: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -28,6 +29,7 @@ struct TaskFilesSection: View {
                     mutations: mutations,
                     companyId: companyId,
                     onDelete: onDelete,
+                    canDelete: canDelete,
                     onError: onError
                 )
                 .padding(.bottom, 6)
@@ -52,6 +54,7 @@ struct TaskFileRow: View {
     let mutations: TaskMutations
     let companyId: String
     var onDelete: (@MainActor (TaskAttachmentItem) -> Void)?
+    var canDelete: (TaskAttachmentItem) -> Bool = { _ in true }
     let onError: @MainActor (String) -> Void
 
     var body: some View {
@@ -72,7 +75,7 @@ struct TaskFileRow: View {
 
     /// What a customer texted stays, as part of the conversation.
     private func deleteAction(for file: TaskAttachmentItem) -> (@MainActor () -> Void)? {
-        guard file.source != "mms", let onDelete else { return nil }
+        guard file.source != "mms", canDelete(file), let onDelete else { return nil }
         return { onDelete(file) }
     }
 }

@@ -227,9 +227,9 @@ describe("/pricing figures trace to the shared constants (QA gate 8)", () => {
 
     // #121: storage is free, stated as its own $0 row.
     const storage = LEDGER.find((e) => e.term === "Storage");
-    expect(storage?.figure).toBe("$0, no caps");
+    expect(storage?.figure).toBe("$0");
     expect(storage?.detail).toContain("stored free");
-    expect(storage?.detail).toContain("nothing pauses");
+    expect(storage?.detail).toContain("fair use policy");
     expect(storage?.detail).not.toMatch(/\bGB\b/);
 
     const whole = LEDGER.find((e) => e.term === "That's the whole list.");

@@ -103,6 +103,11 @@ class RecordActionsTest {
         assertTrue("carrier-stop" in ids && "opt-in" !in ids && "opt-out" !in ids)
         val ours = conversation(MemberRole.OWNER, optOut = OptOutState(optedOut = true, carrierEnforced = false)).visibleIds()
         assertTrue("opt-in" in ours && "carrier-stop" !in ours)
+        val noteOnly = conversation(
+            MemberRole.MEMBER,
+            optOut = OptOutState(optedOut = true, carrierEnforced = false, canOptIn = false),
+        ).visibleIds()
+        assertTrue("opt-in" !in noteOnly && "opt-out" !in noteOnly)
     }
 
     @Test
@@ -262,12 +267,14 @@ class RecordActionsTest {
         carrier: Boolean = false,
         blocked: Boolean? = false,
         canOpen: Boolean = true,
+        canOptIn: Boolean = true,
     ) =
         contactActions(
             ContactActionsInput(
                 canOpen = canOpen, optedOut = optedOut, carrierEnforced = carrier, blocked = blocked,
                 canBlock = viewer(role).canWrite, canDelete = viewer(role).canDelete,
                 canExport = MemberRole.has(role, Capability.CONTACTS_BULK),
+                canOptIn = canOptIn,
             ),
         ).visibleIds()
 
@@ -291,6 +298,12 @@ class RecordActionsTest {
             contact(MemberRole.OWNER, canOpen = false),
         )
         assertEquals(listOf("block", "opt-out"), contact(MemberRole.MEMBER, canOpen = false))
+    }
+
+    @Test
+    fun `only somebody who may text the contact is offered to allow texts again`() {
+        assertTrue("opt-in" in contact(MemberRole.MEMBER, optedOut = true))
+        assertFalse("opt-in" in contact(MemberRole.MEMBER, optedOut = true, canOptIn = false))
     }
 
     @Test

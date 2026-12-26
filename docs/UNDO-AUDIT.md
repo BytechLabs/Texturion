@@ -27,7 +27,7 @@ should not, and the distinction is not stylistic:
 | Kind of action | Guard | Why |
 |---|---|---|
 | **Reversible state flip** — spam, assignment, done, open/closed | **Undo toast** | The prior value still exists. A confirmation on something frequent and reversible is friction that trains people to click through confirmations. |
-| **Deletion that destroys data** — a file, a contact, a task, a template | **Confirmation** | There is nothing to flip back to. The pause is the only protection, and it is worth the interruption because the action is rare. |
+| **Deletion that destroys data** — a contact, a task, a template | **Confirmation** | There is nothing to flip back to. The pause is the only protection, and it is worth the interruption because the action is rare. |
 | **Self-reversing control** — removing a tag chip, toggling read | **Neither** | The control that undoes it is the control that did it, still on screen, one click away. A toast would be noise. |
 
 **Undo is not "better" than confirmation.** They protect against different
@@ -112,7 +112,9 @@ three clients and guarded the same way on each.
 ² Added by this audit, and it was the worst finding: a single click on a file's
 remove control deleted it and reported success. No confirmation, no undo, and
 every other delete in the product already confirmed — so it was an inconsistency
-as much as a hazard.
+as much as a hazard. A deleted file now waits in the Trash for 30 days. It still asks
+first instead of offering an undo, because the person who added a file may delete it
+without being able to open the Trash, so they could not bring it back.
 
 ⁴ The merge toast offers Undo, and Undo is `POST /v1/contacts/:id/unmerge` on the
 record that was folded in. It puts the second contact and its number back; it does

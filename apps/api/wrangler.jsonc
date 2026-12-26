@@ -286,6 +286,32 @@
         "namespace_id": "1010",
         "simple": { "limit": 6, "period": 60 }
       },
+      // Uploads and contact exports: one limit per member, one per workspace. A job's
+      // worth of photos (10 to a note) goes up well inside the member limit.
+      {
+        "name": "ATTACHMENT_UPLOAD_MEMBER_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1301",
+        "simple": { "limit": 40, "period": 60 }
+      },
+      {
+        "name": "ATTACHMENT_UPLOAD_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1302",
+        "simple": { "limit": 120, "period": 60 }
+      },
+      {
+        "name": "CONTACT_EXPORT_MEMBER_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1303",
+        "simple": { "limit": 3, "period": 60 }
+      },
+      {
+        "name": "CONTACT_EXPORT_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1304",
+        "simple": { "limit": 6, "period": 60 }
+      },
       {
         // #581/#586: the checkout burst limit, keyed on IP.
         //

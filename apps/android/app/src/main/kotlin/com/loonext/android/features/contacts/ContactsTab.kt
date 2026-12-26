@@ -245,6 +245,7 @@ fun ContactsTab(
         canImport = canImport,
         canTag = MemberRole.has(role, Capability.CONVERSATIONS_NOTE),
         canDelete = canDeleteRecords(role),
+        canExport = MemberRole.has(role, Capability.CONTACTS_BULK),
         callerIdName = resolvedMe?.display_name.orEmpty(),
         refreshKey = listRefresh,
         onRefresh = { listRefresh++ },
@@ -263,6 +264,7 @@ private fun ContactListScreen(
     canImport: Boolean,
     canTag: Boolean,
     canDelete: Boolean,
+    canExport: Boolean,
     callerIdName: String,
     refreshKey: Int,
     onRefresh: () -> Unit,
@@ -1037,9 +1039,13 @@ private fun ContactListScreen(
                                             importMenuOpen = importMenuOpen,
                                             onImportMenuOpenChange = { importMenuOpen = it },
                                             onImport = { attestingImport = it },
-                                            onExport = {
-                                                exportingIds = emptyList()
-                                                csv.start("contacts.csv")
+                                            onExport = if (canExport) {
+                                                {
+                                                    exportingIds = emptyList()
+                                                    csv.start("contacts.csv")
+                                                }
+                                            } else {
+                                                null
                                             },
                                         )
                                     }
@@ -1070,6 +1076,7 @@ private fun ContactListScreen(
                     canTag = canTag,
                     canMerge = canImport,
                     canDelete = canDelete,
+                    canExport = canExport,
                     exporting = csv.isSaving,
                     onExport = {
                         exportingIds = picked.map { it.id }

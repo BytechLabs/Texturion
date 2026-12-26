@@ -167,6 +167,8 @@ declare
     -- #243: the credentials themselves. No contact data, and said so in §5
     -- rather than left implied.
     'api_keys',
+    -- Counts and times of a member's large contact exports and deletions.
+    'bulk_contact_notices',
     'data_exports', 'usage_events', 'usage_alerts', 'egress_events',
     'company_ai_usage', 'call_records', 'provider_costs', 'billing_disputes',
     -- §6 no personal data

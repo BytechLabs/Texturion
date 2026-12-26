@@ -10,7 +10,7 @@
  *
  * The sum is kept only as a fallback for a response shaped before `total_bytes`
  * existed. Shared because the cost projection and the storage-abuse alert must
- * never disagree about how much is stored: storage is free and capless, so
+ * never disagree about how much is stored: storage is free, so
  * alerting is the only backstop there is.
  */
 export interface StorageUsageRow {

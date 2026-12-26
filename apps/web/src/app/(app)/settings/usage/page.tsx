@@ -462,7 +462,7 @@ function UsageDetails({ usage }: { usage: Usage }) {
               )}
             </div>
           )}
-          {/* #121: storage is free and capless, so this is a COMPOSITION (what
+          {/* #121: storage is free, so this is a COMPOSITION (what
               is in there), never a budget — the bar has no maximum and no
               remaining. Voicemail recordings appear here from migration
               20260724100000; before it they were stored but never shown. */}

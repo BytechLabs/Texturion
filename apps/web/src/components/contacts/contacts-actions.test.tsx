@@ -56,24 +56,30 @@ describe(NewContactAction, () => {
 });
 
 describe(ContactsActions, () => {
-  function openPhoneMenu(canImport: boolean) {
-    render(
+  function renderActions(allowed: boolean) {
+    return render(
       <ContactsActions
-        canImport={canImport}
+        canImport={allowed}
+        canExport={allowed}
         query=""
         importSource={null}
         onImportSourceChange={vi.fn()}
       />,
     );
+  }
+
+  function openPhoneMenu() {
+    renderActions(true);
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
     return screen.getAllByRole("menuitem").map((item) => item.textContent);
   }
 
   it("puts every action an owner has in the phone menu", () => {
-    expect(openPhoneMenu(true)).toEqual(["Export", "CSV file", "vCard file (.vcf)", "Blocked numbers"]);
+    expect(openPhoneMenu()).toEqual(["Export", "CSV file", "vCard file (.vcf)", "Blocked numbers"]);
   });
 
-  it("offers a member only the export", () => {
-    expect(openPhoneMenu(false)).toEqual(["Export"]);
+  it("shows a member no export, and no menu that would open empty", () => {
+    const { container } = renderActions(false);
+    expect(container.childElementCount).toBe(0);
   });
 });

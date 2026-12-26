@@ -259,6 +259,7 @@ export function ContactsTable({
   const { role } = useActiveCompany();
   const canEdit = roleHasCapability(role, "conversations.note");
   const canMerge = roleHasCapability(role, "settings.manage");
+  const canExport = roleHasCapability(role, "contacts.bulk");
   // #291 / #695: the search, the tag and the one-field answer, from the URL.
   const searchParams = useSearchParams();
   const { query, tagId: tagFilter, field: fieldFilter, sort } =
@@ -430,6 +431,7 @@ export function ContactsTable({
           selected={selectedRows}
           canEdit={canEdit}
           canMerge={canMerge}
+          canExport={canExport}
           onClear={() => setSelectedIds(new Set())}
         />
       )}

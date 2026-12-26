@@ -33,14 +33,15 @@
  *        → 402 `usage_cap_reached`; a claim error mints nothing (fail closed).
  *   POST /v1/attachments/urls M: the same mint for up to 25 ids, answered per
  *        item in `data` and `errors`.
- *   DELETE /v1/attachments/:id  M — soft-delete a live generic row (note or
- *        legacy task — D28 keeps the delete door open so space can be freed).
+ *   DELETE /v1/attachments/:id  M — move a live generic row to the Trash. Needs the
+ *        person who uploaded it, or `records.delete`.
  *
  * The MMS send/ingest path (messaging/media.ts, message_attachments, mms-media
- * bucket) is untouched. Inbound MMS is NEVER blocked on the D30 budget — it is
- * bounded per message instead (messaging/media.ts MAX_INBOUND_MEDIA_ITEMS).
+ * bucket) is untouched. Inbound MMS is never blocked on the workspace's file
+ * storage — it is bounded per message instead (messaging/media.ts
+ * MAX_INBOUND_MEDIA_ITEMS).
  */
-import { INTERNAL_ERROR_CODE } from '@loonext/shared';
+import { INTERNAL_ERROR_CODE, roleHasCapability } from '@loonext/shared';
 import type { ApiErrorCode, ErrorCode } from '@loonext/shared';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
@@ -66,6 +67,9 @@ import type { NumberAccessView } from '../auth/number-access';
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import type { Env } from "../env";
+import { hasLiveSubscription, PLAN_FILE_STORAGE_GB } from "../billing/plans";
+import type { LocalSubscriptionStatus, PlanId } from "../billing/plans";
 import { recordAuditFromRequest } from "../audit/log";
 import { ApiError, errorResponse } from "../http/errors";
 import { captureException } from "../observability/capture";
@@ -76,9 +80,11 @@ import { insertConversationEvents } from './core/events';
 import type { ConversationEventRow, ConversationEventType } from './core/events';
 import {
   assertBodyWithinLimit,
+  assertJsonBodyWithinLimit,
   parseJsonBody,
   pathUuid,
   unwrap,
+  unwrapOptional,
 } from "./core/http";
 
 const MMS_BUCKET = "mms-media";
@@ -96,7 +102,7 @@ const MAX_UPLOAD_BODY_BYTES =
 /** Columns the generic attachment row API returns (never storage_path). */
 const ATTACHMENT_COLUMNS =
   "id,owner_type,owner_id,conversation_id,file_name,content_type," +
-  "size_bytes,created_at";
+  "size_bytes,created_at,uploaded_by_user_id";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -320,6 +326,49 @@ interface MintTarget {
   variant: AttachmentVariant;
 }
 
+/**
+ * Whether this workspace may upload now, and how many bytes of files its plan keeps.
+ * Runs before the body is read.
+ */
+async function assertMayUpload(
+  env: Env,
+  db: Db,
+  companyId: string,
+  userId: string,
+): Promise<{ storageBytes: number }> {
+  const answers = await Promise.all([
+    env.ATTACHMENT_UPLOAD_MEMBER_RATE_LIMITER?.limit({ key: `upload:${companyId}:${userId}` }),
+    env.ATTACHMENT_UPLOAD_RATE_LIMITER?.limit({ key: `upload:${companyId}` }),
+  ]);
+  if (answers.some((answer) => answer?.success === false)) {
+    throw new ApiError(
+      "rate_limited",
+      "Too many files at once. Wait a minute and add the rest.",
+      { key: "apiRefusals.uploadsTooFast" },
+    );
+  }
+  const company = unwrapOptional<{
+    plan: PlanId | null;
+    subscription_status: LocalSubscriptionStatus;
+  }>(
+    await db
+      .from("companies")
+      .select("plan,subscription_status")
+      .eq("id", companyId)
+      .is("deleted_at", null)
+      .maybeSingle(),
+    "upload plan lookup",
+  );
+  if (!company || !hasLiveSubscription(company.subscription_status)) {
+    throw new ApiError(
+      "subscription_inactive",
+      "Adding files needs an active plan. An owner can restart it in billing.",
+      { key: "apiRefusals.uploadNeedsPlan" },
+    );
+  }
+  return { storageBytes: PLAN_FILE_STORAGE_GB[company.plan ?? "starter"] * 1024 ** 3 };
+}
+
 export const attachmentsRoutes = new Hono<AppEnv>();
 
 /**
@@ -343,6 +392,7 @@ attachmentsRoutes.post(
     const companyId = c.get("companyId");
     const db = getDb(getEnv(c.env));
 
+    assertJsonBodyWithinLimit(c);
     const raw = await c.req.json().catch(() => ({}));
     const parsed = reportSchema.safeParse(raw ?? {});
     if (!parsed.success) {
@@ -452,9 +502,10 @@ attachmentsRoutes.post(
 attachmentsRoutes.post("/attachments", requireCapability("conversations.note"), async (c) => {
   const companyId = c.get("companyId");
   const userId = c.get("userId");
-  const db = getDb(getEnv(c.env));
+  const env = getEnv(c.env);
+  const db = getDb(env);
 
-  // Declared-size gate BEFORE formData() buffers the whole body (§10).
+  const { storageBytes } = await assertMayUpload(env, db, companyId, userId);
   assertBodyWithinLimit(c, MAX_UPLOAD_BODY_BYTES);
 
   let form: FormData;
@@ -646,10 +697,8 @@ attachmentsRoutes.post("/attachments", requireCapability("conversations.note"), 
   });
 
   // Claim (account) the row FIRST, then upload (#15 — the reverse ordering
-  // left crash-window orphans). #121: storage is FREE, so the claim carries
-  // an unbounded budget and can never reject — the RPC is kept for its atomic
-  // row-insert + accounting (the abuse-alert cron reads the same sums), and a
-  // later cleanup migration may drop its gate entirely. An upload failure
+  // left crash-window orphans). The claim counts what the workspace already
+  // stores and refuses a file that would take it past its plan. An upload failure
   // still releases the claimed row below, and the #15 sweep passes
   // (sweepDeletedAttachments) garbage-collect any crash window in between.
   const { data: claimData, error: claimError } = await db.rpc(
@@ -664,9 +713,7 @@ attachmentsRoutes.post("/attachments", requireCapability("conversations.note"), 
       p_content_type: declaredType,
       p_size_bytes: bytes.byteLength,
       p_uploaded_by: userId,
-      // #121: unbounded — storage never blocks. Number.MAX_SAFE_INTEGER
-      // comfortably exceeds any real sum(size_bytes).
-      p_budget_bytes: Number.MAX_SAFE_INTEGER,
+      p_budget_bytes: storageBytes,
     },
   );
   if (claimError) {
@@ -674,8 +721,12 @@ attachmentsRoutes.post("/attachments", requireCapability("conversations.note"), 
   }
   const claim = parseStorageClaim(claimData);
   if (!claim.allowed) {
-    // #121: impossible with the unbounded budget above — treat as internal.
-    throw new Error("claim_attachment_storage rejected an unbounded budget");
+    throw new ApiError(
+      "usage_cap_reached",
+      "Your workspace's file storage is full. Delete files you don't need, then " +
+        "delete them forever from the Trash. Contact support if you need more room.",
+      { key: "apiRefusals.fileStorageFull" },
+    );
   }
   if (!claim.attachment) throw new Error("claim_attachment_storage returned no row");
 
@@ -795,6 +846,7 @@ attachmentsRoutes.post("/attachments", requireCapability("conversations.note"), 
     content_type: full.content_type,
     size_bytes: full.size_bytes,
     created_at: full.created_at,
+    uploaded_by_user_id: userId,
     // #240: whether a preview exists, never where it lives — the path is an
     // internal column like storage_path, and the client's only question is
     // which variant to ask the /url route for.
@@ -820,13 +872,11 @@ attachmentsRoutes.post("/attachments", requireCapability("conversations.note"), 
 });
 
 /**
- * DELETE /v1/attachments/:id (D19) — soft-delete a live note/task attachment:
- * stamp `deleted_at` on the row and audit a note_/task_attachment_removed event.
- * The Storage object is NOT removed here — the D19 sweep cron
- * (sweepDeletedAttachments) hard-deletes the object + row after a grace window,
- * so an in-flight signed URL can't 404 mid-download and the removal is
- * idempotent under retries. Company-scoped (§10): an id outside the caller's
- * company (or already deleted) is `not_found`.
+ * DELETE /v1/attachments/:id (D19) — move a file on a note, comment or task to the
+ * Trash, where it can be restored for 30 days. The person who uploaded it may do
+ * this, and so may anybody who may delete records. Every deletion is in the audit
+ * log; one on a conversation is also in its timeline. Company-scoped (§10): an id
+ * outside the caller's company (or already deleted) is `not_found`.
  */
 attachmentsRoutes.delete("/attachments/:id", requireCapability("conversations.note"), async (c) => {
   const id = pathUuid(c, "id");
@@ -845,11 +895,12 @@ attachmentsRoutes.delete("/attachments/:id", requireCapability("conversations.no
       owner_id: string;
       conversation_id: string | null;
       file_name: string;
+      uploaded_by_user_id: string | null;
     }[]
   >(
     await db
       .from("attachments")
-      .select("id,owner_type,owner_id,conversation_id,file_name")
+      .select("id,owner_type,owner_id,conversation_id,file_name,uploaded_by_user_id")
       .eq("company_id", companyId)
       .eq("id", id)
       .is("deleted_at", null)
@@ -872,12 +923,21 @@ attachmentsRoutes.delete("/attachments/:id", requireCapability("conversations.no
     });
   }
 
+  if (row.uploaded_by_user_id !== userId && !roleHasCapability(c.get("role"), "records.delete")) {
+    throw new ApiError(
+      "forbidden",
+      "Only the person who added this file, or an owner or admin, can delete it.",
+      { key: "apiRefusals.fileDeleteNotYours" },
+    );
+  }
+
   // Soft-delete only if still live; RETURNING confirms we won the race (a
   // concurrent delete that already stamped it → not_found, idempotent).
+  const deletedAt = new Date().toISOString();
   const deleted = unwrap<{ id: string }[]>(
     await db
       .from("attachments")
-      .update({ deleted_at: new Date().toISOString() })
+      .update({ deleted_at: deletedAt, trashed_at: deletedAt, deleted_by_user_id: userId })
       .eq("company_id", companyId)
       .eq("id", id)
       .is("deleted_at", null)
@@ -885,6 +945,14 @@ attachmentsRoutes.delete("/attachments/:id", requireCapability("conversations.no
     "attachment soft-delete",
   );
   if (!deleted[0]) return errorResponse(c, "not_found", "No such attachment.");
+
+  await recordAuditFromRequest(db, c, {
+    companyId,
+    action: "record.deleted",
+    targetType: "file",
+    targetId: row.id,
+    before: { owner_type: row.owner_type, owner_id: row.owner_id, conversation_id: row.conversation_id },
+  });
 
   // A comment's file is not part of any thread's timeline.
   if (row.owner_type === "task_comment" || row.conversation_id === null) {

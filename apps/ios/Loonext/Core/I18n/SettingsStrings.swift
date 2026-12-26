@@ -1582,7 +1582,7 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.storageReceived": "Attachments received",
     "settingsMore.storageSent": "Attachments sent",
     "settingsMore.storageVoicemail": "Voicemail recordings",
-    "settingsMore.storedFree": "{size} stored. Free on every plan, no caps.",
+    "settingsMore.storedFree": "{size} stored. Free on every plan.",
     "settingsMore.timezoneDesc":
         "It's {time} now. Your business hours and reports use this time.",
     "settingsMore.usRegPausedHeading": "You can start this while your plan is paused",
@@ -2089,7 +2089,7 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.storageSent": "Pièces jointes envoyées",
     "settingsMore.storageVoicemail": "Enregistrements de boîte vocale",
     "settingsMore.storedFree":
-        "{size} stockés. Gratuit sur tous les forfaits, sans plafond.",
+        "{size} stockés. Gratuit sur tous les forfaits.",
     "settingsMore.timezoneDesc":
         "Il est {time}. Vos heures d'ouverture et vos rapports utilisent cette "
         + "heure.",

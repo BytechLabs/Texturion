@@ -1205,6 +1205,7 @@ function unionStubs() {
         content_type: "application/pdf",
         size_bytes: 2048,
         created_at: "2026-07-02T14:00:00.000Z",
+        uploaded_by_user_id: NOTE_AUTHOR,
       },
     ],
   );
@@ -1222,6 +1223,7 @@ function unionStubs() {
         file_name: "site.png",
         content_type: "image/png",
         size_bytes: 512,
+        uploaded_by_user_id: null,
         created_at: "2026-07-02T13:00:00.000Z",
       },
     ],
@@ -1533,6 +1535,7 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
         note_id: null,
         work_phase: null,
         added_by_user_id: null,
+        uploaded_by_user_id: null,
       },
       {
         id: LEGACY_ATT_ID,
@@ -1547,6 +1550,7 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
         note_id: null,
         work_phase: null,
         added_by_user_id: null,
+        uploaded_by_user_id: null,
       },
       {
         id: NOTE_ATT_ID,
@@ -1560,6 +1564,8 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
         note_id: NOTE_ID,
         work_phase: "after",
         added_by_user_id: NOTE_AUTHOR,
+        // The app offers to delete a file only to the person who added it.
+        uploaded_by_user_id: NOTE_AUTHOR,
       },
     ]);
 

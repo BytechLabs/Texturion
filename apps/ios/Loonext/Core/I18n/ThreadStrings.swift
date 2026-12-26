@@ -363,8 +363,8 @@ enum ThreadStrings {
             "thread.addingFiles": "Adding files…",
             "thread.deleteFile": "Delete file",
             "thread.deleteFileTitle": "Delete this file?",
-            "thread.deleteFileNamedBody": "\"{name}\" is removed for everyone on the crew. This can't be undone.",
-            "thread.deleteFileBody": "This file is removed for everyone on the crew. This can't be undone.",
+            "thread.deleteFileNamedBody": "\"{name}\" is removed for everyone on the crew. An owner or admin can restore it from the Trash for 30 days.",
+            "thread.deleteFileBody": "This file is removed for everyone on the crew. An owner or admin can restore it from the Trash for 30 days.",
             "thread.reportFileTitle": "Report this file?",
             "thread.reportFileBody":
                 "Nobody on your team will be able to open {name} until an owner or "
@@ -1169,8 +1169,8 @@ enum ThreadStrings {
             "thread.addingFiles": "Ajout des fichiers…",
             "thread.deleteFile": "Supprimer le fichier",
             "thread.deleteFileTitle": "Supprimer ce fichier ?",
-            "thread.deleteFileNamedBody": "« {name} » est retiré pour toute l'équipe. Cette action est irréversible.",
-            "thread.deleteFileBody": "Ce fichier est retiré pour toute l'équipe. Cette action est irréversible.",
+            "thread.deleteFileNamedBody": "« {name} » est retiré pour toute l'équipe. Un propriétaire ou un administrateur peut le restaurer depuis la corbeille pendant 30 jours.",
+            "thread.deleteFileBody": "Ce fichier est retiré pour toute l'équipe. Un propriétaire ou un administrateur peut le restaurer depuis la corbeille pendant 30 jours.",
             "thread.reportFileTitle": "Signaler ce fichier ?",
             "thread.reportFileBody":
                 "Personne dans votre équipe ne pourra ouvrir {name} tant qu'un "

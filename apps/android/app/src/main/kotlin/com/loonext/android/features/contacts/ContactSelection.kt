@@ -171,6 +171,7 @@ internal fun ContactSelectionBar(
     canTag: Boolean,
     canMerge: Boolean,
     canDelete: Boolean,
+    canExport: Boolean,
     exporting: Boolean,
     onExport: () -> Unit,
     onMerge: (DuplicatePair) -> Unit,
@@ -256,7 +257,9 @@ internal fun ContactSelectionBar(
                     Text(t("contactsTasks.labels"))
                 }
             }
-            SecondaryButton(onClick = onExport, enabled = !busy) { Text(t("contactsTasks.exportCsv")) }
+            if (canExport) {
+                SecondaryButton(onClick = onExport, enabled = !busy) { Text(t("contactsTasks.exportCsv")) }
+            }
         }
     }
 
