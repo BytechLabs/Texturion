@@ -349,9 +349,11 @@ describe("independent reads are issued together", () => {
       },
     ]);
     sb.on("GET", "/rest/v1/profiles", () => [{ user_id: auth.subject, display_name: "Sam" }]);
+    sb.on("POST", "/rest/v1/rpc/api_call_returned", () => false);
     const probe = heldTogether({
       access: rpc("member_number_levels"),
       answeredBy: read("profiles"),
+      returned: rpc("api_call_returned"),
     });
     stubFetch(jwksRoute(auth), probe.route, sb.route);
 
@@ -386,6 +388,8 @@ describe("independent reads are issued together", () => {
     sb.on("GET", "/rest/v1/message_attachments", () => []);
     sb.on("GET", "/rest/v1/messages", () => []);
     sb.on("GET", "/rest/v1/attachments", () => []);
+    sb.on("GET", "/rest/v1/task_comments", () => []);
+    sb.on("GET", "/rest/v1/public_links", () => []);
     sb.on("GET", "/rest/v1/conversation_events", () => []);
     const probe = heldTogether({
       names: read("profiles"),
@@ -396,6 +400,8 @@ describe("independent reads are issued together", () => {
       noteLinks: (call) =>
         read("messages")(call) && (call.params.get("task_id") ?? "").startsWith("in."),
       legacyFiles: read("attachments"),
+      comments: read("task_comments"),
+      photoLink: read("public_links"),
       events: read("conversation_events"),
       notes: (call) =>
         read("messages")(call) && (call.params.get("task_id") ?? "").startsWith("eq."),

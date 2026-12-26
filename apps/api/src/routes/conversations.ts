@@ -81,11 +81,7 @@ import { z } from "zod";
 import {
   loadAiSettings,
 } from "../ai/settings";
-import {
-  assertEgressWithinAllowance,
-  assertMintRateWithinLimit,
-  companyPlanRow,
-} from "../attachments/egress";
+import { assertMintRateWithinLimit } from "../attachments/egress";
 import { requireCapability } from "../auth/company";
 import { recordAuditFromRequest } from "../audit/log";
 import { listConversationViewers } from "../auth/conversation-audience";
@@ -98,19 +94,14 @@ import {
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
-import { ApiError, errorResponse } from "../http/errors";
-import { buildPage, encodeCursor } from '../http/pagination';
-import type { Cursor } from '../http/pagination';
+import { ApiError, errorResponse, usedKeyResponse } from "../http/errors";
+import { buildPage } from '../http/pagination';
 import { captureUnusableModelOutput, envelopeShape } from '../ai/output';
 import { buildSuggestionMessages, parseSuggestionOutput, sanitizeWithReport, shouldSuggest, SUGGEST_REPLY_CONTEXT_MESSAGES, SUGGEST_REPLY_FEATURE_SPEC, SUGGEST_REPLY_MAX_DRAFT_CHARS, SUGGEST_REPLY_MAX_OUTPUT_TOKENS, SUGGEST_REPLY_MODEL, threadTextOf } from '../messaging/reply-suggestions';
 import type { SuggestionMessage } from '../messaging/reply-suggestions';
 import { buildSummaryMessages, parseSummaryOutput, sanitizeSummary, selectSummaryWindow, THREAD_SUMMARY_CACHE_VERSION, THREAD_SUMMARY_CONTEXT_MESSAGES, THREAD_SUMMARY_FEATURE_SPEC, THREAD_SUMMARY_MAX_OUTPUT_TOKENS, THREAD_SUMMARY_MODEL } from '../messaging/thread-summary';
 import type { SummaryLine, SummaryMessage } from '../messaging/thread-summary';
 import { reportHandledFailure } from "../observability/capture";
-import {
-  ATTACHMENT_SIGNED_URL_TTL_SECONDS,
-  ATTACHMENTS_BUCKET,
-} from "./core/attachments";
 import { insertConversationEvents } from './core/events';
 import type { ConversationEventRow } from './core/events';
 import {
@@ -119,7 +110,9 @@ import {
   escapeLike,
   executionCtxOf,
   expectOk,
+  isUniqueViolation,
   keysetFilter,
+  optionalIdempotencyKey,
   parseCursor,
   parseJsonBody,
   parseLimit,
@@ -133,16 +126,13 @@ import {
   assertConversationPatchAllowed,
   conversationAllowedActions,
 } from "./conversation-actions";
-import { signObjects } from "./attachments";
 import { assertOwnLeadSource } from "./lead-sources";
 import {
   loadMessageTaskFlags,
   loadNoteTaskLinks,
 } from "./core/message-tasks";
 import { loadNoteFiles } from "./core/note-files";
-
-const MMS_BUCKET = "mms-media";
-const MMS_SIGNED_URL_TTL_SECONDS = 3600;
+import { galleryPage } from "./core/gallery";
 
 const CONVERSATION_COLUMNS =
   "id,company_id,contact_id,contact_phone_e164,phone_number_id,status,is_spam,assigned_user_id," +
@@ -171,7 +161,7 @@ const CONVERSATION_COLUMNS =
 const MESSAGE_COLUMNS =
   "id,conversation_id,direction,body,status,segments,encoding," +
   "sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id," +
-  "done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id,created_at," +
+  "done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id,created_at,edited_at," +
   "automated,automation," +
   "message_attachments(id,content_type,size_bytes)";
 
@@ -236,6 +226,8 @@ const patchSchema = z
     // Only literal false has meaning — nothing may set a suspicion from
     // outside, because then it would no longer be the machine's opinion.
     spam_suspected: z.literal(false).optional(),
+    // Null takes the urgent mark off. A time puts back one taken off by mistake.
+    emergency_at: z.iso.datetime({ offset: true }).nullable().optional(),
     /**
      * #301: where this customer came from, as a person answered it.
      *
@@ -260,6 +252,7 @@ const patchSchema = z
       body.pinned !== undefined ||
       body.spam_reviewed === true ||
       body.spam_suspected === false ||
+      body.emergency_at !== undefined ||
       "lead_source_id" in body,
     { error: "Provide at least one field to update." },
   );
@@ -793,6 +786,7 @@ conversationsRoutes.get(
       memberPrefRows,
       alertRows,
       access,
+      readRows,
     ] = await Promise.all([
       db
         .from("conversations")
@@ -865,6 +859,14 @@ conversationsRoutes.get(
         .order("created_at", { ascending: false })
         .limit(1),
       resolveNumberAccess(db, { companyId, userId, role: c.get("role") }),
+      // D245: when the caller last had this open, so a note written since then
+      // is news to them and nothing older is.
+      db
+        .from("conversation_reads")
+        .select("last_read_at")
+        .eq("conversation_id", id)
+        .eq("user_id", userId)
+        .limit(1),
     ]);
     const [row] = unwrap<unknown>(
       conversationRows,
@@ -896,6 +898,8 @@ conversationsRoutes.get(
     const openAlerts = unwrap<
       { id: string; kind: string; on_call_user_id: string | null; created_at: string }[]
     >(alertRows, "open alert lookup");
+
+    const [lastRead] = unwrap<{ last_read_at: string }[]>(readRows, "conversation read lookup");
 
     const { contacts, conversation_tags, companies, ...conversation } = row;
     const contact = contacts as
@@ -986,6 +990,7 @@ conversationsRoutes.get(
       // #694: the caller's own mute and follow. `muted` is false once the
       // deadline has passed, so a client never shows a mute that has ended.
       ...memberState(memberPref),
+      last_read_at: lastRead?.last_read_at ?? null,
       contact: contacts,
       // Null only for a conversation with no contact row, which the schema
       // does not allow — but a thread that fails to open because the clock
@@ -1133,6 +1138,12 @@ conversationsRoutes.patch(
     if (body.spam_suspected === false && current.spam_suspected_at) {
       patch.spam_suspected_at = null;
       patch.spam_signals = null;
+    }
+
+    if (body.emergency_at === null) patch.emergency_at = null;
+    else if (body.emergency_at !== undefined && !current.emergency_at) {
+      // Never later than now: a new urgent text alerts the crew only when the last one is an hour old.
+      patch.emergency_at = new Date(Math.min(Date.parse(body.emergency_at), Date.now())).toISOString();
     }
 
     if (
@@ -1286,12 +1297,41 @@ conversationsRoutes.get(
   },
 );
 
+type NoteRow = Record<string, unknown> & { id: string; created_at: string };
+
+const NOTE_COLUMNS =
+  "id,conversation_id,direction,body,status,segments,encoding,sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id,done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id,work_phase,created_at,edited_at";
+
+/** The note this person already saved here under this key, if there is one. */
+async function savedNote(
+  db: ReturnType<typeof getDb>,
+  companyId: string,
+  conversationId: string,
+  userId: string,
+  idempotencyKey: string,
+): Promise<NoteRow | undefined> {
+  const rows = unwrap<unknown>(
+    await db
+      .from("messages")
+      .select(NOTE_COLUMNS)
+      .eq("company_id", companyId)
+      .eq("idempotency_key", idempotencyKey)
+      .eq("conversation_id", conversationId)
+      .eq("direction", "note")
+      .eq("sent_by_user_id", userId)
+      .limit(1),
+    "saved note lookup",
+  ) as NoteRow[];
+  return rows[0];
+}
+
 conversationsRoutes.post(
   "/conversations/:id/notes",
   requireCapability("conversations.note"),
   async (c) => {
     const id = pathUuid(c, "id");
     const body = await parseJsonBody(c, noteSchema);
+    const idempotencyKey = optionalIdempotencyKey(c);
     const companyId = c.get("companyId");
     const db = getDb(getEnv(c.env));
 
@@ -1360,28 +1400,30 @@ conversationsRoutes.post(
     // and paginates with the rest of the conversation for free, and the
     // messages broadcast trigger pushes it live (§8). A task_id (validated
     // above) links it to a task for the drawer's activity timeline (D-D).
-    const inserted = unwrap<(Record<string, unknown> & { created_at: string })[]>(
-      await db
-        .from("messages")
-        .insert({
-          company_id: companyId,
-          conversation_id: id,
-          direction: "note",
-          body: body.body,
-          status: null,
-          sent_by_user_id: c.get("userId"),
-          task_id: body.task_id ?? null,
-          work_phase: body.work_phase ?? null,
-        })
-        .select(
-          "id,conversation_id,direction,body,status,segments,encoding," +
-            "sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id," +
-            "done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id,work_phase," +
-            "created_at",
-        ),
-      "note insert",
-    );
-    const [note] = inserted;
+    const { data: inserted, error: insertError } = await db
+      .from("messages")
+      .insert({
+        company_id: companyId,
+        conversation_id: id,
+        direction: "note",
+        body: body.body,
+        status: null,
+        sent_by_user_id: c.get("userId"),
+        task_id: body.task_id ?? null,
+        work_phase: body.work_phase ?? null,
+        idempotency_key: idempotencyKey,
+      })
+      .select(NOTE_COLUMNS);
+    // D226: a phone that lost our answer sends the note again. The first one stands.
+    if (idempotencyKey !== null && isUniqueViolation(insertError)) {
+      const saved = await savedNote(db, companyId, id, c.get("userId"), idempotencyKey);
+      if (!saved) {
+        return usedKeyResponse(c);
+      }
+      return c.json({ ...saved, attachments: [], task: taskLink }, 200);
+    }
+    if (insertError) throw new Error(`note insert failed: ${insertError.message}`);
+    const [note] = inserted as unknown as NoteRow[];
     if (!note) throw new Error("note insert returned no row");
 
     // Mentions are a child table of the note, written after it because the
@@ -1394,7 +1436,7 @@ conversationsRoutes.post(
       expectOk(
         await db.from("message_mentions").insert(
           mentionIds.map((userId) => ({
-            message_id: note.id as string,
+            message_id: note.id,
             user_id: userId,
             company_id: companyId,
             conversation_id: id,
@@ -1418,7 +1460,7 @@ conversationsRoutes.post(
             actorUserId: c.get("userId"),
             payload: { user_id: mentioned },
             sourceType: "message",
-            sourceId: note.id as string,
+            sourceId: note.id,
             conversationId: id,
             phoneNumberId: (conversation.phone_number_id as string | null) ?? null,
           });
@@ -1430,7 +1472,7 @@ conversationsRoutes.post(
     if (mayHoldReference(body.body)) {
       await syncReferences(c, db, {
         sourceKind: "note",
-        sourceId: note.id as string,
+        sourceId: note.id,
         text: body.body,
       });
     }
@@ -1455,7 +1497,7 @@ conversationsRoutes.post(
       const notify = notifyNoteMention(env, {
         companyId,
         conversationId: id,
-        messageId: note.id as string,
+        messageId: note.id,
         authorUserId: c.get("userId"),
         mentionedUserIds: mentionIds,
         body: body.body,
@@ -2466,7 +2508,8 @@ conversationsRoutes.post(
 
     const until = new Date(body.until);
     const now = Date.now();
-    if (until.getTime() <= now) {
+    // A reminder is ticked off once it is due, so one put back is due already.
+    if (until.getTime() <= now && body.kind !== "follow_up") {
       // A snooze into the past is invisible for zero seconds and then simply
       // gone — silently accepting it would look exactly like a broken feature.
       throw new ApiError(
@@ -3164,74 +3207,13 @@ conversationsRoutes.delete(
 // Attachments gallery (D21 / APP-FEATURES-V2 §4.2 / TASKS.md T7.2)
 // ---------------------------------------------------------------------------
 
-/** Canonical gallery source enum (T7.3). */
-type GallerySource = "mms" | "note" | "task";
-
-/** One merged gallery item, pre-signing. */
-interface GalleryRow {
-  id: string;
-  source: GallerySource;
-  file_name: string | null;
-  content_type: string | null;
-  size_bytes: number | null;
-  created_at: string;
-  /** Storage bucket + object key so the API mints the signed URL (never leaked). */
-  bucket: string;
-  objectPath: string;
-  /**
-   * #240: the object this grid actually renders, and its size.
-   *
-   * A gallery is a wall of thumbnails; fetching a 25 MB original for each one
-   * was the single worst egress shape in the product. `objectPath` stays the
-   * ORIGINAL — it is what `size_bytes` describes and what a download wants —
-   * and these two carry what gets signed.
-   */
-  renderPath: string;
-  renderBytes: number | null;
-}
-
-/** `kind` drives the Images | Files client-side tabs (T7.3). */
-function attachmentKind(contentType: string | null): "image" | "file" {
-  return contentType?.toLowerCase().startsWith("image/") ? "image" : "file";
-}
-
-/**
- * Descending `(created_at, id)` comparison — the gallery's merge/sort order
- * (APP-FEATURES-V2 §4.2: "merges/sorts (created_at, id) DESC in the API layer").
- */
-function galleryDesc(a: GalleryRow, b: GalleryRow): number {
-  if (a.created_at !== b.created_at) {
-    return a.created_at < b.created_at ? 1 : -1;
-  }
-  return a.id < b.id ? 1 : (a.id > b.id ? -1 : 0);
-}
-
-/** Keyset predicate for one arm: rows strictly before the cursor `(ts, id)`. */
-function beforeCursor(row: { created_at: string; id: string }, cursor: Cursor): boolean {
-  if (row.created_at !== cursor.ts) return row.created_at < cursor.ts;
-  return row.id < cursor.id;
-}
-
-/**
- * GET /v1/conversations/:id/attachments — the two-arm union gallery (D21).
- * Arm 1 (MMS): message_attachments JOINed through messages for the
- * conversation scope (message_attachments has no conversation_id column).
- * Arm 2 (generic): the D19 attachments table, which denormalizes
- * conversation_id (so note AND task attachments arrive with no join). The two
- * arms have DIFFERENT join shapes, so they are fetched separately, tagged with
- * a `source`, merged, and sorted (created_at, id) DESC in the API layer — never
- * a single SQL view. Cursor-paginated; each returned item carries a
- * freshly-minted short-lived signed URL (the endpoint is the single authorize +
- * sign point — the browser never holds a Storage grant).
- */
+/** GET /v1/conversations/:id/attachments: this conversation's photos and files. */
 conversationsRoutes.get(
   "/conversations/:id/attachments",
   requireCapability("conversations.read"),
   async (c) => {
     const id = pathUuid(c, "id");
     const companyId = c.get("companyId");
-    const limit = parseLimit(c, 25, 100);
-    const cursor = parseCursor(c);
     const env = getEnv(c.env);
     const db = getDb(env);
 
@@ -3252,186 +3234,6 @@ conversationsRoutes.get(
       need: "read",
     });
 
-    // Over-fetch limit+1 per arm so the merged, sliced result is correct
-    // regardless of how the page boundary falls across the two arms.
-    const fetchCount = limit + 1;
-
-    // Arm 1 — MMS: message_attachments JOINed through messages (SPEC §6: the
-    // conversation scope lives on messages, not message_attachments). The
-    // embedded `messages!inner(...)` filters to this conversation + company.
-    interface MmsArmRow {
-      id: string;
-      storage_path: string;
-      content_type: string | null;
-      size_bytes: number | null;
-      created_at: string;
-    }
-    let mmsQuery = db
-      .from("message_attachments")
-      .select(
-        "id,storage_path,content_type,size_bytes,created_at," +
-          "messages!inner(conversation_id,company_id,deleted_at)",
-      )
-      .eq("company_id", companyId)
-      .eq("messages.conversation_id", id)
-      .is("messages.deleted_at", null)
-      // #317: a reported file leaves the gallery for the whole workspace. This
-      // route mints its own signed URLs, so without the filter it would be a
-      // side door around the quarantine the /url route honours.
-      .is("quarantined_at", null)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(fetchCount);
-    if (cursor) mmsQuery = mmsQuery.or(keysetFilter("created_at", cursor));
-
-    // Arm 2 — generic: the D19 table denormalizes conversation_id (no join).
-    // Supplies both note and task attachments (task attachments for free, T7.2).
-    // The function leaves out files whose note is in the Trash, reported files, and
-    // files on a task comment, which belong to the task's activity.
-    interface GenericArmRow {
-      id: string;
-      owner_type: "note" | "task";
-      storage_path: string;
-      preview_path: string | null;
-      preview_bytes: number | null;
-      file_name: string | null;
-      content_type: string | null;
-      size_bytes: number | null;
-      created_at: string;
-    }
-    const genericQuery = db.rpc("api_conversation_files", {
-      p_company_id: companyId,
-      p_conversation_id: id,
-      p_limit: fetchCount,
-      ...(cursor ? { p_before_ts: cursor.ts, p_before_id: cursor.id } : {}),
-    });
-
-    // The period anchor rides along so the egress claim below is one RPC.
-    const [mmsResult, genericResult, { currentPeriodStart }] = await Promise.all([
-      mmsQuery,
-      genericQuery,
-      companyPlanRow(db, companyId),
-    ]);
-    const mmsRows = unwrap<unknown>(mmsResult, "gallery mms arm") as MmsArmRow[];
-    const genericRows = unwrap<GenericArmRow[]>(
-      genericResult,
-      "gallery generic arm",
-    );
-
-    // Tag + normalize each arm into the merged shape. MMS storage_path may
-    // carry the legacy `mms-media/` bucket prefix (SPEC §6) — strip for signing.
-    const merged: GalleryRow[] = [
-      ...mmsRows.map((row) => ({
-        id: row.id,
-        source: "mms" as const,
-        file_name: null,
-        content_type: row.content_type,
-        size_bytes: row.size_bytes,
-        created_at: row.created_at,
-        bucket: MMS_BUCKET,
-        objectPath: row.storage_path.replace(/^mms-media\//, ""),
-        // #240: MMS media has no derivative and does not need one — every
-        // inbound item is ≤1 MB by carrier limit (D28). The original IS the
-        // bounded preview here.
-        renderPath: row.storage_path.replace(/^mms-media\//, ""),
-        renderBytes: row.size_bytes,
-      })),
-      ...genericRows.map((row) => ({
-        id: row.id,
-        source: row.owner_type,
-        file_name: row.file_name,
-        content_type: row.content_type,
-        size_bytes: row.size_bytes,
-        created_at: row.created_at,
-        bucket: ATTACHMENTS_BUCKET,
-        objectPath: row.storage_path,
-        // #240: the preview when there is one; the original otherwise, which
-        // is what every row did before this shipped.
-        renderPath: row.preview_path ?? row.storage_path,
-        renderBytes: row.preview_path ? row.preview_bytes : row.size_bytes,
-      })),
-    ];
-
-    // Defensive: if a cursor round-trip ever admits a boundary row, drop any
-    // item not strictly before the cursor before sorting.
-    const scoped = cursor
-      ? merged.filter((row) => beforeCursor(row, cursor))
-      : merged;
-    scoped.sort(galleryDesc);
-
-    const hasMore = scoped.length > limit;
-    const pageRows = hasMore ? scoped.slice(0, limit) : scoped;
-    const nextCursor =
-      hasMore && pageRows.length > 0
-        ? encodeCursor({
-            ts: pageRows[pageRows.length - 1].created_at,
-            id: pageRows[pageRows.length - 1].id,
-          })
-        : null;
-
-    // #16: claim the page's egress (per-bucket subtotals, one shared pool)
-    // BEFORE any signing — over the allowance the page 402s usage_cap_reached
-    // and nothing is signed; a claim error signs nothing (fail closed). NULL
-    // sizes claim 0, matching the /v1/attachments/:id/url route's posture.
-    await assertEgressWithinAllowance(
-      db,
-      companyId,
-      // #240: claim what is actually SERVED. Charging the original's size for
-      // a 200 KB preview would spend a workspace's allowance on bytes that
-      // never left — the opposite of what serving derivatives is for.
-      pageRows.map((row) => ({
-        bucket: row.bucket,
-        path: row.renderPath,
-        sizeBytes: row.renderBytes,
-      })),
-      MMS_SIGNED_URL_TTL_SECONDS,
-      currentPeriodStart,
-    );
-
-    // Sign the page (short-lived), the single authorize+sign point.
-    // #317: the disposition follows the type. This is the gallery for a
-    // thread, so most rows ARE inline images and stay that way, but a PDF
-    // a customer texted in reaches this list too, and it gets a download
-    // like it does on the single-attachment route.
-    const ttlOf = (row: GalleryRow) =>
-      row.bucket === MMS_BUCKET
-        ? MMS_SIGNED_URL_TTL_SECONDS
-        : ATTACHMENT_SIGNED_URL_TTL_SECONDS;
-    const signed = await signObjects(
-      db,
-      pageRows.map((row) => ({
-        bucket: row.bucket,
-        path: row.renderPath,
-        ttlSeconds: ttlOf(row),
-        contentType: row.content_type,
-      })),
-    );
-    const data = pageRows.map((row, index) => {
-      const result = signed[index];
-      if ("error" in result) {
-        throw new Error(
-          `gallery signed URL failed (${row.bucket}/${row.renderPath}): ${result.error}`,
-        );
-      }
-      return {
-        id: row.id,
-        source: row.source,
-        kind: attachmentKind(row.content_type),
-        file_name: row.file_name,
-        content_type: row.content_type,
-        size_bytes: row.size_bytes,
-        created_at: row.created_at,
-        url: result.url,
-        expires_at: result.expiresAt,
-        ttl_seconds: ttlOf(row),
-        // #240: which object this URL points at. `size_bytes` stays the
-        // ORIGINAL's (it is what a "12.4 MB" label means and what a download
-        // will cost), so a client opening a lightbox needs this to know the
-        // grid's URL is not the full-size bytes.
-        variant: row.renderPath === row.objectPath ? "original" : "preview",
-      };
-    });
-
-    return c.json({ data, next_cursor: nextCursor });
+    return galleryPage(c, db, { conversationIds: [id] });
   },
 );

@@ -43,11 +43,11 @@ export const REFERRAL_CODE_LENGTH = 8;
  */
 export const REFERRAL_REWARDS_PER_YEAR = 12;
 
-/**
- * How long a referred business must stay before its referrer is paid: as long as the
- * money-back guarantee runs.
- */
-export const REFERRAL_STAY_DAYS = 30;
+/** How long the whole first payment can be asked back, from the first paid subscription. */
+export const MONEY_BACK_DAYS = 30;
+
+/** How long a referred business must stay before its referrer is paid. */
+export const REFERRAL_STAY_DAYS = MONEY_BACK_DAYS;
 
 /**
  * Normalise a code as typed: upper-cased, with formatting stripped.

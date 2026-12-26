@@ -38,7 +38,7 @@ const EN: PoorRatingPushCopy = {
 
 const FR_CA: PoorRatingPushCopy = {
   // « satisfait » is the word the French satisfaction card already settled on
-  // (`domain.panelSatisfactionNote`). A judgement call on length as well: at 31
+  // (`domain.panelSatisfaction`). A judgement call on length as well: at 31
   // characters this stays inside what a lock screen shows of a title before it
   // truncates, which is where the shorter of two accurate renderings wins.
   title: "Un client n'était pas satisfait",
