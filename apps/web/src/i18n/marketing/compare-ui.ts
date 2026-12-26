@@ -17,10 +17,13 @@ export const compareUiEn = {
   formBusy:
     "We have had a lot of these today. Try again tomorrow.",
   formError: "That did not go through. Try again in a moment.",
-  formSent:
-    "Sent. It should be in your inbox in a moment, and every message we send has a one-click unsubscribe.",
-  formRecorded:
-    "Noted, and thank you. We are not sending marketing email yet, so you will hear from us only once there is something worth sending.",
+  formCheckFailed:
+    "The security check didn't finish, so the email wasn't sent. Try again.",
+  formSentHeading: "Email sent",
+  formSentBody: "It should be in your inbox in a moment.",
+  formNotSentHeading: "The email wasn't sent",
+  formNotSentBody:
+    "We can't send it right now, but we kept your address. The table is on this page, so you can share the link instead.",
   formLabel: "Send these numbers to",
   formPlaceholder: "you@yourbusiness.com",
   formSending: "Sending...",
@@ -45,10 +48,13 @@ export const compareUiFr: Translated<typeof compareUiEn> = {
   formBusy:
     "Nous avons reçu beaucoup de demandes aujourd'hui. Réessayez demain.",
   formError: "L'envoi n'a pas fonctionné. Réessayez dans un instant.",
-  formSent:
-    "Envoyé. Le message devrait arriver sous peu, et chacun de nos courriels contient un lien de désabonnement en un clic.",
-  formRecorded:
-    "C'est noté, merci. Nous n'envoyons pas encore de courriels de marketing; vous aurez de nos nouvelles seulement lorsqu'il y aura quelque chose d'utile à envoyer.",
+  formCheckFailed:
+    "La vérification de sécurité n'a pas abouti et le courriel n'est pas parti. Réessayez.",
+  formSentHeading: "Courriel envoyé",
+  formSentBody: "Il devrait arriver dans un instant.",
+  formNotSentHeading: "Le courriel n'est pas parti",
+  formNotSentBody:
+    "Nous ne pouvons pas l'envoyer pour le moment, mais nous avons gardé votre adresse. Le tableau est sur cette page. Vous pouvez en partager le lien.",
   formLabel: "Envoyer ces chiffres à",
   formPlaceholder: "vous@votreentreprise.ca",
   formSending: "Envoi...",
