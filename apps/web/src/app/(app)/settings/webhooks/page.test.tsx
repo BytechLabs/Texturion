@@ -147,7 +147,6 @@ describe("a connection that was opened", () => {
     await expect(choices()).resolves.toEqual([
       "Turn back on",
       "Edit",
-      "Send a test",
       "For your developer",
       "Remove",
     ]);
@@ -165,7 +164,6 @@ describe("a connection that was opened", () => {
     await press(/Accounting tool/);
     await expect(choices()).resolves.toEqual([
       "Edit",
-      "Send a test",
       "Pause",
       "For your developer",
       "Remove",
@@ -204,6 +202,7 @@ describe("a connection that was opened", () => {
     });
     show(WORKING);
     await press(/Accounting tool/);
+    await press("For your developer");
     await press("Send a test");
     await expect(screen.findByRole("button", { name: "Sending…" })).resolves.toHaveProperty(
       "disabled",
@@ -218,6 +217,7 @@ describe("a connection that was opened", () => {
     answers["POST /v1/webhooks/w2/test"] = { ok: false, status: 404 };
     show(WORKING);
     await press(/Accounting tool/);
+    await press("For your developer");
     await press("Send a test");
     const row = await screen.findByRole("button", { name: /^Send a test.*refused this \(error 404\)/ });
     expect(warningsIn(row)).toBe(1);
@@ -253,7 +253,7 @@ describe("a connection that was opened", () => {
 describe("what was sent", () => {
   it("marks what didn't arrive, and gives only the time for what did", async () => {
     const at = "2026-12-02T15:00:00Z";
-    answers["GET /v1/webhooks/w1/deliveries"] = {
+    answers["GET /v1/webhooks/w2/deliveries"] = {
       deliveries: [
         { id: "d1", event_type: "task.created", status: "pending", attempts: 1, response_status: 500, created_at: at },
         { id: "d2", event_type: "something.new", status: "succeeded", attempts: 1, response_status: 200, created_at: at },
@@ -261,8 +261,8 @@ describe("what was sent", () => {
         { id: "d4", event_type: "call.completed", status: "pending", attempts: 0, response_status: null, created_at: at },
       ],
     };
-    show(STOPPED);
-    await press(/Scheduling tool/);
+    show(WORKING);
+    await press(/Accounting tool/);
     await press("For your developer");
     await press("Recent deliveries");
 
@@ -279,6 +279,19 @@ describe("what was sent", () => {
     await press("Back");
     // Folded open, as it was left.
     await expect(choices()).resolves.toContain("Recent deliveries");
+  });
+
+  it("doesn't say that a stopped connection is still trying", async () => {
+    answers["GET /v1/webhooks/w1/deliveries"] = {
+      deliveries: [
+        { id: "d1", event_type: "task.created", status: "pending", attempts: 2, response_status: 500, created_at: "2026-12-02T15:00:00Z" },
+      ],
+    };
+    show(STOPPED);
+    await press(/Scheduling tool/);
+    await press("For your developer");
+    await press("Recent deliveries");
+    await expect(screen.findByText("Gave up")).resolves.toBeDefined();
   });
 
   it("offers another try when the deliveries can't load, instead of saying nothing was sent", async () => {

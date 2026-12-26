@@ -109,6 +109,8 @@ export function WebhookRow({
   const [showsDeveloper, setShowsDeveloper] = useState(false);
 
   const title = endpoint.description ?? endpoint.url;
+  // Elsewhere it is in Edit. Here only when it is what is wrong.
+  const showsAddress = Boolean(endpoint.description) && refusedAddressKey(endpoint) !== null;
   const health = healthOf(endpoint);
   const onError = (error: unknown) => toastWebhookProblem(error, t);
 
@@ -129,11 +131,11 @@ export function WebhookRow({
       <Dialog {...dialog("details")}>
         <DialogContent
           className="max-h-[85vh] overflow-y-auto sm:max-w-md"
-          {...(!endpoint.description && { "aria-describedby": undefined })}
+          {...(!showsAddress && { "aria-describedby": undefined })}
         >
           <DialogHeader>
             <DialogTitle className="px-4 leading-tight break-words sm:pr-6 sm:pl-0">{title}</DialogTitle>
-            {endpoint.description && (
+            {showsAddress && (
               <DialogDescription className="break-all">{endpoint.url}</DialogDescription>
             )}
           </DialogHeader>
@@ -162,7 +164,7 @@ export function WebhookRow({
           <DialogHeader>
             <DialogTitle>{t("webhooks.deliveriesTitle")}</DialogTitle>
           </DialogHeader>
-          <Deliveries endpointId={endpoint.id} />
+          <Deliveries endpoint={endpoint} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setPanel("details")}>
               {t("common.back")}
@@ -248,27 +250,7 @@ function WebhookDetails({
       )}
       <div className="divide-y divide-border-subtle border-t border-border-subtle">
         {!isRefused && (
-          <>
-            <ItemRow title={t("webhooks.editAction")} onOpen={() => onOpen("edit")} />
-            <div aria-live="polite">
-              <ItemRow
-                title={t(isTesting ? "webhooks.testSending" : "webhooks.testAction")}
-                state={
-                  !isTesting &&
-                  answer?.ok === false && (
-                    <TriangleAlert
-                      className="size-4 shrink-0 text-warning"
-                      strokeWidth={1.75}
-                      aria-hidden
-                    />
-                  )
-                }
-                detail={!isTesting && answer && testAnswer(answer, t)}
-                disabled={isTesting}
-                onOpen={onTest}
-              />
-            </div>
-          </>
+          <ItemRow title={t("webhooks.editAction")} onOpen={() => onOpen("edit")} />
         )}
         {endpoint.active && (
           <ItemRow
@@ -284,6 +266,26 @@ function WebhookDetails({
         />
         {showsDeveloper && (
           <div className="divide-y divide-border-subtle pl-4">
+            {!isRefused && (
+              <div aria-live="polite">
+                <ItemRow
+                  title={t(isTesting ? "webhooks.testSending" : "webhooks.testAction")}
+                  state={
+                    !isTesting &&
+                    answer?.ok === false && (
+                      <TriangleAlert
+                        className="size-4 shrink-0 text-warning"
+                        strokeWidth={1.75}
+                        aria-hidden
+                      />
+                    )
+                  }
+                  detail={!isTesting && answer && testAnswer(answer, t)}
+                  disabled={isTesting}
+                  onOpen={onTest}
+                />
+              </div>
+            )}
             <ItemRow title={t("webhooks.deliveriesAction")} onOpen={() => onOpen("deliveries")} />
             <ItemRow title={t("webhooks.rotateAction")} onOpen={() => onOpen("rotate")} />
           </div>
@@ -295,18 +297,19 @@ function WebhookDetails({
 }
 
 /** Where one that hasn't arrived stands. One that did needs no more than its time. */
-function DeliverySign({ status, attempts }: WebhookDelivery) {
+function DeliverySign({ delivery: { status, attempts }, isOn }: { delivery: WebhookDelivery; isOn: boolean }) {
   const t = useT();
   if (status === "succeeded") return null;
-  if (status === "failed") return <WarnBadge>{t("webhooks.deliveryFailed")}</WarnBadge>;
+  // Nothing goes out while the connection is off, whatever was still waiting.
+  if (status === "failed" || !isOn) return <WarnBadge>{t("webhooks.deliveryFailed")}</WarnBadge>;
   // One that was never tried has nothing to retry yet.
   if (status === "pending" && attempts > 0) return <StateSign health="failing" />;
   return <Badge variant="secondary">{t("webhooks.deliveryDelivering")}</Badge>;
 }
 
-function Deliveries({ endpointId }: { endpointId: string }) {
+function Deliveries({ endpoint: { id, active } }: { endpoint: WebhookEndpoint }) {
   const t = useT();
-  const { data, isPending, isError, refetch } = useWebhookDeliveries(endpointId);
+  const { data, isPending, isError, refetch } = useWebhookDeliveries(id);
   const [showsAll, setShowsAll] = useState(false);
 
   if (isError) {
@@ -330,7 +333,7 @@ function Deliveries({ endpointId }: { endpointId: string }) {
                 title={
                   isWebhookEventType(type) ? t(webhookEventLabelKey(type) as MessageKey) : type
                 }
-                state={<DeliverySign {...delivery} />}
+                state={<DeliverySign delivery={delivery} isOn={active} />}
                 detail={
                   status !== "succeeded" &&
                   answer !== null &&

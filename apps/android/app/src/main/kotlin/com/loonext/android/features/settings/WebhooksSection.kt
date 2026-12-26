@@ -403,7 +403,10 @@ private fun OpenPanel(scope: SettingsScope, connections: Connections, endpoint: 
                 ConnectionPanel.Deliveries -> t("webhooks.deliveriesTitle")
                 else -> endpoint?.let(::nameOf).orEmpty()
             },
-            body = endpoint?.takeIf { panel == ConnectionPanel.Details && nameOf(it) != it.url }?.let { plain(it.url) },
+            // Elsewhere it is in Edit. Here only when it is what is wrong.
+            body = endpoint
+                ?.takeIf { panel == ConnectionPanel.Details && nameOf(it) != it.url && refusedAddressKey(it) != null }
+                ?.let { plain(it.url) },
             onDismiss = connections::close,
             onBack = back.takeIf { panel == ConnectionPanel.Edit || panel == ConnectionPanel.Deliveries },
             closesOnTouch = panel != ConnectionPanel.Add && panel != ConnectionPanel.Edit,
@@ -411,7 +414,7 @@ private fun OpenPanel(scope: SettingsScope, connections: Connections, endpoint: 
             when {
                 endpoint == null -> ConnectionForm(connections, null, onCancel = connections::close)
                 panel == ConnectionPanel.Edit -> ConnectionForm(connections, endpoint, onCancel = back)
-                panel == ConnectionPanel.Deliveries -> Deliveries(scope, endpoint.id, onBack = back)
+                panel == ConnectionPanel.Deliveries -> Deliveries(scope, endpoint, onBack = back)
                 else -> ConnectionDetails(connections, endpoint)
             }
         }
@@ -443,30 +446,7 @@ private fun ConnectionDetails(connections: Connections, endpoint: WebhookEndpoin
         RowDivider(modifier)
         ItemRow(t(key), modifier, enabled = !connections.isBusy, onOpen = onOpen)
     }
-    if (refusedAddress == null) {
-        action("webhooks.editAction", Modifier) { connections.open(ConnectionPanel.Edit) }
-        RowDivider()
-        ItemRow(
-            title = t(if (isTesting) "webhooks.testSending" else "webhooks.testAction"),
-            modifier = Modifier.announcesChanges(),
-            detail = answer?.let { plain(it.text) },
-            detailLines = Int.MAX_VALUE,
-            enabled = !isTesting && !connections.isBusy,
-            state = if (answer?.isOk == false) {
-                {
-                    Icon(
-                        Icons.Outlined.WarningAmber,
-                        contentDescription = null,
-                        tint = warningInk(),
-                        modifier = Modifier.size(IconSize.Small),
-                    )
-                }
-            } else {
-                null
-            },
-            onOpen = { connections.sendTest(endpoint) },
-        )
-    }
+    if (refusedAddress == null) action("webhooks.editAction", Modifier) { connections.open(ConnectionPanel.Edit) }
     if (endpoint.active) action("webhooks.pauseAction", Modifier) { connections.setActive(endpoint, false) }
     RowDivider()
     ItemRow(t("webhooks.forDeveloper"), isExpanded = connections.showsDeveloper) {
@@ -474,6 +454,29 @@ private fun ConnectionDetails(connections: Connections, endpoint: WebhookEndpoin
     }
     if (connections.showsDeveloper) {
         val inset = Modifier.padding(start = 16.dp)
+        if (refusedAddress == null) {
+            RowDivider(inset)
+            ItemRow(
+                title = t(if (isTesting) "webhooks.testSending" else "webhooks.testAction"),
+                modifier = inset.announcesChanges(),
+                detail = answer?.let { plain(it.text) },
+                detailLines = Int.MAX_VALUE,
+                enabled = !isTesting && !connections.isBusy,
+                state = if (answer?.isOk == false) {
+                    {
+                        Icon(
+                            Icons.Outlined.WarningAmber,
+                            contentDescription = null,
+                            tint = warningInk(),
+                            modifier = Modifier.size(IconSize.Small),
+                        )
+                    }
+                } else {
+                    null
+                },
+                onOpen = { connections.sendTest(endpoint) },
+            )
+        }
         action("webhooks.deliveriesAction", inset) { connections.open(ConnectionPanel.Deliveries) }
         action("webhooks.rotateAction", inset) { connections.open(ConnectionPanel.NewSecret) }
     }
@@ -606,15 +609,15 @@ private fun ConnectionForm(connections: Connections, endpoint: WebhookEndpoint?,
 }
 
 @Composable
-private fun Deliveries(scope: SettingsScope, endpointId: String, onBack: () -> Unit) {
+private fun Deliveries(scope: SettingsScope, endpoint: WebhookEndpoint, onBack: () -> Unit) {
     val locale = LocalAppLocale.current
     var refreshKey by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf<LoadState<List<WebhookDelivery>>>(LoadState.Loading) }
     var showsAll by remember { mutableStateOf(false) }
 
-    LaunchedEffect(endpointId, refreshKey) {
+    LaunchedEffect(endpoint.id, refreshKey) {
         state = try {
-            LoadState.Ready(scope.repo.webhookDeliveries(scope.companyId, endpointId).deliveries)
+            LoadState.Ready(scope.repo.webhookDeliveries(scope.companyId, endpoint.id).deliveries)
         } catch (cause: CancellationException) {
             throw cause
         } catch (cause: Exception) {
@@ -638,7 +641,7 @@ private fun Deliveries(scope: SettingsScope, endpointId: String, onBack: () -> U
             if (shown.isEmpty()) ReadOnlyLine(t("webhooks.deliveriesEmpty"))
             shown.forEachIndexed { index, delivery ->
                 if (index > 0) RowDivider()
-                DeliveryRow(delivery)
+                DeliveryRow(delivery, isOn = endpoint.active)
             }
             hasMore = shown.size < current.value.size
         }
@@ -653,7 +656,7 @@ private fun Deliveries(scope: SettingsScope, endpointId: String, onBack: () -> U
 
 /** One that arrived needs only its time. The rest say how they stand and what the app answered. */
 @Composable
-private fun DeliveryRow(delivery: WebhookDelivery) {
+private fun DeliveryRow(delivery: WebhookDelivery, isOn: Boolean) {
     val hasArrived = delivery.status == "succeeded"
     val answer = delivery.responseStatus?.takeUnless { hasArrived }
         ?.let { t("webhooks.deliveryAnswered", "status" to it.toString()) }
@@ -664,13 +667,14 @@ private fun DeliveryRow(delivery: WebhookDelivery) {
         detail = answer?.let(::plain),
         value = at?.visible,
         valueSpoken = at?.spoken,
-        state = if (hasArrived) null else ({ DeliveryState(delivery) }),
+        state = if (hasArrived) null else ({ DeliveryState(delivery, isOn) }),
     )
 }
 
 @Composable
-private fun DeliveryState(delivery: WebhookDelivery) = when {
-    delivery.status == "failed" ->
+private fun DeliveryState(delivery: WebhookDelivery, isOn: Boolean) = when {
+    // Nothing goes out while the connection is off, whatever was still waiting.
+    delivery.status == "failed" || !isOn ->
         StatusPill(t("webhooks.deliveryFailed"), PillTone.Warn, icon = Icons.Outlined.WarningAmber)
     // One that was never tried has nothing to retry yet.
     delivery.status == "pending" && delivery.attempts > 0 ->

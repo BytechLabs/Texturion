@@ -31,7 +31,7 @@ enum ConnectionHealth {
 
 /// What can be done with a connection, beside its name.
 enum ConnectionAction: Hashable {
-    case turnOn, changeAddress, edit, test, pause, forDeveloper, deliveries, newKey, delete
+    case turnOn, changeAddress, edit, pause, forDeveloper, test, deliveries, newKey, delete
 
     var labelKey: String {
         switch self {
@@ -86,7 +86,12 @@ extension WebhookEndpoint {
 
     var otherActions: [ConnectionAction] {
         let isRefused = refusedAddressKey != nil
-        return (isRefused ? [] : [.edit, .test]) + (active ? [.pause] : []) + [.forDeveloper, .delete]
+        return (isRefused ? [] : [.edit]) + (active ? [.pause] : []) + [.forDeveloper, .delete]
+    }
+
+    /// Folded under `forDeveloper`.
+    var developerActions: [ConnectionAction] {
+        (refusedAddressKey == nil ? [.test] : []) + [.deliveries, .newKey]
     }
 }
 
@@ -341,7 +346,7 @@ struct ConnectionSheet: View {
         case .form:
             ConnectionForm(scope: scope, endpoint: endpoint, onBack: { show(.details) }, onSaved: { _ in onDone() })
         case .deliveries:
-            DeliveriesView(scope: scope, endpointId: endpoint.id, onBack: { show(.details) })
+            DeliveriesView(scope: scope, endpointId: endpoint.id, isOn: endpoint.active, onBack: { show(.details) })
         case .askNewKey: askNewKey
         case .askDelete: askDelete
         }
@@ -349,7 +354,8 @@ struct ConnectionSheet: View {
 
     private var details: some View {
         SettingSheet(title: endpoint.title) {
-            if endpoint.description != nil {
+            // Elsewhere it is in Edit. Here only when it is what is wrong.
+            if endpoint.description != nil, endpoint.refusedAddressKey != nil {
                 ReadOnlyLine(endpoint.url).padding(.bottom, 12)
             }
             health
@@ -363,6 +369,12 @@ struct ConnectionSheet: View {
             ForEach(endpoint.otherActions, id: \.self) { action in
                 if action != endpoint.otherActions.first { RowDivider() }
                 row(action)
+                if action == .forDeveloper, showsDeveloper {
+                    ForEach(endpoint.developerActions, id: \.self) { inner in
+                        RowDivider().padding(.leading, 16)
+                        row(inner).padding(.leading, 16)
+                    }
+                }
             }
             .disabled(isWorking)
         }
@@ -427,12 +439,6 @@ struct ConnectionSheet: View {
                 isExpanded: showsDeveloper,
                 onOpen: { showsDeveloper.toggle() }
             )
-            if showsDeveloper {
-                ForEach([ConnectionAction.deliveries, .newKey], id: \.self) { inner in
-                    RowDivider().padding(.leading, 16)
-                    ItemRow(title: words(inner.labelKey), onOpen: { press(inner) }).padding(.leading, 16)
-                }
-            }
         } else {
             ItemRow(title: words(action.labelKey), onOpen: { press(action) })
         }
@@ -700,6 +706,7 @@ struct ConnectionForm: View {
 struct DeliveriesView: View {
     let scope: SettingsScope
     let endpointId: String
+    let isOn: Bool
     let onBack: @MainActor () -> Void
 
     @State private var deliveries: [WebhookDelivery]?
@@ -754,7 +761,8 @@ struct DeliveriesView: View {
             switch delivery.status {
             case "succeeded":
                 EmptyView()
-            case "failed":
+            // Nothing goes out while the connection is off, whatever was still waiting.
+            case _ where delivery.status == "failed" || !isOn:
                 TroublePill(label: words("webhooks.deliveryFailed"))
             case "pending" where delivery.attempts > 0:
                 StateSign(health: .failing)

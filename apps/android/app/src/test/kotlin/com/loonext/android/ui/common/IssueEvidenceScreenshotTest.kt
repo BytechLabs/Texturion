@@ -1168,6 +1168,7 @@ class IssueEvidenceScreenshotTest {
 
     @Test fun `connection-tested light`() = connections("connection-tested", dark = false) {
         pressRow("Scheduling tool")
+        pressRow("For your developer")
         pressRow("Send a test")
     }
 
@@ -1218,7 +1219,7 @@ class IssueEvidenceScreenshotTest {
     ) {
         extraJson["/v1/webhooks"] = CONNECTIONS_JSON
         extraJson["/v1/webhooks/w2/test"] = """{"ok":false,"status":404}"""
-        extraJson["/v1/webhooks/w2/deliveries"] = deliveriesJson()
+        extraJson["/v1/webhooks/w1/deliveries"] = deliveriesJson()
         refusals["/v1/webhooks/w5"] =
             """{"error":{"code":"validation_failed","message":"webhooks.urlError.otherPort"}}"""
         shoot(name, dark, heightDp = heightDp, settle = true, afterShow = {

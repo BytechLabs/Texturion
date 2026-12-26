@@ -71,12 +71,12 @@ final class ApiKeysAndConnectionsTests: XCTestCase {
         for json in [stopped, paused] {
             let off = try endpoint(json)
             XCTAssertEqual(off.neededAction, .turnOn)
-            XCTAssertEqual(off.otherActions, [.edit, .test, .forDeveloper, .delete])
+            XCTAssertEqual(off.otherActions, [.edit, .forDeveloper, .delete])
         }
         for json in [accounting, failing, unused] {
             let on = try endpoint(json)
             XCTAssertNil(on.neededAction)
-            XCTAssertEqual(on.otherActions, [.edit, .test, .pause, .forDeveloper, .delete])
+            XCTAssertEqual(on.otherActions, [.edit, .pause, .forDeveloper, .delete])
         }
     }
 
@@ -85,6 +85,8 @@ final class ApiKeysAndConnectionsTests: XCTestCase {
         XCTAssertEqual(row.refusedAddressKey, "webhooks.urlError.otherPort")
         XCTAssertEqual(row.neededAction, .changeAddress)
         XCTAssertEqual(row.otherActions, [.forDeveloper, .delete])
+        XCTAssertEqual(row.developerActions, [.deliveries, .newKey])
+        XCTAssertEqual(try endpoint(stopped).developerActions, [.test, .deliveries, .newKey])
         XCTAssertNil(try endpoint(stopped).refusedAddressKey)
     }
 
@@ -212,10 +214,10 @@ final class ApiKeysAndConnectionsTests: XCTestCase {
         """
         let route = "GET /v1/webhooks/w1/deliveries"
         try await picture("connection deliveries", route: route, answer: deliveries) {
-            DeliveriesView(scope: $0, endpointId: "w1", onBack: {})
+            DeliveriesView(scope: $0, endpointId: "w1", isOn: true, onBack: {})
         }
         try await picture("connection deliveries can't load", route: route) {
-            DeliveriesView(scope: $0, endpointId: "w1", onBack: {})
+            DeliveriesView(scope: $0, endpointId: "w1", isOn: true, onBack: {})
         }
     }
 

@@ -252,7 +252,7 @@ class DeveloperPagesTest {
         press("Edit")
         waitForText("Edit connection")
         compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
-        waitForText("Send a test")
+        waitForText("For your developer")
         assertEquals(0, count("Edit connection"))
     }
 
@@ -297,6 +297,7 @@ class DeveloperPagesTest {
         server.answer("POST /v1/webhooks/w1/test", """{"ok":false,"status":404}""")
         showConnections(connection("w1"))
         press("Scheduling tool")
+        press("For your developer")
         press("Send a test")
         waitForText("Your app is reachable, but it refused this (error 404).")
         compose.onNode(hasText("Send a test") and hasText("error 404", substring = true)).assertIsDisplayed()
@@ -310,7 +311,7 @@ class DeveloperPagesTest {
         press("Scheduling tool")
         press("Remove")
         waitForText("Remove “Scheduling tool”?")
-        assertEquals(0, count("Send a test"))
+        assertEquals(0, count("For your developer"))
         assertEquals(emptyList<String>(), server.sent.toList())
         confirm("Remove it")
         compose.waitUntil(10_000) { compose.waitForIdle(); count("Scheduling tool") == 0 }
