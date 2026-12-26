@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What can be done to the picked contacts. Shown only while some are.
+/// What can be done to the picked contacts. Shown while picking, also before the first one.
 @MainActor
 struct ContactSelectionBar: View {
     let mutations: ContactMutations
@@ -39,7 +39,7 @@ struct ContactSelectionBar: View {
         SelectionBar(
             count: picked.count,
             onLeave: onClear,
-            main: canTag && !tags.isEmpty ? .tags(tagsMenu) : nil,
+            main: canTag && !tags.isEmpty && !picked.isEmpty ? .tags(tagsMenu) : nil,
             isBusy: isWorking || isExporting,
             menuLabel: menuLabel,
             hasMenu: single != nil || listActions.contains(where: \.allowed)
@@ -65,12 +65,13 @@ struct ContactSelectionBar: View {
                 allowed: picked.count < shownCount, count: shownCount
             ),
             RecordAction(
-                id: "export-csv", labelKey: "contactsTasks.exportCsv", group: .primary, allowed: canExport
+                id: "export-csv", labelKey: "contactsTasks.exportAction", group: .primary,
+                allowed: canExport && !picked.isEmpty
             ),
             RecordAction(id: "merge", labelKey: "contactsTasks.merge", group: .state, allowed: canMerge),
             RecordAction(
                 id: "delete", labelKey: "common.delete", group: .danger,
-                allowed: canDelete && single == nil, destructive: true
+                allowed: canDelete && picked.count > 1, destructive: true
             ),
         ]
     }

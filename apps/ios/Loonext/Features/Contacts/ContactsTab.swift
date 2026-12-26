@@ -1,27 +1,21 @@
 import SwiftUI
 import UIKit
-import UniformTypeIdentifiers
 
-private let importErrorsShown = 50
-
-/// One finished import, kept with its kind so skipped rows label honestly.
-private struct ImportReport: Identifiable {
+/// One finished import, kept with its kind so a row without a name is called what it is.
+struct ImportReport: Identifiable {
     let id = UUID()
     let kind: ContactImportKind
     let result: ImportResult
+    /// Who the rows the server mentions are, from `ImportNames`.
+    let names: [Int: String]
 }
 
-/// One import the server refused outright — nothing was written.
+/// One import the server refused outright: nothing was written.
 ///
-/// #248. The refusal that matters names the columns or properties this file
-/// carries that the declaration did not account for, one at a time, and asks for
-/// a person to look at them. That is a paragraph, and a paragraph does not fit
-/// in the five-second notice line under the search box — it was shown at 11.5pt
-/// in muted grey and then deleted itself, which is a refusal nobody was told
-/// about.
+/// #248. The refusal that matters names the columns nobody accounted for and asks for a person
+/// to look at them, which doesn't fit in a notice that goes away by itself.
 private struct ImportRefusal: Identifiable {
     let id = UUID()
-    let kind: ContactImportKind
     /// The server's sentence, printed exactly as it arrived. It names the
     /// columns in the file's own spelling, and rewording it here would mean
     /// picking those names back out of prose — a parse that breaks silently the
@@ -43,7 +37,7 @@ private struct NoticeUndo {
 /// CSV export (respecting the live search, handed to the system share sheet
 /// so it can be AirDropped/messaged/mailed or saved to Files), and
 /// owner/admin CSV + vCard imports (fileImporter) with a
-/// per-row skipped-rows report.
+/// report of who was left out.
 ///
 /// A row tap routes `AppRouter.openContactId` up to the shell, which pushes
 /// `ContactDetailView` ABOVE the tab shell (#186 — no pill on the detail); the
@@ -78,7 +72,8 @@ struct ContactsTab: View {
     @State private var tagFilter: String?
     @State private var workspaceTags: [Tag] = []
     @State private var noticeUndo: NoticeUndo?
-    @State private var pickedIds: Set<String> = []
+    /// The ids being picked, or nil outside of picking.
+    @State private var selection: Set<String>?
     @State private var mergingPicked: DuplicatePair?
 
     /// The filter, flattened for the `.task(id:)` key. Two nils and two empty
@@ -98,8 +93,9 @@ struct ContactsTab: View {
     @State private var exporting = false
     @State private var exportedCsv: ExportedCsv?
     @State private var importing = false
-    @State private var pendingImport: ContactImportKind?
     @State private var importPresented = false
+    /// The file somebody chose, read once the sheet it was chosen on has gone.
+    @State private var pickedFile: URL?
     /// #248: a picked file waiting on its consent attestation. Nothing is
     /// uploaded while this is set.
     @State private var importCandidate: ContactImportCandidate?
@@ -231,44 +227,16 @@ struct ContactsTab: View {
         // tab shell with no pill (it used to push inside this tab).
         VStack(spacing: 0) {
             headerBar
-            // #711: search, and beside it the shared Filter button. Tags (#695) and the
-            // workspace's own fields (#291) sit behind it, and it is absent until there
-            // is something to filter on.
-            ContactsSearchRow(
-                query: $query,
-                showsFilter: !workspaceTags.isEmpty
-                    || !contactFilterableFields(fieldDefs).isEmpty,
-                filterCount: contactFilterCount,
-                onFilter: { filterSheetOpen = true }
-            )
-            .sheet(isPresented: $filterSheetOpen) {
-                ContactFilterSheet(
-                    defs: fieldDefs,
-                    tags: workspaceTags,
-                    active: fieldFilter,
-                    onChange: { fieldFilter = $0 },
-                    activeTag: tagFilter,
-                    onTagChange: { tagFilter = $0 }
-                )
-            }
-            SelectField(
-                options: [
-                    SelectOption(ContactsApi.defaultSort, title: t("contactsTasks.sortName")),
-                    SelectOption("recent", title: t("contactsTasks.sortRecent")),
-                    SelectOption("added", title: t("contactsTasks.sortAdded")),
-                ],
-                selected: sort,
-                label: t("contactsTasks.sort")
-            ) {
-                sort = $0
-            }
-            ActiveFilterChips(
-                chips: contactFilterChips,
-                onClearAll: {
+            if !hasNobody {
+                ContactsSearchRow(query: $query, filterCount: contactFilterCount) { filterSheetOpen = true }
+                    .sheet(isPresented: $filterSheetOpen) { filterSheet }
+                ActiveFilterChips(chips: contactFilterChips) {
+                    sort = ContactsApi.defaultSort
                     fieldFilter = nil
                     tagFilter = nil
                 }
-            )
+            }
+            if importing || exporting { workingLine }
             if let notice {
                 HStack(spacing: 10) {
                     Text(notice)
@@ -285,7 +253,6 @@ struct ContactsTab: View {
                 .padding(.top, 2)
             }
             content
-            if !isSelecting, canImport || canExport { actionsRow }
         }
         .selectionBar(isShown: isSelecting) { selectionBar }
         .background(BrandColor.canvas.ignoresSafeArea())
@@ -377,7 +344,7 @@ struct ContactsTab: View {
             Task {
                 do {
                     try await mutations.delete(companyId: companyId, contactId: contact.id)
-                    pickedIds = []
+                    selection = nil
                     refreshKey += 1
                     onContactDeleted?(contact.id)
                 } catch {
@@ -386,11 +353,9 @@ struct ContactsTab: View {
             }
         }
         .sheet(isPresented: $createOpen) {
-            CreateContactSheet(mutations: mutations, companyId: companyId) { created in
+            CreateContactSheet(mutations: mutations, companyId: companyId) { saved in
                 createOpen = false
-                refreshKey += 1
-                // Open the freshly created contact ABOVE the shell.
-                AppRouter.shared.openContactId = created.id
+                showSaved(saved)
             }
         }
         .sheet(item: $addFromDevice) { row in
@@ -401,10 +366,9 @@ struct ContactsTab: View {
                 companyId: companyId,
                 prefillPhone: row.number,
                 prefillName: row.name
-            ) { created in
+            ) { saved in
                 addFromDevice = nil
-                refreshKey += 1
-                AppRouter.shared.openContactId = created.id
+                showSaved(saved)
             }
         }
         .sheet(item: $importCandidate) { candidate in
@@ -433,40 +397,74 @@ struct ContactsTab: View {
             .presentationDetents([.medium, .large])
             .ignoresSafeArea()
         }
-        .fileImporter(
-            isPresented: $importPresented,
-            allowedContentTypes: pendingImport == .vcard
-                ? [.vCard, .text]
-                : [.commaSeparatedText, .plainText, .text],
-            allowsMultipleSelection: false
-        ) { result in
-            let kind = pendingImport
-            pendingImport = nil
-            guard case .success(let urls) = result, let url = urls.first, let kind else {
-                return
+        .sheet(isPresented: $importPresented, onDismiss: stagePickedFile) {
+            ContactImportStartSheet { url in
+                pickedFile = url
+                importPresented = false
             }
-            stageImport(kind: kind, url: url)
         }
     }
 
-    /// Spec 27 header: the display title with an honest tabular count, and
-    /// the region's one ink accent — the 44pt New-contact circle.
-    private var headerBar: some View {
-        // The spec count is the total — only honest once every page
-        // has loaded (no server-side total on the wire).
-        var total: Int?
-        if case .ready = state, nextCursor == nil, !rows.isEmpty {
-            total = rows.count
+    private var filterSheet: some View {
+        ContactFilterSheet(
+            sort: sort,
+            onSortChange: { sort = $0 },
+            defs: fieldDefs,
+            tags: workspaceTags,
+            active: fieldFilter,
+            onChange: { fieldFilter = $0 },
+            activeTag: tagFilter,
+            onTagChange: { tagFilter = $0 }
+        )
+    }
+
+    /// Opens the contact above the shell. A number that was already here got what was typed.
+    private func showSaved(_ contact: Contact) {
+        refreshKey += 1
+        AppRouter.shared.openContactId = contact.id
+        if contact.wasAlreadyHere {
+            AppRouter.shared.say(t("contactsTasks.contactUpdated", ["name": contact.displayName]))
         }
-        return ContactsHeaderBar(count: total)
+    }
+
+    private var headerBar: some View {
+        ContactsHeaderBar(
+            isPicking: isSelecting,
+            onSelect: menuAction(!rows.isEmpty) { selection = [] },
+            // With nobody on the list, the page has this button itself.
+            onImport: menuAction(canImport && !hasNobody) { importPresented = true },
+            onExport: menuAction(canExport && !hasNobody) { exportCsv() },
+            onBlockedNumbers: menuAction(MemberRole.has(listRole, Capability.conversationsNote)) {
+                AppRouter.shared.openSettingsSection = .blockedNumbers
+            },
+            isWorking: importing || exporting
+        )
+    }
+
+    private func menuAction(
+        _ isOffered: Bool,
+        _ run: @escaping @MainActor () -> Void
+    ) -> (@MainActor () -> Void)? {
+        isOffered ? run : nil
+    }
+
+    /// Nobody at all, as against nobody who matches a search or a filter.
+    private var hasNobody: Bool {
+        guard case .ready = state else { return false }
+        return rows.isEmpty && query.isEmpty && debouncedQ.isEmpty && contactFilterCount == 0
     }
 
     private var contactFilterCount: Int {
         (fieldFilter == nil ? 0 : 1) + (tagFilter == nil ? 0 : 1)
     }
 
+    private var isFiltered: Bool { contactFilterCount > 0 }
+
     private var contactFilterChips: [ActiveFilterChip] {
         var chips: [ActiveFilterChip] = []
+        if let order = contactSortChip(sort, locale: appLocale, onRemove: { sort = ContactsApi.defaultSort }) {
+            chips.append(order)
+        }
         if let id = tagFilter {
             let name = workspaceTags.first(where: { $0.id == id })?.name ?? ""
             chips.append(ActiveFilterChip(
@@ -483,54 +481,16 @@ struct ContactsTab: View {
         return chips
     }
 
-    /// Export/import live at the foot of the screen as quiet inset pills —
-    /// spec 27's footer hint made functional. New contact moved to the header.
-    private var actionsRow: some View {
-        HStack(spacing: 10) {
-            if canExport {
-                Button(
-                    exporting
-                        ? t("contactsTasks.exporting")
-                        : t("contactsTasks.exportCsv")
-                ) {
-                    exportCsv()
-                }
-                .buttonStyle(.plain)
-                .font(.golos(11, weight: .semibold))
-                .foregroundStyle(BrandColor.muted700)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(BrandColor.insetDeep, in: Capsule())
-                .disabled(exporting)
-            }
-            if canImport {
-                Menu {
-                    Button(t("contactsTasks.csvFile")) {
-                        pendingImport = .csv
-                        importPresented = true
-                    }
-                    Button(t("contactsTasks.vcardFile")) {
-                        pendingImport = .vcard
-                        importPresented = true
-                    }
-                } label: {
-                    Text(
-                        importing
-                            ? t("contactsTasks.importing")
-                            : t("contactsTasks.importCsvOrVcard")
-                    )
-                        .font(.golos(11, weight: .semibold))
-                        .foregroundStyle(BrandColor.muted700)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(BrandColor.insetDeep, in: Capsule())
-                }
-                .disabled(importing)
-            }
+    private var workingLine: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text(t(importing ? "contactsTasks.importing" : "contactsTasks.exporting"))
+                .font(.golos(12))
+                .foregroundStyle(BrandColor.muted600)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 18)
-        .padding(.vertical, 10)
+        .padding(.top, 2)
     }
 
     /// What an empty list says, which depends on WHY it is empty.
@@ -542,14 +502,10 @@ struct ContactsTab: View {
         if !debouncedQ.isEmpty {
             return t("contactsTasks.noMatchesFor", ["query": debouncedQ])
         }
-        if fieldFilter != nil || tagFilter != nil {
-            // The two constants are catalogue KEYS now, not sentences — see the
-            // note at the foot of ContactFilter.swift for why the parity test
-            // wants the identifier to appear on THIS screen. Same shape as
-            // Android's ContactsTab.
-            return "\(t(contactFilterEmptyTitle)). \(t(contactFilterEmptyBody))"
+        if isFiltered {
+            return t(contactFilterEmptyTitle)
         }
-        return t("contactsTasks.noContactsYet")
+        return t("contactsTasks.contactsEmpty")
     }
 
     @ViewBuilder
@@ -565,22 +521,26 @@ struct ContactsTab: View {
                 // render below — and an empty shared book is exactly when
                 // somebody needs them most.
                 ScrollView {
-                    EmptyState(title: emptyMessage)
+                    EmptyState(
+                        title: emptyMessage,
+                        actionTitle: hasNobody && canImport ? t("contactsTasks.importContacts") : nil
+                    ) { importPresented = true }
 
                     devicePhoneSection
                 }
                 .refreshable { await reload() }
             } else {
                 ScrollView {
-                    // #246: above the list, and only when there is something to
-                    // act on. Somebody who does not know they have duplicates
-                    // will not go looking for a screen about them.
-                    DuplicateContactsCard(
-                        mutations: mutations,
-                        companyId: companyId,
-                        canMerge: canImport,
-                        onMerged: { offerUnmerge($0, foldedId: $1) }
-                    )
+                    if canImport {
+                        DuplicateContactsRow(
+                            mutations: mutations,
+                            companyId: companyId,
+                            contacts: rows,
+                            isPicking: isSelecting,
+                            isNarrowed: isFiltered || !debouncedQ.isEmpty,
+                            onMerged: offerUnmerge
+                        )
+                    }
 
                     PaperCard {
                         LazyVStack(alignment: .leading, spacing: 0) {
@@ -636,71 +596,34 @@ struct ContactsTab: View {
             : Array(matches.prefix(devicePreviewRows))
 
         VStack(alignment: .leading, spacing: 0) {
-            Text(t("contactsTasks.onThisPhone"))
-                .font(.golos(14, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-                .padding(.horizontal, 4)
-
-            if deviceAuthorized {
-                Text(
-                    matches.isEmpty
-                        ? t("contactsTasks.devicePhoneNoMatch")
-                        : t("contactsTasks.devicePhoneOwn")
-                )
-                .font(.golos(12))
-                .foregroundStyle(BrandColor.muted500)
-                .padding(.horizontal, 4)
-                .padding(.top, 3)
-
-                if !visible.isEmpty {
-                    PaperCard {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(Array(visible.enumerated()), id: \.element.id) { index, row in
-                                if index > 0 { RowDivider() }
-                                deviceRow(row)
-                            }
+            if isFiltered {
+                // They carry no tags or answers, so a filter has nothing to find here.
+                EmptyView()
+            } else if !deviceAuthorized {
+                PhoneContactsAsk { deviceAuthorized = await DeviceContactsAccess.request() }
+                    .disabled(isSelecting)
+            } else if !visible.isEmpty {
+                SectionHeader(label: t("contactsTasks.onThisPhone"))
+                PaperCard {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(visible.enumerated()), id: \.element.id) { index, row in
+                            if index > 0 { RowDivider() }
+                            deviceRow(row)
                         }
                     }
-                    .padding(.top, 10)
                 }
-
-                if debouncedQ.isEmpty, !deviceExpanded, matches.count > devicePreviewRows {
+                if visible.count < matches.count {
                     Button(t("contactsTasks.showAllFromPhone")) { deviceExpanded = true }
                         .buttonStyle(.secondary)
                         .controlSize(.small)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 10)
                 }
-            } else {
-                Text(t("contactsTasks.devicePhoneAsk"))
-                .font(.golos(12))
-                .foregroundStyle(BrandColor.muted500)
-                .padding(.horizontal, 4)
-                .padding(.top, 3)
-
-                if DeviceContactsAccess.canAsk {
-                    Button(t("contactsTasks.showMyPhoneContacts")) {
-                        Task { deviceAuthorized = await DeviceContactsAccess.request() }
-                    }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .padding(.horizontal, 4)
-                    .padding(.top, 8)
-                } else {
-                    // iOS never prompts twice. A button claiming it will is a
-                    // button that lies, so this says where the switch actually
-                    // lives.
-                    Text(t("contactsTasks.contactsNeedSettings"))
-                        .font(.golos(12, weight: .semibold))
-                        .foregroundStyle(BrandColor.muted700)
-                        .padding(.horizontal, 4)
-                        .padding(.top, 8)
-                }
             }
         }
         .padding(.horizontal, 18)
-        .padding(.top, 22)
-        .padding(.bottom, 28)
+        .padding(.top, 10)
+        .padding(.bottom, 28 + MainAction.size)
     }
 
     /// One row of the phone's own address book.
@@ -800,11 +723,11 @@ struct ContactsTab: View {
     }
 
     /// Only what is on screen: a contact that a new search or filter hid is not changed.
-    private var picked: [Contact] { rows.filter { pickedIds.contains($0.id) } }
-    private var isSelecting: Bool { !picked.isEmpty }
+    private var picked: [Contact] { rows.filter { selection?.contains($0.id) == true } }
+    private var isSelecting: Bool { selection != nil }
 
     private func listRow(_ contact: Contact) -> some View {
-        let isPicked = pickedIds.contains(contact.id)
+        let isPicked = selection?.contains(contact.id) == true
         return ContactRow(contact: contact, isPicked: isSelecting ? isPicked : nil)
             .background(isPicked ? PickedMark.rowTint : Color.clear)
             .contentShape(Rectangle())
@@ -816,13 +739,15 @@ struct ContactsTab: View {
                 }
             }
             .onLongPressGesture { togglePicked(contact) }
-            .accessibilityAddTraits(isPicked ? .isSelected : [])
+            .accessibilityAddTraits(isPicked ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction(named: Text(t("contactsTasks.selectContact"))) { togglePicked(contact) }
     }
 
     private func togglePicked(_ contact: Contact) {
         Haptics.tap()
-        if pickedIds.remove(contact.id) == nil { pickedIds.insert(contact.id) }
+        var ids = selection ?? []
+        if ids.remove(contact.id) == nil { ids.insert(contact.id) }
+        selection = ids
     }
 
     private var selectionBar: some View {
@@ -837,8 +762,8 @@ struct ContactsTab: View {
             isExporting: exporting,
             actionsForOne: listActions,
             onActionForOne: { performListAction($0, for: $1) },
-            onSelectAll: { pickedIds = Set(rows.map(\.id)) },
-            onClear: { pickedIds = [] },
+            onSelectAll: { selection = Set(rows.map(\.id)) },
+            onClear: { selection = nil },
             onExport: { exportCsv(ids: picked.map(\.id)) },
             onMerge: { mergingPicked = $0 },
             onChanged: { refreshKey += 1 },
@@ -848,9 +773,11 @@ struct ContactsTab: View {
             }
         )
         .sheet(item: $mergingPicked) { pair in
-            MergeContactsSheet(mutations: mutations, companyId: companyId, pair: pair) { result, foldedId in
+            MergeContactsSheet(
+                mutations: mutations, companyId: companyId, pair: pair, contacts: rows
+            ) { result, foldedId in
                 mergingPicked = nil
-                pickedIds = []
+                selection = nil
                 offerUnmerge(result, foldedId: foldedId)
             }
         }
@@ -932,32 +859,33 @@ struct ContactsTab: View {
         }
     }
 
-    /// Read the picked file and check it against the shared bounds, then raise
-    /// the consent sheet. Nothing leaves the phone in here.
-    ///
-    /// The bytes are read NOW rather than at upload time: the document picker's
-    /// URL is only readable inside the security-scoped access granted with it,
-    /// and that access cannot be held open across a sheet somebody is reading.
-    ///
-    /// The `Task` also buys the runloop turn between the file importer
-    /// dismissing and the next sheet presenting — two presentations in the same
-    /// turn is how a sheet silently fails to appear.
-    private func stageImport(kind: ContactImportKind, url: URL) {
+    private func stagePickedFile() {
+        guard let url = pickedFile else { return }
+        pickedFile = nil
+        stageImport(url)
+    }
+
+    /// Reads the file and checks it against the shared bounds, then asks about it. Nothing
+    /// leaves the phone in here. The bytes are read now because the picker's URL is only
+    /// readable inside the access granted with it.
+    private func stageImport(_ url: URL) {
         notice = nil
         Task {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? -1
-            if size > kind.maxBytes {
-                notice = kind.sizeMessage
+            // The larger of the two: which one this is shows once it is read.
+            if size > ContactImport.vcardMaxBytes {
+                notice = ContactImportKind.of(fileName: url.lastPathComponent, bytes: Data()).sizeMessage(appLocale)
                 return
             }
             guard let bytes = try? Data(contentsOf: url) else {
                 notice = t("contactsTasks.fileUnreadable")
                 return
             }
-            if bytes.count > kind.maxBytes { // providers may not report a size
-                notice = kind.sizeMessage
+            let kind = ContactImportKind.of(fileName: url.lastPathComponent, bytes: bytes)
+            if bytes.count > kind.maxBytes {
+                notice = kind.sizeMessage(appLocale)
                 return
             }
             var candidate = ContactImportCandidate(
@@ -977,7 +905,7 @@ struct ContactsTab: View {
             case .csv:
                 let review = await ContactColumns.reviewFile(bytes)
                 if review.rowCount > kind.maxRecords {
-                    notice = kind.rowCapMessage
+                    notice = kind.rowCapMessage(appLocale)
                     return
                 }
                 candidate.columns = review.columns
@@ -1020,7 +948,8 @@ struct ContactsTab: View {
                         replaceDetails: candidate.replaceDetails
                     )
                 }
-                importReport = ImportReport(kind: candidate.kind, result: result)
+                let names = await Task.detached { ImportNames.of(candidate, result) }.value
+                importReport = ImportReport(kind: candidate.kind, result: result, names: names)
                 refreshKey += 1
             } catch {
                 // #248: an import the server REFUSED is a terminal answer
@@ -1036,10 +965,7 @@ struct ContactsTab: View {
                 // dismiss the sheet that matters.
                 let code = (error as? ApiError)?.code
                 if code == ApiErrorCode.validationFailed || code == ApiErrorCode.rateLimited {
-                    importRefusal = ImportRefusal(
-                        kind: candidate.kind,
-                        message: error.userMessage
-                    )
+                    importRefusal = ImportRefusal(message: error.userMessage)
                 } else {
                     notice = error.userMessage
                 }
@@ -1073,67 +999,109 @@ struct ContactSquareAvatar: View {
     }
 }
 
+/// Where the phone's own contacts would show. The system asks once: after a no, the only way is
+/// its own Settings app.
+private struct PhoneContactsAsk: View {
+    let request: @MainActor () async -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        let canAsk = DeviceContactsAccess.canAsk
+        let detail = AppStrings.translate(
+            appLocale, canAsk ? "contactsTasks.stayOnPhone" : "contactsTasks.contactsNeedSettings"
+        )
+        PaperCard {
+            ItemRow(
+                title: AppStrings.translate(appLocale, "contactsTasks.showPhoneContacts"),
+                detail: TimedText(visible: detail, spoken: detail),
+                isExternal: !canAsk
+            ) {
+                if canAsk {
+                    Task { await request() }
+                } else if let settings = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(settings)
+                }
+            }
+            .padding(.horizontal, 15)
+        }
+    }
+}
+
 private struct ContactRow: View {
     let contact: Contact
     /// Nil outside of picking, when the row opens the contact.
     var isPicked: Bool?
 
+    /// The rest are counted: "+2".
+    private static let tagsShown = 2
+
     @Environment(\.appLocale) private var appLocale
-
-    private var name: String {
-        contact.name ?? formatPhone(contact.phone_e164)
-    }
-
-    /// Spec 27 sub line: the number, with last activity folded in when known.
-    private var sub: TimedText {
-        timedText(locale: appLocale) { time in
-            [contact.business_name, formatPhone(contact.phone_e164), contact.last_activity_at.map { time($0) }]
-                .compactMap { $0 }.joined(separator: ", ")
-        }
-    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 11) {
             if let isPicked {
                 PickedMark(isPicked: isPicked, size: 40)
             } else {
-                ContactSquareAvatar(name: name)
+                ContactSquareAvatar(name: contact.displayName)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 7) {
-                    Text(name)
+            VStack(alignment: .leading, spacing: 3) {
+                WrappingRows(spacing: 6, lineSpacing: 3) {
+                    Text(contact.displayName)
                         .font(.golos(13.5, weight: .semibold))
                         .foregroundStyle(BrandColor.ink)
                         .lineLimit(1)
-                    if contact.opted_out {
-                        DsChip(
-                            text: AppStrings.translate(appLocale, "contactsTasks.optedOut"),
-                            container: BrandColor.insetDeep,
-                            content: BrandColor.muted700
-                        )
-                    }
+                    signs
                 }
-                Text(sub.visible)
-                    .font(.golos(11.5))
+                numberAndTime
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 11)
+        .padding(.horizontal, 15)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var signs: some View {
+        let tags = contact.tags ?? []
+        ForEach(tags.prefix(Self.tagsShown)) { tag in
+            DsChip(text: tag.name, container: BrandColor.inset, content: BrandColor.muted700)
+        }
+        if tags.count > Self.tagsShown {
+            Text(AppStrings.translate(
+                appLocale, "inbox.tagOverflow", ["count": "\(tags.count - Self.tagsShown)"]
+            ))
+            .font(.golos(10.5))
+            .foregroundStyle(BrandColor.muted500)
+        }
+        if contact.opted_out {
+            DsChip(
+                text: AppStrings.translate(appLocale, "contactsTasks.optedOut"),
+                container: BrandColor.destructiveContainer,
+                content: BrandColor.destructive
+            )
+        }
+    }
+
+    private var numberAndTime: some View {
+        HStack(spacing: 8) {
+            // Without a name, the number is the title already.
+            if contact.name?.isBlank == false {
+                Text(formatPhone(contact.phone_e164))
                     .monospacedDigit()
-                    .foregroundStyle(BrandColor.muted400)
                     .lineLimit(1)
-                    .frame(minHeight: 44, alignment: .topLeading)
-                    .spokenAs(sub)
                     .phoneNumberCopyOnHold(contact.phone_e164)
             }
-            Spacer(minLength: 8)
-            if isPicked == nil {
-                // Decorative doorway glyph — the whole row opens the contact.
-                Image(systemName: "message")
-                    .font(.scaled(IconSize.standard, weight: .medium))
-                    .foregroundStyle(BrandColor.muted900)
-                    .frame(width: 34, height: 34)
-                    .background(BrandColor.inset, in: Circle())
+            Spacer(minLength: 0)
+            if let at = contact.last_activity_at {
+                Text(relativeTime(at))
+                    .exactTime(at)
+                    .fixedSize()
             }
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 15)
+        .font(.golos(11.5))
+        .foregroundStyle(BrandColor.muted500)
     }
 }
 
@@ -1200,7 +1168,8 @@ struct CreateContactSheet: View {
                     if !phone.isEmpty && normalized == nil {
                         Text(t("contactsTasks.nanpHint"))
                             .font(.golos(12))
-                            .foregroundStyle(BrandColor.destructive)
+                            // Not a mistake while it is still being typed.
+                            .foregroundStyle(phoneFocused ? BrandColor.muted600 : BrandColor.destructive)
                     }
                 } header: {
                     Text(t("contactsTasks.phoneField"))
@@ -1289,290 +1258,216 @@ struct CreateContactSheet: View {
     }
 }
 
-/// The import's authoritative outcome — imported/updated/skipped counts, what
-/// the file's consent attestation could NOT be written to (#248), and the
-/// per-row reasons for everything skipped, labeled 'Row N' (CSV) or 'Card N'
-/// (vCard) exactly as the server reported them.
-///
-/// The consent section is the reason this screen was rebuilt. `ContactImportConsentSheet`
-/// promises, before a byte is uploaded, that "anyone who has texted STOP stays
-/// blocked" — and until the server started reporting refusals there was no
-/// receipt for that promise anywhere in the product. A promise with no receipt
-/// is the same silence #248 fixed underneath.
+/// What the file did, in one line, then only what somebody has to look at. It opens once, so what
+/// the server reported about a person is either here or nowhere.
 @MainActor
-private struct ImportReportSheet: View {
+struct ImportReportSheet: View {
     let report: ImportReport
 
+    @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
 
-    /// The consent half of the answer, decided once rather than re-derived by
-    /// each of the three places below that ask about it.
-    private let consent: ImportConsentOutcome
-
-    /// An import that refused an attestation opens tall enough to show the
-    /// refusal without a drag.
-    ///
-    /// A notice below the fold of a medium sheet is a notice most people never
-    /// see, which is the silent refusal all over again. Both detents stay
-    /// available so the reader can still shrink it — the sheet chooses where to
-    /// START, it does not trap anybody.
-    @State private var detent: PresentationDetent
-
-    @Environment(\.appLocale) private var appLocale
-
-    init(report: ImportReport) {
-        self.report = report
-        let consent = ImportConsentOutcome(report.result)
-        self.consent = consent
-        _detent = State(initialValue: consent.isEmpty ? .medium : .large)
-    }
+    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                summary
-                if !consent.isEmpty { consentSection }
-                if !report.result.errors.isEmpty { skippedSection }
-                if report.result.kept > 0 {
-                    Text(AppStrings.translate(appLocale, "contactsTasks.importKept", ["count": "\(report.result.kept)"]))
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    // On the page, because a bar would cut the largest numbers short.
+                    Text(report.result.resultLine(appLocale))
+                        .font(.display(24))
+                        .foregroundStyle(BrandColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    parts
                 }
-                if !report.result.detail_warnings.isEmpty {
-                    Text(AppStrings.translate(appLocale, "contactsTasks.importDetailWarnings"))
-                    rowList(report.result.detail_warnings)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                SheetMainAction {
+                    Button(t("contactsTasks.done")) { dismiss() }
                 }
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        // Pinned rather than last in the scroll: once a long refusal list is on
-        // screen, a Done button at the bottom of the content is a button
-        // somebody has to scroll past forty rows to reach.
-        .safeAreaInset(edge: .bottom) { doneBar }
-        .background(BrandColor.canvas.ignoresSafeArea())
-        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDetents([.medium, .large])
     }
 
-    private var summary: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(AppStrings.translate(appLocale, "contactsTasks.importFinished"))
+    @ViewBuilder
+    private var parts: some View {
+        let result = report.result
+        let stays = ImportStaysOptedOut(result)
+        // First: a row that was left out can be fixed in the file, and this can't.
+        if !stays.isEmpty {
+            part(stays.title(appLocale), note: t("contactsTasks.importAskedToStop")) {
+                ImportRowList(
+                    rows: stays.rows, report: report, hasReason: false,
+                    unlistedLine: stays.unlistedLine(appLocale)
+                )
+            }
+        }
+        if !result.errors.isEmpty {
+            part(t("contactsTasks.importLeftOut")) {
+                ImportRowList(rows: result.errors, report: report)
+            }
+        }
+        if !result.detail_warnings.isEmpty {
+            part(t("contactsTasks.importDetailWarnings")) {
+                ImportRowList(rows: result.detail_warnings, report: report)
+            }
+        }
+    }
+
+    private func part(
+        _ title: String, note: String? = nil, @ViewBuilder rows: () -> some View
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
                 .font(.golos(15, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
-            Text(report.result.volumeSummary)
-                .font(.golos(12.5))
-                .monospacedDigit()
-                .foregroundStyle(BrandColor.muted600)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// What the attestation could not cover, above the skipped rows.
-    ///
-    /// Above, because it is the consequential half: a skipped row is a typo
-    /// somebody fixes in a spreadsheet, and this is a person who told this
-    /// business to stop. On paper rather than as another line of the summary,
-    /// for the same reason the count is not a fourth term — a figure in a run
-    /// of figures is a figure people read past.
-    private var consentSection: some View {
-        PaperCard {
-            VStack(alignment: .leading, spacing: 10) {
-                VStack(alignment: .leading, spacing: 6) {
-                    // Baseline rather than top: an 11pt glyph top-aligned
-                    // against 12.5pt text sits visibly high, and the optical
-                    // correction is what makes the two read as one line.
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: "hand.raised.fill")
-                            .font(.scaled(IconSize.small, weight: .medium))
-                            .foregroundStyle(BrandColor.destructive)
-                        Text(consent.localizedHeading(locale: appLocale))
-                            .font(.golos(12.5, weight: .semibold))
-                            .foregroundStyle(BrandColor.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                    }
-                    Text(consent.localizedNote(locale: appLocale))
-                        .font(.golos(11.5))
-                        .foregroundStyle(BrandColor.muted700)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                // One element: the heading and the sentence explaining it are
-                // one thought, and VoiceOver reading them as two makes the
-                // second sound like an unrelated paragraph.
-                .accessibilityElement(children: .combine)
-                if !consent.rows.isEmpty { rowList(consent.rows) }
-                // #248 B8: the heading carries the COUNT and the list carries
-                // the rows, and a count larger than its list is a heading
-                // reading "40 people" over five lines. A reader counts the
-                // lines and concludes the heading is wrong — which is how a
-                // number nobody believes stops being read at all.
-                if let unlisted = consent.localizedUnlistedLine(locale: appLocale) {
-                    Text(unlisted)
-                        .font(.golos(11))
-                        .foregroundStyle(BrandColor.muted500)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 13)
-        }
-    }
-
-    private var skippedSection: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(AppStrings.translate(appLocale, "contactsTasks.skippedRowsHeading"))
-                .font(.golos(11, weight: .semibold))
-                .foregroundStyle(BrandColor.muted500)
-            PaperCard {
-                rowList(report.result.errors)
-                    .padding(.horizontal, 15)
-                    .padding(.vertical, 13)
-            }
-        }
-    }
-
-    /// One renderer for both lists — the server reports skipped rows and
-    /// refused rows in the same shape, and `rowLine` is what keeps the label
-    /// honest between a CSV's rows and a .vcf's cards.
-    private func rowList(_ rows: [ImportResult.ImportRowError]) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            ForEach(Array(rows.prefix(importErrorsShown).enumerated()), id: \.offset) { _, row in
-                Text(report.kind.rowLine(row))
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted700)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let note {
+                Text(note)
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted600)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            let hidden = rows.count - importErrorsShown
-            if hidden > 0 {
-                Text(
-                    AppStrings.translate(
-                        appLocale,
-                        "contactsTasks.andMore",
-                        ["count": "\(hidden)"]
-                    )
-                )
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted500)
-            }
+            rows()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
 
-    private var doneBar: some View {
-        HStack {
-            Spacer()
-            Button(AppStrings.translate(appLocale, "contactsTasks.done")) { dismiss() }
+/// Who, with the reason under it, folded after five. Somebody without a name is their number, or
+/// "Row 12".
+private struct ImportRowList: View {
+    let rows: [ImportResult.ImportRowError]
+    let report: ImportReport
+    var hasReason = true
+    /// Said when the server counted more than it named.
+    var unlistedLine: String?
+
+    private static let shownAtFirst = 5
+
+    @State private var isShowingAll = false
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        let shown = isShowingAll ? rows : Array(rows.prefix(Self.shownAtFirst))
+        ForEach(shown.indices, id: \.self) { index in
+            line(shown[index])
+        }
+        if rows.count > shown.count {
+            Button(AppStrings.translate(
+                appLocale, "contactsTasks.showMorePairs",
+                ["count": groupDigits(rows.count - shown.count, locale: appLocale)]
+            )) { isShowingAll = true }
                 .buttonStyle(.secondary)
                 .controlSize(.small)
+        } else if let unlistedLine {
+            Text(unlistedLine)
+                .font(.golos(13))
+                .foregroundStyle(BrandColor.muted600)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(BrandColor.canvas)
-        .overlay(alignment: .top) { RowDivider() }
+    }
+
+    private func line(_ row: ImportResult.ImportRowError) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(who(row))
+                .font(.golos(15))
+                .foregroundStyle(BrandColor.ink)
+            if hasReason {
+                Text(ImportNames.reasonLine(row.reason, locale: appLocale))
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted600)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func who(_ row: ImportResult.ImportRowError) -> String {
+        report.names[row.row]
+            ?? ImportNames.number(in: row.reason).map { formatPhone($0) }
+            ?? report.kind.rowName(row.row, locale: appLocale)
     }
 }
 
-/// An import the server refused — on paper, until somebody closes it.
-///
-/// #248. The refusal this exists for names the columns nobody accounted for and
-/// asks for a person to look at them, which is an instruction, not a status. An instruction that deletes itself after five seconds is an
-/// instruction nobody followed, and the file it was about is still sitting in
-/// somebody's Files app carrying a "Do Not Call" column.
-///
-/// It says NOTHING WAS IMPORTED in its own voice above the server's paragraph:
-/// the paragraph explains why, and the first thing anybody needs to know is
-/// whether they now have half a contact book.
+/// An import the server refused, in the server's own words, until somebody closes it (#248).
 @MainActor
 private struct ImportRefusedSheet: View {
     let refusal: ImportRefusal
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(AppStrings.translate(appLocale, "contactsTasks.nothingWasImported"))
-                        .font(.golos(15, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
-                    // `kind.label` is CSV / vCard — a file format, not a word.
-                    Text(
-                        refusal.kind.label
-                            + AppStrings.translate(
-                                appLocale, "contactsTasks.noContactsAddedOrChanged"
-                            )
-                    )
-                        .font(.golos(12.5))
-                        .foregroundStyle(BrandColor.muted600)
-                }
-                .accessibilityElement(children: .combine)
-                PaperCard {
-                    HStack(alignment: .top, spacing: 11) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.scaled(IconSize.small, weight: .medium))
-                            .foregroundStyle(BrandColor.destructive)
-                        Text(refusal.message)
-                            .font(.golos(12))
-                            .foregroundStyle(BrandColor.muted700)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 15)
-                    .padding(.vertical, 13)
-                }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        SettingSheet(title: AppStrings.translate(appLocale, "contactsTasks.nothingWasImported")) {
+            Text(refusal.message)
+                .font(.golos(15))
+                .foregroundStyle(BrandColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom) {
-            HStack {
-                Spacer()
-                Button(AppStrings.translate(appLocale, "contactsTasks.done")) { dismiss() }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(BrandColor.canvas)
-            .overlay(alignment: .top) { RowDivider() }
-        }
-        .background(BrandColor.canvas.ignoresSafeArea())
-        // Opens LARGE and stays there. The message is the whole point of the
-        // sheet, and a medium detent puts the half that names the columns below
-        // the fold.
-        .presentationDetents([.large])
     }
 }
 
-// MARK: - Previews
-
-/// The Contacts header: the title with the honest total beside it. A view of its own so
-/// the accessibility audit draws the same header the screen does.
+/// The title, and one menu with everything but the list's main action. A view of its own so
+/// the accessibility audit draws the same header the screen does. An action is nil for
+/// somebody who doesn't have it.
 private struct ContactsHeaderBar: View {
-    let count: Int?
+    let isPicking: Bool
+    let onSelect: (@MainActor () -> Void)?
+    let onImport: (@MainActor () -> Void)?
+    let onExport: (@MainActor () -> Void)?
+    let onBlockedNumbers: (@MainActor () -> Void)?
+    var isWorking = false
 
     @Environment(\.appLocale) private var appLocale
 
+    private var hasMenu: Bool {
+        onSelect != nil || onImport != nil || onExport != nil || onBlockedNumbers != nil
+    }
+
     var body: some View {
-        HStack(alignment: .center) {
-            HStack(alignment: .firstTextBaseline, spacing: 9) {
-                ScreenTitle(text: AppStrings.translate(appLocale, "contactsTasks.contactsTitle"))
-                if let count {
-                    CountPill(count)
+        HStack(spacing: 8) {
+            ScreenTitle(text: t("contactsTasks.contactsTitle"))
+            Spacer(minLength: 0)
+            if hasMenu {
+                Menu {
+                    item("contactsTasks.selectContact", onSelect)
+                    item("contactsTasks.importContacts", onImport)
+                        .disabled(isWorking)
+                    item("contactsTasks.exportAction", onExport)
+                        .disabled(isWorking)
+                    item("settingsMore.sectionBlockedNumbers", onBlockedNumbers)
+                } label: {
+                    PaperIconButton.icon(systemImage: "ellipsis", foreground: BrandColor.ink)
+                        .contentShape(Circle())
                 }
+                .accessibilityLabel(t("recordMenu.moreActions"))
+                .stepsAside(isPicking: isPicking)
             }
-            Spacer()
         }
         .padding(.horizontal, 18)
         .padding(.top, 8)
     }
+
+    @ViewBuilder
+    private func item(_ label: String, _ run: (@MainActor () -> Void)?) -> some View {
+        if let run {
+            Button(t(label), action: run)
+        }
+    }
+
+    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 }
 
-/// Search, and beside it the shared Filter button once there is something to filter on.
+/// Search, and beside it the shared Filter button, which also holds the order of the list.
 private struct ContactsSearchRow: View {
     @Binding var query: String
-    let showsFilter: Bool
     let filterCount: Int
     let onFilter: @MainActor () -> Void
 
@@ -1586,76 +1481,140 @@ private struct ContactsSearchRow: View {
                 maxLength: 200,
                 clearLabel: AppStrings.translate(appLocale, "contactsTasks.clearSearch")
             )
-            if showsFilter {
-                ListFilterButton(count: filterCount, onTap: onFilter)
-            }
+            ListFilterButton(count: filterCount, onTap: onFilter)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 8)
     }
 }
 
+// MARK: - Previews
+
 #if DEBUG
 /// The Contacts tab as a person sees it, on fixture rows, for the #238 accessibility
 /// audit and the #733 screenshots: the real header, search row and rows, and the New
 /// contact button. No network, no controller.
 @MainActor
-func contactsListFixture() -> some View {
-    ContactsAuditScreen()
+func contactsListFixture(
+    picked: Set<String>? = nil, tag: String? = nil, sort: String = ContactsApi.defaultSort
+) -> some View {
+    ContactsAuditScreen(picked: picked, tag: tag, sort: sort)
+}
+
+/// Fourteen people: three with tags, one opted out, one without a name, one here twice.
+func contactsForPicturesFixture() -> [Contact] {
+    let tag = { (name: String) in ContactTag(id: name, name: name) }
+    let people: [(name: String?, last: String, tags: [String], days: Double?)] = [
+        ("Aaron Whitfield", "0101", ["Repeat customer"], 0.1),
+        ("Bartholomew Featherstonehaugh", "0102", [], 0.9),
+        ("Carmen Ortiz", "0103", ["Quote sent", "Referral", "Condo"], 1.2),
+        ("Dana Reyes", "0104", [], 2),
+        ("Dana Reyes", "0105", [], 9),
+        ("Elliot Park", "0106", [], 12),
+        ("Farah Nasser", "0107", [], 15),
+        ("Grace Lindqvist", "0108", [], 21),
+        ("Hugo Marchand", "0109", [], nil),
+        ("Ines Caldwell", "0110", ["VIP"], 33),
+        ("Marcus Bell", "0111", [], 0.5),
+        ("Priya Nair", "0112", [], 4),
+        ("Theo Lambert", "0113", [], 90),
+        (nil, "0114", [], 120),
+    ]
+    let format = ISO8601DateFormatter()
+    return people.map { person in
+        var contact = previewContact(
+            id: person.last,
+            phone: "+1415555" + person.last,
+            name: person.name,
+            optedOut: person.name == "Hugo Marchand",
+            lastActivityAt: person.days.map {
+                format.string(from: Date(timeIntervalSinceNow: -86_400 * $0))
+            }
+        )
+        contact.tags = person.tags.map(tag)
+        return contact
+    }
 }
 
 @MainActor
 private struct ContactsAuditScreen: View {
+    let picked: Set<String>?
+    /// The tag the list is narrowed to.
+    let tag: String?
+    let sort: String
+
     @Environment(\.appLocale) private var appLocale
 
+    private var contacts: [Contact] {
+        let shown = contactsForPicturesFixture().filter { contact in
+            tag == nil || contact.tags?.contains { $0.name == tag } == true
+        }
+        guard sort == "recent" else { return shown }
+        return shown.sorted { ($0.last_activity_at ?? "") > ($1.last_activity_at ?? "") }
+    }
+
+    private var chips: [ActiveFilterChip] {
+        [
+            contactSortChip(sort, locale: appLocale) {},
+            tag.map { ActiveFilterChip(id: "tag", label: $0) {} },
+        ].compactMap { $0 }
+    }
+
     var body: some View {
+        let contacts = contacts
         VStack(spacing: 0) {
-            ContactsHeaderBar(count: 3)
-            ContactsSearchRow(
-                query: .constant(""),
-                showsFilter: true,
-                filterCount: 0,
-                onFilter: {}
+            ContactsHeaderBar(
+                isPicking: picked != nil, onSelect: {}, onImport: {}, onExport: {}, onBlockedNumbers: {}
             )
+            ContactsSearchRow(query: .constant(""), filterCount: tag == nil ? 0 : 1, onFilter: {})
+            ActiveFilterChips(chips: chips, onClearAll: {})
             ScrollView {
+                if tag == nil { duplicates }
                 PaperCard {
-                    ContactRow(
-                        contact: previewContact(
-                            id: "ct1",
-                            phone: "+14165550134",
-                            name: "Dana Whitcomb",
-                            lastActivityAt: "2026-07-15T18:00:00Z"
-                        )
-                    )
-                    RowDivider()
-                    ContactRow(
-                        contact: previewContact(
-                            id: "ct2",
-                            phone: "+14155550188",
-                            name: "Marta Reyes",
-                            lastActivityAt: "2026-07-12T12:00:00Z"
-                        )
-                    )
-                    RowDivider()
-                    ContactRow(
-                        contact: previewContact(
-                            id: "ct3",
-                            phone: "+14155550199",
-                            name: nil,
-                            optedOut: true,
-                            lastActivityAt: "2026-07-01T12:00:00Z"
-                        )
-                    )
+                    VStack(spacing: 0) {
+                        ForEach(contacts, id: \.id) { contact in
+                            if contact.id != contacts.first?.id { RowDivider() }
+                            row(contact)
+                        }
+                    }
                 }
-                .padding(18)
+                .padding(.horizontal, 18)
+                .padding(.top, 6)
+                VStack {
+                    if tag == nil { PhoneContactsAsk {} }
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 22)
+                .padding(.bottom, 28 + MainAction.size)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(BrandColor.canvas)
         .mainAction(
             systemImage: "person.badge.plus",
-            label: AppStrings.translate(appLocale, "contactsTasks.newContact")
+            label: AppStrings.translate(appLocale, "contactsTasks.newContact"),
+            isVisible: picked == nil
         ) {}
+    }
+
+    private var duplicates: some View {
+        DuplicatePairRows(
+            pairs: [
+                DuplicatePair(
+                    contact_a: "0104", name_a: "Dana Reyes", phone_a: "+14155550104",
+                    contact_b: "0105", name_b: "Dana Reyes", phone_b: "+14155550105",
+                    reason: ""
+                )
+            ],
+            onOpen: { _ in }
+        )
+        .stepsAside(isPicking: picked != nil)
+    }
+
+    private func row(_ contact: Contact) -> some View {
+        let isPicked = picked?.contains(contact.id) == true
+        return ContactRow(contact: contact, isPicked: picked == nil ? nil : isPicked)
+            .background(isPicked ? PickedMark.rowTint : Color.clear)
     }
 }
 #endif
@@ -1688,34 +1647,6 @@ private func previewContact(
 
 #Preview("Contacts tab") {
     ContactsTab(graph: AppGraph(), companyId: "preview-co")
-}
-
-#Preview("Contact rows") {
-    VStack {
-        PaperCard {
-            ContactRow(
-                contact: previewContact(
-                    id: "ct1",
-                    phone: "+14165550134",
-                    name: "Dana Whitcomb",
-                    lastActivityAt: "2026-07-15T18:00:00Z"
-                )
-            )
-            RowDivider()
-            ContactRow(
-                contact: previewContact(
-                    id: "ct2",
-                    phone: "+14155550188",
-                    name: nil,
-                    optedOut: true,
-                    lastActivityAt: "2026-07-01T12:00:00Z"
-                )
-            )
-        }
-        .padding(18)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(BrandColor.canvas)
 }
 
 #Preview("New contact sheet") {

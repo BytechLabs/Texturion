@@ -57,3 +57,46 @@ func advanceWatermark(current: String?, candidate: String) -> String {
     }
     return candidateInstant > currentInstant ? candidate : current
 }
+
+/// One row of the list: a notification, or the texts of one conversation on one day.
+struct NotificationGroup {
+    /// The newest of them.
+    var newest: NotificationItem
+    var count = 1
+    /// What pressing the row marks read.
+    var unread: [NotificationItem]
+}
+
+/// The texts of one conversation on one calendar day are one row, where the newest of them was.
+/// Everything else keeps a row of its own. The website and Android group the same way.
+func groupNotifications(
+    _ items: [NotificationItem], calendar: Calendar = .current
+) -> [NotificationGroup] {
+    struct Day: Hashable {
+        let conversationId: String
+        let start: Date
+    }
+    var groups: [NotificationGroup] = []
+    var places: [Day: Int] = [:]
+    for item in items {
+        var day: Day?
+        if item.type == NotificationType.inboundMessage, let conversationId = item.conversation_id,
+           let at = parseWireTimestamp(item.created_at)
+        {
+            day = Day(conversationId: conversationId, start: calendar.startOfDay(for: at))
+        }
+        if let day, let place = places[day] {
+            groups[place].count += 1
+            if item.unread { groups[place].unread.append(item) }
+            if let at = parseWireTimestamp(item.created_at),
+               let newest = parseWireTimestamp(groups[place].newest.created_at), at > newest
+            {
+                groups[place].newest = item
+            }
+        } else {
+            if let day { places[day] = groups.count }
+            groups.append(NotificationGroup(newest: item, unread: item.unread ? [item] : []))
+        }
+    }
+    return groups
+}

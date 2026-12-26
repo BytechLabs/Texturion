@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 export interface ChoiceCard<T extends string> {
   value: T;
   label: string;
-  /** What choosing it means, one or two lines under the label. */
+  /** What choosing it means, one or two lines under the label. A line break starts a new one. */
   description?: string;
 }
 
@@ -93,7 +93,7 @@ export function ChoiceCards<T extends string>({
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium">{option.label}</span>
               {option.description && (
-                <span className="mt-0.5 block text-sm text-muted-foreground">
+                <span className="mt-0.5 block text-sm whitespace-pre-line text-muted-foreground">
                   {option.description}
                 </span>
               )}

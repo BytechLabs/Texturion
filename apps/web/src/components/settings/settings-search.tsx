@@ -34,15 +34,15 @@ export function settingPlace(label: string, page: string, group: string): string
  * The settings that match `query` for this viewer, from the one shared index.
  * A section the viewer's role cannot open is never searched.
  */
-export function useSettingsHits(query: string): SettingsHit[] {
+export function useSettingsHits(query: string, typos = true): SettingsHit[] {
   const t = useT();
   const { role } = useActiveCompany();
   const locale = t.locale.startsWith("fr") ? "fr" : "en";
   return useMemo(
     () =>
-      searchSettings(query, locale, (section) =>
-        canSeeSettingsSection(section, role),
-      ).flatMap((result: SettingsSearchResult) => {
+      searchSettings(query, locale, (section) => canSeeSettingsSection(section, role), "web", {
+        typos,
+      }).flatMap((result: SettingsSearchResult) => {
         const section = settingsSectionOf(result.entry.section, result.entry.page);
         if (!section) return [];
         return [
@@ -55,7 +55,7 @@ export function useSettingsHits(query: string): SettingsHit[] {
           },
         ];
       }),
-    [query, locale, role, t],
+    [query, locale, role, t, typos],
   );
 }
 

@@ -2,6 +2,7 @@ package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,7 @@ import com.loonext.android.core.model.CompanyAiSettings
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.features.compose.NoteAmber
 import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.PaperCard
@@ -47,6 +49,17 @@ private const val NEAR_LIMIT_SHARE = 0.8
 
 /** From here the sentence about the business shows how much room is left. */
 private const val DESCRIPTION_NEAR_MAX = 240
+
+private class LouRow(val anchor: String, val key: String)
+
+private val LOU_ROWS = listOf(
+    LouRow(anchor = "ai-replies", key = "suggest_reply"),
+    LouRow(anchor = "ai-catchup", key = "thread_summary"),
+    LouRow(anchor = "ai-task", key = "enrich"),
+    LouRow(anchor = "ai-voicemail", key = "voicemail_transcript"),
+    LouRow(anchor = "ai-intake", key = "voicemail_intake"),
+    LouRow(anchor = "ai-wrapup", key = "call_wrapup"),
+)
 
 /** Everything Lou does and its switches: the whole of the Lou tab, and Settings, Lou. */
 @Composable
@@ -93,40 +106,38 @@ internal fun LouSection(graph: AppGraph, companyId: String, role: String?) {
             is LoadState.Ready -> {
                 val settings = state.value
                 val description = settings.business_description.orEmpty()
-                if (canEdit || description.isNotBlank()) {
-                    BusinessDescription(graph, companyId, description, canEdit) { words ->
+                if (canEdit) {
+                    BusinessDescription(graph, companyId, description) { words ->
                         save(words)
                         show { it.copy(business_description = words) }
                     }
+                } else if (description.isNotBlank()) {
+                    Business { Text(description, style = MaterialTheme.typography.bodyMedium) }
                 }
-                PaperCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        val month = (usage as? LoadState.Ready)?.value?.ai.orEmpty()
-
-                        @Composable
-                        fun Skill(key: String) {
-                            val skill = LOU_SKILLS.getValue(key)
-                            SkillRow(graph, skill, skill.isOn(settings), month.find { it.key == key }, canEdit) { on ->
-                                show { skill.turn(it, on) }
-                                try {
-                                    save()
-                                } catch (cause: Exception) {
-                                    show { skill.turn(it, !on) }
-                                    throw cause
+                // Somebody who can't change them sees what is on, without a switch.
+                val rows = LOU_ROWS.filter { canEdit || LOU_SKILLS.getValue(it.key).isOn(settings) }
+                if (rows.isNotEmpty()) {
+                    PaperCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            val month = (usage as? LoadState.Ready)?.value?.ai.orEmpty()
+                            rows.forEachIndexed { index, row ->
+                                val skill = LOU_SKILLS.getValue(row.key)
+                                if (index > 0) RowDivider()
+                                SettingsRowAnchor(row.anchor) {
+                                    SkillRow(
+                                        graph, skill, skill.isOn(settings), month.find { it.key == row.key }, canEdit,
+                                    ) { on ->
+                                        show { skill.turn(it, on) }
+                                        try {
+                                            save()
+                                        } catch (cause: Exception) {
+                                            show { skill.turn(it, !on) }
+                                            throw cause
+                                        }
+                                    }
                                 }
                             }
                         }
-                        SettingsRowAnchor(anchor = "ai-replies") { Skill("suggest_reply") }
-                        RowDivider()
-                        SettingsRowAnchor(anchor = "ai-catchup") { Skill("thread_summary") }
-                        RowDivider()
-                        SettingsRowAnchor(anchor = "ai-task") { Skill("enrich") }
-                        RowDivider()
-                        SettingsRowAnchor(anchor = "ai-voicemail") { Skill("voicemail_transcript") }
-                        RowDivider()
-                        SettingsRowAnchor(anchor = "ai-intake") { Skill("voicemail_intake") }
-                        RowDivider()
-                        SettingsRowAnchor(anchor = "ai-wrapup") { Skill("call_wrapup") }
                     }
                 }
                 if (!canEdit) {
@@ -151,11 +162,11 @@ private fun SkillRow(
 ) {
     val locale = LocalAppLocale.current
     var error by remember { mutableStateOf<String?>(null) }
-    LabeledSwitchRow(
+    val how = t(skill.how, "button" to (skill.button?.let { t(it) } ?: ""))
+    if (!canEdit) ItemRow(t(skill.name), detail = plain(how)) else LabeledSwitchRow(
         label = t(skill.name),
-        supporting = t(skill.how, "button" to (skill.button?.let { t(it) } ?: "")),
+        supporting = how,
         checked = isOn,
-        enabled = canEdit,
         onCheckedChange = { next ->
             error = null
             graph.appScope.launch(Dispatchers.Main.immediate) {
@@ -183,13 +194,22 @@ private fun SkillRow(
     InlineError(error, Modifier.padding(bottom = 10.dp))
 }
 
+@Composable
+private fun Business(content: @Composable ColumnScope.() -> Unit) {
+    SettingsRowAnchor(anchor = "ai-business") {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(t("shell.louBusinessLabel"), style = MaterialTheme.typography.titleSmall)
+            content()
+        }
+    }
+}
+
 /** The one sentence Lou may repeat about the business, saved as it is typed. */
 @Composable
 private fun BusinessDescription(
     graph: AppGraph,
     companyId: String,
     saved: String,
-    canEdit: Boolean,
     onSave: suspend (String) -> Unit,
 ) {
     val locale = LocalAppLocale.current
@@ -216,7 +236,7 @@ private fun BusinessDescription(
         if (autosave.acceptServerValue(saved) && saved != draft.trim()) draft = saved
     }
 
-    SettingsCard(title = label, anchor = "ai-business") {
+    Business {
         OutlinedTextField(
             value = draft,
             onValueChange = {
@@ -237,7 +257,6 @@ private fun BusinessDescription(
                     if (draft.length >= DESCRIPTION_NEAR_MAX) Text("${draft.length} / $BUSINESS_DESCRIPTION_MAX")
                 }
             },
-            enabled = canEdit,
             minLines = 2,
             modifier = Modifier
                 .fillMaxWidth()

@@ -11595,6 +11595,15 @@ Both pages explained themselves at length, and what mattered most came last or h
 - The welcome for a new teammate has no line about notifications, because its button says it.
 - The word is "Sign in" everywhere, and a workspace is called a business while setting one up.
 
+## D257 - contacts, importing, notifications and Lou are plain lists (amends D20, D24, D123, D214)
+
+- **The list of contacts has one menu and one Filter button.** Select, Import contacts, Export and Blocked numbers are in the menu. Sorting is inside the filter and isn't counted as one. Any order but the name shows as a chip that puts it back. Rows have no buttons, and boxes to pick with only show while picking, or under the mouse on a computer. Members, who can only select, have that as a button in place of the menu.
+- **Two contacts that look like one person are one row** above the list. Pressing it asks which one to keep.
+- **One way to import.** The file says whether it is a CSV or a vCard. Each column is a row with one example, and pressing it shows the rest. Columns nobody recognised come first with a warning. Every column still needs an answer, and the consent question keeps its words.
+- The result says what was added and updated, then only who was left out and why.
+- **One customer's texts on one day are one notification**, with how many. Pressing it marks them all read.
+- **Lou's skills have one short line each.** People who can't change them see the skills that are on, without switches.
+
 ## D258 - feature, trade and country pages are one short shape (amends COPY-V2, D254)
 
 - **These pages share one shape**: a title, one line, one button with the price, a picture of the product, at most two things worth a picture, a few worth a sentence, and questions. `PageWords` holds what a page may say, in both languages.

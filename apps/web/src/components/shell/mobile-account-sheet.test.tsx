@@ -49,6 +49,7 @@ vi.mock("@/lib/supabase/browser", () => ({
 }));
 vi.mock("@/components/notifications/notification-bell", () => ({
   NotificationFeed: () => <div>feed</div>,
+  MarkAllRead: () => <button type="button">Mark all read</button>,
 }));
 vi.mock("./workspace-bits", () => ({
   WorkspaceNumbers: () => <div>numbers-strip</div>,

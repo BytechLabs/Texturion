@@ -94,6 +94,12 @@ describe("#719 settings search", () => {
     expect(anchorsOf("xyzzy")).toEqual([]);
   });
 
+  it("takes a word as typed when the caller found it elsewhere", () => {
+    expect(searchSettings("dana", "en", everything)).not.toEqual([]);
+    expect(searchSettings("dana", "en", everything, "web", { typos: false })).toEqual([]);
+    expect(searchSettings("time zone", "en", everything, "web", { typos: false })).not.toEqual([]);
+  });
+
   it("SS-7: a label match ranks above a synonym match", () => {
     const results = searchSettings("voicemail", "en", everything);
     const firstSynonym = results.findIndex((r) => r.rank === 1);

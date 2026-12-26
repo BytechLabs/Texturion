@@ -1,6 +1,8 @@
 package com.loonext.android.core.contacts
 
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.ImportResult
+import com.loonext.android.core.model.MessageLocale
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -258,20 +260,15 @@ class ContactImportTest {
         // "Status" means nothing until you see it holds `active` and
         // `unsubscribed`, and at that point the answer is obvious and the
         // opposite of the one a skimmer would give.
-        val line = ContactImport.Columns.valuesLine(listOf("active", "unsubscribed"))
-        assertTrue(line, line.contains("active"))
-        assertTrue(line, line.contains("unsubscribed"))
-        // "include", never "holds": these are the first ImportColumns.SAMPLE_LIMIT
-        // distinct values, and claiming to have listed the column would be a
-        // claim nobody checked.
-        assertTrue(line, line.contains("include"))
-        assertFalse(line, line.lowercase().contains("holds"))
-        // An empty column is still asked about, so it still needs a sentence —
-        // and the sentence has to say it is empty rather than say nothing.
-        assertTrue(
-            ContactImport.Columns.valuesLine(emptyList()),
-            ContactImport.Columns.valuesLine(emptyList()).contains("empty"),
-        )
+        val values = listOf("active", "unsubscribed")
+        assertEquals("active, and 1 more", ContactImport.Columns.exampleLine(values, 2, isWhole = false))
+        assertEquals("active, unsubscribed", ContactImport.Columns.exampleLine(values, 2, isWhole = true))
+        // The list is cut for a file with thousands of answers, and says so.
+        val cut = ContactImport.Columns.exampleLine(values, 900, isWhole = true)
+        assertTrue(cut, cut.contains("Showing 2 of the 900"))
+        // An empty column is still asked about, so it says that it is empty.
+        val empty = ContactImport.Columns.exampleLine(emptyList(), 0, isWhole = false)
+        assertTrue(empty, empty.contains("empty"))
     }
 
     @Test
@@ -295,46 +292,14 @@ class ContactImportTest {
     }
 
     @Test
-    fun `the per-column step names the consequence of a wrong answer`() {
-        // Somebody who ignores a do-not-call column here texts everybody it was
-        // protecting, and that sentence has to be in front of them while they
-        // answer — naming the outcome, not the procedure.
-        // #228: built through the catalogue now, and the `{answer}` slot is
-        // still filled from the control's own label rather than retyped.
-        val warning = ContactImport.Columns.wrongColumn()
-        assertTrue(warning, warning.contains(ContactImport.Columns.actionLabel("opted_out")))
-        assertTrue(warning, warning.contains("texted"))
-        assertTrue(warning, warning.contains("protecting"))
-        // And the LEAD says why the question is being asked at all. "We did not
-        // recognise these" invites "so skip them", which is the behaviour that
-        // caused #248 twice.
-        val lead = en(ContactImport.Columns.LEAD)
-        assertTrue(lead, lead.contains("does not guess"))
-    }
-
-    @Test
-    fun `a column is named by position as well as by header`() {
-        // The server names a column at fault by position ("column 3"), and two
-        // columns in one file are allowed to share a header — a name on its own
-        // cannot always say which. 1-based, so the two agree.
-        assertEquals("Column 3", ContactImport.Columns.positionLabel(2))
-        assertEquals("Column 1", ContactImport.Columns.positionLabel(0))
+    fun `a column without a header is called by its place`() {
         // A nameless column is asked about like any other. Round two withheld
         // these because its field matched columns BY NAME and no answer would
         // work; the declaration is by index, so there is now an answer — which is
         // what lets a cell past the end of the header row be accounted for.
-        assertTrue(ContactImport.Columns.headerLabel("").contains("no header"))
-        assertTrue(ContactImport.Columns.headerLabel("   ").contains("no header"))
-        assertTrue(ContactImport.Columns.headerLabel("Do Not Call").contains("Do Not Call"))
-    }
-
-    @Test
-    fun `the progress line counts what is answered, and does not start at zero`() {
-        // It opens at whatever the detector recognised. A progress line reading
-        // "0 of 7" on a screen that is four-sevenths finished is the reason
-        // people abandon a flow — and it would also be a lie.
-        assertEquals("4 of 7 answered", ContactImport.Columns.progressLine(4, 7))
-        assertEquals("0 of 1 answered", ContactImport.Columns.progressLine(0, 1))
+        assertEquals("Column 3 (no header)", ContactImport.Columns.headerLabel(2, ""))
+        assertEquals("Column 1 (no header)", ContactImport.Columns.headerLabel(0, "   "))
+        assertEquals("Do Not Call", ContactImport.Columns.headerLabel(0, "Do Not Call"))
     }
 
     @Test
@@ -348,24 +313,7 @@ class ContactImportTest {
     }
 
     @Test
-    fun `the vCard sheet says how blunt its blocking answer is`() {
-        // Declaring a property `opted_out` blocks EVERY card carrying it, whatever
-        // it says — a CATEGORIES of "Friends" alongside one of "DNC". Genuinely
-        // coarse, and somebody should know before they choose it rather than
-        // after.
-        val coarse = ContactImport.Properties.coarse()
-        assertTrue(coarse, coarse.contains("every card"))
-        assertTrue(
-            coarse,
-            coarse.contains(
-                ContactImport.Properties.actionLabel(VCardProperties.ACTION_OPTED_OUT),
-            ),
-        )
-        // And the lead says where a .vcf can say do-not-text at all, because
-        // nobody knows that: it is a note or a category, and nothing else.
-        val lead = en(ContactImport.Properties.LEAD)
-        assertTrue(lead, lead.contains("note"))
-        assertTrue(lead, lead.contains("categories"))
+    fun `every answer of the vCard sheet has words of its own`() {
         val labels = VCardProperties.ACTIONS.map { ContactImport.Properties.actionLabel(it) }
         assertEquals(labels.size, labels.toSet().size)
         for ((action, label) in VCardProperties.ACTIONS.zip(labels)) {
@@ -387,84 +335,109 @@ class ContactImportTest {
         assertTrue(
             ContactImport.tooLargeMessage(ContactImportKind.VCARD).contains("$vcardMb MB"),
         )
-        assertTrue(
-            ContactImport.limitsLine(ContactImportKind.CSV)
-                .contains("${ContactImport.MAX_ROWS / 1000},000 rows"),
+        assertEquals(
+            "A CSV or vCard file, up to ${ContactImport.MAX_ROWS / 1000},000 people.",
+            ContactImport.limitsLine(),
         )
         assertTrue(
-            ContactImport.limitsLine(ContactImportKind.VCARD)
-                .contains("${ContactImport.VCARD_MAX_CARDS / 1000},000 cards"),
-        )
-        assertTrue(
-            ContactImport.limitsLine(ContactImportKind.VCARD).contains("$vcardMb MB"),
+            "one sentence for both kinds of file, so its number must hold for both",
+            ContactImportKind.entries.all { it.maxEntries >= ContactImport.MAX_ROWS },
         )
     }
 
     @Test
-    fun `neither door claims an import can lift a STOP`() {
-        // The server can only ever ADD a block: the CSV path revives a REVOKED
-        // opt-out and inserts new ones, the vCard path never touches opt_outs.
-        // Copy that hinted otherwise would be the one promise about carrier
-        // truth we are not allowed to get wrong.
-        // #228: `optOutNote` is a catalogue key, so the sentence is read back
-        // out of the English map. STOP is a carrier keyword and stays STOP in
-        // both languages — a translated STOP is an opt-out nothing registers.
-        for (kind in ContactImportKind.entries) {
-            assertTrue(kind.name, en(kind.optOutNote).contains("STOP"))
-            assertTrue(kind.name, AppStrings.frCA[kind.optOutNote]?.contains("STOP") == true)
-        }
-        assertTrue(en(ContactImportKind.CSV.optOutNote).contains("opted-out column"))
-        // #248 round 3 changed the FACT this sentence reports, so the guard had
-        // to change with it: a .vcf CAN now say do-not-text, through a property
-        // somebody declared. The old wording ("a .vcf carries no opt-out column")
-        // was true of the parser and false of the format, and that gap is how
-        // CATEGORIES:DNC came to be dropped in silence.
-        assertTrue(en(ContactImportKind.VCARD.optOutNote).contains("do-not-text"))
-        for (kind in ContactImportKind.entries) {
-            assertFalse(
-                "${kind.name} must not claim a card cannot carry an opt-out",
-                en(kind.optOutNote).contains("no opt-out"),
-            )
-        }
+    fun `the kind of file is worked out from what is in it`() {
+        fun kind(name: String, text: String = "") = ContactImport.kindOf(name, text.toByteArray())
+        assertEquals(ContactImportKind.VCARD, kind("contacts.vcf"))
+        assertEquals(ContactImportKind.VCARD, kind("Contacts.VCARD"))
+        assertEquals(ContactImportKind.CSV, kind("crew.csv", "Phone,Name\n+14165550100,Ann"))
+        // A file passed on by a phone often arrives without its ending.
+        assertEquals(ContactImportKind.VCARD, kind("document", "\uFEFF\r\nbegin:vcard\nVERSION:3.0"))
+        assertEquals(ContactImportKind.CSV, kind("document", "Phone,Name"))
+        assertEquals(ContactImportKind.CSV, kind("empty"))
     }
 
     @Test
-    fun `the refusal heading counts the rows it is about`() {
-        // The server sends the number; the heading exists to say it. "Some
-        // customers" over a list of forty is the count nobody can act on, and
-        // this figure is the one a carrier audit actually asks for.
-        assertTrue(ContactImport.consentRefusedHeadline(40).contains("40"))
-        assertTrue(ContactImport.consentRefusedHeadline(1).contains("1"))
-        // And it says what the count is OF — a bare number over a red panel
-        // reads as a failure, which this is not.
-        for (count in listOf(1, 2, 40)) {
-            assertTrue(
-                count.toString(),
-                ContactImport.consentRefusedHeadline(count).contains("opted out"),
-            )
-        }
+    fun `the result is one line and leaves out what did not happen`() {
+        assertEquals("41 added, 3 updated", ContactImport.resultLine(41, 3))
+        assertEquals("1 added", ContactImport.resultLine(1, 0))
+        assertEquals("3 updated", ContactImport.resultLine(0, 3))
+        assertEquals("Nobody was added", ContactImport.resultLine(0, 0))
+        assertEquals("41 ajoutés, 3 mis à jour", ContactImport.resultLine(41, 3, "fr-CA"))
     }
 
     @Test
-    fun `the refusal heading reads correctly for a single customer`() {
-        // One refused row is the common case — a crew importing a book they
-        // have texted before hits exactly one old STOP — so "1 customers" is
-        // the version most people would see.
-        assertFalse(
-            ContactImport.consentRefusedHeadline(1),
-            ContactImport.consentRefusedHeadline(1).contains("customers"),
+    fun `a card's property is called what a person calls it`() {
+        assertEquals("Note", ContactImport.Properties.nameLabel("NOTE"))
+        assertEquals("Birthday", ContactImport.Properties.nameLabel("BDAY"))
+        assertEquals("Site Web", ContactImport.Properties.nameLabel("URL", MessageLocale.FR_CA))
+        assertEquals("Phone number (Heading)", ContactImport.Properties.nameLabel("TEL;X-ABLABEL"))
+        assertEquals("Category", ContactImport.Properties.nameLabel("CATEGORIES"))
+        assertEquals("Phone number type", ContactImport.Properties.nameLabel("TEL;TYPE"))
+        assertEquals("Phone number (X-LABEL)", ContactImport.Properties.nameLabel("TEL;X-LABEL"))
+        // One only its own app knows is shown as the file has it.
+        assertEquals("X-SPAM;TYPE", ContactImport.Properties.nameLabel("X-SPAM;TYPE"))
+    }
+
+    @Test
+    fun `people who had asked to stop are counted, and never called refused`() {
+        // They were imported. The file's own word for the row was the only thing refused.
+        assertEquals("1 stays opted out", ContactImport.staysOptedOutTitle(1))
+        assertEquals("40 stay opted out", ContactImport.staysOptedOutTitle(40))
+        assertEquals("1 reste désabonné", ContactImport.staysOptedOutTitle(1, MessageLocale.FR_CA))
+        assertEquals("2 restent désabonnés", ContactImport.staysOptedOutTitle(2, MessageLocale.FR_CA))
+    }
+
+    @Test
+    fun `the reasons this app knows are said in the reader's words`() {
+        assertEquals("No phone number", ContactImport.reasonLine("no phone number"))
+        assertEquals("No phone number", ContactImport.reasonLine("invalid phone: (empty)"))
+        assertEquals("12 isn't a US or Canada number", ContactImport.reasonLine("invalid phone: 12"))
+        assertEquals(
+            "Même numéro qu'un autre dans le fichier",
+            ContactImport.reasonLine("duplicate phone in file: +14165550100", MessageLocale.FR_CA),
         )
-        assertTrue(ContactImport.consentRefusedHeadline(1).contains("customer"))
-        assertTrue(ContactImport.consentRefusedHeadline(2).contains("customers"))
+        assertEquals("something new", ContactImport.reasonLine("something new"))
+        assertEquals("+14165550100", ContactImport.numberIn("already opted out: +14165550100"))
+        assertNull(ContactImport.numberIn("no phone number"))
+    }
+
+    private fun result(vararg rows: Int) = ImportResult(
+        imported = 0,
+        updated = 0,
+        skipped = rows.size,
+        errors = rows.map { ImportResult.ImportRowError(it, "no phone number") },
+    )
+
+    @Test
+    fun `a row is found by the number the server gives it`() {
+        // The server counts the header as 1 and a blank line like any other.
+        val csv = "Mobile,Last,First\n+14165550100,Reyes,Dana\n\n,Nair,Priya\n12,,\n,,"
+        val names = ImportNames.of(
+            ContactImportKind.CSV,
+            csv.toByteArray(),
+            listOf("0:phone:Mobile", "1:last_name:Last", "2:first_name:First"),
+            result(4, 5, 6),
+        )
+        assertEquals(mapOf(4 to "Priya Nair", 5 to "12"), names)
     }
 
     @Test
-    fun `the sheet states what ticking the box actually records`() {
-        // The server records the attestation ONLY where there is no basis yet
-        // and leaves an existing one alone (importConsentColumns). Copy saying
-        // "recorded for everyone" would describe the behaviour #248 removed.
-        val recorded = en(ContactImport.Copy.RECORDED)
-        assertTrue(recorded, recorded.contains("no consent recorded yet"))
-        assertTrue(recorded, recorded.contains("keep it"))
+    fun `a card goes by its own name, unless that is written in codes`() {
+        val vcf = """
+            BEGIN:VCARD
+            FN:Reyes\, Dana
+            END:VCARD
+            BEGIN:VCARD
+            FN;ENCODING=QUOTED-PRINTABLE:Ren=C3=A9
+            END:VCARD
+            BEGIN:VCARD
+            TEL:12
+            END:VCARD
+        """.trimIndent()
+        assertEquals(
+            mapOf(1 to "Reyes, Dana"),
+            ImportNames.of(ContactImportKind.VCARD, vcf.toByteArray(), emptyList(), result(1, 2, 3)),
+        )
     }
 }
