@@ -596,7 +596,7 @@ describe("a page the member arranged (#736)", () => {
     state.computer = true;
     show();
     fireEvent.click(line(/^Arrange this page$/));
-    expect(howItShows("Recent calls").textContent).toBe("Open, full width");
+    expect(howItShows("Recent calls").textContent).toBe("Open, wide");
   });
 
   it("moves one without dragging it", () => {

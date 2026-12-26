@@ -20,5 +20,5 @@ export const PANEL_SIZE_KEYS: Record<PanelSize, MessageKey> = {
   line: "inbox.forYouSizeLine",
   third: "inbox.forYouSizeThird",
   two_thirds: "inbox.forYouSizeTwoThirds",
-  full: "inbox.forYouSizeFull",
+  full: "inbox.forYouSizeTwoThirds",
 };

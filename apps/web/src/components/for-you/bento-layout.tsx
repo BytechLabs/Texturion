@@ -11,7 +11,7 @@ export const BENTO_GAP = 24;
 
 /** Columns for the width the page actually has, which the sidebar changes. */
 export function columnsForWidth(width: number): number {
-  if (width >= 1040) return 3;
+  if (width >= 960) return 3;
   if (width >= 680) return 2;
   return 1;
 }
@@ -24,11 +24,12 @@ export interface BentoCell {
 }
 
 /**
- * Columns a cell takes. What needs somebody has the room and the rest stands
- * beside it, down to one column.
+ * Columns a cell takes. What needs somebody has the room, with the widest
+ * panels under it and the rest in the column beside them.
  */
 function cellSpan({ size }: BentoCell, columns: number): number {
-  return size === "needs" ? Math.max(1, columns - 1) : Math.min(PANEL_SPAN[size], columns);
+  const main = Math.max(1, columns - 1);
+  return size === "needs" ? main : Math.min(PANEL_SPAN[size], main);
 }
 
 /** The width of a frame `span` columns wide, as a share of the container. */

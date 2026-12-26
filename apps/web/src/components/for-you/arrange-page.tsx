@@ -1,6 +1,6 @@
 "use client";
 
-import { LAYOUT_PANEL_IDS, PANEL_SIZES } from "@loonext/shared";
+import { LAYOUT_PANEL_IDS } from "@loonext/shared";
 import type { LayoutEntry, LayoutPanelId, PanelSize } from "@loonext/shared";
 import { GripVertical } from "lucide-react";
 import { useRef, useState } from "react";
@@ -65,11 +65,12 @@ export function ArrangePage({
     setDragged(null);
   };
 
-  const sizes: PanelSize[] = hasWidths ? [...PANEL_SIZES] : ["line", "third"];
+  const sizes: PanelSize[] = hasWidths ? ["line", "third", "two_thirds"] : ["line", "third"];
+  // The widest choice here stands for any wider one that was saved, which it keeps.
+  const widest = sizes.at(-1);
   const options = (size: PanelSize | undefined) => [
-    // A phone keeps the width a computer chose.
     ...sizes.map((option) => ({
-      value: option === "third" && !hasWidths && size && size !== "line" ? size : option,
+      value: option === widest && size && !sizes.includes(size) ? size : option,
       label: t(PANEL_SIZE_KEYS[option]),
     })),
     { value: "hidden", label: t("inbox.forYouSizeHidden") },
