@@ -59,6 +59,8 @@ async function audit(browser, { path, enforced }) {
       }
     });
   });
+  // The policy is asked before the network is, so nothing has to be fetched from elsewhere.
+  await page.route((url) => url.origin !== BASE, (route) => route.abort());
   const response = await page.goto(`${BASE}${path}`, { waitUntil: "load" });
   const header = enforced ? "content-security-policy" : "content-security-policy-report-only";
   if (!(await response.allHeaders())[header]?.includes("'nonce-")) {
@@ -67,7 +69,7 @@ async function audit(browser, { path, enforced }) {
   // React has taken over the page once its elements carry React's own keys.
   await page
     .waitForFunction(() =>
-      [...document.querySelectorAll("a, button")].some((element) =>
+      [...document.querySelectorAll("body *")].some((element) =>
         Object.keys(element).some((key) => key.startsWith("__react"))), null, { timeout: 30_000 })
     .catch(() => failures.push(`${path} never became interactive.`));
   failures.push(...refused.map((line) => `${path} ${line}`));
