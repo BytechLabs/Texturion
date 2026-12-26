@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { regionNames } from "@loonext/shared/area-codes";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import type { SubmitEvent } from "react";
 import { useForm, useFormContext } from "react-hook-form";
 import { z } from "zod";
 
@@ -332,7 +333,7 @@ function BusinessIdentity() {
     }
   }
 
-  async function onContinue(event: React.FormEvent) {
+  async function onContinue(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (part !== "contact") {
       const isFilled = await form.trigger(PART_FIELDS[part], { shouldFocus: true });

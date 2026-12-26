@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeTranslate } from "@/i18n/translate";
 import { PLAN_PRICING } from "@/lib/api/types";
+import type * as Porting from "@/lib/api/porting";
 import type { CompanyView } from "@/lib/api/types";
 
 import PlanStepPage from "./page";
@@ -48,7 +49,7 @@ vi.mock("@/lib/api/onboarding", () => ({
 }));
 
 vi.mock("@/lib/api/porting", async (original) => ({
-  ...(await original<typeof import("@/lib/api/porting")>()),
+  ...(await original<typeof Porting>()),
   usePortRequestsForCompany: () => ({ data: { data: wizard.ports }, isPending: false }),
 }));
 

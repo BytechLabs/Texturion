@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/ui/load-error";
@@ -139,30 +140,36 @@ export function NumberPicker({
   function renderRow(phoneNumber: string, region: string | null) {
     const on = selected === phoneNumber;
     return (
-      <button
+      <div
         key={phoneNumber}
-        type="button"
-        role="radio"
-        aria-checked={on}
-        onClick={() => onSelect(phoneNumber)}
         className={cn(
-          "flex w-full items-center gap-3 px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-          on ? "bg-accent/40" : "hover:bg-accent/20",
+          "flex items-center transition-colors",
+          on ? "bg-accent/40 pr-3" : "hover:bg-accent/20",
         )}
       >
-        <SelectDot on={on} />
-        <span
-          className={cn(
-            "flex-1 text-base tabular-nums",
-            on ? "font-semibold text-primary" : "font-medium",
-          )}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={on}
+          onClick={() => onSelect(phoneNumber)}
+          className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
-          {formatPhone(phoneNumber)}
-        </span>
-        {region ? (
-          <span className="shrink-0 text-[13px] text-muted-foreground">{region}</span>
-        ) : null}
-      </button>
+          <SelectDot on={on} />
+          <span
+            className={cn(
+              "flex-1 text-base tabular-nums",
+              on ? "font-semibold text-primary" : "font-medium",
+            )}
+          >
+            {formatPhone(phoneNumber)}
+          </span>
+          {region ? (
+            <span className="shrink-0 text-[13px] text-muted-foreground">{region}</span>
+          ) : null}
+        </button>
+        {/* Only on the chosen one, so the list has no button on every row. */}
+        {on ? <CopyablePhoneNumber number={phoneNumber} iconOnly /> : null}
+      </div>
     );
   }
 

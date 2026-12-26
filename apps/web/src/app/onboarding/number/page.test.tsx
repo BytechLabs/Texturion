@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/i18n/provider";
+import type * as Porting from "@/lib/api/porting";
 import type { CompanyView } from "@/lib/api/types";
 
 import NumberStepPage from "./page";
@@ -35,7 +36,7 @@ vi.mock("@/lib/api/onboarding", () => ({
 }));
 
 vi.mock("@/lib/api/porting", async (original) => ({
-  ...(await original<typeof import("@/lib/api/porting")>()),
+  ...(await original<typeof Porting>()),
   usePortRequestsForCompany: () => ({ data: { data: wizard.ports }, isLoading: false }),
   useWithdrawPortForCompany: () => ({ mutateAsync: withdraw }),
 }));
