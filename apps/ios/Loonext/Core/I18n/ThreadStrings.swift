@@ -132,7 +132,7 @@ enum ThreadStrings {
             // --- Status ---------------------------------------------------
             "thread.statusNew": "New",
             "thread.statusOpen": "Open",
-            "thread.statusWaiting": "Waiting",
+            "thread.statusWaiting": "Waiting on them",
             "thread.statusClosed": "Closed",
 
             // --- Day dividers ---------------------------------------------
@@ -697,7 +697,7 @@ enum ThreadStrings {
             "thread.snoozeWhenTomorrow": "tomorrow, {time}",
             "thread.snoozeWhenWeekday": "{weekday}, {time}",
             "thread.snoozeWhenDate": "{date}",
-            "thread.snoozeLeadBack": "Back {when}",
+            "thread.snoozeLeadBack": "Snoozed, back {when}",
             "thread.snoozeLeadChase": "Chase {when}",
             "thread.snoozeLeadSnoozedToast": "Snoozed, back {when}",
             "thread.snoozeLeadRemindToast": "I'll remind you, back {when}",
@@ -965,7 +965,7 @@ enum ThreadStrings {
             // --- Status ---------------------------------------------------
             "thread.statusNew": "Nouveau",
             "thread.statusOpen": "Ouvert",
-            "thread.statusWaiting": "En attente",
+            "thread.statusWaiting": "En attente du client",
             "thread.statusClosed": "Fermé",
 
             // --- Day dividers ---------------------------------------------
@@ -1566,7 +1566,7 @@ enum ThreadStrings {
             "thread.snoozeWhenTomorrow": "demain, {time}",
             "thread.snoozeWhenWeekday": "{weekday}, {time}",
             "thread.snoozeWhenDate": "le {date}",
-            "thread.snoozeLeadBack": "De retour {when}",
+            "thread.snoozeLeadBack": "Reportée, de retour {when}",
             "thread.snoozeLeadChase": "Relancer {when}",
             "thread.snoozeLeadSnoozedToast": "Reportée, de retour {when}",
             "thread.snoozeLeadRemindToast": "Je vous le rappellerai, de retour {when}",

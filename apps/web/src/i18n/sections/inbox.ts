@@ -109,23 +109,22 @@ export const inboxEn = {
 
   // --- The status pill (status-pill.tsx) ------------------------------------
   /*
-   * Shorter than the filter chips above on purpose: a pill sits inside a row
-   * that already says who and when, so `statusWaitingOnThem`'s extra words
-   * would push the name out (phone-header-is-full).
+   * "Waiting" alone, under a customer's name, reads as the customer waiting for
+   * us. So it says who waits for whom, as the filter above does.
    */
   pillNew: "New",
   pillOpen: "Open",
-  pillWaiting: "Waiting",
+  pillWaiting: "Waiting on them",
   pillClosed: "Closed",
   /*
-   * The same four INSIDE a sentence — "Sam marked this waiting" (the thread's
+   * The same four INSIDE a sentence — "Sam marked this waiting on them" (the thread's
    * system lines). A lowercased pill label is the version that breaks: French
    * capitalises differently and a `.toLowerCase()` over translated copy is a
    * rule about English hiding in a helper.
    */
   pillNewInSentence: "new",
   pillOpenInSentence: "open",
-  pillWaitingInSentence: "waiting",
+  pillWaitingInSentence: "waiting on them",
   pillClosedInSentence: "closed",
 
   // --- The virtualized list (conversation-list.tsx) -------------------------
@@ -616,11 +615,11 @@ export const inboxFr: Translated<typeof inboxEn> = {
   // --- The status pill -------------------------------------------------------
   pillNew: "Nouvelle",
   pillOpen: "Ouverte",
-  pillWaiting: "En attente",
+  pillWaiting: "En attente du client",
   pillClosed: "Fermée",
   pillNewInSentence: "nouvelle",
   pillOpenInSentence: "ouverte",
-  pillWaitingInSentence: "en attente",
+  pillWaitingInSentence: "en attente du client",
   pillClosedInSentence: "fermée",
 
   // --- The virtualized list --------------------------------------------------

@@ -52,7 +52,7 @@ describe(deferralReturnLabel, () => {
   it("pins the English words", () => {
     const en = makeTranslate("en");
     expect(deferralReturnLabel(THURSDAY.toISOString(), "back", en, NOW)).toBe(
-      "Back Thursday, 8:00 AM",
+      "Snoozed, back Thursday, 8:00 AM",
     );
   });
 

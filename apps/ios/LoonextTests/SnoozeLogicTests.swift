@@ -191,7 +191,7 @@ final class SnoozeLogicTests: XCTestCase {
 
     func testTheLabelNamesTheMomentItComesBack() {
         let en = MessageLocale.en
-        XCTAssertEqual(label(15, day: 5, .back, en), "Back at 3:00 PM")
+        XCTAssertEqual(label(15, day: 5, .back, en), "Snoozed, back at 3:00 PM")
         XCTAssertEqual(label(8, day: 6, .chase, en), "Chase tomorrow, 8:00 AM")
         XCTAssertEqual(label(8, day: 8, .snoozedToast, en), "Snoozed, back Saturday, 8:00 AM")
         XCTAssertEqual(label(8, day: 12, .remindToast, en), "I'll remind you, back Aug 12")
@@ -204,7 +204,7 @@ final class SnoozeLogicTests: XCTestCase {
 
     func testAFrenchReaderGetsEveryPartOfTheLabelInFrench() {
         let fr = MessageLocale.frCA
-        XCTAssertEqual(label(15, day: 5, .back, fr), "De retour à 15 h 00")
+        XCTAssertEqual(label(15, day: 5, .back, fr), "Reportée, de retour à 15 h 00")
         XCTAssertEqual(label(8, day: 6, .chase, fr), "Relancer demain, 8 h 00")
         XCTAssertEqual(label(8, day: 8, .snoozedToast, fr), "Reportée, de retour samedi, 8 h 00")
         XCTAssertEqual(label(8, day: 12, .remindToast, fr), "Je vous le rappellerai, de retour le 12 août")

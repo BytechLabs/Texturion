@@ -115,7 +115,7 @@ object ThreadStrings : AppStrings.Section {
         // --- Status ------------------------------------------------------
         "thread.statusNew" to "New",
         "thread.statusOpen" to "Open",
-        "thread.statusWaiting" to "Waiting",
+        "thread.statusWaiting" to "Waiting on them",
         "thread.statusClosed" to "Closed",
 
         // --- Day dividers -------------------------------------------------
@@ -725,7 +725,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.snoozeWhenTomorrow" to "tomorrow, {time}",
         "thread.snoozeWhenWeekday" to "{weekday}, {time}",
         "thread.snoozeWhenDate" to "{date}",
-        "thread.snoozeLeadBack" to "Back {when}",
+        "thread.snoozeLeadBack" to "Snoozed, back {when}",
         "thread.snoozeLeadChase" to "Chase {when}",
         "thread.snoozeLeadSnoozedToast" to "Snoozed, back {when}",
         "thread.snoozeLeadRemindToast" to "I'll remind you, back {when}",
@@ -954,7 +954,7 @@ object ThreadStrings : AppStrings.Section {
         // --- Status ------------------------------------------------------
         "thread.statusNew" to "Nouveau",
         "thread.statusOpen" to "Ouvert",
-        "thread.statusWaiting" to "En attente",
+        "thread.statusWaiting" to "En attente du client",
         "thread.statusClosed" to "Fermé",
 
         // --- Day dividers -------------------------------------------------
@@ -1597,7 +1597,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.snoozeWhenTomorrow" to "demain, {time}",
         "thread.snoozeWhenWeekday" to "{weekday}, {time}",
         "thread.snoozeWhenDate" to "le {date}",
-        "thread.snoozeLeadBack" to "De retour {when}",
+        "thread.snoozeLeadBack" to "Reportée, de retour {when}",
         "thread.snoozeLeadChase" to "Relancer {when}",
         "thread.snoozeLeadSnoozedToast" to "Reportée, de retour {when}",
         "thread.snoozeLeadRemindToast" to "Je vous le rappellerai, de retour {when}",

@@ -384,7 +384,7 @@ class ConversationScreenTest {
 
     @Test fun `picture of one put off until later, waiting on them`() {
         show(Given(firstTexts, happened, detail = ""","snoozed_until":"${from(50.0)}","snooze_kind":"snooze"""", status = "waiting"))
-        waitFor("Waiting")
+        waitFor("Waiting on them")
         shoot("thread-waiting")
     }
 
