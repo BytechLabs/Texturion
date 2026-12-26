@@ -259,6 +259,9 @@ const SUITES = [
   "sign_up_names",
   "webhook_secrets",
   "storage_bucket_limits",
+  "time_off",
+  // A repeating task books itself.
+  "repeating_visits",
 ];
 
 const args = process.argv.slice(2);

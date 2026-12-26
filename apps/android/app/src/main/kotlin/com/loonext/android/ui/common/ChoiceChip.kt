@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
 /**
@@ -31,6 +32,9 @@ fun ChoiceChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** A sign after the words, said as [markDescription]. */
+    mark: ImageVector? = null,
+    markDescription: String? = null,
 ) {
     FilterChip(
         selected = chosen,
@@ -49,6 +53,7 @@ fun ChoiceChip(
         } else {
             null
         },
+        trailingIcon = mark?.let { { Icon(it, contentDescription = markDescription, modifier = Modifier.size(FilterChipDefaults.IconSize)) } },
         shape = CircleShape,
         border = null,
         colors = FilterChipDefaults.filterChipColors(
@@ -57,6 +62,7 @@ fun ChoiceChip(
             selectedContainerColor = MaterialTheme.colorScheme.primary,
             selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
             selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+            selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
         ),
     )
 }

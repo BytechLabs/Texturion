@@ -77,7 +77,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-0.5 right-0.5 grid size-11 place-items-center rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none md:top-4 md:right-4 md:size-4 data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="absolute top-0.5 right-0.5 grid size-11 place-items-center rounded-md opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden focus-visible:ring-inset disabled:pointer-events-none md:top-2 md:right-2 md:size-8 data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
             <span className="sr-only">{t("common.close")}</span>
@@ -101,10 +101,13 @@ function DialogHeader({ className, ...props }: ComponentProps<"div">) {
 function DialogFooter({
   className,
   showCloseButton = false,
+  isPinned = false,
   children,
   ...props
 }: ComponentProps<"div"> & {
   showCloseButton?: boolean
+  /** Stays in view while a long dialog scrolls behind it. */
+  isPinned?: boolean
 }) {
   const t = useT()
   return (
@@ -112,6 +115,7 @@ function DialogFooter({
       data-slot="dialog-footer"
       className={cn(
         "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+        isPinned && "sticky -bottom-6 z-10 -mx-6 -mb-6 bg-background px-6 pt-3 pb-6",
         className
       )}
       {...props}

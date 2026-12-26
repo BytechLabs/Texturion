@@ -2,18 +2,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeTranslate } from "@/i18n/translate";
 
-import { addMinutes, changeFor, customerToText, minutesBetween, nextWorkingDay, textNews, usualTimes, visitOf, withDaysOf } from "./planner-data";
+import { addMinutes, changeFor, clashOf, customerToText, minutesBetween, nextWorkingDay, textNews, usualTimes, visitOf, withDaysOf } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23"];
 
 function person(id: string, days: Partial<PlannerPerson["days"]> = {}): PlannerPerson {
   const usual = Object.fromEntries(DAYS.map((date) => [date, { off: false, start: "08:00", end: "17:00", free: "08:00" }]));
-  return { id, name: id, hours: {}, own_hours: false, days: { ...usual, ...days } as PlannerPerson["days"] };
+  return { id, name: id, hours: {}, own_hours: false, time_off: [], days: { ...usual, ...days } as PlannerPerson["days"] };
 }
 
 function task(id: string, minutes: number | null = null): PlannerTask {
-  return { id, title: id, due: null, done: false, booked: false, minutes, assignee_ids: [], customer_text: null };
+  return { id, title: id, due: null, done: false, booked: false, repeats: false, repeat: null, minutes, assignee_ids: [], customer_text: null };
 }
 
 function booking(id: string, fields: Partial<PlannerBooking> = {}): PlannerBooking {
@@ -56,6 +56,40 @@ describe("what a booking starts with", () => {
       "2026-12-22": { off: true, start: "08:00", end: "17:00", free: "08:00" },
     })];
     expect(nextWorkingDay(week([], people), "sam", "2026-12-21")).toBe("2026-12-23");
+  });
+});
+
+describe("what is wrong with a booking while it is made", () => {
+  const open = { mon: { open: "08:00", close: "17:00" } };
+  const sam = { ...person("sam", { "2026-12-23": { off: true, start: "08:00", end: "17:00", free: "08:00" } }), hours: open };
+  const busy = booking("b1", { task_id: "quote" });
+  const crew = week([busy], [sam, person("mia")]);
+  const at = (start: string, end: string, assigneeIds = ["sam"], dates = ["2026-12-22"]) => ({ taskId: "paint", assigneeIds, dates, start, end });
+
+  it("says who is busy, off or outside their hours", () => {
+    expect(clashOf(crew, at("10:30", "12:00"))).toEqual({ reason: "overlap", title: "quote" });
+    expect(clashOf(crew, at("09:00", "11:00", ["mia", "sam"]))).toEqual({ reason: "overlap", title: "quote" });
+    expect(clashOf(crew, at("11:00", "12:00", ["sam"], ["2026-12-22", "2026-12-23"]))).toEqual({ reason: "off" });
+    expect(clashOf(crew, at("07:30", "08:30"))).toEqual({ reason: "hours" });
+    expect(clashOf(crew, at("22:00", "02:00"))).toEqual({ reason: "hours" });
+  });
+
+  it("says nothing when there is nothing wrong", () => {
+    expect(clashOf(crew, at("11:00", "13:00"))).toBeNull();
+    expect(clashOf(crew, at("09:00", "11:00", []))).toBeNull();
+    // Nobody set hours, and a day that has passed is nobody's problem.
+    expect(clashOf(crew, at("06:00", "07:00", ["mia"]))).toBeNull();
+    expect(clashOf({ ...crew, today: "2026-12-23" }, at("09:00", "11:00"))).toBeNull();
+    expect(clashOf(crew, { ...at("10:00", "12:00"), taskId: "quote" })).toBeNull();
+    // What is done is in nobody's way.
+    expect(clashOf({ ...crew, tasks: [task("paint"), { ...task("quote"), done: true }] }, at("10:00", "12:00"))).toBeNull();
+  });
+
+  it("shows what the server found until the visit is changed", () => {
+    const visit = { ...booking("b2", { start: "13:00", end: "14:00" }), warning: { reason: "travel" as const, minutes: 20 } };
+    expect(clashOf(crew, at("13:00", "14:00"), [visit])).toEqual(visit.warning);
+    expect(clashOf(crew, at("13:30", "14:30"), [visit])).toBeNull();
+    expect(clashOf(crew, at("13:00", "14:00", []), [visit])).toBeNull();
   });
 });
 

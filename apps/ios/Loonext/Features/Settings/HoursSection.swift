@@ -152,8 +152,11 @@ private struct BusinessHoursCard: View {
 struct WeekdayRow: View {
     @Binding var day: DayForm
     let enabled: Bool
+    /// What a day off is called, which differs for a person and a business.
+    var closedKey = "settings.hoursClosed"
 
     @Environment(\.appLocale) private var appLocale
+    @State private var isOpen = false
 
     private func t(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
@@ -168,13 +171,16 @@ struct WeekdayRow: View {
                     .disabled(!enabled)
                 Text(dayName).font(.golos(15))
                 Spacer()
-                if !day.enabled {
-                    Text(t("settings.hoursClosed"))
+                if day.enabled {
+                    hours
+                } else {
+                    Text(t(closedKey))
                         .font(.golos(15))
                         .foregroundStyle(.secondary)
                 }
             }
-            if day.enabled {
+            .frame(minHeight: 44)
+            if day.enabled, isOpen {
                 HStack(spacing: 10) {
                     timePicker(t("settings.hoursOpen"), value: $day.open)
                     Text(t("settings.hoursTo"))
@@ -184,7 +190,32 @@ struct WeekdayRow: View {
                 }
             }
         }
-        .padding(.vertical, 4)
+    }
+
+    /// The hours in one line. Pressing them opens the two times.
+    private var hours: some View {
+        let range = TimestampFormat.clockRange(
+            wallClockDate(day.open), wallClockDate(day.close), locale: appLocale, timeZone: .gmt
+        )
+        return Button { isOpen.toggle() } label: {
+            HStack(spacing: 6) {
+                if !isOpen {
+                    Text(range)
+                        .font(.golos(15))
+                        .monospacedDigit()
+                }
+                Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                    .font(.scaled(IconSize.small, weight: .semibold))
+                    .foregroundStyle(BrandColor.muted600)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(BrandColor.ink)
+            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel("\(dayName), \(range)")
     }
 
     private var dayName: String { weekdayLabel(day.weekday, locale: appLocale) }

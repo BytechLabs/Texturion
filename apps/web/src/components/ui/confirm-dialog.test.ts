@@ -41,6 +41,7 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/contacts/new-contact-dialog.tsx": "form: a new contact",
   "components/contacts/phone-picker-dialog.tsx": "picker: one of a contact's numbers",
   "components/contacts/vcard-import-dialog.tsx": "multi-step vCard import",
+  "components/tasks/time-off-form.tsx": "picker: the days somebody is away",
   "components/onboarding/member-orientation.tsx":
     "welcome: a new teammate reads it, and nothing is being confirmed",
   "components/ownership/handover-confirm-dialog.tsx":

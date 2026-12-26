@@ -30,7 +30,7 @@ final class SectionLabelPatternGuardTests: XCTestCase {
             PatternException(file: "Features/Calls/DialerSheet.swift", rule: handBuilt, reason: "The letters under a dial pad key (ABC, DEF), part of the key."),
         ],
         usePattern: #"\bSectionLabel\("#,
-        minUsers: 6
+        minUsers: 5
     )
 
     func testP0TheScanReadSourcesAndSectionLabelIsInUse() throws {

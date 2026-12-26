@@ -21,6 +21,7 @@ class SelectFieldGuardTest {
         roster = listOf(
             GuardException("ui/common/RecordMenu.kt", menu, 1, "The record menu itself: a list of actions on a record."),
             GuardException("ui/common/ListFilterHeader.kt", menu, 1, "The saved views menu: opens a view, saves one, deletes one."),
+            GuardException("ui/common/ActionMenu.kt", menu, 1, "What can be done with one line of a list: actions."),
             GuardException("features/compose/AttachmentPicker.kt", menu, 1, "Opens the camera, photo library, or file picker."),
             GuardException("features/contacts/ContactsTab.kt", menu, 1, "The import menu: CSV or vCard, each starts a flow."),
             GuardException("features/tasks/TasksTab.kt", menu, 1, "The page's overflow: actions."),

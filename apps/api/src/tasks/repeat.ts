@@ -59,7 +59,7 @@ export const scopeSchema = z.enum(["this", "future"]);
 const SERIES_COLUMNS =
   "id,kind,unit,every,weekdays,month_day,nth,nth_weekday,ends_kind,ends_on,ends_after,paused,stopped_at,remind_customer";
 
-interface SeriesRow {
+export interface SeriesRow {
   id: string;
   kind: "schedule" | "after_done";
   unit: "day" | "week" | "month" | "year";

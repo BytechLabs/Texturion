@@ -3,6 +3,8 @@ import type { BusinessHours, Weekday } from "@loonext/shared";
 
 import { assignedPlan, dispatchConflicts } from "./dispatch";
 import type { DispatchChange, DispatchDay, DispatchPlan, StoredPlan, WorkerHours } from "./dispatch";
+import { publicRepeat } from "./repeat";
+import type { PublicRepeat } from "./repeat";
 import { visitTextSendAt } from "./visit-texts";
 
 const MINUTE = 60_000;
@@ -47,6 +49,8 @@ export interface PlannerWeek {
     /** The week they normally work, which is the workspace's unless they have their own. */
     hours: BusinessHours;
     own_hours: boolean;
+    /** Days they are away, from today on. */
+    time_off: { id: string; from: string; to: string }[];
     /** By date: whether they're off, their working day, and when they're next free. */
     days: Record<string, { off: boolean; start: string; end: string; free: string }>;
   }[];
@@ -57,6 +61,10 @@ export interface PlannerWeek {
     done: boolean;
     /** It has a visit today or later. One that is over puts the task back on the list to book. */
     booked: boolean;
+    /** It is booked again by itself each time it comes round. */
+    repeats: boolean;
+    /** How it repeats, or did before it was stopped. */
+    repeat: PublicRepeat | null;
     minutes: number | null;
     assignee_ids: string[];
     /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
@@ -139,10 +147,10 @@ function nextFree(plan: StoredPlan, day: DispatchDay, assigneeId: string, now: n
   return wallClock(free > lastStart ? earliest : free, plan.timezone).time;
 }
 
-function warnings(plan: DispatchPlan, now: number): Map<string, PlannerWarning> {
+/** The plan as it is checked: work carries on around a break, and a changed address is still a visit. */
+export function loosePlan(plan: DispatchPlan): DispatchPlan {
   const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
-  // Work carries on around a break, and a changed address is still a visit.
-  const loose: DispatchPlan = {
+  return {
     ...plan,
     members: plan.members.map((member) => ({
       ...member,
@@ -154,13 +162,19 @@ function warnings(plan: DispatchPlan, now: number): Map<string, PlannerWarning> 
       return { ...block, visit, address_confirmed: visit };
     }),
   };
-  const upcoming = new Set(plan.blocks.flatMap((block) =>
-    ms(block.ends_at) > now && !tasks.get(block.task_id)?.done ? [block.id] : []));
+}
+
+function warnings(plan: DispatchPlan, now: number): Map<string, PlannerWarning> {
+  const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
+  // What is done is in nobody's way, and needs no look itself.
+  const blocks = plan.blocks.filter((block) => !tasks.get(block.task_id)?.done);
+  const loose = loosePlan({ ...plan, blocks });
+  const upcoming = new Set(blocks.flatMap((block) => ms(block.ends_at) > now ? [block.id] : []));
   const found = new Map<string, PlannerWarning>();
   for (const { id, reason, minutes } of dispatchConflicts(loose, upcoming)) {
-    const block = plan.blocks.find((candidate) => candidate.id === id);
+    const block = blocks.find((candidate) => candidate.id === id);
     if (!block || reason === "address") continue;
-    const overlapping = plan.blocks.find((other) => other.id !== id && other.assignee_id === block.assignee_id &&
+    const overlapping = blocks.find((other) => other.id !== id && other.assignee_id === block.assignee_id &&
       ms(other.starts_at) < ms(block.ends_at) && ms(other.ends_at) > ms(block.starts_at));
     const day = plan.days.find((value) => ms(value.start) <= ms(block.starts_at) && ms(block.starts_at) < ms(value.end));
     if (overlapping) found.set(id, { reason: "overlap", title: tasks.get(overlapping.task_id)?.title });
@@ -185,8 +199,8 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   return {
     today,
     days: plan.days.map((day) => day.date),
-    people: plan.members.map(({ id, name, shifts = {} }) => ({
-      id, name,
+    people: plan.members.map(({ id, name, shifts = {}, time_off = [] }) => ({
+      id, name, time_off,
       hours: weekOf(shifts, plan.business_hours ?? companySettingDefault("business_hours")),
       own_hours: Object.keys(shifts).length > 0,
       days: Object.fromEntries(plan.days.map((day) => {
@@ -200,7 +214,8 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
       })),
     })),
     tasks: plan.tasks.map((task) => ({
-      id: task.id, title: task.title, done: task.done,
+      id: task.id, title: task.title, done: task.done, repeats: task.repeats ?? false,
+      repeat: task.series ? publicRepeat(task.series) : null,
       booked: Boolean(task.last_visit_ends) && wallClock(ms(task.last_visit_ends ?? "") - 1, plan.timezone).date >= today,
       due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
       minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
@@ -247,7 +262,7 @@ export function savedWarning(saved: ReadonlySet<string>, weeks: PlannerWeek[]): 
 }
 
 /** The request that puts every changed booking back. */
-export function undoBookings(plan: StoredPlan, changes: BookingChange[]) {
+export function undoBookings(plan: Pick<StoredPlan, "blocks" | "timezone">, changes: Pick<BookingChange, "id">[]) {
   const before = new Map(plan.blocks.map((block) => [block.id, block]));
   return {
     save: changes.flatMap(({ id }) => {

@@ -101,6 +101,9 @@ struct TaskChoiceChip: View {
     let title: String
     let selected: Bool
     var enabled: Bool = true
+    /// Said after the title, and shown as `noteSymbol`.
+    var note: String?
+    var noteSymbol: String?
     let onTap: @MainActor () -> Void
 
     var body: some View {
@@ -109,6 +112,8 @@ struct TaskChoiceChip: View {
             label: title,
             chosen: selected,
             disabled: !enabled,
+            note: note,
+            noteSymbol: noteSymbol,
             minHeight: 44,
             action: onTap
         )
