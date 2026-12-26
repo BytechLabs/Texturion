@@ -3,6 +3,18 @@ import SwiftUI
 /// Notes shown before "Show more".
 private let notesShown = 3
 
+/// Their number when the name isn't it, their address and what is worth knowing about them.
+func whoLines(_ detail: ConversationDetail, contact: Contact?) -> [String] {
+    let phone = formatPhone(detail.contact_phone_e164 ?? detail.contact.phone_e164)
+    let isNamed = (contact?.name ?? detail.contact.name) != nil
+    let lines = [
+        isNamed ? phone : nil,
+        contact?.address ?? detail.contact.address,
+        contact?.notes ?? detail.contact.notes,
+    ]
+    return lines.compactMap { $0 }.filter { !$0.isBlank }
+}
+
 /// What somebody can press in the list behind the customer's name.
 struct WorkPanelActions {
     let onRetryTasks: @MainActor () -> Void
@@ -18,11 +30,13 @@ struct WorkPanelActions {
 }
 
 /// Everything about a customer that isn't a text (D245): the money, the tasks and the
-/// notes, then the ways to the rest. The name and the line under it both open it. What
-/// that line leads with carries the same colour here.
+/// notes, under who they are, then the ways to the rest. The name and the line under it
+/// both open it. What that line leads with carries the same colour here.
 ///
 /// Mirrors `apps/web/src/components/thread/work-panel.tsx`.
 struct WorkPanel<MoneyForm: View>: View {
+    /// Their number, address and what is worth knowing about them: what there is of it.
+    let who: [String]
     let work: ThreadWork
     let money: ThreadMoney
     let memberNames: [String: String]
@@ -48,6 +62,13 @@ struct WorkPanel<MoneyForm: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            MoreRow(
+                label: who.first ?? t("thread.customerDetails"),
+                under: Array(who.dropFirst()),
+                hint: t("thread.customerDetails"),
+                onOpen: actions.onOpenDetails
+            )
+            Divider()
             if !money.lines.isEmpty || !money.actions.isEmpty || money.failed {
                 moneySection
                 Divider()
@@ -60,7 +81,6 @@ struct WorkPanel<MoneyForm: View>: View {
             }
             if hasFiles { MoreRow(label: t("thread.photosAndFiles"), onOpen: actions.onOpenGallery) }
             MoreRow(label: t("thread.whatHappened"), onOpen: actions.onOpenHistory)
-            MoreRow(label: t("thread.customerDetails"), onOpen: actions.onOpenDetails)
         }
     }
 
@@ -313,18 +333,29 @@ extension FoldButton {
     }
 }
 
-/// The way to a list of its own.
+/// The way to a list of its own, or to more about what it says.
 struct MoreRow: View {
     let label: String
+    var under: [String] = []
+    var hint = ""
     var inset: CGFloat = 16
     let onOpen: @MainActor () -> Void
 
     var body: some View {
         Button(action: onOpen) {
             HStack {
-                Text(label)
-                    .font(.golos(15))
-                    .foregroundStyle(BrandColor.ink)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label)
+                        .font(.golos(15, weight: under.isEmpty ? .regular : .medium))
+                        .foregroundStyle(BrandColor.ink)
+                    ForEach(under, id: \.self) { line in
+                        Text(line)
+                            .font(.golos(13))
+                            .foregroundStyle(BrandColor.muted500)
+                            .lineLimit(2)
+                    }
+                }
+                .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.scaled(IconSize.small, weight: .medium))
@@ -332,9 +363,11 @@ struct MoreRow: View {
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, inset)
+            .padding(.vertical, 8)
             .frame(minHeight: 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityHint(hint)
     }
 }

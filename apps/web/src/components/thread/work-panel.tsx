@@ -38,11 +38,12 @@ const ROW = "flex w-full items-center gap-3 px-4 text-left transition-colors hov
 
 /**
  * Everything about a customer that isn't a text (D245): the money, the tasks
- * and the notes, then the ways to the rest. On a computer it sits beside the
- * conversation; on a phone the name and the line under it both open it. What
- * that line leads with carries the same colour here.
+ * and the notes, under who they are, then the ways to the rest. On a computer
+ * it sits beside the conversation; on a phone the name and the line under it
+ * both open it. What that line leads with carries the same colour here.
  */
 export function WorkPanel({
+  who,
   conversationId,
   work,
   money,
@@ -54,6 +55,8 @@ export function WorkPanel({
   onOpenHistory,
   onOpenDetails,
 }: {
+  /** Their number, address and what is worth knowing about them: what there is of it. */
+  who: readonly string[];
   conversationId: string;
   work: Work;
   money: Money;
@@ -81,6 +84,8 @@ export function WorkPanel({
 
   return (
     <div className="divide-y divide-app-line pb-4">
+      <Who lines={who} onOpen={onOpenDetails} />
+
       {hasMoney && (
         <Section title={t("thread.workMoney")} add={money.actions}>
           {money.failed && <LoadError variant="inline" className="px-4 py-1.5" onRetry={() => money.retry()} />}
@@ -138,9 +143,26 @@ export function WorkPanel({
       <div className="pt-1">
         {hasFiles && <More label={t("thread.photosAndFiles")} onOpen={onOpenGallery} />}
         <More label={t("thread.whatHappened")} onOpen={onOpenHistory} />
-        <More label={t("thread.customerDetails")} onOpen={onOpenDetails} />
       </div>
     </div>
+  );
+}
+
+/** Who they are, opening everything that is written down about them. */
+function Who({ lines, onOpen }: { lines: readonly string[]; onOpen: () => void }) {
+  const t = useT();
+  const [first, ...rest] = lines;
+  return (
+    <button type="button" onClick={onOpen} className={cn(ROW, "min-h-12 py-2 text-[14px] text-app-ink")}>
+      <span className="min-w-0 flex-1">
+        {first && <span className="sr-only">{t("thread.customerDetails")}: </span>}
+        <span className="block break-words font-medium">{first ?? t("thread.customerDetails")}</span>
+        {rest.map((line) => (
+          <span key={line} className="line-clamp-2 break-words text-[13px] text-app-muted">{line}</span>
+        ))}
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
+    </button>
   );
 }
 

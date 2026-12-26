@@ -29,6 +29,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.serialization.json.JsonPrimitive
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -235,8 +236,8 @@ class ConversationScreenTest {
         press("What happened")
         waitFor("added the tag")
         press("Back")
-        press("Customer details")
-        waitFor("Prefers mornings")
+        press("Prefers mornings")
+        waitFor("Consent")
     }
 
     @Test fun `somebody the crew wrote down as opted out can't be called or texted, and the menu takes it back`() {
@@ -409,11 +410,13 @@ class ConversationScreenTest {
     }
 
     @Test fun `picture of the customer's details`() {
+        // A finger on the glass, so opening the page doesn't start typing in its first box.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         show(full())
         waitFor("owed for")
         pressName()
-        press("Customer details")
-        waitFor("Prefers mornings")
+        press("Prefers mornings")
+        waitFor("Consent")
         shoot("thread-details")
     }
 

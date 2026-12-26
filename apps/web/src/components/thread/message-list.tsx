@@ -31,7 +31,7 @@ import { contactDisplayName } from "@/lib/format/phone";
 import { THREAD_MESSAGE_PARAM } from "@/lib/inbox/thread-href";
 import { reducedMotionScrollBehavior } from "@/lib/motion";
 import { updateSearch } from "@/lib/url/search-state";
-import { useIsXl } from "@/lib/use-is-xl";
+import { useHasPanelBeside } from "@/lib/use-is-xl";
 import { cn } from "@/lib/utils";
 
 import { buildThreadItems } from './clusters';
@@ -138,7 +138,7 @@ export function MessageList({
   };
 }) {
   const t = useT();
-  const wide = useIsXl();
+  const wide = useHasPanelBeside();
   const messagesQuery = useMessages(conversationId);
   // #718: the message this thread was opened at (`?message=`). Its window is the
   // first page; a window that stops short of the newest has `hasPreviousPage`.

@@ -55,7 +55,6 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ConversationAllowed
 import com.loonext.android.core.model.ConversationDetail
 import com.loonext.android.core.model.ConversationStatus
-import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.allows
 import com.loonext.android.core.model.isCarrierEnforcedOptOut
 import com.loonext.android.core.snooze.isSnoozed
@@ -83,8 +82,7 @@ import kotlinx.coroutines.flow.first
 internal fun ConversationSheet(
     controller: ThreadController,
     detail: ConversationDetail,
-    members: List<Member>,
-    meUserId: String,
+    hasMembers: Boolean,
     /** #716: null when the thread does not offer a catch-up. */
     onCatchUp: (() -> Unit)?,
     onFind: () -> Unit,
@@ -118,7 +116,7 @@ internal fun ConversationSheet(
             },
             viewer = RecordViewer(canWrite = canWrite, canDelete = onDeleteConversation != null),
             allowedActions = detail.allowed_actions,
-            hasMembers = members.isNotEmpty(),
+            hasMembers = hasMembers,
             surface = ConversationSurface(
                 canOpen = false,
                 hasCatchUp = onCatchUp != null,
@@ -141,9 +139,6 @@ internal fun ConversationSheet(
             // #712: the sheet draws the conversation's one action list, in its order.
             // Close and reopen are the status pills; snooze, unsnooze and follow-up are
             // the deferral card; everything else is a row.
-            val assignee = members
-                .firstOrNull { it.user_id == detail.assigned_user_id }
-                ?.display_name?.ifBlank { null }
             val blocks = conversationSheetBlocks(actions)
             blocks.forEach { block ->
                 when (block) {
@@ -166,8 +161,6 @@ internal fun ConversationSheet(
                                 }
                                 ConversationSheetRow(
                                     action = action,
-                                    assignee = assignee,
-                                    isMine = detail.assigned_user_id == meUserId,
                                     controller = controller,
                                     detail = detail,
                                     haptics = haptics,
@@ -251,8 +244,6 @@ private fun StatusPills(
 @Composable
 private fun ConversationSheetRow(
     action: RecordAction,
-    assignee: String?,
-    isMine: Boolean,
     controller: ThreadController,
     detail: ConversationDetail,
     haptics: Haptics,
@@ -276,15 +267,7 @@ private fun ConversationSheetRow(
             label = label,
             onClick = onMarkUnread,
         )
-        ConversationActionId.ASSIGN -> SheetActionRow(
-            icon = Icons.Outlined.PersonAdd,
-            label = when {
-                assignee == null -> label
-                isMine -> t("thread.assignedToYou")
-                else -> t("thread.assignedTo", "name" to assignee)
-            },
-            onClick = onAssign,
-        )
+        ConversationActionId.ASSIGN -> SheetActionRow(Icons.Outlined.PersonAdd, label, onClick = onAssign)
         // #465: pinned and spam are STATES, drawn and named as such.
         ConversationActionId.PIN -> SheetToggleRow(
             icon = Icons.Outlined.PushPin,

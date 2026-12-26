@@ -43,6 +43,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.Contact
+import com.loonext.android.core.model.ConversationDetail
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
@@ -50,21 +52,35 @@ import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
+import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.relativeTime
 import com.loonext.android.ui.common.spokenTimeOf
+
+/** Their number when the name isn't it, their address and what is worth knowing about them. */
+internal fun whoLines(detail: ConversationDetail, contact: Contact?): List<String> {
+    val name = contact?.name ?: detail.contact.name
+    return listOfNotNull(
+        name?.let { formatPhone(detail.contact_phone_e164 ?: detail.contact.phone_e164) },
+        contact?.address ?: detail.contact.address,
+        contact?.notes ?: detail.contact.notes,
+    ).filter { it.isNotBlank() }
+}
 
 /** Notes shown before "Show more". */
 private const val NOTES_SHOWN = 3
 
 /**
  * Everything about a customer that isn't a text (D245): the money, the tasks
- * and the notes, then the ways to the rest. The name and the line under it both
- * open it. What that line leads with carries the same colour here.
+ * and the notes, under who they are, then the ways to the rest. The name and
+ * the line under it both open it. What that line leads with carries the same
+ * colour here.
  *
  * Mirrors apps/web/src/components/thread/work-panel.tsx.
  */
 @Composable
 internal fun WorkPanel(
+    /** Their number, address and what is worth knowing about them: what there is of it. */
+    who: List<String>,
     work: ThreadWork,
     money: ThreadMoney,
     names: Map<String, String>,
@@ -87,6 +103,8 @@ internal fun WorkPanel(
     fun toneOf(id: String) = lead?.takeIf { it.id == id }?.tone
 
     Column(modifier.fillMaxWidth()) {
+        MoreRow(who.firstOrNull() ?: t("thread.customerDetails"), who.drop(1), t("thread.customerDetails"), onOpen = onOpenDetails)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         if (money.lines.isNotEmpty() || money.actions.isNotEmpty() || money.failed) {
             WorkSection(t("thread.workMoney"), t("thread.addMoneyAria"), money.actions) {
                 if (money.failed) LoadError(onRetry = money.retry, modifier = Modifier.padding(horizontal = 16.dp), variant = LoadErrorVariant.Inline)
@@ -143,9 +161,8 @@ internal fun WorkPanel(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
 
-        if (hasFiles) MoreRow(t("thread.photosAndFiles"), onOpenGallery)
-        MoreRow(t("thread.whatHappened"), onOpenHistory)
-        MoreRow(t("thread.customerDetails"), onOpenDetails)
+        if (hasFiles) MoreRow(t("thread.photosAndFiles"), onOpen = onOpenGallery)
+        MoreRow(t("thread.whatHappened"), onOpen = onOpenHistory)
     }
 }
 
@@ -295,18 +312,33 @@ private fun NoteLine(note: Message, author: String, tone: LeadTone?, onOpen: () 
     }
 }
 
-/** The way to a list of its own. */
+/** The way to a list of its own, or to more about what it says. */
 @Composable
-internal fun MoreRow(label: String, onOpen: () -> Unit) {
+internal fun MoreRow(label: String, under: List<String> = emptyList(), opens: String? = null, onOpen: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onOpen)
+            .clickable(role = Role.Button, onClickLabel = opens, onClick = onOpen)
             .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.weight(1f)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (under.isEmpty()) null else FontWeight.Medium,
+            )
+            under.forEach {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         Icon(
             Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,

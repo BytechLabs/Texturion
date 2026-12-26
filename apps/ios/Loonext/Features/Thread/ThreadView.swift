@@ -532,6 +532,7 @@ private struct ThreadBody: View {
                 switch panel {
                 case .work:
                     WorkPanel(
+                        who: whoLines(detail, contact: controller.contact),
                         work: work,
                         money: money,
                         memberNames: names,
@@ -855,7 +856,6 @@ private struct ThreadBody: View {
                     ConversationSheet(
                         controller: controller,
                         detail: detail,
-                        meUserId: me.user_id,
                         onFind: {
                             detailSheet = nil
                             panels = []

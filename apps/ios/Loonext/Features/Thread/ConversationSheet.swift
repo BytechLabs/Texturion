@@ -8,7 +8,6 @@ import SwiftUI
 struct ConversationSheet: View {
     @Bindable var controller: ThreadController
     let detail: ConversationDetail
-    let meUserId: String
     let onFind: @MainActor () -> Void
     let onAssign: @MainActor () -> Void
     /// #712: leave the thread unread, then leave it.
@@ -40,21 +39,6 @@ struct ConversationSheet: View {
         ConversationStatus.waiting,
         ConversationStatus.closed,
     ]
-
-    private var assigneeLabel: String {
-        let name = controller.members
-            .first { $0.user_id == detail.assigned_user_id }?
-            .display_name
-        guard let name, !name.isBlank else {
-            return AppStrings.translate(appLocale, "thread.assignToEllipsis")
-        }
-        if detail.assigned_user_id == meUserId {
-            return AppStrings.translate(appLocale, "thread.assignedToYou")
-        }
-        return AppStrings.translate(
-            appLocale, "thread.assignedTo", ["name": name]
-        )
-    }
 
     var body: some View {
         ScrollView {
@@ -174,7 +158,7 @@ struct ConversationSheet: View {
         case ConversationActionId.markRead, ConversationActionId.markUnread:
             sheetRow(label, icon: symbol, action: onMarkUnread)
         case ConversationActionId.assign:
-            sheetRow(assigneeLabel, icon: symbol, action: onAssign)
+            sheetRow(label, icon: symbol, action: onAssign)
         case ConversationActionId.pin:
             toggleRow(label, icon: symbol, on: action.checked == true) {
                 controller.toggleConversationPin()

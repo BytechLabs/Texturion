@@ -90,7 +90,7 @@ vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: mocks.company
 vi.mock("@/lib/realtime/presence", () => ({
   useConversationPresence: () => ({ viewers: [], onTyping: vi.fn() }),
 }));
-vi.mock("@/lib/use-is-xl", () => ({ useIsXl: () => mocks.wide.current }));
+vi.mock("@/lib/use-is-xl", () => ({ useHasPanelBeside: () => mocks.wide.current }));
 vi.mock("./use-catch-up", () => ({
   useCatchUp: () => ({
     offered: false,

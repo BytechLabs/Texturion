@@ -233,7 +233,6 @@ enum ThreadStrings {
 
             // --- Assignment --------------------------------------------------
             "thread.assignTo": "Assign to",
-            "thread.assignToEllipsis": "Assign to…",
             "thread.assignedTo": "Assigned to {name}",
             "thread.unassigned": "Unassigned",
 
@@ -1066,7 +1065,6 @@ enum ThreadStrings {
 
             // --- Assignment --------------------------------------------------
             "thread.assignTo": "Assigner à",
-            "thread.assignToEllipsis": "Assigner à…",
             "thread.assignedTo": "Assignée à {name}",
             "thread.unassigned": "Non assignée",
 

@@ -36,7 +36,7 @@ import type {
   Message,
 } from "@/lib/api/types";
 import { useUsage } from "@/lib/api/usage";
-import { contactDisplayName } from "@/lib/format/phone";
+import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { useDocumentTitle } from "@/lib/push/document-title";
 import {
   inboxHref,
@@ -48,7 +48,8 @@ import {
 } from "@/lib/inbox/thread-href";
 import { requestNote } from "@/lib/messaging/composer-drafts";
 import { updateSearch } from "@/lib/url/search-state";
-import { useIsXl } from "@/lib/use-is-xl";
+import { useIsBelowMd } from "@/lib/use-is-below-md";
+import { useHasPanelBeside } from "@/lib/use-is-xl";
 import { cn } from "@/lib/utils";
 import { TaskDetailPanel } from "@/components/tasks/task-detail-panel";
 import { LoadError } from "@/components/ui/load-error";
@@ -295,10 +296,11 @@ function ThreadLoaded({
 
   // #718: a link can open the thread at a message (`?message=`) or a call
   // (`?call=`) and with a task beside it (`?task=`). The task takes the side
-  // panel's place at xl; below that the global task drawer shows it.
+  // panel's place where there is one; elsewhere the global task drawer shows it.
   const taskId = searchParams.get(THREAD_TASK_PARAM);
   const callSessionId = searchParams.get(THREAD_CALL_PARAM);
-  const wide = useIsXl();
+  const wide = useHasPanelBeside();
+  const isPhone = useIsBelowMd();
 
   const view = panelView(searchParams.get(THREAD_PANEL_PARAM));
   // On a computer the work is always there, so only what replaces it is open.
@@ -451,8 +453,15 @@ function ThreadLoaded({
     showPanel(next);
   };
   const panelTitle = t(view === "history" ? "thread.whatHappened" : "thread.customerDetails");
+  const person = contact.data ?? conversation.contact;
   const panel = (
     <WorkPanel
+      who={[
+        // Anything wider has the number in the header.
+        isPhone && person.name && formatPhone(conversation.contact_phone_e164 ?? person.phone_e164),
+        person.address,
+        person.notes,
+      ].filter((line): line is string => typeof line === "string" && line.trim() !== "")}
       conversationId={conversationId}
       work={work}
       money={money}

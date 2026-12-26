@@ -175,8 +175,7 @@ internal fun ThreadHeader(
         ConversationSheet(
             controller = controller,
             detail = detail,
-            members = members,
-            meUserId = meUserId,
+            hasMembers = members.isNotEmpty(),
             onCatchUp = onCatchUp?.let { ask ->
                 {
                     menuOpen = false

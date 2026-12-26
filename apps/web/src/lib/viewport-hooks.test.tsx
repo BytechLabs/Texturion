@@ -10,7 +10,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useIsBelowMd } from "./use-is-below-md";
-import { useIsXl } from "./use-is-xl";
+import { useHasPanelBeside, useIsXl } from "./use-is-xl";
 
 afterEach(cleanup);
 
@@ -48,6 +48,7 @@ function recorder(hook: () => boolean) {
 
 describe.each([
   ["useIsXl", useIsXl],
+  ["useHasPanelBeside", useHasPanelBeside],
   ["useIsBelowMd", useIsBelowMd],
 ] as const)("%s", (_name, hook) => {
   it("is true on the first render when the query matches", () => {

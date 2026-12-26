@@ -238,7 +238,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Assignment ------------------------------------------------------
         "thread.assignTo" to "Assign to",
-        "thread.assignToEllipsis" to "Assign to…",
         "thread.assignedTo" to "Assigned to {name}",
         "thread.unassigned" to "Unassigned",
 
@@ -1078,7 +1077,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Assignment ------------------------------------------------------
         "thread.assignTo" to "Assigner à",
-        "thread.assignToEllipsis" to "Assigner à…",
         "thread.assignedTo" to "Assignée à {name}",
         "thread.unassigned" to "Non assignée",
 

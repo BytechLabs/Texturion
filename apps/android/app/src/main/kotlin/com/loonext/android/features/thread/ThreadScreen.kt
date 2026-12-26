@@ -1447,6 +1447,7 @@ private fun ThreadLoaded(
                     Column(Modifier.verticalScroll(key(panel) { rememberScrollState() }).padding(bottom = 24.dp)) {
                         when (panel) {
                             ThreadPanel.WORK -> WorkPanel(
+                                who = whoLines(detail, controller.contact),
                                 work = work,
                                 money = money,
                                 names = names,

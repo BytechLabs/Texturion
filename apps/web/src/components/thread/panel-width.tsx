@@ -6,7 +6,7 @@ import { useCallback, useRef, useState } from "react";
 import { useT } from "@/i18n/provider";
 
 // Persisted side-panel width. Clamped so the thread column (min-w-0) is never
-// crushed even at a 1280px viewport.
+// crushed on the narrowest screen that has the panel (useHasPanelBeside).
 export const PANEL_WIDTH_KEY = "loonext:contact-panel-width";
 export const PANEL_MIN_WIDTH = 260;
 export const PANEL_MAX_WIDTH = 560;

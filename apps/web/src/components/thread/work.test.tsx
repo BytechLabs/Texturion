@@ -70,7 +70,7 @@ function Screen({ onToggle }: { onToggle: () => void }) {
       <div data-testid="bar"><WorkBar lead={work.lead} onOpen={onToggle} /></div>
       <div data-testid="panel">
         <WorkPanel
-          conversationId="c1" work={work} money={money} canAddTasks hasFiles onAddNote={onAddNote} onJump={onJump}
+          who={["(415) 556-0111", "1214 Cypress Ave"]} conversationId="c1" work={work} money={money} canAddTasks hasFiles onAddNote={onAddNote} onJump={onJump}
           onOpenGallery={vi.fn()} onOpenHistory={vi.fn()} onOpenDetails={vi.fn()}
         />
       </div>
