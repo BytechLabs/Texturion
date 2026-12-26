@@ -193,6 +193,53 @@ func capSegments(includedSegments: Int, multiplier: Double?) -> Int {
     Int((Double(includedSegments) * normalizeCapMultiplier(multiplier)).rounded())
 }
 
+enum UsageMeter: Sendable { case messages, calling }
+
+/// Past this share of what the plan includes, a meter is named.
+private let hotShare = 0.8
+
+private func usedShare(_ used: Int, of included: Int) -> Double {
+    included > 0 ? Double(used) / Double(included) : 0
+}
+
+/// #178: what is running hot. Both past the line name both; below it, the hotter one leads.
+func hotMeters(_ usage: Usage) -> [UsageMeter] {
+    let messages = usedShare(usage.used_segments, of: usage.included_segments)
+    let calling = usedShare(usage.voice.used_minutes, of: usage.voice.included_minutes)
+    if messages >= hotShare && calling >= hotShare { return [.messages, .calling] }
+    return calling > messages ? [.calling] : [.messages]
+}
+
+/// What this period used of a cap. The server counts seconds, so its word on `isReached` wins.
+struct CapUse: Equatable, Sendable {
+    let used: Int
+    let cap: Int
+    let isReached: Bool
+
+    init(used: Int, cap: Int, isReached: Bool? = nil) {
+        self.used = used
+        self.cap = cap
+        self.isReached = isReached ?? (used >= cap)
+    }
+
+    var share: Double { usedShare(used, of: cap) }
+}
+
+/// A nil message cap is old data and means the ceiling (#42).
+func messageCap(_ usage: Usage) -> CapUse {
+    CapUse(
+        used: usage.used_segments,
+        cap: usage.cap_segments ?? capSegments(includedSegments: usage.included_segments, multiplier: nil),
+        isReached: usage.sending_capped
+    )
+}
+
+/// Nil when calling has no cap.
+func minuteCap(_ usage: Usage) -> CapUse? {
+    guard let cap = usage.voice.cap_minutes, cap > 0 else { return nil }
+    return CapUse(used: usage.voice.used_minutes, cap: cap, isReached: usage.calling_capped)
+}
+
 struct CapChange: Equatable, Sendable {
     let requiresConfirmation: Bool
     /// Dialog title, e.g. "Set the cap to 3×?".
@@ -201,13 +248,14 @@ struct CapChange: Equatable, Sendable {
     let summary: String
 }
 
-/// Group digits like JS toLocaleString ("2,500").
-func groupDigits(_ value: Int) -> String {
+/// "2,500", and "2 500" in French.
+func groupDigits(_ value: Int, locale: String? = nil) -> String {
     guard value >= 0 else { return String(value) }
+    let gap: Character = locale == MessageLocale.frCA ? "\u{00A0}" : ","
     let raw = String(value)
     var result = ""
     for (index, character) in raw.enumerated() {
-        if index > 0 && (raw.count - index) % 3 == 0 { result.append(",") }
+        if index > 0 && (raw.count - index) % 3 == 0 { result.append(gap) }
         result.append(character)
     }
     return result
@@ -253,9 +301,9 @@ func describeCapChange(
             locale,
             atCeiling ? "settings.capRaisedToCeiling" : "settings.capRaised",
             [
-                "next": groupDigits(nextTotal),
-                "current": groupDigits(currentTotal),
-                "included": groupDigits(includedSegments),
+                "next": groupDigits(nextTotal, locale: locale),
+                "current": groupDigits(currentTotal, locale: locale),
+                "included": groupDigits(includedSegments, locale: locale),
             ]
         )
         return CapChange(requiresConfirmation: true, title: title, summary: summary)
@@ -264,7 +312,7 @@ func describeCapChange(
         requiresConfirmation: true,
         title: title,
         summary: AppStrings.translate(
-            locale, "settings.capLowered", ["next": groupDigits(nextTotal)]
+            locale, "settings.capLowered", ["next": groupDigits(nextTotal, locale: locale)]
         )
     )
 }

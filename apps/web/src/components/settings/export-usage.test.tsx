@@ -156,6 +156,8 @@ describe("#304 exporting a period's usage", () => {
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
     expect(toastSuccess.mock.calls[0][0]).toContain("download your export here");
+    // "Here" is still on screen: the downloads are listed in the same dialog.
+    expect(screen.getByRole("dialog")).toBeInstanceOf(Element);
   });
 
   it("lets a bookkeeper collect their ready export beside the request form", () => {
@@ -180,10 +182,10 @@ describe("#304 exporting a period's usage", () => {
     };
     readExports.mockReturnValue({ data: { data: [row, previousApiRow] } });
     render(<ExportUsage />);
+    fireEvent.click(screen.getByText(say(EXPORT_USAGE_ACTION)));
     expect(readExports).toHaveBeenCalledWith("usage_summary");
     expect(screen.getByRole("link", { name: "usage.csv" }).getAttribute("download")).toBe("usage.csv");
     expect(screen.queryByRole("link", { name: "messages.jsonl" })).toBeNull();
-    fireEvent.click(screen.getByText(say(EXPORT_USAGE_ACTION)));
     expect(screen.getByRole("link", { name: "usage.csv" }).getAttribute("href")).toBe(row.files[0].url);
   });
 

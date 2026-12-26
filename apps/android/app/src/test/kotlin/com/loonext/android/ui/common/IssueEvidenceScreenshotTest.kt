@@ -39,7 +39,9 @@ import com.loonext.android.features.settings.RegistrationDetail
 import com.loonext.android.features.settings.RegistrationDetailPair
 import com.loonext.android.features.settings.RegistrationSteps
 import com.loonext.android.features.settings.SettingsRepository
+import com.loonext.android.features.settings.BillingSection
 import com.loonext.android.features.settings.SettingsScope
+import com.loonext.android.features.settings.UsageSection
 import com.loonext.android.features.settings.TeamSection
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.compose.material3.MaterialTheme
@@ -1482,6 +1484,102 @@ class IssueEvidenceScreenshotTest {
         membersJson = TEAM_MEMBERS_JSON
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
             TeamSection(settingsScope(), previewCompany(), onRefreshCompany = {}, onOpenPlans = {})
+        }
+    }
+
+    // --- billing and usage ----------------------------------------------------------------------
+
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `billing light`() = billing("billing", dark = false, waitFor = "Payment and invoices")
+
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `billing dark`() = billing("billing", dark = true, waitFor = "Payment and invoices")
+
+    @Test fun `billing with a failed payment light`() = billing(
+        "billing-payment-failed", dark = false, waitFor = "Payment failed, texts are paused",
+        company = proCompany().copy(subscription_status = "past_due", allowed_actions = listOf("update_payment_method")),
+    )
+
+    @Test fun `billing with a failed payment dark`() = billing(
+        "billing-payment-failed", dark = true, waitFor = "Payment failed, texts are paused",
+        company = proCompany().copy(subscription_status = "past_due", allowed_actions = listOf("update_payment_method")),
+    )
+
+    @Test fun `billing with an end date light`() = billing(
+        "billing-ending", dark = false, waitFor = "Keep my plan",
+        company = proCompany().copy(cancel_at_period_end = true),
+    )
+
+    @Test fun `usage light`() = usage("usage", dark = false)
+    @Test fun `usage dark`() = usage("usage", dark = true)
+    @Test fun `usage in French`() = usage("usage-fr", dark = false, locale = "fr-CA", waitFor = "Textos livrés")
+
+    @Test fun `usage running over light`() = usage(
+        "usage-pacing", dark = false, waitFor = "On pace to go past your plan",
+        fields = """"status":"pacing","used_segments":2390,"overage_projection":{"projected_overage_cents":4200}""",
+    )
+
+    @Test fun `usage paused light`() = usage(
+        "usage-paused", dark = false, waitFor = "Raise the cap",
+        fields = """"status":"capped","used_segments":7500,"overage_segments":5000""",
+    )
+
+    @Test fun `usage cap light`() = usage("usage-cap", dark = false) {
+        pressRow("Sending pauses at")
+        waitForText("Save cap")
+    }
+
+    @Test fun `usage export light`() = usage("usage-export", dark = false) {
+        pressRow("Export usage")
+        waitForText("Start it")
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    fun `usage numbers light`() = usage("usage-numbers", dark = false, heightDp = 1500) {
+        pressRow("Show the numbers")
+        waitForText("Messages sent")
+    }
+
+    private fun proCompany() = previewCompany().copy(current_period_end = "2027-01-14T12:00:00Z", overage_cap_multiplier = JsonPrimitive(3))
+
+    private fun billing(name: String, dark: Boolean, waitFor: String, company: CompanyView = proCompany()) {
+        extraJson["/v1/billing/pause"] = """{"eligible":false,"reason":"not_provisioned"}"""
+        extraJson["/v1/referrals"] = """{"code":"ABCD2345","link":"https://loonext.com/?ref=ABCD2345","rewarded_this_year":1,
+            "referrals":[{"id":"1","created_at":"2026-05-02T12:00:00Z","stage":"rewarded"}]}"""
+        shoot(name, dark, heightDp = 1100, settle = true, afterShow = { waitForText(waitFor) }) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+                BillingSection(settingsScope(), company, onRefreshCompany = {})
+            }
+        }
+    }
+
+    private fun usage(
+        name: String,
+        dark: Boolean,
+        fields: String = """"status":"quiet","used_segments":1240""",
+        locale: String = "en",
+        waitFor: String = "Texts delivered",
+        heightDp: Int = 844,
+        afterShow: () -> Unit = {},
+    ) {
+        extraJson["/v1/exports"] = """{"data":[],"next_cursor":null}"""
+        extraJson["/v1/usage"] = """{$fields,"currency":"usd","period_start":"2026-12-14T12:00:00Z",
+            "period_end":"2027-01-14T12:00:00Z","included_segments":2500,"cap_segments":7500,"inbound_segments":986,
+            "voice":{"used_minutes":310,"included_minutes":2500,"cap_minutes":7500},
+            "delivery":{"delivered":1229,"failed":3,"by_country":[{"country":"CA","delivered":1229,"failed":3}]},
+            "storage":{"attachments_bytes":41000000,"received_media_bytes":96000000,"sent_media_bytes":24000000,
+              "voicemail_bytes":18000000,"total_bytes":179000000},
+            "ai":[{"key":"draft","label":"drafts","used":120,"cap":1500}],
+            "history":[{"month":"2026-10","segments":1630},{"month":"2026-11","segments":1520},{"month":"2026-12","segments":1240}]}"""
+        shoot(name, dark, heightDp = heightDp, settle = true, afterShow = {
+            waitForText(waitFor)
+            afterShow()
+        }) {
+            CompositionLocalProvider(LocalAppLocale provides locale) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+                    UsageSection(settingsScope(), proCompany(), onCompanyUpdated = {})
+                }
+            }
         }
     }
 

@@ -86,7 +86,6 @@ export const USAGE_EXPORT_CAPABILITY = "billing.manage" as const;
 /** Every catalogue key this module names. */
 export type UsageExportKey =
   | "settingsMore.exportUsageAction"
-  | "settingsMore.exportUsageBlurb"
   | "settingsMore.exportUsageNote";
 
 /**
@@ -95,5 +94,4 @@ export type UsageExportKey =
  * months.
  */
 export const EXPORT_USAGE_ACTION: UsageExportKey = "settingsMore.exportUsageAction";
-export const EXPORT_USAGE_BLURB: UsageExportKey = "settingsMore.exportUsageBlurb";
 export const EXPORT_USAGE_NOTE: UsageExportKey = "settingsMore.exportUsageNote";

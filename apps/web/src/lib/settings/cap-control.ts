@@ -32,18 +32,6 @@ export function normalizeMultiplier(
 }
 
 /**
- * "2×", "2.5×", or "Maximum (10×)" for the ceiling. Trailing zeros dropped
- * ("3.00" → "3×"). `null` is accepted for backward compatibility with callers
- * that haven't normalized yet — it means the ceiling, same as the API.
- */
-export function capLabel(multiplier: number | null): string {
-  if (multiplier === null || multiplier >= MAX_CAP_MULTIPLIER) {
-    return `Maximum (${MAX_CAP_MULTIPLIER}×)`;
-  }
-  return `${String(multiplier)}×`;
-}
-
-/**
  * Total segments allowed per period under a cap — mirrors GET /v1/usage:
  * `Math.round(included × multiplier)`. `null` resolves to the 10× ceiling
  * (there is no uncapped state; the API clamps null to 10).

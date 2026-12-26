@@ -1,29 +1,29 @@
-import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Usage } from "@/lib/api/types";
 import UsageSettingsPage from "./page";
 
 // #725: the effect note reads company and query context these tests do not mount.
 vi.mock("@/components/settings/setting-choice-note", () => ({ SettingChoiceNote: () => null }));
 vi.mock("@/components/settings/call-effect-note", () => ({ CallEffectNote: () => null }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/settings/usage",
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
-
-// Hoisted mock state the hooks read; each test seeds it before rendering.
-const state: { usage: Usage; role: string } = {
-  usage: null as unknown as Usage,
-  role: "owner",
-};
+const { state, updateCompany } = vi.hoisted(() => ({
+  state: { usage: undefined, role: "owner", multiplier: 3 } as {
+    usage?: Usage;
+    role: string;
+    multiplier: number | string;
+  },
+  updateCompany: vi.fn(),
+}));
 
 vi.mock("@/lib/api/usage", () => ({
-  useUsage: () => ({
-    isPending: false,
-    isError: false,
-    data: state.usage,
-    refetch: vi.fn(),
-  }),
+  useUsage: () => ({ isPending: false, isError: false, data: state.usage, refetch: vi.fn() }),
 }));
-// #304: the export card lives on this page now. It is a real mutation hook,
-// and this harness renders statically with no query client.
 vi.mock("@/lib/api/exports", () => ({
   useDataExports: () => ({ data: { data: [] } }),
   useExportUsage: () => ({ isPending: false, mutateAsync: vi.fn() }),
@@ -32,15 +32,14 @@ vi.mock("@/lib/api/companies", () => ({
   useCompany: () => ({
     isPending: false,
     isError: false,
-    data: { overage_cap_multiplier: 3 },
+    data: { overage_cap_multiplier: state.multiplier },
     refetch: vi.fn(),
   }),
-  useUpdateCompany: () => ({ isPending: false, mutate: vi.fn() }),
+  useUpdateCompany: () => ({ isPending: false, mutate: updateCompany }),
 }));
 vi.mock("@/lib/company/provider", () => ({
   useActiveCompany: () => ({ role: state.role }),
 }));
-
 
 function baseUsage(overrides: Partial<Usage> = {}): Usage {
   return {
@@ -76,275 +75,268 @@ function baseUsage(overrides: Partial<Usage> = {}): Usage {
   };
 }
 
-function render(usage: Usage, role = "owner"): string {
+const voice = (overrides: Partial<Usage["voice"]>): Usage["voice"] => ({
+  ...baseUsage().voice,
+  ...overrides,
+});
+
+function show(usage: Usage, role = "owner"): string {
   state.usage = usage;
   state.role = role;
-  return renderToStaticMarkup(<UsageSettingsPage />);
+  render(<UsageSettingsPage />);
+  return text();
 }
+const text = () => document.body.textContent ?? "";
+const showNumbers = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Show the numbers" }));
 
-/**
- * #178 'quiet' — the overwhelming default. The page is one calm fair-use line
- * plus the policy link and the owner's spending cap. NO meters, NO "X of Y",
- * NO progress bars anywhere; the raw numbers exist only inside the collapsed
- * details affordance.
- */
-describe("/settings/usage quiet status (#178)", () => {
-  beforeEach(() => {
-    state.usage = null as unknown as Usage;
-    state.role = "owner";
+beforeEach(() => {
+  state.multiplier = 3;
+  updateCompany.mockReset();
+  window.location.hash = "";
+});
+afterEach(cleanup);
+
+/** #178: almost every period. Three plain rows and no meter. */
+describe("/settings/usage, a quiet period", () => {
+  it("says it is within fair use, links the policy and shows where sending pauses", () => {
+    const page = show(baseUsage());
+    expect(
+      screen.getByRole("link", { name: "Within fair use" }).getAttribute("href"),
+    ).toBe("/legal/fair-use");
+    expect(page).toContain("Sending pauses at");
+    expect(page).toContain("1,500 messages");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("meter")).toBeNull();
+    expect(page).not.toContain("included messages used");
   });
 
-  it("shows the calm fair-use line and the policy link, never a meter", () => {
-    const html = render(baseUsage());
-    expect(html).toContain("Well within fair use this month.");
-    expect(html).toContain("/legal/fair-use");
-    // The walls are gone in every status: no meter roles, no progress bars.
-    expect(html).not.toContain('role="meter"');
-    expect(html).not.toContain("included messages used");
+  it("speaks in messages, never in multiples of the plan", () => {
+    const page = show(baseUsage());
+    fireEvent.click(screen.getByRole("button", { name: /Sending pauses at/ }));
+    expect(`${page}${text()}`).not.toMatch(/\d\s?[×x]\b/);
   });
 
-  it("keeps the numbers behind the details affordance, collapsed by default", () => {
-    const html = render(baseUsage());
-    // Native <details> without the open attribute = collapsed by default.
-    expect(html).toContain("<details");
-    expect(html).not.toContain("<details open");
-    expect(html).toContain("Show the numbers");
-    // The raw figures render only inside that collapsed details block.
-    expect(html).toContain("Sending pauses at");
-    expect(html).toContain("1,500");
+  it("counts the texts that arrived and the ones that didn't", () => {
+    show(
+      baseUsage({
+        delivery: {
+          delivered: 1412,
+          failed: 3,
+          pending: 2,
+          by_country: [{ country: "CA", delivered: 1412, failed: 3, pending: 2, rate: 0.99 }],
+        },
+      }),
+    );
+    const row = document.querySelector("#usage-delivery")!;
+    expect(row.textContent).toContain("Texts delivered");
+    expect(row.textContent).toContain("1,412");
+    expect(row.textContent).toContain("3 didn't get through, 2 still on their way");
+    // One country has nothing to unfold.
+    expect(row.querySelector("button")).toBeNull();
   });
 
-  it("hides the details affordance from non-owners (owner-facing numbers)", () => {
-    const html = render(baseUsage(), "member");
-    expect(html).not.toContain("Show the numbers");
-    expect(html).not.toContain("<details");
-    // The calm line and the read-only cap state still render.
-    expect(html).toContain("Well within fair use this month.");
-    expect(html).toContain("Spending cap");
+  it("unfolds the countries when there is more than one", () => {
+    show(
+      baseUsage({
+        delivery: {
+          delivered: 420,
+          failed: 1,
+          pending: 0,
+          by_country: [
+            { country: "CA", delivered: 412, failed: 1, pending: 0, rate: 0.99 },
+            { country: "US", delivered: 8, failed: 0, pending: 0, rate: null },
+          ],
+        },
+      }),
+    );
+    expect(text()).not.toContain("United States");
+    fireEvent.click(screen.getByRole("button", { name: /Texts delivered/ }));
+    expect(text()).toContain("Canada99%");
+    // Too few texts for a percentage to mean anything.
+    expect(text()).toContain("United States8 of 8");
   });
 
-  it("keeps the spending cap reachable, framed as protection, not a quota", () => {
-    const html = render(baseUsage());
-    expect(html).toContain("Spending cap");
-    expect(html).toContain("A spending cap you control");
-    expect(html).not.toContain("Overage cap");
+  it("leaves delivery out before a text has been sent", () => {
+    show(baseUsage({ delivery: null }));
+    expect(document.querySelector("#usage-delivery")).toBeNull();
+  });
+
+  it("says who can change the cap to somebody who can't", () => {
+    const page = show(baseUsage(), "member");
+    expect(page).toContain("1,500 messages");
+    expect(page).toContain("Only the owner can change this");
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 });
 
-/**
- * #178 'pacing' — the early, specific warning: which meter is running hot
- * (used vs included), the projected extra charges, and the cap as protection.
- */
-describe("/settings/usage pacing status (#178)", () => {
-  beforeEach(() => {
-    state.usage = null as unknown as Usage;
-    state.role = "owner";
+describe("/settings/usage, the spending cap", () => {
+  const open = () => fireEvent.click(screen.getByRole("button", { name: /Sending pauses at/ }));
+
+  it("opens from its row and saves the new pause point", () => {
+    show(baseUsage());
+    open();
+    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save cap" });
+    expect(text()).toContain("Nothing is billed past it");
+    expect(text()).toContain("Calls pause at 7,500 minutes.");
+    expect(save.disabled).toBe(true);
+
+    const slider = screen.getByRole("slider");
+    // A screen reader hears the pause point too.
+    expect(slider.getAttribute("aria-valuetext")).toBe("1,500 messages");
+    fireEvent.change(slider, { target: { value: "4" } });
+    expect(slider.getAttribute("aria-valuetext")).toBe("2,000 messages");
+    expect(text()).toContain("Calls pause at 10,000 minutes.");
+    // Moving it changes nothing until it is saved: this is money.
+    expect(updateCompany).not.toHaveBeenCalled();
+
+    updateCompany.mockImplementation((_input, { onSuccess }: { onSuccess: () => void }) =>
+      onSuccess(),
+    );
+    fireEvent.click(save);
+    expect(updateCompany.mock.calls[0][0]).toEqual({ overage_cap_multiplier: 4 });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("names messages when the message meter is the hot one, with the projection", () => {
-    const html = render(
-      baseUsage({
-        status: "pacing",
-        used_segments: 480,
-        overage_projection: {
-          trending_over: true,
-          projected_overage_cents: 4200,
-        },
-      }),
-    );
-    expect(html).toContain("messages are pacing past what your plan covers");
-    expect(html).toContain("480");
-    expect(html).toContain("500");
-    expect(html).toContain("$42.00");
-    expect(html).toContain("spending cap");
-    expect(html).not.toContain("Well within fair use");
+  it("starts again from the saved cap after it was closed", () => {
+    show(baseUsage());
+    open();
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "8" } });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    open();
+    expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe("1,500 messages");
   });
 
-  it("names calling minutes when the voice meter is the hot one", () => {
-    const html = render(
-      baseUsage({
-        status: "pacing",
-        used_segments: 100,
-        voice: {
-          used_minutes: 2300,
-          included_minutes: 2500,
-          cap_minutes: 7500,
-          overage_minutes: 0,
-          projected_overage_cents: 0,
-          overage_billed: true,
-        },
-        overage_projection: {
-          trending_over: true,
-          projected_overage_cents: 900,
-        },
-      }),
-    );
-    expect(html).toContain(
-      "calling minutes are pacing past what your plan covers",
-    );
-    expect(html).toContain("2,300");
-    expect(html).toContain("2,500");
-    expect(html).toContain("$9.00");
-  });
-
-  it("names both when both meters run hot", () => {
-    const html = render(
-      baseUsage({
-        status: "pacing",
-        used_segments: 450,
-        voice: {
-          used_minutes: 2200,
-          included_minutes: 2500,
-          cap_minutes: 7500,
-          overage_minutes: 0,
-          projected_overage_cents: 0,
-          overage_billed: true,
-        },
-        overage_projection: {
-          trending_over: true,
-          projected_overage_cents: 4200,
-        },
-      }),
-    );
-    expect(html).toContain(
-      "messages and calling minutes are pacing past what your plan covers",
-    );
-  });
-
-  it("stays honest without a dollar figure when the projection has no charge", () => {
-    const html = render(
-      baseUsage({
-        status: "pacing",
-        used_segments: 480,
-        overage_projection: { trending_over: true, projected_overage_cents: 0 },
-      }),
-    );
-    expect(html).toContain("runs past what your plan includes");
-    expect(html).not.toContain("$0.00");
+  it("names a real pause point when the cap was never stored (#42)", () => {
+    const page = show(baseUsage({ cap_segments: null }));
+    expect(page).toContain("5,000 messages");
+    expect(page).not.toContain("never pauses");
   });
 });
 
-/**
- * #178 'capped' — the owner-set cap is approaching (>=90%) or reached. The
- * page states how close, what pauses at the cap, and keeps the owner control.
- */
-describe("/settings/usage capped status (#178)", () => {
-  beforeEach(() => {
-    state.usage = null as unknown as Usage;
-    state.role = "owner";
-  });
-
-  it("states how close when approaching the cap on messages", () => {
-    const html = render(
-      baseUsage({ status: "capped", used_segments: 1400, cap_segments: 1500 }),
-    );
-    expect(html).toContain("getting close to your spending cap");
-    expect(html).toContain("93%");
-    expect(html).toContain("sending pauses instead of billing further");
-    expect(html).toContain("Incoming texts still arrive");
-  });
-
-  it("states the pause plainly when the message cap is reached", () => {
-    const html = render(
+/** #178: the early, specific warning. */
+describe("/settings/usage, a period running hot", () => {
+  const pacing = (overrides: Partial<Usage>, projected = 4200) =>
+    show(
       baseUsage({
-        status: "capped",
-        used_segments: 1500,
-        cap_segments: 1500,
-        overage_segments: 1000,
-        projected_overage_cents: 1000,
+        status: "pacing",
+        overage_projection: { trending_over: true, projected_overage_cents: projected },
+        ...overrides,
       }),
     );
-    expect(html).toContain("Your spending cap is doing its job");
-    expect(html).toContain("Sending is paused");
-    expect(html).toContain("Incoming texts still arrive");
-    expect(html).toContain("Nothing bills past the cap");
+
+  it("names the messages and what they will cost", () => {
+    const page = pacing({ used_segments: 480 });
+    expect(page).toContain("On pace to go past your plan");
+    expect(page).toContain("480 of 500 included messages used.");
+    expect(page).toContain("About $42.00 extra by the end of the period.");
+    expect(page).not.toContain("Within fair use");
+    expect(page).not.toContain("calling minutes used");
   });
 
-  it("states the calling pause and the text-back when the voice cap is hit", () => {
-    const html = render(
-      baseUsage({
-        status: "capped",
-        voice: {
-          used_minutes: 7500,
-          included_minutes: 2500,
-          cap_minutes: 7500,
-          overage_minutes: 5000,
-          projected_overage_cents: 5000,
-          overage_billed: true,
-        },
-      }),
-    );
-    expect(html).toContain("Your spending cap is doing its job");
-    expect(html).toContain("Calling is paused");
-    expect(html).toContain("text-back");
+  it("names calling when that is the hot one", () => {
+    const page = pacing({ used_segments: 100, voice: voice({ used_minutes: 2300 }) }, 900);
+    expect(page).toContain("2,300 of 2,500 included calling minutes used.");
+    expect(page).toContain("$9.00");
+    expect(page).not.toContain("messages used");
   });
 
-  it("keeps the owner cap control reachable at the cap", () => {
-    const html = render(
-      baseUsage({ status: "capped", used_segments: 1500, cap_segments: 1500 }),
-    );
-    expect(html).toContain("A spending cap you control");
-    // The control is a slider now: the owner drags it and watches the pause
-    // point move, instead of picking one of four presets blind.
-    expect(html).toContain('type="range"');
-    expect(html).toContain("Sending pauses at");
+  it("names both when both run hot", () => {
+    const page = pacing({ used_segments: 450, voice: voice({ used_minutes: 2200 }) });
+    expect(page).toContain("450 of 500 included messages used.");
+    expect(page).toContain("2,200 of 2,500 included calling minutes used.");
+  });
+
+  it("gives no amount when there is none", () => {
+    const page = pacing({ used_segments: 480 }, 0);
+    expect(page).toContain("On pace to go past your plan");
+    expect(page).not.toContain("$");
+  });
+
+  it("says so once it is already past the plan", () => {
+    expect(pacing({ used_segments: 620 })).toContain("Past what your plan includes");
   });
 });
 
-/**
- * #178 details affordance — the only home for raw numbers, history bars, and
- * storage lines, in every status. #42 still holds inside it: a null
- * cap_segments resolves to the 10x hard ceiling, never "sending never pauses".
- */
-describe("/settings/usage details content", () => {
-  beforeEach(() => {
-    state.usage = null as unknown as Usage;
-    state.role = "owner";
+/** #178: the owner's cap is close (90% or more) or reached. */
+describe("/settings/usage, at the spending cap", () => {
+  const notice = () => screen.getByRole("status").textContent ?? "";
+
+  it("says sending is paused, until when, and what to do", () => {
+    show(baseUsage({ status: "capped", used_segments: 1500, period_end: "2026-07-31T12:00:00Z" }));
+    expect(notice()).toContain("Sending is paused until July 31.");
+    expect(notice()).toContain("Texts to you still arrive.");
+    fireEvent.click(screen.getByRole("button", { name: "Raise the cap" }));
+    expect(screen.getByRole("dialog").textContent).toContain("Spending cap");
   });
 
-  it("carries the period figures: messages, overage so far, calling, inbound", () => {
-    const html = render(
+  it("says calling is paused and that missed callers still hear back", () => {
+    show(baseUsage({ status: "capped", voice: voice({ used_minutes: 7500 }) }));
+    expect(notice()).toContain("Calling is paused");
+    expect(notice()).toContain("text-back");
+    expect(notice()).not.toContain("Sending");
+  });
+
+  it("says it once when both are paused", () => {
+    show(
+      baseUsage({ status: "capped", used_segments: 1500, voice: voice({ used_minutes: 7500 }) }),
+    );
+    expect(notice()).toContain("Sending and calling are paused");
+  });
+
+  it("says how close it is before anything pauses", () => {
+    show(baseUsage({ status: "capped", used_segments: 1400 }));
+    expect(notice()).toContain("Sending pauses soon.");
+    expect(notice()).toContain("1,400 of the 1,500 messages");
+  });
+
+  it("offers no raise to somebody who can't, or past the highest cap", () => {
+    show(baseUsage({ status: "capped", used_segments: 1500 }), "member");
+    expect(notice()).toContain("Sending is paused");
+    expect(screen.queryByRole("button", { name: "Raise the cap" })).toBeNull();
+    cleanup();
+    state.multiplier = "10.00";
+    show(baseUsage({ status: "capped", used_segments: 5000, cap_segments: 5000 }));
+    expect(screen.queryByRole("button", { name: "Raise the cap" })).toBeNull();
+  });
+});
+
+/** #178: the only home for raw numbers, history bars and storage, for the owner. */
+describe("/settings/usage, the numbers", () => {
+  it("keeps them folded away on arrival, and from everybody else", () => {
+    show(baseUsage());
+    const row = screen.getByRole("button", { name: "Show the numbers" });
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(text()).not.toContain("Messages sent");
+    fireEvent.click(row);
+    expect(text()).toContain("Messages sent");
+    cleanup();
+    expect(show(baseUsage(), "admin")).not.toContain("Show the numbers");
+  });
+
+  it("carries the period's figures", () => {
+    show(
       baseUsage({
         used_segments: 520,
         inbound_segments: 38,
         overage_segments: 20,
         projected_overage_cents: 60,
-        voice: {
-          used_minutes: 120,
-          included_minutes: 2500,
-          cap_minutes: 7500,
-          overage_minutes: 0,
-          projected_overage_cents: 0,
-          overage_billed: true,
-        },
+        voice: voice({ used_minutes: 120 }),
       }),
     );
-    expect(html).toContain("520");
-    expect(html).toContain("$0.60");
-    expect(html).toContain("38");
-    expect(html).toContain("always free");
-    expect(html).toContain("included minutes used");
-    expect(html).toContain("Calling pauses at");
-    expect(html).toContain("7,500");
-  });
-
-  it("states what extra minutes cost before anybody uses one", () => {
-    expect(render(baseUsage())).toContain("Extra minutes are 1¢ each.");
-  });
-
-  it("names the 10x maximum, never 'sending never pauses', when cap_segments is null (#42)", () => {
-    const html = render(baseUsage({ cap_segments: null }));
-    expect(html).toContain("Sending pauses at");
-    // 10x the 500 included = 5,000, the hard ceiling.
-    expect(html).toContain("5,000");
-    expect(html).toContain(
-      "the maximum, which is 10 times your included messages",
-    );
-    expect(html).not.toContain("never pauses");
+    showNumbers();
+    const page = text();
+    expect(page).toContain("520 of 500 included");
+    expect(page).toContain("$0.60");
+    expect(page).toContain("Messages receivedAlways free38");
+    expect(page).toContain("120 of 2,500 included");
+    // The price of an extra minute, before anybody uses one.
+    expect(page).toContain("Extra minutes are 1¢ each");
+    expect(page).toContain("Calling pauses at7,500 minutes");
   });
 
   it("breaks storage down by kind and never reads as a budget (#121)", () => {
-    const html = render(
+    show(
       baseUsage({
         storage: {
           attachments_bytes: 1024 * 1024,
@@ -357,38 +349,24 @@ describe("/settings/usage details content", () => {
         },
       }),
     );
-    expect(html).toContain("Free on every plan");
-    // Every kind is named, including the two that were invisible before.
-    expect(html).toContain("Attachments received");
-    expect(html).toContain("Attachments sent");
-    expect(html).toContain("Files your crew added");
-    expect(html).toContain("Voicemail recordings");
-    // The old wording claimed every attachment was a picture.
-    expect(html).not.toContain("picture messages");
-    // A composition, never a budget: no remaining, no limit, no percentage.
-    expect(html).not.toContain("of your storage");
-    expect(html).not.toContain("remaining");
+    showNumbers();
+    const page = text();
+    expect(page).toContain("Free on every plan");
+    for (const kind of [
+      "Attachments received",
+      "Attachments sent",
+      "Files your crew added",
+      "Voicemail recordings",
+    ]) {
+      expect(page).toContain(kind);
+    }
+    expect(page).not.toContain("Other files");
+    expect(page).not.toContain("of your storage");
+    expect(page).not.toContain("remaining");
   });
 
-  it("hides the catch-all row when nothing is unaccounted for", () => {
-    const html = render(
-      baseUsage({
-        storage: {
-          attachments_bytes: 1024,
-          mms_bytes: 0,
-          received_media_bytes: 0,
-          sent_media_bytes: 0,
-          voicemail_bytes: 0,
-          other_bytes: 0,
-          total_bytes: 1024,
-        },
-      }),
-    );
-    expect(html).not.toContain("Other files");
-  });
-
-  it("moves the 6-month history bars behind details", () => {
-    const html = render(
+  it("holds the six-month history", () => {
+    show(
       baseUsage({
         history: [
           { month: "2026-02", segments: 0 },
@@ -396,36 +374,15 @@ describe("/settings/usage details content", () => {
         ],
       }),
     );
-    expect(html).toContain("Last 6 months");
-    expect(html).toContain("210");
-    // Still inside the collapsed details element, before any card markup.
-    expect(html.indexOf("<details")).toBeLessThan(
-      html.indexOf("Last 6 months"),
-    );
-  });
-});
-
-/** Acceptance guard: no em dashes in any user-facing copy, in any status. */
-describe("/settings/usage copy hygiene (#178)", () => {
-  beforeEach(() => {
-    state.usage = null as unknown as Usage;
-    state.role = "owner";
+    expect(text()).not.toContain("Last 6 months");
+    showNumbers();
+    expect(text()).toContain("Last 6 months");
+    expect(text()).toContain("210");
   });
 
-  it("renders no em dashes in quiet, pacing, or capped", () => {
-    for (const usage of [
-      baseUsage(),
-      baseUsage({
-        status: "pacing",
-        used_segments: 480,
-        overage_projection: {
-          trending_over: true,
-          projected_overage_cents: 4200,
-        },
-      }),
-      baseUsage({ status: "capped", used_segments: 1500, cap_segments: 1500 }),
-    ]) {
-      expect(render(usage)).not.toContain("—");
-    }
+  it("unfolds when the settings search points inside", () => {
+    window.location.hash = "#usage-counting";
+    show(baseUsage());
+    expect(document.querySelector("#usage-counting")?.textContent).toContain("160 characters");
   });
 });

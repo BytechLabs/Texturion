@@ -1,110 +1,26 @@
 import SwiftUI
 
-private func periodRange(_ usage: Usage) -> String? {
-    guard let start = usage.period_start, let end = usage.period_end,
-          let startDate = parseWireTimestamp(start), let endDate = parseWireTimestamp(end)
-    else { return nil }
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.dateFormat = "MMM d"
-    return "\(formatter.string(from: startDate)) to \(formatter.string(from: endDate))"
-}
-
 /// "2026-03" → "Mar".
-private func monthLabel(_ month: String) -> String {
-    let parser = DateFormatter()
-    parser.locale = Locale(identifier: "en_US_POSIX")
-    parser.dateFormat = "yyyy-MM"
-    guard let date = parser.date(from: month) else { return month }
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.dateFormat = "MMM"
-    return formatter.string(from: date)
+private func monthLabel(_ month: String, locale: String) -> String {
+    let parts = month.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 2,
+          let date = Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: 1))
+    else { return month }
+    return TimestampFormat.shortMonth(date, locale: locale)
 }
 
-// MARK: - #178 presentation decisions (mirror of Android SettingsLogic.kt)
+/// The settings the search finds behind "Show the numbers", so arriving at one unfolds them.
+private let numberAnchors: Set<String> = [
+    "usage-this-period", "usage-lou", "usage-history", "usage-counting",
+]
 
-/// Which card the server's `status` renders. Unknown values render the calm
-/// 'quiet' state, so a lagging build never surfaces a meter it shouldn't.
-enum UsagePresentation: Equatable {
-    case quiet
-    case pacing
-    case capped
-}
+private let minCapMultiplier = 1.0
 
-func usagePresentation(_ status: String) -> UsagePresentation {
-    switch status {
-    case UsageStatus.capped: .capped
-    case UsageStatus.pacing: .pacing
-    default: .quiet
-    }
-}
+private func plain(_ line: String) -> TimedText { TimedText(visible: line, spoken: line) }
 
-/// #178: which meter runs hot in the 'pacing' state, as a catalogue KEY.
-///
-/// Compares each meter's use of its own allowance; names both only when both are
-/// past their included amounts. Always a plural noun phrase, so "are" follows.
-///
-/// #228 split the decision from the words, the same way `pacingSubjectKey` does
-/// on Android: the rule about which meter is hotter is testable arithmetic and
-/// has no language, and a function that returned an English phrase could only be
-/// asserted against that phrase. The key names are Android's exactly.
-func pacingSubjectKey(_ usage: Usage) -> String {
-    let messages = usage.included_segments > 0
-        ? Double(usage.used_segments) / Double(usage.included_segments)
-        : 0
-    let minutes = usage.voice.included_minutes > 0
-        ? Double(usage.voice.used_minutes) / Double(usage.voice.included_minutes)
-        : 0
-    if messages >= 1.0 && minutes >= 1.0 { return "settingsMore.pacingBoth" }
-    if minutes > messages { return "settingsMore.pacingMinutes" }
-    return "settingsMore.pacingMessages"
-}
-
-/// The same answer in words, for one locale.
-///
-/// `locale` is defaulted so a caller with no reader in scope — every one of the
-/// parity assertions in `SettingsLogicTests` — keeps reading English, which is
-/// what all of them did before there was a choice. Android's twin is defaulted
-/// for the same reason.
-func pacingSubject(_ usage: Usage, locale: String? = nil) -> String {
-    AppStrings.translate(locale, pacingSubjectKey(usage))
-}
-
-/// #178 'capped': how far along the owner-set spending cap the hotter meter is.
-func capUseRatio(_ usage: Usage) -> Double {
-    let messages: Double
-    if let cap = usage.cap_segments, cap > 0 {
-        messages = Double(usage.used_segments) / Double(cap)
-    } else {
-        messages = 0
-    }
-    let minutes: Double
-    if let cap = usage.voice.cap_minutes, cap > 0 {
-        minutes = Double(usage.voice.used_minutes) / Double(cap)
-    } else {
-        minutes = 0
-    }
-    return max(messages, minutes)
-}
-
-/// Whole-percent cap use for display, clamped to 100.
-func capUsePercent(_ usage: Usage) -> Int {
-    min(max(Int(capUseRatio(usage) * 100), 0), 100)
-}
-
-/// Usage (#178): the fair-use section. The server's `status` decides everything
-/// the customer sees, so product and marketing say the same thing:
-///
-///  - 'quiet' (the overwhelming default): one calm line and the fair-use
-///    policy link. No meters, no "X of Y", no progress bars anywhere.
-///  - 'pacing': the early, specific heads-up naming what runs hot and the
-///    projected extra, with the spending cap framed as the protection it is.
-///  - 'capped': how close the owner-set cap is and what pauses there.
-///
-/// The raw numbers, 6-month history, and storage live behind the owner-only
-/// "Details" affordance, collapsed by default in every status. The owner cap
-/// control stays reachable in all three.
+/// Usage: whether the period is within fair use, whether texts are landing, and where sending
+/// pauses. #178: usage is never a wall, so there are no meters, and the raw numbers stay folded
+/// away for the owner.
 @MainActor
 struct UsageSectionView: View {
     let scope: SettingsScope
@@ -120,63 +36,24 @@ struct UsageSectionView: View {
         Group {
             switch state {
             case .loading:
-                CenteredLoading()
-                    .frame(height: 200)
+                SettingsCard { ListSkeleton(rows: 3, lines: 1, inset: 0) }
             case .failed(let message):
                 LoadError(message: message) { refreshKey += 1 }
                     .frame(height: 200)
             case .ready(let usage):
                 if company.plan == nil || usage.included_segments == 0 {
-                    SettingsCard(
-                        title: AppStrings.translate(appLocale, "settingsMore.usageTitle")
-                    ) {
+                    SettingsCard {
                         Text(AppStrings.translate(appLocale, "settingsMore.usageNone"))
                             .font(.golos(15))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(BrandColor.muted600)
+                            .padding(.vertical, 10)
                     }
                 } else {
-                    let isOwner = SettingsRoleGate.canChangeOverageCap(scope.role)
-                    switch usagePresentation(usage.status) {
-                    case .capped:
-                        CappedCard(usage: usage)
-                    case .pacing:
-                        PacingCard(usage: usage)
-                    case .quiet:
-                        QuietCard()
+                    PeriodUsage(scope: scope, company: company, usage: usage) { updated in
+                        onCompanyUpdated(updated)
+                        // The pause point is on the usage reading too.
+                        refreshKey += 1
                     }
-                    // #426: the question that comes before cancelling. Above
-                    // the cap because "are my texts landing" outranks "what
-                    // will this cost" for somebody already worried.
-                    DeliveryCard(usage: usage)
-                    // Reachable in every status, for every role, as on the web.
-                    // #178 says usage is never a wall, and this is not one: it
-                    // is a plain line saying what the cap is and who can change
-                    // it. Hiding it from members until they were already pacing
-                    // meant the one question a member has about the bill had no
-                    // answer on the calm day.
-                    Group {
-                        CapCard(
-                            scope: scope,
-                            company: company,
-                            usage: usage,
-                            onCompanyUpdated: { updated in
-                                onCompanyUpdated(updated)
-                                // The cap lives in both views. Revalidate the
-                                // usage so the pause point reflects the new
-                                // multiplier.
-                                refreshKey += 1
-                            }
-                        )
-                    }
-                    if isOwner {
-                        DetailsCard(usage: usage)
-                    }
-                    // #595: the same numbers, as a file for whoever does the
-                    // books. Last on the screen because pulling a file is
-                    // occasional and deliberate, and mounted unconditionally
-                    // because the card asks `billing.manage` for itself — a
-                    // capability question answered in one place rather than two.
-                    UsageExportCard(scope: scope)
                 }
             }
         }
@@ -206,307 +83,504 @@ struct UsageSectionView: View {
     }
 }
 
-// MARK: - Quiet (the calm default)
-
-/// 'quiet': the calm fair-use line, echoing the marketing promise verbatim.
-private struct QuietCard: View {
-    @Environment(\.appLocale) private var appLocale
-
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
-    }
-
-    var body: some View {
-        SettingsCard(title: t("settingsMore.usageTitle")) {
-            Text(t("settingsMore.usageQuiet"))
-                .font(.golos(15))
-            LinkButton(t("settingsMore.seeFairUse")) { openExternal(fairUseUrl) }
-        }
-    }
-}
-
-// MARK: - Pacing (the early heads-up)
-
-/// 'pacing': the early heads-up. Specific about what and how much, never alarmed.
-private struct PacingCard: View {
-    let usage: Usage
-
-    @Environment(\.appLocale) private var appLocale
-
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
-    }
-
-    var body: some View {
-        let projected = usage.overage_projection.projected_overage_cents
-        SettingsCard(title: t("settingsMore.headsUp")) {
-            // The subject is a whole noun phrase substituted into the sentence
-            // rather than glued to the front of it: "Les minutes d'appel"
-            // carries its own article, which an English-shaped concatenation
-            // has nowhere to put.
-            Text(
-                AppStrings.translate(
-                    appLocale,
-                    "settingsMore.pacingBody",
-                    ["subject": t(pacingSubjectKey(usage))]
-                )
-                    + (projected > 0
-                        ? AppStrings.translate(
-                            appLocale,
-                            "settingsMore.pacingProjection",
-                            ["amount": formatCents(projected, locale: appLocale)]
-                        )
-                        : "")
-            )
-            .font(.golos(15))
-            Spacer().frame(height: 8)
-            Text(t("settingsMore.pacingReassurance"))
-                .font(.golos(13))
-                .foregroundStyle(.secondary)
-        }
-    }
-}
-
-// MARK: - Capped (approaching or reached)
-
-/// 'capped': the owner-set cap is close or reached. Plain about what pauses.
-private struct CappedCard: View {
-    let usage: Usage
-
-    @Environment(\.appLocale) private var appLocale
-
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
-    }
-
-    var body: some View {
-        let reached = capUseRatio(usage) >= 1.0
-        SettingsCard(
-            title: t(reached ? "settingsMore.atCapTitle" : "settingsMore.nearCapTitle")
-        ) {
-            Text(
-                reached
-                    ? t("settingsMore.atCapBody")
-                    : AppStrings.translate(
-                        appLocale,
-                        "settingsMore.nearCapBody",
-                        ["percent": "\(capUsePercent(usage))"]
-                    )
-            )
-            .font(.golos(15))
-        }
-    }
-}
-
-// MARK: - Spending cap (owner sets it; members see it read-only when it matters)
-
-private struct CapCard: View {
+@MainActor
+private struct PeriodUsage: View {
     let scope: SettingsScope
     let company: CompanyView
     let usage: Usage
     let onCompanyUpdated: @MainActor (CompanyView) -> Void
 
-    @State private var pending: Double = 1
-    @State private var saving = false
+    @State private var isCapOpen = false
+
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    private var isOwner: Bool { SettingsRoleGate.canChangeOverageCap(scope.role) }
+    private var openCap: (@MainActor () -> Void)? {
+        guard isOwner else { return nil }
+        return { isCapOpen = true }
+    }
+    private var canRaise: Bool {
+        isOwner && normalizeCapMultiplier(company.overageCapMultiplier) < maxCapMultiplier
+    }
+
+    var body: some View {
+        if usage.status == UsageStatus.capped {
+            CapNotice(usage: usage, canRaise: canRaise) { isCapOpen = true }
+        }
+
+        SettingsCard {
+            FairUseRow(usage: usage)
+            DeliveryRow(usage: usage)
+            Divider()
+            SettingsRowAnchor(anchor: "spending-cap") {
+                ItemRow(
+                    title: t("settingsMore.usagePausesAt"),
+                    detail: isOwner ? nil : plain(t("settingsMore.usageOnlyOwnerCap")),
+                    value: t(
+                        "settingsMore.usageMessagesCount",
+                        ["count": groupDigits(messageCap(usage).cap, locale: appLocale)]
+                    ),
+                    onOpen: openCap
+                )
+            }
+        }
+        .sheet(isPresented: $isCapOpen) {
+            CapSheet(scope: scope, company: company, usage: usage) { updated in
+                isCapOpen = false
+                onCompanyUpdated(updated)
+            }
+        }
+
+        if UsageExport.isAvailable(to: scope.role) {
+            SettingsCard {
+                SettingsRowAnchor(anchor: "usage-export") { UsageExportRow(scope: scope) }
+                if isOwner {
+                    Divider()
+                    UsageNumbers(usage: usage)
+                }
+            }
+        }
+    }
+}
+
+/// #178: where this period stands, in words and never as a meter. Figures show only once usage
+/// runs past what the plan covers.
+private struct FairUseRow: View {
+    let usage: Usage
+
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    private func digits(_ value: Int) -> String { groupDigits(value, locale: appLocale) }
+
+    private var isPast: Bool {
+        usage.used_segments > usage.included_segments
+            || (usage.voice.included_minutes > 0 && usage.voice.used_minutes > usage.voice.included_minutes)
+    }
+
+    private var detail: String {
+        var sentences = hotMeters(usage).map { meter in
+            switch meter {
+            case .messages:
+                t(
+                    "settingsMore.usageMessagesUsed",
+                    ["used": digits(usage.used_segments), "included": digits(usage.included_segments)]
+                )
+            case .calling:
+                t(
+                    "settingsMore.usageMinutesUsed",
+                    [
+                        "used": digits(usage.voice.used_minutes),
+                        "included": digits(usage.voice.included_minutes),
+                    ]
+                )
+            }
+        }
+        let amount = usage.overage_projection.projected_overage_cents
+        if amount > 0 {
+            sentences.append(
+                t("settingsMore.usageExtraByEnd", ["amount": formatCents(amount, locale: appLocale)])
+            )
+        }
+        return sentences.joined(separator: " ")
+    }
+
+    var body: some View {
+        if usage.status == UsageStatus.pacing || usage.status == UsageStatus.capped {
+            ItemRow(
+                title: t(isPast ? "settingsMore.usagePastPlan" : "settingsMore.usageOnPacePast"),
+                detail: plain(detail),
+                detailLines: 4,
+                onOpen: { openExternal(fairUseUrl) },
+                leading: {
+                    // The notice above a paused period already has the triangle.
+                    if usage.status == UsageStatus.pacing {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.scaled(IconSize.small))
+                            .foregroundStyle(BrandColor.overdueAmber)
+                            .accessibilityHidden(true)
+                    }
+                },
+                sign: { EmptyView() }
+            )
+        } else {
+            ItemRow(title: t("settingsMore.usageWithinFairUse"), onOpen: { openExternal(fairUseUrl) })
+        }
+    }
+}
+
+/// What stopped at the spending cap, or is about to, and the one thing to do.
+private struct CapNotice: View {
+    let usage: Usage
+    let canRaise: Bool
+    let onRaise: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    private var areTextsPaused: Bool { messageCap(usage).isReached }
+    private var areCallsPaused: Bool { minuteCap(usage)?.isReached ?? false }
+
+    private var pausedText: String {
+        let key = if !areCallsPaused {
+            "settingsMore.usagePausedTexts"
+        } else if !areTextsPaused {
+            "settingsMore.usagePausedCalls"
+        } else {
+            "settingsMore.usagePausedBoth"
+        }
+        let end = parseWireTimestamp(usage.period_end) ?? Date()
+        return t(key, ["date": TimestampFormat.monthAndDay(end, locale: appLocale)])
+    }
+
+    private var nearText: String {
+        let messages = messageCap(usage)
+        var key = "settingsMore.usageNearCapMessages"
+        var near = messages
+        if let minutes = minuteCap(usage), minutes.share > messages.share {
+            key = "settingsMore.usageNearCapMinutes"
+            near = minutes
+        }
+        return t(
+            key,
+            [
+                "used": groupDigits(near.used, locale: appLocale),
+                "cap": groupDigits(near.cap, locale: appLocale),
+            ]
+        )
+    }
+
+    var body: some View {
+        let isPaused = areTextsPaused || areCallsPaused
+        AttentionNotice(isPaused ? pausedText : nearText, hasButtons: canRaise) {
+            if isPaused {
+                Button(t("settingsMore.usageRaiseCap")) { onRaise() }.buttonStyle(.filled)
+            } else {
+                Button(t("settingsMore.usageRaiseCap")) { onRaise() }.buttonStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// Catalogue key for a destination bucket's human name.
+private func countryLabelKey(_ code: String) -> String {
+    switch code {
+    case "US": "settingsMore.countryUs"
+    case "CA": "settingsMore.countryCa"
+    default: "settingsMore.countryElsewhere"
+    }
+}
+
+/// #426: whether texts are landing. Counts, not a rate: a few texts a week make one disconnected
+/// number look like a problem. Unfolds per country only when there is more than one.
+private struct DeliveryRow: View {
+    let usage: Usage
+
+    @State private var isOpen = false
+
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    private func digits(_ value: Int) -> String { groupDigits(value, locale: appLocale) }
+
+    private func detail(_ delivery: UsageDelivery) -> TimedText? {
+        var parts: [String] = []
+        if delivery.failed > 0 {
+            parts.append(t("settingsMore.usageNotDelivered", ["count": digits(delivery.failed)]))
+        }
+        if delivery.pending > 0 {
+            parts.append(t("settingsMore.usageOnTheWay", ["count": digits(delivery.pending)]))
+        }
+        return parts.isEmpty ? nil : plain(parts.joined(separator: ", "))
+    }
+
+    private func figure(_ row: UsageDeliveryCountry) -> String {
+        guard let rate = row.rate else {
+            return t(
+                "settingsMore.deliveryCounts",
+                ["delivered": digits(row.delivered), "total": digits(row.delivered + row.failed)]
+            )
+        }
+        return t("settingsMore.deliveryPercent", ["percent": "\(Int((rate * 100).rounded()))"])
+    }
+
+    private func countries(_ delivery: UsageDelivery) -> [UsageDeliveryCountry] {
+        let used = delivery.by_country.filter { $0.delivered + $0.failed + $0.pending > 0 }
+        return used.count > 1 ? used : []
+    }
+
+    var body: some View {
+        if let delivery = usage.delivery,
+           delivery.delivered + delivery.failed + delivery.pending > 0 {
+            Divider()
+            SettingsRowAnchor(anchor: "usage-delivery") {
+                if countries(delivery).isEmpty {
+                    row(delivery)
+                } else {
+                    row(delivery, isExpanded: isOpen) { isOpen.toggle() }
+                    if isOpen { perCountry(delivery) }
+                }
+            }
+        }
+    }
+
+    private func row(
+        _ delivery: UsageDelivery,
+        isExpanded: Bool? = nil,
+        onOpen: (@MainActor () -> Void)? = nil
+    ) -> some View {
+        ItemRow(
+            title: t("settingsMore.usageDelivered"),
+            detail: detail(delivery),
+            value: digits(delivery.delivered),
+            isExpanded: isExpanded,
+            onOpen: onOpen
+        )
+    }
+
+    private func perCountry(_ delivery: UsageDelivery) -> some View {
+        VStack(spacing: 6) {
+            ForEach(countries(delivery), id: \.country) { country in
+                FigureLine(label: t(countryLabelKey(country.country)), figure: figure(country))
+            }
+        }
+        .padding(.bottom, 10)
+    }
+}
+
+/// A small label and its figure, for the lines under an open row.
+private struct FigureLine: View {
+    let label: String
+    let figure: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label)
+            Spacer(minLength: 0)
+            Text(figure)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .font(.golos(12.5))
+        .foregroundStyle(BrandColor.muted600)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Spending cap
+
+/// The spending cap, opened from its row. Moving the slider shows where sending would pause;
+/// nothing is saved until "Save cap", because this is money.
+@MainActor
+private struct CapSheet: View {
+    let scope: SettingsScope
+    let company: CompanyView
+    let usage: Usage
+    let onSaved: @MainActor (CompanyView) -> Void
+
+    @State private var proposed: Double
+    @State private var isSaving = false
     @State private var error: String?
 
     @Environment(\.appLocale) private var appLocale
 
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
+    private let current: Double
+
+    init(
+        scope: SettingsScope,
+        company: CompanyView,
+        usage: Usage,
+        onSaved: @escaping @MainActor (CompanyView) -> Void
+    ) {
+        self.scope = scope
+        self.company = company
+        self.usage = usage
+        self.onSaved = onSaved
+        current = normalizeCapMultiplier(company.overageCapMultiplier)
+        _proposed = State(initialValue: current)
     }
 
-    private var isOwner: Bool { SettingsRoleGate.canChangeOverageCap(scope.role) }
-    private var current: Double { normalizeCapMultiplier(company.overageCapMultiplier) }
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    private func digits(at multiplier: Double) -> String {
+        groupDigits(
+            capSegments(includedSegments: usage.included_segments, multiplier: multiplier), locale: appLocale
+        )
+    }
+
+    private func messages(at multiplier: Double) -> String {
+        t("settingsMore.usageMessagesCount", ["count": digits(at: multiplier)])
+    }
+
+    private var summary: String {
+        describeCapChange(
+            current: current, next: proposed, includedSegments: usage.included_segments, locale: appLocale
+        ).summary
+    }
 
     var body: some View {
-        SettingsCard(
-            title: t("settingsMore.spendingCap"), anchor: "spending-cap",
-            description: t("settingsMore.spendingCapDesc")
-        ) {
-            if !isOwner {
-                ReadOnlyLine(
-                    AppStrings.translate(
-                        appLocale,
-                        "settingsMore.capReadOnly",
-                        ["cap": capLabel(current)]
-                    )
+        SettingSheet(title: t("settingsMore.spendingCap"), message: t("settingsMore.usageCapNote")) {
+            ReadOnlyLine(t("settingsMore.usagePausesAt"))
+            Text(messages(at: proposed))
+                .font(.golos(26, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+            if usage.voice.cap_minutes != nil {
+                let minutes = capSegments(
+                    includedSegments: usage.voice.included_minutes, multiplier: proposed
                 )
-            } else {
-                // A slider, matching the web and Android: the multiple is the
-                // mechanism but the pause point is the decision, so it reads
-                // largest and counts as you drag. Presets could not express
-                // 4.5x at all, which is the parity gap this closes.
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .bottom) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(t("settingsMore.sendingPausesAt"))
-                                .font(.golos(12))
-                                .foregroundStyle(BrandColor.muted500)
-                            Text(groupDigits(capSegments(
-                                includedSegments: usage.included_segments,
-                                multiplier: pending
-                            )))
-                            .font(.golos(26, weight: .semibold))
-                            .foregroundStyle(BrandColor.ink)
-                            Text(t("settingsMore.messagesThisPeriod"))
-                                .font(.golos(12))
-                                .foregroundStyle(BrandColor.muted500)
-                        }
-                        Spacer()
-                        Text(capLabel(pending))
-                            .font(.golos(12.5, weight: .semibold))
-                            .foregroundStyle(BrandColor.olive)
-                    }
+                ReadOnlyLine(
+                    t("settingsMore.usageCallsPauseAt", ["count": groupDigits(minutes, locale: appLocale)])
+                )
+            }
 
-                    // Half-multiples: fine enough to land where you want,
-                    // coarse enough to aim at with a thumb.
-                    Slider(
-                        value: $pending,
-                        in: 1...maxCapMultiplier,
-                        step: 0.5
-                    )
-                    .tint(BrandColor.accentMark)
-                    .disabled(saving)
+            // Half steps: fine enough to land where you want, coarse enough for a thumb.
+            Slider(value: $proposed, in: minCapMultiplier...maxCapMultiplier, step: 0.5)
+                .tint(BrandColor.accentMark)
+                .disabled(isSaving)
+                .accessibilityLabel(t("settingsMore.usagePausesAt"))
+                .accessibilityValue(messages(at: proposed))
+                .padding(.top, 12)
+            HStack {
+                ReadOnlyLine(digits(at: minCapMultiplier))
+                Spacer()
+                ReadOnlyLine(digits(at: maxCapMultiplier))
+            }
 
-                    HStack {
-                        Text(t("settingsMore.oneTimesIncluded"))
-                        Spacer()
-                        Text(
-                            AppStrings.translate(
-                                appLocale,
-                                "settingsMore.capMax",
-                                ["cap": capLabel(maxCapMultiplier)]
-                            )
-                        )
-                    }
-                    .font(.golos(10.5))
-                    .foregroundStyle(BrandColor.muted500)
-
-                    // Dragging proposes; it never saves. Money changes on purpose.
-                    if pending != current {
-                        Text(describeCapChange(
-                            current: current,
-                            next: pending,
-                            includedSegments: usage.included_segments,
-                            locale: appLocale
-                        ).summary)
-                        .font(.golos(12.5))
-                        .foregroundStyle(BrandColor.ink)
-
-                        HStack(spacing: 10) {
-                            Button(saving ? t("common.saving") : t("settingsMore.saveCap")) {
-                                save(pending)
-                            }
-                            .buttonStyle(.filled)
-                            .disabled(saving)
-                            Button(t("common.cancel")) { pending = current }
-                                .buttonStyle(.secondary)
-                                .disabled(saving)
-                        }
-                    }
-
-                    if let error {
-                        Text(error)
-                            .font(.golos(12.5))
-                            .foregroundStyle(BrandColor.destructive)
-                    }
-                }
-                .onAppear { pending = current }
-                .onChange(of: current) { _, value in pending = value }
+            if !summary.isEmpty {
+                Text(summary)
+                    .font(.golos(15))
+                    .foregroundStyle(BrandColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12)
             }
             SettingChoiceNote(
                 scope: scope,
                 settingKey: "overage_cap_multiplier",
                 current: company.overage_cap_multiplier ?? .null,
-                defaultLabel: capLabel(3)
+                defaultLabel: messages(at: 3)
             )
             CallEffectNote(scope: scope, reason: "over_cap")
+            InlineError(error)
+            Button(isSaving ? t("common.saving") : t("settingsMore.saveCap")) { save() }
+                .buttonStyle(.filled)
+                .disabled(isSaving || proposed == current)
+                .padding(.top, 16)
         }
     }
 
-    private func save(_ next: Double) {
-        saving = true
+    private func save() {
+        isSaving = true
         error = nil
-        let locale = appLocale
+        let next = proposed
+        let saved = t("settingsMore.usageCapSaved", ["count": digits(at: next)])
         Task {
             do {
                 let updated = try await scope.repo.updateCompany(
                     scope.companyId,
                     patch: .object(["overage_cap_multiplier": .number(next)])
                 )
-                onCompanyUpdated(updated)
-                scope.showMessage(
-                    AppStrings.translate(
-                        locale,
-                        "settingsMore.capSetTo",
-                        ["cap": capLabel(next)]
-                    )
-                )
+                scope.showMessage(saved)
+                onSaved(updated)
             } catch {
                 self.error = error.userMessage
             }
-            saving = false
+            isSaving = false
         }
     }
 }
 
-// MARK: - Details (owner-only, collapsed by default in every status)
+// MARK: - The numbers
 
-/// The owner-only "Details" affordance (#178): a quiet expandable card,
-/// collapsed by default in every status, holding the raw numbers, the 6-month
-/// history bars, storage, and the counting explainer. Explicitly opened, so
-/// "X of Y" is welcome inside.
-private struct DetailsCard: View {
+/// #178: every raw number lives here, for the owner, folded away on arrival.
+private struct UsageNumbers: View {
     let usage: Usage
 
-    @State private var expanded = false
+    @State private var isOpen = false
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.settingsAnchor) private var target
 
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    private var periodTitle: String {
+        guard let start = parseWireTimestamp(usage.period_start),
+              let end = parseWireTimestamp(usage.period_end)
+        else { return t("settingsMore.usageThisPeriod") }
+        return t(
+            "settingsMore.usagePeriodRange",
+            [
+                "start": TimestampFormat.shortDate(start, locale: appLocale),
+                "end": TimestampFormat.shortDate(end, locale: appLocale),
+            ]
+        )
     }
 
     var body: some View {
-        SettingsCard(
-            title: t("settingsMore.details"),
-            description: t("settingsMore.detailsBlurb")
-        ) {
-            Button {
-                expanded.toggle()
-            } label: {
-                HStack {
-                    Text(t(expanded ? "settingsMore.hideNumbers" : "settingsMore.showNumbers"))
-                        .font(.golos(14, weight: .semibold))
-                        .foregroundStyle(BrandColor.olive)
-                    Spacer(minLength: 0)
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        .font(.scaled(IconSize.small))
-                        .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 0) {
+            ItemRow(title: t("settingsMore.showNumbers"), isExpanded: isOpen, onOpen: { isOpen.toggle() })
+            if isOpen {
+                NumbersSection(anchor: "usage-this-period", title: periodTitle) {
+                    PeriodNumbers(usage: usage)
+                    StorageLines(storage: usage.storage)
+                        .padding(.top, 10)
+                }
+                if !usage.ai.isEmpty {
+                    NumbersSection(anchor: "usage-lou", title: t("settingsMore.louThisMonth")) {
+                        AiUsageBars(features: usage.ai)
+                    }
+                }
+                if !usage.history.isEmpty {
+                    NumbersSection(anchor: "usage-history", title: t("settingsMore.lastSixMonths")) {
+                        HistoryBars(history: usage.history)
+                    }
+                }
+                NumbersSection(anchor: "usage-counting", title: t("settingsMore.howCounted")) {
+                    ReadOnlyLine(t("settingsMore.usageCounting"))
                 }
             }
-            .buttonStyle(.plain)
-            if expanded {
-                VStack(alignment: .leading, spacing: 14) {
-                    MessagesDetail(usage: usage)
-                    VoiceDetail(usage: usage)
-                    StorageDetail(usage: usage)
-                    if !usage.ai.isEmpty {
-                        AiUsageDetail(features: usage.ai)
-                    }
-                    if !usage.history.isEmpty {
-                        HistoryDetail(history: usage.history)
-                    }
-                    CountingDetail()
-                }
-                .padding(.top, 12)
-            }
+        }
+        .onChange(of: target, initial: true) { _, anchor in
+            if let anchor, numberAnchors.contains(anchor) { isOpen = true }
         }
     }
 }
 
-private struct MessagesDetail: View {
+private struct NumbersSection<Content: View>: View {
+    let anchor: String
+    let title: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        SettingsRowAnchor(anchor: anchor) {
+            Text(title)
+                .font(.golos(14, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 14)
+                .padding(.bottom, 6)
+            content()
+        }
+        .padding(.bottom, 10)
+    }
+}
+
+private struct PeriodNumbers: View {
     let usage: Usage
 
     @Environment(\.appLocale) private var appLocale
@@ -515,109 +589,64 @@ private struct MessagesDetail: View {
         AppStrings.translate(appLocale, key, vars)
     }
 
-    var body: some View {
-        // The date range is its own key so the comma travels with it: an absent
-        // range must not leave a comma hanging in either language. Resolved into
-        // a local rather than composed inside the dictionary literal below —
-        // this file cannot be compiled here, and a closure nested in a literal
-        // is the shape that makes Swift's type checker give up on it.
-        let range = periodRange(usage)
-        let rangeClause = range.map { t("settingsMore.commaRange", ["range": $0]) } ?? ""
-        let pausePoint = usage.cap_segments
-            ?? capSegments(includedSegments: usage.included_segments, multiplier: nil)
-        VStack(alignment: .leading, spacing: 2) {
-            DetailHeader(t("settingsMore.messages"))
-            DetailLine(
-                t(
-                    "settingsMore.messagesUsed",
-                    [
-                        "used": groupDigits(usage.used_segments),
-                        "included": groupDigits(usage.included_segments),
-                        "range": rangeClause,
-                    ]
-                )
-            )
-            if usage.overage_segments > 0 {
-                DetailLine(
-                    t(
-                        "settingsMore.messagesOverage",
-                        [
-                            "over": groupDigits(usage.overage_segments),
-                            "amount": formatCents(usage.projected_overage_cents, locale: appLocale),
-                        ]
-                    )
-                )
-            } else {
-                DetailLine(t("settingsMore.messagesNoOverage"))
-            }
-            DetailLine(
-                t("settingsMore.messagesPauseAt", ["count": groupDigits(pausePoint)])
-                    + t(
-                        usage.cap_segments == nil
-                            ? "settingsMore.messagesPauseMax"
-                            : "settingsMore.fullStop"
-                    )
-            )
-            if usage.inbound_segments > 0 {
-                DetailLine(
-                    t(
-                        "settingsMore.messagesInbound",
-                        ["count": groupDigits(usage.inbound_segments)]
-                    )
-                )
-            }
-        }
-    }
-}
+    private func digits(_ value: Int) -> String { groupDigits(value, locale: appLocale) }
 
-private struct VoiceDetail: View {
-    let usage: Usage
-
-    @Environment(\.appLocale) private var appLocale
-
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
+    private func ofIncluded(_ used: Int, _ included: Int) -> String {
+        t("settingsMore.usageOfIncluded", ["used": digits(used), "included": digits(included)])
     }
 
     var body: some View {
         let voice = usage.voice
-        if voice.included_minutes > 0 || voice.used_minutes > 0 {
-            VStack(alignment: .leading, spacing: 2) {
-                DetailHeader(t("settingsMore.callingMinutes"))
-                DetailLine(
-                    t(
-                        "settingsMore.minutesUsed",
-                        [
-                            "used": groupDigits(voice.used_minutes),
-                            "included": groupDigits(voice.included_minutes),
-                        ]
-                    )
-                )
-                if voice.overage_minutes > 0 {
-                    DetailLine(
-                        t(
-                            "settingsMore.minutesOverage",
-                            [
-                                "extra": groupDigits(voice.overage_minutes),
-                                "amount": formatCents(voice.projected_overage_cents, locale: appLocale),
-                            ]
-                        )
-                    )
-                }
-                DetailLine(
-                    t(
-                        voice.overage_billed
-                            ? "settingsMore.minutesBilled"
-                            : "settingsMore.minutesNotBilled"
-                    )
-                )
-            }
+        ItemRow(
+            title: t("settingsMore.usageSent"),
+            value: ofIncluded(usage.used_segments, usage.included_segments)
+        )
+        if usage.overage_segments > 0 {
+            Divider()
+            ItemRow(
+                title: t("settingsMore.usageExtraMessages"),
+                detail: plain(digits(usage.overage_segments)),
+                value: formatCents(usage.projected_overage_cents, locale: appLocale)
+            )
+        }
+        if usage.inbound_segments > 0 {
+            Divider()
+            ItemRow(
+                title: t("settingsMore.usageReceived"),
+                detail: plain(t("settingsMore.usageAlwaysFree")),
+                value: digits(usage.inbound_segments)
+            )
+        }
+        if voice.included_minutes > 0 {
+            Divider()
+            ItemRow(
+                title: t("settingsMore.usageCallingMinutes"),
+                detail: voice.overage_billed ? plain(t("settingsMore.usageExtraMinutesRate")) : nil,
+                value: ofIncluded(voice.used_minutes, voice.included_minutes)
+            )
+        }
+        if voice.overage_billed && voice.overage_minutes > 0 {
+            Divider()
+            ItemRow(
+                title: t("settingsMore.usageExtraMinutes"),
+                detail: plain(digits(voice.overage_minutes)),
+                value: formatCents(voice.projected_overage_cents, locale: appLocale)
+            )
+        }
+        if let cap = voice.cap_minutes {
+            Divider()
+            ItemRow(
+                title: t("settingsMore.usageCallingPausesAt"),
+                value: t("settingsMore.usageMinutesCount", ["count": digits(cap)])
+            )
         }
     }
 }
 
-private struct StorageDetail: View {
-    let usage: Usage
+/// Every kind is named, with a catch-all only for what is unaccounted for. Not a meter: storage
+/// is free.
+private struct StorageLines: View {
+    let storage: UsageStorage
 
     @Environment(\.appLocale) private var appLocale
 
@@ -625,12 +654,7 @@ private struct StorageDetail: View {
         AppStrings.translate(appLocale, key, vars)
     }
 
-    /// The CATCH-ALL is filtered on its KEY rather than on its words, which is
-    /// the note Android's twin leaves: comparing two translated labels is a
-    /// condition that quietly stops matching the day somebody reads it in
-    /// French.
-    private var storageRows: [(key: String, bytes: Int)] {
-        let storage = usage.storage
+    private var rows: [(key: String, bytes: Int)] {
         let rows: [(key: String, bytes: Int)] = [
             ("settingsMore.storageReceived", storage.received_media_bytes),
             ("settingsMore.storageSent", storage.sent_media_bytes),
@@ -642,29 +666,10 @@ private struct StorageDetail: View {
     }
 
     var body: some View {
-        // The old line added two figures together and called the result
-        // "photos and attachments", which left voicemail recordings out of the
-        // total entirely and called an audio message a photo. Every kind is
-        // named now, with a catch-all that appears only when something is
-        // unaccounted for. Deliberately not a meter: storage is free, and
-        // its ceiling is far above ordinary use.
-        VStack(alignment: .leading, spacing: 2) {
-            DetailHeader(t("settingsMore.storage"))
-            DetailLine(
-                t(
-                    "settingsMore.storedFree",
-                    ["size": formatBytes(usage.storage.totalStored)]
-                )
-            )
-            ForEach(storageRows, id: \.key) { row in
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(t(row.key))
-                    Spacer(minLength: 0)
-                    Text(formatBytes(row.bytes))
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-                .font(.golos(12.5))
-                .foregroundStyle(BrandColor.muted600)
+        VStack(alignment: .leading, spacing: 6) {
+            ReadOnlyLine(t("settingsMore.storedFree", ["size": formatBytes(storage.totalStored)]))
+            ForEach(rows, id: \.key) { row in
+                FigureLine(label: t(row.key), figure: formatBytes(row.bytes))
             }
         }
     }
@@ -676,7 +681,7 @@ private struct StorageDetail: View {
 /// mid-sentence, got a message saying that one thing had stopped, and had no
 /// way to have seen it coming. Unlike storage this IS a meter, because an AI
 /// limit is a hard stop rather than a fair-use line.
-struct AiUsageDetail: View {
+private struct AiUsageBars: View {
     let features: [AiFeatureUsage]
 
     @Environment(\.appLocale) private var appLocale
@@ -698,9 +703,7 @@ struct AiUsageDetail: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            DetailHeader(t("settingsMore.louThisMonth"))
-            DetailLine(t("settingsMore.louThisMonthLine"))
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(features) { feature in
                 let pct = feature.cap > 0
                     ? min(100, Int((Double(feature.used) / Double(feature.cap)) * 100))
@@ -715,7 +718,10 @@ struct AiUsageDetail: View {
                             feature.enabled
                                 ? t(
                                     "settingsMore.usedOfCap",
-                                    ["used": groupDigits(feature.used), "cap": groupDigits(feature.cap)]
+                                    [
+                                        "used": groupDigits(feature.used, locale: appLocale),
+                                        "cap": groupDigits(feature.cap, locale: appLocale),
+                                    ]
                                 )
                                 : t("settingsMore.off")
                         )
@@ -746,70 +752,15 @@ struct AiUsageDetail: View {
                             .foregroundStyle(BrandColor.muted600)
                     }
                 }
-                .padding(.top, 6)
             }
         }
     }
 }
 
-private struct HistoryDetail: View {
-    let history: [UsageMonth]
-
-    @Environment(\.appLocale) private var appLocale
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            DetailHeader(AppStrings.translate(appLocale, "settingsMore.lastSixMonths"))
-            DetailLine(AppStrings.translate(appLocale, "settingsMore.lastSixMonthsLine"))
-            Spacer().frame(height: 8)
-            HistoryBars(history: history)
-        }
-    }
-}
-
-private struct CountingDetail: View {
-    @Environment(\.appLocale) private var appLocale
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            DetailHeader(AppStrings.translate(appLocale, "settingsMore.howCounted"))
-            DetailLine(AppStrings.translate(appLocale, "settingsMore.howCountedLine"))
-        }
-    }
-}
-
-private struct DetailHeader: View {
-    let label: String
-
-    init(_ label: String) {
-        self.label = label
-    }
-
-    var body: some View {
-        Text(label)
-            .font(.golos(14, weight: .semibold))
-            .foregroundStyle(Color.primary)
-    }
-}
-
-private struct DetailLine: View {
-    let text: String
-
-    init(_ text: String) {
-        self.text = text
-    }
-
-    var body: some View {
-        Text(text)
-            .font(.golos(13))
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 1)
-    }
-}
-
 private struct HistoryBars: View {
     let history: [UsageMonth]
+
+    @Environment(\.appLocale) private var appLocale
 
     var body: some View {
         let months = Array(history.suffix(6))
@@ -819,14 +770,14 @@ private struct HistoryBars: View {
                 ForEach(Array(months.enumerated()), id: \.element.month) { index, month in
                     VStack(spacing: 2) {
                         Spacer(minLength: 0)
-                        Text(groupDigits(month.segments))
+                        Text(groupDigits(month.segments, locale: appLocale))
                             .font(.golos(11))
                             .foregroundStyle(.secondary)
                         let fraction = min(max(Double(month.segments) / Double(maxSegments), 0.02), 1)
                         UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
                             .fill(BrandColor.accentMark.opacity(index == months.count - 1 ? 1 : 0.45))
                             .frame(width: 30, height: CGFloat(fraction) * 84)
-                        Text(monthLabel(month.month))
+                        Text(monthLabel(month.month, locale: appLocale))
                             .font(.golos(11))
                             .foregroundStyle(.secondary)
                     }
@@ -834,109 +785,5 @@ private struct HistoryBars: View {
                 }
             }
         }
-    }
-}
-
-/// Catalogue key for a destination bucket's human name.
-private func countryLabelKey(_ code: String) -> String {
-    switch code {
-    case "US": "settingsMore.countryUs"
-    case "CA": "settingsMore.countryCa"
-    default: "settingsMore.countryElsewhere"
-    }
-}
-
-/// #426 — "are my texts arriving?"
-///
-/// The largest single reason buyers leave a texting provider is the suspicion
-/// that messages are not landing, and a customer had no way to check. The
-/// suspicion is what moves them, and it was unfalsifiable, so it won by default.
-///
-/// SMALL NUMBERS LIE, so below the sample floor the API sends a nil rate and
-/// this shows COUNTS. One failure out of forty reads as 2.5%, which looks
-/// alarming and usually means a disconnected number — manufacturing the exact
-/// worry the figure exists to remove.
-///
-/// CARRIER-REPORTED is the honest name: a receipt means a carrier acknowledged
-/// handoff, not that a person read it.
-private struct DeliveryCard: View {
-    let usage: Usage
-
-    @Environment(\.appLocale) private var appLocale
-
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
-    }
-
-    var body: some View {
-        if let delivery = usage.delivery,
-           delivery.delivered + delivery.failed + delivery.pending > 0 {
-            let countries = delivery.by_country.filter {
-                $0.delivered + $0.failed + $0.pending > 0
-            }
-            SettingsCard(
-                title: t("settingsMore.deliveryTitle"), anchor: "usage-delivery",
-                description: t("settingsMore.deliveryDesc")
-            ) {
-                Text(summaryLine(delivery))
-                    .font(.golos(13.5))
-                    .foregroundStyle(BrandColor.ink)
-
-                // Only split when there IS more than one destination — a
-                // single-country shop does not need a row telling it every
-                // text went to Canada.
-                if countries.count > 1 {
-                    Spacer().frame(height: 8)
-                    ForEach(countries, id: \.country) { row in
-                        // The colon rides inside the key: French puts a space
-                        // before it and English does not.
-                        ReadOnlyLine(
-                            t(
-                                "settingsMore.deliveryByCountry",
-                                [
-                                    "country": t(countryLabelKey(row.country)),
-                                    "figure": rateText(row),
-                                ]
-                            )
-                        )
-                    }
-                }
-
-                Spacer().frame(height: 8)
-                ReadOnlyLine(
-                    t(
-                        delivery.failed > 0
-                            ? "settingsMore.deliveryFailureNote"
-                            : "settingsMore.deliveryNothingBounced"
-                    )
-                )
-            }
-        }
-    }
-
-    /// The three counts, each carrying its own separator so an absent clause
-    /// leaves no orphaned "·" behind it.
-    private func summaryLine(_ d: UsageDelivery) -> String {
-        var line = t("settingsMore.deliveryDelivered", ["count": "\(d.delivered)"])
-        if d.failed > 0 {
-            line += t("settingsMore.deliveryFailed", ["count": "\(d.failed)"])
-        }
-        if d.pending > 0 {
-            line += t("settingsMore.deliveryPending", ["count": "\(d.pending)"])
-        }
-        return line
-    }
-
-    private func rateText(_ row: UsageDeliveryCountry) -> String {
-        guard let rate = row.rate else {
-            return t(
-                "settingsMore.deliveryCounts",
-                ["delivered": "\(row.delivered)", "total": "\(row.delivered + row.failed)"]
-            )
-        }
-        return t(
-            "settingsMore.deliveryPercent",
-            ["percent": "\(Int((rate * 100).rounded()))"]
-        )
     }
 }

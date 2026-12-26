@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  capLabel,
   capSegments,
   describeCapChange,
   normalizeMultiplier,
@@ -42,19 +41,6 @@ describe(normalizeMultiplier, () => {
   it("clamps anything above the DB CHECK ceiling down to 10", () => {
     expect(normalizeMultiplier(25)).toBe(10);
     expect(normalizeMultiplier("11")).toBe(10);
-  });
-});
-
-describe(capLabel, () => {
-  it("renders presets, and the ceiling as an explicit maximum", () => {
-    expect(capLabel(2)).toBe("2×");
-    expect(capLabel(2.5)).toBe("2.5×");
-    expect(capLabel(10)).toBe("Maximum (10×)");
-  });
-
-  it("labels a legacy null the same as the ceiling — 'no cap' no longer exists", () => {
-    expect(capLabel(null)).toBe("Maximum (10×)");
-    expect(capLabel(null)).not.toContain("No cap");
   });
 });
 

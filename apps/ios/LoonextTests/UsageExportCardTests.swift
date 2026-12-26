@@ -8,7 +8,7 @@ import XCTest
 /// The negative is the one that matters and the one that is easiest to write
 /// decoratively. `UsageExport.isAvailable` is asserted against every role in the
 /// capability table rather than against the two that are convenient, and the
-/// card's whole `body` is pinned by shape — because a pure predicate nothing
+/// row's whole `body` is pinned by shape — because a pure predicate nothing
 /// calls is a guard that has never been anywhere near the screen it protects.
 ///
 /// ## What is REAL in the run tests below
@@ -235,29 +235,29 @@ final class UsageExportCardTests: XCTestCase {
         XCTAssertNotEqual(UsageExport.capability, "contacts.bulk")
     }
 
-    func testTheCardCanRenderNothingExceptBehindThatCheck() throws {
+    func testTheRowCanRenderNothingExceptBehindThatCheck() throws {
         // The predicate above is only worth something if the view cannot draw
         // around it. `body` is three lines for exactly this reason: it is small
         // enough to pin whole, so deleting the check changes it.
         let source = try repoFile("apps/ios/Loonext/Features/Settings/UsageExportCard.swift")
         XCTAssertTrue(
             collapsingWhitespace(source).contains(
-                "var body: some View { if UsageExport.isAvailable(to: scope.role) { card } }"
+                "var body: some View { if UsageExport.isAvailable(to: scope.role) { row } }"
             ),
-            "UsageExportCard.body must be nothing but the capability gate"
+            "UsageExportRow.body must be nothing but the capability gate"
         )
-        // One card, so there is no second rendering path to forget.
-        let cards = source.components(separatedBy: "SettingsCard(").count - 1
-        XCTAssertEqual(cards, 1, "exactly one SettingsCard, inside the gate")
+        // One way to the form, so there is no second path to forget.
+        let forms = source.components(separatedBy: "UsageExportForm(scope: scope)").count - 1
+        XCTAssertEqual(forms, 1, "exactly one UsageExportForm, inside the gate")
     }
 
-    func testTheUsageSectionActuallyMountsTheCard() throws {
-        // A gate on a card nobody mounts protects nothing. This is the other
+    func testTheUsageSectionActuallyMountsTheRow() throws {
+        // A gate on a row nobody mounts protects nothing. This is the other
         // half: the surface exists on the screen it was written for.
         let source = try repoFile("apps/ios/Loonext/Features/Settings/UsageSection.swift")
         XCTAssertTrue(
-            collapsingWhitespace(source).contains("UsageExportCard(scope: scope)"),
-            "UsageSectionView must mount UsageExportCard"
+            collapsingWhitespace(source).contains("UsageExportRow(scope: scope)"),
+            "UsageSectionView must mount UsageExportRow"
         )
     }
 
@@ -265,9 +265,9 @@ final class UsageExportCardTests: XCTestCase {
         // A scan that matches nothing passes forever. These three read real
         // files off disk, and the three assertions above are worth exactly as
         // much as the reads underneath them.
-        let card = try repoFile("apps/ios/Loonext/Features/Settings/UsageExportCard.swift")
-        XCTAssertTrue(card.contains("struct UsageExportCard: View"), "not reading the card")
-        XCTAssertGreaterThan(card.count, 2000, "expected the whole card, saw \(card.count) bytes")
+        let row = try repoFile("apps/ios/Loonext/Features/Settings/UsageExportCard.swift")
+        XCTAssertTrue(row.contains("struct UsageExportRow: View"), "not reading the row")
+        XCTAssertGreaterThan(row.count, 2000, "expected the whole file, saw \(row.count) bytes")
 
         let section = try repoFile("apps/ios/Loonext/Features/Settings/UsageSection.swift")
         XCTAssertTrue(
@@ -302,7 +302,6 @@ final class UsageExportCardTests: XCTestCase {
 
         for (name, text) in [
             ("action", UsageExport.action),
-            ("blurb", UsageExport.blurb),
             // The caveat, which is the one a customer is entitled to read the
             // same way on every client: it counts what we measured, and it is
             // not the invoice.

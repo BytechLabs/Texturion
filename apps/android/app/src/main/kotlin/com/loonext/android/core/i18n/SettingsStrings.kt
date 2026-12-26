@@ -798,7 +798,6 @@ private val BILLING_EN = mapOf(
     "settings.billingReadOnly" to "Only owners and admins can change billing.",
     "settings.billingOpening" to "Opening…",
     "settings.billingPortalTitle" to "Payment and invoices",
-    "settings.billingPortalAction" to "Change card or see invoices",
 
     "settings.cancelTitle" to "Cancel",
 
@@ -881,20 +880,15 @@ private val BILLING_EN = mapOf(
         "Texts and calls for {seats} team members and {numbers} phone numbers. Extra " +
         "texts and calls are billed, up to the limit you set.",
 
+    "settings.cancelOwnerOnly" to
+        "Only the owner can cancel. The plan then runs to the end of the billing period, and " +
+        "we hold the number for {days} days after the plan ends.",
     "settings.cancelReasonTooExpensive" to "Too expensive",
     "settings.cancelReasonSeasonal" to "Quiet season, I'll be back",
     "settings.cancelReasonMissingFeature" to "Missing something I need",
     "settings.cancelReasonSwitched" to "Going with something else",
     "settings.cancelReasonNotUsing" to "Not using it",
     "settings.cancelReasonOther" to "Something else",
-    "settings.cancelOwnerOnly" to
-        "Only the owner can cancel this plan. " +
-        "When they do, the plan runs to the end of the billing period and does not renew. Texting stops then, if it has not stopped already. " +
-        "We hold the number for {days} days after the plan ends. " +
-        "After that the number is released for good.",
-    "settings.cancelNotInPortal" to
-        "The payment portal above is for cards and invoices and has no cancellation " +
-        "on it, so this is not something to go looking for there.",
     // #228 — the emergency-word screen. Named by
     // packages/shared/src/emergency.ts and spelled the way iOS already spells
     // it, so all three clients say one warning.
@@ -931,25 +925,14 @@ private val BILLING_EN = mapOf(
     "misc.ownershipDetailClaimWaiting" to "The owner has been emailed and can stop this until {when}. If nobody stops it, you can complete the takeover after that.",
     "misc.ownershipDetailBackupStanding" to "If the owner ever can't get in (they leave, they lose access to their email, or worse), you're the one person who can ask to take over. They get a week to say no, and everyone on the team is told. Nothing changes until you ask.",
     "settings.cancelConsequence" to
-        "Cancel anytime. " +
-        "Your plan runs to the end of the billing period and does not renew. Texting stops then, if it has not stopped already. " +
-        "We hold your number for {days} days after the plan ends. " +
-        "After that the number is released for good.",
+        "Your plan runs to the end of the billing period. We hold your number for {days} days " +
+        "after the plan ends, then release it for good.",
     "settings.cancelWhyAsk" to "Tell us why (optional)",
-    "settings.cancelWhyAskOptional" to
-        "It helps us fix things, and it changes nothing about cancelling.",
     "settings.cancelDetailLabel" to "Anything you want to tell us (optional)",
     "settings.cancelCharactersLeft" to "{count} characters left.",
-    "settings.cancelExportHeading" to "Take your contacts with you",
-    "settings.cancelExportIntro" to
-        "Every contact in this workspace as a CSV: names, numbers, tags and when they " +
-        "opted in. Save it, send it, or open it in a spreadsheet. Yours either way.",
     "settings.cancelExportAction" to "Export contacts",
     "settings.cancelExporting" to "Exporting…",
     "settings.cancelContactsExported" to "Contacts exported.",
-    "settings.cancelHandoffNote" to
-        "This takes you to the secure Stripe portal, where you finish cancelling. " +
-        "It opens in your browser.",
     "settings.cancelExitAction" to "Continue to cancel",
     "settings.pausePaused" to "Paused. Your number and your history are safe.",
     "settings.pauseResumed" to "You're back. Texting and calls work again.",
@@ -981,16 +964,10 @@ private val BILLING_EN = mapOf(
     "settings.missedWhileOffNoteDated" to
         "They heard that the number isn't taking calls. The most recent was {day}.",
 
-    "settings.noticePastDue" to
-        "Your last payment didn't go through. Update your payment method to keep " +
-        "sending messages.",
-    "settings.noticeUnpaid" to
-        "Sending is paused until your payment method is updated.",
-    "settings.noticeUpdatePayment" to "Update payment method",
-    "settings.noticeCancelling" to
-        "Your plan is set to cancel at the end of this period. Texting stops then if it is still active. Your number is held for {days} days after the plan ends. You can undo this from the payment portal.",
-    "settings.noticeCancellingOn" to
-        "Your plan ends on {date}. Texting stops then if it is still active. We hold your number until {releaseDate}. You can undo this from the payment portal.",
+    "settings.noticePlanEnds" to "Your plan ends {date}. We hold your number until {release}.",
+    "settings.noticePlanEndsUndated" to
+        "Your plan ends with this billing period. We hold your number for {days} days after " +
+        "the plan ends.",
     "settings.noticeKeepMyPlan" to "Keep my plan",
 
     "settings.subscriptionTitle" to "Subscription",
@@ -1172,7 +1149,6 @@ private val BILLING_FR = mapOf(
         "Seuls les propriétaires et les administrateurs peuvent modifier la facturation.",
     "settings.billingOpening" to "Ouverture…",
     "settings.billingPortalTitle" to "Paiement et factures",
-    "settings.billingPortalAction" to "Changer de carte ou voir les factures",
 
     "settings.cancelTitle" to "Annuler",
 
@@ -1237,20 +1213,16 @@ private val BILLING_FR = mapOf(
         "téléphone. Les textos et appels supplémentaires sont facturés, jusqu'à la " +
         "limite que vous fixez.",
 
+    "settings.cancelOwnerOnly" to
+        "Seul le propriétaire peut annuler. Le forfait se poursuit alors jusqu'à la fin de la " +
+        "période de facturation, et nous gardons le numéro {days} jours après la fin du " +
+        "forfait.",
     "settings.cancelReasonTooExpensive" to "Trop cher",
-    "settings.cancelReasonSeasonal" to "Saison tranquille, je reviens",
+    "settings.cancelReasonSeasonal" to "Saison tranquille, je reviendrai",
     "settings.cancelReasonMissingFeature" to "Il manque quelque chose dont j'ai besoin",
     "settings.cancelReasonSwitched" to "Je passe à autre chose",
     "settings.cancelReasonNotUsing" to "Je ne m'en sers pas",
     "settings.cancelReasonOther" to "Autre chose",
-    "settings.cancelOwnerOnly" to
-        "Seul le propriétaire peut annuler ce forfait. " +
-        "Lorsqu'il le fait, le forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas. Les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. " +
-        "Nous conservons le numéro pendant {days} jours après la fin du forfait. " +
-        "Ensuite, le numéro est libéré définitivement.",
-    "settings.cancelNotInPortal" to
-        "Le portail de paiement ci-dessus sert aux cartes et aux factures et ne " +
-        "contient aucune annulation : ce n'est donc pas là qu'il faut la chercher.",
     "settings.keywordEmpty" to "Tapez d'abord un mot.",
     "settings.keywordOneWord" to
         "Un seul mot. Les clients envoient un mot unique, alors une expression ne correspondrait jamais.",
@@ -1279,26 +1251,14 @@ private val BILLING_FR = mapOf(
     "misc.ownershipDetailClaimWaiting" to "Le propriétaire a reçu un courriel et peut arrêter cette demande jusqu'au {when}. Si personne ne l'arrête, vous pourrez terminer la reprise après ce moment.",
     "misc.ownershipDetailBackupStanding" to "Si le propriétaire ne peut plus accéder au compte un jour (il quitte, il perd l'accès à son courriel, ou pire), vous êtes la seule personne qui peut demander à reprendre. Il a une semaine pour refuser, et toute l'équipe en est informée. Rien ne change tant que vous ne demandez pas.",
     "settings.cancelConsequence" to
-        "Annulez à tout moment. " +
-        "Votre forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas. Les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. " +
-        "Nous conservons votre numéro pendant {days} jours après la fin du forfait. " +
-        "Ensuite, le numéro est libéré définitivement.",
+        "Votre forfait se poursuit jusqu'à la fin de la période de facturation. Nous gardons " +
+        "votre numéro {days} jours après la fin du forfait, puis il est libéré définitivement.",
     "settings.cancelWhyAsk" to "Dites-nous pourquoi (facultatif)",
-    "settings.cancelWhyAskOptional" to
-        "Cela nous aide à nous améliorer et ne change rien à l'annulation.",
     "settings.cancelDetailLabel" to "Ce que vous voulez nous dire (facultatif)",
     "settings.cancelCharactersLeft" to "Il reste {count} caractères.",
-    "settings.cancelExportHeading" to "Partez avec vos clients",
-    "settings.cancelExportIntro" to
-        "Tous les clients de cet espace de travail dans un fichier CSV : noms, " +
-        "numéros, étiquettes et date de consentement. Enregistrez-le, envoyez-le ou " +
-        "ouvrez-le dans un tableur. Il est à vous dans tous les cas.",
     "settings.cancelExportAction" to "Exporter les clients",
     "settings.cancelExporting" to "Exportation…",
     "settings.cancelContactsExported" to "Clients exportés.",
-    "settings.cancelHandoffNote" to
-        "Ceci vous amène au portail sécurisé de Stripe, où vous terminez " +
-        "l'annulation. Il s'ouvre dans votre navigateur.",
     "settings.cancelExitAction" to "Continuer vers l'annulation",
     "settings.pausePaused" to "En pause. Votre numéro et votre historique sont intacts.",
     "settings.pauseResumed" to
@@ -1338,16 +1298,10 @@ private val BILLING_FR = mapOf(
         "Ils ont entendu que le numéro ne prend pas les appels. Le plus récent " +
         "remonte à {day}.",
 
-    "settings.noticePastDue" to
-        "Votre dernier paiement n'a pas été accepté. Mettez votre mode de paiement à " +
-        "jour pour continuer à envoyer des textos.",
-    "settings.noticeUnpaid" to
-        "L'envoi est suspendu tant que votre mode de paiement n'est pas mis à jour.",
-    "settings.noticeUpdatePayment" to "Mettre le mode de paiement à jour",
-    "settings.noticeCancelling" to
-        "Votre forfait doit être annulé à la fin de cette période. Les textos s’arrêtent alors s’ils sont encore actifs. Votre numéro est conservé {days} jours après la fin du forfait. Vous pouvez annuler cette décision depuis le portail de paiement.",
-    "settings.noticeCancellingOn" to
-        "Votre forfait prend fin le {date}. Les textos s’arrêtent alors s’ils sont encore actifs. Nous conservons votre numéro jusqu’au {releaseDate}. Vous pouvez annuler cette décision depuis le portail de paiement.",
+    "settings.noticePlanEnds" to "Votre forfait se termine le {date}. Nous gardons votre numéro jusqu'au {release}.",
+    "settings.noticePlanEndsUndated" to
+        "Votre forfait se termine avec cette période de facturation. Nous gardons votre numéro " +
+        "{days} jours après la fin du forfait.",
     "settings.noticeKeepMyPlan" to "Garder mon forfait",
 
     "settings.subscriptionTitle" to "Abonnement",

@@ -7,6 +7,7 @@ import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.Invite
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
+import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.RejectionDomain
@@ -254,64 +255,41 @@ fun capLabel(multiplier: Double?): String {
 fun capSegments(includedSegments: Long, multiplier: Double?): Long =
     Math.round(includedSegments * normalizeCapMultiplier(multiplier))
 
-/**
- * #178: which meter runs hot in the 'pacing' state. Compares each meter's use
- * of its own allowance; names both only when both are past their included
- * amounts. Always a plural noun phrase, so "are" follows.
- *
- * #228 SPLIT THE DECISION FROM THE WORD, and it is one function rather than
- * two copies of the comparison on purpose — a rule written twice is a rule that
- * drifts, and this one decides what a customer is told about their bill.
- */
-fun pacingSubjectKey(usage: Usage): String {
-    val messages =
-        if (usage.included_segments > 0) {
-            usage.used_segments.toDouble() / usage.included_segments
-        } else {
-            0.0
-        }
-    val minutes =
-        if (usage.voice.included_minutes > 0) {
-            usage.voice.used_minutes.toDouble() / usage.voice.included_minutes
-        } else {
-            0.0
-        }
+enum class UsageMeter { MESSAGES, CALLING }
+
+/** Past this share of what the plan includes, a meter is named. */
+private const val HOT_SHARE = 0.8
+
+private fun shareOf(used: Long, included: Long): Double =
+    if (included > 0) used.toDouble() / included else 0.0
+
+/** #178: what is running hot. Both past the line name both; below it, the hotter one leads. */
+fun hotMeters(usage: Usage): List<UsageMeter> {
+    val messages = shareOf(usage.used_segments, usage.included_segments)
+    val calling = shareOf(usage.voice.used_minutes, usage.voice.included_minutes)
     return when {
-        messages >= 1.0 && minutes >= 1.0 -> "settingsMore.pacingBoth"
-        minutes > messages -> "settingsMore.pacingMinutes"
-        else -> "settingsMore.pacingMessages"
+        messages >= HOT_SHARE && calling >= HOT_SHARE -> UsageMeter.entries
+        calling > messages -> listOf(UsageMeter.CALLING)
+        else -> listOf(UsageMeter.MESSAGES)
     }
 }
 
-/**
- * The same answer in words, for one locale. Pass null outside composition and
- * it reads English, which is what every caller did before there was a choice.
- */
-fun pacingSubject(usage: Usage, locale: String? = null): String =
-    AppStrings.translate(locale, pacingSubjectKey(usage))
-
-/** #178 'capped': how far along the owner-set spending cap the hotter meter is. */
-fun capUseRatio(usage: Usage): Double {
-    val capSegments = usage.cap_segments
-    val messages =
-        if (capSegments != null && capSegments > 0) {
-            usage.used_segments.toDouble() / capSegments
-        } else {
-            0.0
-        }
-    val capMinutes = usage.voice.cap_minutes
-    val minutes =
-        if (capMinutes != null && capMinutes > 0) {
-            usage.voice.used_minutes.toDouble() / capMinutes
-        } else {
-            0.0
-        }
-    return maxOf(messages, minutes)
+/** What this period used of a cap. The server counts seconds, so its word on [isReached] wins. */
+data class CapUse(val used: Long, val cap: Long, val isReached: Boolean = used >= cap) {
+    val share: Double get() = shareOf(used, cap)
 }
 
-/** Whole-percent cap use for display, clamped to 100. */
-fun capUsePercent(usage: Usage): Int =
-    (capUseRatio(usage) * 100).toInt().coerceIn(0, 100)
+/** A null message cap is old data and means the ceiling (#42). */
+fun messageCap(usage: Usage): CapUse {
+    val cap = usage.cap_segments ?: capSegments(usage.included_segments, null)
+    return CapUse(usage.used_segments, cap, usage.sending_capped ?: (usage.used_segments >= cap))
+}
+
+/** Null when calling has no cap. */
+fun minuteCap(usage: Usage): CapUse? =
+    usage.voice.cap_minutes?.takeIf { it > 0 }?.let { cap ->
+        CapUse(usage.voice.used_minutes, cap, usage.calling_capped ?: (usage.voice.used_minutes >= cap))
+    }
 
 data class CapChange(
     val requiresConfirmation: Boolean,
@@ -321,8 +299,9 @@ data class CapChange(
     val summary: String,
 )
 
-/** Group digits like JS toLocaleString ("2,500"). */
-fun groupDigits(value: Long): String = String.format(Locale.US, "%,d", value)
+/** "2,500", and "2 500" in French. */
+fun groupDigits(value: Long, locale: String? = null): String =
+    String.format(if (locale == MessageLocale.FR_CA) Locale.CANADA_FRENCH else Locale.US, "%,d", value)
 
 /**
  * Confirm-dialog copy for a cap change — mirrors describeCapChange in the
@@ -352,9 +331,9 @@ fun describeCapChange(
             locale,
             if (atCeiling) "settings.capRaisedToCeiling" else "settings.capRaised",
             mapOf(
-                "next" to groupDigits(nextTotal),
-                "current" to groupDigits(currentTotal),
-                "included" to groupDigits(includedSegments),
+                "next" to groupDigits(nextTotal, locale),
+                "current" to groupDigits(currentTotal, locale),
+                "included" to groupDigits(includedSegments, locale),
             ),
         )
         return CapChange(requiresConfirmation = true, title = title, summary = summary)
@@ -365,7 +344,7 @@ fun describeCapChange(
         summary = AppStrings.translate(
             locale,
             "settings.capLowered",
-            mapOf("next" to groupDigits(nextTotal)),
+            mapOf("next" to groupDigits(nextTotal, locale)),
         ),
     )
 }

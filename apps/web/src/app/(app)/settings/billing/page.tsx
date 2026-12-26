@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { AttentionNotice } from "@/components/settings/attention-notice";
 import { CancelSubscriptionCard } from "@/components/settings/cancel-subscription-card";
 import {
   HoldSentence,
@@ -35,6 +36,7 @@ import { PlanModulesCard } from "@/components/settings/plan-modules-card";
 import { PrepaidYearCard } from "@/components/settings/prepaid-year-card";
 import { ReferralCard } from "@/components/settings/referral-card";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
+import { ItemRow } from "@/components/ui/item-row";
 import { LoadError } from "@/components/ui/load-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,6 +45,7 @@ import { useT } from "@/i18n/provider";
 import { useBillingPortal, useCancelPlanChange, usePauseOffer } from "@/lib/api/billing";
 import { companyAllows } from "@/lib/api/company-actions";
 import { useCompany } from "@/lib/api/companies";
+import { useExportContacts } from "@/lib/api/contacts-export-hook";
 import { ApiError } from "@/lib/api/error";
 import type { CompanyView } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
@@ -81,118 +84,144 @@ function PendingStarterNotice({ effectiveAt }: { effectiveAt: string }) {
   );
 }
 
-function PortalButton({
-  label,
-  variant = "outline",
-}: {
-  label?: string;
-  variant?: "outline" | "default";
-}) {
+/** Opens Stripe's own page, where the card and the invoices are. */
+function usePortal() {
   const t = useT();
   const portal = useBillingPortal();
   const [error, setError] = useState<string | null>(null);
-  // The default lives in the body rather than the signature: a default
-  // parameter is evaluated before any hook can run.
-  const text = label ?? t("appShell.billingManagePortal");
+  return {
+    isOpening: portal.isPending,
+    error: error && (
+      <p role="alert" className="text-sm text-destructive">
+        {error}
+      </p>
+    ),
+    open: () => {
+      setError(null);
+      portal.mutate(undefined, {
+        onSuccess: ({ url }) => window.location.assign(url),
+        onError: (cause) =>
+          setError(cause instanceof ApiError ? cause.message : t("appShell.billingPortalFailed")),
+      });
+    },
+  };
+}
 
+function PortalButton({
+  label,
+  variant,
+}: {
+  label: string;
+  variant: "outline" | "default";
+}) {
+  const t = useT();
+  const { isOpening, error, open } = usePortal();
   return (
     <div className="space-y-2">
-      <Button
-        variant={variant}
-        disabled={portal.isPending}
-        onClick={() => {
-          setError(null);
-          portal.mutate(undefined, {
-            onSuccess: ({ url }) => window.location.assign(url),
-            onError: (cause) =>
-              setError(
-                cause instanceof ApiError
-                  ? cause.message
-                  : t("appShell.billingPortalFailed"),
-              ),
-          });
-        }}
-      >
-        {portal.isPending ? t("appShell.billingOpening") : text}
+      <Button variant={variant} disabled={isOpening} onClick={open}>
+        {isOpening ? t("appShell.billingOpening") : label}
         <ExternalLink strokeWidth={1.75} aria-hidden />
       </Button>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error}
     </div>
   );
 }
 
-function StatusNotices({ company }: { company: CompanyView }) {
+/** The last line of whichever plan card is showing. */
+function PaymentRow() {
   const t = useT();
-  if (company.subscription_status === "past_due") {
+  const { isOpening, error, open } = usePortal();
+  return (
+    <div id="payment-invoices" className="-mb-3 border-t border-border-subtle pt-1">
+      <ItemRow
+        title={t("appShell.billingPaymentTitle")}
+        value={isOpening ? t("appShell.billingOpening") : undefined}
+        disabled={isOpening}
+        onOpen={open}
+      />
+      {error}
+    </div>
+  );
+}
+
+function ExportContactsButton() {
+  const t = useT();
+  const exportContacts = useExportContacts();
+  return (
+    <Button
+      variant="outline"
+      disabled={exportContacts.isPending}
+      onClick={() =>
+        // "" is every contact.
+        exportContacts.mutate("", {
+          onError: (cause) =>
+            toast.error(cause instanceof ApiError ? cause.message : t("settings.cancelExportFailed")),
+        })
+      }
+    >
+      {exportContacts.isPending ? t("settings.cancelExporting") : t("settings.cancelExportAction")}
+    </Button>
+  );
+}
+
+/** Whether the payment failed and this reader can put a new card in. */
+function asksForCard(company: CompanyView, canManage: boolean): boolean {
+  return (
+    canManage &&
+    paymentFailed(company) &&
+    companyAllows(company, "update_payment_method")
+  );
+}
+
+function paymentFailed(company: CompanyView): boolean {
+  return company.subscription_status === "past_due" || company.subscription_status === "unpaid";
+}
+
+function StatusNotices({
+  company,
+  canManage,
+  isOwner,
+}: {
+  company: CompanyView;
+  canManage: boolean;
+  isOwner: boolean;
+}) {
+  const t = useT();
+  if (paymentFailed(company)) {
     return (
-      <div className="rounded-lg border border-warning/40 bg-warning/5 px-4 py-3">
-        <p className="text-sm">
-          {t("appShell.billingPastDue")}
-        </p>
-        {companyAllows(company, "update_payment_method") && (
-          <div className="mt-2">
-            <PortalButton
-              label={t("appShell.billingUpdatePayment")}
-              variant="default"
-            />
-          </div>
-        )}
-      </div>
+      <AttentionNotice
+        action={
+          asksForCard(company, canManage) && (
+            <PortalButton label={t("shell.needsYouUpdateCard")} variant="default" />
+          )
+        }
+      >
+        {t("shell.needsYouPaymentFailed")}
+      </AttentionNotice>
     );
   }
-  if (company.subscription_status === "unpaid") {
+  // Stripe keeps the subscription active until the period ends.
+  if (company.subscription_status === "active" && company.cancel_at_period_end) {
+    const release = numberReleaseAt(company.current_period_end);
     return (
-      <div className="rounded-lg border border-warning/40 bg-warning/5 px-4 py-3">
-        <p className="text-sm">
-          {t("appShell.billingUnpaid")}
-        </p>
-        {companyAllows(company, "update_payment_method") && (
-          <div className="mt-2">
-            <PortalButton
-              label={t("appShell.billingUpdatePayment")}
-              variant="default"
-            />
-          </div>
-        )}
-      </div>
-    );
-  }
-  // A portal cancellation scheduled for period end: Stripe keeps the
-  // subscription `active` with cancel_at_period_end=true, mirrored onto the
-  // company by the webhook (SPEC §9 "handle cancel_at_period_end display").
-  if (
-    company.subscription_status === "active" &&
-    company.cancel_at_period_end
-  ) {
-    const releaseDate = numberReleaseAt(company.current_period_end);
-    return (
-      <div className="rounded-lg border border-warning/40 bg-warning/5 px-4 py-3">
-        <p className="text-sm">
-          {t("appShell.billingCancelScheduled")}
-          {company.current_period_end
-            ? t("appShell.billingCancelOnDate", {
-                date: fullDate(company.current_period_end, t.locale) ?? "",
-              })
-            : t("appShell.billingCancelAtPeriodEnd")}
-          {t("appShell.billingCancelTail", {
-            days: CANCELLATION_GRACE_DAYS,
-          })}
-        </p>
-        {releaseDate && (
-          <p className="mt-1 text-sm">
-            {t("appShell.billingScheduledRelease", {
-              date: fullDate(releaseDate.toISOString(), t.locale) ?? "",
-            })}
-          </p>
-        )}
-        <div className="mt-2">
-          <PortalButton label={t("appShell.billingKeepPlan")} />
-        </div>
-      </div>
+      <AttentionNotice
+        // Only the owner's Stripe page can undo a cancellation.
+        action={
+          isOwner && (
+            <div className="flex flex-wrap gap-2">
+              <PortalButton label={t("appShell.billingKeepPlan")} variant="outline" />
+              <ExportContactsButton />
+            </div>
+          )
+        }
+      >
+        {release
+          ? t("appShell.billingPlanEnds", {
+              date: fullDate(company.current_period_end, t.locale) ?? "",
+              release: fullDate(release.toISOString(), t.locale) ?? "",
+            })
+          : t("appShell.billingPlanEndsUndated", { days: CANCELLATION_GRACE_DAYS })}
+      </AttentionNotice>
     );
   }
   return null;
@@ -279,6 +308,10 @@ export default function BillingSettingsPage() {
       ? fullDate(company.data.current_period_end, t.locale)
       : null;
 
+  // "Update card" at the top opens the same page.
+  const paymentRow =
+    company.data && canManage && !asksForCard(company.data, canManage) ? <PaymentRow /> : null;
+
   return (
     <SettingsPage title={t("appShell.billingTitle")}>
       {company.isPending ? (
@@ -290,7 +323,11 @@ export default function BillingSettingsPage() {
         <LoadError onRetry={() => void company.refetch()} />
       ) : (
         <div className="space-y-6">
-          <StatusNotices company={company.data} />
+          <StatusNotices
+            company={company.data}
+            canManage={canManage}
+            isOwner={role === "owner"}
+          />
 
           {/* #277: the paid pause, when this workspace is on one. It is the
               state of the whole screen — it is why nothing can be sent — so it goes at the top, and it
@@ -334,13 +371,17 @@ export default function BillingSettingsPage() {
                 {canManage && companyAllows(company.data, "resubscribe") && (
                   <ResubscribeButton plan={company.data.plan ?? "starter"} />
                 )}
+                {paymentRow}
               </div>
             </SettingsCard>
           ) : (company.data.plan === null ? (
             <SettingsCard id="plan" title={t("appShell.billingPlan")}>
-              <p className="text-sm text-muted-foreground">
-                {t("appShell.billingNoPlanYet")}
-              </p>
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  {t("appShell.billingNoPlanYet")}
+                </p>
+                {paymentRow}
+              </div>
             </SettingsCard>
           ) : (
             <SettingsCard id="plan" title={t("appShell.billingPlan")}>
@@ -406,6 +447,7 @@ export default function BillingSettingsPage() {
                   readSaysRunning(pause) && (
                     <ChangePlanDialog company={company.data} />
                   )}
+                {paymentRow}
               </div>
             </SettingsCard>
           ))}
@@ -465,24 +507,8 @@ export default function BillingSettingsPage() {
 
           {canManage ? (
             <>
-              <SettingsCard id="payment-invoices"
-                title={t("appShell.billingPaymentTitle")}
-              >
-                <PortalButton />
-              </SettingsCard>
-
-              {/* #277: the cancel path used to be a sentence pointing at the
-                  portal button above. It now asks why on this card, alongside
-                  the export offer and the button that leaves.
-
-                  The card renders open, and that is load-bearing rather than a
-                  styling choice: the sentence it replaced cost one press to
-                  reach Stripe, so anything here that has to be expanded first
-                  would make leaving more expensive than it was.
-
-                  Hidden once the cancellation is already scheduled: the notice
-                  at the top of this screen says so and offers "Keep my plan",
-                  and a second Cancel button beside it would do nothing. */}
+              {/* #277: open on arrival, so leaving costs one press. Hidden once
+                  the cancellation is scheduled: the notice at the top says so. */}
               {company.data.subscription_status === "active" &&
                 !company.data.cancel_at_period_end && (
                   <CancelSubscriptionCard

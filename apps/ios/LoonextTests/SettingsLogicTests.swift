@@ -270,8 +270,8 @@ final class SettingsLogicTests: XCTestCase {
     /// Stripe.
     ///
     /// The card was built collapsed once, copying the neighbouring delete
-    /// control, and that made leaving cost two actions against a "Manage
-    /// payment & invoices" button beside it that costs one. Deliberate friction
+    /// control, and that made leaving cost two actions against a "Payment
+    /// and invoices" row above it that costs one. Deliberate friction
     /// belongs on deleting an account, which cannot be undone; on a
     /// subscription it is a regulatory problem in several of the markets this
     /// sells into. A collapse arrives as a new piece of view state, so pinning
@@ -284,38 +284,38 @@ final class SettingsLogicTests: XCTestCase {
         )
         XCTAssertEqual(
             Set(declaredState(card)),
-            Set(["chosen", "detail", "opening", "error", "exporting", "exportError", "exported"]),
+            Set(["chosen", "detail", "opening", "error"]),
             "the cancel card grew or lost view state. If this is a new flag that "
                 + "hides the card behind a trigger (expanded, showing, cancelling), it "
                 + "is the two-step funnel this card exists to not be: render open."
         )
     }
 
-    func testOnlyTheQuestionFoldsNeverTheExportOrTheWayOut() throws {
+    func testOnlyTheQuestionFoldsNeverTheWayOut() throws {
         let question = try reasonQuestionSource()
         XCTAssertTrue(question.contains("DisclosureGroup"))
-        XCTAssertFalse(question.contains("settings.cancelExportAction"))
         XCTAssertFalse(question.contains("settings.cancelExitAction"))
     }
 
-    /// The order the contract asks for: what happens, then the quiet question,
-    /// then the export that serves the person leaving, then the way out. The
-    /// export comes before the button because it is the half that is theirs.
-    func testTheQuestionTheExportAndTheWayOutAreAllOnTheOneCard() throws {
+    /// The question and what we answer sit under the way out, so neither costs a scroll.
+    func testTheQuestionSitsUnderTheWayOutAndNothingIsLouder() throws {
         let card = try cancelCardSource()
         let rendered = try section(of: card, from: "private var leaving: some View {")
         guard let question = rendered.range(of: "CancellationReasonQuestion("),
-              let export = rendered.range(of: "exportOffer"),
               let leave = rendered.range(of: "settings.cancelExitAction") else {
-            return XCTFail("the cancel card no longer renders all three parts together")
+            return XCTFail("the cancel card no longer renders the question and the way out together")
         }
+        XCTAssertLessThan(leave.lowerBound, question.lowerBound)
+        XCTAssertFalse(card.contains(".buttonStyle(.filled)"), "nothing on this card is louder than leaving")
+    }
+
+    /// Somebody winding down still needs their customer list, from the day the end is set.
+    func testAScheduledCancellationOffersTheContactsExport() throws {
         XCTAssertTrue(
-            question.lowerBound < export.lowerBound && export.lowerBound < leave.lowerBound,
-            "the question, then the export, then the button that leaves"
+            try billingStructSource("private struct StatusNotices: View {").contains("ExportContactsButton(scope: scope)")
         )
         XCTAssertTrue(
-            card.contains("settings.cancelExportHeading"),
-            "somebody leaving still needs their customer list"
+            try billingStructSource("private struct ExportContactsButton: View {").contains("settings.cancelExportAction")
         )
     }
 
@@ -352,8 +352,8 @@ final class SettingsLogicTests: XCTestCase {
     ///
     /// AND WHY THE RULE CHANGED WITH IT. A blanket ban is now the wrong rule,
     /// because the subtree legitimately contains two modals: the plan switcher
-    /// behind "Switch to Starter", and the share sheet after an export. Neither
-    /// is on the way out. What may never happen is the press that LEAVES
+    /// behind "Switch to Starter", and the pause confirmation. Neither is on the
+    /// way out. What may never happen is the press that LEAVES
     /// opening one, so that is what is asserted — plus no confirmation step
     /// anywhere beneath the card, which is the hole the old version had.
     func testNothingStandsBetweenTheCardAndStripe() throws {
@@ -407,7 +407,7 @@ final class SettingsLogicTests: XCTestCase {
         XCTAssertFalse(
             flags.isEmpty,
             "no modal binding found anywhere under the cancel card. This subtree has "
-                + "presented at least the contacts share sheet since #277, so an empty "
+                + "presented at least the plan switcher since #277, so an empty "
                 + "result means the scanner stopped matching, not that the card got "
                 + "simpler — the loop below would check nothing"
         )
@@ -501,16 +501,9 @@ final class SettingsLogicTests: XCTestCase {
             owner.lowerBound < other.lowerBound,
             "the owner reads 'Cancel anytime', everybody else reads who can"
         )
-        // The key on the card, and the sentence still under that key. Both
-        // halves, so neither can drift alone: the card could stop showing the
-        // note, or the note could be reworded into something that no longer
-        // says the portal has no cancel button on it.
         XCTAssertTrue(
-            card.contains("settings.cancelNotInPortal")
-                && AppStrings.en["settings.cancelNotInPortal"]?
-                    .contains("has no cancellation on it") == true,
-            "and is told the portal they can reach has no cancel button on it, in the "
-                + "same words the other clients use"
+            try XCTUnwrap(AppStrings.en["settings.cancelOwnerOnly"]).hasPrefix("Only the owner can cancel."),
+            "somebody who can't cancel is told who can"
         )
     }
 
@@ -2275,42 +2268,24 @@ final class SettingsLogicTests: XCTestCase {
         )
     }
 
-    func testPacingSubjectNamesTheHotterMeter() {
-        XCTAssertEqual(pacingSubject(usage(usedSegments: 450, usedMinutes: 100)), "Messages")
-        XCTAssertEqual(pacingSubject(usage(usedSegments: 50, usedMinutes: 2400)), "Calling minutes")
-        XCTAssertEqual(
-            pacingSubject(usage(usedSegments: 600, usedMinutes: 2600)),
-            "Messages and calling minutes"
-        )
-        // One over, one merely warm: name the hot one alone.
-        XCTAssertEqual(pacingSubject(usage(usedSegments: 600, usedMinutes: 2000)), "Messages")
-        // Zero allowances never divide; the calm default noun wins.
-        XCTAssertEqual(pacingSubject(usage(includedSegments: 0, includedMinutes: 0)), "Messages")
+    func testTheHotterMeterIsNamedAndBothOnceBothRunHot() {
+        XCTAssertEqual(hotMeters(usage(usedSegments: 450, usedMinutes: 100)), [.messages])
+        XCTAssertEqual(hotMeters(usage(usedSegments: 50, usedMinutes: 2400)), [.calling])
+        XCTAssertEqual(hotMeters(usage(usedSegments: 600, usedMinutes: 2000)), [.messages, .calling])
+        XCTAssertEqual(hotMeters(usage(usedSegments: 600, usedMinutes: 1500)), [.messages])
+        XCTAssertEqual(hotMeters(usage(includedSegments: 0, includedMinutes: 0)), [.messages])
     }
 
-    func testCapUseRatioTakesTheHotterCapMeter() {
-        let hotVoice = usage(usedSegments: 500, usedMinutes: 23750)
-        XCTAssertEqual(capUseRatio(hotVoice), 0.95, accuracy: 1e-9)
-        XCTAssertEqual(capUsePercent(hotVoice), 95)
+    func testAMissingMessageCapMeansTheCeilingAndCallingCanHaveNone() {
+        let uncapped = usage(usedSegments: 400, capSegments: nil, capMinutes: nil)
+        XCTAssertEqual(messageCap(uncapped), CapUse(used: 400, cap: 5000))
+        XCTAssertNil(minuteCap(uncapped))
     }
 
-    func testCapUsePercentClampsAtOneHundred() {
-        XCTAssertEqual(capUsePercent(usage(usedSegments: 6000)), 100)
-    }
-
-    func testCapUseRatioReadsNullCapsAsZero() {
-        XCTAssertEqual(
-            capUseRatio(usage(usedSegments: 400, capSegments: nil, capMinutes: nil)),
-            0.0,
-            accuracy: 1e-9
-        )
-    }
-
-    func testUsagePresentationMapsStatusAndDefaultsUnknownToQuiet() {
-        XCTAssertEqual(usagePresentation(UsageStatus.quiet), .quiet)
-        XCTAssertEqual(usagePresentation(UsageStatus.pacing), .pacing)
-        XCTAssertEqual(usagePresentation(UsageStatus.capped), .capped)
-        XCTAssertEqual(usagePresentation("brand_new_status"), .quiet)
+    func testACapIsReachedAtItsOwnNumber() throws {
+        XCTAssertFalse(messageCap(usage(usedSegments: 4999)).isReached)
+        XCTAssertTrue(messageCap(usage(usedSegments: 5000)).isReached)
+        XCTAssertEqual(try XCTUnwrap(minuteCap(usage(usedMinutes: 23750))).share, 0.95, accuracy: 1e-9)
     }
 
     func testPayloadsWithoutStatusDecodeAsTheCalmState() throws {

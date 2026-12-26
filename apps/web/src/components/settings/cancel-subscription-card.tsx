@@ -5,7 +5,7 @@ import {
   cancellationOffer,
   DEFAULT_LOCALE,
 } from "@loonext/shared";
-import { ChevronDown, Download, ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink } from "lucide-react";
 import { useState } from "react";
 
 import { CancellationAnswer } from "@/components/settings/cancellation-answer";
@@ -29,7 +29,6 @@ import {
   usePauseOffer,
   useRecordCancellationReason,
 } from "@/lib/api/billing";
-import { useExportContacts } from "@/lib/api/contacts-export-hook";
 import { companyAllows } from "@/lib/api/company-actions";
 import { ApiError } from "@/lib/api/error";
 import type { CompanyView } from "@/lib/api/types";
@@ -83,154 +82,36 @@ const DETAIL_MAX = 2000;
 const DETAIL_COUNTDOWN_FROM = 200;
 
 /**
- * The words this surface owns, exported so the tests read the shipped copy
- * rather than a paraphrase of it.
+ * The words this card owns, exported so the tests read what ships.
  *
- * THE HOLD IS ANCHORED TO THE CANCELLATION, NOT TO THE PERIOD END, and that is
- * the most expensive sentence on this card to get wrong. `runGraceJob` measures
- * `now - companies.canceled_at` and releases at 30;
- * `startCancellationLifecycle` stamps that column from Stripe's own
- * `subscription.canceled_at`, which for a `cancel_at_period_end` cancellation
- * is the time of the REQUEST — the vendored `Subscriptions.d.ts` says so in as
- * many words ("the time of the most recent update request, not the end of the
- * subscription period").
- *
- * So "texting stops at the end of your billing period, and we hold your number
- * for 30 days" has only one reading, and it is the wrong one: somebody who
- * cancels on day 2 of a monthly period counts about 59 days and has about 30.
- * What they lose at the end of the miscount is the number on the side of the
- * van and on their invoices. Wrong in the customer's favour about a deadline is
- * the expensive direction to be wrong in, so the anchor is named out loud, in
- * the same words the scheduled-cancellation notice at the top of this screen
- * uses and the seasonal answer a few lines below it now uses.
- *
- * #524 — AND IT DOES NOT NARRATE A STATE IT HAS NOT READ. "Texting stops at the
- * end of your billing period" is a claim that texting is on, and for a paused
- * workspace it is false: their texting stopped the day they paused, and the
- * paused card at the top of this same screen says so in as many words. Two
- * sentences on one screen, disagreeing, at the moment somebody is deciding
- * whether to give up a phone number.
- *
- * THE FIX IS NOT TO BRANCH ON THE PAUSE READ, and that is worth saying because
- * branching is the obvious repair. This paragraph sits ABOVE the exit, and the
- * rule that outranks everything on this card is that the way out never depends
- * on `GET /v1/billing/pause` — a sentence whose length changes when a Stripe
- * round trip lands is an exit that moves under somebody's thumb. (EXIT-R1/R2/R3
- * in `billing.test.tsx` pin exactly that, and a pause-aware sentence here fails
- * them.) So the card stops reporting whether texting is on — which is the paused
- * card's job, not this one's — and describes only what CANCELLING does, to the
- * plan and to the number. One clause carries the paused reader, and it needs no
- * read to be true for either of them.
+ * The hold is counted from the end of the plan, and the sentence says so. It
+ * doesn't say whether texting is on: that would need the pause read, and nothing
+ * above the way out may wait for it (EXIT-R1 to R3 in billing.test.tsx).
  */
 export const CANCEL_CONSEQUENCE = EN("settings.cancelConsequence", {
   days: CANCELLATION_GRACE_DAYS,
 });
 export const CANCEL_QUESTION = EN("settings.cancelQuestion");
-export const CANCEL_QUESTION_NOTE = EN("settings.cancelQuestionNote");
-export const CANCEL_EXPORT_TITLE = EN("settings.cancelExportTitle");
-/**
- * The first sentence names the columns the CSV actually carries, and all three
- * clients say it identically, because this is a promise made to somebody who is
- * leaving and cannot come back to check it.
- *
- * `GET /v1/contacts/export` selects name, phone, consent source, consent date
- * and created date, plus each contact's conversation tags. Custom fields are
- * NOT in it. Copy that says "every field you added" is inviting somebody to
- * discover the gap after they have gone, which is the worst moment to find it
- * and the one place we have no way to make it right.
- */
-export const CANCEL_EXPORT_NOTE = EN("settings.cancelExportNote");
-export const CANCEL_EXPORT_ACTION = EN("settings.cancelExportAction");
-export const CANCEL_SKIP_NOTE = EN("settings.cancelSkipNote");
 export const CANCEL_ACTION = EN("settings.cancelAction");
-/**
- * The non-owner's version of the consequence copy.
- *
- * It says the same three facts as CANCEL_CONSEQUENCE (when texting stops, the
- * 30 day hold and where it is counted from, the release) but never in the
- * second person, because an admin cannot do any of it. "Cancel anytime"
- * followed by "only the owner can cancel" promises something and withdraws it
- * in the next sentence, which reads as either a broken screen or a runaround.
- *
- * The anchor matters MORE here, not less: this is the copy an admin relays to
- * the owner, so an admin who reads the deadline wrong passes the wrong deadline
- * on. See CANCEL_CONSEQUENCE for where the 30 days are actually counted from.
- *
- * #524: and it carries the same qualifier, for the same reason. An admin on a
- * paused workspace is looking at the paused card too.
- */
+/** For somebody who can't cancel: who can, and the same two facts. */
 export const CANCEL_ADMIN_CONSEQUENCE = EN("settings.cancelAdminConsequence", {
   days: CANCELLATION_GRACE_DAYS,
 });
-export const CANCEL_ADMIN_NOTE = EN("settings.cancelAdminNote");
 
 /**
- * #277: asking why, on the way out, without standing in the way.
+ * #277: the way out, then the optional question.
  *
- * # What this screen is, and what it is deliberately not
- *
- * ONE SCREEN, NOT A FUNNEL. The question, the export offer and the button that
- * leaves all live in this one card, on the billing page, beside the plan card
- * that already offers the cheaper plan. There is no second dialog, no "are you
- * sure", and no step that exists only to be survived. Regulators in several of
- * the markets we sell into enforce against exactly that, and the rule they
- * enforce is the one applied here: cancelling may never take more steps or more
- * time than subscribing did.
- *
- * THE WAY OUT IS NEVER COLLAPSED, AND THIS IS THE POINT. A control that reveals
- * the cancel button is a step, and it makes leaving cost two actions where the
- * neighbouring "Change card or see invoices" button costs one. Only the optional
- * question folds, which brings the exit closer. Deliberate friction belongs on
- * deleting an account, which cannot be undone; a subscription can be restarted
- * in a minute, and the friction there is a regulatory problem rather than a
- * kindness.
- *
- * THE WAY THROUGH IS ALWAYS ONE CLICK. From landing on the billing screen,
- * somebody who answers nothing reaches Stripe with a single press.
- * `Continue to cancel` is never disabled by an unanswered question, never
- * waits for the answer to be recorded, and is the loudest control on the card.
- * There is deliberately no "Never mind" beside it: there is nothing to back
- * out of, and a second button there invites the styling asymmetry (a loud stay,
- * a quiet leave) this card exists to avoid.
- *
- * THE QUESTION IS SUBORDINATE. It sits under the consequence copy in the same
- * muted voice as the rest of the supporting text, because a billing screen
- * should not shout "why are you leaving?" at somebody who came to check their
- * plan. Quiet question, plain exit: the leave button stays the most prominent
- * control in the card.
- *
- * NOTHING IS PRE-SELECTED. A default answer is a reason we made up and then
- * counted, and it fails twice: the person is misrepresented and the report is
- * wrong. (This is the one place the house rule "never ship an empty form, use
- * smart defaults" is deliberately not followed. A pre-filled reason is not a
- * convenience, it is a fabrication.)
- *
- * THE NOTE NEVER BLOCKS THE HANDOFF. The portal call goes first and the reason
- * rides alongside it, unawaited. A dead analytics endpoint must not be able to
- * keep somebody subscribed, so there is no path from a failed POST to a failed
- * cancellation, and a failure is never shown, because it is our record rather
- * than theirs.
- *
- * THE DATA LEAVES WITH THEM. The export offer is here because somebody leaving
- * still needs their contacts, and "they made it hard to leave with our data" is
- * the story told about us afterwards. It exports everything, not a filtered
- * view: this is the copy they keep.
- *
- * OWNER ONLY, HONESTLY. #421 split the portal by role, and an admin lands on
- * Stripe's card-update flow, which has no cancellation surface at all. Offering
- * an admin a cancel button here would send them to a page that cannot do it, so
- * they are told who can instead.
- *
- * THE ANSWER SITS BELOW THE BUTTON THAT LEAVES, and that is arithmetic rather
- * than taste. Picking a reason can produce a true and useful thing to say back
- * (see `cancellation-offers.ts`), but the answer is four or five lines plus a
- * control — around 160px. Measured on a 375px phone, the consequence copy, the
- * question and the export offer already put `Continue to cancel` well below the
- * top of this page; putting the answer between the reasons and the button would
- * add a third of a screen of scrolling to leaving, in direct response to the person having answered an OPTIONAL
- * question. Answering must never cost more than skipping. So the offer renders
- * last, the exit does not move, and nothing about it is conditional on the
- * offer being there.
+ * - One press from landing on Billing reaches Stripe, answering nothing. The
+ *   button is never folded away, never waits for an answer or for the pause
+ *   read, and only its own request disables it. Regulators hold a cancel path to
+ *   no more steps than subscribing took.
+ * - Its card has no other button until a reason is picked, so nothing is louder
+ *   than it. There is no "Never mind": nothing has started.
+ * - No reason is picked for anybody. A default would be an answer we made up.
+ * - The portal call goes first and the reason rides beside it, unawaited.
+ * - What we can say back to a reason comes last, so answering an optional
+ *   question never pushes the way out down the page.
+ * - Only the owner's portal can cancel (#421), so others are told who can.
  */
 export function CancelSubscriptionCard({
   isOwner,
@@ -247,11 +128,9 @@ export function CancelSubscriptionCard({
   const cancelActionLabel = t("settings.cancelAction");
   const portal = useBillingPortal();
   const record = useRecordCancellationReason();
-  const exportContacts = useExportContacts();
   const [selectedReason, setSelectedReason] = useState<CancellationReasonCode | null>(null);
   const [detail, setDetail] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [exportError, setExportError] = useState<string | null>(null);
 
   /**
    * #277's paid pause, when there is one to offer — the better answer to
@@ -374,46 +253,35 @@ export function CancelSubscriptionCard({
     });
   }
 
-  function runExport() {
-    setExportError(null);
-    // "" is every contact. Somebody leaving wants the whole list, not the
-    // slice a search box happened to be showing.
-    exportContacts.mutate("", {
-      onError: (cause) =>
-        setExportError(
-          cause instanceof ApiError
-            ? cause.message
-            : t("settings.cancelExportFailed"),
-        ),
-    });
-  }
-
   if (!isOwner) {
     return (
       <SettingsCard id="cancel-subscription" title={t("settings.cancelTitle")}>
-        <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            {t("settings.cancelAdminConsequence", {
-              days: CANCELLATION_GRACE_DAYS,
-            })}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {t("settings.cancelAdminNote")}
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          {t("settings.cancelAdminConsequence", { days: CANCELLATION_GRACE_DAYS })}
+        </p>
       </SettingsCard>
     );
   }
 
   return (
     <SettingsCard id="cancel-subscription" title={t("settings.cancelTitle")}>
-      {/* Four groups, told apart by spacing rather than by a box or a rule:
-          the card edge is already the container, and a panel inside a panel
-          reads as a thing that opened. */}
-      <div className="space-y-6">
+      <div className="space-y-4">
         <p className="text-sm text-muted-foreground">
           {t("settings.cancelConsequence", { days: CANCELLATION_GRACE_DAYS })}
         </p>
+
+        <div className="space-y-2">
+          {/* Disabled by its own request and by nothing else. */}
+          <Button variant="outline" disabled={portal.isPending} onClick={leave}>
+            {portal.isPending ? t("settings.opening") : cancelActionLabel}
+            <ExternalLink strokeWidth={1.75} aria-hidden />
+          </Button>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
 
         <details className="group">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -424,10 +292,6 @@ export function CancelSubscriptionCard({
             {t("settings.cancelQuestion")}
           </summary>
           <div className="space-y-3 pt-2">
-            <p className="text-sm text-muted-foreground">
-              {t("settings.cancelQuestionNote")}
-            </p>
-
             <ChoiceCards
               // Controlled, with no initial value: nothing is selected until
               // somebody selects it.
@@ -469,59 +333,8 @@ export function CancelSubscriptionCard({
           </div>
         </details>
 
-        <div className="space-y-2">
-          <p className="text-sm font-medium">
-            {t("settings.cancelExportTitle")}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {t("settings.cancelExportNote")}
-          </p>
-          <Button
-            variant="outline"
-            onClick={runExport}
-            disabled={exportContacts.isPending}
-          >
-            <Download strokeWidth={1.75} aria-hidden />
-            {exportContacts.isPending
-              ? t("settings.cancelExporting")
-              : t("settings.cancelExportAction")}
-          </Button>
-          {exportError && (
-            <p role="alert" className="text-sm text-destructive">
-              {exportError}
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">
-            {t("settings.cancelSkipNote")}
-          </p>
-          {/* The only primary button in the card, and the last thing in it.
-              Disabled by the in-flight request and by nothing else: an
-              unanswered question must never hold the door shut. */}
-          <Button disabled={portal.isPending} onClick={leave}>
-            {portal.isPending ? t("settings.opening") : cancelActionLabel}
-            <ExternalLink strokeWidth={1.75} aria-hidden />
-          </Button>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-        </div>
-
-        {/* Last, and after the exit on purpose — see the docblock. It appears
-            only once a reason has been picked, so a plain arrival on this
-            screen is byte-for-byte the screen it was before this shipped.
-
-            ONE ANSWER TO ONE REASON. #277's paid pause REPLACES the shared
-            seasonal offer rather than joining it: that offer describes the
-            30-day hold, which is true and was the best thing we had, but it is
-            the wrong answer to somebody who has just said they will be back in
-            the spring. Two notes stacked here would be the retention funnel this
-            card refuses to become — and they would push nothing, because both
-            sit below the exit either way. */}
+        {/* One answer to one reason: the pause, when there is one to offer,
+            replaces the note about the 30-day hold. */}
         {pauseOffer === null ? (
           answer && <CancellationAnswer offer={answer} company={company} />
         ) : (

@@ -203,27 +203,12 @@ export const settingsEn = {
   cancelReasonNotUsing: "Not using it",
   cancelReasonOther: "Something else",
   cancelConsequence:
-    "Cancel anytime. Your plan runs to the end of the billing period and does not renew. Texting stops then, if it has not stopped already. We hold your number for {days} days after the plan ends. After that the number is released for good.",
+    "Your plan runs to the end of the billing period. We hold your number for {days} days after the plan ends, then release it for good.",
   cancelQuestion: "Tell us why (optional)",
-  cancelQuestionNote: "It helps us fix things, and it changes nothing about cancelling.",
-  cancelExportTitle: "Take your contacts with you",
-  /* Names the columns the CSV actually carries. Custom fields are NOT in it,
-     and somebody who has already left cannot come back and check. */
-  cancelExportNote:
-    "Every contact in this workspace as a CSV: names, numbers, tags and when " +
-    "they opted in. It opens in a spreadsheet and imports into whatever you " +
-    "use next. Yours either way.",
   cancelExportAction: "Export contacts",
-  cancelSkipNote: "This takes you to Stripe, where you finish cancelling.",
   cancelAction: "Continue to cancel",
-  /* The admin's version: the same three facts, never in the second person,
-     because an admin cannot do any of it — and they are the one relaying the
-     deadline to the owner, so the anchor matters more here rather than less. */
   cancelAdminConsequence:
-    "Only the owner can cancel this plan. When they do, the plan runs to the end of the billing period and does not renew. Texting stops then, if it has not stopped already. We hold the number for {days} days after the plan ends. After that the number is released for good.",
-  cancelAdminNote:
-    "The payment portal an admin reaches is the card screen and has no " +
-    "cancellation on it, so this is not something to go looking for there.",
+    "Only the owner can cancel. The plan then runs to the end of the billing period, and we hold the number for {days} days after the plan ends.",
 
   /* The hold on the number, after cancelling. */
   holdGeneral:
@@ -240,22 +225,8 @@ export const settingsEn = {
   winbackNoThanks: "No thanks",
 
   /* The spending cap (#178). */
-  capReadOnlyLead: "Spending cap:",
-  capReadOnlyTail:
-    "your included messages. Only the account owner can change it.",
-  capSaved: "Cap set to {cap}.",
   capSaveFailed: "Couldn't change the cap. Try again.",
-  capPausesAt: "Sending pauses at",
-  capMessagesThisPeriod: "messages this period",
-  capSliderValueText:
-    "{cap} your included messages, pausing at {pauseAt} messages",
-  capRailMin: "{n}× included",
-  capRailMax: "{n}× max",
-  capAtCeiling: "That's the highest the cap goes.",
   capSave: "Save cap",
-  capFootnote:
-    "The cap is a multiple of what your plan includes. If a month ever hits " +
-    "it, sending pauses until you raise it, and nothing is billed past it.",
 
   /* Typing a word to confirm, on the two screens that ask for one. */
   typeToConfirm: "Type {text} to confirm",
@@ -791,25 +762,12 @@ export const settingsFr: Translated<typeof settingsEn> = {
   cancelReasonNotUsing: "Je ne m'en sers pas",
   cancelReasonOther: "Autre chose",
   cancelConsequence:
-    "Annulez à tout moment. Votre forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas. Les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. Nous conservons votre numéro pendant {days} jours après la fin du forfait. Ensuite, le numéro est libéré définitivement.",
+    "Votre forfait se poursuit jusqu'à la fin de la période de facturation. Nous gardons votre numéro {days} jours après la fin du forfait, puis il est libéré définitivement.",
   cancelQuestion: "Dites-nous pourquoi (facultatif)",
-  cancelQuestionNote:
-    "Cela nous aide à nous améliorer et ne change rien à l'annulation.",
-  cancelExportTitle: "Repartez avec vos contacts",
-  cancelExportNote:
-    "Tous les contacts de cet espace de travail en fichier CSV : noms, " +
-    "numéros, étiquettes et date du consentement. Il s'ouvre dans un tableur " +
-    "et s'importe dans l'outil que vous utiliserez ensuite. Il est à vous " +
-    "dans tous les cas.",
   cancelExportAction: "Exporter les contacts",
-  cancelSkipNote:
-    "Ce bouton vous mène à Stripe, où vous terminez l'annulation.",
   cancelAction: "Continuer vers l'annulation",
   cancelAdminConsequence:
-    "Seul le propriétaire peut annuler ce forfait. Lorsqu'il le fait, le forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas. Les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. Nous conservons le numéro pendant {days} jours après la fin du forfait. Ensuite, le numéro est libéré définitivement.",
-  cancelAdminNote:
-    "Le portail de paiement auquel accède un administrateur est l'écran de la " +
-    "carte ; il n'y a aucune annulation à y trouver.",
+    "Seul le propriétaire peut annuler. Le forfait se poursuit alors jusqu'à la fin de la période de facturation, et nous gardons le numéro {days} jours après la fin du forfait.",
 
   holdGeneral:
     "Nous conservons votre numéro pendant {days} jours après la fin du forfait. Réabonnez-vous avant cette date et tout reprend là où vous l'aviez laissé.",
@@ -826,23 +784,8 @@ export const settingsFr: Translated<typeof settingsEn> = {
   resubscribe: "Se réabonner",
   winbackNoThanks: "Non merci",
 
-  capReadOnlyLead: "Plafond de dépenses :",
-  capReadOnlyTail:
-    "vos messages inclus. Seul le propriétaire du compte peut le modifier.",
-  capSaved: "Plafond réglé à {cap}.",
   capSaveFailed: "Impossible de modifier le plafond. Réessayez.",
-  capPausesAt: "L'envoi s'arrête à",
-  capMessagesThisPeriod: "messages cette période",
-  capSliderValueText:
-    "{cap} vos messages inclus, avec arrêt à {pauseAt} messages",
-  capRailMin: "{n}× inclus",
-  capRailMax: "{n}× max",
-  capAtCeiling: "C'est le plafond le plus élevé possible.",
   capSave: "Enregistrer le plafond",
-  capFootnote:
-    "Le plafond est un multiple de ce que votre forfait inclut. Si un mois " +
-    "l'atteint, l'envoi s'arrête jusqu'à ce que vous l'augmentiez, et rien " +
-    "n'est facturé au-delà.",
 
   typeToConfirm: "Tapez {text} pour confirmer",
   neverMind: "Laisser tomber",

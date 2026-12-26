@@ -798,18 +798,11 @@ private let settingsBillingEn: [String: String] = [
     "settings.billingReadOnly": "Only owners and admins can change billing.",
     "settings.billingOpening": "Opening…",
     "settings.billingPortalTitle": "Payment and invoices",
-    "settings.billingPortalAction": "Change card or see invoices",
 
-    "settings.noticePastDue":
-        "Your last payment didn't go through. Update your payment method to keep "
-        + "sending messages.",
-    "settings.noticeUnpaid":
-        "Sending is paused until your payment method is updated.",
-    "settings.noticeUpdatePayment": "Update payment method",
-    "settings.noticeCancelling":
-        "Your plan is set to cancel at the end of this period. Texting stops then if it is still active. Your number is held for {days} days after the plan ends. You can undo this from the payment portal.",
-    "settings.noticeCancellingOn":
-        "Your plan ends on {date}. Texting stops then if it is still active. We hold your number until {releaseDate}. You can undo this from the payment portal.",
+    "settings.noticePlanEnds": "Your plan ends {date}. We hold your number until {release}.",
+    "settings.noticePlanEndsUndated":
+        "Your plan ends with this billing period. We hold your number for {days} days "
+        + "after the plan ends.",
     "settings.noticeKeepMyPlan": "Keep my plan",
 
     "settings.subscriptionTitle": "Subscription",
@@ -939,17 +932,9 @@ private let settingsBillingEn: [String: String] = [
 
     "settings.cancelTitle": "Cancel",
     "settings.cancelWhyAsk": "Tell us why (optional)",
-    "settings.cancelWhyAskOptional":
-        "It helps us fix things, and it changes nothing about cancelling.",
     "settings.cancelDetailLabel": "Anything you want to tell us (optional)",
-    "settings.cancelExportIntro":
-        "Every contact in this workspace as a CSV: names, numbers, tags and when "
-        + "they opted in. AirDrop it, mail it, or save it to Files. Yours either way.",
     "settings.cancelExportAction": "Export contacts",
     "settings.cancelExporting": "Exporting…",
-    "settings.cancelHandoffNote":
-        "This takes you to the secure Stripe portal, where you finish cancelling. "
-        + "It opens in your browser.",
 ]
 
 private let settingsBillingFr: [String: String] = [
@@ -958,18 +943,12 @@ private let settingsBillingFr: [String: String] = [
         "Seuls les propriétaires et les administrateurs peuvent modifier la facturation.",
     "settings.billingOpening": "Ouverture…",
     "settings.billingPortalTitle": "Paiement et factures",
-    "settings.billingPortalAction": "Changer de carte ou voir les factures",
 
-    "settings.noticePastDue":
-        "Votre dernier paiement n'a pas été accepté. Mettez votre mode de paiement à "
-        + "jour pour continuer à envoyer des textos.",
-    "settings.noticeUnpaid":
-        "L'envoi est suspendu tant que votre mode de paiement n'est pas mis à jour.",
-    "settings.noticeUpdatePayment": "Mettre le mode de paiement à jour",
-    "settings.noticeCancelling":
-        "Votre forfait doit être annulé à la fin de cette période. Les textos s’arrêtent alors s’ils sont encore actifs. Votre numéro est conservé {days} jours après la fin du forfait. Vous pouvez annuler cette décision depuis le portail de paiement.",
-    "settings.noticeCancellingOn":
-        "Votre forfait prend fin le {date}. Les textos s’arrêtent alors s’ils sont encore actifs. Nous conservons votre numéro jusqu’au {releaseDate}. Vous pouvez annuler cette décision depuis le portail de paiement.",
+    "settings.noticePlanEnds":
+        "Votre forfait se termine le {date}. Nous gardons votre numéro jusqu'au {release}.",
+    "settings.noticePlanEndsUndated":
+        "Votre forfait se termine avec cette période de facturation. Nous gardons votre "
+        + "numéro {days} jours après la fin du forfait.",
     "settings.noticeKeepMyPlan": "Garder mon forfait",
 
     "settings.subscriptionTitle": "Abonnement",
@@ -1109,18 +1088,9 @@ private let settingsBillingFr: [String: String] = [
 
     "settings.cancelTitle": "Annuler",
     "settings.cancelWhyAsk": "Dites-nous pourquoi (facultatif)",
-    "settings.cancelWhyAskOptional":
-        "Cela nous aide à nous améliorer et ne change rien à l'annulation.",
     "settings.cancelDetailLabel": "Ce que vous voulez nous dire (facultatif)",
-    "settings.cancelExportIntro":
-        "Tous les clients de cet espace de travail dans un fichier CSV : noms, "
-        + "numéros, étiquettes et date de consentement. Envoyez-le par AirDrop ou par "
-        + "courriel, ou enregistrez-le dans Fichiers. Il est à vous dans tous les cas.",
     "settings.cancelExportAction": "Exporter les clients",
     "settings.cancelExporting": "Exportation…",
-    "settings.cancelHandoffNote":
-        "Ceci vous amène au portail sécurisé de Stripe, où vous terminez "
-        + "l'annulation. Il s'ouvre dans votre navigateur.",
 ]
 
 // ---------------------------------------------------------------------------
@@ -1190,27 +1160,18 @@ private let settingsCoreEn: [String: String] = [
         "Your away message tells customers to reply {word}, which nothing "
             + "watches for. Use {words} instead, add {word} to your emergency "
             + "words, or take the offer out of the message.",
-    "settings.cancelConsequence":
-        "Cancel anytime. "
-        + "Your plan runs to the end of the billing period and does not renew. Texting stops then, if it has not stopped already. "
-        + "We hold your number for {days} days after the plan ends. "
-        + "After that the number is released for good.",
     "settings.cancelExitAction": "Continue to cancel",
-    "settings.cancelExportHeading": "Take your contacts with you",
-    "settings.cancelNotInPortal":
-        "The payment portal above is for cards and invoices and has no "
-            + "cancellation on it, so this is not something to go looking for "
-            + "there.",
-    "settings.cancelOwnerOnly":
-        "Only the owner can cancel this plan. "
-        + "When they do, the plan runs to the end of the billing period and does not renew. Texting stops then, if it has not stopped already. "
-        + "We hold the number for {days} days after the plan ends. "
-        + "After that the number is released for good.",
     "settings.cancelReasonMissingFeature": "Missing something I need",
     "settings.cancelReasonNotUsing": "Not using it",
     "settings.cancelReasonOther": "Something else",
     "settings.cancelReasonSeasonal": "Quiet season, I'll be back",
     "settings.cancelReasonSwitched": "Going with something else",
+    "settings.cancelConsequence":
+        "Your plan runs to the end of the billing period. We hold your number for {days} "
+        + "days after the plan ends, then release it for good.",
+    "settings.cancelOwnerOnly":
+        "Only the owner can cancel. The plan then runs to the end of the billing period, "
+        + "and we hold the number for {days} days after the plan ends.",
     "settings.cancelReasonTooExpensive": "Too expensive",
     "settings.capConfirmTitle": "Set the cap to {cap}?",
     "settings.capLowered":
@@ -1426,10 +1387,6 @@ private let settingsCoreEn: [String: String] = [
     "settings.wordListOr": " or ",
     "settingsMore.addressLabel": "Address",
     "settingsMore.aiNearLimit": "Close to this month's limit. It resets on the 1st.",
-    "settingsMore.atCapBody":
-        "You've reached the spending cap you set. Sending and calling are "
-            + "paused until you raise the cap. Nothing bills past it.",
-    "settingsMore.atCapTitle": "At your spending cap",
     "settingsMore.automatedLanguageDesc":
         "Messages you wrote yourself are never translated. A customer with a "
         + "language set on their contact gets that one.",
@@ -1438,35 +1395,12 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.businessIdCardDesc":
         "What phone carriers have on file for your business.",
     "settingsMore.manageRegistration": "Manage registration",
-    "settingsMore.callingMinutes": "Calling minutes",
-    "settingsMore.capMax": "{cap} max",
-    "settingsMore.capReadOnly":
-        "Spending cap: {cap} your included usage. Only the account owner "
-            + "can change it.",
-    "settingsMore.capSetTo": "Spending cap set to {cap}.",
-    "settingsMore.commaRange": ", {range}",
     "settingsMore.contactLabel": "Contact",
     "settingsMore.countryCa": "Canada",
     "settingsMore.countryElsewhere": "Elsewhere",
     "settingsMore.countryUs": "United States",
-    "settingsMore.deliveryByCountry": "{country}: {figure}",
     "settingsMore.deliveryCounts": "{delivered} of {total}",
-    "settingsMore.deliveryDelivered": "{count} confirmed delivered",
-    "settingsMore.deliveryDesc":
-        "Carrier-reported delivery this period. A carrier confirming it "
-            + "took the message is not the same as someone reading it, so this "
-            + "is the most we can honestly tell you.",
-    "settingsMore.deliveryFailed": ", {count} didn't get through",
-    "settingsMore.deliveryFailureNote":
-        "A text that doesn't get through is usually a disconnected number "
-            + "or a handset that has been off for days. Open the conversation "
-            + "and the message itself says what the carrier reported.",
-    "settingsMore.deliveryNothingBounced": "Nothing has bounced this period.",
-    "settingsMore.deliveryPending": ", {count} still on their way",
     "settingsMore.deliveryPercent": "{percent}%",
-    "settingsMore.deliveryTitle": "Are your texts arriving?",
-    "settingsMore.details": "Details",
-    "settingsMore.detailsBlurb": "The raw numbers, month by month, if you want them.",
     "settingsMore.extraNumberCountry":
         "Extra numbers are available for US and Canadian workspaces.",
     "settingsMore.extraNumberCurrency":
@@ -1478,44 +1412,10 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.extraNumberUsTexting":
         "An extra number needs US texting turned on for your workspace "
             + "first.",
-    "settingsMore.headsUp": "Heads up",
-    "settingsMore.hideNumbers": "Hide the numbers",
     "settingsMore.howCounted": "How messages are counted",
-    "settingsMore.howCountedLine":
-        "A text up to 160 characters counts as one message; longer texts "
-            + "split into 160-character segments (70 with emoji or accents). A "
-            + "photo message counts as three. Incoming messages are always free.",
     "settingsMore.lastSixMonths": "Last 6 months",
-    "settingsMore.lastSixMonthsLine": "Outbound messages by calendar month.",
     "settingsMore.legalName": "Legal name",
     "settingsMore.louThisMonth": "Lou this month",
-    "settingsMore.louThisMonthLine":
-        "What Lou has drafted, filled in, and written down. Each resets on "
-            + "the 1st.",
-    "settingsMore.messages": "Messages",
-    "settingsMore.messagesInbound":
-        "{count} messages received this period. Inbound is always free.",
-    "settingsMore.messagesNoOverage": "No overage this period. $0.00 extra so far.",
-    "settingsMore.messagesOverage":
-        "{over} over your included amount: {amount} in overage on your "
-            + "next invoice.",
-    "settingsMore.messagesPauseAt": "Sending pauses at {count} messages",
-    "settingsMore.messagesPauseMax":
-        ", the maximum, which is 10 times your included messages.",
-    "settingsMore.messagesThisPeriod": "messages this period",
-    "settingsMore.messagesUsed": "{used} of {included} included messages used{range}.",
-    "settingsMore.minutesBilled":
-        "Past your included minutes, extra minutes bill at 1¢ each. "
-            + "Calling pauses at your spending cap, never mid-call.",
-    "settingsMore.minutesNotBilled": "Extra minutes aren't billed on your plan.",
-    "settingsMore.minutesOverage":
-        "{extra} extra minutes so far: {amount} on your next invoice.",
-    "settingsMore.minutesUsed": "{used} of {included} included minutes used.",
-    "settingsMore.nearCapBody":
-        "You've used {percent}% of the spending cap you set. At the cap, "
-            + "sending and calling pause until you raise it. Nothing bills past "
-            + "it.",
-    "settingsMore.nearCapTitle": "Approaching your spending cap",
     "settingsMore.nightTextDesc":
         "From 8pm to 8am the customer's time, you confirm before it sends. "
         + "Replies are never held up.",
@@ -1525,7 +1425,6 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.nightTextTitle": "Ask before texting at night",
     "settingsMore.noTimezoneMatch": "No time zone matches \"{query}\".",
     "settingsMore.off": "Off",
-    "settingsMore.oneTimesIncluded": "1x included",
     "settingsMore.ownershipAskedToTakeOver":
         "{name} has asked to take over this workspace.",
     "settingsMore.ownershipCompletesAt":
@@ -1538,21 +1437,7 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.ownershipStopThis": "Stop this",
     "settingsMore.ownershipWaitOver":
         "The waiting period is over. They can complete this at any time.",
-    "settingsMore.pacingBody":
-        "{subject} are pacing past what your plan includes this period.",
-    "settingsMore.pacingBoth": "Messages and calling minutes",
-    "settingsMore.pacingMessages": "Messages",
-    "settingsMore.pacingMinutes": "Calling minutes",
-    "settingsMore.pacingProjection":
-        " At the current pace, that adds about {amount} in overage to your "
-            + "next invoice.",
-    "settingsMore.pacingReassurance":
-        "This is the early flag, not a surprise bill. Your spending cap "
-            + "below is the backstop: sending and calling pause there, and "
-            + "nothing bills past it.",
     "settingsMore.saveCap": "Save cap",
-    "settingsMore.seeFairUse": "See the fair use policy",
-    "settingsMore.sendingPausesAt": "Sending pauses at",
     "settingsMore.showNumbers": "Show the numbers",
     "settingsMore.signFirstText": "Sign your first text",
     "settingsMore.newCustomerTitle": "Texting a new customer",
@@ -1562,10 +1447,6 @@ private let settingsCoreEn: [String: String] = [
     "settingsMore.signaturePreview":
         "Adds “{suffix}”. A long text can then count as two.",
     "settingsMore.spendingCap": "Spending cap",
-    "settingsMore.spendingCapDesc":
-        "Your protection against surprise bills. The cap is a multiple of "
-            + "your included usage. At the cap, sending and calling pause until "
-            + "you raise it. Nothing bills past it.",
     "settingsMore.storage": "Storage",
     "settingsMore.storageNotes": "Files your crew added",
     "settingsMore.storageOther": "Other files",
@@ -1594,14 +1475,55 @@ private let settingsCoreEn: [String: String] = [
         "A one-time {fee} registration fee is charged to your card on "
             + "file, and we register your business with US carriers. Approval "
             + "usually takes 3 to 7 business days.",
+    "settingsMore.usageWithinFairUse": "Within fair use",
+    "settingsMore.usageOnPacePast": "On pace to go past your plan",
+    "settingsMore.usagePastPlan": "Past what your plan includes",
+    "settingsMore.usageMessagesUsed": "{used} of {included} included messages used.",
+    "settingsMore.usageMinutesUsed": "{used} of {included} included calling minutes used.",
+    "settingsMore.usageExtraByEnd": "About {amount} extra by the end of the period.",
+    "settingsMore.usageDelivered": "Texts delivered",
+    "settingsMore.usageNotDelivered": "{count} didn't get through",
+    "settingsMore.usageOnTheWay": "{count} still on their way",
+    "settingsMore.usagePausesAt": "Sending pauses at",
+    "settingsMore.usageMessagesCount": "{count} messages",
+    "settingsMore.usageOnlyOwnerCap": "Only the owner can change this",
+    "settingsMore.usageCapNote": "At the cap, sending and calling pause. Nothing is billed past it.",
+    "settingsMore.usageCallsPauseAt": "Calls pause at {count} minutes.",
+    "settingsMore.usageCapSaved": "Sending now pauses at {count} messages.",
+    "settingsMore.usagePausedTexts":
+        "Sending is paused until {date}. You reached your spending cap. Texts to you still "
+        + "arrive.",
+    "settingsMore.usagePausedCalls":
+        "Calling is paused until {date}. You reached your spending cap. Missed callers "
+        + "still get your text-back.",
+    "settingsMore.usagePausedBoth":
+        "Sending and calling are paused until {date}. You reached your spending cap. Texts "
+        + "to you still arrive, and missed callers still get your text-back.",
+    "settingsMore.usageNearCapMessages":
+        "Sending pauses soon. You used {used} of the {cap} messages your spending cap "
+        + "allows.",
+    "settingsMore.usageNearCapMinutes":
+        "Calling pauses soon. You used {used} of the {cap} minutes your spending cap "
+        + "allows.",
+    "settingsMore.usageRaiseCap": "Raise the cap",
+    "settingsMore.usageSent": "Messages sent",
+    "settingsMore.usageOfIncluded": "{used} of {included} included",
+    "settingsMore.usageExtraMessages": "Extra messages",
+    "settingsMore.usageReceived": "Messages received",
+    "settingsMore.usageAlwaysFree": "Always free",
+    "settingsMore.usageCallingMinutes": "Calling minutes",
+    "settingsMore.usageExtraMinutes": "Extra minutes",
+    "settingsMore.usageExtraMinutesRate": "Extra minutes are 1¢ each",
+    "settingsMore.usageCallingPausesAt": "Calling pauses at",
+    "settingsMore.usageMinutesCount": "{count} minutes",
+    "settingsMore.usageCounting":
+        "A text counts as one message for every 160 characters, or 70 with emoji. A photo "
+        + "counts as three. Texts you receive are free.",
+    "settingsMore.usagePeriodRange": "{start} to {end}",
+    "settingsMore.usageThisPeriod": "This period",
     "settingsMore.usageNone":
         "No usage yet. Finish setup under Billing to pick a plan and get "
             + "your number.",
-    "settingsMore.usageQuiet":
-        "Well within fair use this month. Almost every crew stays inside "
-            + "what their plan covers, and we reach out early if usage ever "
-            + "paces past it.",
-    "settingsMore.usageTitle": "Usage",
     "settingsMore.usedOfCap": "{used} of {cap}",
     "settingsMore.websiteLabel": "Website",
     "settingsMore.workspaceName": "Company name",
@@ -1643,27 +1565,20 @@ private let settingsCoreFr: [String: String] = [
         "Votre message d'absence dit aux clients de répondre {word}, un "
             + "mot que rien ne surveille. Utilisez plutôt {words}, ajoutez "
             + "{word} à vos mots d'urgence, ou retirez cette offre du message.",
-    "settings.cancelConsequence":
-        "Annulez à tout moment. "
-        + "Votre forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas. Les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. "
-        + "Nous conservons votre numéro pendant {days} jours après la fin du forfait. "
-        + "Ensuite, le numéro est libéré définitivement.",
     "settings.cancelExitAction": "Continuer vers l'annulation",
-    "settings.cancelExportHeading": "Partez avec vos clients",
-    "settings.cancelNotInPortal":
-        "Le portail de paiement ci-dessus sert aux cartes et aux factures "
-            + "et ne contient aucune annulation : ce n'est donc pas là qu'il "
-            + "faut la chercher.",
-    "settings.cancelOwnerOnly":
-        "Seul le propriétaire peut annuler ce forfait. "
-        + "Lorsqu'il le fait, le forfait se poursuit jusqu'à la fin de la période de facturation et ne se renouvelle pas. Les textos s'arrêtent alors, s'ils ne se sont pas déjà arrêtés. "
-        + "Nous conservons le numéro pendant {days} jours après la fin du forfait. "
-        + "Ensuite, le numéro est libéré définitivement.",
     "settings.cancelReasonMissingFeature": "Il manque quelque chose dont j'ai besoin",
     "settings.cancelReasonNotUsing": "Je ne m'en sers pas",
     "settings.cancelReasonOther": "Autre chose",
     "settings.cancelReasonSeasonal": "Saison tranquille, je reviendrai",
     "settings.cancelReasonSwitched": "Je passe à autre chose",
+    "settings.cancelConsequence":
+        "Votre forfait se poursuit jusqu'à la fin de la période de facturation. Nous "
+        + "gardons votre numéro {days} jours après la fin du forfait, puis il est libéré "
+        + "définitivement.",
+    "settings.cancelOwnerOnly":
+        "Seul le propriétaire peut annuler. Le forfait se poursuit alors jusqu'à la fin de "
+        + "la période de facturation, et nous gardons le numéro {days} jours après la fin du "
+        + "forfait.",
     "settings.cancelReasonTooExpensive": "Trop cher",
     "settings.capConfirmTitle": "Fixer le plafond à {cap} ?",
     "settings.capLowered":
@@ -1906,11 +1821,6 @@ private let settingsCoreFr: [String: String] = [
     "settings.wordListOr": " ou ",
     "settingsMore.addressLabel": "Adresse",
     "settingsMore.aiNearLimit": "Proche de la limite du mois. Elle se réinitialise le 1er.",
-    "settingsMore.atCapBody":
-        "Vous avez atteint le plafond de dépenses que vous avez fixé. Les "
-            + "envois et les appels sont en pause tant que vous ne l'augmentez "
-            + "pas. Rien n'est facturé au-delà.",
-    "settingsMore.atCapTitle": "À votre plafond de dépenses",
     "settingsMore.automatedLanguageDesc":
         "Les messages que vous avez écrits vous-même ne sont jamais traduits. "
         + "Un client dont la fiche indique une langue reçoit celle-là.",
@@ -1920,37 +1830,12 @@ private let settingsCoreFr: [String: String] = [
         "Ce que les fournisseurs de téléphonie ont au dossier pour votre "
         + "entreprise.",
     "settingsMore.manageRegistration": "Gérer l'inscription",
-    "settingsMore.callingMinutes": "Minutes d'appel",
-    "settingsMore.capMax": "{cap} max",
-    "settingsMore.capReadOnly":
-        "Plafond de dépenses : {cap} l'utilisation comprise. Seul le "
-            + "propriétaire du compte peut le changer.",
-    "settingsMore.capSetTo": "Plafond de dépenses fixé à {cap}.",
-    "settingsMore.commaRange": ", {range}",
     "settingsMore.contactLabel": "Contact",
     "settingsMore.countryCa": "Canada",
     "settingsMore.countryElsewhere": "Ailleurs",
     "settingsMore.countryUs": "États-Unis",
-    "settingsMore.deliveryByCountry": "{country} : {figure}",
     "settingsMore.deliveryCounts": "{delivered} sur {total}",
-    "settingsMore.deliveryDelivered": "{count} livrés avec confirmation",
-    "settingsMore.deliveryDesc":
-        "Livraison rapportée par les fournisseurs pour cette période. "
-            + "Qu'un fournisseur confirme avoir pris le message ne veut pas dire "
-            + "que quelqu'un l'a lu : c'est le plus que nous pouvons honnêtement "
-            + "vous dire.",
-    "settingsMore.deliveryFailed": ", {count} ne se sont pas rendus",
-    "settingsMore.deliveryFailureNote":
-        "Un texto qui ne se rend pas vient généralement d'un numéro "
-            + "débranché ou d'un appareil éteint depuis des jours. Ouvrez la "
-            + "conversation : le message lui-même dit ce que le fournisseur a "
-            + "rapporté.",
-    "settingsMore.deliveryNothingBounced": "Rien n'a rebondi pour cette période.",
-    "settingsMore.deliveryPending": ", {count} encore en route",
     "settingsMore.deliveryPercent": "{percent} %",
-    "settingsMore.deliveryTitle": "Vos textos arrivent-ils ?",
-    "settingsMore.details": "Détails",
-    "settingsMore.detailsBlurb": "Les chiffres bruts, mois par mois, si vous les voulez.",
     "settingsMore.extraNumberCountry":
         "Les numéros supplémentaires sont offerts aux espaces de travail "
             + "américains et canadiens.",
@@ -1965,51 +1850,10 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.extraNumberUsTexting":
         "Un numéro supplémentaire exige d'abord que les textos américains "
             + "soient activés pour votre espace de travail.",
-    "settingsMore.headsUp": "À noter",
-    "settingsMore.hideNumbers": "Masquer les chiffres",
     "settingsMore.howCounted": "Comment les textos sont comptés",
-    "settingsMore.howCountedLine":
-        "Un texto d'au plus 160 caractères compte pour un message ; les "
-            + "textos plus longs se divisent en segments de 160 caractères (70 "
-            + "avec des émojis ou des accents). Un message avec photo compte "
-            + "pour trois. Les messages entrants sont toujours gratuits.",
     "settingsMore.lastSixMonths": "6 derniers mois",
-    "settingsMore.lastSixMonthsLine": "Textos sortants par mois civil.",
     "settingsMore.legalName": "Dénomination sociale",
     "settingsMore.louThisMonth": "Lou ce mois-ci",
-    "settingsMore.louThisMonthLine":
-        "Ce que Lou a rédigé, rempli et transcrit. Chaque compteur se "
-            + "réinitialise le 1er.",
-    "settingsMore.messages": "Textos",
-    "settingsMore.messagesInbound":
-        "{count} textos reçus pour cette période. La réception est "
-            + "toujours gratuite.",
-    "settingsMore.messagesNoOverage":
-        "Aucun dépassement pour cette période. 0,00 $ de plus jusqu'ici.",
-    "settingsMore.messagesOverage":
-        "{over} au-delà de ce qui est compris : {amount} en dépassement "
-            + "sur votre prochaine facture.",
-    "settingsMore.messagesPauseAt": "Les envois s'arrêtent à {count} textos",
-    "settingsMore.messagesPauseMax":
-        ", le maximum, soit 10 fois les textos compris dans votre forfait.",
-    "settingsMore.messagesThisPeriod": "textos pour cette période",
-    "settingsMore.messagesUsed": "{used} des {included} textos compris utilisés{range}.",
-    "settingsMore.minutesBilled":
-        "Au-delà des minutes comprises, chaque minute supplémentaire coûte "
-            + "1 ¢. Les appels s'arrêtent à votre plafond de dépenses, jamais en "
-            + "plein appel.",
-    "settingsMore.minutesNotBilled":
-        "Les minutes supplémentaires ne sont pas facturées sur votre "
-            + "forfait.",
-    "settingsMore.minutesOverage":
-        "{extra} minutes de plus jusqu'ici : {amount} sur votre prochaine "
-            + "facture.",
-    "settingsMore.minutesUsed": "{used} des {included} minutes comprises utilisées.",
-    "settingsMore.nearCapBody":
-        "Vous avez utilisé {percent} % du plafond de dépenses que vous "
-            + "avez fixé. Au plafond, les envois et les appels s'arrêtent tant "
-            + "que vous ne l'augmentez pas. Rien n'est facturé au-delà.",
-    "settingsMore.nearCapTitle": "Proche de votre plafond de dépenses",
     "settingsMore.nightTextDesc":
         "De 20 h à 8 h, à l'heure du client, vous confirmez avant l'envoi. Les "
         + "réponses ne sont jamais retardées.",
@@ -2019,7 +1863,6 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.nightTextTitle": "Demander avant de texter la nuit",
     "settingsMore.noTimezoneMatch": "Aucun fuseau horaire ne correspond à « {query} ».",
     "settingsMore.off": "Désactivé",
-    "settingsMore.oneTimesIncluded": "1x compris",
     "settingsMore.ownershipAskedToTakeOver":
         "{name} a demandé à reprendre cet espace de travail.",
     "settingsMore.ownershipCompletesAt":
@@ -2034,22 +1877,7 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.ownershipWaitOver":
         "La période d'attente est terminée. La personne peut compléter la "
             + "reprise à tout moment.",
-    "settingsMore.pacingBody":
-        "{subject} dépassent le rythme de ce que votre forfait comprend "
-            + "pour cette période.",
-    "settingsMore.pacingBoth": "Les textos et les minutes d'appel",
-    "settingsMore.pacingMessages": "Les textos",
-    "settingsMore.pacingMinutes": "Les minutes d'appel",
-    "settingsMore.pacingProjection":
-        " À ce rythme, cela ajoute environ {amount} en dépassement à votre "
-            + "prochaine facture.",
-    "settingsMore.pacingReassurance":
-        "C'est un avertissement précoce, pas une facture-surprise. Votre "
-            + "plafond de dépenses ci-dessous est le filet : les envois et les "
-            + "appels s'arrêtent là, et rien n'est facturé au-delà.",
     "settingsMore.saveCap": "Enregistrer le plafond",
-    "settingsMore.seeFairUse": "Voir la politique d'usage raisonnable",
-    "settingsMore.sendingPausesAt": "Les envois s'arrêtent à",
     "settingsMore.showNumbers": "Afficher les chiffres",
     "settingsMore.signFirstText": "Signer votre premier texto",
     "settingsMore.newCustomerTitle": "Texter un nouveau client",
@@ -2059,11 +1887,6 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.signaturePreview":
         "Ajoute « {suffix} ». Un long texto peut alors compter comme deux.",
     "settingsMore.spendingCap": "Plafond de dépenses",
-    "settingsMore.spendingCapDesc":
-        "Votre protection contre les factures-surprises. Le plafond est un "
-            + "multiple de l'utilisation comprise dans votre forfait. Au "
-            + "plafond, les envois et les appels s'arrêtent tant que vous ne "
-            + "l'augmentez pas. Rien n'est facturé au-delà.",
     "settingsMore.storage": "Stockage",
     "settingsMore.storageNotes": "Fichiers ajoutés par votre équipe",
     "settingsMore.storageOther": "Autres fichiers",
@@ -2099,15 +1922,56 @@ private let settingsCoreFr: [String: String] = [
             + "que nous avons au dossier, et nous inscrivons votre entreprise "
             + "auprès des fournisseurs américains. L'approbation prend "
             + "habituellement de 3 à 7 jours ouvrables.",
+    "settingsMore.usageWithinFairUse": "Dans les limites de l'utilisation équitable",
+    "settingsMore.usageOnPacePast": "En voie de dépasser votre forfait",
+    "settingsMore.usagePastPlan": "Au-delà de ce que votre forfait inclut",
+    "settingsMore.usageMessagesUsed": "{used} messages utilisés sur {included} inclus.",
+    "settingsMore.usageMinutesUsed": "{used} minutes d'appel utilisées sur {included} incluses.",
+    "settingsMore.usageExtraByEnd": "Environ {amount} de plus d'ici la fin de la période.",
+    "settingsMore.usageDelivered": "Textos livrés",
+    "settingsMore.usageNotDelivered": "{count} ne sont pas passés",
+    "settingsMore.usageOnTheWay": "{count} encore en route",
+    "settingsMore.usagePausesAt": "Pause des envois à",
+    "settingsMore.usageMessagesCount": "{count} messages",
+    "settingsMore.usageOnlyOwnerCap": "Seul le propriétaire peut changer ceci",
+    "settingsMore.usageCapNote": "Au plafond, les envois et les appels s'arrêtent. Rien n'est facturé au-delà.",
+    "settingsMore.usageCallsPauseAt": "Les appels s'arrêtent à {count} minutes.",
+    "settingsMore.usageCapSaved": "Les envois s'arrêtent maintenant à {count} messages.",
+    "settingsMore.usagePausedTexts":
+        "Les envois sont en pause jusqu'au {date}. Vous avez atteint votre plafond de "
+        + "dépenses. Les textos entrants arrivent toujours.",
+    "settingsMore.usagePausedCalls":
+        "Les appels sont en pause jusqu'au {date}. Vous avez atteint votre plafond de "
+        + "dépenses. Les appelants manqués reçoivent toujours votre texto de rappel.",
+    "settingsMore.usagePausedBoth":
+        "Les envois et les appels sont en pause jusqu'au {date}. Vous avez atteint votre "
+        + "plafond de dépenses. Les textos entrants arrivent toujours, et les appelants "
+        + "manqués reçoivent toujours votre texto de rappel.",
+    "settingsMore.usageNearCapMessages":
+        "Les envois s'arrêtent bientôt. Vous avez utilisé {used} des {cap} messages que "
+        + "permet votre plafond de dépenses.",
+    "settingsMore.usageNearCapMinutes":
+        "Les appels s'arrêtent bientôt. Vous avez utilisé {used} des {cap} minutes que "
+        + "permet votre plafond de dépenses.",
+    "settingsMore.usageRaiseCap": "Relever le plafond",
+    "settingsMore.usageSent": "Messages envoyés",
+    "settingsMore.usageOfIncluded": "{used} sur {included} inclus",
+    "settingsMore.usageExtraMessages": "Messages supplémentaires",
+    "settingsMore.usageReceived": "Messages reçus",
+    "settingsMore.usageAlwaysFree": "Toujours gratuits",
+    "settingsMore.usageCallingMinutes": "Minutes d'appel",
+    "settingsMore.usageExtraMinutes": "Minutes supplémentaires",
+    "settingsMore.usageExtraMinutesRate": "Les minutes supplémentaires coûtent 1 ¢ chacune",
+    "settingsMore.usageCallingPausesAt": "Pause des appels à",
+    "settingsMore.usageMinutesCount": "{count} minutes",
+    "settingsMore.usageCounting":
+        "Un texto compte pour un message par tranche de 160 caractères, ou 70 avec des "
+        + "émojis. Une photo compte pour trois. Les textos reçus sont gratuits.",
+    "settingsMore.usagePeriodRange": "Du {start} au {end}",
+    "settingsMore.usageThisPeriod": "Cette période",
     "settingsMore.usageNone":
         "Aucune utilisation pour l'instant. Terminez la configuration sous "
             + "Facturation pour choisir un forfait et obtenir votre numéro.",
-    "settingsMore.usageQuiet":
-        "Bien à l'intérieur de l'usage raisonnable ce mois-ci. Presque "
-            + "toutes les équipes restent dans ce que leur forfait couvre, et "
-            + "nous communiquons avec vous tôt si l'utilisation dépasse le "
-            + "rythme.",
-    "settingsMore.usageTitle": "Utilisation",
     "settingsMore.usedOfCap": "{used} sur {cap}",
     "settingsMore.websiteLabel": "Site Web",
     "settingsMore.workspaceName": "Nom de l'entreprise",

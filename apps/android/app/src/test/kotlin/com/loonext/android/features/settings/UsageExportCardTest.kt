@@ -18,6 +18,7 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
@@ -96,6 +97,9 @@ class UsageExportCardTest {
      * the test would pass against the mistake it exists to catch.
      */
     private val fixedZone = ZoneId.of("America/Los_Angeles")
+
+    private val action = AppStrings.translate(null, EXPORT_USAGE_ACTION_KEY)
+    private val note = AppStrings.translate(null, EXPORT_USAGE_NOTE_KEY)
 
     private lateinit var server: MockWebServer
     private lateinit var graph: AppGraph
@@ -195,10 +199,9 @@ class UsageExportCardTest {
     )
 
     /**
-     * The card in the container the section renders it in — a scrolling column,
-     * because it sits under the meters, delivery and the cap on a phone, and a
-     * guard that only holds on a tall screen is not testing the screen anybody
-     * has.
+     * The row in the container the section renders it in — a scrolling column,
+     * because a guard that only holds on a tall screen is not testing the screen
+     * anybody has.
      */
     private fun render(role: String) {
         val scope = SettingsScope(
@@ -213,10 +216,13 @@ class UsageExportCardTest {
             MaterialTheme {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                ) { UsageExportCard(scope) }
+                ) { UsageExportRow(scope) }
             }
         }
     }
+
+    /** The form and the files are in the sheet the row opens. */
+    private fun open() = compose.onNodeWithText(action).performScrollTo().performClick()
 
     private val messages = CopyOnWriteArrayList<String>()
 
@@ -256,10 +262,7 @@ class UsageExportCardTest {
     fun `starting an export sends the default period as the instants the API wants`() {
         render(MemberRole.BOOKKEEPER)
 
-        // Collapsed: the blurb and the action, nothing else. Zen of Clarity —
-        // and the reason the form is behind a press rather than above the
-        // meters.
-        compose.onNodeWithText(EXPORT_USAGE_ACTION).performScrollTo().performClick()
+        open()
 
         // Opened on a FILLED period. Smart Defaults: `from` is required by the
         // route, so an empty pair would be a form that cannot be submitted
@@ -269,7 +272,7 @@ class UsageExportCardTest {
         compose.onNodeWithText(expected.to).assertExists()
 
         // The caveat is in front of the decision, not in the finished file.
-        compose.onNodeWithText(EXPORT_USAGE_NOTE).assertExists()
+        compose.onNodeWithText(note).assertExists()
 
         compose.onNodeWithText("Start it").performScrollTo().performClick()
         awaitUntil("the usage export request") { bodies.isNotEmpty() }
@@ -323,6 +326,7 @@ class UsageExportCardTest {
         """.trimIndent()
 
         render(MemberRole.BOOKKEEPER)
+        open()
         awaitUntil("the export list") { calls.contains("GET /v1/exports") }
 
         // The row, and the only affordance that matters on it.
@@ -350,6 +354,7 @@ class UsageExportCardTest {
         """.trimIndent()
 
         render(MemberRole.BOOKKEEPER)
+        open()
         awaitUntil("the export list") { calls.contains("GET /v1/exports") }
         awaitText("Ready, but the file has expired.")
 
@@ -403,7 +408,7 @@ class UsageExportCardTest {
         assertEquals(
             "the export action was offered to $role",
             0,
-            compose.onAllNodesWithText(EXPORT_USAGE_ACTION).fetchSemanticsNodes().size,
+            compose.onAllNodesWithText(action).fetchSemanticsNodes().size,
         )
         assertEquals(
             "the card was composed for $role — it asked the server for the list",
@@ -416,7 +421,7 @@ class UsageExportCardTest {
 
     @Test
     fun `the words are the shared words, character for character`() {
-        // Copy is not decoration here: [EXPORT_USAGE_NOTE] is the sentence that
+        // Copy is not decoration here: the note is the sentence that
         // stops a bookkeeper expecting an invoice. Three clients say it, and a
         // hand-port is a retype — so this reads the ONE source and requires the
         // Kotlin constants to appear in it verbatim.
@@ -429,9 +434,8 @@ class UsageExportCardTest {
         // in EITHER language.
         val source = catalogueEnglish()
         for ((name, text) in listOf(
-            "EXPORT_USAGE_ACTION" to EXPORT_USAGE_ACTION,
-            "EXPORT_USAGE_BLURB" to EXPORT_USAGE_BLURB,
-            "EXPORT_USAGE_NOTE" to EXPORT_USAGE_NOTE,
+            EXPORT_USAGE_ACTION_KEY to action,
+            EXPORT_USAGE_NOTE_KEY to note,
         )) {
             assertTrue(
                 "$name has drifted from the catalogue. " +

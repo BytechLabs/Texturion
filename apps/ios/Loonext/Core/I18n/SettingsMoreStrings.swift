@@ -61,7 +61,6 @@ private let settingsMoreEnglish: [String: String] = settingsMoreFolded([
     settingsMoreNotificationsEn,
     settingsMoreOncallEn,
     settingsMorePrepaidYearEn,
-    settingsMoreReferralEn,
     settingsMoreIosOnlyEn,
     settingsMoreIosDocsEn,
     settingsMoreIosRejectionEn,
@@ -94,7 +93,6 @@ private let settingsMoreFrench: [String: String] = settingsMoreFolded([
     settingsMoreNotificationsFr,
     settingsMoreOncallFr,
     settingsMorePrepaidYearFr,
-    settingsMoreReferralFr,
     settingsMoreIosOnlyFr,
     settingsMoreIosDocsFr,
     settingsMoreIosRejectionFr,
@@ -913,20 +911,6 @@ private let settingsMorePrepaidYearFr: [String: String] = [
         "Les textos et numéros supplémentaires et les modules complémentaires "
         + "restent facturés chaque mois.",
     "settingsMore.prepaidYearPayAction": "Payer {price}",
-]
-
-// --------------------------------------------------------------------------
-// Settings → referrals
-// --------------------------------------------------------------------------
-
-private let settingsMoreReferralEn: [String: String] = [
-    "settingsMore.freeMonthEarned": "1 free month earned so far.",
-    "settingsMore.freeMonthsEarned": "{count} free months earned so far.",
-]
-
-private let settingsMoreReferralFr: [String: String] = [
-    "settingsMore.freeMonthEarned": "1 mois gratuit obtenu jusqu'ici.",
-    "settingsMore.freeMonthsEarned": "{count} mois gratuits obtenus jusqu'ici.",
 ]
 
 // ---------------------------------------------------------------------------
@@ -1829,7 +1813,6 @@ private let settingsMoreIosTextEnableEn: [String: String] = [
     "settingsMore.hostedCallWithCode": "Call with a code",
     "settingsMore.codeComingByCall": "You'll get a call at your number with the code.",
     "settingsMore.codeSentBySms": "Code sent by text to your number.",
-    "settingsMore.fullStop": ".",
     "settingsMore.landlineNumberLabel": "Your landline or VoIP number",
     "settingsMore.textEnableDialogBody":
         "Calls stay with your current carrier. It reviews the request, usually within a few "
@@ -1893,7 +1876,6 @@ private let settingsMoreIosTextEnableFr: [String: String] = [
     "settingsMore.hostedCallWithCode": "Appeler avec un code",
     "settingsMore.codeComingByCall": "Vous recevrez un appel à votre numéro avec le code.",
     "settingsMore.codeSentBySms": "Code envoyé par texto à votre numéro.",
-    "settingsMore.fullStop": ".",
     "settingsMore.landlineNumberLabel": "Votre ligne fixe ou numéro VoIP",
     "settingsMore.textEnableDialogBody":
         "Les appels restent chez votre fournisseur actuel. Il examine la demande, "
@@ -2177,7 +2159,6 @@ private let settingsMoreIosPortFr: [String: String] = [
 ]
 
 private let settingsMoreIosExportEn: [String: String] = [
-    "settingsMore.usageExportTitle": "Usage export",
     "settingsMore.exportAlreadyBuilding":
         "Another one is still being put together. Ask again once it's ready.",
     "settingsMore.exportCheckAgain": "Check again",
@@ -2205,9 +2186,6 @@ private let settingsMoreIosExportEn: [String: String] = [
         "Still building. We stopped checking to save your data.",
     "settingsMore.exportTo": "To",
     "settingsMore.exportUsageAction": "Export usage",
-    "settingsMore.exportUsageBlurb":
-        "Your texts, calls and storage for a period, as a file for whoever "
-        + "does your books.",
     "settingsMore.exportUsageNote":
         "It counts what we measured. It has no prices and is not a copy of your Stripe invoice.",
     "settingsMore.startIt": "Start it",
@@ -2215,7 +2193,6 @@ private let settingsMoreIosExportEn: [String: String] = [
 ]
 
 private let settingsMoreIosExportFr: [String: String] = [
-    "settingsMore.usageExportTitle": "Exportation de l'utilisation",
     "settingsMore.exportAlreadyBuilding":
         "Une autre est encore en préparation. Redemandez une fois qu'elle sera prête.",
     "settingsMore.exportCheckAgain": "Vérifier de nouveau",
@@ -2245,9 +2222,6 @@ private let settingsMoreIosExportFr: [String: String] = [
         + "économiser vos données.",
     "settingsMore.exportTo": "Au",
     "settingsMore.exportUsageAction": "Exporter l'utilisation",
-    "settingsMore.exportUsageBlurb":
-        "Vos textos, vos appels et votre stockage pour une période, sous "
-        + "forme de fichier pour la personne qui tient vos livres.",
     "settingsMore.exportUsageNote":
         "Le fichier compte ce que nous avons mesuré. Il ne contient aucun prix et n'est pas "
         + "une copie de votre facture Stripe.",

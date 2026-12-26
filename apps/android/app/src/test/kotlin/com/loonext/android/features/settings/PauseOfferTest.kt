@@ -972,9 +972,9 @@ class PauseOfferTest {
      * A LIST, NOT A SET, and that is this round's fix rather than a style
      * preference. Compared as a set, the guard asked only WHICH names appear
      * above the exit — so a verifier inserted a real regression using nothing
-     * but names already on the list (a second `SettingsCard` wrapping the plan,
-     * an extra `PortalButton`) and the set was unchanged. Order and count are
-     * the properties that actually describe "nothing new got added here".
+     * but names already on the list (a second `PlanCard`) and the set was
+     * unchanged. Order and count are the properties that actually describe
+     * "nothing new got added here".
      *
      * The names are still named rather than counted, so a failure message says
      * which thing appeared and where.
@@ -1003,8 +1003,6 @@ class PauseOfferTest {
                 "MissedWhileOffNote",
                 "OffRampCard",
                 "PlanCard",
-                "SettingsCard",
-                "PortalButton",
             ),
             above,
         )

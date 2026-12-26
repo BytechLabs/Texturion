@@ -119,10 +119,10 @@ final class CancelOneActionTests: XCTestCase {
     /// control unpressable cannot be finished — the next one is being written
     /// by whoever ships the next loading state — so this file stops keeping one.
     ///
-    /// What CAN be finished is the other list. Five modifiers reach this button
+    /// What CAN be finished is the other list. Four modifiers reach this button
     /// today, counting the ones hung on the stack it sits in and on the card
     /// that stack sits in. Anything else fails, whatever it is called and
-    /// whatever it does, and a sixth needs no sixth assertion.
+    /// whatever it does, and a fifth needs no fifth assertion.
     ///
     /// # It is pinned with its arguments, on purpose
     ///
@@ -135,7 +135,7 @@ final class CancelOneActionTests: XCTestCase {
     /// legitimate change is one line HERE, next to the reason. A guard that let
     /// the chain change quietly is the guard that was already here.
     ///
-    /// # Why each of the five is allowed
+    /// # Why each of the four is allowed
     ///
     ///   buttonStyle / padding         paint. Neither hit-testing nor
     ///                                 enabledness passes through them.
@@ -149,15 +149,11 @@ final class CancelOneActionTests: XCTestCase {
     ///                                 did would be a different string and would
     ///                                 fail here, which is how Android's
     ///                                 zero-height escape is refused.
-    ///   sheet(item: $exported)        presents on a value this CARD sets, from
-    ///                                 a press on "Export contacts" — never on
-    ///                                 the pause read, and never on arrival.
     private let permittedOnTheExit: Set<String> = [
-        ".buttonStyle(.filled)",
+        ".buttonStyle(.secondary)",
         ".disabled(opening)",
         ".padding(.top, 10)",
         ".frame(maxWidth: .infinity, alignment: .leading)",
-        ".sheet(item: $exported) { file in",
     ]
 
     // MARK: - Reading the screen
@@ -700,8 +696,8 @@ final class CancelOneActionTests: XCTestCase {
     /// That is exactly the shape web shipped, one level up.
     ///
     /// NAMES, NOT KEYWORDS. Only two questions may decide whether the exit is
-    /// drawn — who is reading (`canCancel`) and whether there is a live
-    /// subscription to cancel (`alreadyEnding`). Anything else that appears in a
+    /// drawn — who is reading (`canCancel`), asked here, and whether there is a live
+    /// subscription to cancel, asked at the call site. Anything else that appears in a
     /// condition here fails, whatever it is called, because the regression to
     /// catch is the condition nobody has thought of yet.
     func testOnlyTheReaderAndTheSubscriptionDecideWhetherTheExitIsDrawn() throws {
@@ -710,7 +706,7 @@ final class CancelOneActionTests: XCTestCase {
             XCTFail("`CancelCard.body` no longer renders `leaving` — where is the exit?")
             return
         }
-        let permitted: Set<String> = ["canCancel", "alreadyEnding"]
+        let permitted: Set<String> = ["canCancel"]
         let branches = ["if ", "if(", "} else if ", "else if ", "switch ", "guard "]
         var offenders: [String] = []
         for raw in body {
@@ -1832,8 +1828,8 @@ final class CancelOneActionTests: XCTestCase {
             source.firstIndex(where: { code($0).contains(needle) }).map { $0 + 1 }
         }
         for needle in [
-            "if company.subscriptionActive {",  // the call site
-            "if !canCancel {",                  // the card
+            "if company.subscriptionActive && !company.cancel_at_period_end {",  // the call site
+            "if canCancel {",                   // the card
             exitLabel,                          // the block that holds the exit
             "guard canCancel else",             // what the press reaches
         ] {

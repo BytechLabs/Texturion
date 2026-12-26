@@ -1108,7 +1108,7 @@
    "anchor": "usage-delivery",
    "page": null,
    "en": [
-    "Are your texts arriving?",
+    "Texts delivered",
     "delivery",
     "undelivered",
     "failed texts",
@@ -1116,7 +1116,7 @@
     "carrier blocking"
    ],
    "fr": [
-    "Vos textos arrivent-ils ?",
+    "Textos livrés",
     "livraison",
     "non livrés",
     "textos échoués",

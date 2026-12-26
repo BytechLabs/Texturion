@@ -154,7 +154,9 @@ private struct SkillRow: View {
               Double(usage.used) >= Double(usage.cap) * nearLimitShare
         else { return nil }
         if usage.used >= usage.cap { return t("shell.louLimitReached") }
-        return t("shell.louNearLimit", ["used": groupDigits(usage.used), "cap": groupDigits(usage.cap)])
+        return t("shell.louNearLimit", [
+            "used": groupDigits(usage.used, locale: appLocale), "cap": groupDigits(usage.cap, locale: appLocale),
+        ])
     }
 
     var body: some View {

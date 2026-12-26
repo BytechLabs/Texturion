@@ -1,11 +1,6 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.background
-import com.loonext.android.core.time.parseServerTime
-import com.loonext.android.ui.common.LinkButton
-import com.loonext.android.ui.common.ConfirmDialog
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,18 +11,21 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,67 +34,66 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.AiFeatureUsage
-import com.loonext.android.features.compose.NoteAmber
-import com.loonext.android.core.model.UsageStorage
+import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Usage
 import com.loonext.android.core.model.UsageMonth
 import com.loonext.android.core.model.UsageStatus
+import com.loonext.android.core.model.UsageStorage
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.compose.NoteAmber
+import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import androidx.compose.material3.Button
-import androidx.compose.material3.Slider
-import kotlin.math.roundToInt
 
-private val PERIOD_FORMAT = DateTimeFormatter.ofPattern("MMM d")
+/** The settings the search finds behind "Show the numbers", so arriving at one unfolds them. */
+private val NUMBER_ANCHORS = setOf("usage-this-period", "usage-lou", "usage-history", "usage-counting")
 
-private fun periodRange(usage: Usage): String? {
-    val start = usage.period_start ?: return null
-    val end = usage.period_end ?: return null
-    fun fmt(iso: String): String? =
-        parseServerTime(iso)?.atZone(ZoneId.systemDefault())?.format(PERIOD_FORMAT)
-    val a = fmt(start) ?: return null
-    val b = fmt(end) ?: return null
-    return "$a to $b"
-}
+private const val MIN_CAP_MULTIPLIER = 1.0
+
+@Composable
+private fun digits(value: Long): String = groupDigits(value, LocalAppLocale.current)
+
+private fun shortDay(iso: String?, locale: String?): String? =
+    parseServerTime(iso)?.atZone(ZoneId.systemDefault())?.let { TimestampFormat.shortDate(it.toLocalDate(), locale) }
 
 /** "2026-03" → "Mar". */
-private fun monthLabel(month: String): String = runCatching {
-    LocalDate.parse("$month-01").format(DateTimeFormatter.ofPattern("MMM"))
-}.getOrDefault(month)
+private fun monthLabel(month: String, locale: String?): String =
+    runCatching { TimestampFormat.shortMonth(YearMonth.parse(month), locale) }.getOrDefault(month)
 
 /**
- * Usage (#157, re-rendered for #178): the fair-use section. The server's
- * `status` decides everything the customer sees, so product and marketing say
- * the same thing:
- *
- *  - 'quiet' (the overwhelming default): one calm line and the fair-use
- *    policy link. No meters, no "X of Y", no progress bars anywhere.
- *  - 'pacing': the early, specific heads-up naming what runs hot and the
- *    projected extra, with the spending cap framed as the protection it is.
- *  - 'capped': how close the owner-set cap is and what pauses there.
- *
- * The raw numbers, 6-month history, and storage live behind the owner-only
- * "Details" affordance, collapsed by default in every status. The owner cap
- * control stays reachable in all three.
+ * Usage: whether the period is within fair use, whether texts are landing, and where sending
+ * pauses. #178: usage is never a wall, so there are no meters, and the raw numbers stay folded
+ * away for the owner.
  */
 @Composable
 fun UsageSection(
@@ -106,8 +103,6 @@ fun UsageSection(
 ) {
     var refreshKey by remember { mutableIntStateOf(0) }
     val locale = LocalAppLocale.current
-    // #176 cache-first: paints instantly from StoreCache after the first
-    // in-process fetch; refreshKey bumps revalidate silently.
     val state = rememberCacheFirst(
         cache = scope.graph.storeCache,
         key = CacheKeys.usage(scope.companyId) + "/$locale",
@@ -115,7 +110,7 @@ fun UsageSection(
     ) { scope.repo.usage(scope.companyId, locale) }
 
     when (val current = state) {
-        is LoadState.Loading -> SettingsSectionSkeleton(cards = 3)
+        is LoadState.Loading -> SettingsSectionSkeleton(cards = 2)
         is LoadState.Failed -> LoadError(
             current.message,
             onRetry = { refreshKey++ },
@@ -125,322 +120,459 @@ fun UsageSection(
         is LoadState.Ready -> {
             val usage = current.value
             if (company.plan == null || usage.included_segments == 0L) {
-                SettingsCard(title = t("settingsMore.usageTitle")) {
+                SettingsCard {
                     Text(
                         t("settingsMore.usageNone"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 10.dp),
                     )
                 }
-                return
-            }
-            val isOwner = SettingsRoleGate.canChangeOverageCap(scope.role)
-            when (usage.status) {
-                UsageStatus.CAPPED -> CappedCard(usage)
-                UsageStatus.PACING -> PacingCard(usage)
-                else -> QuietCard()
-            }
-            // #426: the question that comes before cancelling. Above the cap
-            // because "are my texts landing" outranks "what will this cost"
-            // for somebody who is already worried.
-            DeliveryCard(usage)
-            // Reachable in every status, for every role, as on the web. #178
-            // says usage is never a wall, and this is not one: it is a plain
-            // line saying what the cap is and who can change it. Hiding it from
-            // members until they were already pacing meant the one question a
-            // member has about the bill had no answer on the calm day.
-            run {
-                CapCard(scope, company, usage) { updated ->
+            } else {
+                PeriodUsage(scope, company, usage) { updated ->
                     onCompanyUpdated(updated)
-                    // The cap lives in both views. Revalidate the cached usage
-                    // silently so the pause point reflects the new multiplier.
+                    // The pause point is on the usage reading too.
                     refreshKey++
                 }
             }
-            if (isOwner) DetailsCard(usage)
-            // #595: the file behind the meters, for whoever does the books.
-            // Gates itself on `billing.manage` — the section already needs that
-            // capability to be reachable, and the card asking again is what
-            // keeps the answer in one place rather than at the call site.
-            UsageExportCard(scope)
         }
     }
 }
 
-/** 'quiet': the calm fair-use line, echoing the marketing promise verbatim. */
 @Composable
-private fun QuietCard() {
-    val context = LocalContext.current
-    SettingsCard(title = t("settingsMore.usageTitle")) {
-        Text(
-            t("settingsMore.usageQuiet"),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(4.dp))
-        LinkButton(onClick = { openExternal(context, FAIR_USE_URL) }) { Text(t("settingsMore.seeFairUse")) }
-    }
-}
-
-/** 'pacing': the early heads-up. Specific about what and how much, never alarmed. */
-@Composable
-private fun PacingCard(usage: Usage) {
-    val projected = usage.overage_projection.projected_overage_cents
-    SettingsCard(title = t("settingsMore.headsUp")) {
-        Text(
-            t(
-                "settingsMore.pacingBody",
-                "subject" to t(pacingSubjectKey(usage)),
-            ) + if (projected > 0) {
-                t("settingsMore.pacingProjection", "amount" to formatCents(projected, LocalAppLocale.current))
-            } else {
-                ""
-            },
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            t("settingsMore.pacingReassurance"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** 'capped': the owner-set cap is close or reached. Plain about what pauses. */
-@Composable
-private fun CappedCard(usage: Usage) {
-    val reached = capUseRatio(usage) >= 1.0
-    SettingsCard(
-        title = if (reached) {
-            t("settingsMore.atCapTitle")
-        } else {
-            t("settingsMore.nearCapTitle")
-        },
-    ) {
-        Text(
-            if (reached) {
-                t("settingsMore.atCapBody")
-            } else {
-                t("settingsMore.nearCapBody", "percent" to "${capUsePercent(usage)}")
-            },
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-}
-
-@Composable
-private fun CapCard(
+private fun PeriodUsage(
     scope: SettingsScope,
     company: CompanyView,
     usage: Usage,
     onCompanyUpdated: (CompanyView) -> Unit,
 ) {
+    val context = LocalContext.current
     val isOwner = SettingsRoleGate.canChangeOverageCap(scope.role)
-    val current = normalizeCapMultiplier(company.overageCapMultiplier)
-    var proposed by remember { mutableStateOf<Double?>(null) }
-    var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
-    val haptics = rememberHaptics()
-    val locale = LocalAppLocale.current
+    val multiplier = normalizeCapMultiplier(company.overageCapMultiplier)
+    var isCapOpen by rememberSaveable { mutableStateOf(false) }
+    val openCap = { isCapOpen = true }.takeIf { isOwner }
 
-    SettingsCard(
-        anchor = "spending-cap",
-        title = t("settingsMore.spendingCap"),
-        description = t("settingsMore.spendingCapDesc"),
-    ) {
-        if (!isOwner) {
-            ReadOnlyLine(
-                t("settingsMore.capReadOnly", "cap" to capLabel(current)),
-            )
-        } else {
-            // A slider, matching the web: the multiple is the mechanism but the
-            // pause point is the decision, so it reads largest and counts as
-            // you drag. Presets could not express 4.5x at all, which is the
-            // parity gap this closes.
-            var pending by remember(current) { mutableStateOf(current) }
-            val pauseAt = capSegments(usage.included_segments, pending)
-            val dirty = pending != current
-
-            Column {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column {
-                        Text(
-                            t("settingsMore.sendingPausesAt"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            groupDigits(pauseAt),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            t("settingsMore.messagesThisPeriod"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(
-                        capLabel(pending),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-
-                Slider(
-                    value = pending.toFloat(),
-                    onValueChange = { value -> pending = Math.round(value * 2.0) / 2.0 },
-                    valueRange = 1f..MAX_CAP_MULTIPLIER.toFloat(),
-                    // Half-multiples: fine enough to land where you want,
-                    // coarse enough to aim at with a thumb.
-                    steps = ((MAX_CAP_MULTIPLIER - 1.0) * 2).toInt() - 1,
-                    enabled = !saving,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        t("settingsMore.oneTimesIncluded"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        t("settingsMore.capMax", "cap" to capLabel(MAX_CAP_MULTIPLIER)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                // Dragging proposes; it never saves. Money changes on purpose.
-                if (dirty) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        describeCapChange(
-                            current,
-                            pending,
-                            usage.included_segments,
-                            locale,
-                        ).summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {
-                                haptics.tap()
-                                error = null
-                                proposed = pending
-                            },
-                            enabled = !saving,
-                        ) {
-                            Text(
-                                if (saving) {
-                                    t("common.saving")
-                                } else {
-                                    t("settingsMore.saveCap")
-                                },
-                            )
-                        }
-                        SecondaryButton(
-                            onClick = { pending = current },
-                            enabled = !saving,
-                        ) { Text(t("common.cancel")) }
-                    }
-                }
-                error?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        }
-        SettingChoiceNote(
-            scope,
-            "overage_cap_multiplier",
-            company.overage_cap_multiplier ?: JsonNull,
-            capLabel(3.0),
-        )
-        CallEffectNote(scope, "over_cap")
+    if (usage.status == UsageStatus.CAPPED) {
+        CapNotice(usage, onRaise = openCap.takeIf { multiplier < MAX_CAP_MULTIPLIER })
     }
 
-    val next = proposed
-    if (next != null) {
-        val change = describeCapChange(current, next, usage.included_segments, locale)
-        ConfirmDialog(
-            title = change.title,
-            body = change.summary,
-            confirmLabel = t("settingsMore.setTheCap"),
-            pending = saving,
-            error = error,
-            onDismiss = { proposed = null },
-            onConfirm = {
-                saving = true
-                error = null
-                coroutines.launch {
-                    try {
-                        val updated = scope.repo.updateCompany(
-                            scope.companyId,
-                            buildJsonObject { put("overage_cap_multiplier", next) },
-                        )
-                        onCompanyUpdated(updated)
-                        proposed = null
-                        haptics.confirm()
-                        scope.showMessage(
-                            AppStrings.translate(
-                                locale,
-                                "settingsMore.capSetTo",
-                                mapOf("cap" to capLabel(next)),
-                            ),
-                        )
-                    } catch (cause: Exception) {
-                        error = cause.userMessage(locale)
-                    } finally {
-                        saving = false
-                    }
-                }
+    SettingsCard {
+        FairUseRow(usage) { openExternal(context, FAIR_USE_URL) }
+        DeliveryRow(usage)
+        HorizontalDivider()
+        SettingsRowAnchor("spending-cap") {
+            ItemRow(
+                title = t("settingsMore.usagePausesAt"),
+                detail = if (isOwner) null else plain(t("settingsMore.usageOnlyOwnerCap")),
+                value = t("settingsMore.usageMessagesCount", "count" to digits(messageCap(usage).cap)),
+                onOpen = openCap,
+            )
+        }
+    }
+
+    if (MemberRole.has(scope.role, Capability.BILLING_MANAGE)) {
+        SettingsCard {
+            SettingsRowAnchor("usage-export") { UsageExportRow(scope) }
+            if (isOwner) {
+                HorizontalDivider()
+                UsageNumbers(usage)
+            }
+        }
+    }
+
+    if (isCapOpen) {
+        CapSheet(
+            scope = scope,
+            company = company,
+            usage = usage,
+            onDismiss = { isCapOpen = false },
+            onSaved = {
+                isCapOpen = false
+                onCompanyUpdated(it)
             },
         )
     }
 }
 
 /**
- * What the workspace is storing, named by kind.
- *
- * The old line added two figures together and called the result "photos and
- * attachments", which left voicemail recordings out of the total entirely and
- * called an audio message a photo. Every kind is listed now, including a
- * catch-all that only appears when something is unaccounted for, so the parts
- * can never quietly add up to less than what is really held.
- *
- * Deliberately NOT a meter: storage is free, so there is no maximum
- * to fill and no remaining to run out of.
- */
-/**
- * What Lou has done this month, per feature.
- *
- * These limits were enforced server-side and shown nowhere: a crew reached one
- * mid-sentence, got a message saying that one thing had stopped, and had no way
- * to have seen it coming. Unlike storage this IS a meter, because an AI limit
- * is a hard stop rather than a fair-use line.
+ * #178: where this period stands, in words and never as a meter. Figures show only once usage
+ * runs past what the plan covers.
  */
 @Composable
-private fun AiUsageSummary(features: List<AiFeatureUsage>) {
-    Column {
-        DetailHeader(t("settingsMore.louThisMonth"))
-        DetailLine(t("settingsMore.louThisMonthLine"))
-        Spacer(Modifier.height(8.dp))
-        AiUsageBars(features)
+private fun FairUseRow(usage: Usage, onOpen: () -> Unit) {
+    if (usage.status != UsageStatus.PACING && usage.status != UsageStatus.CAPPED) {
+        ItemRow(title = t("settingsMore.usageWithinFairUse"), onOpen = onOpen)
+        return
+    }
+    val voice = usage.voice
+    val isPast = usage.used_segments > usage.included_segments ||
+        (voice.included_minutes > 0 && voice.used_minutes > voice.included_minutes)
+    val amount = usage.overage_projection.projected_overage_cents
+    val detail = buildList {
+        for (meter in hotMeters(usage)) {
+            add(
+                when (meter) {
+                    UsageMeter.MESSAGES -> t(
+                        "settingsMore.usageMessagesUsed",
+                        "used" to digits(usage.used_segments),
+                        "included" to digits(usage.included_segments),
+                    )
+
+                    UsageMeter.CALLING -> t(
+                        "settingsMore.usageMinutesUsed",
+                        "used" to digits(voice.used_minutes),
+                        "included" to digits(voice.included_minutes),
+                    )
+                },
+            )
+        }
+        if (amount > 0) {
+            add(t("settingsMore.usageExtraByEnd", "amount" to formatCents(amount, LocalAppLocale.current)))
+        }
+    }
+    // The notice above a paused period already has the triangle.
+    val triangle: (@Composable () -> Unit)? = if (usage.status == UsageStatus.PACING) {
+        {
+            Icon(
+                Icons.Outlined.WarningAmber,
+                contentDescription = null,
+                tint = warningInk(),
+                modifier = Modifier.size(IconSize.Default),
+            )
+        }
+    } else {
+        null
+    }
+    ItemRow(
+        title = t(if (isPast) "settingsMore.usagePastPlan" else "settingsMore.usageOnPacePast"),
+        detail = plain(detail.joinToString(" ")),
+        detailLines = 4,
+        leading = triangle,
+        onOpen = onOpen,
+    )
+}
+
+/** What stopped at the spending cap, or is about to, and the one thing to do. */
+@Composable
+private fun CapNotice(usage: Usage, onRaise: (() -> Unit)?) {
+    val messages = messageCap(usage)
+    val minutes = minuteCap(usage)
+    val areTextsPaused = messages.isReached
+    val areCallsPaused = minutes?.isReached == true
+    val isPaused = areTextsPaused || areCallsPaused
+
+    val text = if (isPaused) {
+        val date = parseServerTime(usage.period_end)?.atZone(ZoneId.systemDefault())?.toLocalDate() ?: LocalDate.now()
+        t(
+            when {
+                !areCallsPaused -> "settingsMore.usagePausedTexts"
+                !areTextsPaused -> "settingsMore.usagePausedCalls"
+                else -> "settingsMore.usagePausedBoth"
+            },
+            "date" to TimestampFormat.monthAndDay(date, LocalAppLocale.current),
+        )
+    } else {
+        val isCalling = minutes != null && minutes.share > messages.share
+        val near = if (isCalling) minutes else messages
+        t(
+            if (isCalling) "settingsMore.usageNearCapMinutes" else "settingsMore.usageNearCapMessages",
+            "used" to digits(near.used),
+            "cap" to digits(near.cap),
+        )
+    }
+    val button: (@Composable () -> Unit)? = onRaise?.let { raise ->
+        {
+            val label = t("settingsMore.usageRaiseCap")
+            if (isPaused) Button(onClick = raise) { Text(label) } else SecondaryButton(onClick = raise) { Text(label) }
+        }
+    }
+    AttentionNotice(text, button)
+}
+
+/**
+ * #426: whether texts are landing. Counts, not a rate: a few texts a week make one disconnected
+ * number look like a problem. Unfolds per country only when there is more than one.
+ */
+@Composable
+private fun DeliveryRow(usage: Usage) {
+    val delivery = usage.delivery ?: return
+    if (delivery.delivered + delivery.failed + delivery.pending == 0L) return
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    val countries = delivery.by_country.filter { it.delivered + it.failed + it.pending > 0L }
+    val unfolds = countries.size > 1
+    val detail = listOfNotNull(
+        if (delivery.failed > 0) {
+            t("settingsMore.usageNotDelivered", "count" to digits(delivery.failed))
+        } else {
+            null
+        },
+        if (delivery.pending > 0) {
+            t("settingsMore.usageOnTheWay", "count" to digits(delivery.pending))
+        } else {
+            null
+        },
+    ).joinToString(", ")
+
+    HorizontalDivider()
+    SettingsRowAnchor("usage-delivery") {
+        ItemRow(
+            title = t("settingsMore.usageDelivered"),
+            detail = if (detail.isEmpty()) null else plain(detail),
+            value = digits(delivery.delivered),
+            isExpanded = if (unfolds) isOpen else null,
+            onOpen = if (unfolds) ({ isOpen = !isOpen }) else null,
+        )
+        if (isOpen) {
+            Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (row in countries) {
+                    val rate = row.rate
+                    FigureLine(
+                        countryLabel(row.country),
+                        if (rate == null) {
+                            t(
+                                "settingsMore.deliveryCounts",
+                                "delivered" to digits(row.delivered),
+                                "total" to digits(row.delivered + row.failed),
+                            )
+                        } else {
+                            t("settingsMore.deliveryPercent", "percent" to "${(rate * 100).roundToInt()}")
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A small label and its figure, for the lines under an open row. */
+@Composable
+private fun FigureLine(label: String, figure: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ReadOnlyLine(label, Modifier.weight(1f))
+        ReadOnlyLine(figure)
+    }
+}
+
+/** Human name for a destination bucket. */
+@Composable
+private fun countryLabel(code: String): String = when (code) {
+    "US" -> t("settingsMore.countryUs")
+    "CA" -> t("settingsMore.countryCa")
+    else -> t("settingsMore.countryElsewhere")
+}
+
+/**
+ * The spending cap, opened from its row. Moving the slider shows where sending would pause;
+ * nothing is saved until "Save cap", because this is money.
+ */
+@Composable
+private fun CapSheet(
+    scope: SettingsScope,
+    company: CompanyView,
+    usage: Usage,
+    onDismiss: () -> Unit,
+    onSaved: (CompanyView) -> Unit,
+) {
+    val current = normalizeCapMultiplier(company.overageCapMultiplier)
+    var proposed by rememberSaveable { mutableDoubleStateOf(current) }
+    var isSaving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val coroutines = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val locale = LocalAppLocale.current
+
+    fun digitsAt(multiplier: Double) = groupDigits(capSegments(usage.included_segments, multiplier), locale)
+    val pausesAt = t("settingsMore.usageMessagesCount", "count" to digitsAt(proposed))
+
+    fun save() {
+        haptics.tap()
+        error = null
+        isSaving = true
+        coroutines.launch {
+            try {
+                val updated = scope.repo.updateCompany(
+                    scope.companyId,
+                    buildJsonObject { put("overage_cap_multiplier", proposed) },
+                )
+                haptics.confirm()
+                scope.showMessage(
+                    AppStrings.translate(
+                        locale,
+                        "settingsMore.usageCapSaved",
+                        mapOf("count" to digitsAt(proposed)),
+                    ),
+                )
+                onSaved(updated)
+            } catch (cause: Exception) {
+                error = cause.userMessage(locale)
+            } finally {
+                isSaving = false
+            }
+        }
+    }
+
+    SettingSheet(
+        title = t("settingsMore.spendingCap"),
+        body = plain(t("settingsMore.usageCapNote")),
+        onDismiss = onDismiss,
+    ) {
+        ReadOnlyLine(t("settingsMore.usagePausesAt"))
+        Text(pausesAt, style = MaterialTheme.typography.headlineSmall)
+        if (usage.voice.cap_minutes != null) {
+            ReadOnlyLine(
+                t(
+                    "settingsMore.usageCallsPauseAt",
+                    "count" to digits(capSegments(usage.voice.included_minutes, proposed)),
+                ),
+            )
+        }
+
+        val label = t("settingsMore.usagePausesAt")
+        Slider(
+            value = proposed.toFloat(),
+            onValueChange = { value -> proposed = Math.round(value * 2.0) / 2.0 },
+            valueRange = MIN_CAP_MULTIPLIER.toFloat()..MAX_CAP_MULTIPLIER.toFloat(),
+            // Half steps: fine enough to land where you want, coarse enough for a thumb.
+            steps = ((MAX_CAP_MULTIPLIER - MIN_CAP_MULTIPLIER) * 2).toInt() - 1,
+            enabled = !isSaving,
+            modifier = Modifier.padding(top = 8.dp).semantics {
+                contentDescription = label
+                stateDescription = pausesAt
+            },
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            ReadOnlyLine(digitsAt(MIN_CAP_MULTIPLIER))
+            ReadOnlyLine(digitsAt(MAX_CAP_MULTIPLIER))
+        }
+
+        val summary = describeCapChange(current, proposed, usage.included_segments, locale).summary
+        if (summary.isNotEmpty()) {
+            Text(
+                summary,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+        SettingChoiceNote(
+            scope,
+            "overage_cap_multiplier",
+            company.overage_cap_multiplier ?: JsonNull,
+            t("settingsMore.usageMessagesCount", "count" to digitsAt(3.0)),
+        )
+        CallEffectNote(scope, "over_cap")
+        InlineError(error)
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = ::save, enabled = !isSaving && proposed != current) {
+            Text(if (isSaving) t("common.saving") else t("settingsMore.saveCap"))
+        }
+    }
+}
+
+/** #178: every raw number lives here, for the owner, folded away on arrival. */
+@Composable
+private fun UsageNumbers(usage: Usage) {
+    val anchor = LocalSettingsAnchor.current
+    var isOpen by rememberSaveable { mutableStateOf(anchor in NUMBER_ANCHORS) }
+    ItemRow(
+        title = t("settingsMore.showNumbers"),
+        isExpanded = isOpen,
+        onOpen = { isOpen = !isOpen },
+    )
+    if (!isOpen) return
+
+    val locale = LocalAppLocale.current
+    val start = shortDay(usage.period_start, locale)
+    val end = shortDay(usage.period_end, locale)
+    NumbersSection(
+        "usage-this-period",
+        if (start != null && end != null) {
+            t("settingsMore.usagePeriodRange", "start" to start, "end" to end)
+        } else {
+            t("settingsMore.usageThisPeriod")
+        },
+    ) {
+        PeriodNumbers(usage)
+        Spacer(Modifier.height(10.dp))
+        StorageBreakdown(usage.storage)
+    }
+    if (usage.ai.isNotEmpty()) {
+        NumbersSection("usage-lou", t("settingsMore.louThisMonth")) { AiUsageBars(usage.ai) }
+    }
+    if (usage.history.isNotEmpty()) {
+        NumbersSection("usage-history", t("settingsMore.lastSixMonths")) { HistoryBars(usage.history) }
+    }
+    NumbersSection("usage-counting", t("settingsMore.howCounted")) {
+        ReadOnlyLine(t("settingsMore.usageCounting"))
+    }
+}
+
+@Composable
+private fun NumbersSection(anchor: String, title: String, content: @Composable () -> Unit) {
+    SettingsRowAnchor(anchor) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(top = 14.dp, bottom = 6.dp).semantics { heading() },
+        )
+        content()
+    }
+    Spacer(Modifier.height(10.dp))
+}
+
+@Composable
+private fun PeriodNumbers(usage: Usage) {
+    val locale = LocalAppLocale.current
+    val voice = usage.voice
+    ItemRow(
+        title = t("settingsMore.usageSent"),
+        value = t(
+            "settingsMore.usageOfIncluded",
+            "used" to digits(usage.used_segments),
+            "included" to digits(usage.included_segments),
+        ),
+    )
+    if (usage.overage_segments > 0) {
+        HorizontalDivider()
+        ItemRow(
+            title = t("settingsMore.usageExtraMessages"),
+            detail = plain(digits(usage.overage_segments)),
+            value = formatCents(usage.projected_overage_cents, locale),
+        )
+    }
+    if (usage.inbound_segments > 0) {
+        HorizontalDivider()
+        ItemRow(
+            title = t("settingsMore.usageReceived"),
+            detail = plain(t("settingsMore.usageAlwaysFree")),
+            value = digits(usage.inbound_segments),
+        )
+    }
+    if (voice.included_minutes > 0) {
+        HorizontalDivider()
+        ItemRow(
+            title = t("settingsMore.usageCallingMinutes"),
+            detail = if (voice.overage_billed) plain(t("settingsMore.usageExtraMinutesRate")) else null,
+            value = t(
+                "settingsMore.usageOfIncluded",
+                "used" to digits(voice.used_minutes),
+                "included" to digits(voice.included_minutes),
+            ),
+        )
+    }
+    if (voice.overage_billed && voice.overage_minutes > 0) {
+        HorizontalDivider()
+        ItemRow(
+            title = t("settingsMore.usageExtraMinutes"),
+            detail = plain(digits(voice.overage_minutes)),
+            value = formatCents(voice.projected_overage_cents, locale),
+        )
+    }
+    voice.cap_minutes?.let { cap ->
+        HorizontalDivider()
+        ItemRow(
+            title = t("settingsMore.usageCallingPausesAt"),
+            value = t("settingsMore.usageMinutesCount", "count" to digits(cap)),
+        )
     }
 }
 
@@ -471,8 +603,8 @@ private fun AiUsageBars(features: List<AiFeatureUsage>) {
                         if (feature.enabled) {
                             t(
                                 "settingsMore.usedOfCap",
-                                "used" to groupDigits(feature.used),
-                                "cap" to groupDigits(feature.cap),
+                                "used" to digits(feature.used),
+                                "cap" to digits(feature.cap),
                             )
                         } else {
                             t("settingsMore.off")
@@ -539,202 +671,16 @@ private fun StorageBreakdown(storage: UsageStorage) {
         "settingsMore.storageOther" to storage.other_bytes,
     ).filter { (key, bytes) -> bytes > 0 || key != "settingsMore.storageOther" }
 
-    DetailLine(
-        t("settingsMore.storedFree", "size" to formatBytes(storage.totalStored)),
-    )
+    ReadOnlyLine(t("settingsMore.storedFree", "size" to formatBytes(storage.totalStored)))
     Spacer(Modifier.height(6.dp))
-    rows.forEach { (key, bytes) ->
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                t(key),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                formatBytes(bytes),
-                softWrap = false,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((key, bytes) in rows) FigureLine(t(key), formatBytes(bytes))
     }
-}
-
-/**
- * The owner-only "Details" affordance (#178): a quiet expandable row,
- * collapsed by default in every status, holding the raw numbers, the 6-month
- * history bars, storage, and the counting explainer. Explicitly opened, so
- * "X of Y" is welcome inside.
- */
-@Composable
-private fun DetailsCard(usage: Usage) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val haptics = rememberHaptics()
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant,
-                shape = RoundedCornerShape(12.dp),
-            ),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable {
-                    haptics.tap()
-                    expanded = !expanded
-                }
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    t("settingsMore.details"),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    t("settingsMore.detailsBlurb"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                contentDescription = if (expanded) {
-                    t("settingsMore.hideNumbers")
-                } else {
-                    t("settingsMore.showNumbers")
-                },
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (expanded) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                MessagesDetail(usage)
-                Spacer(Modifier.height(14.dp))
-                VoiceDetail(usage)
-                Spacer(Modifier.height(14.dp))
-                DetailHeader(t("settingsMore.storage"))
-                StorageBreakdown(usage.storage)
-                if (usage.ai.isNotEmpty()) {
-                    Spacer(Modifier.height(14.dp))
-                    AiUsageSummary(usage.ai)
-                }
-                if (usage.history.isNotEmpty()) {
-                    Spacer(Modifier.height(14.dp))
-                    DetailHeader(t("settingsMore.lastSixMonths"))
-                    DetailLine(t("settingsMore.lastSixMonthsLine"))
-                    Spacer(Modifier.height(8.dp))
-                    HistoryBars(usage.history)
-                }
-                Spacer(Modifier.height(14.dp))
-                DetailHeader(t("settingsMore.howCounted"))
-                DetailLine(t("settingsMore.howCountedLine"))
-            }
-        }
-    }
-}
-
-@Composable
-private fun MessagesDetail(usage: Usage) {
-    DetailHeader(t("settingsMore.messages"))
-    val range = periodRange(usage)
-    DetailLine(
-        t(
-            "settingsMore.messagesUsed",
-            "used" to groupDigits(usage.used_segments),
-            "included" to groupDigits(usage.included_segments),
-            "range" to (range?.let { t("settingsMore.commaRange", "range" to it) } ?: ""),
-        ),
-    )
-    if (usage.overage_segments > 0) {
-        DetailLine(
-            t(
-                "settingsMore.messagesOverage",
-                "over" to groupDigits(usage.overage_segments),
-                "amount" to formatCents(usage.projected_overage_cents, LocalAppLocale.current),
-            ),
-        )
-    } else {
-        DetailLine(t("settingsMore.messagesNoOverage"))
-    }
-    val pausePoint = usage.cap_segments ?: capSegments(usage.included_segments, null)
-    DetailLine(
-        t("settingsMore.messagesPauseAt", "count" to groupDigits(pausePoint)) +
-            if (usage.cap_segments == null) {
-                t("settingsMore.messagesPauseMax")
-            } else {
-                t("settingsMore.fullStop")
-            },
-    )
-    if (usage.inbound_segments > 0) {
-        DetailLine(
-            t(
-                "settingsMore.messagesInbound",
-                "count" to groupDigits(usage.inbound_segments),
-            ),
-        )
-    }
-}
-
-@Composable
-private fun VoiceDetail(usage: Usage) {
-    val voice = usage.voice
-    if (voice.included_minutes <= 0 && voice.used_minutes <= 0) return
-    DetailHeader(t("settingsMore.callingMinutes"))
-    DetailLine(
-        t(
-            "settingsMore.minutesUsed",
-            "used" to groupDigits(voice.used_minutes),
-            "included" to groupDigits(voice.included_minutes),
-        ),
-    )
-    if (voice.overage_minutes > 0) {
-        DetailLine(
-            t(
-                "settingsMore.minutesOverage",
-                "extra" to groupDigits(voice.overage_minutes),
-                "amount" to formatCents(voice.projected_overage_cents, LocalAppLocale.current),
-            ),
-        )
-    }
-    DetailLine(
-        if (voice.overage_billed) {
-            t("settingsMore.minutesBilled")
-        } else {
-            t("settingsMore.minutesNotBilled")
-        },
-    )
-}
-
-@Composable
-private fun DetailHeader(label: String) {
-    Text(label, style = MaterialTheme.typography.titleSmall)
-    Spacer(Modifier.height(4.dp))
-}
-
-@Composable
-private fun DetailLine(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(vertical = 1.dp),
-    )
 }
 
 @Composable
 private fun HistoryBars(history: List<UsageMonth>) {
+    val locale = LocalAppLocale.current
     val months = history.takeLast(6)
     val max = months.maxOf { it.segments }.coerceAtLeast(1)
 
@@ -753,7 +699,7 @@ private fun HistoryBars(history: List<UsageMonth>) {
                 modifier = Modifier.fillMaxHeight(),
             ) {
                 Text(
-                    groupDigits(month.segments),
+                    digits(month.segments),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -772,100 +718,11 @@ private fun HistoryBars(history: List<UsageMonth>) {
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    monthLabel(month.month),
+                    monthLabel(month.month, locale),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-    }
-}
-
-/** Human name for a destination bucket. */
-@Composable
-private fun countryLabel(code: String): String = when (code) {
-    "US" -> t("settingsMore.countryUs")
-    "CA" -> t("settingsMore.countryCa")
-    else -> t("settingsMore.countryElsewhere")
-}
-
-/**
- * #426 — "are my texts arriving?"
- *
- * The largest single reason buyers leave a texting provider is the suspicion
- * that messages are not landing, and a customer had no way to check. The
- * suspicion is what moves them, and it was unfalsifiable, so it won by default.
- *
- * SMALL NUMBERS LIE, so below the sample floor the API sends a null rate and
- * this shows COUNTS. One failure out of forty reads as 2.5%, which looks
- * alarming and usually means a disconnected number — manufacturing the exact
- * worry the figure exists to remove.
- *
- * CARRIER-REPORTED is the honest name: a receipt means a carrier acknowledged
- * handoff, not that a person read it.
- */
-@Composable
-private fun DeliveryCard(usage: Usage) {
-    val delivery = usage.delivery ?: return
-    if (delivery.delivered + delivery.failed + delivery.pending == 0L) return
-
-    val countries = delivery.by_country.filter {
-        it.delivered + it.failed + it.pending > 0L
-    }
-
-    SettingsCard(
-        anchor = "usage-delivery",
-        title = t("settingsMore.deliveryTitle"),
-        description = t("settingsMore.deliveryDesc"),
-    ) {
-        val deliveredPart =
-            t("settingsMore.deliveryDelivered", "count" to "${delivery.delivered}")
-        val failedPart = if (delivery.failed > 0) {
-            t("settingsMore.deliveryFailed", "count" to "${delivery.failed}")
-        } else {
-            ""
-        }
-        val pendingPart = if (delivery.pending > 0) {
-            t("settingsMore.deliveryPending", "count" to "${delivery.pending}")
-        } else {
-            ""
-        }
-        Text(
-            deliveredPart + failedPart + pendingPart,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        // Only split when there IS more than one destination — a single-country
-        // shop does not need a table telling it every text went to Canada.
-        if (countries.size > 1) {
-            Spacer(Modifier.height(8.dp))
-            countries.forEach { row ->
-                ReadOnlyLine(
-                    t(
-                        "settingsMore.deliveryByCountry",
-                        "country" to countryLabel(row.country),
-                        "figure" to if (row.rate == null) {
-                            t(
-                                "settingsMore.deliveryCounts",
-                                "delivered" to "${row.delivered}",
-                                "total" to "${row.delivered + row.failed}",
-                            )
-                        } else {
-                            t(
-                                "settingsMore.deliveryPercent",
-                                "percent" to "${(row.rate * 100).roundToInt()}",
-                            )
-                        },
-                    ),
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        ReadOnlyLine(
-            if (delivery.failed > 0) {
-                t("settingsMore.deliveryFailureNote")
-            } else {
-                t("settingsMore.deliveryNothingBounced")
-            },
-        )
     }
 }
