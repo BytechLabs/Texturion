@@ -105,45 +105,48 @@ final class ContactImportConsentTests: XCTestCase {
     // MARK: - Every figure printed comes off the cap
 
     func testTheSizeMessagesAreDerivedFromTheCapsRatherThanTyped() {
-        XCTAssertEqual(
-            ContactImportKind.csv.sizeMessage,
-            "CSV files must be " + ContactImport.megabytes(ContactImport.csvMaxBytes) + " or less."
-        )
-        XCTAssertEqual(
-            ContactImportKind.vcard.sizeMessage,
-            "vCard files must be " + ContactImport.megabytes(ContactImport.vcardMaxBytes)
-                + " or less."
-        )
+        let csv = ContactImport.megabytes(ContactImport.csvMaxBytes)
+        let vcard = ContactImport.megabytes(ContactImport.vcardMaxBytes)
+        XCTAssertEqual(ContactImportKind.csv.sizeMessage(nil), "CSV files must be \(csv) MB or less.")
+        XCTAssertEqual(ContactImportKind.vcard.sizeMessage(nil), "vCard files must be \(vcard) MB or less.")
+        XCTAssertTrue(ContactImportKind.csv.sizeMessage(MessageLocale.frCA).contains("\(csv) Mo"))
     }
 
     func testMegabytesReadsOffAnyCapItIsGiven() {
         // The derivation itself, on values that are not the shipped ones — a
         // helper that only ever sees 2 MB and 5 MB could be returning a
         // constant and nothing would notice.
-        XCTAssertEqual(ContactImport.megabytes(1024 * 1024), "1 MB")
-        XCTAssertEqual(ContactImport.megabytes(7 * 1024 * 1024), "7 MB")
+        XCTAssertEqual(ContactImport.megabytes(1024 * 1024), "1")
+        XCTAssertEqual(ContactImport.megabytes(7 * 1024 * 1024), "7")
         // A cap that is not a whole megabyte keeps its decimal rather than
         // rounding UP to a size a file could pass and the server reject.
-        XCTAssertEqual(ContactImport.megabytes(1536 * 1024), "1.5 MB")
+        XCTAssertEqual(ContactImport.megabytes(1536 * 1024), "1.5")
     }
 
-    func testTheLimitsLineNamesBothBoundsOfTheKindItDescribes() {
-        let csv = ContactImportKind.csv.limitsLine
-        XCTAssertTrue(csv.contains(ContactImport.maxRows.formatted()), "got \(csv)")
+    /// One sentence for both kinds of file, so its number has to hold for both.
+    func testTheLimitsLineNamesACapBothKindsHaveRoomFor() {
+        let cap = min(ContactImport.maxRows, ContactImport.vcardMaxCards)
         XCTAssertTrue(
-            csv.contains(ContactImport.megabytes(ContactImport.csvMaxBytes)),
-            "got \(csv)"
+            ContactImport.limitsLine(nil).contains(groupDigits(cap)),
+            "got \(ContactImport.limitsLine(nil))"
         )
-        let vcard = ContactImportKind.vcard.limitsLine
-        XCTAssertTrue(vcard.contains(ContactImport.vcardMaxCards.formatted()), "got \(vcard)")
-        XCTAssertTrue(
-            vcard.contains(ContactImport.megabytes(ContactImport.vcardMaxBytes)),
-            "got \(vcard)"
+    }
+
+    // MARK: - Which kind of file it is
+
+    func testTheFileSaysWhichKindItIs() {
+        let card = Data("BEGIN:VCARD\r\nVERSION:3.0".utf8)
+        let table = Data("phone,name\n+14155550101,Dana".utf8)
+        XCTAssertEqual(ContactImportKind.of(fileName: "contacts.vcf", bytes: card), .vcard)
+        XCTAssertEqual(ContactImportKind.of(fileName: "contacts.csv", bytes: table), .csv)
+        // Passed on under another name, with a byte order mark and in small letters.
+        XCTAssertEqual(
+            ContactImportKind.of(fileName: "attachment.txt", bytes: Data("\u{FEFF}begin:vcard".utf8)), .vcard
         )
-        // Bounded honestly by kind: a vCard has cards, and calling them rows
-        // sends somebody looking for a row number the file does not have.
-        XCTAssertTrue(csv.contains("rows"), "got \(csv)")
-        XCTAssertTrue(vcard.contains("cards"), "got \(vcard)")
+        XCTAssertEqual(ContactImportKind.of(fileName: "attachment.txt", bytes: table), .csv)
+        // Nothing to read yet: the name decides.
+        XCTAssertEqual(ContactImportKind.of(fileName: "Contacts.VCF", bytes: Data()), .vcard)
+        XCTAssertEqual(ContactImportKind.of(fileName: "customers", bytes: Data()), .csv)
     }
 
     // MARK: - #248: what the attestation could NOT cover
@@ -282,25 +285,28 @@ final class ContactImportConsentTests: XCTestCase {
     /// silently, is the answer to "which of them?".
     func testAReportedRowPrintsTheServersReasonUnderTheRightWord() {
         let reported = ImportResult.ImportRowError(row: 12, reason: "OPAQUE-SERVER-REASON")
-        XCTAssertEqual(ContactImportKind.csv.rowLine(reported), "Row 12, OPAQUE-SERVER-REASON")
-        XCTAssertEqual(ContactImportKind.vcard.rowLine(reported), "Card 12, OPAQUE-SERVER-REASON")
+        XCTAssertEqual(ContactImportKind.csv.rowLine(reported), "Row 12: OPAQUE-SERVER-REASON")
+        XCTAssertEqual(ContactImportKind.vcard.rowLine(reported), "Card 12: OPAQUE-SERVER-REASON")
     }
 
-    /// The summary line counts volume and nothing else.
+    /// The result says what the file did and nothing else.
     ///
-    /// Refused rows beside "skipped" read as a subtraction from what landed,
+    /// Refused rows beside these figures read as a subtraction from what landed,
     /// and they landed — the attestation was refused, not the row.
-    func testTheVolumeSummaryLeavesRefusalsOutOfTheCounts() throws {
-        let result = try importResult(
-            """
-            {"imported": 400, "updated": 0, "skipped": 1, "errors": [],
-             "consent_refused": 7, "consent_refusals": []}
-            """
-        )
-        XCTAssertEqual(result.volumeSummary, "400 imported, 0 updated, 1 skipped")
-        // 7 appears in none of the three volume figures, so its absence here is
-        // the refused count's absence and nothing else.
-        XCTAssertFalse(result.volumeSummary.contains("7"), "got \(result.volumeSummary)")
+    func testTheResultLineLeavesRefusalsAndLeftOutRowsToTheirOwnParts() throws {
+        func line(_ imported: Int, _ updated: Int, _ locale: String? = nil) throws -> String {
+            try importResult(
+                """
+                {"imported": \(imported), "updated": \(updated), "skipped": 9, "errors": [],
+                 "consent_refused": 7, "consent_refusals": []}
+                """
+            ).resultLine(locale)
+        }
+        XCTAssertEqual(try line(41, 3), "41 added, 3 updated")
+        XCTAssertEqual(try line(1, 0), "1 added")
+        XCTAssertEqual(try line(0, 3), "3 updated")
+        XCTAssertEqual(try line(0, 0), "Nobody was added")
+        XCTAssertEqual(try line(41, 3, MessageLocale.frCA), "41 ajoutés, 3 mis à jour")
     }
 
     /// The report sheet PRINTS the refusal.

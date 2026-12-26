@@ -11569,3 +11569,12 @@ Both pages explained themselves at length, and what mattered most came last or h
 - Home shows two plans, the guarantee and the one US fee.
 - Nothing is priced that can't be bought, and nobody is criticised for a price we charge too.
 - The timeline of the first week is for US readers only, and closing lines follow the reader's country.
+
+## D257 - contacts, importing, notifications and Lou are plain lists (amends D20, D24, D123, D214)
+
+- **The list of contacts has one menu and one Filter button.** Select, Import contacts, Export and Blocked numbers are in the menu. Sorting is inside the filter and isn't counted as one. Rows have no buttons, and boxes to pick with only show while picking, or under the mouse on a computer.
+- **Two contacts that look like one person are one row** above the list. Pressing it asks which one to keep.
+- **One way to import.** The file says whether it is a CSV or a vCard. Each column is a row with one example, and pressing it shows the rest. Columns nobody recognised come first with a warning. Every column still needs an answer, and the consent question keeps its words.
+- The result says what was added and updated, then only who was left out and why.
+- **One customer's texts on one day are one notification**, with how many. Pressing it marks them all read.
+- **Lou's skills have one short line each.** People who can't change them see the skills that are on, without switches.

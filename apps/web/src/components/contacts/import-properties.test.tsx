@@ -28,13 +28,16 @@ import {
 import { CONTACT_IMPORT_IGNORE, formatVCardProperty, vcardParameterProperty } from '@loonext/shared';
 import type { VCardPropertyDeclaration } from '@loonext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VCardImportDialog } from "./vcard-import-dialog";
+import { ImportContactsDialog } from "./import-contacts-dialog";
 import { chooseOption, selectedValue } from "@/test/simple-select-driver";
 // #228: the attestation sentence moved into the catalogue, keyed by door.
 import { contactsEn } from "@/i18n/sections/contacts";
 
 const { vcardMutate } = vi.hoisted(() => ({ vcardMutate: vi.fn() }));
 
+vi.mock("@/lib/api/contacts", () => ({
+  useImportContacts: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/lib/api/contacts-vcard", () => ({
   useImportVCard: () => ({
     mutate: vcardMutate,
@@ -73,14 +76,16 @@ const BOOK = [
   "END:VCARD",
 ].join("\r\n");
 
-/** Attest, choose the file, and wait for whatever the dialog does next. */
+/** Choose the file and say these people agreed. The rest is up to the cards. */
 async function choose(contents: string) {
-  render(<VCardImportDialog open onOpenChange={() => {}} />);
-  fireEvent.click(screen.getByLabelText(IMPORT_CONSENT_LABEL.file));
-  const picker = screen.getByRole("button", { name: /Choose a \.vcf file/ });
-  await waitFor(() => expect((picker as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.change(screen.getByLabelText("vCard file"), {
-    target: { files: [new File([contents], "phone.vcf", { type: "text/vcard" })] },
+  render(<ImportContactsDialog open onOpenChange={() => {}} />);
+  chooseFile(contents, "phone.vcf");
+  fireEvent.click(await screen.findByLabelText(IMPORT_CONSENT_LABEL.file));
+}
+
+function chooseFile(contents: string, name: string) {
+  fireEvent.change(screen.getByLabelText("Choose a file"), {
+    target: { files: [new File([contents], name, { type: "text/vcard" })] },
   });
 }
 
@@ -90,7 +95,7 @@ function propertySelect(property: string): HTMLElement {
 
 function importButton() {
   return screen.getByRole<HTMLButtonElement>("button", {
-    name: /^Import \d+ cards$/,
+    name: /^Import (?:1 contact|\d+ contacts)$/,
   });
 }
 
@@ -112,9 +117,9 @@ describe("#248: a .vcf cannot import past a property nobody has answered", () =>
     // The values are the whole design. A person who cannot see "DNC" cannot
     // skip it knowingly, and then the click is theatre. And the note is a
     // sentence: nothing here truncates a decision to a token.
-    expect(screen.getByText(/“DNC”/)).toBeInstanceOf(Element);
+    expect(screen.getByText("DNC")).toBeInstanceOf(Element);
     expect(
-      screen.getByText(/“DO NOT CONTACT - asked us to stop”/),
+      screen.getByText("DO NOT CONTACT - asked us to stop"),
     ).toBeInstanceOf(Element);
   });
 
@@ -197,7 +202,7 @@ describe("#248: a .vcf cannot import past a property nobody has answered", () =>
     const label = vcardParameterProperty("TEL", "X-ABLABEL");
     // On screen with its own text, not the phone number beside it.
     expect(screen.getByText(label)).toBeInstanceOf(Element);
-    expect(screen.getByText(/“DO NOT CALL”/)).toBeInstanceOf(Element);
+    expect(screen.getByText("DO NOT CALL")).toBeInstanceOf(Element);
 
     chooseOption(propertySelect(label), "opted_out");
     chooseOption(propertySelect(vcardParameterProperty("TEL", "TYPE")), CONTACT_IMPORT_IGNORE);
@@ -221,7 +226,7 @@ describe("#248: a .vcf cannot import past a property nobody has answered", () =>
     const bulk = screen.getByRole("button", {
       name: /None of these say who can be texted/,
     });
-    expect(screen.getByText(/“DNC”/)).toBeInstanceOf(Element);
+    expect(screen.getByText("DNC")).toBeInstanceOf(Element);
 
     fireEvent.click(bulk);
 
@@ -246,24 +251,23 @@ describe("#248: a .vcf cannot import past a property nobody has answered", () =>
     expect(selectedValue(propertySelect("CATEGORIES"))).toBe("opted_out");
   });
 
-  it("VD-8: imports straight away when the cards carry nothing we don't read", async () => {
+  it("VD-8: asks only for consent when the cards carry nothing we don't read", async () => {
     // A question with no content is the kind of gate people learn to click
-    // through, and the one it has to survive is the fourth import.
-    await choose(
-      [
-        "BEGIN:VCARD",
-        "VERSION:3.0",
-        "FN:Ann Rivera",
-        "TEL:+12065550100",
-        "END:VCARD",
-      ].join("\r\n"),
+    // through, so there are no rows to answer. The consent question stays.
+    render(<ImportContactsDialog open onOpenChange={() => {}} />);
+    chooseFile(
+      ["BEGIN:VCARD", "VERSION:3.0", "FN:Ann Rivera", "TEL:+12065550100", "END:VCARD"].join("\r\n"),
+      "phone.vcf",
     );
+    const consent = await screen.findByLabelText(IMPORT_CONSENT_LABEL.file);
+    expect(screen.queryByText(/on these cards/)).toBeNull();
+    expect(screen.getByText("1 to import")).toBeInstanceOf(Element);
+    expect(importButton().disabled).toBe(true);
 
-    await waitFor(() => expect(vcardMutate).toHaveBeenCalledOnce());
-    const request = vcardMutate.mock.calls[0][0] as {
-      properties: unknown[];
-    };
-    expect(request.properties).toEqual([]);
+    fireEvent.click(consent);
+    await waitFor(() => expect(importButton().disabled).toBe(false));
+    fireEvent.click(importButton());
+    expect(vcardMutate.mock.calls[0][0]).toMatchObject({ consentAttested: true, properties: [] });
   });
 
   it("VD-9: asks again about the next file's properties", async () => {
@@ -280,26 +284,30 @@ describe("#248: a .vcf cannot import past a property nobody has answered", () =>
     await waitFor(() => expect(importButton().disabled).toBe(false));
 
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    await screen.findByText("Import from a vCard");
-    fireEvent.click(screen.getByLabelText(IMPORT_CONSENT_LABEL.file));
-    fireEvent.change(screen.getByLabelText("vCard file"), {
-      target: {
-        files: [
-          new File(
-            [
-              "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann\r\nTEL:+12065550100\r\n" +
-                "X-STATUS:DO NOT CALL\r\nEND:VCARD",
-            ],
-            "second.vcf",
-            { type: "text/vcard" },
-          ),
-        ],
-      },
-    });
+    chooseFile(
+      "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann\r\nTEL:+12065550100\r\n" +
+        "X-STATUS:DO NOT CALL\r\nEND:VCARD",
+      "second.vcf",
+    );
 
     await screen.findByText("X-STATUS");
     expect(selectedValue(propertySelect("X-STATUS"))).toBe("");
+    expect(
+      screen.getByLabelText(IMPORT_CONSENT_LABEL.file).getAttribute("aria-checked"),
+    ).toBe("false");
     expect(importButton().disabled).toBe(true);
     expect(vcardMutate).not.toHaveBeenCalled();
+  });
+
+  it("VD-11: knows a card file that isn't called one", async () => {
+    render(<ImportContactsDialog open onOpenChange={() => {}} />);
+    chooseFile(BOOK, "contacts.txt");
+    await expect(screen.findByText(/on these cards/)).resolves.toBeInstanceOf(Element);
+  });
+
+  it("VD-12: says so when there is nobody in the file", async () => {
+    render(<ImportContactsDialog open onOpenChange={() => {}} />);
+    chooseFile("nothing here", "phone.vcf");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't read that file/);
   });
 });

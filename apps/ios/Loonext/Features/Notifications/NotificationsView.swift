@@ -1,10 +1,7 @@
 import SwiftUI
 
-/// The derived notifications feed (D24): per-type icons, unread dots, relative
-/// times, cursor pagination. Tap = optimistic watermark advance (that item and
-/// everything older flips read; newer stays unread) + deep link into the
-/// conversation. 'Mark all read' advances the watermark to now. The unread
-/// count stays live via the company realtime channel plus a 60s poll.
+/// The derived notifications feed (D24). Pressing a row marks what it stands for read and
+/// opens it. The unread count stays live via the company realtime channel plus a 60s poll.
 ///
 /// Host-agnostic: carries its own header row (mirrors the Android
 /// NotificationsScreen), so it drops into a sheet or a pushed screen as-is.
@@ -48,7 +45,7 @@ struct NotificationsView: View {
         Group {
             switch model.state {
             case .loading:
-                ListSkeleton(rows: 6, avatar: true, lines: 2)
+                ListSkeleton(rows: 6, lines: 1)
 
             case .failed(let message):
                 LoadError(message: message) {
@@ -110,14 +107,13 @@ struct NotificationsView: View {
                     .kerning(-0.2)
                     .foregroundStyle(BrandColor.ink)
                 Spacer()
-                Button {
-                    model.markAllRead()
-                } label: {
-                    Text(AppStrings.translate(appLocale, "inbox.notifReadAll"))
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .disabled(!model.hasUnread)
+                Button(AppStrings.translate(appLocale, "inbox.notifReadAll")) { model.markAllRead() }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+                    // Keeps its space, so nothing moves when the last one is read.
+                    .opacity(model.hasUnread ? 1 : 0)
+                    .disabled(!model.hasUnread)
+                    .accessibilityHidden(!model.hasUnread)
             }
             .padding(.horizontal, 18)
             .padding(.top, 16)
@@ -135,24 +131,13 @@ struct NotificationsView: View {
                     fill: true
                 )
             } else {
+                let groups = groupNotifications(model.items)
                 ScrollView {
                     LazyVStack(spacing: 13) {
                         PaperCard {
-                            ForEach(Array(model.items.enumerated()), id: \.element.feedKey) { index, row in
+                            ForEach(Array(groups.enumerated()), id: \.element.newest.feedKey) { index, group in
                                 if index > 0 { RowDivider() }
-                                NotificationRow(row: row) {
-                                    model.markItemRead(row)
-                                    switch notificationTarget(row) {
-                                    case .task(let taskId):
-                                        onOpenTask(taskId)
-                                    case .webhooks:
-                                        onOpenWebhooks()
-                                    case .thread(let conversationId, let messageId):
-                                        onOpenConversation(conversationId, messageId)
-                                    case nil:
-                                        break
-                                    }
-                                }
+                                NotificationRow(group: group) { open(group) }
                             }
                         }
                         if model.nextCursor != nil {
@@ -174,13 +159,6 @@ struct NotificationsView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)
                         }
-                        Text(AppStrings.translate(appLocale, "inbox.notifMirrorHint"))
-                            .font(.golos(11))
-                            .foregroundStyle(BrandColor.muted700)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(BrandColor.insetDeep, in: Capsule())
-                            .frame(maxWidth: .infinity)
                     }
                     .padding(.horizontal, 18)
                     .padding(.bottom, 24)
@@ -189,6 +167,20 @@ struct NotificationsView: View {
                 // settles the spinner when the feed lands.
                 .refreshable { await model.refresh() }
             }
+        }
+    }
+
+    private func open(_ group: NotificationGroup) {
+        model.markRead(group.unread)
+        switch notificationTarget(group.newest) {
+        case .task(let taskId):
+            onOpenTask(taskId)
+        case .webhooks:
+            onOpenWebhooks()
+        case .thread(let conversationId, let messageId):
+            onOpenConversation(conversationId, messageId)
+        case nil:
+            break
         }
     }
 
@@ -206,98 +198,77 @@ struct NotificationsView: View {
     }
 }
 
+/// A dot when it is new, what happened, and when.
 private struct NotificationRow: View {
-    let row: NotificationItem
+    let group: NotificationGroup
     let onTap: @MainActor () -> Void
 
-    // Read from the environment rather than taken as a parameter: this row is
-    // built by two `#Preview` blocks, and a new required argument breaks a
-    // preview in a way only CI's `Gate / iOS` can see.
     @Environment(\.appLocale) private var appLocale
 
+    private var item: NotificationItem { group.newest }
+    private var isUnread: Bool { !group.unread.isEmpty }
+
     var body: some View {
+        let what = summaryFor(group, appLocale)
         Button(action: onTap) {
-            HStack(alignment: .top, spacing: 11) {
-                Image(systemName: iconFor(row.type))
+            HStack(spacing: 10) {
+                AttentionDot()
+                    .opacity(isUnread ? 1 : 0)
+                Image(systemName: iconFor(item.type))
                     .font(.scaled(IconSize.standard))
-                    .foregroundStyle(iconTint(row.type))
-                    .frame(width: 38, height: 38)
-                    .background(iconWell(row.type), in: Circle())
-                Text(summaryFor(row, appLocale))
-                    .font(.golos(13, weight: row.unread ? .bold : .semibold))
-                    .foregroundStyle(BrandColor.ink)
+                    .foregroundStyle(BrandColor.muted600)
+                    .frame(minWidth: 24)
+                Text(what)
+                    .font(.golos(13.5, weight: isUnread ? .semibold : .regular))
+                    .foregroundStyle(isUnread ? BrandColor.ink : BrandColor.muted600)
                     .lineLimit(2)
-                    .phoneNumberCopyOnHold((row.contact?.phone_e164).flatMap { phone in
-                        summaryFor(row, appLocale).contains(formatPhone(phone)) ? phone : nil
-                    })
                     .multilineTextAlignment(.leading)
-                    .padding(.top, 3)
-                Spacer(minLength: 8)
-                Text(relativeTime(row.created_at))
-                    .exactTime(row.created_at)
+                    .phoneNumberCopyOnHold((item.contact?.phone_e164).flatMap { phone in
+                        what.contains(formatPhone(phone)) ? phone : nil
+                    })
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(relativeTime(item.created_at))
+                    .exactTime(item.created_at)
                     .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted300)
-                    .padding(.top, 5)
-                if row.unread {
-                    AttentionDot()
-                        .padding(.top, 8)
-                }
+                    .foregroundStyle(BrandColor.muted500)
+                    .fixedSize()
             }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 13)
+            .padding(.leading, 10)
+            .padding(.trailing, 15)
+            .padding(.vertical, 10)
+            .frame(minHeight: 48)
             .contentShape(Rectangle())
-            .opacity(row.unread ? 1 : 0.7)
         }
         .buttonStyle(.plain)
-        .disabled(notificationTarget(row) == nil)
+        .disabled(notificationTarget(item) == nil)
         // Announce read/unread to VoiceOver — the visual AttentionDot + bold
         // weight that convey it to sighted users aren't otherwise exposed.
         .accessibilityValue(
-            row.unread ? AppStrings.translate(appLocale, "inbox.notifStateUnread") : ""
+            isUnread ? AppStrings.translate(appLocale, "inbox.notifStateUnread") : ""
         )
     }
 }
 
-/// Tinted icon-circle wells (spec 06): cream for texts, inset for tasks,
-/// warm-brick container for missed calls, avatar tint for assignments.
-private func iconWell(_ type: String) -> Color {
-    switch type {
-    case NotificationType.inboundMessage: BrandColor.cream
-    case NotificationType.assigned: BrandColor.avatarTint
-    case NotificationType.taskAssigned: BrandColor.inset
-    case NotificationType.missedCall: BrandColor.destructiveContainer
-    // A mention is aimed at THIS reader, so it reads warmer than an assignment.
-    case NotificationType.mention: BrandColor.cream
-    default: BrandColor.inset
-    }
-}
-
-private func iconTint(_ type: String) -> Color {
-    switch type {
-    case NotificationType.missedCall: BrandColor.destructive
-    case NotificationType.taskAssigned: BrandColor.olive
-    case NotificationType.mention: BrandColor.olive
-    default: BrandColor.muted900
-    }
-}
-
-/// One-line summaries, mirroring the web bell popover copy exactly.
-///
 /// #228: the locale is a PARAMETER because this is a plain function rather than
 /// a view. Its single call site is the row above, which reads it once from the
 /// environment. Two keys per type, not one with an optional name spliced in: a
 /// language that reorders "de {who}" cannot be served by concatenation.
-private func summaryFor(_ row: NotificationItem, _ locale: String) -> String {
+private func summaryFor(_ group: NotificationGroup, _ locale: String) -> String {
+    let row = group.newest
     let who: String? = row.contact.map { $0.name ?? formatPhone($0.phone_e164) }
 
     func say(_ named: String, _ bare: String) -> String {
-        guard let who else { return AppStrings.translate(locale, bare) }
-        return AppStrings.translate(locale, named, ["who": who])
+        var vars = ["count": groupDigits(group.count, locale: locale)]
+        guard let who else { return AppStrings.translate(locale, bare, vars) }
+        vars["who"] = who
+        return AppStrings.translate(locale, named, vars)
     }
 
     switch row.type {
     case NotificationType.inboundMessage:
-        return say("inbox.notifNewMessageFrom", "inbox.notifNewMessage")
+        return group.count > 1
+            ? say("inbox.notifNewMessagesManyFrom", "inbox.notifNewMessagesMany")
+            : say("inbox.notifNewMessageFrom", "inbox.notifNewMessage")
     case NotificationType.assigned:
         return say("inbox.notifAssignedFrom", "inbox.notifAssigned")
     case NotificationType.taskAssigned:
@@ -325,38 +296,6 @@ private func iconFor(_ type: String) -> String {
     case NotificationType.webhookDisabled: "powerplug"
     default: "bell"
     }
-}
-
-#Preview("Feed rows") {
-    List {
-        NotificationRow(
-            row: NotificationItem(
-                id: "1",
-                type: NotificationType.inboundMessage,
-                conversation_id: "c1",
-                message_id: "m1",
-                task_id: nil,
-                contact: ContactSummary(id: "p1", name: "Dana Whitcomb", phone_e164: "+14155550134"),
-                created_at: "2026-07-15T12:00:00Z",
-                unread: true
-            ),
-            onTap: {}
-        )
-        NotificationRow(
-            row: NotificationItem(
-                id: "2",
-                type: NotificationType.missedCall,
-                conversation_id: "c2",
-                message_id: nil,
-                task_id: nil,
-                contact: ContactSummary(id: "p2", name: nil, phone_e164: "+14155550188"),
-                created_at: "2026-07-15T09:30:00Z",
-                unread: false
-            ),
-            onTap: {}
-        )
-    }
-    .listStyle(.plain)
 }
 
 /// #343 — "your notifications are paused", said to the crew rather than only to

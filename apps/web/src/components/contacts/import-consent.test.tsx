@@ -41,14 +41,14 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ImportResult } from "@/lib/api/types";
 import { CONSENT_REFUSALS_FILENAME } from "@/lib/contacts/import-summary";
-import { ImportWizard } from "./import-wizard";
-import { PhonePickerDialog } from "./phone-picker-dialog";
-import { VCardImportDialog } from "./vcard-import-dialog";
+import { ImportContactsDialog } from "./import-contacts-dialog";
 // #228: the attestation sentence moved into the catalogue, keyed by door.
+import { formatPhone } from "@/lib/format/phone";
 import { contactsEn } from "@/i18n/sections/contacts";
 import type * as ContactsExport from "@/lib/api/contacts-export";
 
-const { csvMutate, vcardMutate, select, download } = vi.hoisted(() => ({
+const { csvMutate, vcardMutate, select, download, state } = vi.hoisted(() => ({
+  state: { pending: false },
   csvMutate: vi.fn(),
   vcardMutate: vi.fn(),
   select: vi.fn(),
@@ -58,14 +58,14 @@ const { csvMutate, vcardMutate, select, download } = vi.hoisted(() => ({
 vi.mock("@/lib/api/contacts", () => ({
   useImportContacts: () => ({
     mutate: csvMutate,
-    isPending: false,
+    isPending: state.pending,
     reset: vi.fn(),
   }),
 }));
 vi.mock("@/lib/api/contacts-vcard", () => ({
   useImportVCard: () => ({
     mutate: vcardMutate,
-    isPending: false,
+    isPending: state.pending,
     reset: vi.fn(),
   }),
 }));
@@ -107,6 +107,7 @@ const IMPORT_CONSENT_LABEL = {
 } as const;
 
 beforeEach(() => {
+  state.pending = false;
   csvMutate.mockReset();
   vcardMutate.mockReset();
   select.mockReset();
@@ -128,8 +129,8 @@ function isDisabled(element: HTMLElement): boolean {
   return (element as HTMLButtonElement).disabled;
 }
 
-function chooseFile(label: string, contents: string, name: string) {
-  const input = screen.getByLabelText(label);
+function chooseFile(contents: string, name: string) {
+  const input = screen.getByLabelText("Choose a file");
   fireEvent.change(input, {
     target: { files: [new File([contents], name, { type: "text/csv" })] },
   });
@@ -164,18 +165,30 @@ function answerWith(mutate: typeof csvMutate, result: ImportResult) {
   );
 }
 
-/** What the workspace has to end up reading — the server's own two sentences. */
+/** One card, with nothing on it to ask about. */
+const CARD = "BEGIN:VCARD\r\nFN:Sam Okafor\r\nTEL:+14165550199\r\nEND:VCARD";
+
+/** Choose the card file, answer the consent question and import it. */
+async function importCard() {
+  render(<ImportContactsDialog open onOpenChange={() => {}} />);
+  chooseFile(CARD, "phone.vcf");
+  await screen.findByText("Check before importing");
+  fireEvent.click(consentBox("file"));
+  fireEvent.click(screen.getByRole("button", { name: "Import 1 contact" }));
+}
+
+/** What the workspace has to end up reading: why, and who. */
 function expectRefusalReported() {
   expect(screen.getByText(CONTACT_IMPORT_CONSENT_REFUSED_NOTE)).toBeInstanceOf(Element);
   expect(
-    screen.getByText(contactImportConsentRefusedReason(STOPPED)),
+    screen.getByText(formatPhone(STOPPED)),
   ).toBeInstanceOf(Element);
 }
 
 describe("#248 the CSV wizard can satisfy the #226 gate", () => {
   async function reachPreview() {
-    render(<ImportWizard open onOpenChange={() => {}} />);
-    chooseFile("CSV file", "First Name,Last Name,Phone Number\r\n", "book.csv");
+    render(<ImportContactsDialog open onOpenChange={() => {}} />);
+    chooseFile("First Name,Last Name,Phone Number\r\n", "book.csv");
     // The parse is behind a dynamic import, so the map step arrives a tick later.
     await screen.findByText(/in your columns/);
     fireEvent.click(screen.getByRole("button", { name: "Preview import" }));
@@ -217,18 +230,23 @@ describe("#248 the CSV wizard can satisfy the #226 gate", () => {
     expect(consentBox("file").getAttribute("aria-checked")).toBe("false");
   });
 
-  it("IC-0: quotes the server's bounds rather than its own copy of them", () => {
-    // These two numbers lived here as literals under a comment calling them a
-    // mirror of the API's. That is how a client comes to accept a file the
-    // server then refuses — and the person only finds out after the upload.
-    render(<ImportWizard open onOpenChange={() => {}} />);
-
+  it("IC-0: quotes the server's bounds rather than its own copy of them", async () => {
+    render(<ImportContactsDialog open onOpenChange={() => {}} />);
     expect(
-      screen.getByText(
-        `Up to ${CONTACT_IMPORT_MAX_ROWS.toLocaleString()} rows / ` +
-          `${CONTACT_IMPORT_MAX_BYTES / (1024 * 1024)} MB`,
-      ),
+      screen.getByText(new RegExp(`up to ${CONTACT_IMPORT_MAX_ROWS.toLocaleString()} people`)),
     ).toBeInstanceOf(Element);
+
+    for (const [name, limit] of [
+      ["book.csv", CONTACT_IMPORT_MAX_BYTES],
+      ["phone.vcf", VCARD_IMPORT_MAX_BYTES],
+    ] as const) {
+      chooseFile("x".repeat(limit + 1), name);
+      await waitFor(() =>
+        expect(screen.getByRole("alert").textContent).toContain(
+          `over ${limit / (1024 * 1024)} MB`,
+        ),
+      );
+    }
   });
 
   it("IC-4: previews the name that will land, not half of it", async () => {
@@ -242,44 +260,21 @@ describe("#248 the CSV wizard can satisfy the #226 gate", () => {
 });
 
 describe("#248 a .vcf is asked the same question", () => {
-  it("IC-5: cannot open the file picker unattested", () => {
-    // This route had NO consent gate at all — the only working bulk door into
-    // the product was the one that never asked, the exact inverse of #226.
-    render(<VCardImportDialog open onOpenChange={() => {}} />);
+  it("IC-5: will not import unattested", async () => {
+    // This route had no consent question at all: the one working bulk door was
+    // the one that never asked.
+    render(<ImportContactsDialog open onOpenChange={() => {}} />);
+    chooseFile(CARD, "phone.vcf");
+    await screen.findByText("Check before importing");
 
-    expect(
-      isDisabled(screen.getByRole("button", { name: /Choose a \.vcf file/ })),
-    ).toBe(true);
-  });
-
-  it("IC-9: quotes the server's .vcf ceiling", () => {
-    render(<VCardImportDialog open onOpenChange={() => {}} />);
-
-    expect(
-      screen.getByText(
-        `Up to ${VCARD_IMPORT_MAX_BYTES / (1024 * 1024)} MB`,
-      ),
-    ).toBeInstanceOf(Element);
+    expect(consentBox("file").getAttribute("aria-checked")).toBe("false");
+    expect(isDisabled(screen.getByRole("button", { name: "Import 1 contact" }))).toBe(true);
   });
 
   it("IC-6: sends the attestation with the card file", async () => {
-    render(<VCardImportDialog open onOpenChange={() => {}} />);
-
-    fireEvent.click(consentBox("file"));
-    await waitFor(() =>
-      expect(
-        isDisabled(screen.getByRole("button", { name: /Choose a \.vcf file/ })),
-      ).toBe(false),
-    );
-    chooseFile("vCard file", "BEGIN:VCARD\r\nEND:VCARD", "phone.vcf");
-
-    // The dialog reads the card file before posting, to enumerate what these
-    // cards carry that the importer does not read (#248 round 3) — so the
-    // mutation lands a tick after the choice rather than inside it.
-    await waitFor(() => expect(vcardMutate).toHaveBeenCalledOnce());
-    expect(vcardMutate.mock.calls[0][0]).toMatchObject({
-      consentAttested: true,
-    });
+    await importCard();
+    expect(vcardMutate).toHaveBeenCalledOnce();
+    expect(vcardMutate.mock.calls[0][0]).toMatchObject({ consentAttested: true });
   });
 });
 
@@ -298,42 +293,42 @@ describe("#248 the device address book is asked it too", () => {
     Reflect.deleteProperty(navigator, "contacts");
   });
 
-  it("IC-7: will not open the address book unattested", () => {
+  /** Choose people on this phone and land on the check. */
+  async function pick() {
+    render(<ImportContactsDialog open onOpenChange={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Choose from this phone" }));
+    await screen.findByText("Check before importing");
+  }
+
+  it("IC-7: will not import the people chosen unattested", async () => {
     // Being in somebody's phone is not consent to be texted by their business,
     // and this door reaches the same upsert as the other two.
-    render(<PhonePickerDialog open onOpenChange={() => {}} />);
+    await pick();
 
-    expect(
-      isDisabled(screen.getByRole("button", { name: "Choose contacts" })),
-    ).toBe(true);
-    expect(select).not.toHaveBeenCalled();
+    expect(screen.getByText("Sam Okafor")).toBeInstanceOf(Element);
+    expect(consentBox("picked").getAttribute("aria-checked")).toBe("false");
+    expect(isDisabled(screen.getByRole("button", { name: "Import 1 contact" }))).toBe(true);
+    expect(csvMutate).not.toHaveBeenCalled();
   });
 
   it("IC-8: sends the attestation with the picked contacts", async () => {
-    render(<PhonePickerDialog open onOpenChange={() => {}} />);
-
+    await pick();
     fireEvent.click(consentBox("picked"));
-    const pickButton = screen.getByRole("button", { name: "Choose contacts" });
-    await waitFor(() => expect(isDisabled(pickButton)).toBe(false));
-    fireEvent.click(pickButton);
+    fireEvent.click(screen.getByRole("button", { name: "Import 1 contact" }));
 
-    await waitFor(() => expect(csvMutate).toHaveBeenCalledOnce());
+    expect(csvMutate).toHaveBeenCalledOnce();
     expect(csvMutate.mock.calls[0][0]).toMatchObject({ consentAttested: true });
   });
 
   it("CR-7: reports the refusal back to the person who picked them", async () => {
     // Picked from a phone book, so the picker knows nothing about opt-outs and
-    // every name in it looks equally fresh. Asserted at this door too rather
-    // than trusting that it still shares a summary component with the .vcf one.
+    // every name in it looks equally fresh.
     answerWith(csvMutate, refusedResult());
-    render(<PhonePickerDialog open onOpenChange={() => {}} />);
-
+    await pick();
     fireEvent.click(consentBox("picked"));
-    const pickButton = screen.getByRole("button", { name: "Choose contacts" });
-    await waitFor(() => expect(isDisabled(pickButton)).toBe(false));
-    fireEvent.click(pickButton);
+    fireEvent.click(screen.getByRole("button", { name: "Import 1 contact" }));
 
-    await screen.findByText("Import finished");
+    await screen.findByText("2 added");
     expectRefusalReported();
   });
 });
@@ -341,15 +336,15 @@ describe("#248 the device address book is asked it too", () => {
 describe("#248 every door reports what the attestation could not cover", () => {
   it("CR-5: the CSV wizard's summary says who was refused", async () => {
     answerWith(csvMutate, refusedResult());
-    render(<ImportWizard open onOpenChange={() => {}} />);
-    chooseFile("CSV file", "First Name,Last Name,Phone Number\r\n", "book.csv");
+    render(<ImportContactsDialog open onOpenChange={() => {}} />);
+    chooseFile("First Name,Last Name,Phone Number\r\n", "book.csv");
     await screen.findByText(/in your columns/);
     fireEvent.click(screen.getByRole("button", { name: "Preview import" }));
     await screen.findByText("Check before importing");
     fireEvent.click(consentBox("file"));
     fireEvent.click(screen.getByRole("button", { name: /^Import 2 contacts$/ }));
 
-    await screen.findByText("Import finished");
+    await screen.findByText("2 added");
     expectRefusalReported();
   });
 
@@ -366,16 +361,9 @@ describe("#248 every door reports what the attestation could not cover", () => {
         errors: [{ row: 5, reason: "invalid phone: (empty)" }],
       }),
     );
-    render(<VCardImportDialog open onOpenChange={() => {}} />);
-    fireEvent.click(consentBox("file"));
-    await waitFor(() =>
-      expect(
-        isDisabled(screen.getByRole("button", { name: /Choose a \.vcf file/ })),
-      ).toBe(false),
-    );
-    chooseFile("vCard file", "BEGIN:VCARD\r\nEND:VCARD", "phone.vcf");
+    await importCard();
 
-    await screen.findByText("Import finished");
+    await screen.findByText("2 added");
     expectRefusalReported();
   });
 
@@ -384,17 +372,10 @@ describe("#248 every door reports what the attestation could not cover", () => {
     // skipped-rows one: these rows imported, and a clean file full of people
     // who have opted out is the case where the report matters most.
     answerWith(vcardMutate, refusedResult({ errors: [], skipped: 0 }));
-    render(<VCardImportDialog open onOpenChange={() => {}} />);
-    fireEvent.click(consentBox("file"));
-    await waitFor(() =>
-      expect(
-        isDisabled(screen.getByRole("button", { name: /Choose a \.vcf file/ })),
-      ).toBe(false),
-    );
-    chooseFile("vCard file", "BEGIN:VCARD\r\nEND:VCARD", "phone.vcf");
+    await importCard();
 
-    await screen.findByText("Import finished");
-    expect(screen.queryByText(/couldn't be imported/)).toBeNull();
+    await screen.findByText("2 added");
+    expect(screen.queryByText("Left out")).toBeNull();
     expectRefusalReported();
   });
 
@@ -409,16 +390,9 @@ describe("#248 every door reports what the attestation could not cover", () => {
         consent_refused_note: null,
       }),
     );
-    render(<VCardImportDialog open onOpenChange={() => {}} />);
-    fireEvent.click(consentBox("file"));
-    await waitFor(() =>
-      expect(
-        isDisabled(screen.getByRole("button", { name: /Choose a \.vcf file/ })),
-      ).toBe(false),
-    );
-    chooseFile("vCard file", "BEGIN:VCARD\r\nEND:VCARD", "phone.vcf");
+    await importCard();
 
-    await screen.findByText("Import finished");
+    await screen.findByText("2 added");
     expect(screen.queryByText(CONTACT_IMPORT_CONSENT_REFUSED_NOTE)).toBeNull();
     // The button, not just the sentence. With nothing refused there is no note
     // to print, so a block that rendered anyway would still show no note — and
@@ -439,15 +413,8 @@ describe("#248 every door reports what the attestation could not cover", () => {
       vcardMutate,
       refusedResult({ consent_refused: 40, consent_refusals: [] }),
     );
-    render(<VCardImportDialog open onOpenChange={() => {}} />);
-    fireEvent.click(consentBox("file"));
-    await waitFor(() =>
-      expect(
-        isDisabled(screen.getByRole("button", { name: /Choose a \.vcf file/ })),
-      ).toBe(false),
-    );
-    chooseFile("vCard file", "BEGIN:VCARD\r\nEND:VCARD", "phone.vcf");
-    await screen.findByText("Import finished");
+    await importCard();
+    await screen.findByText("2 added");
 
     expect(screen.getByText("…and 40 more.")).toBeInstanceOf(Element);
     expect(
@@ -469,15 +436,8 @@ describe("#248 every door reports what the attestation could not cover", () => {
       vcardMutate,
       refusedResult({ consent_refused: 60, consent_refusals: many }),
     );
-    render(<VCardImportDialog open onOpenChange={() => {}} />);
-    fireEvent.click(consentBox("file"));
-    await waitFor(() =>
-      expect(
-        isDisabled(screen.getByRole("button", { name: /Choose a \.vcf file/ })),
-      ).toBe(false),
-    );
-    chooseFile("vCard file", "BEGIN:VCARD\r\nEND:VCARD", "phone.vcf");
-    await screen.findByText("Import finished");
+    await importCard();
+    await screen.findByText("2 added");
 
     fireEvent.click(
       screen.getByRole("button", { name: "Download the refused rows" }),
@@ -496,5 +456,48 @@ describe("#248 every door reports what the attestation could not cover", () => {
     const csv = await blob.text();
     expect(csv.split("\r\n")).toHaveLength(61); // header + every refusal
     expect(csv).toContain(many[59].reason);
+  });
+});
+
+describe("the result of an import", () => {
+  it("says what happened in one line, and who was left out and why", async () => {
+    answerWith(
+      vcardMutate,
+      refusedResult({
+        imported: 41,
+        updated: 3,
+        skipped: 6,
+        errors: Array.from({ length: 6 }, (_, index) => ({
+          row: index + 1,
+          reason: index === 0 ? "invalid phone: 415555" : "no phone number",
+        })),
+        consent_refused: 0,
+        consent_refusals: [],
+        consent_refused_note: null,
+      }),
+    );
+    await importCard();
+
+    await expect(screen.findByText("41 added, 3 updated")).resolves.toBeInstanceOf(Element);
+    expect(screen.getByText("415555 isn't a US or Canada number")).toBeInstanceOf(Element);
+    expect(screen.getAllByText("No phone number")).toHaveLength(4);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show 1 more" }));
+    expect(screen.getAllByText("No phone number")).toHaveLength(5);
+  });
+
+  it("#57: can't be closed before the server has answered", async () => {
+    const onOpenChange = vi.fn();
+    state.pending = true;
+    render(<ImportContactsDialog open onOpenChange={onOpenChange} />);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+
+    cleanup();
+    state.pending = false;
+    render(<ImportContactsDialog open onOpenChange={onOpenChange} />);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

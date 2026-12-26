@@ -38,7 +38,7 @@ vi.mock("@/lib/api/contacts", () => ({
 vi.mock("@/lib/api/contacts-export-hook", () => ({
   useExportContacts: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/components/contacts/duplicate-contacts-card", () => ({
+vi.mock("@/components/contacts/duplicate-contacts", () => ({
   MergeDialog: () => null,
 }));
 

@@ -5,59 +5,51 @@ import {
   contactImportConsentRefusedReason,
 } from "@loonext/shared";
 
+import { makeTranslate } from "@/i18n/translate";
 import type { ImportResult } from "@/lib/api/types";
 
 import { csvEscape } from "./csv-import";
 import {
   consentRefusalsCsv,
+  importHeadline,
+  importReason,
   summarizeConsentRefusals,
-  summarizeImport,
 } from "./import-summary";
 
 function result(over: Partial<ImportResult>): ImportResult {
   return { imported: 0, updated: 0, skipped: 0, errors: [], ...over };
 }
 
-describe("summarizeImport (D20 §3.2/§3.3 import summary)", () => {
-  it("renders the imported/updated/skipped headline", () => {
-    const summary = summarizeImport(
-      result({ imported: 3, updated: 1, skipped: 2 }),
+const en = makeTranslate("en");
+const fr = makeTranslate("fr-CA");
+
+describe(importHeadline, () => {
+  it("says who was added and who was updated, and leaves out what didn't happen", () => {
+    expect(importHeadline(result({ imported: 41, updated: 3, skipped: 2 }), en)).toBe(
+      "41 added, 3 updated",
     );
-    expect(summary.headline).toBe("3 new, 1 updated, 2 skipped.");
+    expect(importHeadline(result({ imported: 1 }), en)).toBe("1 added");
+    expect(importHeadline(result({ updated: 2 }), en)).toBe("2 updated");
+    expect(importHeadline(result({ skipped: 2 }), en)).toBe("Nobody was added");
   });
 
-  it("reports no errors for a clean import", () => {
-    const summary = summarizeImport(result({ imported: 5 }));
-    expect(summary.hasErrors).toBe(false);
-    expect(summary.visibleErrors).toEqual([]);
-    expect(summary.hiddenErrorCount).toBe(0);
+  it("speaks the reader's language", () => {
+    expect(importHeadline(result({ imported: 41, updated: 3 }), fr)).toBe("41 ajoutés, 3 mis à jour");
   });
+});
 
-  it("surfaces each skipped row with its reason", () => {
-    const errors = [
-      { row: 1, reason: "invalid phone: (empty)" },
-      { row: 4, reason: "duplicate phone in file: +14165550100" },
-    ];
-    const summary = summarizeImport(
-      result({ imported: 2, skipped: 2, errors }),
+describe(importReason, () => {
+  it("puts the reasons we know in the reader's words", () => {
+    expect(importReason("invalid phone: 415555", en)).toBe("415555 isn't a US or Canada number");
+    expect(importReason("invalid phone: (empty)", en)).toBe("No phone number");
+    expect(importReason("no phone number", en)).toBe("No phone number");
+    expect(importReason("duplicate phone in file: +14155550101", en)).toBe(
+      "Same number as another one in the file",
     );
-    expect(summary.hasErrors).toBe(true);
-    expect(summary.visibleErrors).toEqual(errors);
-    expect(summary.hiddenErrorCount).toBe(0);
   });
 
-  it("caps the visible error list and counts the overflow", () => {
-    const errors = Array.from({ length: 7 }, (_, i) => ({
-      row: i + 1,
-      reason: `invalid phone: bad-${i}`,
-    }));
-    const summary = summarizeImport(result({ skipped: 7, errors }), 5);
-    expect(summary.visibleErrors).toHaveLength(5);
-    expect(summary.hiddenErrorCount).toBe(2);
-    expect(summary.visibleErrors[0]).toEqual({
-      row: 1,
-      reason: "invalid phone: bad-0",
-    });
+  it("shows any other reason as it came", () => {
+    expect(importReason("A tag exceeds 80 characters.", en)).toBe("A tag exceeds 80 characters.");
   });
 });
 

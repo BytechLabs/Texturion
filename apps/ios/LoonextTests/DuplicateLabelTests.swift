@@ -4,14 +4,40 @@ import XCTest
 
 /// #246 — how a duplicate pair is named to somebody deciding whether to merge.
 ///
-/// The label is the whole basis of that decision: get it wrong and a crew
+/// The words are the whole basis of that decision: get them wrong and a crew
 /// merges two customers who are not the same person, which is the one mistake
 /// here that costs more than doing nothing.
-///
-/// Mirrors `DuplicateLabelTest.kt` on Android and the web card's `describe`,
-/// because this string is hand-ported three ways and a silent divergence would
-/// show a different customer on each client.
 final class DuplicateLabelTests: XCTestCase {
+    private func pair(_ first: String?, _ second: String?) -> DuplicatePair {
+        DuplicatePair(
+            contact_a: "1", name_a: first, phone_a: "+14155550104",
+            contact_b: "2", name_b: second, phone_b: "+14155550105", reason: ""
+        )
+    }
+
+    func testAPairIsCalledByTheNameBothHave() {
+        XCTAssertEqual(
+            duplicateTitle(pair("Dana Reyes", "dana reyes "), locale: MessageLocale.en), "Dana Reyes is here twice"
+        )
+        for (first, second) in [("Dana Reyes", "Dana R"), ("Dana", nil), (nil, nil), (" ", " ")] {
+            XCTAssertEqual(
+                duplicateTitle(pair(first, second), locale: MessageLocale.en), "Two contacts look like one person"
+            )
+        }
+    }
+
+    func testAChoiceSaysTheNumberOnceAndWithoutBrackets() {
+        func choice(_ name: String?, _ at: String?) -> ChoiceOption<String> {
+            mergeChoice(id: "1", name: name, phone: "+14155550104", lastActivityAt: at, locale: MessageLocale.en)
+        }
+        XCTAssertEqual(choice("Dana Reyes", nil).title, "Dana Reyes")
+        XCTAssertEqual(choice("Dana Reyes", nil).detail, "(415) 555-0104")
+        XCTAssertEqual(choice(" ", nil).title, "(415) 555-0104")
+        XCTAssertNil(choice(" ", nil).detail)
+        let active = choice("Dana Reyes", "2026-07-01T12:00:00Z").detail
+        XCTAssertEqual(active?.hasPrefix("(415) 555-0104\nLast active "), true, "got \(active ?? "nothing")")
+    }
+
     func testNamesThePersonAndTheNumberTogether() {
         XCTAssertEqual(
             "Mike ((415) 555-0501)",

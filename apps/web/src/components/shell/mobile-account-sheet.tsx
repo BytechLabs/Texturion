@@ -269,6 +269,7 @@ export function MobileAccountSheetBody({
               <div className="border-t border-app-line-soft">
                 <NotificationFeed
                   active={feedOpen}
+                  hasTitle={false}
                   onNavigate={onNavigateClose}
                 />
               </div>

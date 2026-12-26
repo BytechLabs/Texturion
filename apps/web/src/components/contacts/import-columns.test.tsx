@@ -32,15 +32,25 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { CONTACT_IMPORT_IGNORE, formatContactImportColumn, readContactFlag } from '@loonext/shared';
+import {
+  CONTACT_IMPORT_IGNORE,
+  contactImportHiddenValuesLabel,
+  contactImportShowAllValuesLabel,
+  formatContactImportColumn,
+  readContactFlag,
+} from "@loonext/shared";
 import type { ContactImportColumnDeclaration } from '@loonext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ImportWizard } from "./import-wizard";
+import { ImportContactsDialog } from "./import-contacts-dialog";
+import { makeTranslate } from "@/i18n/translate";
 import { chooseOption, selectedValue } from "@/test/simple-select-driver";
 import type * as ContactsExport from "@/lib/api/contacts-export";
 
-const { csvMutate, sheet } = vi.hoisted(() => ({
+const en = makeTranslate("en");
+
+const { csvMutate, download, sheet } = vi.hoisted(() => ({
   csvMutate: vi.fn(),
+  download: vi.fn(),
   sheet: { rows: [] as string[][] },
 }));
 
@@ -51,10 +61,13 @@ vi.mock("@/lib/api/contacts", () => ({
     reset: vi.fn(),
   }),
 }));
+vi.mock("@/lib/api/contacts-vcard", () => ({
+  useImportVCard: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 // #587: the real `csvDownloadBlob`; only the DOM side is replaced.
 vi.mock("@/lib/api/contacts-export", async (importOriginal) => ({
   ...(await importOriginal<typeof ContactsExport>()),
-  triggerBlobDownload: vi.fn(),
+  triggerBlobDownload: download,
 }));
 // The wizard lazy-loads papaparse inside handleFile. Parsing a real File is not
 // what is under test, so the parse resolves synchronously with whatever sheet
@@ -86,6 +99,7 @@ vi.mock("papaparse", () => ({
 
 beforeEach(() => {
   csvMutate.mockReset();
+  download.mockReset();
   sheet.rows = [];
 });
 afterEach(cleanup);
@@ -99,8 +113,8 @@ function sheetText(rows: string[][]): string {
 async function openWith(rows: string[][]) {
   sheet.rows = rows;
   const file = new File([sheetText(rows)], "book.csv", { type: "text/csv" });
-  render(<ImportWizard open onOpenChange={() => {}} />);
-  fireEvent.change(screen.getByLabelText("CSV file"), {
+  render(<ImportContactsDialog open onOpenChange={() => {}} />);
+  fireEvent.change(screen.getByLabelText("Choose a file"), {
     target: { files: [file] },
   });
   await screen.findByText(/in your columns/);
@@ -149,13 +163,19 @@ describe("#248: a column nobody has answered stops the wizard", () => {
     expect(previewButton().disabled).toBe(true);
   });
 
-  it("CL-2: shows the column's own values, so the answer is informed", async () => {
+  it("CL-2: shows an example, and every other value one press away", async () => {
     await openWith(MARKETING_STATUS);
 
     // A person cannot say what "Marketing Status" is without seeing what it
     // says. This is the difference between a question and an obstacle, and an
     // obstacle gets clicked through.
-    expect(screen.getByText(/“Unsubscribed”, “Subscribed”/)).toBeInstanceOf(Element);
+    expect(screen.getByText(/^Unsubscribed/)).toBeInstanceOf(Element);
+    expect(screen.queryByText(/Unsubscribed, Subscribed/)).toBeNull();
+
+    const more = screen.getByRole("button", { name: contactImportShowAllValuesLabel(2, en) });
+    expect(more.textContent).toBe(contactImportHiddenValuesLabel(1, en));
+    fireEvent.click(more);
+    expect(screen.getByText("Unsubscribed, Subscribed")).toBeInstanceOf(Element);
   });
 
   it("CL-3: releases the import once a person answers for the column", async () => {
@@ -201,7 +221,7 @@ describe("#248: a column nobody has answered stops the wizard", () => {
       ["212-555-0100", "y"],
     ]);
 
-    expect(screen.queryByText(/columns? we don't recognise/)).toBeNull();
+    expect(screen.queryByText("Not recognised")).toBeNull();
     expect(previewButton().disabled).toBe(false);
     expect(selectedValue(columnSelect("Do Not Call"))).toBe("opted_out");
   });
@@ -223,7 +243,7 @@ describe("#248: a column nobody has answered stops the wizard", () => {
     // Named by position, because the file gave it no name to quote — and the
     // API names it the same way in its own refusal.
     expect(screen.getByText("Column 3 (no header)")).toBeInstanceOf(Element);
-    expect(screen.getByText(/“DO NOT CALL”/)).toBeInstanceOf(Element);
+    expect(screen.getByText("DO NOT CALL")).toBeInstanceOf(Element);
   });
 
   it("CL-7: asks about a column that answers every row the same way", async () => {
@@ -239,7 +259,7 @@ describe("#248: a column nobody has answered stops the wizard", () => {
     ]);
 
     expect(previewButton().disabled).toBe(true);
-    expect(screen.getByText(/“Unsubscribed”/)).toBeInstanceOf(Element);
+    expect(screen.getByText(/^Unsubscribed/)).toBeInstanceOf(Element);
   });
 
   it("CL-8: asks about a four-row file with four different answers", async () => {
@@ -254,7 +274,7 @@ describe("#248: a column nobody has answered stops the wizard", () => {
     ]);
 
     expect(previewButton().disabled).toBe(true);
-    expect(screen.getByText(/“DNC”/)).toBeInstanceOf(Element);
+    expect(screen.getByText(/^DNC/)).toBeInstanceOf(Element);
   });
 
   it("CL-9: shows a whole sentence, because a decision is not a token", async () => {
@@ -267,6 +287,34 @@ describe("#248: a column nobody has answered stops the wizard", () => {
     ]);
 
     expect(screen.getByText(/Do not text this customer/)).toBeInstanceOf(Element);
+  });
+});
+
+describe("the columns we couldn't work out", () => {
+  const MIXED = [
+    ["Phone", "Name", "Job #"],
+    ["416-555-0199", "Ada", "J-1"],
+  ];
+  const names = () =>
+    screen.getAllByLabelText(/^What is /).map((select) => select.getAttribute("aria-label"));
+
+  it("come first, say so in words, and keep their place once answered", async () => {
+    await openWith(MIXED);
+    const before = names();
+    expect(before[0]).toMatch(/Job #/);
+    expect(screen.getAllByText("Not recognised")).toHaveLength(1);
+
+    answer("Job #", CONTACT_IMPORT_IGNORE);
+    await waitFor(() => expect(screen.queryByText("Not recognised")).toBeNull());
+    expect(names()).toEqual(before);
+  });
+
+  it("only explains Do not text to somebody who has such a column", async () => {
+    await openWith(MIXED);
+    expect(screen.queryByText(/are never texted/)).toBeNull();
+    answer("Job #", "opted_out");
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("J-1"));
+    expect(screen.queryByText(/are never texted/)).toBeNull();
   });
 });
 
@@ -303,7 +351,7 @@ describe("#248 H1: a guess is not an answer, so a guessed column is on screen to
 
     // The common case stays cheap: nothing to answer, one click forward. That
     // is deliberate, and it is exactly what made the hole invisible.
-    expect(screen.queryByText(/columns? we don't recognise/)).toBeNull();
+    expect(screen.queryByText("Not recognised")).toBeNull();
     expect(previewButton().disabled).toBe(false);
     expect(selectedValue(columnSelect("Notes"))).toBe("notes");
 
@@ -359,7 +407,7 @@ describe("#248 H1: a guess is not an answer, so a guessed column is on screen to
     ]);
 
     expect(screen.getByText(new RegExp(DO_NOT_CALL))).toBeInstanceOf(Element);
-    expect(screen.getByText(/“J-1”/)).toBeInstanceOf(Element);
+    expect(screen.getByText(/^J-1/)).toBeInstanceOf(Element);
     expect(previewButton().disabled).toBe(true);
 
     // Dismissing what nobody recognised must not touch what was guessed, and
@@ -443,7 +491,7 @@ describe("#248: the answer travels with the file", () => {
     await waitFor(() => expect(previewButton().disabled).toBe(false));
     fireEvent.click(previewButton());
     await screen.findByText("Check before importing");
-    expect(screen.getAllByText("Imports, opted out")).toHaveLength(1);
+    expect(screen.getAllByText("Opted out")).toHaveLength(1);
     fireEvent.click(
       screen.getByLabelText(/agreed to be texted by this business/),
     );
@@ -473,8 +521,8 @@ describe("#248: the answer travels with the file", () => {
     const bulk = screen.getByRole("button", {
       name: /None of these say who can be texted/,
     });
-    expect(screen.getByText(/“INV-1”/)).toBeInstanceOf(Element);
-    expect(screen.getByText(/“Unsubscribed”/)).toBeInstanceOf(Element);
+    expect(screen.getByText(/^INV-1/)).toBeInstanceOf(Element);
+    expect(screen.getByText(/^Unsubscribed/)).toBeInstanceOf(Element);
 
     // BELOW THEM, and that is the whole justification rather than a layout
     // preference: "the columns and their values are on screen when it is
@@ -483,7 +531,7 @@ describe("#248: the answer travels with the file", () => {
     // both are RENDERED says nothing about which one a thumb meets first — and
     // a bulk dismissal read before the values is the silent drop with an extra
     // step.
-    const status = screen.getByText(/“Unsubscribed”/);
+    const status = screen.getByText(/^Unsubscribed/);
     expect(
       // DOCUMENT_POSITION_FOLLOWING: the button comes after the values.
       Boolean(bulk.compareDocumentPosition(status) &
@@ -535,8 +583,8 @@ describe("#248: the answer is the mapping", () => {
     fireEvent.click(previewButton());
     await screen.findByText("Check before importing");
 
-    expect(screen.getAllByText("Imports, opted out")).toHaveLength(2);
-    expect(screen.getAllByText("Imports")).toHaveLength(1);
+    expect(screen.getAllByText("Opted out")).toHaveLength(2);
+    expect(screen.getByText("3 to import")).toBeInstanceOf(Element);
   });
 
   it("CL-15: two columns cannot be the same thing, and it is not resolved for them", async () => {
@@ -628,8 +676,8 @@ describe("#248: the do-not-text column's own values have to be readable", () => 
     // `x` is how a hand-kept sheet marks the blocked rows. The wizard read the
     // flag with its own truthy set, which had never learned it, so a file of
     // x's promised "Imports" on every row and imported them blocked.
-    expect(screen.getAllByText("Imports, opted out")).toHaveLength(2);
-    expect(screen.getAllByText("Imports")).toHaveLength(1);
+    expect(screen.getAllByText("Opted out")).toHaveLength(2);
+    expect(screen.getByText("3 to import")).toBeInstanceOf(Element);
   });
 
   it("CL-20: promises only spellings the shared reader accepts", async () => {
@@ -637,21 +685,20 @@ describe("#248: the do-not-text column's own values have to be readable", () => 
     // after the reader learned `x`. Printing a list filtered through
     // `readContactFlag` is what keeps the screen and the server from saying
     // different things about who gets blocked.
-    await openWith(MARKETING_STATUS);
-    const note = screen.getByText(/About "Do not text"/).textContent ?? "";
+    await openWith([
+      ["Phone", "Do Not Call"],
+      ["416-555-0199", "yes"],
+    ]);
+    const note = screen.getByText(/are never texted/).textContent ?? "";
 
     /*
      * THE PRINTED TOKENS, not a substring of the sentence around them.
      *
-     * This read `promised.toContain("x")` against the note's own prefix — which
-     * opens `About "Do not text": rows marked …`. The `x` in **text** satisfied
-     * it, and the `y` in **yes** satisfied the other single character, so
-     * neither of the two spellings most likely to be dropped could ever fail.
-     *
-     * Splitting the list gives exact tokens: "x" no longer matches "text".
+     * One letter of a word around the list must not count as a spelling, so the
+     * list is split into exact tokens.
      */
     const listed = note
-      .slice(note.indexOf("marked ") + "marked ".length, note.indexOf(" in that"))
+      .slice(note.indexOf("marked ") + "marked ".length, note.indexOf(" are never"))
       .split(/,\s*|\s+or\s+/)
       .map((token) => token.trim())
       .filter(Boolean);
@@ -714,7 +761,7 @@ describe("#248: an answer is about one file", () => {
       ["212-555-0100", "N"],
     ];
     sheet.rows = next;
-    fireEvent.change(screen.getByLabelText("CSV file"), {
+    fireEvent.change(screen.getByLabelText("Choose a file"), {
       target: {
         files: [new File([sheetText(next)], "second.csv", { type: "text/csv" })],
       },
@@ -730,7 +777,7 @@ describe("#248 D2: the preview tells the truth about duplicates", () => {
   it("CL-22: a duplicate carrying the flag opts out the row that is kept", async () => {
     // A merge of two exports lists the same person twice, once plain and once
     // flagged. The API folds the restriction into the row it keeps; the preview
-    // dropped it with the duplicate and showed a clean "Imports" over somebody
+    // dropped it with the duplicate and showed nothing over somebody
     // the server was about to block.
     await openWith([
       ["Phone", "Do Not Call"],
@@ -741,8 +788,8 @@ describe("#248 D2: the preview tells the truth about duplicates", () => {
     fireEvent.click(previewButton());
     await screen.findByText("Check before importing");
 
-    expect(screen.getAllByText("Imports, opted out")).toHaveLength(1);
-    expect(screen.getByText(/1 marked opted out/)).toBeInstanceOf(Element);
+    expect(screen.getAllByText("Opted out")).toHaveLength(1);
+    expect(screen.getByText("2 to import, 1 left out")).toBeInstanceOf(Element);
   });
 
   it("CL-23: a blank line does not shift the skip reasons onto other rows", async () => {
@@ -757,18 +804,6 @@ describe("#248 D2: the preview tells the truth about duplicates", () => {
     // are visible. The screen shows the reasons and not the lines, so a preview
     // assertion cannot tell a correct join from a broken one — which is how
     // `skipEmptyLines` came to be a setting nothing tested.
-    const blobs: Blob[] = [];
-    // The two halves of `downloadCsv` that a test environment has no plumbing
-    // for: the object URL, and the anchor click that would navigate to it.
-    // Restored by the config's `restoreMocks`.
-    vi.spyOn(URL, "createObjectURL").mockImplementation(
-      (blob: Blob | MediaSource) => {
-        blobs.push(blob as Blob);
-        return "blob:skipped";
-      },
-    );
-    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-    vi.spyOn(window, "open").mockReturnValue(null);
     csvMutate.mockImplementation(
       (
         _request: unknown,
@@ -797,13 +832,13 @@ describe("#248 D2: the preview tells the truth about duplicates", () => {
       screen.getByLabelText(/agreed to be texted by this business/),
     );
     fireEvent.click(screen.getByRole("button", { name: /^Import 1 contact/ }));
-    await screen.findByText("Import finished");
+    await screen.findByText("1 added");
     fireEvent.click(
       screen.getByRole("button", { name: "Download skipped rows" }),
     );
 
-    expect(blobs).toHaveLength(1);
-    const csv = await blobs[0].text();
+    expect(download).toHaveBeenCalledOnce();
+    const csv = await (download.mock.calls[0][0] as Blob).text();
     // The person's own row, handed back with the reason beside it. Renumber the
     // rows and this line is blank except for the reason.
     expect(csv.split("\r\n")[1]).toBe("nope,Pat,,,,,,,,,,,invalid phone: nope");

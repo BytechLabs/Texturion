@@ -115,6 +115,7 @@ export const miscEn = {
   notificationsUnreadAria: "Notifications, {count} unread",
   markAllRead: "Mark all read",
   notifInboundMessage: "New message from {name}",
+  newMessagesMany: "{count} new messages from {name}",
   notifAssigned: "{name} assigned to you",
   notifTaskAssigned: "Task assigned for {name}",
   notifMissedCall: "Missed call from {name}",
@@ -125,9 +126,6 @@ export const miscEn = {
   notifLoadingMore: "Loading…",
   notifShowOlder: "Show older",
   pushOfferInFeed: "Get these when Loonext isn’t open.",
-  pushBlockedForSite:
-    "Notifications are blocked for this site. Your browser’s site settings " +
-    "can allow them again.",
 
   /* Notifications — the daily-ceiling notice (#343, pause-notice.tsx) */
   alertsPausedAll: "Notifications are paused",
@@ -431,6 +429,7 @@ export const miscFr: Translated<typeof miscEn> = {
   notificationsUnreadAria: "Notifications, {count} non lues",
   markAllRead: "Tout marquer comme lu",
   notifInboundMessage: "Nouveau message de {name}",
+  newMessagesMany: "{count} nouveaux messages de {name}",
   notifAssigned: "{name} vous a été assigné",
   notifTaskAssigned: "Tâche assignée pour {name}",
   notifMissedCall: "Appel manqué de {name}",
@@ -441,9 +440,6 @@ export const miscFr: Translated<typeof miscEn> = {
   notifLoadingMore: "Chargement…",
   notifShowOlder: "Afficher les plus anciennes",
   pushOfferInFeed: "Recevez-les même quand Loonext n’est pas ouvert.",
-  pushBlockedForSite:
-    "Les notifications sont bloquées pour ce site. Les paramètres de site de " +
-    "votre navigateur peuvent les autoriser de nouveau.",
 
   alertsPausedAll: "Les notifications sont en pause",
   alertsPausedEmail: "Les alertes par courriel sont en pause",

@@ -14,6 +14,7 @@ import type { MockInstance } from 'vitest';
 import { PageHeader } from "@/components/ui/page-header";
 import type { ContactListItem } from "@/lib/api/types";
 import { ContactsTable } from "./contacts-table";
+import type { ContactSelection } from "./contacts-table";
 
 const listData = vi.hoisted<{ current: unknown }>(() => ({ current: undefined }));
 const { router, contactsCalls, actionsRendered } = vi.hoisted(() => ({
@@ -57,6 +58,8 @@ vi.mock("@/lib/api/contacts", () => ({
     return {
       data: listData.current,
       isPending: false,
+      isSuccess: true,
+      isPlaceholderData: false,
       isError: false,
       hasNextPage: false,
       isFetchingNextPage: false,
@@ -111,12 +114,40 @@ function contact(id: string, name: string): ContactListItem {
 let client: QueryClient;
 let prefetch: MockInstance<QueryClient["query"]>;
 
-function mount() {
-  return render(
+/** The page around the list: it holds what is picked, and its header steps aside. */
+function Page() {
+  const [selection, setSelection] = useState<ContactSelection>(null);
+  const [canPick, setCanPick] = useState(false);
+  const [picking, setPicking] = useState(false);
+  return (
     <QueryClientProvider client={client}>
-      <ContactsTable />
-    </QueryClientProvider>,
+      <PageHeader
+        title="Contacts"
+        picking={picking}
+        secondary={
+          <button type="button" disabled={!canPick} onClick={() => setSelection(new Set())}>
+            Select
+          </button>
+        }
+        primary={<button type="button">New contact</button>}
+      />
+      <ContactsTable
+        selection={selection}
+        onSelectionChange={setSelection}
+        onCanPickChange={setCanPick}
+        onPickingChange={setPicking}
+        duplicates={<p>Dana is here twice</p>}
+        emptyAction={<button type="button">Import contacts</button>}
+      />
+    </QueryClientProvider>
   );
+}
+
+const mount = () => render(<Page />);
+
+/** The list with nobody on it. */
+function empty() {
+  listData.current = { pages: [{ data: [], next_cursor: null }], pageParams: [undefined] };
 }
 
 beforeEach(() => {
@@ -275,35 +306,20 @@ describe("a row starts its contact's read", () => {
 });
 
 describe("picking contacts", () => {
-  function Page() {
-    const [picking, setPicking] = useState(false);
-    return (
-      <QueryClientProvider client={client}>
-        <PageHeader
-          title="Contacts"
-          picking={picking}
-          secondary={<button type="button">Export</button>}
-          primary={<button type="button">New contact</button>}
-        />
-        <ContactsTable onPickingChange={setPicking} />
-      </QueryClientProvider>
-    );
-  }
-
   it("CL-13: the header's buttons step aside, in their place, until the last row is let go", () => {
-    render(<Page />);
+    mount();
     const main = screen.getByRole("button", { name: "New contact" });
     fireEvent.click(screen.getByRole("checkbox", { name: /Dana/ }));
     expect(screen.getByText("1 selected")).toBeDefined();
     expect(screen.queryByRole("button", { name: "New contact" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
     expect(main.isConnected).toBe(true);
     fireEvent.click(screen.getByRole("checkbox", { name: /Dana/ }));
     expect(screen.getByRole("button", { name: "New contact" })).toBe(main);
   });
 
   it("CL-14: a press on a row picks it instead of opening it, on its name and number too", () => {
-    render(<Page />);
+    mount();
     const box = (name: RegExp) => screen.getByRole("checkbox", { name });
     fireEvent.click(box(/Dana/));
     const sam = screen.getByText("Sam").closest("tr") as HTMLElement;
@@ -319,5 +335,73 @@ describe("picking contacts", () => {
     fireEvent.click(box(/Dana/));
     fireEvent.click(sam.querySelectorAll("td")[3]);
     expect(router.push).toHaveBeenCalledWith("/contacts/ct-2");
+  });
+
+  it("CL-15: Select starts with nobody picked, and Select all takes everybody", () => {
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    expect(screen.getByText("0 selected")).toBeDefined();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all 2" }));
+    expect(screen.getByText("2 selected")).toBeDefined();
+  });
+
+  it("CL-16: there is nothing to select on an empty list", () => {
+    empty();
+    mount();
+    expect(screen.getByRole("button", { name: "Select" })).toHaveProperty("disabled", true);
+  });
+});
+
+describe("what a row says", () => {
+  function show(over: Partial<ContactListItem>) {
+    listData.current = {
+      pages: [{ data: [{ ...contact("ct-1", "Dana"), ...over }], next_cursor: null }],
+      pageParams: [undefined],
+    };
+    mount();
+  }
+
+  it("CL-17: at most two tags, then how many more", () => {
+    show({ tags: ["VIP", "Warranty", "Late payer"].map((name) => ({ id: name, name })) } as never);
+    expect(screen.getByText("VIP")).toBeDefined();
+    expect(screen.getByText("Warranty")).toBeDefined();
+    expect(screen.queryByText("Late payer")).toBeNull();
+    expect(screen.getByText("+1")).toBeDefined();
+  });
+
+  it("CL-18: says who opted out, in words", () => {
+    show({ opted_out: true });
+    expect(screen.getByText("Opted out")).toBeDefined();
+  });
+
+  it("CL-19: somebody with no name is their number, once", () => {
+    show({ name: null });
+    expect(screen.getAllByText("(613) 555-0100")).toHaveLength(1);
+  });
+});
+
+describe("the whole list, and less of it", () => {
+  it("CL-20: two contacts that look like one are above the whole list only", () => {
+    mount();
+    expect(screen.getByText("Dana is here twice")).toBeDefined();
+    cleanup();
+    window.history.pushState(null, "", "/contacts?q=smith");
+    mount();
+    expect(screen.queryByText("Dana is here twice")).toBeNull();
+  });
+
+  it("CL-21: nobody yet: one sentence and one button, and nothing to search", () => {
+    empty();
+    mount();
+    expect(screen.getByRole("button", { name: "Import contacts" })).toBeDefined();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("CL-22: nothing found keeps the search", () => {
+    empty();
+    window.history.pushState(null, "", "/contacts?q=smith");
+    mount();
+    expect(screen.getByRole("searchbox")).toHaveProperty("value", "smith");
+    expect(screen.queryByRole("button", { name: "Import contacts" })).toBeNull();
   });
 });

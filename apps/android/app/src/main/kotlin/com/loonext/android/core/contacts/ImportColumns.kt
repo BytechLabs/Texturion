@@ -136,16 +136,6 @@ object ImportColumns {
      */
     const val NAME_LAST_RESORT = "name"
 
-    /**
-     * How many of a column's values are read off the file to show somebody.
-     *
-     * A SAMPLE, not an inventory, and the copy says so — a column of four hundred
-     * `Subscribed`s says one thing and printing it four hundred times says it
-     * worse. Five is what the shared module shows the web wizard; the phone shows
-     * the same five so the two screens do not disagree about what a column holds.
-     */
-    const val SAMPLE_LIMIT = 5
-
         /**
          * The most distinct values kept per column for showing on request.
          *
@@ -234,12 +224,7 @@ object ImportColumns {
         val header: String,
         /** What the detector recognised this as, or null if it recognised nothing. */
         val guess: String?,
-        /** Up to [SAMPLE_LIMIT] distinct values, so the question can be answered. */
-        val samples: List<String>,
-        /**
-         * Every distinct value held for this column, for somebody who asks to see
-         * them. [samples] is its first few; this is bounded only by [VALUE_CEILING].
-         */
+        /** Its different values in file order, at most [VALUE_CEILING] of them. */
         val values: List<String>,
         /** How many distinct values the column really has, counted past the ceiling. */
         val total: Int,
@@ -305,28 +290,6 @@ object ImportColumns {
         return count
     }
 
-    /**
-     * The distinct values one column carries, for showing somebody what they are
-     * being asked about.
-     *
-     * The whole design rests on a person SEEING "DO NOT CALL" before they dismiss
-     * the column that holds it, so this is part of the contract rather than a
-     * detail of one screen: an app that showed only header names would be asking
-     * the question without showing the answer.
-     *
-     * Distinct and in file order, blanks dropped, stopping at [SAMPLE_LIMIT].
-     */
-    fun samples(dataRows: List<List<String>>, index: Int, limit: Int = SAMPLE_LIMIT): List<String> {
-        val seen = LinkedHashMap<String, String>()
-        for (row in dataRows) {
-            val value = (row.getOrNull(index) ?: "").trim()
-            if (value == "") continue
-            seen.putIfAbsent(value.lowercase(), value)
-            if (seen.size >= limit) break
-        }
-        return seen.values.toList()
-    }
-
     /** What one column holds, and how much of it is being shown. */
     data class ColumnValues(
         /** Distinct non-blank values in file order, at most [VALUE_CEILING]. */
@@ -346,8 +309,7 @@ object ImportColumns {
      *
      * One pass rather than one per column because knowing how many distinct values
      * a column REALLY has means reading every row of it — there is no early exit
-     * from a count. Answering for all columns at once costs what the old
-     * per-column [samples] loop cost, and answers honestly.
+     * from a count.
      */
     fun allColumnValues(dataRows: List<List<String>>, columnCount: Int): List<ColumnValues> {
         val seen = List(columnCount) { mutableSetOf<String>() }
@@ -400,7 +362,6 @@ object ImportColumns {
                 index = index,
                 header = trimmed.getOrNull(index) ?: "",
                 guess = byIndex[index],
-                samples = held[index].values.take(SAMPLE_LIMIT),
                 values = held[index].values,
                 total = held[index].total,
             )
@@ -408,71 +369,12 @@ object ImportColumns {
     }
 
     /**
-     * One line of the declaration sheet: a column, and the heading that starts
-     * its group when there is one to start.
+     * Every column of the file in the order the sheet draws them: the ones nobody recognised first,
+     * because that is where the work is. The order never depends on what is answered, so no row
+     * moves under a finger. Nothing may be left out here: a "Notes" column that reads "DO NOT CALL"
+     * has to be seen by whoever presses Import.
      */
-    data class SheetRow(
-        val column: Column,
-        /**
-         * [ContactImport.Columns.NEEDS_ANSWER] or
-         * [ContactImport.Columns.RECOGNISED] on the first column of its group,
-         * null on every other row and on every row of a single-group file — one
-         * heading over the only list on the screen is furniture.
-         */
-        val heading: String?,
-    )
-
-    /**
-     * EVERY COLUMN OF THE FILE, IN THE ORDER THE SHEET DRAWS THEM.
-     *
-     * This exists as a value rather than as two calls inside the Compose file
-     * because of what it is holding up. The one thing that makes a single tap on
-     * Import defensible for a file whose every column was recognised is that the
-     * words "DO NOT CALL" were on the screen under the finger — so "the sheet
-     * renders the whole file" is the load-bearing claim of this feature, and
-     * Compose is not unit-testable in this module. Rendering from two calls left
-     * that claim resting on the second one existing: deleting
-     * `section(RECOGNISED, known)` turned this screen into the exact defect the
-     * web wizard shipped — only the unanswered columns drawn, `Phone,Name,Notes`
-     * drawing nothing at all, `2:notes:Notes` posted with nobody having seen the
-     * column — and it survived all 1407 tests in this app.
-     *
-     * So the screen has ONE loop and it is over this, and this is a function a
-     * test can run.
-     *
-     * THE ORDER IS THE POINT AND IT IS NOT ALPHABETICAL. Unanswered first,
-     * because that is where the work is; recognised after, because they are right
-     * more often than not but are still every bit as much on the screen. The
-     * split is on what the DETECTOR recognised and never on what is answered
-     * right now — grouping by the live answer would make cards jump between
-     * groups under the finger that just answered them.
-     */
-    fun sheetRows(columns: List<Column>): List<SheetRow> {
-        val unknown = columns.filter { it.guess == null }
-        val known = columns.filter { it.guess != null }
-        // Headings only when BOTH groups exist. A file nobody recognised, and a
-        // file recognised entirely, are each one list — and "Not recognised" over
-        // the only list on the screen says nothing the list does not.
-        val labelled = unknown.isNotEmpty() && known.isNotEmpty()
-        return buildList {
-            unknown.forEachIndexed { position, column ->
-                add(
-                    SheetRow(
-                        column,
-                        if (labelled && position == 0) ContactImport.Columns.NEEDS_ANSWER else null,
-                    ),
-                )
-            }
-            known.forEachIndexed { position, column ->
-                add(
-                    SheetRow(
-                        column,
-                        if (labelled && position == 0) ContactImport.Columns.RECOGNISED else null,
-                    ),
-                )
-            }
-        }
-    }
+    fun sheetRows(columns: List<Column>): List<Column> = columns.sortedBy { it.guess != null }
 
     /**
      * Everything above, run over the bytes somebody just picked.

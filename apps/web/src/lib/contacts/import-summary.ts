@@ -1,45 +1,34 @@
+import type { Translate } from "@/i18n/provider";
 import type { ImportResult } from "@/lib/api/types";
 
 import { csvEscape } from "./csv-import";
 
-/**
- * Shared import-summary formatting for the three import doors (D20 §3.2/§3.3
- * and the CSV wizard). All of them render the API's authoritative
- * { imported, updated, skipped, errors } identically, so the counting/labeling
- * lives here once instead of drifting between dialogs. Pure + DOM-free so
- * the summary is unit-testable.
- */
-
-export interface ImportSummary {
-  /** "3 new, 1 updated, 2 skipped." — the one-line headline. */
-  headline: string;
-  /** True when at least one row was skipped (drives the error list render). */
-  hasErrors: boolean;
-  /** The per-row reasons to show, capped, with the overflow count. */
-  visibleErrors: { row: number; reason: string }[];
-  /** How many errors were hidden beyond the cap (0 when none). */
-  hiddenErrorCount: number;
+/** "41 added, 3 updated": what an import did, in one line. */
+export function importHeadline(result: ImportResult, t: Translate): string {
+  const parts = [];
+  if (result.imported === 1) parts.push(t("contacts.importAddedOne"));
+  if (result.imported > 1) {
+    parts.push(t("contacts.importAddedMany", { count: result.imported.toLocaleString(t.locale) }));
+  }
+  if (result.updated > 0) {
+    parts.push(t("contacts.importUpdated", { count: result.updated.toLocaleString(t.locale) }));
+  }
+  return parts.length > 0 ? parts.join(", ") : t("contacts.importNobody");
 }
 
-/** Default cap on how many skip reasons a summary lists inline. */
-export const DEFAULT_ERROR_CAP = 50;
-
-export function summarizeImport(
-  result: ImportResult,
-  cap: number = DEFAULT_ERROR_CAP,
-  locale = "en",
-): ImportSummary {
-  const visibleErrors = result.errors.slice(0, Math.max(0, cap));
-  return {
-    headline:
-      `${result.imported.toLocaleString(locale)} new, ` +
-      `${result.updated.toLocaleString(locale)} updated, ` +
-      `${result.skipped.toLocaleString(locale)} skipped.`,
-    hasErrors: result.errors.length > 0,
-    visibleErrors,
-    hiddenErrorCount: result.errors.length - visibleErrors.length,
-  };
+/** The importer's reason for leaving somebody out, in the reader's words where we know it. */
+export function importReason(reason: string, t: Translate): string {
+  if (reason === "no phone number" || reason === "invalid phone: (empty)") {
+    return t("contacts.reasonNoNumber");
+  }
+  const number = /^invalid phone: (.+)$/s.exec(reason)?.[1];
+  if (number) return t("contacts.reasonBadNumber", { number });
+  if (reason.startsWith("duplicate phone in file")) return t("contacts.reasonRepeated");
+  return reason;
 }
+
+/** How many refused rows are held for the screen. */
+const DEFAULT_ERROR_CAP = 50;
 
 /**
  * #248 — what an import could NOT attest, and about whom.

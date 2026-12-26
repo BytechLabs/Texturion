@@ -20,7 +20,6 @@ final class ChoiceCardsPatternGuardTests: XCTestCase {
         ],
         exceptions: [
             PatternException(file: "Features/Settings/BillingSection.swift", rule: "radio glyph", reason: "The plan cards: a price and a feature list on each card, not a title and a line."),
-            PatternException(file: "Features/Contacts/DuplicateContactsCard.swift", rule: "radio glyph", reason: "Which record survives a merge: one radio per row of a comparison, not a stack of options."),
         ],
         usePattern: #"\bChoiceCards\("#,
         minUsers: 4

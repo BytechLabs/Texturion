@@ -3,15 +3,14 @@ package com.loonext.android.features.notifications
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.IconSize
-import com.loonext.android.ui.common.InitialsAvatar
 import androidx.compose.material.icons.outlined.NotificationsNone
 import com.loonext.android.ui.common.EmptyState
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.RefreshBox
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,14 +19,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import com.loonext.android.core.model.AlertPause
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.AssignmentInd
@@ -77,6 +74,7 @@ import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.spokenAs
+import com.loonext.android.ui.common.stepsAside
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
@@ -86,13 +84,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * The derived notifications feed (D24), in the paper-&-olive bell grammar
- * (screen 06): one paper card of rows with kind-tinted 38dp circles, coral
- * unread dots, muted tabular times, cursor pagination. Tap = optimistic
- * watermark advance (that item and everything older flips read; newer stays
- * unread) + deep link into the conversation. 'Read all' advances the
- * watermark to now. The unread count stays live via the company realtime
- * channel plus a 60s poll.
+ * The derived notifications feed (D24): what happened and when, newest first, with the texts of
+ * one conversation on one day as one row. Pressing a row marks what it stands for read and opens
+ * it. The unread count stays live via the company realtime channel plus a slow poll.
  *
  * #176 cache-first: the accumulated feed (CacheKeys.notifications) and the
  * badge (CacheKeys.unreadNotifications, shared with the For You bell, the
@@ -224,33 +218,35 @@ fun NotificationsScreen(
         }
     }
 
-    fun markItemRead(item: NotificationItem) {
-        if (!item.unread) return
+    /** One notification, or the texts one row stands for. */
+    fun markRead(unread: List<NotificationItem>) {
+        if (unread.isEmpty()) return
+        val ids = unread.map { it.id }.toSet()
         val previousCount = unreadCount
         // #188: truly per-item now — flip ONLY the tapped row, never advance
         // the watermark (that marked everything older read too).
-        readState.localReadIds += item.id
+        readState.localReadIds += ids
         feedFlow.value?.let { f ->
             feedFlow.value = f.copy(
                 data = f.data.map {
-                    if (it.id == item.id) it.copy(unread = false) else it
+                    if (it.id in ids) it.copy(unread = false) else it
                 },
             )
         }
-        unreadFlow.value = (previousCount - 1).coerceAtLeast(0)
+        unreadFlow.value = (previousCount - ids.size).coerceAtLeast(0)
         readState.beginMark()
         // appScope, not the composable scope: the tap navigates away
         // immediately, and a composition-scoped launch would cancel the POST
         // mid-flight — the other half of the "tapping never marks it read" bug.
         graph.appScope.launch {
             try {
-                repo.markReadItem(companyId, item.id, item.created_at)
+                unread.forEach { repo.markReadItem(companyId, it.id, it.created_at) }
             } catch (_: Exception) {
-                readState.localReadIds -= item.id
+                readState.localReadIds -= ids
                 feedFlow.value?.let { f ->
                     feedFlow.value = f.copy(
                         data = f.data.map {
-                            if (it.id == item.id) it.copy(unread = true) else it
+                            if (it.id in ids) it.copy(unread = true) else it
                         },
                     )
                 }
@@ -285,7 +281,7 @@ fun NotificationsScreen(
         }
         unreadFlow.value = 0
         readState.beginMark()
-        // appScope for the same reason markItemRead uses it: backing out of
+        // appScope for the same reason markRead uses it: backing out of
         // the overlay cancels a composition-scoped launch mid-POST, and the
         // catch rollback would resurrect every dot while the server watermark
         // never advanced.
@@ -368,7 +364,7 @@ fun NotificationsScreen(
         when (val current = state) {
             is LoadState.Loading ->
                 // First-fetch stand-in in the real bell grammar: one paper
-                // card of avatar rows below where the actions row sits.
+                // card of rows below where the actions row sits.
                 Column(
                     Modifier
                         .fillMaxSize()
@@ -380,7 +376,7 @@ fun NotificationsScreen(
                         color = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        SkeletonList(rows = 8, avatar = true)
+                        SkeletonList(rows = 8, avatar = false, lines = 1)
                     }
                 }
 
@@ -399,45 +395,15 @@ fun NotificationsScreen(
                         .fillMaxSize()
                         .padding(horizontal = 18.dp),
                 ) {
-                    // The overlay scaffold already shows the back arrow +
-                    // title; this row carries the live unread count and the
-                    // olive 'Read all' action.
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                    // Keeps its space, so nothing moves when the last one is read.
+                    SecondaryButton(
+                        onClick = ::markAllRead,
+                        compact = true,
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .stepsAside(unreadCount == 0 && items.none { it.unread }),
                     ) {
-                        AnimatedContent(
-                            targetState = unreadCount,
-                            label = "unreadCount",
-                            modifier = Modifier.padding(start = 6.dp),
-                        ) { count ->
-                            Text(
-                                if (count > 0) {
-                                    t("contactsTasks.notifUnreadCount", "count" to "$count")
-                                } else {
-                                    ""
-                                },
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        SecondaryButton(
-                            onClick = ::markAllRead,
-                            enabled = unreadCount > 0 || items.any { it.unread },
-                            compact = true,
-                        ) {
-                            Text(
-                                t("contactsTasks.notifReadAll"),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                            )
-                        }
+                        Text(t("contactsTasks.notifReadAll"))
                     }
 
                     // #343: before the list AND before the caught-up state —
@@ -445,7 +411,8 @@ fun NotificationsScreen(
                     // alerts have been switched off underneath you.
                     NotificationPauseNotice(alertPause)
 
-                    if (items.isEmpty()) {
+                    val groups = remember(items) { groupNotifications(items) }
+                    if (groups.isEmpty()) {
                         EmptyState(
                             title = t("contactsTasks.notifCaughtUp"),
                             icon = Icons.Outlined.NotificationsNone,
@@ -460,17 +427,17 @@ fun NotificationsScreen(
                         ) {
                             LazyColumn(contentPadding = PaddingValues(bottom = 4.dp)) {
                                 itemsIndexed(
-                                    items,
-                                    key = { _, row -> "${row.type}:${row.id}" },
-                                ) { index, row ->
+                                    groups,
+                                    key = { _, group -> "${group.newest.type}:${group.newest.id}" },
+                                ) { index, group ->
                                     Column(Modifier.animateItem()) {
                                         if (index > 0) RowDivider()
                                         NotificationRow(
-                                            row = row,
+                                            group,
                                             onTap = {
                                                 haptics.tap()
-                                                markItemRead(row)
-                                                when (val target = notificationTarget(row)) {
+                                                markRead(group.unread)
+                                                when (val target = notificationTarget(group.newest)) {
                                                     is NotificationTarget.Task ->
                                                         onOpenTask(target.taskId)
                                                     NotificationTarget.Webhooks -> onOpenWebhooks()
@@ -512,30 +479,6 @@ fun NotificationsScreen(
                                 }
                             }
                         }
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 13.dp),
-                            horizontalArrangement =
-                            androidx.compose.foundation.layout.Arrangement.Center,
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                            ) {
-                                Text(
-                                    t("contactsTasks.notifMirrorHint"),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(
-                                        horizontal = 14.dp,
-                                        vertical = 7.dp,
-                                    ),
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -545,115 +488,67 @@ fun NotificationsScreen(
     }
 }
 
+/** A dot when it is new, what happened, and when. */
 @Composable
-private fun NotificationRow(row: NotificationItem, onTap: () -> Unit) {
-    val enabled = notificationTarget(row) != null
+private fun NotificationRow(group: NotificationGroup, onTap: () -> Unit) {
+    val item = group.newest
+    val isUnread = group.unread.isNotEmpty()
     // Read outside the semantics lambda, which is not composition.
-    val unreadLabel = t("contactsTasks.notifStateUnread")
-    val readLabel = t("contactsTasks.notifStateRead")
-    val summary = summaryFor(row, LocalAppLocale.current)
+    val readState = t(if (isUnread) "contactsTasks.notifStateUnread" else "contactsTasks.notifStateRead")
+    val summary = summaryFor(group, LocalAppLocale.current)
+    val colors = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onTap)
-            .alpha(if (row.unread) 1f else 0.6f)
-            // Unread was carried ONLY by alpha + font weight, so TalkBack read a
-            // read and an unread row identically. (iOS already exposes this via
-            // .accessibilityValue on its NotificationRow.)
-            .semantics { stateDescription = if (row.unread) unreadLabel else readLabel }
-            .padding(horizontal = 15.dp, vertical = 13.dp),
+            .clickable(enabled = notificationTarget(item) != null, onClick = onTap)
+            .semantics { stateDescription = readState }
+            .heightIn(min = 56.dp)
+            .padding(start = 10.dp, end = 15.dp, top = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        KindBadge(row)
-        Spacer(Modifier.width(11.dp))
+        AttentionDot(Modifier.alpha(if (isUnread) 1f else 0f))
+        Icon(
+            iconFor(item.type),
+            contentDescription = null,
+            tint = colors.onSurfaceVariant,
+            modifier = Modifier.size(IconSize.Small),
+        )
         CopyablePhoneNumber(
-            row.contact?.phone_e164?.takeIf { summary.contains(formatPhone(it)) },
+            item.contact?.phone_e164?.takeIf { summary.contains(formatPhone(it)) },
             label = summary,
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontSize = 13.sp,
-                fontWeight = if (row.unread) FontWeight.Bold else FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 13.5.sp,
+                fontWeight = if (isUnread) FontWeight.SemiBold else FontWeight.Normal,
             ),
+            color = if (isUnread) colors.onSurface else colors.onSurfaceVariant,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(8.dp))
         Timestamp(
-            row.created_at,
-            textStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            item.created_at,
+            textStyle = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant,
         )
     }
 }
 
-/** 38dp kind-tinted circle: contact initials for texts, stroke icon otherwise. */
-@Composable
-private fun KindBadge(row: NotificationItem) {
-    val colors = MaterialTheme.colorScheme
-    val (tint, content) = when (row.type) {
-        NotificationType.INBOUND_MESSAGE -> colors.secondaryContainer to colors.onSecondaryContainer
-        NotificationType.MISSED_CALL -> colors.errorContainer to colors.onErrorContainer
-        NotificationType.ASSIGNED, NotificationType.TASK_ASSIGNED ->
-            colors.secondaryContainer to colors.secondary
-
-        // A mention is aimed at THIS reader, so it carries the primary tint
-        // rather than the quieter assignment one.
-        NotificationType.MENTION -> colors.primaryContainer to colors.onPrimaryContainer
-
-        else -> colors.surfaceContainer to colors.onSurfaceVariant
-    }
-    val contactName = row.contact?.name
-    Box {
-        // The initials branch and the icon branch are separate badges rather than one
-        // box with two children: an icon is fixed `dp` and correct as it is, while
-        // initials are `sp` and need the #569 bound that InitialsAvatar carries.
-        if (row.type == NotificationType.INBOUND_MESSAGE && contactName != null) {
-            InitialsAvatar(
-                contactName,
-                38.dp,
-                glyph = 12.sp,
-                container = tint,
-                content = content,
-            )
-        } else {
-            Box(
-                Modifier
-                    .size(38.dp)
-                    .background(tint, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    iconFor(row.type),
-                    contentDescription = null,
-                    tint = content,
-                    modifier = Modifier.size(IconSize.Small),
-                )
-            }
-        }
-        if (row.unread) {
-            Box(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .offset(x = (-3).dp, y = (-3).dp)
-                    .size(12.dp)
-                    .background(MaterialTheme.colorScheme.surface, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                AttentionDot(size = 8.dp)
-            }
-        }
-    }
-}
-
 /** One-line summaries, mirroring the web bell popover copy exactly. */
-private fun summaryFor(row: NotificationItem, locale: String?): String {
+private fun summaryFor(group: NotificationGroup, locale: String?): String {
+    val row = group.newest
+    val count = "count" to "${group.count}"
     val who = row.contact?.let { it.name ?: formatPhone(it.phone_e164) }
     fun say(key: String, named: String) =
-        who?.let { AppStrings.translate(locale, named, mapOf("who" to it)) }
-            ?: AppStrings.translate(locale, key)
+        who?.let { AppStrings.translate(locale, named, mapOf("who" to it, count)) }
+            ?: AppStrings.translate(locale, key, mapOf(count))
     return when (row.type) {
         NotificationType.INBOUND_MESSAGE ->
-            say("contactsTasks.notifNewMessage", "contactsTasks.notifNewMessageFrom")
+            if (group.count > 1) {
+                say("contactsTasks.notifNewMessagesMany", "contactsTasks.notifNewMessagesManyFrom")
+            } else {
+                say("contactsTasks.notifNewMessage", "contactsTasks.notifNewMessageFrom")
+            }
 
         NotificationType.ASSIGNED ->
             say("contactsTasks.notifAssigned", "contactsTasks.notifAssignedFrom")

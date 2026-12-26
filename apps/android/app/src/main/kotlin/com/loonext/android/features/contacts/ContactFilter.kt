@@ -19,35 +19,17 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ContactFieldDef
 import com.loonext.android.core.model.Tag
 import com.loonext.android.ui.common.AppSheet
+import com.loonext.android.ui.common.SectionLabel
 
 /**
- * #291 / #711 — narrow the contacts list to a tag, or to one answer in one of
- * the workspace's own fields, from the same Filter button the inbox and Tasks
- * use.
- *
- * Design notes, and the principles behind them:
- *
- * - **Behind the Filter button, not in rows of chips.** The inbox, Tasks and
- *   Contacts lists all answer "which ones am I looking at?" the same way: one
- *   Filter button, and the applied filters as removable chips only while any is
- *   on. *Applying: Zen of Clarity, and the Safety principle.*
- * - **Absent unless there is something worth filtering on.** Only a dropdown or
- *   a yes/no field has a closed set of answers; a serial number does not, and
- *   offering to filter by one would be a text box that returns nothing until it
- *   is typed perfectly — which is search, and search already reads it.
- *   *Applying: Zen of Clarity, and Prioritize Intent.*
- * - **One field at a time.** Two conditions combined is a report, and a report
- *   is a different screen with different expectations about accuracy.
- * - **The active filter is a chip you can see and clear.** A list quietly
- *   filtered is a list that looks wrong: somebody scrolls for a customer who is
- *   not missing, they are excluded. *Applying: the Safety principle — the state
- *   of the view is always legible.*
- * - **"Not set" is a choice**, and the most useful one: exactly the customers
- *   somebody still has to ask.
+ * #291 / #711 - how the list is sorted, and which contacts are on it, behind the same Filter button
+ * the inbox and Tasks use. Only a dropdown or a yes/no field has a closed set of answers to filter
+ * by; "Not set" is one of them, for the customers somebody still has to ask. One field at a time.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ContactFilterSheet(
+    sort: String,
+    onSort: (String) -> Unit,
     defs: List<ContactFieldDef>,
     tags: List<Tag>,
     active: Pair<String, String>?,
@@ -71,62 +53,64 @@ fun ContactFilterSheet(
                 style = MaterialTheme.typography.headlineMedium.copy(fontSize = 21.sp),
                 color = MaterialTheme.colorScheme.onBackground,
             )
+            FilterGroup(t("contactsTasks.sortBy")) {
+                CONTACT_SORTS.forEach { (value, label) ->
+                    ChoiceChip(label = t(label), chosen = sort == value, onClick = { onSort(value) })
+                }
+            }
             if (tags.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        t("settingsMore.tagsTitle"),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        tags.forEach { tag ->
-                            ChoiceChip(
-                                label = tag.name,
-                                chosen = activeTag == tag.id,
-                                onClick = {
-                                    onTagChange(if (activeTag == tag.id) null else tag.id)
-                                },
-                            )
-                        }
+                FilterGroup(t("settingsMore.tagsTitle")) {
+                    tags.forEach { tag ->
+                        ChoiceChip(
+                            label = tag.name,
+                            chosen = activeTag == tag.id,
+                            onClick = { onTagChange(if (activeTag == tag.id) null else tag.id) },
+                        )
                     }
                 }
             }
             filterable.forEach { field ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        field.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                FilterGroup(field.label) {
+                    // Empty is an ANSWER on a custom field, and the most useful
+                    // filter of the lot: the customers still to ask.
+                    ChoiceChip(
+                        label = CONTACT_FILTER_ALL,
+                        chosen = active?.first != field.key,
+                        onClick = { onChange(null) },
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        // Empty is an ANSWER on a custom field, and the most useful
-                        // filter of the lot: the customers still to ask.
+                    val choices = listOf("") + answersFor(field)
+                    choices.forEach { choice ->
+                        val chosen = active?.first == field.key && active.second == choice
                         ChoiceChip(
-                            label = CONTACT_FILTER_ALL,
-                            chosen = active?.first != field.key,
-                            onClick = { onChange(null) },
+                            label = answerLabel(choice),
+                            chosen = chosen,
+                            onClick = { onChange(if (chosen) null else field.key to choice) },
                         )
-                        val choices = listOf("") + answersFor(field)
-                        choices.forEach { choice ->
-                            val chosen = active?.first == field.key && active.second == choice
-                            ChoiceChip(
-                                label = answerLabel(choice),
-                                chosen = chosen,
-                                onClick = { onChange(if (chosen) null else field.key to choice) },
-                            )
-                        }
                     }
                 }
             }
         }
     }
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilterGroup(title: String, choices: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(title)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) { choices() }
+    }
+}
+
+/** What the server sorts by, and its words. */
+private val CONTACT_SORTS = listOf(
+    "name" to "contactsTasks.sortName",
+    "recent" to "contactsTasks.sortRecent",
+    "added" to "contactsTasks.sortAdded",
+)
 
 /** The fields a customer list can be narrowed by: a dropdown or a yes/no. */
 internal fun filterableFields(defs: List<ContactFieldDef>): List<ContactFieldDef> =

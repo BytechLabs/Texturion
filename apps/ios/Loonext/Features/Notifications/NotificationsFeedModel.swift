@@ -4,8 +4,7 @@ import Observation
 /// Screen state for the derived notifications feed (D24) — the exact
 /// optimistic-read semantics of the Android NotificationsScreen:
 ///
-/// - Tap = optimistic watermark advance (that item and everything older flips
-///   read; newer stays unread), rollback on error.
+/// - Tap = what the row stands for flips read, rollback on error.
 /// - `localWatermark` is the furthest advance this session has made
 ///   (forward-only, the server RPC's semantics). It is re-applied to every
 ///   fetched page so a refetch racing an in-flight mark-read POST can't
@@ -88,24 +87,28 @@ final class NotificationsFeedModel {
         readState.offerServerCount(unread.count)
     }
 
-    func markItemRead(_ item: NotificationItem) {
-        guard item.unread else { return }
+    /// One notification, or the texts one row stands for.
+    func markRead(_ unread: [NotificationItem]) {
+        guard !unread.isEmpty else { return }
+        let ids = Set(unread.map(\.id))
         let previousItems = items
         let previousCount = readState.unreadCount
-        // #188: truly per-item — flip ONLY the tapped row. Advancing the
+        // #188: flip ONLY the tapped row. Advancing the
         // watermark instead marked everything older read too, so opening the
         // newest thing in the list quietly buried the ones below it.
-        readState.localReadIds.insert(item.id)
-        items = applyReadIds(items: items, readIds: [item.id])
-        readState.setUnreadCount(previousCount - 1)
+        readState.localReadIds.formUnion(ids)
+        items = applyReadIds(items: items, readIds: ids)
+        readState.setUnreadCount(previousCount - unread.count)
         readState.beginMark()
         Task {
             do {
-                _ = try await api.markReadItem(
-                    companyId: companyId, id: item.id, createdAt: item.created_at
-                )
+                for item in unread {
+                    _ = try await api.markReadItem(
+                        companyId: companyId, id: item.id, createdAt: item.created_at
+                    )
+                }
             } catch {
-                readState.localReadIds.remove(item.id)
+                readState.localReadIds.subtract(ids)
                 items = previousItems
                 readState.setUnreadCount(previousCount)
                 showToast("inbox.notifMarkOneFailed")

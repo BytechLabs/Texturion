@@ -1,4 +1,4 @@
-import { CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT, CONTACT_IMPORT_COLUMN_VALUE_CEILING, CONTACT_IMPORT_IGNORE, VCARD_MAPPED_PROPERTIES, vcardParameterProperty } from '@loonext/shared';
+import { CONTACT_IMPORT_COLUMN_VALUE_CEILING, CONTACT_IMPORT_IGNORE, VCARD_MAPPED_PROPERTIES, vcardParameterProperty } from '@loonext/shared';
 import type { VCardPropertyAction, VCardPropertyDeclaration } from '@loonext/shared';
 
 /**
@@ -56,6 +56,11 @@ import type { VCardPropertyAction, VCardPropertyDeclaration } from '@loonext/sha
  * why the token is built by the shared {@link vcardParameterProperty} and the
  * name/group/upper-casing rules are copied line for line.
  */
+
+/** Whether a chosen file is a vCard: by its name, or by how it starts. */
+export function isVCard(name: string, head: string): boolean {
+  return /\.(?:vcf|vcard)$/i.test(name) || /^\uFEFF?\s*BEGIN:VCARD/i.test(head);
+}
 
 /** Unfold RFC-folded lines: a line starting with SPACE or TAB continues prior. */
 function unfold(text: string): string[] {
@@ -143,24 +148,11 @@ function parseContentLine(line: string): ContentLine | null {
   return { name: name.toUpperCase(), params, value };
 }
 
-/**
- * How many of a property's own values a person is shown unprompted.
- *
- * The shared figure, so a card's properties and a spreadsheet's columns show the
- * same amount on the same laptop — and the same amount the phone apps show.
- */
-export const VCARD_SAMPLE_LIMIT = CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT;
-
 /** One property these cards carry that the importer does not read. */
 export interface VCardProperty {
   /** Upper-cased property name, as the server's parser reports it. */
   property: string;
-  /** Distinct non-blank values on these cards, at most VCARD_SAMPLE_LIMIT. */
-  samples: string[];
-  /**
-   * Every distinct value held for this property, for the reader who asks to see
-   * them. Bounded only by the shared ceiling.
-   */
+  /** Its distinct values on these cards, bounded only by the shared ceiling. */
   values: string[];
   /** How many distinct values these cards really carry for it. */
   total: number;
@@ -268,7 +260,6 @@ export function readVCardProperties(text: string): VCardFile {
       const all = [...distinct.values()];
       return {
         property,
-        samples: all.slice(0, VCARD_SAMPLE_LIMIT),
         // Bounded for rendering only. The count below is the map's own size, so
         // it stays true past the ceiling — the number on screen is never the
         // length of the list beside it unless they genuinely agree.

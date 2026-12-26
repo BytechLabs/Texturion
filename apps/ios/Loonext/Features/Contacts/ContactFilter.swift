@@ -5,11 +5,13 @@ import SwiftUI
 ///
 /// Design notes, and the principles behind them:
 ///
+/// - **The order comes first.** It is the other half of "which ones, and how", and it is never
+///   counted as a filter.
 /// - **Behind the Filter button, not in rows of chips.** The inbox, Tasks and Contacts
 ///   lists all answer "which ones am I looking at?" the same way: one Filter button, and
 ///   the applied filters as removable chips only while any is on. *Applying: Zen of
 ///   Clarity, and the Safety principle.*
-/// - **Absent unless there is something worth filtering on.** Only a dropdown or a yes/no
+/// - **Only what has a closed set of answers.** Only a dropdown or a yes/no
 ///   field has a closed set of answers; a serial number does not, and offering to filter by
 ///   one would be a text box that returns nothing until it is typed perfectly — which is
 ///   search, and search already reads it. *Applying: Zen of Clarity, and Prioritize Intent.*
@@ -22,6 +24,8 @@ import SwiftUI
 ///   still has to ask.
 @MainActor
 struct ContactFilterSheet: View {
+    let sort: String
+    let onSortChange: (String) -> Void
     let defs: [ContactFieldDef]
     let tags: [Tag]
     let active: ContactFieldFilter?
@@ -40,6 +44,13 @@ struct ContactFilterSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section(AppStrings.translate(appLocale, "contactsTasks.sortBy")) {
+                    ForEach(contactSorts, id: \.value) { order in
+                        choice(AppStrings.translate(appLocale, order.label), selected: sort == order.value) {
+                            onSortChange(order.value)
+                        }
+                    }
+                }
                 if !tags.isEmpty {
                     Section(AppStrings.translate(appLocale, "settingsMore.tagsTitle")) {
                         ForEach(tags, id: \.id) { tag in
@@ -104,6 +115,13 @@ struct ContactFilterSheet: View {
     }
 }
 
+/// The orders the list can be read in, with the key of each one's name.
+let contactSorts: [(value: String, label: String)] = [
+    (ContactsApi.defaultSort, "contactsTasks.sortName"),
+    ("recent", "contactsTasks.sortRecent"),
+    ("added", "contactsTasks.sortAdded"),
+]
+
 /// The fields a customer list can be narrowed by: a dropdown or a yes/no.
 func contactFilterableFields(_ defs: [ContactFieldDef]) -> [ContactFieldDef] {
     defs.filter { $0.kind == "select" || $0.kind == "checkbox" }
@@ -139,12 +157,11 @@ struct ContactFieldFilter: Equatable {
 /// against web's catalogue, and that test lives in a tree this change may not
 /// touch. They move when all three clients do.
 ///
-/// #228: the two EMPTY-STATE constants are catalogue KEYS, not sentences —
+/// #228: the empty-state constant is a catalogue KEY, not a sentence —
 /// again matching Android. The same parity test looks for the IDENTIFIER on the
-/// list screen rather than for the words, so `ContactsTab` reaching them
+/// list screen rather than for the words, so `ContactsTab` reaching it
 /// through `AppStrings.translate` keeps it honest: what it asks is whether the
 /// filtered-empty state exists at all.
 let contactFilterAll = "Everyone"
 let contactFilterUnset = "Not set"
 let contactFilterEmptyTitle = "contactsTasks.filterEmptyTitle"
-let contactFilterEmptyBody = "contactsTasks.filterEmptyBody"

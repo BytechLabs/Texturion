@@ -26,23 +26,14 @@ enum VCardPropertyAction: Hashable, Sendable, CaseIterable {
     func localizedLabel(_ locale: String?) -> String {
         switch self {
         case .ignore: return ContactColumns.localizedIgnoreLabel(locale)
-        // Deliberately blunt about how COARSE this is: declaring it blocks
-        // every card carrying the property at all, a `CATEGORIES` of "Friends"
-        // alongside one of "DNC". Coarse in the direction of not texting
-        // somebody is the only direction this feature may be wrong in, and the
-        // person choosing it can see which cards carry it.
+        // COARSE: declaring it blocks every card carrying the property at all,
+        // a `CATEGORIES` of "Friends" alongside one of "DNC". The sheet says so
+        // under the property once it is chosen. Coarse in the direction of not
+        // texting somebody is the only direction this feature may be wrong in.
         case .optedOut:
-            return AppStrings.translate(locale, "contactsTasks.importVCardOptedOut")
+            return AppStrings.translate(locale, "contactsTasks.importPropertyOptedOut")
         case .importDetail:
             return AppStrings.translate(locale, "contactsTasks.vcardImportDetail")
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .ignore: return "minus.circle"
-        case .optedOut: return ContactImportField.optedOut.icon
-        case .importDetail: return "arrow.down.doc"
         }
     }
 }
@@ -97,11 +88,27 @@ struct VCardProperty: Identifiable, Hashable, Sendable {
 
     var title: String { localizedTitle(nil) }
 
+    /// The property in words, where there are any. `TEL;TYPE` is what the phone wrote beside a
+    /// number. A name only one app uses is shown as the file has it.
     func localizedTitle(_ locale: String?) -> String {
-        name.isEmpty
-            ? AppStrings.translate(locale, "contactsTasks.importVCardNoName")
-            : name
+        if name.isEmpty { return AppStrings.translate(locale, "contactsTasks.importVCardNoName") }
+        let parts = name.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        guard let key = Self.words[parts[0]] else { return name }
+        let words = AppStrings.translate(locale, key)
+        guard parts.count > 1 else { return words }
+        return parts[1] == "TYPE"
+            ? AppStrings.translate(locale, "contactsTasks.importTypeOf", ["name": words])
+            : "\(words) (\(parts[1]))"
     }
+
+    private static let words = [
+        "TEL": "contactsTasks.phoneField",
+        "EMAIL": "contactsTasks.importActionEmail",
+        "ADR": "contactsTasks.address",
+        "NOTE": "contactsTasks.notesField",
+        "ORG": "contactsTasks.importActionBusinessName",
+        "CATEGORIES": "contactsTasks.importActionTags",
+    ]
 
     var cardLine: String { localizedCardLine(nil) }
 
@@ -115,25 +122,14 @@ struct VCardProperty: Identifiable, Hashable, Sendable {
         )
     }
 
-    /// Its values, said out loud, bounded — and the count of the ones left out.
+    /// An example of what it holds, and the count of the values left out.
     var sampleLine: String { line(showingAll: false) }
 
-    /// The same line in either state. Expanded, it reports the length of what it
-    /// actually listed, so it does not end in ", and 40 more" while
-    /// `ContactColumns.valueCeilingNote` says the same thing a second way.
+    /// The same line in either state. One that carries no value says how many cards have it.
     func line(showingAll: Bool, locale: String? = nil) -> String {
-        let listed = showingAll ? values : samples
-        let cards = localizedCardLine(locale)
-        if listed.isEmpty { return cards }
-        let hidden = (showingAll ? values.count : total) - listed.count
-        let more = hidden > 0
-            ? ", " + AppStrings.translate(
-                locale,
-                "contactsTasks.importHiddenValues",
-                ["count": ContactColumns.formattedCount(hidden, locale: locale)]
-            )
-            : ""
-        return cards + ", " + listed.joined(separator: ", ") + more
+        values.isEmpty
+            ? localizedCardLine(locale)
+            : ContactColumns.valuesLine(values, total: total, showingAll: showingAll, locale: locale)
     }
 }
 
@@ -405,18 +401,6 @@ enum VCardProperties {
     }
 
     // MARK: - What the sheet says about them
-
-    static let heading = localizedHeading(nil)
-
-    static func localizedHeading(_ locale: String?) -> String {
-        AppStrings.translate(locale, "contactsTasks.importPropertiesHeading")
-    }
-
-    static let explanation = localizedExplanation(nil)
-
-    static func localizedExplanation(_ locale: String?) -> String {
-        AppStrings.translate(locale, "contactsTasks.importPropertiesExplanation")
-    }
 
     /// Why the Import button is grey, when it is grey for this reason.
     static func unansweredReason(_ count: Int, locale: String? = nil) -> String {

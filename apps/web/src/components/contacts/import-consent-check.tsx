@@ -74,28 +74,22 @@ export function ImportConsentCheck({
 }) {
   const t = useT();
   return (
-    <div className="rounded-lg border border-dashed bg-muted/40 px-3 py-3">
-      <div className="flex items-start gap-3">
-        {/* mt-[0.15rem]: the box is optically centred on the cap-height of the
-            first line, not on its line box — mathematically flush with the top
-            of the text block it reads as sitting slightly high. */}
-        <Checkbox
-          id={id}
-          checked={checked}
-          disabled={disabled}
-          onCheckedChange={(next) => onCheckedChange(next === true)}
-          className="mt-[0.15rem]"
-        />
-        <div className="space-y-2">
-          <Label htmlFor={id} className="block text-sm leading-snug">
-            {importConsentLabel(t, source)}
-          </Label>
-          <ul className="space-y-1 text-xs leading-snug text-muted-foreground">
-            {IMPORT_CONSENT_FACT_KEYS.map((key) => (
-              <li key={key}>{t(key)}</li>
-            ))}
-          </ul>
-        </div>
+    <div className="flex items-start gap-3">
+      {/* Level with the first line's capitals. */}
+      <Checkbox
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(next) => onCheckedChange(next === true)}
+        className="mt-[0.15rem]"
+      />
+      <div className="space-y-1">
+        <Label htmlFor={id} className="block text-sm leading-snug">
+          {importConsentLabel(t, source)}
+        </Label>
+        <p className="text-xs leading-snug text-muted-foreground">
+          {IMPORT_CONSENT_FACT_KEYS.map((key) => t(key)).join(" ")}
+        </p>
       </div>
     </div>
   );

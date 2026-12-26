@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The contact importer's machine contract, hand-ported from
 /// `packages/shared/src/contact-import.ts`.
@@ -290,18 +291,27 @@ enum ContactImport {
         ) == nil
     }
 
-    /// A byte cap said out loud, derived from the cap itself so the sentence
-    /// cannot outlive the number it describes.
+    /// A byte cap in megabytes, derived from the cap itself so the sentence
+    /// around it cannot outlive the number. The unit belongs to the sentence:
+    /// "MB" in English, "Mo" in French.
     static func megabytes(_ bytes: Int) -> String {
         let value = Double(bytes) / (1024 * 1024)
         let whole = value.rounded()
         // A cap that is not a whole number of megabytes keeps one decimal
         // rather than rounding to a figure a file could pass and the server
         // reject.
-        let text = abs(value - whole) < 0.05
+        return abs(value - whole) < 0.05
             ? String(Int(whole))
             : String(format: "%.1f", value)
-        return text + " MB"
+    }
+
+    /// The first step's one sentence. The number holds for both kinds of file.
+    static func limitsLine(_ locale: String?) -> String {
+        AppStrings.translate(
+            locale,
+            "contactsTasks.importLimit",
+            ["count": groupDigits(min(maxRows, vcardMaxCards), locale: locale)]
+        )
     }
 }
 
@@ -309,13 +319,17 @@ enum ContactImport {
 enum ContactImportKind {
     case csv, vcard
 
-    /// Reported rows label honestly: 'Row N' (CSV) or 'Card N' (vCard).
-    ///
-    /// A .vcf has cards, and calling one a row sends somebody looking for a row
-    /// number the file does not have.
-    var rowWord: String { self == .csv ? "Row" : "Card" }
-
-    var label: String { self == .csv ? "CSV" : "vCard" }
+    /// Which kind of file this is, so nobody has to say. What is in it decides, because phones
+    /// and mail apps rename what they pass on; the name is for a file with nothing readable at
+    /// its start.
+    static func of(fileName: String, bytes: Data) -> ContactImportKind {
+        let start = String(decoding: bytes.prefix(64), as: UTF8.self)
+            .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(["\u{FEFF}"]))
+            .uppercased()
+        let name = fileName.lowercased()
+        let isCard = start.hasPrefix("BEGIN:VCARD") || name.hasSuffix(".vcf") || name.hasSuffix(".vcard")
+        return isCard ? .vcard : .csv
+    }
 
     var maxBytes: Int {
         self == .csv ? ContactImport.csvMaxBytes : ContactImport.vcardMaxBytes
@@ -327,31 +341,21 @@ enum ContactImportKind {
 
     var contentType: String { self == .csv ? "text/csv" : "text/vcard" }
 
-    var icon: String { self == .csv ? "tablecells" : "person.crop.rectangle.stack" }
-
-    /// Both bounds in one line, both read from the contract — what this file is
-    /// allowed to be, said before it is sent rather than after it is refused.
-    var limitsLine: String {
-        let unit = self == .csv ? "rows" : "cards"
-        return label + ", up to \(maxRecords.formatted()) " + unit
-            + ", " + ContactImport.megabytes(maxBytes)
+    func sizeMessage(_ locale: String?) -> String {
+        AppStrings.translate(
+            locale,
+            self == .csv ? "contactsTasks.importTooLargeCsv" : "contactsTasks.importTooLargeVcard",
+            ["size": ContactImport.megabytes(maxBytes)]
+        )
     }
 
-    var sizeMessage: String {
-        label + " files must be " + ContactImport.megabytes(maxBytes) + " or less."
-    }
-
-    /// The row cap said out loud, with the way out attached.
-    ///
-    /// The way out is load-bearing rather than polite: splitting an 8000-row
-    /// book into four files is the behaviour this product asks for, and the
-    /// import limiter was raised to six a minute so that the fourth part is not
-    /// refused. A cap with no instruction is a dead end somebody meets on their
-    /// first day.
-    var rowCapMessage: String {
-        let unit = self == .csv ? "rows" : "cards"
-        return label + " files must be " + maxRecords.formatted() + " " + unit
-            + " or fewer. Split the file and import it in parts."
+    /// The row cap said out loud, with the way out: the import limiter was raised to six a
+    /// minute so that a book split into parts is not refused.
+    func rowCapMessage(_ locale: String?) -> String {
+        AppStrings.translate(
+            locale, "contactsTasks.importTooMany",
+            ["count": groupDigits(maxRecords, locale: locale)]
+        )
     }
 
     /// One reported row, labeled by what the file actually contains.
@@ -365,26 +369,43 @@ enum ContactImportKind {
     /// Shared by the skipped rows and the refused rows because the server
     /// reports both in the same shape; reading them two different ways on one
     /// sheet would make the second look like a different kind of fact.
-    func rowLine(_ reported: ImportResult.ImportRowError) -> String {
-        "\(rowWord) \(reported.row), \(reported.reason)"
+    ///
+    /// A .vcf has cards, and calling one a row sends somebody looking for a row
+    /// number the file does not have.
+    func rowLine(_ reported: ImportResult.ImportRowError, locale: String? = nil) -> String {
+        AppStrings.translate(locale, "contactsTasks.importRowLine", [
+            "word": AppStrings.translate(
+                locale,
+                self == .csv ? "contactsTasks.importRowWordRow" : "contactsTasks.importRowWordCard"
+            ),
+            "row": String(reported.row),
+            "reason": reported.reason,
+        ])
     }
 }
 
 extension ImportResult {
-    /// The import's three VOLUME figures, in one line.
+    /// "41 added, 3 updated".
     ///
-    /// `consent_refused` is deliberately absent. Read as a fourth term beside
-    /// "skipped" it invites the arithmetic that those rows did not land — and
-    /// they did land: they were imported, and only the file's attestation was
-    /// refused against them. The server names the two separately for the same
-    /// reason. The refusal gets a section of its own, where there is room to
-    /// say what it means instead of a number in a run of numbers.
-    var volumeSummary: String {
-        [
-            "\(imported) imported",
-            "\(updated) updated",
-            "\(skipped) skipped",
-        ].joined(separator: ", ")
+    /// The refused consents are deliberately absent: those rows did land, and a number beside
+    /// these reads as if they hadn't. They have a part of their own.
+    func resultLine(_ locale: String? = nil) -> String {
+        var parts: [String] = []
+        if imported > 0 {
+            parts.append(AppStrings.translate(
+                locale,
+                imported == 1 ? "contactsTasks.importAddedOne" : "contactsTasks.importAddedMany",
+                ["count": groupDigits(imported, locale: locale)]
+            ))
+        }
+        if updated > 0 {
+            parts.append(AppStrings.translate(
+                locale, "contactsTasks.importUpdated", ["count": groupDigits(updated, locale: locale)]
+            ))
+        }
+        return parts.isEmpty
+            ? AppStrings.translate(locale, "contactsTasks.importNobody")
+            : parts.joined(separator: ", ")
     }
 }
 
@@ -501,6 +522,13 @@ struct ContactImportCandidate: Identifiable {
     /// refusal, and so the person answering can see what each column SAYS.
     var columns: [ContactImportColumn] = []
 
+    /// Every column, in the order the sheet draws them: the ones nobody recognised first,
+    /// because that is where the work is. It never depends on what is answered, so no row
+    /// moves under a finger.
+    var columnsUnknownFirst: [ContactImportColumn] {
+        columns.filter { $0.guess == nil } + columns.filter { $0.guess != nil }
+    }
+
     /// #248 round 3: every property these cards carry that the importer does
     /// not read. Empty for a CSV.
     var properties: [VCardProperty] = []
@@ -527,6 +555,35 @@ struct ContactImportCandidate: Identifiable {
 
     /// The vCard door's twin, under the same rule.
     var declaredProperties: [VCardPropertyDeclaration] = []
+}
+
+/// The first step of an import: what the file may be, and the button that opens it. Which kind
+/// it is shows once it is read.
+@MainActor
+struct ContactImportStartSheet: View {
+    let onPick: @MainActor (URL) -> Void
+
+    @State private var isChoosing = false
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        SettingSheet(
+            title: AppStrings.translate(appLocale, "contactsTasks.importContacts"),
+            message: ContactImport.limitsLine(appLocale)
+        ) {
+            Button(AppStrings.translate(appLocale, "contactsTasks.importChooseFile")) { isChoosing = true }
+                .buttonStyle(.filled)
+                .padding(.top, 8)
+                .fileImporter(
+                    isPresented: $isChoosing,
+                    // Files mislabels both kinds as plain text often enough.
+                    allowedContentTypes: [.commaSeparatedText, .vCard, .plainText, .text]
+                ) { result in
+                    if case .success(let url) = result { onPick(url) }
+                }
+        }
+    }
 }
 
 /// The question an import has to ask before it uploads anybody.
@@ -614,9 +671,8 @@ struct ContactImportConsentSheet: View {
         )
     }
 
-    /// What a column with no answer shows in its chip.
-    private var unansweredLabel: String {
-        AppStrings.translate(appLocale, "contactsTasks.importChoose")
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
     }
 
     /// The one gate and its one sentence, both decided outside the view.
@@ -678,7 +734,7 @@ struct ContactImportConsentSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
                     fileCard
                     // Bound to differently-named locals rather than written as
                     // the `if let x` shorthand: the right-hand side is a
@@ -690,10 +746,12 @@ struct ContactImportConsentSheet: View {
                     if !candidate.properties.isEmpty { propertiesCard }
                     attestationCard
                     Toggle(isOn: $replaceDetails) {
-                        Text(AppStrings.translate(appLocale, "contactsTasks.replaceExistingDetails"))
+                        Text(t("contactsTasks.replaceExistingDetails"))
+                            .font(.golos(15))
+                            .foregroundStyle(BrandColor.ink)
                     }
                     .tint(BrandColor.accentMark)
-                    consequences
+                    .padding(.horizontal, 15)
                     if let reason = gateReason { gateLine(reason) }
                 }
                 .padding(.horizontal, 18)
@@ -703,13 +761,11 @@ struct ContactImportConsentSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(BrandColor.canvas.ignoresSafeArea())
-            .navigationTitle(
-                AppStrings.translate(appLocale, "contactsTasks.beforeImporting")
-            )
+            .navigationTitle(t("contactsTasks.importContacts"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 SheetDismissAction {
-                    Button(AppStrings.translate(appLocale, "common.cancel")) {
+                    Button(t("common.cancel")) {
                         // #556: a plain press. The weight on this screen belongs
                         // to the import landing, not to backing out of it.
                         Haptics.tap()
@@ -717,9 +773,7 @@ struct ContactImportConsentSheet: View {
                     }
                 }
                 SheetMainAction {
-                    Button(
-                        AppStrings.translate(appLocale, "contactsTasks.importAction")
-                    ) { confirm() }
+                    Button(t("contactsTasks.importAction")) { confirm() }
                         .disabled(!canConfirm)
                 }
             }
@@ -736,32 +790,14 @@ struct ContactImportConsentSheet: View {
         }
     }
 
-    /// What is about to be uploaded, and what it is allowed to be. Tight
-    /// spacing: the name and its bounds are one thought.
+    /// The file the statement below is about.
     private var fileCard: some View {
-        PaperCard {
-            HStack(spacing: 11) {
-                Image(systemName: candidate.kind.icon)
-                    .font(.scaled(IconSize.standard, weight: .medium))
-                    .foregroundStyle(BrandColor.muted900)
-                    .frame(width: 34, height: 34)
-                    .background(BrandColor.inset, in: Circle())
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(candidate.fileName)
-                        .font(.golos(13.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text(candidate.kind.limitsLine)
-                        .font(.golos(11.5))
-                        .monospacedDigit()
-                        .foregroundStyle(BrandColor.muted400)
-                }
-                Spacer(minLength: 0)
-            }
+        Text(candidate.fileName)
+            .font(.golos(13))
+            .foregroundStyle(BrandColor.muted600)
+            .lineLimit(1)
+            .truncationMode(.middle)
             .padding(.horizontal, 15)
-            .padding(.vertical, 12)
-        }
     }
 
     private var attestationCard: some View {
@@ -802,156 +838,40 @@ struct ContactImportConsentSheet: View {
     /// for the claim first would be asking them to swear to something before
     /// showing them the reason to doubt it.
     private var columnsCard: some View {
-        PaperCard {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    // Baseline rather than top: an 11pt glyph top-aligned
-                    // against 12.5pt text sits visibly high, and the optical
-                    // correction is what makes the two read as one line.
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: "tablecells.badge.ellipsis")
-                            .font(.scaled(IconSize.small, weight: .medium))
-                            .foregroundStyle(BrandColor.muted900)
-                        Text(ContactColumns.localizedColumnsHeading(appLocale))
-                            .font(.golos(12.5, weight: .semibold))
-                            .foregroundStyle(BrandColor.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 8)
-                        Text(
-                            ContactColumns.answeredLine(
-                                answered: candidate.columns.count - unansweredColumns,
-                                total: candidate.columns.count,
-                                locale: appLocale
-                            )
-                        )
-                        .font(.golos(11, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(
-                            unansweredColumns == 0 ? BrandColor.muted500 : BrandColor.overdueAmber
-                        )
-                    }
-                    Text(
-                        ContactColumns.localizedColumnsExplanation(appLocale)
-                            + " " + ContactColumns.localizedIgnoreMeaning(appLocale)
-                    )
-                        .font(.golos(11.5))
-                        .foregroundStyle(BrandColor.muted700)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 8) {
+            heading("contactsTasks.importColumnsTitle")
+            PaperCard {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(candidate.columns) { column in
-                        if column.index > 0 { RowDivider() }
+                    ForEach(candidate.columnsUnknownFirst) { column in
+                        if column.id != candidate.columnsUnknownFirst.first?.id { RowDivider() }
                         columnRow(column)
                     }
                 }
-                if unansweredColumns > 0 { ignoreRestButton }
+                .padding(.horizontal, 15)
             }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 13)
+            if unansweredColumns > 0 { ignoreRestButton }
         }
     }
 
     private func columnRow(_ column: ContactImportColumn) -> some View {
-        let showingAll = showAllColumnValues.contains(column.index)
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(column.localizedTitle(appLocale))
-                        .font(.golos(12.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    // What the column SAYS, which is the only thing that lets
-                    // anybody decide. A name alone ("Status") is not a question
-                    // anybody can answer, and a name is all round two ever showed.
-                    Text(column.line(showingAll: showingAll, locale: appLocale))
-                        .font(.golos(11))
-                        .foregroundStyle(BrandColor.muted500)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if showingAll, column.total > column.values.count {
-                        Text(
-                            ContactColumns.valueCeilingNote(
-                                shown: column.values.count,
-                                total: column.total,
-                                locale: appLocale
-                            )
-                        )
-                        .font(.golos(11))
-                        .foregroundStyle(BrandColor.muted500)
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                Spacer(minLength: 8)
-                columnMenu(column)
-            }
-            // BELOW the values and OUTSIDE the combined element, so it stays a
-            // control a screen reader can reach. The values are one block of text
-            // on purpose; the thing that reveals the rest of them is not text.
-            if column.total > column.samples.count {
-                showAllValuesButton(total: column.total, showingAll: showingAll) {
-                    if showingAll {
-                        showAllColumnValues.remove(column.index)
-                    } else {
-                        showAllColumnValues.insert(column.index)
-                    }
-                }
-            }
+        let answer = columnAnswers[column.index]
+        return ImportFieldRow(
+            title: column.localizedTitle(appLocale),
+            isUnknown: column.guess == nil && answer == nil,
+            total: column.total,
+            line: { column.line(showingAll: $0, locale: appLocale) },
+            note: answer == .field(.optedOut) ? t("contactsTasks.importDoNotTextNote") : nil
+        ) {
+            columnMenu(column)
         }
-        .padding(.vertical, 9)
-    }
-
-    /// The control that puts every value a column or property holds on screen.
-    ///
-    /// One button for both doors: the question ("have I seen what this holds?") is
-    /// the same whether the file was a spreadsheet or a stack of cards, and two
-    /// controls that differed would be two chances to fix only one of them.
-    private func showAllValuesButton(
-        total: Int,
-        showingAll: Bool,
-        toggle: @escaping () -> Void
-    ) -> some View {
-        Button(action: toggle) {
-            Text(
-                showingAll
-                    ? ContactColumns.showFewerValuesLabel(locale: appLocale)
-                    : ContactColumns.showAllValuesLabel(total: total, locale: appLocale)
-            )
-        }
-        .buttonStyle(.secondary)
-        .controlSize(.small)
-        .accessibilityAddTraits(.isButton)
     }
 
     private func columnMenu(_ column: ContactImportColumn) -> some View {
-        let chosen = columnAnswers[column.index]
-        var options: [SelectOption<ContactImportColumnAction?>] = []
-        // The placeholder is the field's own text while a column is unanswered: shown,
-        // never choosable, so an answer cannot be taken back to a blank.
-        if chosen == nil {
-            options.append(
-                SelectOption<ContactImportColumnAction?>(nil, title: unansweredLabel, isDisabled: true)
-            )
-        }
-        for answer in ContactImportColumnAction.answers {
-            options.append(
-                SelectOption<ContactImportColumnAction?>(
-                    answer, title: answer.localizedLabel(appLocale)
-                )
-            )
-        }
-        return SelectField(
-            options: options,
-            selected: chosen,
-            label: AppStrings.translate(
-                appLocale,
-                "contactsTasks.importColumnAccessibility",
-                ["title": column.localizedTitle(appLocale)]
-            ),
-            onSelect: { answer in
-                if let answer { columnAnswers[column.index] = answer }
-            }
-        )
+        answerMenu(
+            chosen: columnAnswers[column.index],
+            answers: ContactImportColumnAction.answers.map { ($0, $0.localizedLabel(appLocale)) },
+            label: t("contactsTasks.importColumnAccessibility", ["title": column.localizedTitle(appLocale)])
+        ) { columnAnswers[column.index] = $0 }
     }
 
     /// The bulk answer, and the ONLY one this app offers.
@@ -962,7 +882,7 @@ struct ContactImportConsentSheet: View {
     /// The same button at the top of the card would be a way to skip the
     /// screen, which is the screen's exact opposite.
     private var ignoreRestButton: some View {
-        Button {
+        Button(ContactColumns.ignoreRestLabel(unansweredColumns, locale: appLocale)) {
             for column in candidate.columns where columnAnswers[column.index] == nil {
                 // Spelled out rather than `.ignore`: the destination is an
                 // OPTIONAL action, and implicit member lookup through an
@@ -970,185 +890,92 @@ struct ContactImportConsentSheet: View {
                 // compiler here.
                 columnAnswers[column.index] = ContactImportColumnAction.ignore
             }
-        } label: {
-            HStack(spacing: 7) {
-                Image(systemName: "minus.circle")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                Text(ContactColumns.ignoreRestLabel(unansweredColumns, locale: appLocale))
-                    .font(.golos(11.5, weight: .semibold))
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(BrandColor.muted700)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity)
-            .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(
-            ContactColumns.ignoreRestLabel(unansweredColumns, locale: appLocale)
-                + ". " + ContactColumns.localizedIgnoreMeaning(appLocale)
-        )
+        .buttonStyle(.secondary)
+        .controlSize(.small)
     }
 
     // MARK: - #248 round 3: the vCard door's twin
 
     private var propertiesCard: some View {
-        PaperCard {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: "list.bullet.rectangle")
-                            .font(.scaled(IconSize.small, weight: .medium))
-                            .foregroundStyle(BrandColor.muted900)
-                        Text(VCardProperties.localizedHeading(appLocale))
-                            .font(.golos(12.5, weight: .semibold))
-                            .foregroundStyle(BrandColor.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 8)
-                        Text(
-                            ContactColumns.answeredLine(
-                                answered: candidate.properties.count - unansweredProperties,
-                                total: candidate.properties.count,
-                                locale: appLocale
-                            )
-                        )
-                        .font(.golos(11, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(
-                            unansweredProperties == 0
-                                ? BrandColor.muted500
-                                : BrandColor.overdueAmber
-                        )
-                    }
-                    Text(
-                        VCardProperties.localizedExplanation(appLocale)
-                            + " " + ContactColumns.localizedIgnoreMeaning(appLocale)
-                    )
-                        .font(.golos(11.5))
-                        .foregroundStyle(BrandColor.muted700)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 8) {
+            heading("contactsTasks.importPropertiesTitle")
+            PaperCard {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(candidate.properties) { property in
-                        // A rule between rows, never above the first. Compared
-                        // on the id rather than an enumerated offset: the tuple
-                        // `enumerated()` hands ForEach is not Identifiable, and
-                        // the keypath dance around that is a compile error
-                        // nobody here can see until CI runs.
                         if property.id != candidate.properties.first?.id { RowDivider() }
                         propertyRow(property)
                     }
                 }
-                if unansweredProperties > 0 { ignoreRestPropertiesButton }
+                .padding(.horizontal, 15)
             }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 13)
+            if unansweredProperties > 0 { ignoreRestPropertiesButton }
         }
     }
 
+    /// Never marked as unknown: this importer reads none of them, so the sign would be on every row.
     private func propertyRow(_ property: VCardProperty) -> some View {
-        let showingAll = showAllPropertyValues.contains(property.name)
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(property.localizedTitle(appLocale))
-                        .font(.golos(12.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(property.line(showingAll: showingAll, locale: appLocale))
-                        .font(.golos(11))
-                        .foregroundStyle(BrandColor.muted500)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if showingAll, property.total > property.values.count {
-                        Text(
-                            ContactColumns.valueCeilingNote(
-                                shown: property.values.count,
-                                total: property.total,
-                                locale: appLocale
-                            )
-                        )
-                        .font(.golos(11))
-                        .foregroundStyle(BrandColor.muted500)
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                Spacer(minLength: 8)
-                propertyMenu(property)
-            }
-            // The spreadsheet door's twin. `CATEGORIES` on four hundred cards has
-            // one value that matters and it is not always in the first five.
-            if property.total > property.samples.count {
-                showAllValuesButton(total: property.total, showingAll: showingAll) {
-                    if showingAll {
-                        showAllPropertyValues.remove(property.name)
-                    } else {
-                        showAllPropertyValues.insert(property.name)
-                    }
-                }
-            }
+        ImportFieldRow(
+            title: property.localizedTitle(appLocale),
+            isUnknown: false,
+            total: property.total,
+            line: { property.line(showingAll: $0, locale: appLocale) },
+            note: propertyAnswers[property.name] == .optedOut ? t("contactsTasks.importDoNotTextCards") : nil
+        ) {
+            propertyMenu(property)
         }
-        .padding(.vertical, 9)
     }
 
     private func propertyMenu(_ property: VCardProperty) -> some View {
-        let chosen = propertyAnswers[property.name]
-        var options: [SelectOption<VCardPropertyAction?>] = []
-        if chosen == nil {
-            options.append(
-                SelectOption<VCardPropertyAction?>(nil, title: unansweredLabel, isDisabled: true)
-            )
-        }
-        for action in VCardPropertyAction.allCases where action != .importDetail || VCardPropertyAction.canImport(property.name) {
-            options.append(
-                SelectOption<VCardPropertyAction?>(action, title: action.localizedLabel(appLocale))
-            )
-        }
-        return SelectField(
-            options: options,
-            selected: chosen,
-            label: AppStrings.translate(
-                appLocale,
-                "contactsTasks.importPropertyAccessibility",
-                ["title": property.localizedTitle(appLocale)]
-            ),
-            onSelect: { answer in
-                if let answer { propertyAnswers[property.name] = answer }
-            }
-        )
+        answerMenu(
+            chosen: propertyAnswers[property.name],
+            answers: VCardPropertyAction.allCases
+                .filter { $0 != .importDetail || VCardPropertyAction.canImport(property.name) }
+                .map { ($0, $0.localizedLabel(appLocale)) },
+            label: t("contactsTasks.importPropertyAccessibility", ["title": property.localizedTitle(appLocale)])
+        ) { propertyAnswers[property.name] = $0 }
     }
 
     private var ignoreRestPropertiesButton: some View {
-        Button {
+        Button(VCardProperties.ignoreRestLabel(unansweredProperties, locale: appLocale)) {
             for property in candidate.properties where propertyAnswers[property.name] == nil {
                 propertyAnswers[property.name] = VCardPropertyAction.ignore
             }
-        } label: {
-            HStack(spacing: 7) {
-                Image(systemName: "minus.circle")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                Text(VCardProperties.ignoreRestLabel(unansweredProperties, locale: appLocale))
-                    .font(.golos(11.5, weight: .semibold))
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(BrandColor.muted700)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity)
-            .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(
-            VCardProperties.ignoreRestLabel(unansweredProperties, locale: appLocale) + ". "
-                + ContactColumns.localizedIgnoreMeaning(appLocale)
-        )
+        .buttonStyle(.secondary)
+        .controlSize(.small)
     }
 
     // MARK: - Shared pieces
+
+    private func heading(_ key: String) -> some View {
+        Text(t(key))
+            .font(.golos(15, weight: .semibold))
+            .foregroundStyle(BrandColor.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 15)
+    }
+
+    /// "Choose" is shown while there is no answer and can't be chosen, so an answer cannot be
+    /// taken back to a blank.
+    private func answerMenu<Answer: Hashable>(
+        chosen: Answer?,
+        answers: [(value: Answer, title: String)],
+        label: String,
+        onAnswer: @escaping @MainActor (Answer) -> Void
+    ) -> some View {
+        var options: [SelectOption<Answer?>] = []
+        if chosen == nil {
+            options.append(SelectOption<Answer?>(nil, title: t("contactsTasks.importChoose"), isDisabled: true))
+        }
+        for answer in answers {
+            options.append(SelectOption<Answer?>(answer.value, title: answer.title))
+        }
+        return SelectField(options: options, selected: chosen, label: label) { answer in
+            if let answer { onAnswer(answer) }
+        }
+    }
 
     /// A file that cannot be imported however the rest is answered.
     ///
@@ -1183,55 +1010,17 @@ struct ContactImportConsentSheet: View {
         }
     }
 
-    /// Three facts, in the order somebody actually worries about them: what
-    /// this records, and the two things it will not touch. Any more than this
-    /// and the sheet stops being read at all.
-    private var consequences: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            consequence("person.badge.clock", "contactsTasks.importRecordsYourName")
-            consequence("checkmark.shield", "contactsTasks.importKeepsExistingConsent")
-            consequence("hand.raised", "contactsTasks.importStopStaysBlocked")
-        }
-    }
-
-    /// Takes the catalogue KEY rather than the sentence — there is one call
-    /// site per line and the lookup belongs where the row is drawn.
-    private func consequence(_ icon: String, _ key: String) -> some View {
-        HStack(alignment: .top, spacing: 9) {
-            Image(systemName: icon)
-                .font(.scaled(IconSize.small, weight: .medium))
-                .foregroundStyle(BrandColor.muted400)
-                .frame(width: 16, alignment: .center)
-            Text(AppStrings.translate(appLocale, key))
-                .font(.golos(11.5))
-                .foregroundStyle(BrandColor.muted600)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
     /// Why Import is grey, printed under it.
     ///
     /// A disabled primary with nothing beside it is a dead end, and this screen
     /// is somebody's first day by definition. The sentence comes from the same
     /// function as the gate, so it cannot describe a different condition.
     private func gateLine(_ reason: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 7) {
-            Image(systemName: "arrow.up.circle")
-                .font(.scaled(IconSize.small, weight: .medium))
-                .foregroundStyle(BrandColor.overdueAmber)
-            Text(reason)
-                .font(.golos(11.5, weight: .medium))
-                .foregroundStyle(BrandColor.overdueAmber)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 9)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BrandColor.amberBg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .accessibilityElement(children: .combine)
+        Text(reason)
+            .font(.golos(13))
+            .foregroundStyle(BrandColor.overdueAmber)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 15)
     }
 
     private func confirm() {
@@ -1256,6 +1045,100 @@ struct ContactImportConsentSheet: View {
         )
         onConfirm(confirmed)
         dismiss()
+    }
+}
+
+/// One column or property: what the file calls it, an example of what it holds, and one control
+/// that says what it is. The control goes under the name only where the two don't fit side by side.
+///
+/// #528: a value that is not on screen is counted, and pressing the name shows the rest. A list
+/// that simply stopped read as complete.
+private struct ImportFieldRow<Control: View>: View {
+    let title: String
+    let isUnknown: Bool
+    /// How many different values it has.
+    let total: Int
+    let line: (_ showingAll: Bool) -> String
+    let note: String?
+    @ViewBuilder let control: () -> Control
+
+    @State private var isShowingAll = false
+
+    /// Narrower than this, a name and its example are harder to read than on their own line.
+    @ScaledMetric(relativeTo: .body) private var narrowestName: CGFloat = 130
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    name.frame(idealWidth: narrowestName, maxWidth: .infinity, alignment: .leading)
+                    control().fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    name.frame(maxWidth: .infinity, alignment: .leading)
+                    control()
+                }
+            }
+            if let note {
+                Text(note)
+                    .font(.golos(12))
+                    .foregroundStyle(BrandColor.muted600)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, 10)
+    }
+
+    @ViewBuilder
+    private var name: some View {
+        if total > 1 {
+            Button { isShowingAll.toggle() } label: {
+                words.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(
+                isShowingAll
+                    ? ContactColumns.showFewerValuesLabel(locale: appLocale)
+                    : ContactColumns.showAllValuesLabel(total: total, locale: appLocale)
+            )
+        } else {
+            words
+        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.golos(15))
+                .foregroundStyle(BrandColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if isUnknown {
+                Label(
+                    AppStrings.translate(appLocale, "contactsTasks.importNotRecognised"),
+                    systemImage: "exclamationmark.triangle"
+                )
+                .font(.golos(12, weight: .medium))
+                .foregroundStyle(BrandColor.overdueAmber)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(line(isShowingAll))
+                    .font(.golos(12))
+                    .foregroundStyle(BrandColor.muted600)
+                    .lineLimit(isShowingAll ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if total > 1 {
+                    Image(systemName: isShowingAll ? "chevron.up" : "chevron.down")
+                        .font(.scaled(IconSize.small, weight: .semibold))
+                        .foregroundStyle(BrandColor.muted250)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
     }
 }
 

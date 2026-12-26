@@ -14,15 +14,22 @@ import {
 import { FilterButton } from "@/components/ui/filter-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from '@/i18n/provider';
-import type { Translate } from '@/i18n/provider';
+import type { MessageKey, Translate } from '@/i18n/provider';
 import { useContactFields } from '@/lib/api/contact-fields';
 import type { ContactFieldDef } from '@/lib/api/contact-fields';
-import type { ContactFieldFilter } from "@/lib/api/contacts";
+import type { ContactFieldFilter, ContactSort } from "@/lib/api/contacts";
 import { useTags } from "@/lib/api/tags";
 
+const SORTS = [
+  ["name", "contacts.sortName"],
+  ["recent", "contacts.sortRecent"],
+  ["added", "contacts.sortAdded"],
+] as const satisfies readonly (readonly [ContactSort, MessageKey])[];
+
 /**
- * #291 / #711: narrowing the contacts list, behind the same Filter button the
- * inbox and Tasks use. A tag, or one answer to a custom field.
+ * #291 / #711: the order of the contacts list and what narrows it, behind the
+ * same Filter button the inbox and Tasks use. A tag, or one answer to a custom
+ * field. The count on the button is for those, never for the order.
  *
  * Only the field kinds with a closed set of answers are offered. A text or
  * number field would need a free-text box, which is search, and search already
@@ -30,11 +37,15 @@ import { useTags } from "@/lib/api/tags";
  * customers somebody still has to ask.
  */
 export function ContactListFilter({
+  sort,
+  onSort,
   field,
   onField,
   tag,
   onTag,
 }: {
+  sort: ContactSort;
+  onSort: (next: ContactSort) => void;
   field?: ContactFieldFilter;
   onField: (next: ContactFieldFilter | undefined) => void;
   tag?: string;
@@ -44,8 +55,6 @@ export function ContactListFilter({
   const [open, setOpen] = useState(false);
   const filterable = useFilterableFields();
   const tags = useTags().data?.data ?? [];
-  if (filterable.length === 0 && tags.length === 0) return null;
-
   const count = (field ? 1 : 0) + (tag ? 1 : 0);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -57,6 +66,23 @@ export function ContactListFilter({
           <CommandInput placeholder={t("inbox.filterByPlaceholder")} />
           <CommandList>
             <CommandEmpty>{t("inbox.filterNone")}</CommandEmpty>
+            <CommandGroup heading={t("contacts.sortBy")}>
+              {SORTS.map(([value, label]) => (
+                <CommandItem
+                  key={value}
+                  value={`${t("contacts.sortBy")} ${t(label)}`}
+                  onSelect={() => {
+                    onSort(value);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="truncate">{t(label)}</span>
+                  {sort === value && (
+                    <Check className="ml-auto size-4 text-primary" strokeWidth={1.75} />
+                  )}
+                </CommandItem>
+              ))}
+            </CommandGroup>
             {tags.length > 0 && (
               <CommandGroup heading={t("contacts.tagFilterLabel")}>
                 {tags.map((row) => (

@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -20,6 +19,7 @@ import { useT } from "@/i18n/provider";
 import { useCreateContact } from "@/lib/api/contacts";
 import { ApiError } from "@/lib/api/error";
 import { normalizeNanpPhone } from "@/lib/contacts/csv-import";
+import { contactDisplayName } from "@/lib/format/phone";
 
 /** Server column limits (apps/api/src/routes/contacts.ts), mirrored on both phones. */
 const NAME_MAX = 200;
@@ -95,7 +95,12 @@ export function NewContactDialog({
       },
       {
         onSuccess: (contact) => {
-          toast.success(t("contacts.contactAdded"));
+          // The server names an editor only when the number was already on file.
+          toast.success(
+            contact.updated_by_user_id === null
+              ? t("contacts.contactAdded")
+              : t("contacts.contactUpdated", { name: contactDisplayName(contact) }),
+          );
           close(false);
           router.push(`/contacts/${contact.id}`);
         },
@@ -111,12 +116,9 @@ export function NewContactDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent>
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t("contacts.newContact")}</DialogTitle>
-          <DialogDescription>
-            {t("contacts.newContactBlurb")}
-          </DialogDescription>
         </DialogHeader>
 
         <form
