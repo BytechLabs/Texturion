@@ -249,7 +249,8 @@ final class MessagingMergeFieldsTests: XCTestCase {
         XCTAssertFalse(vectors.cases.isEmpty)
         for vector in vectors.cases {
             let words = MergeFields.messageWords(
-                vector.tokens, businessName: vector.business, locale: vector.language
+                vector.tokens, businessName: vector.business,
+                locale: vector.language == "fr" ? MessageLocale.frCA : MessageLocale.en
             )
             XCTAssertEqual(
                 MergeFields.messageInBox(vector.stored, words: words), vector.shown, vector.about
