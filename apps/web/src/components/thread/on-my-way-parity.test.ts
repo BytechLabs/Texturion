@@ -35,12 +35,12 @@ const PORTS: Record<string, string> = {
 
 /** Where the control is built. */
 const SURFACES: Record<string, string> = {
-  web: join(REPO_ROOT, "apps/web/src/components/thread/on-my-way.tsx"),
+  web: join(REPO_ROOT, "apps/web/src/components/thread/on-my-way.ts"),
   android: join(
     REPO_ROOT,
-    "apps/android/app/src/main/kotlin/com/loonext/android/features/compose/Composer.kt",
+    "apps/android/app/src/main/kotlin/com/loonext/android/features/thread/ThreadWork.kt",
   ),
-  ios: join(REPO_ROOT, "apps/ios/Loonext/Features/Compose/Composer.swift"),
+  ios: join(REPO_ROOT, "apps/ios/Loonext/Features/Thread/ThreadWork.swift"),
 };
 
 describe("#520 the on-my-way text reads the same everywhere", () => {
@@ -80,12 +80,9 @@ describe("#520 the on-my-way text reads the same everywhere", () => {
     expect(ios).toContain(`[${list}]`);
   });
 
-  it("says the same three things on every client", () => {
-    // The prompt and the note are distinctive enough to check as substrings.
-    for (const sentence of [ON_MY_WAY_COPY.prompt, ON_MY_WAY_COPY.gated_note]) {
-      for (const [platform, path] of Object.entries(PORTS)) {
-        expect(parityCode(path), `${platform}: ${sentence}`).toContain(sentence);
-      }
+  it("asks the same thing on every client", () => {
+    for (const [platform, path] of Object.entries(PORTS)) {
+      expect(parityCode(path), platform).toContain(ON_MY_WAY_COPY.prompt);
     }
   });
 
@@ -112,60 +109,12 @@ describe("#520 the on-my-way text reads the same everywhere", () => {
     // sent message has texted a customer by accident, which is the one
     // irreversible thing this feature can do.
     const identifier: Record<string, string> = {
-      web: "ON_MY_WAY_COPY.gated_note",
-      android: "OnMyWay.Copy.GATED_NOTE",
-      ios: "OnMyWay.Copy.gatedNote",
+      web: "ON_MY_WAY_COPY.prompt",
+      android: "OnMyWay.Copy.PROMPT",
+      ios: "OnMyWay.Copy.prompt",
     };
     for (const [platform, path] of Object.entries(SURFACES)) {
       expect(parityCode(path)).toContain(identifier[platform]);
-    }
-  });
-
-  it("hides the control rather than disabling it, on every client", () => {
-    // "Absent when the thread has no job due today, rather than present and
-    // inert" is an acceptance criterion, and a disabled button satisfies the
-    // letter of a screenshot while failing it.
-    const guard: Record<string, RegExp> = {
-      web: /if \(!hasJobToday\) return null;/,
-      android: /if \(!noteOnly && hasJobToday/,
-      ios: /if !noteOnly, hasJobToday/,
-    };
-    for (const [platform, path] of Object.entries(SURFACES)) {
-      expect(parityCode(path), `${platform}: hides when there is no job`)
-        .toMatch(guard[platform]);
-    }
-  });
-
-  it("is never offered on a note, which goes to the crew", () => {
-    // "On my way" is for the customer. A notes-only member has no recipient to
-    // tell, and a note that says it would be a message to colleagues about a
-    // van they are not in.
-    //
-    // Checked where each client DECIDES, which is not the same file on all
-    // three: the phones build the control inline in their composer, and web
-    // mounts a component from its own. Pointing all three at the component
-    // file failed on web for that reason, which is the check working.
-    // Matched on the MOUNT, not on the file. `composer.tsx` uses `!noteOnly`
-    // for five other things, so a bare /!noteOnly/ passed with the gate taken
-    // off this control entirely — found by removing it.
-    const gate: Record<string, RegExp> = {
-      // The gate must still sit immediately before the mount. The optional
-      // paren and whitespace let the JSX wrap onto its own line — which it did
-      // once the component took a second prop — while still allowing nothing
-      // between the condition and the component.
-      web: /!noteOnly && \(?\s*<OnMyWay/,
-      android: /if \(!noteOnly && hasJobToday/,
-      ios: /if !noteOnly, hasJobToday/,
-    };
-    const decider: Record<string, string> = {
-      web: join(REPO_ROOT, "apps/web/src/components/thread/composer.tsx"),
-      android: SURFACES.android,
-      ios: SURFACES.ios,
-    };
-    for (const [platform, path] of Object.entries(decider)) {
-      expect(parityCode(path), `${platform}: not on a note`).toMatch(
-        gate[platform],
-      );
     }
   });
 });

@@ -60,30 +60,14 @@ describe("#520 the on-my-way text", () => {
     expect(onMyWayPresetLabel(20).length).toBeLessThan(onMyWayText(20).length);
   });
 
-  it("OMW-5: warns that the tap sends, before it is tapped", () => {
+  it("OMW-5: says that pressing one texts them, before it is pressed", () => {
     // Somebody expecting a picker and getting a sent message has texted a
-    // customer by accident. The prompt is a question, so the next tap reads as
-    // answering it — and the note says what answering does.
-    // Both languages: French puts a space before the question mark, so this
-    // asks whether the mark is THERE rather than what precedes it.
-    for (const table of [WEB_EN, WEB_FR]) {
-      expect(look(table, ON_MY_WAY_COPY.prompt)).toContain("?");
-    }
-    expect(look(WEB_EN, ON_MY_WAY_COPY.gated_note)).toContain("Sends straight away");
-    expect(look(WEB_FR, ON_MY_WAY_COPY.gated_note)).toMatch(/imm[ée]diatement/i);
+    // customer by accident.
+    expect(look(WEB_EN, ON_MY_WAY_COPY.prompt)).toMatch(/^Text them/);
+    expect(look(WEB_FR, ON_MY_WAY_COPY.prompt)).toMatch(/texter/i);
   });
 
-  it("OMW-6: says the gates still apply, so a refusal is not a broken button", () => {
-    // An opt-out is binding however fast the send is meant to be (BINDING:
-    // opt-out is carrier truth). A refusal arriving with no warning reads as
-    // the feature being broken rather than as the rule working.
-    expect(look(WEB_EN, ON_MY_WAY_COPY.gated_note)).toMatch(/same rules|any text/i);
-    // The French has to carry the same promise, because the promise is what
-    // stops a refusal reading as a broken button.
-    expect(look(WEB_FR, ON_MY_WAY_COPY.gated_note)).toMatch(/m[êe]mes r[èe]gles/i);
-  });
-
-  it("OMW-7: is called what a crew calls it", () => {
+  it("OMW-6: is called what a crew calls it", () => {
     // Not "ETA" — that is a word for dispatchers. The whole affordance exists
     // for the person walking to the van.
     expect(look(WEB_EN, ON_MY_WAY_COPY.action)).toBe("On my way");

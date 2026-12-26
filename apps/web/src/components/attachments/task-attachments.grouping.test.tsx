@@ -73,19 +73,18 @@ describe("what a person reads off a job's photos (#294)", () => {
     expect(html).not.toContain("Before");
   });
 
-  it("shows one heading per visit, not one per file", () => {
-    // The whole point of grouping. Four photos from one visit is one heading.
+  it("shows a photo with nothing but its label, and no file name or size", () => {
     const html = renderToStaticMarkup(
-      <TaskAttachments
-        names={NAMES}
-        items={[
-          photo({ id: "a", note_id: "n1", work_phase: "before", added_by_user_id: "u1" }),
-          photo({ id: "b", note_id: "n1", work_phase: "before", added_by_user_id: "u1" }),
-          photo({ id: "c", note_id: "n1", work_phase: "before", added_by_user_id: "u1" }),
-        ]}
-      />,
+      <TaskAttachments names={NAMES} items={[photo({ id: "a", note_id: "n1", work_phase: "before", added_by_user_id: "u1" })]} />,
     );
-    expect(html.match(/Before/g) ?? []).toHaveLength(1);
+    expect(html.replaceAll(/<[^>]*>/g, "")).toBe("Before");
+  });
+
+  it("keeps the name of a file that isn't a photo", () => {
+    const html = renderToStaticMarkup(
+      <TaskAttachments names={NAMES} items={[photo({ id: "a", note_id: "n1", kind: "file", file_name: "permit.pdf", content_type: "application/pdf" })]} />,
+    );
+    expect(html).toContain("permit.pdf");
   });
 
   it("puts the before ahead of the after, because that is when they happened", () => {

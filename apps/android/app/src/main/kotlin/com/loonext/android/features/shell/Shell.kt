@@ -559,7 +559,6 @@ fun ShellContent(
                     onOpenContact = onOpenContact,
                     onOpenContacts = onOpenContacts,
                     onOpenCall = onOpenCall,
-                    onOpenAiSettings = { onOpenSettings(SettingsSection.Ai) },
                     phoneLineId = selectedLine?.id,
                 )
             }

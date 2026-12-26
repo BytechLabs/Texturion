@@ -6,6 +6,7 @@ struct TaskRow<Content: View>: View {
     let icon: String?
     /// None for a field or a chip, which is a full touch target itself.
     var verticalPadding: CGFloat = 12
+    var iconColor: Color = BrandColor.muted600
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -14,7 +15,7 @@ struct TaskRow<Content: View>: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon ?? "circle")
                 .font(.scaled(IconSize.standard))
-                .foregroundStyle(BrandColor.muted600)
+                .foregroundStyle(iconColor)
                 .opacity(icon == nil ? 0 : 1)
                 .frame(
                     width: TypeScale.scaledValue(for: 22),
@@ -32,8 +33,13 @@ struct TaskRow<Content: View>: View {
     }
 }
 
+/// The margin of the pages these rows are on, so a late one's colour reaches both edges.
+private let taskPageMargin: CGFloat = 18
+
 /// A row with buttons of its own at the end. They go below it at the largest text sizes.
 struct TaskRowWithActions<Row: View, Actions: View>: View {
+    /// In the colour of everything late, as in the conversation.
+    var isLate = false
     @ViewBuilder let row: () -> Row
     @ViewBuilder let actions: () -> Actions
 
@@ -50,6 +56,9 @@ struct TaskRowWithActions<Row: View, Actions: View>: View {
                 .font(.golos(14))
                 .foregroundStyle(BrandColor.muted600)
         }
+        .padding(.horizontal, taskPageMargin)
+        .background(isLate ? LeadTone.late.fill : Color.clear)
+        .padding(.horizontal, -taskPageMargin)
     }
 }
 
@@ -90,6 +99,7 @@ struct TaskAddLabel: View {
 /// The ring that says whether a task is done.
 struct TaskDoneRing: View {
     let isDone: Bool
+    var outline = BrandColor.muted500
 
     var body: some View {
         ZStack {
@@ -99,7 +109,7 @@ struct TaskDoneRing: View {
                     .font(.scaled(IconSize.small, weight: .bold))
                     .foregroundStyle(BrandColor.onLime)
             } else {
-                Circle().strokeBorder(BrandColor.muted500, lineWidth: 1.5)
+                Circle().strokeBorder(outline, lineWidth: 1.5)
             }
         }
         .frame(width: 22, height: 22)

@@ -27,7 +27,9 @@ struct MultipartClient: Sendable {
         /// part rather than a second request — it belongs to the same row, and
         /// the server validates it against the original's size, so they have to
         /// arrive together.
-        preview: Data? = nil
+        preview: Data? = nil,
+        /// Stops when somebody else has signed in since the file was queued.
+        expectedUserId: String? = nil
     ) async throws -> Data {
         let boundary = "loonext-\(UUID().uuidString)"
         let body = multipartFormBody(
@@ -42,7 +44,7 @@ struct MultipartClient: Sendable {
         let first = try await send(
             path: path, companyId: companyId,
             boundary: boundary, body: body,
-            token: try await freshToken()
+            token: try await freshToken(of: expectedUserId)
         )
         if first.status != 401 {
             return try expectSuccess(first)
@@ -53,6 +55,7 @@ struct MultipartClient: Sendable {
         guard let retried = sessionStore.current() else {
             throw signedOut
         }
+        if let expectedUserId, retried.userId != expectedUserId { throw CancellationError() }
         let second = try await send(
             path: path, companyId: companyId,
             boundary: boundary, body: body,
@@ -75,12 +78,10 @@ struct MultipartClient: Sendable {
     /// A not-(about-to-be)-expired access token. When the stored one is
     /// stale, a cheap authorized GET routes through the ApiClient's
     /// single-flight refresh, replacing the stored session.
-    private func freshToken() async throws -> String {
-        if let session = sessionStore.current(), !session.isExpired {
-            return session.accessToken
-        }
-        _ = try await api.raw("GET", "/v1/me")
+    private func freshToken(of expectedUserId: String?) async throws -> String {
+        if sessionStore.current()?.isExpired != false { _ = try await api.raw("GET", "/v1/me") }
         guard let session = sessionStore.current() else { throw signedOut }
+        if let expectedUserId, session.userId != expectedUserId { throw CancellationError() }
         return session.accessToken
     }
 
@@ -151,7 +152,8 @@ extension MultipartClient {
         contentType: String,
         bytes: Data,
         // #689: a file on a task comment goes to owner_type 'task_comment'.
-        ownerType: String = "note"
+        ownerType: String = "note",
+        expectedUserId: String? = nil
     ) async throws {
         _ = try await postFile(
             path: "/v1/attachments",
@@ -165,7 +167,8 @@ extension MultipartClient {
             // note-upload doors get it without either having to remember. Nil
             // for anything that does not want one, and on any failure — the
             // original uploads alone, which is what happened before this.
-            preview: AttachmentPreview.make(contentType: contentType, bytes: bytes)
+            preview: AttachmentPreview.make(contentType: contentType, bytes: bytes),
+            expectedUserId: expectedUserId
         )
     }
 }

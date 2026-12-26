@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CalendarCheck, CalendarClock, Check, Link2, SquareArrowOutUpRight, Trash2 } from "lucide-react";
+import { Bell, CalendarCheck, CalendarClock, Check, Link2, SquareArrowOutUpRight, Trash2, UserMinus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -44,7 +44,8 @@ export interface TaskActionsInput {
   run: {
     open: () => void;
     copyLink: () => void | Promise<void>;
-    toggleDone: () => void;
+    /** Absent where its circle is beside the menu. */
+    toggleDone?: () => void;
     /** Absent where the date itself can be pressed, or a visit is the date. */
     setDue?: (due: TaskDue | null) => void;
     requestDelete: () => void;
@@ -55,6 +56,8 @@ export interface TaskActionsInput {
   following?: Toggle;
   /** Starts a link to another task. Offered on the open task only. */
   onLink?: (relation: TaskRelation) => void;
+  /** Absent where there is no customer, or the text or call it came from decides who it is. */
+  onRemoveCustomer?: () => void;
 }
 
 interface Toggle {
@@ -92,9 +95,10 @@ export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
       group: "state",
       allowed:
         input.hasAccess &&
+        run.toggleDone !== undefined &&
         taskActionAllowed(input.task, input.task.done ? "reopen" : "complete"),
       checked: input.task.done,
-      onSelect: run.toggleDone,
+      onSelect: () => run.toggleDone?.(),
     },
     {
       id: "due",
@@ -134,6 +138,14 @@ export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
         label: t(labelKey),
         onSelect: () => input.onLink?.(id),
       })),
+    },
+    {
+      id: "remove-customer",
+      label: t("tasks.removeCustomer"),
+      icon: UserMinus,
+      group: "state",
+      allowed: input.onRemoveCustomer !== undefined,
+      onSelect: input.onRemoveCustomer,
     },
     {
       id: "following",

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +33,7 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.ActionGroup
+import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.LoadState

@@ -149,6 +149,7 @@ import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.imeHost
 import com.loonext.android.ui.theme.LoonextTheme
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -679,6 +680,8 @@ private fun ReadyShell(
     var sharePicker by remember(companyId) { mutableStateOf<IncomingShare?>(null) }
     var shareForThread by remember(companyId) { mutableStateOf<Pair<String, IncomingShare>?>(null) }
     val offline by graph.connectionWatch.offline.collectAsStateWithLifecycle()
+    val waitingToSend by remember(graph) { graph.outbox.rows.map { rows -> rows.any { !it.blocked } } }
+        .collectAsStateWithLifecycle(initialValue = false)
     var tab by rememberSaveable { mutableStateOf(ShellTab.ForYou) }
     val linePreferences = remember(context) { context.getSharedPreferences("phone-line", 0) }
     val linePreferenceKey = "${me.user_id}/$companyId"
@@ -959,6 +962,7 @@ private fun ReadyShell(
     CompositionLocalProvider(LocalOpenTrash provides { openTrash() }) {
     ReadyShellFrame(
         when {
+            offline && waitingToSend -> t("shell.offlineKept")
             offline -> t("shell.offline")
             staleWorkspace -> t("shell.serverUnreachable")
             else -> null
@@ -1140,6 +1144,7 @@ private fun ReadyShell(
                         onBack = { pop() },
                         onOpenConversation = { push(Overlay.Thread(it)) },
                         onOpenTask = { push(Overlay.Task(it)) },
+                        onOpenCall = { push(Overlay.Call(it)) },
                         onDialPhone = ::openDialer,
                         onTextPhone = { push(Overlay.Compose(prefillContactId = null, prefillPhone = it)) },
                         onOpenSettings = { push(Overlay.Settings(it)) },
@@ -1208,8 +1213,11 @@ private fun ReadyShell(
                         CallDetailScreen(
                             graph = graph,
                             companyId = companyId,
+                            me = hydratedMe,
                             sessionId = active.sessionId,
                             modifier = it,
+                            onComposeTo = { phone -> push(Overlay.Compose(null, prefillPhone = phone)) },
+                            onDeleted = { if (routeStack.lastOrNull() == active) pop() },
                             onOpenConversation = { id -> push(Overlay.Thread(id)) },
                             onOpenContact = { id -> push(Overlay.Contact(id)) },
                             onOpenTask = { id -> push(Overlay.Task(id)) },

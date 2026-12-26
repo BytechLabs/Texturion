@@ -132,7 +132,7 @@ import {
   loadNoteTaskLinks,
 } from "./core/message-tasks";
 import { loadNoteFiles } from "./core/note-files";
-import { galleryPage } from "./core/gallery";
+import { customerFiles, galleryPage } from "./core/gallery";
 
 const CONVERSATION_COLUMNS =
   "id,company_id,contact_id,contact_phone_e164,phone_number_id,status,is_spam,assigned_user_id," +
@@ -3207,7 +3207,11 @@ conversationsRoutes.delete(
 // Attachments gallery (D21 / APP-FEATURES-V2 §4.2 / TASKS.md T7.2)
 // ---------------------------------------------------------------------------
 
-/** GET /v1/conversations/:id/attachments: this conversation's photos and files. */
+/**
+ * GET /v1/conversations/:id/attachments: the photos and files of this
+ * conversation's customer. Their tasks are listed beside the conversation, so
+ * the photos on those tasks are too, whichever conversation they came from.
+ */
 conversationsRoutes.get(
   "/conversations/:id/attachments",
   requireCapability("conversations.read"),
@@ -3234,6 +3238,13 @@ conversationsRoutes.get(
       need: "read",
     });
 
-    return galleryPage(c, db, { conversationIds: [id] });
+    const contactId = conversation.contact_id as string | null;
+    const files = contactId
+      ? await customerFiles(c, db, contactId)
+      : { conversationIds: [], taskIds: [] };
+    return galleryPage(c, db, {
+      conversationIds: [...new Set([id, ...files.conversationIds])],
+      taskIds: files.taskIds,
+    });
   },
 );

@@ -139,7 +139,7 @@ fun SendLaterSheet(
             presets.forEach { preset ->
                 val at = preset.at ?: return@forEach
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SendLaterRow(preset.label, trailing = clockOf(at, zone)) {
+                SendLaterRow(preset.label, trailing = yourTime(at, zone)) {
                     haptics.tap()
                     onPick(at)
                 }
@@ -303,6 +303,8 @@ fun QuietHoursScheduleDialog(
     localHour: Int?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    /** It would go now, so there is no other time to pick. */
+    now: Boolean = false,
 ) {
     val locale = LocalAppLocale.current
     ConfirmDialog(
@@ -312,11 +314,18 @@ fun QuietHoursScheduleDialog(
         } else {
             t("thread.quietHoursAround", "hour" to TimestampFormat.compactWallHour(localHour, locale))
         } + " " + ScheduledSend.copy("quiet_hours_choice", locale),
-        confirmLabel = t("thread.scheduleAnyway"),
-        dismissLabel = t("thread.pickAnotherTime"),
+        confirmLabel = t(if (now) "thread.sendNow" else "thread.scheduleAnyway"),
+        dismissLabel = t(if (now) "common.cancel" else "thread.pickAnotherTime"),
         onDismiss = onDismiss,
         onConfirm = onConfirm,
     )
+}
+
+/** "11 AM for you", beside a time on the customer's clock. Nothing when both clocks read the same. */
+@Composable
+private fun yourTime(at: Instant, theirs: ZoneId): String? {
+    val yours = clockOf(at, ZoneId.systemDefault())
+    return if (TwoClocks.sameClock(yours, clockOf(at, theirs))) null else t("thread.sendLaterYours", "time" to yours)
 }
 
 /** "8:00 AM" in a given zone, in the device's locale. */

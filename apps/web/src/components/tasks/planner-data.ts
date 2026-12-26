@@ -9,7 +9,7 @@ import { apiFetch } from "@/lib/api/client";
 import { keys } from "@/lib/api/keys";
 import type { BookingCorrection, BusinessHours, TaskRepeat } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
-import { browserTimezone, formatTimestamp } from "@/lib/format/time";
+import { browserTimezone, formatScheduleDay, formatTimestamp } from "@/lib/format/time";
 
 import { dayKey, mondayOf, shiftDay, todayInZone } from "./day-keys";
 import { showBookingCorrection } from "./task-correction-toast";
@@ -341,6 +341,14 @@ function applied(week: PlannerWeek, change: BookingChange): PlannerWeek {
   };
 }
 
+/** "Sam is booked for Thursday, Jan 2." */
+export function bookedMessage(t: Translate, week: PlannerWeek, { assigneeIds, dates }: Pick<BookingChoice, "assigneeIds" | "dates">): string {
+  const when = dates.length === 1 ? formatScheduleDay(dates[0], t.locale) : t("tasks.planDayCount", { count: dates.length });
+  if (assigneeIds.length === 0) return t("tasks.planBookedNobody", { when });
+  const names = assigneeIds.map((id) => week.people.find((person) => person.id === id)?.name ?? t("tasks.teammate"));
+  return t("tasks.planBooked", { who: new Intl.ListFormat(t.locale, { style: "long", type: "conjunction" }).format(names), when });
+}
+
 export function usePlannerWeek(monday: string, task?: string) {
   const { companyId } = useActiveCompany();
   return useQuery({
@@ -458,12 +466,16 @@ export function useSaveBookings(monday: string, task?: string) {
       void client.invalidateQueries({ queryKey: keys.tasks.plannerWeeks(companyId) });
       void client.invalidateQueries({ queryKey: keys.tasks.lists(companyId) });
       void client.invalidateQueries({ queryKey: keys.tasks.details(companyId) });
+      // The customer's conversation says what is booked, and which yes still has no day.
+      void client.invalidateQueries({ queryKey: keys.tasks.checklists(companyId) });
+      void client.invalidateQueries({ queryKey: keys.quotes.all(companyId) });
     },
   });
 
-  function save(change: BookingChange, message: string) {
+  function save(change: BookingChange, message: string, onSaved?: () => void) {
     mutation.mutate(change, {
       onSuccess: ({ text, repeated, undo }) => {
+        onSaved?.();
         undoableToast({
           // A problem with it is said on the visit itself, which is now in view.
           message: [message, repeated && t("tasks.planEveryTime"), text && textNews(text, t)].filter(Boolean).join(" "),

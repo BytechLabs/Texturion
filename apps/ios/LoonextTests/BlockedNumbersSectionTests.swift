@@ -30,9 +30,7 @@ final class BlockedNumbersSectionTests: XCTestCase {
         try await keepPictures("thread banners", height: 700) { _ in
             VStack(spacing: 0) {
                 ComposerBannerCard(
-                    banner: .optedOut(carrierBlocked: false),
-                    fix: .removeOptOut,
-                    actions: [BannerAction(labelKey: BannerFix.removeOptOut.labelKey, run: nothing)],
+                    banner: .optedOut(carrierBlocked: true),
                     onReport: nothing
                 )
                 ComposerBannerCard(

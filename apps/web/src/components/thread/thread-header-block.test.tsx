@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ConversationDetail } from "@/lib/api/types";
 
-import { ALL_CATEGORIES_ON } from "./thread-filter";
 import { ThreadHeader } from "./thread-header";
 
 afterEach(cleanup);
@@ -84,11 +83,8 @@ function renderHeader() {
     <ThreadHeader
       conversation={CONVERSATION}
       contact={undefined}
-      onToggleContactPanel={vi.fn()}
-      panelOpen={false}
-      onOpenGallery={vi.fn()}
-      filter={ALL_CATEGORIES_ON}
-      onFilterChange={vi.fn()}
+      onOpenPanel={vi.fn()}
+      onAddName={vi.fn()}
     />,
   );
 }
@@ -109,6 +105,7 @@ describe("ThreadHeader block / unblock", () => {
   it("offers Block number, and confirms before blocking", () => {
     renderHeader();
     openOverflow();
+    fireEvent.keyDown(screen.getByText("Stop, block or delete"), { key: "ArrowRight" });
     fireEvent.click(screen.getByText("Block number"));
 
     expect(blockMutate).not.toHaveBeenCalled();
@@ -124,7 +121,7 @@ describe("ThreadHeader block / unblock", () => {
   it("offers Unblock number on a blocked thread, and marks the thread blocked", () => {
     rows.current = [{ id: "b-1", phone_e164: PHONE }];
     renderHeader();
-    expect(screen.getByRole("img", { name: "Blocked" })).toBeInstanceOf(Element);
+    expect(screen.getByText("Blocked")).toBeInstanceOf(Element);
     openOverflow();
     expect(screen.queryByText("Block number")).toBeNull();
     fireEvent.click(screen.getByText("Unblock number"));
@@ -133,7 +130,7 @@ describe("ThreadHeader block / unblock", () => {
 
   it("shows no blocked mark on an ordinary thread", () => {
     renderHeader();
-    expect(screen.queryByRole("img", { name: "Blocked" })).toBeNull();
+    expect(screen.queryByText("Blocked")).toBeNull();
   });
 
   it("hides the action from a role that may not mark spam", () => {
@@ -141,5 +138,6 @@ describe("ThreadHeader block / unblock", () => {
     renderHeader();
     openOverflow();
     expect(screen.queryByText("Block number")).toBeNull();
+    expect(screen.queryByText("Stop, block or delete")).toBeNull();
   });
 });

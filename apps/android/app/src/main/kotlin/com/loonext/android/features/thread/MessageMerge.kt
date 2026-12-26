@@ -46,13 +46,19 @@ fun mergeMessage(existing: Message, incoming: Message): Message {
 
 /**
  * [mergeFirstPage] for MESSAGES: identical ordering, except a fresh row may not
- * move a message's status backwards.
+ * move a message's status backwards, and a message deleted elsewhere goes.
  */
 fun mergeMessagesFirstPage(existing: List<Message>, fresh: List<Message>): List<Message> {
     val existingById = existing.associateBy { it.id }
+    val freshIds = fresh.mapTo(HashSet()) { it.id }
+    val (oldest, newest) = fresh.minOfOrNull { it.created_at } to fresh.maxOfOrNull { it.created_at }
+    // Between two rows of the page and not on it: somebody deleted it.
+    val kept = existing.filter {
+        it.id in freshIds || oldest == null || newest == null || it.created_at <= oldest || it.created_at >= newest
+    }
     val reconciled = fresh.map { row ->
         val prior = existingById[row.id]
         if (prior == null) row else mergeMessage(prior, row)
     }
-    return mergeFirstPage(existing, reconciled, { it.id }, { it.created_at })
+    return mergeFirstPage(kept, reconciled, { it.id }, { it.created_at })
 }

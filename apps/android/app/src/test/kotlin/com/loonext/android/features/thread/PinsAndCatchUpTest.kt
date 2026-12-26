@@ -91,7 +91,7 @@ class PinsAndCatchUpTest {
 
     @Test
     fun `the new strings exist in both languages`() {
-        val labels = listOf("thread.catchUpHint", "thread.catchUpRecap", "thread.notNow", "thread.pinnedJump")
+        val labels = listOf("recordMenu.catchUp", "thread.notNow", "thread.pinnedJump")
         for (locale in listOf("en", MessageLocale.FR_CA)) {
             for (key in labels) {
                 val text = AppStrings.translate(locale, key, emptyMap())
@@ -100,7 +100,6 @@ class PinsAndCatchUpTest {
             val pinCount = AppStrings.translate(locale, "thread.pinnedCount", mapOf("count" to "2"))
             assertTrue("$locale $pinCount", pinCount.contains("2") && !pinCount.contains("{count}"))
         }
-        assertEquals("Résumer cette conversation ?", AppStrings.translate(MessageLocale.FR_CA, "thread.catchUpHint", emptyMap()))
         assertEquals("Épinglés (2)", AppStrings.translate(MessageLocale.FR_CA, "thread.pinnedCount", mapOf("count" to "2")))
     }
 
@@ -108,10 +107,10 @@ class PinsAndCatchUpTest {
     fun `Catch me up is in the menu only when the thread offers it`() {
         fun ids(catchUp: Boolean) = conversationActions(
             ConversationActionsInput(
-                unread = false, closed = false, pinned = false, deferred = false, muted = false,
-                followed = false, spam = false, blocked = false, optOut = null,
+                unread = false, closed = false, waiting = false, urgent = false, pinned = false, hasReminder = false, muted = false,
+                followed = false, hears = true, spam = false, blocked = false, optOut = null,
                 viewer = RecordViewer(canWrite = true, canDelete = true), hasMembers = true,
-                surface = ConversationSurface(canOpen = false, hasGallery = true, hasCatchUp = catchUp, hasNewTask = true),
+                surface = ConversationSurface(canOpen = false, hasCatchUp = catchUp),
             ),
         ).visibleIds()
         assertTrue("catch-up" in ids(catchUp = true))

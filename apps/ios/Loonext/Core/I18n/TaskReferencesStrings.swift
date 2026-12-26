@@ -20,7 +20,7 @@ enum TaskReferencesStrings {
             "taskRefs.relBlocks": "Blocks",
             "taskRefs.relParent": "Part of",
             "taskRefs.relSubTask": "Sub-tasks",
-            "taskRefs.removeLink": "Remove link to {task}",
+            "taskRefs.removeLink": "Remove link",
             "taskRefs.stateDone": "Done",
             "taskRefs.stateOpen": "Open",
             "taskRefs.errHasParent": "That task already has a parent. Remove the parent first.",
@@ -49,14 +49,6 @@ enum TaskReferencesStrings {
             "taskRefs.outConversation": "Linked to the conversation with {name}",
             "taskRefs.outTask": "Linked to {task}",
             "taskRefs.outOther": "Linked to another record",
-            "taskRefs.histBlockedByAdded": "{by} marked this as blocked by {task}",
-            "taskRefs.histBlockedByRemoved": "{by} removed the block by {task}",
-            "taskRefs.histBlocksAdded": "{by} marked this as blocking {task}",
-            "taskRefs.histBlocksRemoved": "{by} stopped this blocking {task}",
-            "taskRefs.histParentAdded": "{by} made {task} the parent of this task",
-            "taskRefs.histParentRemoved": "{by} removed {task} as the parent",
-            "taskRefs.histSubTaskAdded": "{by} added {task} as a sub-task",
-            "taskRefs.histSubTaskRemoved": "{by} removed the sub-task {task}",
         ],
         frCA: [
             // ── Relations ────────────────────────────────────────────────────
@@ -64,7 +56,7 @@ enum TaskReferencesStrings {
             "taskRefs.relBlocks": "Bloque",
             "taskRefs.relParent": "Fait partie de",
             "taskRefs.relSubTask": "Sous-tâches",
-            "taskRefs.removeLink": "Retirer le lien avec {task}",
+            "taskRefs.removeLink": "Retirer le lien",
             "taskRefs.stateDone": "Terminée",
             "taskRefs.stateOpen": "Ouverte",
             "taskRefs.errHasParent":
@@ -96,14 +88,6 @@ enum TaskReferencesStrings {
             "taskRefs.outConversation": "Liée à la conversation avec {name}",
             "taskRefs.outTask": "Liée à {task}",
             "taskRefs.outOther": "Liée à un autre élément",
-            "taskRefs.histBlockedByAdded": "{by} a indiqué que celle-ci est bloquée par {task}",
-            "taskRefs.histBlockedByRemoved": "{by} a retiré le blocage par {task}",
-            "taskRefs.histBlocksAdded": "{by} a indiqué que celle-ci bloque {task}",
-            "taskRefs.histBlocksRemoved": "{by} a indiqué que celle-ci ne bloque plus {task}",
-            "taskRefs.histParentAdded": "{by} a fait de {task} la tâche parente",
-            "taskRefs.histParentRemoved": "{by} a retiré {task} comme tâche parente",
-            "taskRefs.histSubTaskAdded": "{by} a ajouté {task} comme sous-tâche",
-            "taskRefs.histSubTaskRemoved": "{by} a retiré la sous-tâche {task}",
         ]
     )
 }

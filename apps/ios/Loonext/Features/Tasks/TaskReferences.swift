@@ -426,28 +426,6 @@ func taskReferenceSentence(_ item: TaskFeedItem, by: String, locale: String?) ->
     }
 }
 
-/// The sentence for a `link_added` / `link_removed` event.
-func taskLinkSentence(_ item: TaskFeedItem, by: String, locale: String?) -> String {
-    let removed = item.event == "link_removed"
-    let side = removed ? item.from : item.to
-    let relation = side?["relation"]?.stringValue ?? ""
-    let number = side?["number"]?.intValue
-    let title = side?["title"]?.stringValue ?? ""
-    let other = number.map { "\(taskNumberLabel($0)) \(title)" } ?? title
-    let key: String
-    switch (relation, removed) {
-    case (TaskRelation.blockedBy, false): key = "taskRefs.histBlockedByAdded"
-    case (TaskRelation.blockedBy, true): key = "taskRefs.histBlockedByRemoved"
-    case (TaskRelation.blocks, false): key = "taskRefs.histBlocksAdded"
-    case (TaskRelation.blocks, true): key = "taskRefs.histBlocksRemoved"
-    case (TaskRelation.parent, false): key = "taskRefs.histParentAdded"
-    case (TaskRelation.parent, true): key = "taskRefs.histParentRemoved"
-    case (_, false): key = "taskRefs.histSubTaskAdded"
-    case (_, true): key = "taskRefs.histSubTaskRemoved"
-    }
-    return AppStrings.translate(locale, key, ["by": by, "task": other])
-}
-
 // MARK: - The picker's rows
 
 /// One thing the `#` picker offers.

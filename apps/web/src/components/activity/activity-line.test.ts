@@ -9,6 +9,7 @@ import { makeTranslate } from "@/i18n/translate";
 import type { ActivityItem } from "@/lib/api/record-activity";
 
 import { activityLine } from "./activity-line";
+import { latestOfEach } from "./task-edit";
 
 const t = makeTranslate("en");
 const tFr = makeTranslate("fr-CA");
@@ -82,5 +83,62 @@ describe("#725 an automated text on the timeline", () => {
     );
     expect(say(text({ automated: true, automation: null }))).toBe("Text sent automatically");
     expect(say(text({ automated: false }))).toBe("Text sent");
+  });
+});
+
+describe("a change to a task", () => {
+  const edit = (field: string, from: unknown, to: unknown): ActivityItem =>
+    ({ ...step("edited", { field, from, to }), category: "change" });
+  const none = { contact_id: null, conversation_id: null };
+  const maria = { contact_id: "a0000000-1", conversation_id: "b0000000-1" };
+  const link = { relation: "blocks", task_id: "t4", number: 4, title: "Order the tile" };
+  const weekly = { kind: "schedule", unit: "week", every: 1, weekdays: [2], ends_kind: "never", paused: false };
+
+  it.each([
+    ["customer", none, maria, "Added the customer"],
+    ["customer", maria, { ...none, contact_id: "a0000000-2" }, "Changed the customer"],
+    ["customer", maria, none, "Removed the customer"],
+    ["confirmation", null, "2026-12-26T15:27:35Z", "Customer confirmed"],
+    ["confirmation", "2026-12-26T15:27:35Z", null, "Took back the confirmation"],
+    ["description", "Old words", "New words", "Changed the details"],
+    ["reminders", false, true, "Turned reminders off"],
+    ["reminders", true, false, "Turned reminders on"],
+    ["repeat", null, weekly, "Repeats every Tuesday"],
+    ["repeat", weekly, null, "Stopped it repeating"],
+    ["link_added", null, link, "Linked T-4 Order the tile"],
+    ["link_removed", link, null, "Unlinked T-4 Order the tile"],
+    ["due", null, "2026-12-24", "Set due date to Dec 24"],
+    ["priority", "normal", "urgent", "Changed priority from Normal to Urgent"],
+    ["status", "open", "closed", "Changed status from Open to Closed"],
+  ])("%s reads as words, never as a code", (field, from, to, said) => {
+    expect(say(edit(field, from, to))).toBe(said);
+  });
+
+  it("says it in French too", () => {
+    expect(say(edit("customer", maria, none), tFr)).toBe("Client retiré");
+    expect(say(edit("status", "open", "closed"), tFr)).not.toContain("open");
+  });
+});
+
+describe(latestOfEach, () => {
+  it("says how each thing stands, not every turn it took", () => {
+    const steps: [string, Record<string, unknown>?][] = [
+      ["reopened"],
+      ["completed"],
+      ["edited", { field: "customer", to: null }],
+      ["edited", { field: "due", to: "2026-12-24" }],
+      ["edited", { field: "customer", to: { contact_id: "a1" } }],
+      ["edited", { field: "link_removed", from: { task_id: "t4" } }],
+      ["edited", { field: "link_added", to: { task_id: "t4" } }],
+      ["edited", { field: "link_added", to: { task_id: "t5" } }],
+      ["unassigned", { from_user_id: "u1" }],
+      ["assigned", { to_user_id: "u2" }],
+      ["assigned", { to_user_id: "u1" }],
+      ["text_out"],
+      ["text_out"],
+      ["created"],
+    ];
+    const newest = steps.map(([kind, payload], at) => ({ ...step(kind, payload), id: String(at) }));
+    expect(latestOfEach(newest).map((item) => item.id)).toStrictEqual(["0", "2", "3", "5", "7", "8", "9", "11", "12", "13"]);
   });
 });

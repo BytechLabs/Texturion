@@ -247,14 +247,18 @@ final class AppGraph {
         let prefs = AppPrefs()
         let supabaseAuth = SupabaseAuth(transport: transport)
         let offlineReads = transport is URLSessionHTTPClient ? StoreCache() : nil
+        let outboxStore = outboxStore ?? Outbox()
         let api = ApiClient(
-            sessionStore: sessionStore, auth: supabaseAuth, transport: transport, offlineReads: offlineReads
+            sessionStore: sessionStore, auth: supabaseAuth, transport: transport, offlineReads: offlineReads,
+            savedTicks: { await outboxStore.savedTicks(of: sessionStore.current()?.userId) }
         )
         let realtime = RealtimeClient()
         let meApi = MeApi(api: api)
         let outbox = OutboxCoordinator(
-            store: outboxStore ?? Outbox(),
+            store: outboxStore,
             repository: MessagingRepository(api: api),
+            tasks: TaskMutations(api: api),
+            files: MultipartClient(api: api, sessionStore: sessionStore),
             sessionStore: sessionStore
         )
 

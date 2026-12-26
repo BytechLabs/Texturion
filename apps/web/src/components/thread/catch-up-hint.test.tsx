@@ -21,30 +21,28 @@ function renderHint() {
 describe(CatchUpHint, () => {
   it("is announced, and its two answers are real buttons", () => {
     renderHint();
-    const status = screen.getByRole("status");
-    expect(status.textContent).toContain("Catch up on this conversation?");
-    expect(screen.getByRole("button", { name: "Recap" })).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Catch me up" })).toBeInstanceOf(Element);
     expect(screen.getByRole("button", { name: "Not now" })).toBeInstanceOf(Element);
   });
 
-  it("says what Recap does before it is pressed, since pressing it is what costs", () => {
+  it("says what it does before it is pressed, since pressing it is what costs", () => {
     renderHint();
-    expect(screen.getByRole("button", { name: "Recap" }).getAttribute("title")).toBe(
+    expect(screen.getByRole("button", { name: "Catch me up" }).getAttribute("title")).toBe(
       "Lou reads the recent messages",
     );
   });
 
-  it("asks on Recap and dismisses on Not now", () => {
+  it("asks when it is pressed and goes away on Not now", () => {
     const handlers = renderHint();
-    fireEvent.click(screen.getByText("Recap"), { detail: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Catch me up" }), { detail: 1 });
     expect(handlers.onRecap).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByText("Not now"), { detail: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }), { detail: 1 });
     expect(handlers.onNotNow).toHaveBeenCalledOnce();
   });
 
   it("dismisses on Escape from inside it, and hands focus back", () => {
     const handlers = renderHint();
-    fireEvent.keyDown(screen.getByText("Not now"), { key: "Escape" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Not now" }), { key: "Escape" });
     expect(handlers.onNotNow).toHaveBeenCalledOnce();
     expect(handlers.onRecap).not.toHaveBeenCalled();
     expect(handlers.returnFocus).toHaveBeenCalledOnce();
@@ -58,10 +56,10 @@ describe(CatchUpHint, () => {
   it("hands focus back after a keyboard answer and not after a tap", () => {
     const handlers = renderHint();
     // Enter or Space on a button fires a click whose detail is 0.
-    fireEvent.click(screen.getByText("Not now"), { detail: 0 });
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }), { detail: 0 });
     expect(handlers.returnFocus).toHaveBeenCalledOnce();
 
-    fireEvent.click(screen.getByText("Recap"), { detail: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Catch me up" }), { detail: 1 });
     expect(handlers.returnFocus).toHaveBeenCalledOnce();
   });
 

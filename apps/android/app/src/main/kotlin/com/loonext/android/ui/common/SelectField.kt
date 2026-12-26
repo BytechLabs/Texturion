@@ -1,18 +1,20 @@
 package com.loonext.android.ui.common
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -59,6 +62,7 @@ data class SelectOption<T>(
  * [label] is the question the field answers, spoken with the answer
  * ("Role: Member") for a screen reader.
  * [triggerIcon] uses a paper button for choices in a screen header.
+ * [quiet] is the words and the arrow alone, for a list with one on every row.
  */
 @Composable
 fun <T> SelectField(
@@ -71,6 +75,7 @@ fun <T> SelectField(
     label: String? = null,
     fillWidth: Boolean = false,
     triggerIcon: ImageVector? = null,
+    quiet: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
     val chosen = options.firstOrNull { it.value == selected }
@@ -83,6 +88,8 @@ fun <T> SelectField(
                 enabled = enabled,
                 onClick = { open = true },
             )
+        } else if (quiet) {
+            QuietTrigger(text, label, enabled) { open = true }
         } else {
             SelectTrigger(
                 text = text,
@@ -132,6 +139,27 @@ fun <T> SelectField(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun QuietTrigger(text: String, label: String?, enabled: Boolean, onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                role = Role.DropdownList
+                if (label != null) contentDescription = "$label: $text"
+            }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = ink)
+        Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = ink, modifier = Modifier.size(IconSize.Default))
     }
 }
 

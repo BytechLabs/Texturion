@@ -1,6 +1,7 @@
 package com.loonext.android.features.contacts
 
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
@@ -60,7 +61,6 @@ import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api

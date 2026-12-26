@@ -512,6 +512,16 @@ data class CompanyMfaSetup(
 @Serializable
 data class TeamMfaProgress(val enrolled: Int, val total: Int)
 
+@Serializable
+data class MoneyBack(
+    /** The last moment it can be asked for. */
+    val until: String,
+    val asked_at: String? = null,
+)
+
+@Serializable
+data class MoneyBackAnswer(val money_back: MoneyBack)
+
 /** GET /v1/company and the GET /v1/me `company` hydration. */
 @Serializable
 data class CompanyView(
@@ -567,6 +577,8 @@ data class CompanyView(
      * the honest answer for somebody who cannot see the card anyway.
      */
     val winback_dismissed_at: String? = null,
+    /** The 30-day guarantee. Null once it is over, and for everybody but the owner. */
+    val money_back: MoneyBack? = null,
     /** #481: what a departing owner's customers are told. Null = off. */
     val offramp_message: String? = null,
     val offramp_opted_in_at: String? = null,

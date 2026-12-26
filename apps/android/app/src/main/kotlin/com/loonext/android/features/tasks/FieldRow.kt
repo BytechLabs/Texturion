@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
@@ -54,6 +56,8 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.loonext.android.features.thread.LeadTone
+import com.loonext.android.features.thread.colors
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
 
@@ -77,18 +81,26 @@ internal fun fieldLinePadding(style: TextStyle): Dp {
 internal fun FieldRow(
     icon: ImageVector,
     modifier: Modifier = Modifier,
+    /** In the colour of everything late, as in the conversation. */
+    late: Boolean = false,
+    iconInk: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     /** A button with words, which goes under the value when the text is large. */
     wideAction: (@Composable () -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val largeText = LocalDensity.current.fontScale > LARGE_TEXT_SCALE
-    Row(modifier.fillMaxWidth().padding(start = TASK_ROW_START, end = ROW_END)) {
+    val colors = if (late) LeadTone.LATE.colors() else null
+    Row(
+        modifier.fillMaxWidth()
+            .then(if (colors != null) Modifier.background(colors.fill) else Modifier)
+            .padding(start = TASK_ROW_START, end = ROW_END),
+    ) {
         Box(Modifier.size(TASK_TOUCH), contentAlignment = Alignment.Center) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = colors?.ink ?: iconInk,
                 modifier = Modifier.size(IconSize.Large),
             )
         }
@@ -113,12 +125,14 @@ internal fun FieldButton(
     empty: Boolean = false,
     label: String? = null,
     color: Color = MaterialTheme.colorScheme.onSurface,
+    weight: FontWeight? = null,
 ) {
     val style = MaterialTheme.typography.bodyLarge
     val name = label?.let { "$it: $text" }
     Text(
         text,
         style = style,
+        fontWeight = weight,
         color = if (empty) MaterialTheme.colorScheme.onSurfaceVariant else color,
         modifier = modifier
             .fillMaxWidth()
@@ -160,6 +174,8 @@ internal fun FieldText(
     references: ReferenceSource? = null,
     /** Counts the saves that failed: what was typed stays, and leaving the field tries again. */
     saveFailures: Int = 0,
+    /** It was just asked for, so the keyboard comes up with it. */
+    startsFocused: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
@@ -168,7 +184,7 @@ internal fun FieldText(
     var saved by remember { mutableStateOf(value) }
     var failures by remember { mutableIntStateOf(saveFailures) }
     var focused by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(startsFocused) }
     val currentOnSave by rememberUpdatedState(onSave)
 
     // During composition, because a key pressed before an effect runs would be undone by it.

@@ -37,7 +37,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function memberStub(): SupabaseStub {
+function memberStub(conversations: Record<string, unknown>[] = [{ id: CONV_ID }]): SupabaseStub {
   const sb = supabaseStub(env);
   sb.on(
     "POST",
@@ -47,7 +47,7 @@ function memberStub(): SupabaseStub {
   // #106: no access rules → the member caller is unrestricted.
   sb.on("POST", "/rest/v1/rpc/member_number_levels", () => []);
   // The conversation existence gate (findConversation).
-  sb.on("GET", "/rest/v1/conversations", () => [{ id: CONV_ID }]);
+  sb.on("GET", "/rest/v1/conversations", () => conversations);
   // #16 egress-claim stubs every non-empty page needs (mirrors the
   // egressStubs helper in routes/attachments.test.ts).
   sb.on("GET", "/rest/v1/companies", () => [
@@ -685,5 +685,33 @@ describe("the gallery serves derivatives", () => {
     );
     const body = await res.json<{ data: { variant: string }[] }>();
     expect(body.data[0].variant).toBe("original");
+  });
+
+  it("holds the customer's files from their tasks and other conversations too", async () => {
+    const contactId = "dddddddd-1111-4222-8333-444444444444";
+    const earlierId = "bbbbbbbb-1111-4222-8333-444444444444";
+    const taskId = "cccccccc-1111-4222-8333-444444444444";
+    const sb = memberStub([
+      { id: CONV_ID, contact_id: contactId, phone_number_id: null },
+      { id: earlierId, contact_id: contactId, phone_number_id: null },
+    ]);
+    sb.on("GET", "/rest/v1/tasks", () => [{ id: taskId }]);
+    sb.on("GET", "/rest/v1/message_attachments", () => []);
+    sb.on("POST", FILES_RPC, () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(
+      app,
+      env,
+      await auth.token(),
+      `/v1/conversations/${CONV_ID}/attachments`,
+      { companyId: COMPANY_ID },
+    );
+    expect(res.status).toBe(200);
+    expect(sb.find("GET", "/rest/v1/tasks")[0].url.searchParams.get("contact_id")).toBe(`eq.${contactId}`);
+    expect(sb.find("POST", FILES_RPC)[0].body).toMatchObject({
+      p_conversation_ids: [CONV_ID, earlierId],
+      p_task_ids: [taskId],
+    });
   });
 });

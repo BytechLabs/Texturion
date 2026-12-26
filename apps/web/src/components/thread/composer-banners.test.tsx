@@ -114,7 +114,7 @@ describe("the note-only banner (#363/#348)", () => {
 });
 
 describe("#253 reporting the failure you are looking at", () => {
-  it("offers a report path from every banner, including the fixable ones", () => {
+  it("offers a report path from every banner about something of ours, including the fixable ones", () => {
     // The tempting rule is "no report link where the reader has a remedy". But
     // deciding which failures deserve a voice is the asymmetry #253 is about:
     // a report we did not need costs one read, and one we never got costs a
@@ -127,12 +127,13 @@ describe("#253 reporting the failure you are looking at", () => {
       { kind: "read_only" },
       { kind: "number_access" },
       { kind: "opt_out_hint" },
-      { kind: "opted_out", carrierBlocked: true },
       { kind: "subscription", status: "past_due" },
     ];
     for (const banner of kinds) {
       expect(render(banner), banner.kind).toContain("Report this");
     }
+    // A customer who wants no texts isn't a failure.
+    expect(render({ kind: "opted_out", carrierBlocked: true })).not.toContain("Report this");
   });
 
   it("keeps the way out of the problem louder than the report", () => {

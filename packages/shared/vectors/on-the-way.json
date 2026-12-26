@@ -1,0 +1,162 @@
+[
+  {
+    "name": "nobody sent one",
+    "texts": [
+      {
+        "direction": "outbound",
+        "body": "See you Thursday!",
+        "created_at": "2026-11-12T15:00:00Z",
+        "sent_by_user_id": "sam",
+        "status": "delivered"
+      }
+    ],
+    "now": "2026-11-12T15:05:00Z",
+    "way": null
+  },
+  {
+    "name": "just sent, to five minutes",
+    "texts": [
+      {
+        "direction": "outbound",
+        "body": "On my way - about 20 minutes.",
+        "created_at": "2026-11-12T15:03:20Z",
+        "sent_by_user_id": "sam",
+        "status": "delivered"
+      }
+    ],
+    "now": "2026-11-12T15:04:00Z",
+    "way": {
+      "by": "sam",
+      "there_at": "2026-11-12T15:25:00Z",
+      "driving": true
+    }
+  },
+  {
+    "name": "in French, with the business's name around it",
+    "texts": [
+      {
+        "direction": "outbound",
+        "body": "Plomberie Roy : En route - environ 45 minutes.",
+        "created_at": "2026-11-12T15:00:00Z",
+        "sent_by_user_id": "lou",
+        "status": "delivered"
+      }
+    ],
+    "now": "2026-11-12T15:30:00Z",
+    "way": {
+      "by": "lou",
+      "there_at": "2026-11-12T15:45:00Z",
+      "driving": true
+    }
+  },
+  {
+    "name": "a few minutes late is still on the way",
+    "texts": [
+      {
+        "direction": "outbound",
+        "body": "On my way - about 20 minutes.",
+        "created_at": "2026-11-12T15:00:00Z",
+        "sent_by_user_id": "sam",
+        "status": "delivered"
+      }
+    ],
+    "now": "2026-11-12T15:34:00Z",
+    "way": {
+      "by": "sam",
+      "there_at": "2026-11-12T15:20:00Z",
+      "driving": true
+    }
+  },
+  {
+    "name": "there by now, and not offered again",
+    "texts": [
+      {
+        "direction": "outbound",
+        "body": "On my way - about 20 minutes.",
+        "created_at": "2026-11-12T15:00:00Z",
+        "sent_by_user_id": "sam",
+        "status": "delivered"
+      }
+    ],
+    "now": "2026-11-12T16:00:00Z",
+    "way": {
+      "by": "sam",
+      "there_at": "2026-11-12T15:20:00Z",
+      "driving": false
+    }
+  },
+  {
+    "name": "a visit long over",
+    "texts": [
+      {
+        "direction": "outbound",
+        "body": "On my way - about 20 minutes.",
+        "created_at": "2026-11-12T08:00:00Z",
+        "sent_by_user_id": "sam",
+        "status": "delivered"
+      }
+    ],
+    "now": "2026-11-12T15:00:00Z",
+    "way": null
+  },
+  {
+    "name": "the last one counts",
+    "texts": [
+      {
+        "direction": "outbound",
+        "body": "On my way - about 20 minutes.",
+        "created_at": "2026-11-12T15:00:00Z",
+        "sent_by_user_id": "sam",
+        "status": "delivered"
+      },
+      {
+        "direction": "outbound",
+        "body": "On my way - about 30 minutes.",
+        "created_at": "2026-11-12T15:10:00Z",
+        "sent_by_user_id": "lee",
+        "status": "delivered"
+      },
+      {
+        "direction": "outbound",
+        "body": "On my way - about 20 minutes.",
+        "created_at": "2026-11-12T14:00:00Z",
+        "sent_by_user_id": "ana",
+        "status": "delivered"
+      }
+    ],
+    "now": "2026-11-12T15:12:00Z",
+    "way": {
+      "by": "lee",
+      "there_at": "2026-11-12T15:40:00Z",
+      "driving": true
+    }
+  },
+  {
+    "name": "one that didn't go says nothing",
+    "texts": [
+      {
+        "direction": "outbound",
+        "body": "On my way - about 20 minutes.",
+        "created_at": "2026-11-12T15:00:00Z",
+        "sent_by_user_id": "sam",
+        "status": "failed"
+      }
+    ],
+    "now": "2026-11-12T15:01:00Z",
+    "way": null
+  },
+  {
+    "name": "a customer's own words say nothing about the crew",
+    "texts": [
+      {
+        "direction": "inbound",
+        "body": "On my way - about 20 minutes.",
+        "created_at": "2026-11-12T15:00:00Z",
+        "sent_by_user_id": null,
+        "status": "received"
+      }
+    ],
+    "now": "2026-11-12T15:01:00Z",
+    "way": null
+  }
+]

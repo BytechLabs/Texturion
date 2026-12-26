@@ -181,6 +181,25 @@ export function followUpPresets(
 export type DeferralKind = "snooze" | "follow_up";
 
 /**
+ * Which ladder "Remind me later" offers, so nobody has to choose between two. With our
+ * text the last one, somebody is waiting for their answer and will chase them in days.
+ * With theirs the last one, they are waiting for ours.
+ */
+export function laterKind(lastDirection: string | null | undefined): DeferralKind {
+  return lastDirection === "outbound" ? "follow_up" : "snooze";
+}
+
+/** The times of one ladder, soonest first. On a Friday "In 3 days" and "Next week" are one Monday, offered once. */
+export function laterPresets(
+  kind: DeferralKind,
+  now: Date | number = new Date(),
+): { id: string; label: string; at: number }[] {
+  return (kind === "follow_up" ? followUpPresets(now) : snoozePresets(now))
+    .toSorted((a, b) => a.at - b.at)
+    .filter((preset, index, all) => preset.at !== all[index - 1]?.at);
+}
+
+/**
  * Is a custom instant one the API will accept?
  *
  * Mirrors the route's two gates so a client can say so before the round trip

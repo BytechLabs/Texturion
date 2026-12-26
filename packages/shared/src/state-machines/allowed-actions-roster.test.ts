@@ -98,7 +98,7 @@ const ROSTER: Record<string, Served> = {
   },
   payment_request: {
     api: "apps/api/src/routes/payments.ts",
-    web: "apps/web/src/components/thread/payment-strip.tsx",
+    web: "apps/web/src/components/thread/payment-lines.tsx",
     android: `${ANDROID  }features/thread/PaymentStrip.kt`,
     ios: `${IOS  }Features/Payments/ThreadPayments.swift`,
   },
@@ -116,7 +116,7 @@ const ROSTER: Record<string, Served> = {
   },
   quote: {
     api: "apps/api/src/routes/quotes.ts",
-    web: "apps/web/src/components/thread/quote-strip.tsx",
+    web: "apps/web/src/components/thread/quote-lines.tsx",
     android: `${ANDROID  }features/thread/ThreadQuotes.kt`,
     ios: `${IOS  }Features/Quotes/ThreadQuotes.swift`,
   },

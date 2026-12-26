@@ -495,6 +495,16 @@ struct TeamMfaProgress: Codable, Sendable {
     let total: Int
 }
 
+struct MoneyBack: Codable, Equatable, Sendable {
+    /// The last moment it can be asked for.
+    let until: String
+    let asked_at: String?
+}
+
+struct MoneyBackAnswer: Decodable, Sendable {
+    let money_back: MoneyBack
+}
+
 /// GET /v1/company and the GET /v1/me `company` hydration.
 struct CompanyView: Codable, Sendable {
     let id: String
@@ -540,6 +550,8 @@ struct CompanyView: Codable, Sendable {
     /// business reading the owner's decisions about leaving off their own boot
     /// payload.
     let winback_dismissed_at: String?
+    /// The 30-day guarantee. Nil once it is over, and for everybody but the owner.
+    let money_back: MoneyBack?
     /// #481: what a departing owner's customers are told. Nil = off.
     let offramp_message: String?
     let offramp_opted_in_at: String?

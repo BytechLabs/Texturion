@@ -246,7 +246,3 @@ extension QuickAddResult {
         return dueHasTime ? TaskDue(at: at) : TaskDue(day: taskDateKey(at))
     }
 }
-
-private func oneLine(_ text: String) -> String {
-    text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-}

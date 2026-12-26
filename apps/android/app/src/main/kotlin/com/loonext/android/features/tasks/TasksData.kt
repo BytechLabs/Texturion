@@ -1,6 +1,7 @@
 package com.loonext.android.features.tasks
 
 import com.loonext.android.core.data.taskAddressJson
+import com.loonext.android.core.model.ChecklistChange
 import com.loonext.android.core.model.AttachmentUrl
 import com.loonext.android.core.model.BulkTasksResult
 import com.loonext.android.core.model.Member
@@ -15,15 +16,19 @@ import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.model.TaskLabel
 import com.loonext.android.core.model.TaskRepeat
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import com.loonext.android.core.net.ApiClient
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import com.loonext.android.core.model.JobPhotoLink
+import com.loonext.android.core.model.JobPhotoShare
 import com.loonext.android.core.net.pathSegment
 import java.time.ZoneId
 
@@ -104,6 +109,16 @@ class TaskMutations(private val api: ApiClient) {
      */
     suspend fun shareJobPhotos(companyId: String, taskId: String): JobPhotoLink =
         api.post("/v1/tasks/${pathSegment(taskId)}/photos/share", companyId = companyId)
+
+    /** D224: texts the customer their photos. */
+    suspend fun sendJobPhotos(companyId: String, taskId: String): JobPhotoShare =
+        api.post("/v1/tasks/${pathSegment(taskId)}/photos/send", companyId = companyId)
+
+    /** D224: says whether one visit's photos are before or after. Null takes the label off. */
+    suspend fun labelJobPhotos(companyId: String, taskId: String, noteId: String, phase: String?) {
+        val body = buildJsonObject { put("work_phase", phase) }
+        api.raw("PATCH", "/v1/tasks/${pathSegment(taskId)}/photos/${pathSegment(noteId)}", body = body.toString(), companyId = companyId)
+    }
 
     /** #294 — the customer should not be able to open it any more. */
     suspend fun revokeJobPhotos(companyId: String, taskId: String) {
@@ -272,35 +287,52 @@ class TaskMutations(private val api: ApiClient) {
         )
 
     /**
-     * THE one completion path (D14/T2): flip done on the SOURCE MESSAGE.
-     * Idempotent server-side; derived task done updates ride message.status.
+     * D64: the done write for ANY task, branched on its source (D14/T2). A message task
+     * writes its source message; a task promoted from a call has no message and owns its
+     * done state, so it is written on the task itself. The API answers 422 if a message
+     * task is patched there. Screens call OutboxCoordinator.setTaskDone, which keeps the
+     * tick when there is no signal.
      */
-    suspend fun setDone(companyId: String, messageId: String, done: Boolean): Message =
-        api.patch(
-            "/v1/messages/${pathSegment(messageId)}",
+    suspend fun setTaskDone(
+        companyId: String,
+        taskId: String?,
+        messageId: String?,
+        done: Boolean,
+        expectedUserId: String? = null,
+    ) {
+        val id = requireNotNull(messageId ?: taskId)
+        // The answer is a raw row; nothing here reads it, so it is not decoded as one.
+        api.patch<JsonObject, JsonObject>(
+            if (messageId != null) "/v1/messages/${pathSegment(id)}" else "/v1/tasks/${pathSegment(id)}",
             buildJsonObject { put("done", done) },
             companyId = companyId,
+            expectedUserId = expectedUserId,
         )
-
-    /**
-     * D64: the done write for ANY task, branched on its source. A message task
-     * writes its source message (above); a task promoted from a call has no
-     * message and owns its done state, so it is written on the task itself.
-     * The API answers 422 if a message task is patched here.
-     */
-    suspend fun setTaskDone(companyId: String, taskId: String, messageId: String?, done: Boolean) {
-        if (messageId != null) setDone(companyId, messageId, done)
-        else setCallTaskDone(companyId, taskId, done)
     }
 
-    /** D64: the done write for a task with no message (see [setTaskDone]). */
-    suspend fun setCallTaskDone(companyId: String, taskId: String, done: Boolean) {
-        // The answer is the raw task row; nothing here reads it, so it is not decoded as one.
-        api.patch<JsonObject, JsonObject>(
-            "/v1/tasks/${pathSegment(taskId)}",
-            buildJsonObject { put("done", done) },
-            companyId = companyId,
-        )
+    /** D236: sends one change to a task's checklist. Screens call OutboxCoordinator.changeChecklist. */
+    suspend fun changeChecklist(companyId: String, taskId: String, change: ChecklistChange, expectedUserId: String? = null) {
+        val path = "/v1/tasks/${pathSegment(taskId)}/checklist"
+        val (method, target, body) = when {
+            change.remove != null -> Triple("DELETE", "$path/${pathSegment(change.remove)}", null)
+            change.add != null -> Triple(
+                "POST",
+                path,
+                buildJsonObject {
+                    put("items", Json.encodeToJsonElement(change.add))
+                    if (change.at != null) put("at", change.at)
+                },
+            )
+            else -> Triple(
+                "PATCH",
+                "$path/${pathSegment(requireNotNull(change.id))}",
+                buildJsonObject {
+                    if (change.text != null) put("text", change.text)
+                    if (change.done != null) put("done", change.done)
+                },
+            )
+        }
+        api.raw(method, target, body = body?.toString(), companyId = companyId, expectedUserId = expectedUserId)
     }
 
     /**
@@ -334,21 +366,6 @@ class TaskMutations(private val api: ApiClient) {
         }
     }
 
-    /** Task discussion: an internal note linked to a live task (D-D). */
-    suspend fun postNote(
-        companyId: String,
-        conversationId: String,
-        body: String,
-        taskId: String,
-    ): Message = api.post(
-        "/v1/conversations/${pathSegment(conversationId)}/notes",
-        buildJsonObject {
-            put("body", body)
-            put("task_id", taskId)
-        },
-        companyId = companyId,
-    )
-
     /** One page of a task's history and comments, newest page first (#689). */
     suspend fun activity(
         companyId: String,
@@ -360,12 +377,20 @@ class TaskMutations(private val api: ApiClient) {
         companyId = companyId,
     )
 
-    suspend fun addComment(companyId: String, taskId: String, body: String): TaskFeedItem =
-        api.post(
-            "/v1/tasks/${pathSegment(taskId)}/comments",
-            buildJsonObject { put("body", body) },
-            companyId = companyId,
-        )
+    /** [commentId] is the comment's own id, so sending it twice saves it once (D226). */
+    suspend fun addComment(
+        companyId: String,
+        taskId: String,
+        body: String,
+        commentId: String,
+        expectedUserId: String?,
+    ): TaskFeedItem = api.post(
+        "/v1/tasks/${pathSegment(taskId)}/comments",
+        buildJsonObject { put("body", body) },
+        companyId = companyId,
+        idempotencyKey = commentId,
+        expectedUserId = expectedUserId,
+    )
 
     suspend fun editComment(
         companyId: String,
@@ -377,6 +402,17 @@ class TaskMutations(private val api: ApiClient) {
         buildJsonObject { put("body", body) },
         companyId = companyId,
     )
+
+    /** The words of a comment, or of a note from the task's conversation. */
+    suspend fun changeWords(companyId: String, taskId: String, item: TaskFeedItem, words: String) {
+        if (item.kind == "note") {
+            api.patch<JsonElement, JsonObject>(
+                "/v1/messages/${pathSegment(item.id)}", buildJsonObject { put("body", words) }, companyId = companyId,
+            )
+        } else {
+            editComment(companyId, taskId, item.id, words)
+        }
+    }
 
     suspend fun deleteComment(companyId: String, taskId: String, commentId: String) {
         api.delete("/v1/tasks/${pathSegment(taskId)}/comments/${pathSegment(commentId)}", companyId = companyId)

@@ -105,11 +105,14 @@ private func soonestFirst(_ rows: [DatedTask]) -> [DatedTask] {
 }
 
 /// "9 AM", "Fri 9 AM" or "Jan 8, 9 AM", worded to follow "Due". `underHeading` leaves out a day the heading already says.
-func formatWhen(_ when: TaskWhen, now: Date, underHeading: Bool, locale: String?) -> String {
-    let time = when.at.map { TimestampFormat.briefClock($0, locale: locale) }
+/// `timeZone` is the clock `when.day` is on, when it isn't this device's.
+func formatWhen(
+    _ when: TaskWhen, now: Date, underHeading: Bool, locale: String?, timeZone: TimeZone = .current
+) -> String {
+    let time = when.at.map { TimestampFormat.briefClock($0, locale: locale, timeZone: timeZone) }
     if underHeading { return time ?? "" }
 
-    let today = taskDateKey(now)
+    let today = dayKey(now, in: timeZone)
     let day = PlannerClock.day(when.day)
     let nearby = when.day > today
         && when.day < PlannerClock.shift(PlannerClock.monday(of: today), by: 2 * plannerWeekDays)
@@ -129,4 +132,11 @@ func formatWhen(_ when: TaskWhen, now: Date, underHeading: Bool, locale: String?
         between = ", "
     }
     return time.map { named + between + $0 } ?? named
+}
+
+/// The calendar day an instant falls on, on that clock.
+func dayKey(_ date: Date, in timeZone: TimeZone) -> String {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    return taskDateKey(date, calendar: calendar)
 }

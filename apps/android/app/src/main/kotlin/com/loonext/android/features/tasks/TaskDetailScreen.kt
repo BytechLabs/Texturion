@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -22,7 +23,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.NotificationAdd
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -42,12 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -56,16 +57,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.loonext.android.AppGraph
-import com.loonext.android.BuildConfig
 import com.loonext.android.core.data.CacheKeys
+import com.loonext.android.core.data.RecordDeletionRepository
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.Member
-import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.TaskDetail
+import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.model.addressProvenanceLabel
 import com.loonext.android.core.model.canDeleteFile
 import com.loonext.android.core.model.canDeleteRecords
@@ -73,11 +75,12 @@ import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.features.activity.ActivityPages
-import com.loonext.android.features.activity.ActivityRecordType
-import com.loonext.android.features.activity.rememberActivityPages
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailPlayerRow
+import com.loonext.android.features.thread.LeadTone
+import com.loonext.android.features.thread.QueuedKind
+import com.loonext.android.features.thread.asWaitingNote
+import com.loonext.android.features.thread.colors
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
@@ -86,11 +89,12 @@ import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.RecordHeader
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.ResyncOnResume
+import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonBlock
+import com.loonext.android.ui.common.RecordSign
 import com.loonext.android.ui.common.TaskActionId
 import com.loonext.android.ui.common.TaskActionsInput
 import com.loonext.android.ui.common.announcesChanges
-import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.taskActions
@@ -176,7 +180,6 @@ internal fun TaskDetailScreen(
     }.valueOrNull()
     var writes by remember(taskId) { mutableIntStateOf(0) }
     val freshness = writes + task?.updated_at.hashCode()
-    val changes = rememberActivityPages(graph, companyId, ActivityRecordType.TASK, taskId, reloadKey = freshness)
     val notes = remember(taskId) { TaskNotes(mutations, companyId, taskId) }
     LaunchedEffect(notes, freshness) { notes.load() }
     val references = rememberReferenceSource(graph, companyId) { target ->
@@ -220,7 +223,7 @@ internal fun TaskDetailScreen(
         return
     }
     TaskDetailContent(
-        graph, mutations, companyId, me, shown, editor, members, changes, notes, links, references,
+        graph, mutations, companyId, me, shown, editor, members, notes, links, references, freshness,
         onChanged = { writes++ },
         onBack = onBack,
         onOpenConversation = onOpenConversation,
@@ -240,10 +243,11 @@ private fun TaskDetailContent(
     task: TaskDetail,
     editor: TaskEditor,
     members: List<Member>?,
-    changes: ActivityPages,
     notes: TaskNotes,
     links: List<TaskLink>,
     references: ReferenceSource,
+    /** Moves on when the task, or anything written about it, changes. */
+    freshness: Int,
     /** Something that is not on the task itself was written: a note, a comment or a link. */
     onChanged: () -> Unit,
     onBack: () -> Unit,
@@ -299,6 +303,29 @@ private fun TaskDetailContent(
                 editor.report(linkErrorMessage(cause, locale))
             }
         }
+    }
+    fun unlink(link: TaskLink) =
+        changeLinks { references.repo.removeLink(companyId, task.id, link.task_id, link.relation) }
+    val canWrite = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
+    suspend fun deleteWords(item: TaskFeedItem) {
+        if (item.kind != "note") {
+            mutations.deleteComment(companyId, task.id, item.id)
+            return
+        }
+        val deletion = RecordDeletionRepository(graph.api)
+        deletion.deleteMessage(companyId, item.id)
+        graph.taskNotices.tryEmit(
+            TaskNotice(AppStrings.translate(locale, "thread.noteDeleted")) {
+                try {
+                    deletion.restoreMessage(companyId, item.id)
+                    onChanged()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    editor.report(AppStrings.translate(locale, "thread.restoreFailed"))
+                }
+            },
+        )
     }
     linking?.let { relation ->
         TaskPickerSheet(
@@ -371,14 +398,31 @@ private fun TaskDetailContent(
     }
 
     val calls = remember(graph) { CallsRepository(graph.api) }
-    val scroll = rememberScrollState()
+    val queued by remember(graph) { graph.outbox.rows }.collectAsState(initial = null)
+    val waitingNotes = remember(queued, task.id) {
+        queued.orEmpty().filter { it.kind == QueuedKind.NOTE && it.taskId == task.id && it.ownerUserId == me.user_id }
+    }
+    // One of them, or a file of one, has reached the server.
+    val stillWaiting = waitingNotes.sumOf { it.media.size + if (it.savedNoteId == null) 1 else 0 }
+    var wasWaiting by remember(task.id) { mutableIntStateOf(stillWaiting) }
+    LaunchedEffect(stillWaiting) {
+        if (stillWaiting < wasWaiting) {
+            onChanged()
+            editor.refresh()
+        }
+        wasWaiting = stillWaiting
+    }
+    // The first line is being written.
+    var startsChecklist by remember { mutableStateOf(false) }
+    val hasChecklist = startsChecklist || task.checklist.isNotEmpty()
+    val newestNote = remember { BringIntoViewRequester() }
     var showNewest by remember { mutableStateOf(false) }
-    LaunchedEffect(notes.items) {
+    LaunchedEffect(notes.items, waitingNotes.size) {
         if (!showNewest) return@LaunchedEffect
         showNewest = false
         // The new note has no height until the next frame.
         withFrameNanos {}
-        scroll.animateScrollTo(scroll.maxValue)
+        newestNote.bringIntoView()
     }
     Column(modifier.fillMaxSize()) {
         DetailTopBar(
@@ -391,7 +435,6 @@ private fun TaskDetailContent(
                 noAccess = noAccess,
                 canDelete = canDeleteRecords(role),
                 editor = editor,
-                onToggleDone = ::toggleDone,
                 onLink = { linking = it },
                 onDelete = { if (needsScopeChoice(task.repeat)) deleteAsk = DeleteAsk.Which else askOrDelete(null) },
             )
@@ -404,10 +447,10 @@ private fun TaskDetailContent(
                 modifier = Modifier.padding(horizontal = TASK_SIDE, vertical = 6.dp).announcesChanges(),
             )
         }
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 12.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             // Giving up on a change puts back what is saved.
             key(editor.undone) {
-                TaskTitle(task, noAccess, editor, onToggleDone = ::toggleDone)
+                TaskTitle(task, noAccess, me.user_id, editor, onToggleDone = ::toggleDone)
                 if (noAccess) {
                     Text(
                         t("contactsTasks.taskNoAccess"),
@@ -419,6 +462,7 @@ private fun TaskDetailContent(
                 TaskDetailFields(
                     task = task,
                     noAccess = noAccess,
+                    blockers = { if (!noAccess) TaskBlockers(links, onOpenTask, onRemove = ::unlink) },
                     editor = editor,
                     choices = TaskChoices(
                         people = members?.filter { it.deactivated_at == null },
@@ -432,10 +476,56 @@ private fun TaskDetailContent(
                     workspaceZone = workspaceZone(me.company?.timezone),
                     onOpenContact = onOpenContact,
                     onOpenConversation = onOpenConversation,
+                    onAddChecklist = { startsChecklist = true }.takeUnless { noAccess || hasChecklist },
                 )
             }
             if (!noAccess) {
+                TaskLinksSection(
+                    links = links,
+                    onOpenTask = onOpenTask,
+                    onRemove = ::unlink,
+                    modifier = Modifier.padding(start = TASK_SIDE, end = TASK_SIDE, top = 20.dp),
+                )
+            }
+            if (hasChecklist) {
+                TaskChecklist(task.checklist, readOnly = noAccess, editor = editor, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+            }
+            if (!noAccess) {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    val taskFileIds = remember(task.attachments) { task.attachments.map { it.id }.toSet() }
+                    TaskNotesSection(
+                        notes = notes,
+                        waiting = waitingNotes,
+                        waitingNote = { row ->
+                            WaitingTaskNote(
+                                nameOf(me.user_id) ?: me.display_name.ifBlank { t("contactsTasks.you") },
+                                me.user_id,
+                                row.asWaitingNote(),
+                                onRetry = { graph.appScope.launch { graph.outbox.retry(row.localId) } },
+                                onDelete = { graph.appScope.launch { graph.outbox.store.remove(row.localId) } },
+                            )
+                        },
+                        newest = newestNote,
+                    ) { note ->
+                        val mine = note.author?.user_id == me.user_id
+                        TaskNote(
+                            item = note,
+                            author = note.author?.display_name?.ifBlank { null }
+                                ?: nameOf(note.author?.user_id)
+                                ?: t("contactsTasks.teammate"),
+                            canEdit = canWrite && mine,
+                            canDelete = canWrite && (mine || MemberRole.atLeast(role, MemberRole.ADMIN)),
+                            mutations = mutations,
+                            saves = graph.appScope,
+                            companyId = companyId,
+                            taskId = task.id,
+                            onDelete = { deleteWords(note) },
+                            onChanged = onChanged,
+                            onError = editor::report,
+                            references = references,
+                            taskFileIds = taskFileIds,
+                        )
+                    }
                     TaskSourceBlock(
                         task,
                         Modifier.padding(horizontal = TASK_SIDE),
@@ -446,51 +536,27 @@ private fun TaskDetailContent(
                     }
                     TaskFiles(
                         task = task,
+                        editor = editor,
                         mutations = mutations,
                         companyId = companyId,
                         nameOf = nameOf,
+                        canWrite = canWrite,
                         onDeleted = {
                             onChanged()
                             editor.refresh()
                         },
                         canDeleteFile = { canDeleteFile(role, me.user_id, it.uploaded_by_user_id) },
-                        onError = editor::report,
                     )
-                    TaskLinksSection(
-                        links = links,
-                        onOpenTask = onOpenTask,
-                        onRemove = { link ->
-                            changeLinks { references.repo.removeLink(companyId, task.id, link.task_id, link.relation) }
-                        },
-                        modifier = Modifier.padding(horizontal = TASK_SIDE),
-                    )
-                    TaskActivity(
+                    TaskLog(
+                        graph = graph,
+                        companyId = companyId,
                         taskId = task.id,
-                        changes = changes,
-                        notes = notes,
+                        reloadKey = freshness,
                         nameOf = nameOf,
                         onOpenConversation = onOpenConversation,
                         onOpenTask = onOpenTask,
                         onOpenContact = onOpenContact,
-                    ) { note ->
-                        val mine = note.author?.user_id == me.user_id
-                        val comment = note.kind == "comment"
-                        TaskNote(
-                            item = note,
-                            author = note.author?.display_name?.ifBlank { null }
-                                ?: nameOf(note.author?.user_id)
-                                ?: t("contactsTasks.teammate"),
-                            canEdit = comment && mine,
-                            canDelete = comment && (mine || MemberRole.atLeast(role, MemberRole.ADMIN)),
-                            mutations = mutations,
-                            saves = graph.appScope,
-                            companyId = companyId,
-                            taskId = task.id,
-                            onChanged = onChanged,
-                            onError = editor::report,
-                            references = references,
-                        )
-                    }
+                    )
                 }
             }
         }
@@ -502,11 +568,8 @@ private fun TaskDetailContent(
                 // A task made from a text keeps its notes in that thread.
                 conversationId = task.conversation_id.takeIf { task.message_id != null },
                 references = references,
-                onPosted = {
-                    showNewest = true
-                    onChanged()
-                    editor.refresh()
-                },
+                meUserId = me.user_id,
+                onKept = { showNewest = true },
             )
         }
     }
@@ -571,12 +634,9 @@ private fun TaskDetailMenu(
     noAccess: Boolean,
     canDelete: Boolean,
     editor: TaskEditor,
-    onToggleDone: () -> Unit,
     onLink: (relation: String) -> Unit,
     onDelete: () -> Unit,
 ) {
-    val haptics = rememberHaptics()
-    val clipboard = LocalClipboardManager.current
     var open by remember { mutableStateOf(false) }
     val hasDate = task.scheduled_at != null || task.due_at != null || task.due_on != null
     val canConfirm = !noAccess && (task.confirmed_at != null || (!task.done && hasDate))
@@ -586,14 +646,16 @@ private fun TaskDetailMenu(
             hasAccess = !noAccess,
             canDelete = canDelete,
             canOpen = false,
-            canCopyLink = true,
+            canCopyLink = false,
             allowedActions = task.allowed_actions,
             canMoveDue = false,
             confirmed = if (canConfirm) task.confirmed_at != null else null,
             following = if (noAccess) null else task.subscribed,
             canLink = !noAccess,
+            canRemoveCustomer = !noAccess && task.contact != null && !task.isFromSource(),
         ),
-    )
+        // Its circle is beside this menu.
+    ).filter { it.id != TaskActionId.DONE }
     Box {
         PaperIconButton(
             icon = Icons.Outlined.MoreHoriz,
@@ -606,13 +668,9 @@ private fun TaskDetailMenu(
             actions = actions,
             onSelect = { action, choice ->
                 when (action) {
-                    TaskActionId.COPY_LINK -> {
-                        haptics.tap()
-                        clipboard.setText(AnnotatedString(taskLink(BuildConfig.APP_ORIGIN, task.id)))
-                    }
-                    TaskActionId.DONE -> onToggleDone()
                     TaskActionId.CONFIRMED -> editor.toggleConfirmed()
                     TaskActionId.LINK -> choice?.let(onLink)
+                    TaskActionId.REMOVE_CUSTOMER -> editor.removeCustomer()
                     TaskActionId.FOLLOWING -> editor.toggleFollowing()
                     TaskActionId.DELETE -> onDelete()
                 }
@@ -622,7 +680,14 @@ private fun TaskDetailMenu(
 }
 
 @Composable
-private fun TaskTitle(task: TaskDetail, noAccess: Boolean, editor: TaskEditor, onToggleDone: () -> Unit) {
+private fun TaskTitle(
+    task: TaskDetail,
+    noAccess: Boolean,
+    meUserId: String,
+    editor: TaskEditor,
+    onToggleDone: () -> Unit,
+) {
+    val alerts = if (noAccess) null else alertSign(task, meUserId)
     val style = MaterialTheme.typography.titleLarge.copy(
         fontWeight = FontWeight.SemiBold,
         color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
@@ -657,13 +722,24 @@ private fun TaskTitle(task: TaskDetail, noAccess: Boolean, editor: TaskEditor, o
                 saveFailures = editor.saveFailures,
             )
         },
+        meta = {
+            when (alerts) {
+                AlertSign.FOLLOWING -> RecordSign(Icons.Outlined.NotificationAdd, t("contactsTasks.following"))
+                AlertSign.MUTED -> RecordSign(Icons.Outlined.NotificationsOff, t("thread.mutedBadge"))
+                null -> Unit
+            }
+        },
     )
 }
+
+/** The text or call it was made from decides who the customer is. */
+private fun TaskDetail.isFromSource() = message_id != null || source_call != null || source != null
 
 @Composable
 private fun TaskDetailFields(
     task: TaskDetail,
     noAccess: Boolean,
+    blockers: @Composable () -> Unit,
     editor: TaskEditor,
     choices: TaskChoices,
     references: ReferenceSource,
@@ -671,6 +747,7 @@ private fun TaskDetailFields(
     onPlan: (PlannerStart) -> Unit,
     onOpenContact: ((contactId: String) -> Unit)?,
     onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
+    onAddChecklist: (() -> Unit)?,
 ) {
     val locale = LocalAppLocale.current
     val now = ZonedDateTime.now()
@@ -682,7 +759,6 @@ private fun TaskDetailFields(
             Text(t("contactsTasks.bookAgain"))
         }
     }
-    val fromSource = task.message_id != null || task.source_call != null || task.source != null
     val marks: (@Composable () -> Unit)? = if (task.calendar_hold || task.confirmed_at != null) {
         {
             Row(
@@ -690,7 +766,7 @@ private fun TaskDetailFields(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                VisitMarks(task.calendar_hold, confirmed = task.confirmed_at != null)
+                VisitMarks(task.calendar_hold, confirmed = task.confirmed_at != null, inWords = true)
             }
         }
     } else {
@@ -713,7 +789,7 @@ private fun TaskDetailFields(
         edits = TaskFieldEdits(
             onDue = editor::setDue,
             onAssignees = editor::setAssignees,
-            onCustomer = if (noAccess || fromSource) null else editor::setCustomer,
+            onCustomer = if (noAccess || task.contact != null || task.isFromSource()) null else ({ it?.let(editor::setCustomer) }),
             onAddress = editor::setAddress,
             onNotes = editor::setNotes,
             onPriority = editor::setPriority,
@@ -725,27 +801,22 @@ private fun TaskDetailFields(
         now = now,
         saved = true,
         done = task.done,
-        booking = if (noAccess || (task.done && bookedAt == null)) {
+        onAddChecklist = onAddChecklist,
+        onBook = if (noAccess || task.done || bookedAt != null) null else ({ onPlan(PlannerStart(day = null, bookTask = task.id)) }),
+        blockers = blockers,
+        booking = if (noAccess || bookedAt == null) {
             null
         } else {
             {
-                FieldRow(Icons.Outlined.EditCalendar, action = if (isVisitOver) bookAgain else marks.takeIf { bookedAt != null }) {
+                FieldRow(Icons.Outlined.EditCalendar, late = isVisitOver, action = if (isVisitOver) bookAgain else marks) {
+                    val at = bookedAt.atZone(now.zone)
                     FieldButton(
-                        text = if (bookedAt == null) {
-                            t("contactsTasks.bookTime")
-                        } else {
-                            val at = bookedAt.atZone(now.zone)
-                            t("contactsTasks.bookedWhen", "when" to formatWhen(TaskWhen(at.toLocalDate(), at, booked = true), now, locale))
-                        },
-                        onClick = {
-                            onPlan(
-                                PlannerStart(
-                                    day = bookedAt?.atZone(workspaceZone)?.toLocalDate(),
-                                    bookTask = task.id.takeIf { bookedAt == null },
-                                ),
-                            )
-                        },
-                        empty = bookedAt == null,
+                        text = t(
+                            if (isVisitOver) "thread.leadWasBooked" else "contactsTasks.bookedWhen",
+                            "when" to formatWhen(TaskWhen(at.toLocalDate(), at, booked = true), now, locale),
+                        ),
+                        onClick = { onPlan(PlannerStart(day = bookedAt.atZone(workspaceZone).toLocalDate(), bookTask = null)) },
+                        color = if (isVisitOver) LeadTone.LATE.colors().ink else MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -753,7 +824,7 @@ private fun TaskDetailFields(
         bookedDay = bookedAt?.atZone(now.zone)?.toLocalDate(),
         dueMarks = marks.takeIf { bookedAt == null },
         onOpenCustomer = task.contact?.let { contact -> onOpenContact?.let { open -> { open(contact.id) } } },
-        onOpenConversation = task.conversation_id?.takeUnless { fromSource || noAccess }
+        onOpenConversation = (task.conversation_id ?: task.customer_conversation_id)?.takeUnless { noAccess }
             ?.let { id -> onOpenConversation?.let { open -> { open(id, null) } } },
         reminder = { CustomerReminder(task, due, now, onChange = editor::setReminders) },
         references = references.takeUnless { noAccess },

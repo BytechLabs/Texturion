@@ -1,102 +1,26 @@
 package com.loonext.android.features.thread
 
-import com.loonext.android.core.model.allows
-import com.loonext.android.ui.common.IconSize
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.RequestQuote
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentState
 import com.loonext.android.features.payments.Payments
-import com.loonext.android.features.compose.NoteAmber
-import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.features.payments.paidByKey
+import com.loonext.android.features.payments.paidWays
 import com.loonext.android.features.settings.formatMoney
-import com.loonext.android.ui.common.rememberHaptics
-
-/**
- * #224 — what this thread is owed, and what it was paid.
- *
- * ## Why a strip beside the composer rather than a bubble in the transcript
- *
- * Same reasoning #233 settled for scheduled sends. A payment request is not a
- * message: the message that carried it is already in the transcript, in the
- * customer's own thread, exactly as they received it. What is NOT in the
- * transcript is the state — whether it was paid, refunded, or has expired — and
- * that state changes without anybody in the workspace doing anything. A bubble
- * would have to mutate after the fact, which is the one thing a transcript must
- * never do.
- *
- * ## What it shows, and what it hides
- *
- * Only requests that are still LIVE or were settled recently. A thread with two
- * years of paid deposits would otherwise grow a permanent wall of history above
- * the composer, and history is what the timeline is for. *Applying: Zen of
- * Clarity — the strip is absent entirely on almost every thread.*
- *
- * Cancel is an X on the row, not a menu: it is reversible in the only sense
- * that counts (ask again), and it is only offered while the request is
- * genuinely cancellable. *Applying: Ethical Friction, calibrated — friction
- * belongs on the ask, which is customer-visible, not on calling it off.*
- *
- * Mirrors apps/web/src/components/thread/payment-strip.tsx.
- */
-@Composable
-fun PaymentStrip(
-    rows: List<PaymentRequest>,
-    /**
-     * Null for a reader who may not act on this thread (#315's view-only
-     * observer). They still SEE the money — the strip is a fact about the
-     * conversation, and hiding facts from an observer is not what that role
-     * means — but no row grows an X they would be refused for pressing.
-     */
-    onCancel: ((String) -> Unit)?,
-    modifier: Modifier = Modifier,
-    /** The row a cancel is in flight for; its X is held down until it lands. */
-    cancellingId: String? = null,
-) {
-    // No skeleton and no empty state: reserving space on every thread for
-    // something almost every thread does not have is a permanent cost paid for
-    // a rare event.
-    if (rows.isEmpty()) return
-
-    Column(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        rows.forEach { row ->
-            PaymentRow(
-                row = row,
-                onCancel = onCancel?.let { cancel -> { cancel(row.id) } },
-                cancelling = cancellingId == row.id,
-            )
-        }
-    }
-}
+import com.loonext.android.ui.common.LineAction
+import java.time.Duration
+import java.time.Instant
 
 /**
  * The rows worth putting above a composer, newest first.
@@ -109,138 +33,112 @@ fun paymentRowsToShow(
     rows: List<PaymentRequest>,
     now: Long = System.currentTimeMillis(),
 ): List<PaymentRequest> = rows.filter {
-    Payments.isWorthShowing(it.state, it.created_at, it.paid_at, now)
+    // Money still owed stays, however long ago its link ran out.
+    it.can("mark_paid") || Payments.isWorthShowing(it.state, it.created_at, it.paid_at, now)
 }
 
-/** Three tones, because there are three things a reader has to do about a row. */
-enum class PaymentTone { ATTENTION, SETTLED, QUIET }
+fun toneFor(state: PaymentState): LineTone = when (state) {
+    PaymentState.DISPUTED, PaymentState.REFUNDED -> LineTone.ALERT
+    PaymentState.PAID -> LineTone.GOOD
+    PaymentState.REQUESTED, PaymentState.CANCELLED, PaymentState.EXPIRED -> LineTone.PLAIN
+}
 
-fun toneFor(state: PaymentState): PaymentTone = when (state) {
-    PaymentState.DISPUTED, PaymentState.REFUNDED -> PaymentTone.ATTENTION
-    PaymentState.PAID -> PaymentTone.SETTLED
-    PaymentState.REQUESTED, PaymentState.CANCELLED, PaymentState.EXPIRED -> PaymentTone.QUIET
+/** The server's `PAYMENT_REMINDER_GAP_MS`. */
+private val LATE_AFTER: Duration = Duration.ofHours(20)
+
+/**
+ * Owed for about a day, so they can be reminded, or already were. Money somebody
+ * only wrote down can be asked for at once, and isn't late for that.
+ */
+internal fun isLate(row: PaymentRequest, now: Instant = Instant.now()): Boolean {
+    val since = parseServerTime(row.created_at) ?: return false
+    if (Duration.between(since, now) < LATE_AFTER) return false
+    return row.can("mark_paid") && (row.can("remind") || row.reminded_at != null)
+}
+
+/** "$450 owed", with for how long once it is late. */
+@Composable
+internal fun owedTitle(row: PaymentRequest, now: Instant): String {
+    val said = "amount" to formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current)
+    if (!isLate(row, now)) return t("payments.owes", said)
+    val since = parseServerTime(row.created_at)?.let { Duration.between(it, now).toDays() } ?: 0
+    val days = since.coerceAtLeast(1)
+    return if (days == 1L) t("thread.leadOwedDay", said) else t("thread.leadOwedDays", said, "days" to "$days")
 }
 
 @Composable
-private fun PaymentRow(row: PaymentRequest, onCancel: (() -> Unit)?, cancelling: Boolean) {
-    val haptics = rememberHaptics()
+internal fun paymentLine(
+    row: PaymentRequest,
+    /** Null for a reader who may not act on this thread (#315). They still see the money. */
+    changer: PaymentChanger?,
+): MoneyLine {
     val state = row.state
-    val tone = toneFor(state)
-    // D100: each token is a FILL or a LABEL, never both. Amber is what this
-    // product already means by "needs a human" (the held-message strip uses the
-    // same pair), the lime container is what it means by settled, and the inset
-    // is what it means by "on the record, nothing to do".
-    val (fill, line, accent) = when (tone) {
-        PaymentTone.ATTENTION -> Triple(NoteAmber.bg(), NoteAmber.line(), NoteAmber.ink())
-        PaymentTone.SETTLED -> Triple(
-            MaterialTheme.colorScheme.primaryContainer,
-            MaterialTheme.colorScheme.outlineVariant,
-            MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-
-        PaymentTone.QUIET -> Triple(
-            MaterialTheme.colorScheme.surfaceVariant,
-            MaterialTheme.colorScheme.outlineVariant,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    // Through the money formatter, never typed: this figure is in the STRIPE
-    // ACCOUNT's currency, which is not necessarily the one the workspace is
-    // billed in, and a bare "$" at the wrong reader is #522 with a new figure.
     val locale = LocalAppLocale.current
+    // In the money of the business's own account, which its plan may not be billed in.
     val amount = formatMoney(row.amount_cents, row.money, locale = locale)
-
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(fill, RoundedCornerShape(10.dp))
-            .border(1.dp, line, RoundedCornerShape(10.dp))
-            .padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            when (tone) {
-                PaymentTone.SETTLED -> Icons.Outlined.CheckCircle
-                PaymentTone.ATTENTION -> Icons.Outlined.WarningAmber
-                PaymentTone.QUIET -> Icons.Outlined.RequestQuote
-            },
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier
-                .padding(top = 1.dp)
-                .size(IconSize.Small),
-        )
-        // Said before the builder rather than inside it: `t` is
-        // @ReadOnlyComposable and `buildString`'s lambda is a place a reader
-        // has to reason about inlining to know whether that is legal.
-        val stateLabel = t(Payments.label(state))
-        Column(Modifier.weight(1f)) {
-            Text(
-                // "Paid · $250, Deposit". The state and the amount lead
-                // because they are what somebody scanning the thread is
-                // checking; the description is what it was for, and it is the
-                // part that can be truncated without losing the answer.
-                buildString {
-                    append(stateLabel)
-                    append(", ")
-                    append(amount)
-                    if (row.description.isNotBlank()) {
-                        append(", ")
-                        append(row.description)
-                    }
-                },
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val refunded = row.amount_refunded_cents
-            if (state == PaymentState.REFUNDED && refunded != null) {
-                // How much went back, because a PARTIAL refund is a real event
-                // and "Refunded" alone would let a crew believe the whole
-                // deposit had gone back when half of it had.
-                Text(
-                    t(
-                        "payments.refundedBack",
-                        "amount" to formatMoney(refunded, row.money, locale = locale),
-                    ),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (state == PaymentState.DISPUTED) {
-                Text(
-                    t("payments.disputedNote"),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                    color = accent,
-                )
-            }
+    val owed = row.can("mark_paid")
+    val failed = row.failed_text
+    val more = mutableListOf<LineAction>()
+    var main: NextStep? = null
+    if (changer != null) {
+        val ways = if (owed) paidWays { changer.markPaid(row, it) } else emptyList()
+        val again = failed?.takeIf { it.send_again }
+        // Paid anyway, while the text that asked for it goes out again.
+        if (again != null) more += ways
+        if (row.can("remind") && failed == null) more += LineAction(t("quotes.remind")) { changer.remind(row) }
+        if (row.can("mark_unpaid")) more += LineAction(t("payments.notPaid")) { changer.markUnpaid(row) }
+        if (row.allowed_actions?.contains("cancel") ?: Payments.cancellable(state)) {
+            more += LineAction(t("payments.cancelRequest"), destructive = true) { changer.cancel(row) }
         }
-        if (onCancel != null && Payments.cancellable(state) && row.allowed_actions.allows("cancel")) {
-            IconButton(
-                onClick = {
-                    haptics.tap()
-                    onCancel()
-                },
-                enabled = !cancelling,
-            ) {
-                Icon(
-                    Icons.Filled.Close,
-                    // Spelled out for TalkBack: an unlabelled X on a row that
-                    // is one of several is a control nobody can aim.
-                    contentDescription = t(
-                        "payments.cancelAria",
-                        "amount" to amount,
-                        "description" to row.description,
-                    ),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(IconSize.Small),
-                )
-            }
+        val busy = changer.busyId == row.id
+        val sendAgain = t("thread.sendAgain")
+        main = when {
+            again != null -> NextStep(sendAgain, listOf(LineAction(sendAgain) { changer.sendAgain(row, again.message_id) }), busy)
+            owed -> NextStep(t("payments.markPaid"), ways, busy)
+            else -> null
         }
     }
+    val refunded = row.amount_refunded_cents
+    // What the title leaves out: how it was paid, what went back, that they were reminded.
+    val reminded = owed && failed == null && row.reminded_at != null && !row.can("remind")
+    val note = when {
+        state == PaymentState.PAID -> paidByKey(row.paid_by)?.let { "${t(it)}, " }
+        state == PaymentState.REFUNDED && refunded != null ->
+            t("payments.refundedBack", "amount" to formatMoney(refunded, row.money, locale = locale)) + " "
+        state == PaymentState.DISPUTED -> t("payments.disputedNote") + " "
+        reminded -> t("quotes.reminded") + ", "
+        else -> null
+    }
+    return MoneyLine(
+        id = row.id,
+        rank = when {
+            state == PaymentState.DISPUTED || failed != null -> 0
+            owed || state == PaymentState.REQUESTED -> 2
+            else -> 6
+        },
+        icon = when {
+            failed != null -> Icons.Outlined.ErrorOutline
+            reminded -> Icons.AutoMirrored.Outlined.Send
+            else -> when (state) {
+                PaymentState.REQUESTED, PaymentState.EXPIRED -> Icons.Outlined.Payments
+                PaymentState.PAID -> Icons.Outlined.CheckCircle
+                PaymentState.CANCELLED -> Icons.Outlined.Block
+                PaymentState.REFUNDED, PaymentState.DISPUTED -> Icons.Outlined.WarningAmber
+            }
+        },
+        tone = when {
+            failed != null -> LineTone.FAILED
+            isLate(row) -> LineTone.LATE
+            else -> toneFor(state)
+        },
+        title = when {
+            failed != null -> t("thread.leadRequestFailed", "amount" to amount)
+            owed || state == PaymentState.REQUESTED -> owedTitle(row, Instant.now())
+            state == PaymentState.PAID -> t("thread.leadPaid", "amount" to amount)
+            else -> t("payments.lineIs", "state" to t(Payments.label(state)), "amount" to amount)
+        },
+        detail = note.orEmpty() + row.description,
+        main = main,
+        more = more,
+    )
 }

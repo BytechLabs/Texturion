@@ -2,6 +2,7 @@
 
 import { Check } from "lucide-react";
 import { useState } from "react";
+import type { ReactElement } from "react";
 
 import { MemberAvatar, useMemberNames } from "@/components/inbox/member-avatar";
 import {
@@ -93,12 +94,15 @@ export function AssigneeField({
   onCommit,
   ariaLabel,
   compact = false,
+  children,
 }: {
   value: readonly string[];
   onCommit: (ids: string[]) => void;
   ariaLabel: string;
   /** Just the initials, for a list row. */
   compact?: boolean;
+  /** What opens it, in place of the names. */
+  children?: ReactElement;
 }) {
   const t = useT();
   const me = useMe();
@@ -122,7 +126,7 @@ export function AssigneeField({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        {compact ? (
+        {children ?? (compact ? (
           <button
             type="button"
             aria-label={`${ariaLabel}, ${summary}`}
@@ -138,7 +142,7 @@ export function AssigneeField({
           <FieldButton empty={names.length === 0} aria-haspopup="listbox">
             {names.length === 0 ? t("tasks.assignSomeone") : names.join(", ")}
           </FieldButton>
-        )}
+        ))}
       </PopoverTrigger>
       <PopoverContent
         align="start"

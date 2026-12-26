@@ -155,6 +155,13 @@ func isRetryableFailure(_ reason: CarrierFailureReason) -> Bool {
     reason != .optOut
 }
 
+/// The text that carried a quote or a payment request, when it never arrived.
+struct FailedText: Codable, Sendable {
+    let message_id: String
+    /// Sending it again can help.
+    @Default<DefaultFalse> var send_again: Bool
+}
+
 enum SendFailureAction: Equatable {
     case call, sendAgain
 }

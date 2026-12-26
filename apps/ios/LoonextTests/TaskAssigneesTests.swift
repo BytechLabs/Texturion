@@ -34,6 +34,18 @@ final class TaskAssigneesTests: XCTestCase {
         XCTAssertTrue(task.assigneeFaces(roster: { _ in nil }).isEmpty)
     }
 
+    func testOnlySomebodyWhoChoseOtherwiseIsToldWhetherTheyHearAboutATask() throws {
+        func task(_ subscribed: Bool) throws -> TaskDetail {
+            try decode(#"{\#(baseTask),"assignee_ids":["u2"],"subscribed":\#(subscribed)}"#)
+        }
+        for theirs in ["u1", "u2"] {
+            XCTAssertNil(alertSign(try task(true), meUserId: theirs))
+            XCTAssertEqual(alertSign(try task(false), meUserId: theirs), .muted)
+        }
+        XCTAssertNil(alertSign(try task(false), meUserId: "u9"))
+        XCTAssertEqual(alertSign(try task(true), meUserId: "u9"), .following)
+    }
+
     func testACrewDecodesAndMembershipIsNotJustTheFirstAssignee() throws {
         let task: TaskItem = try decode(#"""
         {\#(baseTask),"assigned_user_id":"u2","assignee_ids":["u2","u1"],
@@ -128,54 +140,6 @@ final class TaskAssigneesTests: XCTestCase {
         XCTAssertEqual(
             taskAssigneeSummary(faces(["Sam", "Ben", "Cy"]), meUserId: "u0", locale: en),
             "You, Ben and 1 more"
-        )
-    }
-
-    // MARK: history
-
-    private func event(
-        _ kind: String,
-        from: JSONValue? = nil,
-        to: JSONValue? = nil,
-        fromUser: TaskProfile? = nil,
-        toUser: TaskProfile? = nil
-    ) -> TaskFeedItem {
-        TaskFeedItem(
-            kind: "event", id: "e1", created_at: "2026-11-10T12:00:00Z", event: kind,
-            from: from, to: to, from_user: fromUser, to_user: toUser, actor: nil,
-            body: nil, author: nil, edited_at: nil, attachments: nil
-        )
-    }
-
-    func testAssigneeAddedAndRemovedReadAsSentences() {
-        XCTAssertEqual(
-            taskHistorySentence(
-                event("assignee_added", to: "u2", toUser: TaskProfile(user_id: "u2", display_name: "Alex")),
-                by: "Sam", locale: en
-            ),
-            "Sam added Alex to this task"
-        )
-        XCTAssertEqual(
-            taskHistorySentence(
-                event("assignee_removed", from: "u2", fromUser: TaskProfile(user_id: "u2", display_name: "Alex")),
-                by: "Sam", locale: en
-            ),
-            "Sam removed Alex from this task"
-        )
-        // Nobody to name: say it changed rather than guess.
-        XCTAssertEqual(
-            taskHistorySentence(event("assignee_added", to: "u2"), by: "Sam", locale: en),
-            "Sam updated this task"
-        )
-    }
-
-    func testTheOldAssigneeEventStaysReadable() {
-        XCTAssertEqual(
-            taskHistorySentence(
-                event("assignee", to: "u2", toUser: TaskProfile(user_id: "u2", display_name: "Alex")),
-                by: "Sam", locale: en
-            ),
-            "Sam assigned this to Alex"
         )
     }
 }

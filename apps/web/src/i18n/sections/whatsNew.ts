@@ -2,6 +2,14 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  whatTheyNeedFirstTitle: "See what a customer needs first",
+  whatTheyNeedFirstBody: "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
+  taskChecklistsTitle: "Give a task a checklist",
+  taskChecklistsBody: "List what there is to do, and the crew ticks it off on site. A repeating task starts with a fresh list every time. With no signal, your ticks, notes and photos are kept and saved later.",
+  anyTextLaterTitle: "Write any text now, send it in the morning",
+  anyTextLaterBody: "Send later now works for the first text to a new customer, and for photos and files. The text waits in the conversation, where you can change it, send it now or stop it.",
+  quoteFromTheirPageTitle: "Quote a customer from their page",
+  quoteFromTheirPageBody: "Press New quote there, even if you never texted them. All their photos and files are on the page too, from every conversation and task. Paid in cash or by cheque? Mark it as paid.",
   planTheWeekTitle: "Plan the whole week from your phone",
   planTheWeekBody: "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
   tasksOneListTitle: "One simple Tasks list",
@@ -18,17 +26,17 @@ export const whatsNewEn = {
   moreOnThePhoneBody: "Pick several contacts or conversations, then tag or delete them together. Add files to a note you saved, unblock a number in Settings, and fix a paused text right where you write it.",
   teamJoinAndLeaveTitle: "Joining and leaving your team is easier",
   teamJoinAndLeaveBody: "People you invite can join from the website or a phone, without the email link. When you remove someone, their conversations, tasks and visits move to you or whoever you pick.",
-  exportRecordsTitle: "Take your records with you",
-  exportRecordsBody: "Export your task list, every text and call with one customer, or all your data and photos in one zip. Look in the menu on Tasks or on a contact, or in Settings, Workspace.",
-  prepaidYearOnPhonesTitle: "Pay for a year from your phone",
-  prepaidYearOnPhonesBody: "Pay once and your plan is covered for 12 months, for less than paying monthly. It's in Billing settings on the website and in both apps, once you've sent your first text.",
-  emailCodesTitle: "Safer sign-in for you and your team",
-  emailCodesBody: "Forgot your password? We email you a code instead of a link, on the website and in both apps. Owners can now require two-factor for everyone from their phone too.",
-  auditLogEverywhereTitle: "See who changed what, on any app",
-  auditLogEverywhereBody: "Settings, Audit log now says each change in one sentence: who did it, to whom, and what it is now. It's on your phone too. Pick a person, a kind of change or a month to narrow it down.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  whatTheyNeedFirstTitle: "Voyez d’abord ce qu’il faut au client",
+  whatTheyNeedFirstBody: "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
+  taskChecklistsTitle: "Ajoutez une liste de contrôle à une tâche",
+  taskChecklistsBody: "Notez ce qu’il y a à faire, et l’équipe le coche sur place. Une tâche répétitive repart chaque fois avec une liste neuve. Sans réseau, vos coches, notes et photos sont enregistrées plus tard.",
+  anyTextLaterTitle: "Écrivez maintenant, envoyez demain matin",
+  anyTextLaterBody: "L’envoi plus tard fonctionne aussi pour le premier texto à un nouveau client, et pour les photos et fichiers. Le texto attend dans la conversation : modifiez-le, envoyez-le ou arrêtez-le.",
+  quoteFromTheirPageTitle: "Faites un devis depuis la fiche du client",
+  quoteFromTheirPageBody: "Appuyez sur Nouveau devis, même si vous ne lui avez jamais écrit. Ses photos et fichiers y sont tous réunis. Payé comptant ou par chèque? Marquez la demande comme payée.",
   planTheWeekTitle: "Planifiez toute la semaine sur votre téléphone",
   planTheWeekBody: "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
   tasksOneListTitle: "Une seule liste de tâches",
@@ -45,12 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   moreOnThePhoneBody: "Choisissez plusieurs clients ou conversations, puis étiquetez-les ou supprimez-les ensemble. Ajoutez des fichiers à une note, débloquez un numéro et réglez un texto bloqué sur place.",
   teamJoinAndLeaveTitle: "Rejoindre et quitter l’équipe, plus simplement",
   teamJoinAndLeaveBody: "Une personne invitée rejoint l’équipe sur le site ou un téléphone, sans le lien du courriel. Quand vous retirez quelqu’un, ses conversations, tâches et visites passent à vous ou à la personne choisie.",
-  exportRecordsTitle: "Emportez vos dossiers",
-  exportRecordsBody: "Exportez votre liste de tâches, les textos et appels d’un client, ou toutes vos données et photos dans un zip. C’est dans le menu des Tâches ou d’un client, ou dans Paramètres, Espace de travail.",
-  prepaidYearOnPhonesTitle: "Payez pour un an depuis votre téléphone",
-  prepaidYearOnPhonesBody: "Payez une seule fois et votre forfait est couvert pour 12 mois, pour moins cher qu'au mois. C'est dans les paramètres de facturation, sur le site et dans les deux applications, dès votre premier texto envoyé.",
-  emailCodesTitle: "Une connexion plus sûre pour votre équipe",
-  emailCodesBody: "Mot de passe oublié? Nous vous envoyons un code au lieu d’un lien, sur le site et dans les apps. Le propriétaire peut aussi exiger la double authentification depuis son téléphone.",
-  auditLogEverywhereTitle: "Voyez qui a changé quoi, sur toutes les applis",
-  auditLogEverywhereBody: "Paramètres, Journal d’audit décrit chaque changement en une phrase : qui l’a fait, à qui, et le résultat. Il est aussi sur votre téléphone. Choisissez une personne, un type de changement ou un mois.",
 };

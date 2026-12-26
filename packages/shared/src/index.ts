@@ -598,6 +598,8 @@ export {
   daysUntilNextMonday,
   FOLLOW_UP_PRESET_LABELS,
   followUpPresets,
+  laterKind,
+  laterPresets,
   isSnoozeTargetValid,
   SNOOZE_AFTERNOON_HOUR,
   SNOOZE_EVENING_HOUR,
@@ -752,6 +754,8 @@ export {
   ON_MY_WAY_TEMPLATE,
   type OnMyWayKey,
 } from "./on-my-way";
+export { onTheWay } from "./on-the-way";
+export type { OnTheWay } from "./on-the-way";
 export type { OnMyWayPreset } from "./on-my-way";
 export {
   CONTACT_FIELDS_CAP,
@@ -922,6 +926,9 @@ export {
   type ContactRelationshipKey,
   type SayRelationship,
 } from "./contact-relationship";
+export { conversationLead, LINES_IN_SIGHT, linesOf, QUIET_LEADS, WORK_UNDER_WAY_MINUTES } from "./conversation-lead";
+export type { Lead, LeadFacts, LeadKind } from "./conversation-lead";
+export { resentTexts, type SentText } from "./resent-texts";
 export {
   ATTRIBUTION_PARAMS,
   ATTRIBUTION_PATH_MAX,
@@ -1117,7 +1124,6 @@ export {
 // date formatter.
 export {
   bothClocks,
-  bothClocksSpoken,
   CLOCK_CHOICE_DEFAULT,
   CLOCK_CHOICE_LABELS,
   CLOCK_HERE,

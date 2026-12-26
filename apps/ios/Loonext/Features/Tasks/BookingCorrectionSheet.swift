@@ -45,7 +45,7 @@ struct BookingCorrectionSheet: View {
                 HStack(spacing: 8) {
                     Button(t(changed ? "common.save" : "common.close")) {
                         if changed {
-                            finish { _ = try await repository.rescheduleMessage(companyId: companyId, id: notice.id, body: draft) }
+                            finish { _ = try await repository.changeScheduledMessage(companyId: companyId, id: notice.id, ScheduledTextChange(body: draft)) }
                         } else {
                             dismiss()
                         }

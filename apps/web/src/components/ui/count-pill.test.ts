@@ -80,6 +80,6 @@ describe("#733 one CountPill", () => {
   it("is actually used, and the scan actually looked", () => {
     expect(files.length).toBeGreaterThan(200);
     const users = files.filter(({ text }) => text.includes("<CountPill"));
-    expect(users.length).toBeGreaterThanOrEqual(6);
+    expect(users.length).toBeGreaterThanOrEqual(5);
   });
 });

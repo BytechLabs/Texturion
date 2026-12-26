@@ -45,6 +45,8 @@ import { getEnv } from '../env';
 import type { Env } from '../env';
 import { ApiError, errorResponse } from "../http/errors";
 import { captureException, reportHandledFailure } from "../observability/capture";
+import { CARRIED_BY_EMBED, failedText } from "../messaging/failed-text";
+import type { CarriedBy } from "../messaging/failed-text";
 import {
   dispatchOutbound,
   gateOutboundSend,
@@ -98,13 +100,14 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export const REQUEST_COLUMNS =
   "id,conversation_id,contact_id,message_id,amount_cents,currency,description," +
   "status,paid_at,paid_by,refunded_at,amount_refunded_cents,disputed_at,cancelled_at," +
-  "reminded_at,expires_at,created_at,created_by";
+  `reminded_at,expires_at,created_at,created_by,${CARRIED_BY_EMBED}`;
 
 export interface PaymentRequestRow {
   id: string;
   conversation_id: string;
   contact_id: string;
   message_id: string | null;
+  message?: CarriedBy | null;
   amount_cents: number;
   currency: BillingCurrency;
   description: string;
@@ -129,10 +132,12 @@ export interface PaymentRequestRow {
  * cache, and the API needs it so a consumer that never reads our shared package
  * still gets the right word. Both call the same function.
  */
-export function requestJson(row: PaymentRequestRow, role: MemberRole): Record<string, unknown> {
+export function requestJson({ message, ...row }: PaymentRequestRow, role: MemberRole): Record<string, unknown> {
+  const state = paymentRequestState(row);
   return {
     ...row,
-    state: paymentRequestState(row),
+    state,
+    failed_text: state === "requested" ? failedText(row.message_id, message) : null,
     // #722: what this member may do to it now, from the shared machine.
     allowed_actions: stateMachines
       .allowedActions(stateMachines.paymentRequestMachine, row.status, role)
@@ -618,12 +623,7 @@ paymentRequestRoutes.post(
     const companyId = c.get("companyId");
     const requestId = pathUuid(c, "id");
 
-    const [row] = unwrap<
-      (PaymentRequestRow & {
-        stripe_payment_link_id: string | null;
-        stripe_account_id: string | null;
-      })[]
-    >(
+    const [row] = unwrap<unknown>(
       await db
         .from("payment_requests")
         .select(
@@ -633,7 +633,10 @@ paymentRequestRoutes.post(
         .eq("id", requestId)
         .limit(1),
       "payment request lookup",
-    );
+    ) as (PaymentRequestRow & {
+      stripe_payment_link_id: string | null;
+      stripe_account_id: string | null;
+    })[];
     if (!row) return errorResponse(c, "not_found", "No such payment request.");
     const view = await loadPaymentView(db, companyId, row.conversation_id);
     await assertNumberLevel(db, {

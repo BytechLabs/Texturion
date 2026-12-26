@@ -19,7 +19,6 @@ import {
   formatWallHour,
   getFormatter,
   instantFromZonedWallClock,
-  twoClockLabel,
   zonedWallClock,
 } from "./time";
 
@@ -63,8 +62,6 @@ const everyLabel = () => [
   formatTimestamp("2026-11-10T13:42:00Z", { now: NOW, t: en }),
   formatAbsoluteDateTime("2026-11-10T20:42:00Z", TORONTO, "en"),
   formatAbsoluteDateTime("2026-11-10T20:42:00Z", undefined, "fr-CA"),
-  twoClockLabel("2026-08-11T15:00:00Z", VANCOUVER, TORONTO, "en"),
-  twoClockLabel("2026-08-11T15:00:00Z", VANCOUVER, undefined, "en"),
   formatCalendarDate("2026-08-08T15:00:00Z", "en", TORONTO),
   formatCalendarDate("2026-08-08T15:00:00Z", "fr-CA"),
   formatWallDay("2026-11-12", "en"),

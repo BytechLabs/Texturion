@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Bell, Building2, Clock, CreditCard, Gauge, HandCoins, Hash, KeyRound, LifeBuoy, Megaphone, MessageSquareDashed, MessageSquareText, MonitorSmartphone, Phone, Plug, ScrollText, UserRound, Users } from 'lucide-react';
+import { Ban, Banknote, Bell, Building2, Clock, CreditCard, Gauge, Hash, KeyRound, LifeBuoy, Megaphone, MessageSquareDashed, MessageSquareText, MonitorSmartphone, Phone, Plug, ScrollText, UserRound, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -163,7 +163,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "payments",
     slug: "payments",
     label: "settingsMore.navPayments",
-    icon: HandCoins,
+    icon: Banknote,
   },
   {
     id: "notifications",

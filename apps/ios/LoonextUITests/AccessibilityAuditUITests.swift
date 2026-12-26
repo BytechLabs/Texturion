@@ -51,7 +51,7 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testThreadAndComposer() throws { try audit("thread") }
 
-    func testDenseScheduledThreadKeepsComposerReachable() {
+    func testDenseCardsKeepComposerReachable() {
         let app = launchEvidence("threadActionCards", "light")
         defer { app.terminate() }
         let composer = app.buttons["Add to message"]
