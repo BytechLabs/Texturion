@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
@@ -144,7 +145,12 @@ private fun LandlineSheet(
         else -> t("settingsMore.hostedStateInProgress")
     }
 
-    SettingSheet(title = formatPhone(order.phone_e164), onDismiss = onDismiss) {
+    SettingSheet(title = t("settingsMore.hostedAdding"), onDismiss = onDismiss) {
+        CopyablePhoneNumber(
+            order.phone_e164,
+            label = formatPhone(order.phone_e164),
+            style = MaterialTheme.typography.titleMedium,
+        )
         if (landlineNeedsSomebody(order)) {
             WithWarningSign { Text(sentence, style = MaterialTheme.typography.bodyMedium) }
             Spacer(Modifier.height(12.dp))
@@ -163,7 +169,11 @@ private fun LandlineSheet(
         val divider = @Composable { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
         if (canVerify) {
             divider()
-            ItemRow(t("settingsMore.hostedVerifyTitle"), onOpen = { onOpen(LandlinePanel.Code) })
+            ItemRow(
+                t("settingsMore.hostedVerifyTitle"),
+                detail = plain(t("settingsMore.hostedVerifyWhen")),
+                onOpen = { onOpen(LandlinePanel.Code) },
+            )
         }
         if (canCancel) {
             divider()
@@ -361,14 +371,17 @@ private fun LandlineCode(
     }
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SecondaryButton(
-            onClick = { requestCode("sms") },
-            enabled = !requesting && !verifying,
-        ) { Text(t("settingsMore.textMeTheCode")) }
-        SecondaryButton(
-            onClick = { requestCode("call") },
-            enabled = !requesting && !verifying,
-        ) { Text(t("settingsMore.callMeInstead")) }
+        val canAsk = !requesting && !verifying
+        val call = @Composable { Text(t("settingsMore.hostedCallWithCode")) }
+        // First, since most landlines can't get a text.
+        if (codeSent) {
+            SecondaryButton(onClick = { requestCode("call") }, enabled = canAsk) { call() }
+        } else {
+            Button(onClick = { requestCode("call") }, enabled = canAsk) { call() }
+        }
+        SecondaryButton(onClick = { requestCode("sms") }, enabled = canAsk) {
+            Text(t("settingsMore.hostedTextACode"))
+        }
     }
     if (codeSent) {
         Row(

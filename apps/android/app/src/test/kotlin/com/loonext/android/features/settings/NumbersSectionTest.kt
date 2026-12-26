@@ -400,9 +400,9 @@ class NumbersSectionTest {
         compose.onNodeWithText("Stop adding texting").assertDoesNotExist()
         open("(416) 555-0177")
         compose.onNodeWithText("Upload bill").assertExists()
-        compose.onNodeWithText("Text me the code").assertDoesNotExist()
+        compose.onNodeWithText("Call with a code").assertDoesNotExist()
         compose.onNodeWithText("Verify you own this number").performScrollTo().performClick()
-        waitFor("Text me the code")
+        waitFor("Call with a code")
         compose.onNodeWithText("Upload bill").assertDoesNotExist()
         compose.onNodeWithText("Verification code").assertDoesNotExist()
     }

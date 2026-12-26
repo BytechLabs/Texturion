@@ -928,12 +928,9 @@ export const settingsMoreEn = {
     "turns on here the moment it completes.",
   hostedStateFailedFallback:
     "The carrier couldn't complete this. Check your documents and resubmit.",
-  hostedLoaHint:
-    "A signed letter authorizing texting on this number. PDF only, under " +
-    "5 MB, signed within the last 90 days, listing this number.",
-  hostedBillHint:
-    "A recent bill from your current carrier, less than 30 days old, showing " +
-    "this number. PDF only, under 5 MB.",
+  hostedLoaHint: "A signed letter listing this number, from the last 90 days.",
+  hostedBillHint: "Less than 30 days old, showing this number.",
+  hostedDocsNote: "PDF only, under 5 MB each.",
   hostedDocSizeError:
     "Each file must be a non-empty PDF under 5 MB (the carrier's limit for " +
     "these documents).",
@@ -941,9 +938,9 @@ export const settingsMoreEn = {
     "The carrier accepts only PDF files for these documents.",
   hostedVerified: "Number ownership verified. Nothing else to do for this step.",
   hostedVerifyTitle: "Verify you own this number",
+  hostedVerifyWhen: "Only if the carrier asks for proof.",
   hostedVerifyBody:
-    "If the carrier asks for proof, get a one-time code at {number} (by text, " +
-    "or an automated call if it can't receive texts) and enter it below.",
+    "A one-time code goes to {number}. A landline that can't get texts gets it by an automated call.",
   hostedTextACode: "Text a code",
   hostedCallWithCode: "Call with a code",
   hostedVerifying: "Verifying…",
@@ -2003,12 +2000,9 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   hostedStateFailedFallback:
     "Le fournisseur n'a pas pu compléter la demande. Vérifiez vos documents " +
     "et renvoyez-la.",
-  hostedLoaHint:
-    "Une lettre signée autorisant les textos sur ce numéro. PDF seulement, " +
-    "moins de 5 Mo, signée dans les 90 derniers jours, indiquant ce numéro.",
-  hostedBillHint:
-    "Une facture récente de votre fournisseur actuel, de moins de 30 jours, " +
-    "indiquant ce numéro. PDF seulement, moins de 5 Mo.",
+  hostedLoaHint: "Une lettre signée indiquant ce numéro, des 90 derniers jours.",
+  hostedBillHint: "Moins de 30 jours, indiquant ce numéro.",
+  hostedDocsNote: "PDF seulement, moins de 5 Mo chacun.",
   hostedDocSizeError:
     "Chaque fichier doit être un PDF non vide de moins de 5 Mo (la limite du " +
     "fournisseur pour ces documents).",
@@ -2017,10 +2011,9 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   hostedVerified:
     "Propriété du numéro vérifiée. Rien d'autre à faire pour cette étape.",
   hostedVerifyTitle: "Vérifiez que ce numéro vous appartient",
+  hostedVerifyWhen: "Seulement si le fournisseur demande une preuve.",
   hostedVerifyBody:
-    "Si le fournisseur demande une preuve, obtenez un code à usage unique au " +
-    "{number} (par texto, ou par appel automatisé si la ligne ne reçoit pas " +
-    "de textos) et entrez-le ci-dessous.",
+    "Un code à usage unique est envoyé au {number}. Une ligne qui ne reçoit pas de textos le reçoit par appel automatisé.",
   hostedTextACode: "Envoyer un code par texto",
   hostedCallWithCode: "Appeler avec un code",
   hostedVerifying: "Vérification…",

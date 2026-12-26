@@ -1862,7 +1862,7 @@ private let settingsMoreIosGreetingFr: [String: String] = [
 ]
 
 private let settingsMoreIosTextEnableEn: [String: String] = [
-    "settingsMore.callMeInstead": "Call me instead",
+    "settingsMore.hostedCallWithCode": "Call with a code",
     "settingsMore.codeComingByCall": "You'll get a call at your number with the code.",
     "settingsMore.codeSentBySms": "Code sent by text to your number.",
     "settingsMore.fullStop": ".",
@@ -1887,11 +1887,14 @@ private let settingsMoreIosTextEnableEn: [String: String] = [
         "The carrier couldn't complete this. Check your documents and resubmit.",
     "settingsMore.hostedOwnerUploads": "An owner or admin uploads the authorization and bill.",
     "settingsMore.hostedAskOwnerToFix": "Ask an owner or admin to fix the documents and resubmit.",
-    "settingsMore.hostedDocsNote": "PDF only, under 5 MB each.",
+    "settingsMore.hostedDocsNote":
+        "PDF only, under 5 MB each. The letter must be signed in the last 90 days, and "
+        + "the bill less than 30 days old.",
     "settingsMore.hostedVerifyTitle": "Verify you own this number",
+    "settingsMore.hostedVerifyWhen": "Only if the carrier asks for proof.",
     "settingsMore.hostedVerifyBody":
-        "If the carrier asks for proof, get a one-time code at {number} (by text, or an "
-        + "automated call if it can't receive texts) and enter it below.",
+        "A one-time code goes to {number}. A landline that can't get texts gets it by an "
+        + "automated call.",
     "settingsMore.hostedResubmitted": "Resubmitted. We'll run it past the carrier again.",
     "settingsMore.hostedRemoveTitle": "Remove texting from {number}?",
     "settingsMore.hostedRemoveBody":
@@ -1915,7 +1918,7 @@ private let settingsMoreIosTextEnableEn: [String: String] = [
     "settingsMore.replaceLoa": "Replace authorization",
     "settingsMore.resubmit": "Resubmit",
     "settingsMore.resubmitting": "Resubmitting…",
-    "settingsMore.textMeTheCode": "Text me the code",
+    "settingsMore.hostedTextACode": "Text a code",
     "settingsMore.uploadBill": "Upload bill",
     "settingsMore.uploadLoa": "Upload authorization",
     "settingsMore.verificationCode": "Verification code",
@@ -1923,7 +1926,7 @@ private let settingsMoreIosTextEnableEn: [String: String] = [
 ]
 
 private let settingsMoreIosTextEnableFr: [String: String] = [
-    "settingsMore.callMeInstead": "Appelez-moi plutôt",
+    "settingsMore.hostedCallWithCode": "Appeler avec un code",
     "settingsMore.codeComingByCall": "Vous recevrez un appel à votre numéro avec le code.",
     "settingsMore.codeSentBySms": "Code envoyé par texto à votre numéro.",
     "settingsMore.fullStop": ".",
@@ -1954,12 +1957,14 @@ private let settingsMoreIosTextEnableFr: [String: String] = [
     "settingsMore.hostedAskOwnerToFix":
         "Demandez à un propriétaire ou à un administrateur de corriger les documents et de "
         + "renvoyer la demande.",
-    "settingsMore.hostedDocsNote": "PDF seulement, moins de 5 Mo chacun.",
+    "settingsMore.hostedDocsNote":
+        "PDF seulement, moins de 5 Mo chacun. La lettre doit être signée dans les 90 "
+        + "derniers jours et la facture dater de moins de 30 jours.",
     "settingsMore.hostedVerifyTitle": "Vérifiez que ce numéro vous appartient",
+    "settingsMore.hostedVerifyWhen": "Seulement si le fournisseur demande une preuve.",
     "settingsMore.hostedVerifyBody":
-        "Si le fournisseur demande une preuve, obtenez un code à usage unique au {number} "
-        + "(par texto, ou par appel automatisé si la ligne ne reçoit pas de textos) et "
-        + "entrez-le ci-dessous.",
+        "Un code à usage unique est envoyé au {number}. Une ligne qui ne reçoit pas de "
+        + "textos le reçoit par appel automatisé.",
     "settingsMore.hostedResubmitted":
         "Demande renvoyée. Nous la soumettrons de nouveau au fournisseur.",
     "settingsMore.hostedRemoveTitle": "Retirer les textos du {number} ?",
@@ -1985,7 +1990,7 @@ private let settingsMoreIosTextEnableFr: [String: String] = [
     "settingsMore.replaceLoa": "Remplacer l'autorisation",
     "settingsMore.resubmit": "Soumettre de nouveau",
     "settingsMore.resubmitting": "Nouvelle soumission…",
-    "settingsMore.textMeTheCode": "Envoyez-moi le code par texto",
+    "settingsMore.hostedTextACode": "Envoyer un code par texto",
     "settingsMore.uploadBill": "Téléverser la facture",
     "settingsMore.uploadLoa": "Téléverser l'autorisation",
     "settingsMore.verificationCode": "Code de vérification",

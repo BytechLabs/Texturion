@@ -115,7 +115,7 @@ describe("the row", () => {
   it("asks for the carrier's code on its own, and for the digits once one is sent", () => {
     show(IN_PROGRESS);
     openRow();
-    fireEvent.click(screen.getByRole("button", { name: "Verify you own this number" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Verify you own this number/ }));
     expect(screen.getByRole("button", { name: "Text a code" })).toBeDefined();
     expect(screen.queryByLabelText("Verification code")).toBeNull();
   });

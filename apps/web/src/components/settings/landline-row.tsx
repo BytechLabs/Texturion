@@ -62,6 +62,8 @@ function LandlineDocuments({
   const [bill, setBill] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const isChosen = Boolean(loa || bill);
+  // No tick on papers the carrier may have turned down.
+  const isRefused = order.status !== "pending";
 
   useEffect(() => onChosen(isChosen), [isChosen, onChosen]);
 
@@ -101,8 +103,8 @@ function LandlineDocuments({
         id={`te-loa-${order.id}`}
         label={t("settingsMore.portDocLoaLabel")}
         hint={t("settingsMore.hostedLoaHint")}
-        filename={loa?.name ?? null}
-        uploaded={order.has_loa && !loa}
+        filename={loa?.name ?? (isRefused && order.has_loa ? t("settingsMore.portDocOnFile") : null)}
+        uploaded={order.has_loa && !loa && !isRefused}
         onFile={setLoa}
         accept={ACCEPT}
       />
@@ -110,11 +112,12 @@ function LandlineDocuments({
         id={`te-bill-${order.id}`}
         label={t("settingsMore.portDocInvoiceLabel")}
         hint={t("settingsMore.hostedBillHint")}
-        filename={bill?.name ?? null}
-        uploaded={order.has_bill && !bill}
+        filename={bill?.name ?? (isRefused && order.has_bill ? t("settingsMore.portDocOnFile") : null)}
+        uploaded={order.has_bill && !bill && !isRefused}
         onFile={setBill}
         accept={ACCEPT}
       />
+      <p className="text-[13px] text-muted-foreground">{t("settingsMore.hostedDocsNote")}</p>
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
@@ -198,19 +201,19 @@ function LandlineCode({ order }: { order: TextEnablement }) {
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
-          variant="outline"
+          variant={sent ? "outline" : "default"}
           disabled={requestCode.isPending}
-          onClick={() => onRequest("sms")}
+          onClick={() => onRequest("call")}
         >
-          {t("settingsMore.hostedTextACode")}
+          {t("settingsMore.hostedCallWithCode")}
         </Button>
         <Button
           type="button"
           variant="outline"
           disabled={requestCode.isPending}
-          onClick={() => onRequest("call")}
+          onClick={() => onRequest("sms")}
         >
-          {t("settingsMore.hostedCallWithCode")}
+          {t("settingsMore.hostedTextACode")}
         </Button>
       </div>
       {sent && (
@@ -332,6 +335,7 @@ export function LandlineRow({
               {canVerify && (
                 <ItemRow
                   title={t("settingsMore.hostedVerifyTitle")}
+                  detail={t("settingsMore.hostedVerifyWhen")}
                   onOpen={() => setPanel("code")}
                 />
               )}

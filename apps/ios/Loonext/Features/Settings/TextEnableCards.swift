@@ -121,7 +121,11 @@ private struct LandlineSheet: View {
     }
 
     var body: some View {
-        SettingSheet(title: formatPhone(order.phone_e164)) {
+        SettingSheet(title: t("settingsMore.hostedAdding")) {
+            CopyablePhoneNumber(number: order.phone_e164)
+                .font(.golos(20, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+                .padding(.bottom, 8)
             if landlineNeedsSomebody(order) {
                 WithWarningSign { sentence }
                 Spacer().frame(height: 12)
@@ -145,7 +149,12 @@ private struct LandlineSheet: View {
             VStack(spacing: 0) {
                 if canVerify {
                     RowDivider()
-                    ItemRow(title: t("settingsMore.hostedVerifyTitle"), onOpen: { onOpen(.code) })
+                    let when = t("settingsMore.hostedVerifyWhen")
+                    ItemRow(
+                        title: t("settingsMore.hostedVerifyTitle"),
+                        detail: TimedText(visible: when, spoken: when),
+                        onOpen: { onOpen(.code) }
+                    )
                 }
                 if canCancel {
                     RowDivider()
@@ -331,10 +340,12 @@ private struct LandlineCode: View {
 
     var body: some View {
         WrappingRows(spacing: 8) {
-            Button(t("settingsMore.textMeTheCode")) { requestCode("sms") }
-                .buttonStyle(.secondary)
-                .disabled(requesting || verifying)
-            Button(t("settingsMore.callMeInstead")) { requestCode("call") }
+            if codeSent {
+                callButton.buttonStyle(.secondary)
+            } else {
+                callButton.buttonStyle(.filled)
+            }
+            Button(t("settingsMore.hostedTextACode")) { requestCode("sms") }
                 .buttonStyle(.secondary)
                 .disabled(requesting || verifying)
         }
@@ -358,6 +369,12 @@ private struct LandlineCode: View {
             .padding(.top, 6)
         }
         InlineError(error)
+    }
+
+    /// First, since most landlines can't get a text.
+    private var callButton: some View {
+        Button(t("settingsMore.hostedCallWithCode")) { requestCode("call") }
+            .disabled(requesting || verifying)
     }
 
     private func requestCode(_ method: String) {

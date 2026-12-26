@@ -813,8 +813,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.codeSentBySms" to "Code sent by text to your number.",
         "settingsMore.codeComingByCall" to
             "You'll get a call at your number with the code.",
-        "settingsMore.textMeTheCode" to "Text me the code",
-        "settingsMore.callMeInstead" to "Call me instead",
+        "settingsMore.hostedTextACode" to "Text a code",
+        "settingsMore.hostedCallWithCode" to "Call with a code",
         "settingsMore.verificationCode" to "Verification code",
         "settingsMore.numberVerified" to "Number verified.",
         "settingsMore.landlineNumberLabel" to "Your landline or VoIP number",
@@ -840,11 +840,14 @@ object SettingsMoreStrings : AppStrings.Section {
             "An owner or admin uploads the authorization and bill.",
         "settingsMore.hostedAskOwnerToFix" to
             "Ask an owner or admin to fix the documents and resubmit.",
-        "settingsMore.hostedDocsNote" to "PDF only, under 5 MB each.",
+        "settingsMore.hostedDocsNote" to
+            "PDF only, under 5 MB each. The letter must be signed in the last 90 days, and " +
+            "the bill less than 30 days old.",
         "settingsMore.hostedVerifyTitle" to "Verify you own this number",
+        "settingsMore.hostedVerifyWhen" to "Only if the carrier asks for proof.",
         "settingsMore.hostedVerifyBody" to
-            "If the carrier asks for proof, get a one-time code at {number} (by text, or an " +
-            "automated call if it can't receive texts) and enter it below.",
+            "A one-time code goes to {number}. A landline that can't get texts gets it by an " +
+            "automated call.",
         "settingsMore.hostedResubmitted" to "Resubmitted. We'll run it past the carrier again.",
         "settingsMore.hostedRemoveTitle" to "Remove texting from {number}?",
         "settingsMore.hostedRemoveBody" to
@@ -2073,8 +2076,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.codeSentBySms" to "Code envoyé par texto à votre numéro.",
         "settingsMore.codeComingByCall" to
             "Vous recevrez un appel à votre numéro avec le code.",
-        "settingsMore.textMeTheCode" to "Envoyez-moi le code par texto",
-        "settingsMore.callMeInstead" to "Appelez-moi plutôt",
+        "settingsMore.hostedTextACode" to "Envoyer un code par texto",
+        "settingsMore.hostedCallWithCode" to "Appeler avec un code",
         "settingsMore.verificationCode" to "Code de vérification",
         "settingsMore.numberVerified" to "Numéro vérifié.",
         "settingsMore.landlineNumberLabel" to "Votre ligne fixe ou numéro VoIP",
@@ -2104,12 +2107,14 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.hostedAskOwnerToFix" to
             "Demandez à un propriétaire ou à un administrateur de corriger les documents et de " +
             "renvoyer la demande.",
-        "settingsMore.hostedDocsNote" to "PDF seulement, moins de 5 Mo chacun.",
+        "settingsMore.hostedDocsNote" to
+            "PDF seulement, moins de 5 Mo chacun. La lettre doit être signée dans les 90 " +
+            "derniers jours et la facture dater de moins de 30 jours.",
         "settingsMore.hostedVerifyTitle" to "Vérifiez que ce numéro vous appartient",
+        "settingsMore.hostedVerifyWhen" to "Seulement si le fournisseur demande une preuve.",
         "settingsMore.hostedVerifyBody" to
-            "Si le fournisseur demande une preuve, obtenez un code à usage unique au {number} " +
-            "(par texto, ou par appel automatisé si la ligne ne reçoit pas de textos) et " +
-            "entrez-le ci-dessous.",
+            "Un code à usage unique est envoyé au {number}. Une ligne qui ne reçoit pas de " +
+            "textos le reçoit par appel automatisé.",
         "settingsMore.hostedResubmitted" to
             "Demande renvoyée. Nous la soumettrons de nouveau au fournisseur.",
         "settingsMore.hostedRemoveTitle" to "Retirer les textos du {number} ?",
