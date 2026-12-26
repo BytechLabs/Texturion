@@ -1,6 +1,7 @@
 "use client";
 
 import { MoreHorizontal } from "lucide-react";
+import { Slot } from "radix-ui";
 import { Fragment, useRef } from "react";
 import type { MouseEvent, ReactElement, ReactNode } from "react";
 
@@ -287,6 +288,69 @@ export function RecordContextMenu({
         <RecordMenuItems actions={actions} variant="context" />
       </ContextMenuContent>
     </ContextMenu>
+  );
+}
+
+/** Room for the widest of these menus, on the narrowest phone. */
+const MENU_WIDTH = 264;
+
+function openMenuOnTap(event: MouseEvent<HTMLElement>) {
+  const { target, currentTarget, clientX, clientY } = event;
+  if (!window.matchMedia?.("(hover: none)").matches) return;
+  if (!(target instanceof Element) || target.closest("a, button, audio, video, input, textarea")) return;
+  if (hasSelectionInside(currentTarget)) return;
+  // It opens to the right of the press, so a press near the edge starts further in.
+  const inView = Math.max(8, Math.min(clientX, window.innerWidth - MENU_WIDTH));
+  target.dispatchEvent(new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: inView, clientY }));
+}
+
+/**
+ * Something a person wrote. On a phone a press opens its menu, the same one a long
+ * press and a right click open. A mouse keeps its press for selecting words, and
+ * finds the menu in the `RecordHoverMenu` beside it.
+ */
+export function RecordPressMenu({ actions, children }: {
+  actions: readonly RecordAction[];
+  /** One element that takes a ref and props. */
+  children: ReactElement;
+}) {
+  return (
+    <RecordContextMenu actions={actions}>
+      {visibleActions(actions).length === 0 ? children : <Slot.Root onClick={openMenuOnTap}>{children}</Slot.Root>}
+    </RecordContextMenu>
+  );
+}
+
+/**
+ * The ⋯ of a `RecordPressMenu` on a computer, there while the pointer or the focus is
+ * inside the nearest `group/message`. On a phone only a screen reader finds it.
+ */
+export function RecordHoverMenu({ actions, label, describedBy }: {
+  actions: readonly RecordAction[];
+  label: string;
+  describedBy?: string;
+}) {
+  return (
+    <RecordOverflowMenu
+      actions={actions}
+      label={label}
+      contentClassName="min-w-44"
+      trigger={
+        <button
+          type="button"
+          aria-label={label}
+          aria-describedby={describedBy}
+          className={cn(
+            "tap-target shrink-0 rounded-full p-1 text-foreground-tertiary transition-[color,opacity] duration-150 ease-out",
+            "hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "[@media(hover:none)]:sr-only",
+            "opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
+          )}
+        >
+          <MoreHorizontal aria-hidden className="size-4" strokeWidth={1.75} />
+        </button>
+      }
+    />
   );
 }
 

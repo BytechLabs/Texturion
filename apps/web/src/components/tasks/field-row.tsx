@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { LEAD_TONES } from "@/components/thread/lead-tone";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -16,11 +17,17 @@ const VALUE_CLASS =
 const PRESS_CLASS = cn(VALUE_CLASS, "flex min-h-10 items-center gap-2 py-1.5 text-left md:min-h-9");
 
 /** One fact about a task: an icon, the value you press to change it, and what else you can do with it. */
-export function FieldRow({ icon: Icon, action, children }: { icon: LucideIcon; action?: ReactNode; children: ReactNode }) {
+export function FieldRow({ icon: Icon, action, late = false, children }: {
+  icon: LucideIcon;
+  action?: ReactNode;
+  /** In the colour of everything late, as in the conversation. */
+  late?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex items-start gap-3">
+    <div className={cn("flex items-start gap-3", late && cn(LEAD_TONES.late, "rounded-lg"))}>
       <span className="flex h-10 w-5 shrink-0 md:h-9 items-center justify-center">
-        <Icon className="size-4 text-app-muted" strokeWidth={1.75} aria-hidden />
+        <Icon className={cn("size-4", !late && "text-app-muted")} strokeWidth={1.75} aria-hidden />
       </span>
       <div className="min-w-0 flex-1">{children}</div>
       {action && <div className="flex h-10 shrink-0 items-center md:h-9">{action}</div>}

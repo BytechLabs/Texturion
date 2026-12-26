@@ -316,7 +316,6 @@ enum ContactsTasksStrings {
             "contactsTasks.commentEdit": "Edit",
             "contactsTasks.commentDelete": "Delete",
             "contactsTasks.commentSave": "Save",
-            "contactsTasks.commentActions": "Comment actions",
             "contactsTasks.removeNamed": "Remove {name}",
             "contactsTasks.noteFileTooBig": "Files must be 25 MB or less.",
 
@@ -347,6 +346,7 @@ enum ContactsTasksStrings {
             "contactsTasks.addContact": "Add contact",
             "contactsTasks.adding": "Adding…",
             "contactsTasks.add": "Add",
+            "contactsTasks.new": "New",
             // The FINISH-EDITING button, and Android carries the same key
             // beside the same `columnDone`: one is a verb somebody presses,
             // the other is a status a task is in. They read alike in both
@@ -1180,7 +1180,6 @@ enum ContactsTasksStrings {
             "contactsTasks.commentEdit": "Modifier",
             "contactsTasks.commentDelete": "Supprimer",
             "contactsTasks.commentSave": "Enregistrer",
-            "contactsTasks.commentActions": "Actions du commentaire",
             "contactsTasks.removeNamed": "Retirer {name}",
             "contactsTasks.noteFileTooBig": "Les fichiers doivent faire 25 Mo ou moins.",
 
@@ -1211,6 +1210,7 @@ enum ContactsTasksStrings {
             "contactsTasks.addContact": "Ajouter le client",
             "contactsTasks.adding": "Ajout…",
             "contactsTasks.add": "Ajouter",
+            "contactsTasks.new": "Nouveau",
             "contactsTasks.done": "Terminé",
             "contactsTasks.change": "Modifier",
             "contactsTasks.changeTimezone": "Changer le fuseau horaire",

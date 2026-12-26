@@ -1,5 +1,5 @@
 import type { Translate } from "@/i18n/translate";
-import type { GalleryItem, GallerySource } from "@/lib/api/types";
+import type { GalleryItem } from "@/lib/api/types";
 
 import { dayDividerLabel } from "./clusters";
 
@@ -16,21 +16,6 @@ export type GalleryTab = "images" | "files";
 export function itemsForTab(items: GalleryItem[], tab: GalleryTab): GalleryItem[] {
   const kind = tab === "images" ? "image" : "file";
   return items.filter((item) => item.kind === kind);
-}
-
-/** Origin `source` → the display tag shown on a thumbnail (UI layer only). */
-export function sourceLabel(source: GallerySource, t: Translate): string {
-  switch (source) {
-    case "mms": {
-      return t("thread.gallerySourceText");
-    }
-    case "note": {
-      return t("thread.gallerySourceNote");
-    }
-    case "task": {
-      return t("thread.task");
-    }
-  }
 }
 
 /**

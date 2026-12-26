@@ -195,6 +195,10 @@ private struct TaskLine: View {
 
     private var done: Bool { row.task.done }
 
+    /// Every late row carries the amber of the line above.
+    private var ink: Color { row.isLate ? LeadTone.late.ink : BrandColor.ink }
+    private var quiet: Color { row.isLate ? LeadTone.late.ink.opacity(0.8) : BrandColor.muted500 }
+
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
     }
@@ -202,7 +206,7 @@ private struct TaskLine: View {
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             Button { onDone?() } label: {
-                TaskDoneRing(isDone: done, outline: BrandColor.muted500)
+                TaskDoneRing(isDone: done, outline: quiet)
             }
             .buttonStyle(.plain)
             .disabled(onDone == nil)
@@ -212,6 +216,7 @@ private struct TaskLine: View {
         }
         .padding(.leading, 5)
         .padding(.trailing, 16)
+        .background(row.isLate ? LeadTone.late.fill : Color.clear)
     }
 
     private var words: some View {
@@ -220,7 +225,7 @@ private struct TaskLine: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.task.title)
                         .font(.golos(15, weight: done ? .regular : .medium))
-                        .foregroundStyle(BrandColor.ink)
+                        .foregroundStyle(ink)
                         .strikethrough(done)
                         .lineLimit(2)
                         .opacity(done ? finishedOpacity : 1)
@@ -228,7 +233,7 @@ private struct TaskLine: View {
                         LineUnder(
                             text: row.line,
                             isVisit: row.when?.booked == true,
-                            color: row.isLate ? BrandColor.overdueAmber : BrandColor.muted500,
+                            color: quiet,
                             lines: 2
                         )
                     }
@@ -236,7 +241,7 @@ private struct TaskLine: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.scaled(IconSize.small, weight: .medium))
-                    .foregroundStyle(BrandColor.muted500)
+                    .foregroundStyle(quiet)
                     .accessibilityHidden(true)
             }
             .multilineTextAlignment(.leading)

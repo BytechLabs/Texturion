@@ -6,7 +6,6 @@ import {
   Copy,
   ListChecks,
   ListPlus,
-  MoreHorizontal,
   Paperclip,
   Pencil,
   Pin,
@@ -21,19 +20,14 @@ import {
   useRef,
   useState,
 } from "react";
-import type { HTMLAttributes, MouseEvent, ReactElement } from "react";
-import { Slot } from "radix-ui";
+import type { HTMLAttributes, ReactElement } from "react";
 import { toast } from "sonner";
 
 import { failureReasonOf, isRetryableFailure, roleHasCapability } from "@loonext/shared";
 
 import { NoteFilesDialog } from "@/components/attachments/note-files-dialog";
 import { TrashSourceDialog } from "@/components/settings/trash-source-dialog";
-import {
-  hasSelectionInside,
-  RecordContextMenu,
-  RecordOverflowMenu,
-} from "@/components/ui/record-menu";
+import { RecordHoverMenu, RecordPressMenu } from "@/components/ui/record-menu";
 import { messageTaskTitle } from "./make-task-title";
 import { openNewTask } from "@/components/tasks/new-task";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
@@ -284,23 +278,6 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
   ];
 }
 
-/** Room for the widest menu a message has, on the narrowest phone. */
-const MENU_WIDTH = 264;
-
-/**
- * On a phone a press opens the message's menu, the same one a long press and a
- * right click open. A mouse keeps its press for selecting words.
- */
-function openMenuOnTap(event: MouseEvent<HTMLElement>) {
-  const { target, currentTarget, clientX, clientY } = event;
-  if (!window.matchMedia?.("(hover: none)").matches) return;
-  if (!(target instanceof Element) || target.closest("a, button, audio, video, input")) return;
-  if (hasSelectionInside(currentTarget)) return;
-  // It opens to the right of the press, so a press near the edge starts further in.
-  const inView = Math.max(8, Math.min(clientX, window.innerWidth - MENU_WIDTH));
-  target.dispatchEvent(new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: inView, clientY }));
-}
-
 /** Outside a MessageMenuScope there is no list, so the ⋯ simply is not offered. */
 const MessageMenuContext = createContext<RecordAction[]>([]);
 
@@ -391,9 +368,7 @@ export function MessageMenuScope({
 
   return (
     <MessageMenuContext.Provider value={actions}>
-      <RecordContextMenu actions={actions}>
-        <Slot.Root onClick={openMenuOnTap}>{children}</Slot.Root>
-      </RecordContextMenu>
+      <RecordPressMenu actions={actions}>{children}</RecordPressMenu>
       {editOpen && (
         <EditNoteDialog
           note={{ id: message.id, body: message.body, hasFiles: (message.attachments ?? []).length > 0 }}
@@ -416,34 +391,6 @@ export function MessageMenuScope({
   );
 }
 
-/** The ⋯ a computer shows beside the message. On a phone only a screen reader finds it. */
-function MessageOverflow({ describedBy }: { describedBy: string }) {
-  const t = useT();
-  const actions = useContext(MessageMenuContext);
-  return (
-    <RecordOverflowMenu
-      actions={actions}
-      label={t("thread.moreActions")}
-      contentClassName="min-w-44"
-      trigger={
-        <button
-          type="button"
-          aria-label={t("thread.moreActions")}
-          aria-describedby={describedBy}
-          className={cn(
-            "tap-target shrink-0 rounded-full p-1 text-foreground-tertiary transition-[color,opacity] duration-150 ease-out",
-            "hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            "[@media(hover:none)]:sr-only",
-            "opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
-          )}
-        >
-          <MoreHorizontal aria-hidden className="size-4" strokeWidth={1.75} />
-        </button>
-      }
-    />
-  );
-}
-
 /** What sits beside a message: its done mark, and on a computer the way to its menu. */
 export function MessageActions({
   message,
@@ -454,13 +401,15 @@ export function MessageActions({
   conversationId: string;
   describedBy: string;
 }) {
+  const t = useT();
+  const actions = useContext(MessageMenuContext);
   return (
     <div className="flex shrink-0 items-center gap-0.5 self-center">
       {/* A never-sent text has no delivered work to complete. */}
       {!isUnsentOutbound(message) && (
         <DoneToggle message={message} conversationId={conversationId} describedBy={describedBy} />
       )}
-      <MessageOverflow describedBy={describedBy} />
+      <RecordHoverMenu actions={actions} label={t("thread.moreActions")} describedBy={describedBy} />
     </div>
   );
 }

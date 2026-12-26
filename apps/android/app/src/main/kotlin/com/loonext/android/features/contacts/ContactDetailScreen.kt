@@ -1,6 +1,8 @@
 package com.loonext.android.features.contacts
 
+import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
@@ -39,7 +41,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -96,7 +97,6 @@ import com.loonext.android.ui.common.ContactActionId
 import com.loonext.android.ui.common.ContactActionsInput
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.contactActions
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.MoreHoriz
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Contact
@@ -697,26 +697,27 @@ private fun ContactDetailBody(
                         }
                     },
                 )
-                ActionPill(
-                    label = t("thread.newTask"),
-                    icon = Icons.Outlined.AddTask,
-                    container = MaterialTheme.colorScheme.surface,
-                    content = MaterialTheme.colorScheme.onSurface,
-                    onClick = {
-                        haptics.tap()
-                        newTaskOpen = true
-                    },
-                )
-                if (onOpenConversation != null && !contact.opted_out && MemberRole.has(role, Capability.CONVERSATIONS_SEND)) {
+                val canQuote = onOpenConversation != null && !contact.opted_out &&
+                    MemberRole.has(role, Capability.CONVERSATIONS_SEND)
+                var newMenuOpen by remember { mutableStateOf(false) }
+                Box {
                     ActionPill(
-                        label = t("quotes.newQuote"),
-                        icon = Icons.Outlined.Description,
+                        label = t(if (canQuote) "contactsTasks.new" else "thread.newTask"),
+                        icon = Icons.Outlined.Add,
                         container = MaterialTheme.colorScheme.surface,
                         content = MaterialTheme.colorScheme.onSurface,
                         onClick = {
                             haptics.tap()
-                            quoteOpen = true
+                            if (canQuote) newMenuOpen = true else newTaskOpen = true
                         },
+                    )
+                    ActionMenu(
+                        expanded = newMenuOpen,
+                        onDismiss = { newMenuOpen = false },
+                        actions = listOf(
+                            LineAction(t("thread.newTask")) { newTaskOpen = true },
+                            LineAction(t("quotes.newQuote")) { quoteOpen = true },
+                        ),
                     )
                 }
             },

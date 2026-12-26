@@ -80,8 +80,10 @@ import com.loonext.android.features.activity.ActivityRecordType
 import com.loonext.android.features.activity.rememberActivityPages
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailPlayerRow
+import com.loonext.android.features.thread.LeadTone
 import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.asWaitingNote
+import com.loonext.android.features.thread.colors
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
@@ -789,7 +791,7 @@ private fun TaskDetailFields(
             null
         } else {
             {
-                FieldRow(Icons.Outlined.EditCalendar, action = if (isVisitOver) bookAgain else marks) {
+                FieldRow(Icons.Outlined.EditCalendar, late = isVisitOver, action = if (isVisitOver) bookAgain else marks) {
                     val at = bookedAt.atZone(now.zone)
                     FieldButton(
                         text = t(
@@ -797,6 +799,7 @@ private fun TaskDetailFields(
                             "when" to formatWhen(TaskWhen(at.toLocalDate(), at, booked = true), now, locale),
                         ),
                         onClick = { onPlan(PlannerStart(day = bookedAt.atZone(workspaceZone).toLocalDate(), bookTask = null)) },
+                        color = if (isVisitOver) LeadTone.LATE.colors().ink else MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }

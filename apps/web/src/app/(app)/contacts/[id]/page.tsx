@@ -11,7 +11,6 @@ import { isCarrierEnforcedOptOut } from "@/lib/api/types";
 import { useBlockedNumber } from "@/components/blocked/block-number";
 import { BlockedBadge } from "@/components/blocked/blocked-badge";
 import { CallButton } from "@/components/calls/call-button";
-import { NewTaskButton } from "@/components/tasks/new-task";
 import { ContactLanguage } from "@/components/contact-panel/contact-language";
 import { AddressList } from "@/components/contacts/address-list";
 import { PhoneList } from "@/components/contacts/phone-list";
@@ -33,7 +32,7 @@ import type {
   PhoneTab,
 } from "@/components/contacts/contact-tabs";
 import { ContactTags } from "@/components/contacts/contact-tags";
-import { QuoteCustomerButton } from "@/components/contacts/quote-customer";
+import { NewForCustomer } from "@/components/contacts/quote-customer";
 import { MergedFrom } from "@/components/contacts/merged-from";
 import { SettingsCard } from "@/components/settings/section";
 import { TimezoneSelect } from "@/components/settings/timezone-select";
@@ -391,31 +390,6 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
                 exists, open it; otherwise start one via the compose flow (which
                 prefills the recipient from ?contact=). Opted-out contacts are gated
                 honestly by the composer's own opt-out banner. */}
-              <CallButton
-                conversationId={existingConversation?.id}
-                contactId={existingConversation ? undefined : contact.id}
-                contactName={
-                  contact.name?.trim() || formatPhone(contact.phone_e164)
-                }
-                label={t("shell.call")}
-                variant="outline"
-                disabled={callPhone === contact.phone_e164 && contact.opted_out}
-              />
-              <NewTaskButton
-                context={{
-                  contactId: contact.id,
-                  conversationId: existingConversation?.id,
-                  address: contact.address,
-                  contactName:
-                    contact.name?.trim() || formatPhone(contact.phone_e164),
-                }}
-              />
-              {!contact.opted_out && (
-                <QuoteCustomerButton
-                  contactId={contact.id}
-                  customerName={contact.name?.trim() || formatPhone(contact.phone_e164)}
-                />
-              )}
               <Button asChild>
                 <Link
                   href={
@@ -430,6 +404,28 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
                     : t("appShell.contactMessage")}
                 </Link>
               </Button>
+              <CallButton
+                conversationId={existingConversation?.id}
+                contactId={existingConversation ? undefined : contact.id}
+                contactName={
+                  contact.name?.trim() || formatPhone(contact.phone_e164)
+                }
+                label={t("shell.call")}
+                variant="outline"
+                disabled={callPhone === contact.phone_e164 && contact.opted_out}
+              />
+              <NewForCustomer
+                contactId={contact.id}
+                customerName={contact.name?.trim() || formatPhone(contact.phone_e164)}
+                optedOut={contact.opted_out}
+                task={{
+                  contactId: contact.id,
+                  conversationId: existingConversation?.id,
+                  address: contact.address,
+                  contactName:
+                    contact.name?.trim() || formatPhone(contact.phone_e164),
+                }}
+              />
               <RecordOverflowMenu
                 actions={menuActions}
                 label={t("recordMenu.moreActionsFor", {

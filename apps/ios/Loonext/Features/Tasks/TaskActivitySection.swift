@@ -70,10 +70,7 @@ private struct TaskNoteRow: View {
             InitialsAvatar(name: author, size: 22, memberId: note.author?.user_id)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .top, spacing: 8) {
-                    byline
-                    if (canEdit || canDelete) && !editing { menu }
-                }
+                byline
                 if editing {
                     editor
                 } else if let words = note.body, !words.isBlank {
@@ -83,6 +80,9 @@ private struct TaskNoteRow: View {
             }
         }
         .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        // Held like a text is, so no note needs a button of its own.
+        .recordContextMenu(editing ? [] : noteActions) { action, _ in choose(action) }
     }
 
     private func text(_ key: String) -> String {
@@ -112,23 +112,18 @@ private struct TaskNoteRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var menu: some View {
-        Menu {
-            if canEdit {
-                Button(text("contactsTasks.commentEdit")) { startEditing() }
-            }
-            if canDelete {
-                Button(text("contactsTasks.commentDelete"), role: .destructive) { delete() }
-            }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.scaled(IconSize.standard))
-                .foregroundStyle(BrandColor.muted600)
-                .frame(width: 44, height: 44, alignment: .topTrailing)
-                .padding(.top, 4)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(text("contactsTasks.commentActions"))
+    private var noteActions: [RecordAction] {
+        [
+            RecordAction(id: "edit", labelKey: "contactsTasks.commentEdit", group: .state, allowed: canEdit),
+            RecordAction(
+                id: "delete", labelKey: "contactsTasks.commentDelete", group: .danger,
+                allowed: canDelete, destructive: true
+            ),
+        ]
+    }
+
+    private func choose(_ action: String) {
+        if action == "edit" { startEditing() } else { delete() }
     }
 
     private var editor: some View {

@@ -16,7 +16,9 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.tasks.TaskTestServer
@@ -137,10 +139,10 @@ class ContactFilesTest {
     }
 
     @Test
-    fun `a file keeps save and report behind one button`() {
+    fun `holding a file offers to save or report it`() {
         show(photos = 2)
         waitFor("permit.pdf")
-        compose.onNodeWithContentDescription("Actions for permit.pdf").performClick()
+        compose.onNodeWithText("permit.pdf").performTouchInput { longClick() }
         waitFor("Save")
         keep("customer-files-menu", compose.pictureOfAllWindows())
         compose.onNodeWithText("Report this file").performClick()

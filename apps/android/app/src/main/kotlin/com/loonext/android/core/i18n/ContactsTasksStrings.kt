@@ -356,7 +356,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.commentEdit" to "Edit",
         "contactsTasks.commentDelete" to "Delete",
         "contactsTasks.commentSave" to "Save",
-        "contactsTasks.commentActions" to "Comment actions",
         "contactsTasks.noteFileTooBig" to "Files must be 25 MB or less.",
         "contactsTasks.removeNamed" to "Remove {name}",
 
@@ -385,6 +384,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.addContact" to "Add contact",
         "contactsTasks.adding" to "Adding…",
         "contactsTasks.add" to "Add",
+        "contactsTasks.new" to "New",
         "contactsTasks.done" to "Done",
         "contactsTasks.change" to "Change",
         "contactsTasks.working" to "Working…",
@@ -1258,7 +1258,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.commentEdit" to "Modifier",
         "contactsTasks.commentDelete" to "Supprimer",
         "contactsTasks.commentSave" to "Enregistrer",
-        "contactsTasks.commentActions" to "Actions du commentaire",
         "contactsTasks.noteFileTooBig" to "Les fichiers doivent faire 25 Mo ou moins.",
         "contactsTasks.removeNamed" to "Retirer {name}",
 
@@ -1287,6 +1286,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.addContact" to "Ajouter le client",
         "contactsTasks.adding" to "Ajout…",
         "contactsTasks.add" to "Ajouter",
+        "contactsTasks.new" to "Nouveau",
         "contactsTasks.done" to "Terminé",
         "contactsTasks.change" to "Modifier",
         "contactsTasks.working" to "Traitement…",

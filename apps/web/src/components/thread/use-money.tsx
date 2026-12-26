@@ -169,12 +169,7 @@ export function MoneyLines({ lines, pressing }: { lines: MoneyLine[]; pressing: 
     <div>
       <ul>
         {(open ? lines : lines.slice(0, LINES_SHOWN)).map((line) => (
-          <Line
-            key={line.id}
-            line={line}
-            lead={pressing?.id === line.id ? pressing : undefined}
-            isOwed={pressing?.id === "owed" && line.tone === "late"}
-          />
+          <Line key={line.id} line={line} lead={pressing?.id === line.id ? pressing : undefined} />
         ))}
       </ul>
       {hidden > 0 && (
@@ -187,22 +182,17 @@ export function MoneyLines({ lines, pressing }: { lines: MoneyLine[]; pressing: 
   );
 }
 
-function Line({ line, lead, isOwed }: {
-  line: MoneyLine;
-  lead?: Pressing;
-  /** One of the amounts the conversation leads with, which stand out together and keep their own words. */
-  isOwed: boolean;
-}) {
+function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
   const t = useT();
-  // Work they said yes to is green until it is booked, also where the conversation leads with something else.
-  const tone = lead?.tone ?? (isOwed ? "late" : (line.toBook ? "good" : undefined));
+  // Work they said yes to is green until it is booked, and what is late is amber, also where
+  // the conversation leads with something else.
+  const tone = lead?.tone ?? (line.toBook ? "good" : (line.tone === "late" ? "late" : undefined));
   const { title, detail } = lead && !lead.quiet ? lead : line;
   const Icon = line.icon;
   // Beside a row of amounts a button gets pressed for the wrong amount, so an amount keeps
   // it in the menu unless the conversation leads with it.
-  const showsStep = tone !== undefined && !isOwed;
+  const showsStep = lead !== undefined || line.toBook !== undefined;
   const more = showsStep ? line.more : [...(line.main?.actions ?? []), ...line.more];
-  const late = !tone && line.tone === "late" && "text-warning";
   const look = cn(
     "flex min-w-0 flex-1 basis-52 items-center gap-2.5 px-4 py-2 text-left",
     more.length > 0 && !tone && "transition-colors hover:bg-app-hover",
@@ -217,14 +207,13 @@ function Line({ line, lead, isOwed }: {
           !tone && "text-app-muted",
           !tone && line.tone === "good" && "text-success",
           !tone && line.tone === "alert" && "text-app-amber",
-          late,
         )}
         strokeWidth={1.75}
         aria-hidden
       />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 font-medium">
-          <span className={cn("truncate tabular-nums", late)}>{title}</span>
+          <span className="truncate tabular-nums">{title}</span>
           {more.length > 0 && <ChevronDown className="size-3.5 shrink-0 opacity-60" strokeWidth={1.75} aria-hidden />}
         </span>
         <span className={cn("line-clamp-2 break-words text-[13px]", tone ? "opacity-80" : "text-app-muted")}>{detail}</span>

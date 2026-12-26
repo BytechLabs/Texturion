@@ -13,7 +13,6 @@ import com.loonext.android.ui.common.ConfirmDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -423,7 +422,8 @@ internal fun GalleryPhoto(
     )
 }
 
-/** One file or video: what it is and when, with its save and report in one menu. */
+/** One file or video: what it is and when. A tap opens it, and holding it offers to save or report it. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun GalleryFileRow(
     item: GalleryItem,
@@ -432,43 +432,47 @@ internal fun GalleryFileRow(
     mintOriginal: suspend (GalleryItem) -> String,
 ) {
     val label = galleryItemLabel(item, LocalAppLocale.current)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { onOpen(item) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val video = mmsKindOf(item.content_type) == MmsKind.Video
-        Icon(
-            if (video) Icons.Outlined.PlayArrow else Icons.AutoMirrored.Filled.InsertDriveFile,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(IconSize.Large),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    val type = item.content_type.orEmpty()
+    val saver = rememberAttachmentSaver(type, item.file_name ?: attachmentFileName(type)) { mintOriginal(item) }
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = { onOpen(item) },
+                    onLongClick = { menuOpen = true },
+                    onLongClickLabel = t("thread.fileActions", "name" to label),
+                )
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val video = mmsKindOf(item.content_type) == MmsKind.Video
+            Icon(
+                if (video) Icons.Outlined.PlayArrow else Icons.AutoMirrored.Filled.InsertDriveFile,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(IconSize.Large),
             )
-            val meta = timedText { time -> time(item.created_at) }
-            Text(
-                meta.visible,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.spokenAs(meta),
-            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val meta = timedText { time -> time(item.created_at) }
+                Text(
+                    meta.visible,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.spokenAs(meta),
+                )
+            }
+            if (saver.saving || saver.failed) SaveInWords(saver)
         }
-        val type = item.content_type.orEmpty()
-        AttachmentSaveButton(
-            type,
-            item.file_name ?: attachmentFileName(type),
-            mintOriginal = { mintOriginal(item) },
-            onReport = { onReport(item) },
-        )
+        AttachmentMenu(saver, menuOpen, onDismiss = { menuOpen = false }, onReport = { onReport(item) })
     }
 }
 

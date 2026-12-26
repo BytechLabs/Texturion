@@ -9,7 +9,6 @@ import {
   formatBytes,
   groupByDate,
   itemsForTab,
-  sourceLabel,
 } from "./gallery-grouping";
 
 const t = makeTranslate("en");
@@ -37,14 +36,6 @@ describe(itemsForTab, () => {
     ];
     expect(itemsForTab(items, "images").map((i) => i.id)).toEqual(["a", "c"]);
     expect(itemsForTab(items, "files").map((i) => i.id)).toEqual(["b"]);
-  });
-});
-
-describe(sourceLabel, () => {
-  it("maps the canonical source enum to display tags", () => {
-    expect(sourceLabel("mms", t)).toBe("Text");
-    expect(sourceLabel("note", t)).toBe("Note");
-    expect(sourceLabel("task", t)).toBe("Task");
   });
 });
 

@@ -138,7 +138,8 @@ struct ActivityTimelineView: View {
         VStack(alignment: .leading, spacing: 8) {
             if !isOnlyTheCall {
                 if recordType == .call { SectionHeader(label: t("activity.heading")) }
-                if isLong { filters }
+                // A customer's page lists their conversations and calls beside this one.
+                if isLong, recordType != .contact { filters }
                 content
             }
         }

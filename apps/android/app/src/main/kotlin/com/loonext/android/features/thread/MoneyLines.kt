@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
 import com.loonext.android.features.compose.NoteAmber
-import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LineAction
@@ -126,15 +125,19 @@ internal fun FoldButton(label: String, open: Boolean, onClick: () -> Unit) {
 private fun Line(line: MoneyLine) {
     val step = line.main?.takeIf { line.toBook != null }
     val more = if (step == null) line.main?.actions.orEmpty() + line.more else line.more
-    val green = LeadTone.GOOD.colors()
-    val quiet = if (line.toBook != null) green.ink.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val look = when {
+        line.toBook != null -> LeadTone.GOOD.colors()
+        line.tone == LineTone.LATE -> LeadTone.LATE.colors()
+        else -> null
+    }
+    val quiet = look?.ink?.copy(alpha = 0.8f) ?: MaterialTheme.colorScheme.onSurfaceVariant
     var menuOpen by remember(line.id) { mutableStateOf(false) }
     val moreFor = t("payments.moreFor", "what" to "${line.title}, ${line.detail}")
     val pressable = if (more.isEmpty()) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = moreFor) { menuOpen = true }
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (line.toBook != null) Modifier.background(green.fill) else Modifier)
+            .then(if (look != null) Modifier.background(look.fill) else Modifier)
             .then(pressable)
             .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -144,11 +147,10 @@ private fun Line(line: MoneyLine) {
         Icon(
             line.icon,
             contentDescription = null,
-            tint = when (line.tone) {
-                LineTone.GOOD -> if (line.toBook != null) green.ink else MaterialTheme.colorScheme.primary
+            tint = look?.ink ?: when (line.tone) {
+                LineTone.GOOD -> MaterialTheme.colorScheme.primary
                 LineTone.ALERT -> NoteAmber.ink()
-                LineTone.LATE -> warningInk()
-                LineTone.PLAIN -> quiet
+                else -> quiet
             },
             modifier = Modifier.size(IconSize.Default),
         )
@@ -158,11 +160,7 @@ private fun Line(line: MoneyLine) {
                     line.title,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    color = when {
-                        line.toBook != null -> green.ink
-                        line.tone == LineTone.LATE -> warningInk()
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
+                    color = look?.ink ?: MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),

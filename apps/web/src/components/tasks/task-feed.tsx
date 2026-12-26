@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -10,12 +10,7 @@ import { AttachmentItem, isImageAttachment } from "@/components/attachments/atta
 import { MemberAvatar } from "@/components/inbox/member-avatar";
 import { EditNoteDialog } from "@/components/thread/edit-note-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { RecordHoverMenu, RecordPressMenu } from "@/components/ui/record-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
 import { useDeleteTaskComment, useEditTaskComment, useTaskActivity } from "@/lib/api/task-activity";
@@ -23,6 +18,7 @@ import { useDeleteMessage } from "@/lib/api/trash";
 import type { TaskCommentFile, TaskFeedItem } from "@/lib/api/types";
 import { useDeletedToast } from "@/lib/hooks/use-records-delete";
 import { reducedMotionScrollBehavior } from "@/lib/motion";
+import type { RecordAction } from "@/lib/record-actions/types";
 import { Timestamp } from "@/components/ui/timestamp";
 import { cn } from "@/lib/utils";
 
@@ -173,28 +169,31 @@ function Note({
     onSuccess: () => announceDeleted(t("trash.noteDeleted"), [{ kind: "message", id: item.id }]),
     onError: () => toast.error(t("trash.messageDeleteFailed")),
   });
+  const actions = useEntryActions(
+    isOwn ? () => setEditing(true) : undefined,
+    isOwn || canModerate ? deleteNote : undefined,
+  );
   return (
-    <div ref={ref} className="flex scroll-mb-5 gap-2.5">
+    <div ref={ref} className="group/message flex scroll-mb-5 gap-2.5">
       <MemberAvatar name={name} className="mt-0.5 size-6" />
-      <div className="min-w-0 flex-1 rounded-app-card border border-app-amber-line bg-app-amber-bg px-3 py-2">
-        <div className="flex items-baseline gap-2">
-          <span className="text-[12px] font-semibold text-app-amber-ink">{name}</span>
-          <span className="ml-auto shrink-0 text-[11px] text-app-amber-ink/70">
-            <Timestamp at={item.created_at} style="long" />
-            {item.edited_at && `, ${t("tasks.commentEdited")}`}
-          </span>
-          {(isOwn || canModerate) && (
-            <EntryMenu label={t("thread.moreActions")} className="text-app-amber-ink"
-              onEdit={isOwn ? () => setEditing(true) : undefined} onDelete={deleteNote} />
+      <RecordPressMenu actions={actions}>
+        <div className="min-w-0 flex-1 rounded-app-card border border-app-amber-line bg-app-amber-bg px-3 py-2">
+          <div className="flex items-baseline gap-2">
+            <span className="text-[12px] font-semibold text-app-amber-ink">{name}</span>
+            <span className="ml-auto shrink-0 text-[11px] text-app-amber-ink/70">
+              <Timestamp at={item.created_at} style="long" />
+              {item.edited_at && `, ${t("tasks.commentEdited")}`}
+            </span>
+            <RecordHoverMenu actions={actions} label={t("tasks.commentActionsAria")} />
+          </div>
+          {item.body !== "" && (
+            <p className="mt-0.5 text-[13px] text-app-amber-ink">
+              <ReferenceText text={item.body} />
+            </p>
           )}
+          <Files files={item.attachments} taskFileIds={taskFileIds} className="text-app-amber-ink" />
         </div>
-        {item.body !== "" && (
-          <p className="mt-0.5 text-[13px] text-app-amber-ink">
-            <ReferenceText text={item.body} />
-          </p>
-        )}
-        <Files files={item.attachments} taskFileIds={taskFileIds} className="text-app-amber-ink" />
-      </div>
+      </RecordPressMenu>
       {editing && (
         <EditNoteDialog note={{ id: item.id, body: item.body, hasFiles: item.attachments.length > 0 }}
           onClose={() => setEditing(false)} />
@@ -204,26 +203,12 @@ function Note({
 }
 
 /** What somebody can do to an entry they wrote, or that they look after. */
-function EntryMenu({ label, className, onEdit, onDelete }: {
-  label: string;
-  className?: string;
-  onEdit?: () => void;
-  onDelete?: () => void;
-}) {
+function useEntryActions(onEdit?: () => void, onDelete?: () => void): RecordAction[] {
   const t = useT();
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} className={cn("size-6", className)}>
-          <MoreHorizontal className="size-4" strokeWidth={1.75} />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {onEdit && <DropdownMenuItem onSelect={onEdit}>{t("tasks.commentEdit")}</DropdownMenuItem>}
-        {onDelete && <DropdownMenuItem onSelect={onDelete}>{t("tasks.commentDelete")}</DropdownMenuItem>}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  return [
+    { id: "edit", label: t("tasks.commentEdit"), icon: Pencil, group: "primary", allowed: onEdit !== undefined, onSelect: onEdit },
+    { id: "delete", label: t("tasks.commentDelete"), icon: Trash2, group: "danger", destructive: true, allowed: onDelete !== undefined, onSelect: onDelete },
+  ];
 }
 
 function Comment({
@@ -266,68 +251,68 @@ function Comment({
     );
   };
 
+  const actions = useEntryActions(
+    canEdit && !editing ? () => {
+      setDraft(item.body);
+      setEditing(true);
+    } : undefined,
+    canDelete && !editing ? () => remove.mutate({ commentId: item.id }, {
+      onError: () => toast.error(t("tasks.commentDeleteFailed")),
+    }) : undefined,
+  );
+
   return (
-    <div ref={ref} className="flex scroll-mb-5 gap-2.5">
+    <div ref={ref} className="group/message flex scroll-mb-5 gap-2.5">
       <MemberAvatar name={name} className="mt-0.5 size-6" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
-          <span className="text-[12px] font-semibold text-app-ink">{name}</span>
-          <span className="text-[11px] tabular-nums text-app-muted-2">
-            <Timestamp at={item.created_at} style="long" />
-            {item.edited_at !== null && `, ${t("tasks.commentEdited")}`}
-          </span>
-          {(canEdit || canDelete) && !editing && (
-            <EntryMenu
-              label={t("tasks.commentActionsAria")}
-              className="ml-auto text-app-muted"
-              onEdit={canEdit ? () => {
-                setDraft(item.body);
-                setEditing(true);
-              } : undefined}
-              onDelete={canDelete ? () => remove.mutate({ commentId: item.id }, {
-                onError: () => toast.error(t("tasks.commentDeleteFailed")),
-              }) : undefined}
-            />
-          )}
-        </div>
-        {editing ? (
-          <div className="mt-1 space-y-2">
-            <Textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              rows={2}
-              maxLength={COMMENT_MAX_LENGTH}
-              aria-label={t("tasks.commentAria")}
-              className="resize-none"
-            />
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                onClick={save}
-                disabled={edit.isPending || isEmpty}
-              >
-                {t("tasks.commentSave")}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setEditing(false)}
-              >
-                {t("common.cancel")}
-              </Button>
-            </div>
+      <RecordPressMenu actions={actions}>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-2">
+            <span className="text-[12px] font-semibold text-app-ink">{name}</span>
+            <span className="text-[11px] tabular-nums text-app-muted-2">
+              <Timestamp at={item.created_at} style="long" />
+              {item.edited_at !== null && `, ${t("tasks.commentEdited")}`}
+            </span>
+            <span className="ml-auto"><RecordHoverMenu actions={actions} label={t("tasks.commentActionsAria")} /></span>
           </div>
-        ) : (
-          item.body !== "" && (
-            <p className="mt-0.5 text-[13px] text-app-ink">
-              <ReferenceText text={item.body} />
-            </p>
-          )
-        )}
-        <Files files={item.attachments} taskFileIds={taskFileIds} />
-      </div>
+          {editing ? (
+            <div className="mt-1 space-y-2">
+              <Textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                rows={2}
+                maxLength={COMMENT_MAX_LENGTH}
+                aria-label={t("tasks.commentAria")}
+                className="resize-none"
+              />
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={save}
+                  disabled={edit.isPending || isEmpty}
+                >
+                  {t("tasks.commentSave")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setEditing(false)}
+                >
+                  {t("common.cancel")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            item.body !== "" && (
+              <p className="mt-0.5 text-[13px] text-app-ink">
+                <ReferenceText text={item.body} />
+              </p>
+            )
+          )}
+          <Files files={item.attachments} taskFileIds={taskFileIds} />
+        </div>
+      </RecordPressMenu>
     </div>
   );
 }

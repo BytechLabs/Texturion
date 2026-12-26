@@ -659,48 +659,48 @@ struct ContactDetailView: View {
                     ? t("contactsTasks.callingAria")
                     : t("contactsTasks.call")
             )
-            // #689: a task for this customer that no text or call prompted.
-            Button {
-                Haptics.tap()
-                newTask = NewTaskContext(
-                    conversationId: conversationId,
-                    contactId: contact.id,
-                    contactName: shownName(contact),
-                    address: contact.address
-                )
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "text.badge.plus")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                    Text(t("thread.newTask"))
-                        .font(.golos(12, weight: .semibold))
-                }
-                .foregroundStyle(BrandColor.ink)
-                .padding(.horizontal, 17)
-                .padding(.vertical, 10)
-                .background(BrandColor.paper, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            if onOpenConversation != nil, !contact.opted_out,
-               MemberRole.has(role, Capability.conversationsSend) {
-                Button {
-                    Haptics.tap()
-                    isQuoting = true
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "doc.text")
-                            .font(.scaled(IconSize.small, weight: .medium))
-                        Text(t("quotes.newQuote"))
-                            .font(.golos(12, weight: .semibold))
-                    }
-                    .foregroundStyle(BrandColor.ink)
-                    .padding(.horizontal, 17)
-                    .padding(.vertical, 10)
-                    .background(BrandColor.paper, in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
+            newMenu(contact)
         }
+    }
+
+    /// What can be started for them: a task, or a quote for somebody who can be texted.
+    @ViewBuilder
+    private func newMenu(_ contact: Contact) -> some View {
+        if onOpenConversation != nil, !contact.opted_out, MemberRole.has(role, Capability.conversationsSend) {
+            Menu {
+                Button(t("thread.newTask")) { startTask(contact) }
+                Button(t("quotes.newQuote")) { isQuoting = true }
+            } label: {
+                newPillLabel(t("contactsTasks.new"))
+            }
+        } else {
+            Button { startTask(contact) } label: { newPillLabel(t("thread.newTask")) }
+                .buttonStyle(.plain)
+        }
+    }
+
+    private func newPillLabel(_ title: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: "plus")
+                .font(.scaled(IconSize.small, weight: .medium))
+            Text(title)
+                .font(.golos(12, weight: .semibold))
+        }
+        .foregroundStyle(BrandColor.ink)
+        .padding(.horizontal, 17)
+        .padding(.vertical, 10)
+        .background(BrandColor.paper, in: Capsule())
+    }
+
+    /// #689: a task for this customer that no text or call prompted.
+    private func startTask(_ contact: Contact) {
+        Haptics.tap()
+        newTask = NewTaskContext(
+            conversationId: conversationId,
+            contactId: contact.id,
+            contactName: shownName(contact),
+            address: contact.address
+        )
     }
 
     /// #712: the contact's own menu, the one list every surface draws.

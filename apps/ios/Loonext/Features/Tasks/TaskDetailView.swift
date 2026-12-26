@@ -296,8 +296,8 @@ struct TaskDetailView: View {
                 canDelete: mayDeleteFile
             )
         }
-        if !model.links.isEmpty {
-            TaskLinksSection(links: model.links, onRemove: { model.unlink($0) })
+        if !linksToShow(model.links).isEmpty {
+            TaskLinksSection(links: linksToShow(model.links), onRemove: { model.unlink($0) })
         }
         TaskActivitySection(model: model, me: me, onOpenConversation: onOpenConversation)
         ForEach(waitingNotes) { row in

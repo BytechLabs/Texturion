@@ -294,6 +294,16 @@ final class TaskReferencesTests: XCTestCase {
         }
     }
 
+    func testAFinishedTaskHoldsNothingUp() {
+        func link(_ relation: String, _ done: Bool) -> TaskLink {
+            TaskLink(relation: relation, task_id: "\(relation) \(done)", number: 4, title: "Order the part", done: done)
+        }
+        let links = [
+            link(TaskRelation.blockedBy, true), link(TaskRelation.blockedBy, false), link(TaskRelation.subTask, true),
+        ]
+        XCTAssertEqual(linksToShow(links).map(\.task_id), ["blocked_by false", "sub_task true"])
+    }
+
     func testLinkResponsesDecode() throws {
         let json = """
         {"data":[{"relation":"blocked_by","task_id":"t2","number":139,"title":"Order the part","done":false},

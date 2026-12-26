@@ -57,6 +57,11 @@ private struct DoneMark: View {
     }
 }
 
+/// A task that is done holds nothing up. It is listed again if somebody opens it again.
+func linksToShow(_ links: [TaskLink]) -> [TaskLink] {
+    links.filter { !$0.done || $0.relation != TaskRelation.blockedBy }
+}
+
 /// What this task waits on, what waits on it, and the task it belongs to. Links are added
 /// from the task's menu.
 struct TaskLinksSection: View {

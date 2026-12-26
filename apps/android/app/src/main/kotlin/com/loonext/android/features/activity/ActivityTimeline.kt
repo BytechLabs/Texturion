@@ -236,7 +236,8 @@ fun ActivityTimeline(
             if (!pages.failed && !isLong && items.orEmpty().size < 2) return@Column
             SectionHeader(t("activity.heading"))
         }
-        if (isLong) {
+        // A customer's page lists their conversations and calls beside this one.
+        if (isLong && recordType != ActivityRecordType.CONTACT) {
             ActivityFilters(pages.category, onChoose = pages::choose, modifier = Modifier.padding(horizontal = 6.dp))
         }
 

@@ -299,8 +299,7 @@ class TaskDetailTest {
     }
 
     private fun openNoteMenu() {
-        waitUntil { compose.onAllNodesWithContentDescription("Comment actions").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription("Comment actions").performScrollTo().performClick()
+        compose.onNodeWithText("Gate code 4411").performScrollTo().performClick()
     }
 
     @Test

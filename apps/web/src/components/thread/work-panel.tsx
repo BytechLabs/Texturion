@@ -234,7 +234,7 @@ function AddButton({ actions }: { actions: readonly { id: string; label: string;
 
 function TaskRow({
   task,
-  tone,
+  tone: leadTone,
   step,
   onDone,
 }: {
@@ -249,7 +249,7 @@ function TaskRow({
   const now = new Date();
   const when = taskWhen(task, now);
   const { userId } = useActiveCompany();
-  const late = !task.done && taskGroup(task, when, now) === "overdue";
+  const tone = leadTone ?? (!task.done && taskGroup(task, when, now) === "overdue" ? "late" : undefined);
   const line = taskLine(task, crewLine(task, names, userId, t), now, t);
   return (
     <li className={cn("relative flex min-h-12 flex-wrap items-start gap-x-3 gap-y-1.5 px-4 py-2", tone ? LEAD_TONES[tone] : "hover:bg-app-hover")}>
@@ -268,7 +268,7 @@ function TaskRow({
       <span className="pointer-events-none min-w-0 flex-1 basis-36">
         <span className={cn("line-clamp-2 break-words text-[14px] font-medium", task.done && "font-normal line-through opacity-65")}>{task.title}</span>
         {line && !task.done && (
-          <span className={cn("block text-[13px]", tone ? "opacity-80" : (late ? "text-warning" : "text-app-muted"))}>
+          <span className={cn("block text-[13px]", tone ? "opacity-80" : "text-app-muted")}>
             {when?.booked && <CalendarClock className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={2} aria-hidden />}
             {line}
           </span>

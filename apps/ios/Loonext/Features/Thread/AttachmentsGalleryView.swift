@@ -336,7 +336,8 @@ struct GalleryPhotoTile: View {
     }
 }
 
-/// One file or video: what it is and when, with its save and report in one menu.
+/// One file or video: what it is and when. A tap opens it, and holding it offers to
+/// save or report it.
 @MainActor
 struct GalleryFileRow: View {
     let item: GalleryItem
@@ -349,9 +350,10 @@ struct GalleryFileRow: View {
 
     @Environment(\.openURL) private var openURL
     @Environment(\.appLocale) private var appLocale
+    @State private var saver = AttachmentSaver()
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 8) {
             Button {
                 open()
             } label: {
@@ -368,20 +370,37 @@ struct GalleryFileRow: View {
                     }
                     Spacer(minLength: 0)
                 }
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            AttachmentSaveButton(
-                fileName: item.file_name ?? attachmentFileName(item.content_type ?? ""),
-                mintOriginal: {
-                    try await repo.attachmentUrl(
-                        companyId: companyId, attachmentId: item.id, variant: "original"
-                    ).url
-                },
-                onReport: onReport
-            )
+            if saver.saving {
+                ProgressView()
+                    .accessibilityLabel(AppStrings.translate(appLocale, "thread.savingAttachment"))
+            } else if saver.failed {
+                Button(AppStrings.translate(appLocale, "thread.mediaSaveFailed")) { save() }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+            }
         }
-        .contextMenu { GalleryReportButton(onReport: onReport) }
+        .contextMenu {
+            Button { save() } label: {
+                Label(
+                    AppStrings.translate(appLocale, "thread.saveAttachment"),
+                    systemImage: "square.and.arrow.down"
+                )
+            }
+            GalleryReportButton(onReport: onReport)
+        }
+        .sharesFile(of: saver)
+    }
+
+    private func save() {
+        saver.start(item.file_name ?? attachmentFileName(item.content_type ?? "")) {
+            try await repo.attachmentUrl(
+                companyId: companyId, attachmentId: item.id, variant: "original"
+            ).url
+        }
     }
 
     private var time: some View {

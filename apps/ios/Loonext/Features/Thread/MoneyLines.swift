@@ -80,13 +80,19 @@ private struct MoneyLineRow: View {
         line.toBook != nil ? line.more : (line.main?.actions ?? []) + line.more
     }
 
+    private var look: LeadTone? {
+        if line.toBook != nil { return .good }
+        return line.tone == .late ? .late : nil
+    }
+
+    private var quiet: Color { look?.ink.opacity(0.8) ?? BrandColor.muted500 }
+
     private var tint: Color {
-        if line.toBook != nil { return LeadTone.good.ink }
+        if let look { return look.ink }
         switch line.tone {
-        case .plain: return BrandColor.muted500
         case .good: return BrandColor.olive
         case .alert: return NoteAmber.ink
-        case .late: return BrandColor.overdueAmber
+        case .plain, .late: return BrandColor.muted500
         }
     }
 
@@ -98,7 +104,7 @@ private struct MoneyLineRow: View {
             }
             .background(LeadTone.good.fill)
         } else {
-            pressable
+            pressable.background(look?.fill ?? Color.clear)
         }
     }
 
@@ -129,18 +135,18 @@ private struct MoneyLineRow: View {
                 HStack(spacing: 4) {
                     Text(line.title)
                         .font(.golos(15, weight: .medium))
-                        .foregroundStyle(line.tone == .late || line.toBook != nil ? tint : BrandColor.ink)
+                        .foregroundStyle(look?.ink ?? BrandColor.ink)
                         .lineLimit(1)
                     if !more.isEmpty {
                         Image(systemName: "chevron.down")
                             .font(.scaled(IconSize.small, weight: .medium))
-                            .foregroundStyle(BrandColor.muted500)
+                            .foregroundStyle(quiet)
                             .accessibilityHidden(true)
                     }
                 }
                 Text(line.detail)
                     .font(.golos(13))
-                    .foregroundStyle(line.toBook != nil ? LeadTone.good.ink.opacity(0.8) : BrandColor.muted500)
+                    .foregroundStyle(quiet)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }

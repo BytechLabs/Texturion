@@ -1,5 +1,6 @@
 package com.loonext.android.features.thread
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,7 +53,6 @@ import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.features.inbox.TagChip
-import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.CountPill
 import com.loonext.android.ui.common.IconSize
@@ -76,7 +76,7 @@ internal fun whoLines(detail: ConversationDetail, contact: Contact?): List<Strin
  * Everything about a customer that isn't a text (D245): the money and the
  * tasks, under who they are, then the ways to the rest, their notes first. The
  * name and the line under it both open it. The line has already said what needs
- * somebody now, so this is a plain list, with what is late in amber.
+ * somebody now, so this is a plain list, with every late row in the line's own amber.
  *
  * Mirrors apps/web/src/components/thread/work-panel.tsx.
  */
@@ -195,9 +195,12 @@ private fun TaskLine(
 ) {
     val task = row.task
     val ticks = t(if (task.done) "contactsTasks.markNotDone" else "contactsTasks.markDone")
+    val late = if (row.late) LeadTone.LATE.colors() else null
+    val quiet = late?.ink?.copy(alpha = 0.8f) ?: MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier
             .fillMaxWidth()
+            .then(if (late != null) Modifier.background(late.fill) else Modifier)
             .clickable(enabled = onOpen != null, onClickLabel = t("thread.openTaskAria", "title" to task.title), role = Role.Button) { onOpen?.invoke() }
             .padding(start = 4.dp, end = 16.dp),
     ) {
@@ -205,7 +208,7 @@ private fun TaskLine(
             checked = task.done,
             onCheckedChange = onDone?.let { press -> { press() } },
             enabled = onDone != null,
-            colors = CheckboxDefaults.colors(uncheckedColor = MaterialTheme.colorScheme.outline),
+            colors = CheckboxDefaults.colors(uncheckedColor = late?.ink ?: MaterialTheme.colorScheme.outline),
             modifier = Modifier.semantics { contentDescription = ticks },
         )
         Column(Modifier.weight(1f).padding(vertical = 8.dp).heightIn(min = 32.dp), verticalArrangement = Arrangement.Center) {
@@ -213,6 +216,7 @@ private fun TaskLine(
                 task.title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (task.done) FontWeight.Normal else FontWeight.Medium,
+                color = late?.ink ?: MaterialTheme.colorScheme.onSurface,
                 textDecoration = if (task.done) TextDecoration.LineThrough else null,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -222,7 +226,7 @@ private fun TaskLine(
                 LineUnder(
                     row.line,
                     visit = row.time?.booked == true,
-                    color = if (row.late) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = quiet,
                     maxLines = 2,
                 )
             }
@@ -231,7 +235,7 @@ private fun TaskLine(
             Icon(
                 Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = quiet,
                 modifier = Modifier.align(Alignment.CenterVertically).size(IconSize.Default),
             )
         }

@@ -125,7 +125,7 @@ struct TaskFields: View {
         action: @escaping @MainActor () -> Void
     ) -> some View {
         Button(action: action) {
-            TaskRow(icon: icon) {
+            TaskRow(icon: icon, iconColor: color == BrandColor.ink ? BrandColor.muted600 : color) {
                 Text(title).foregroundStyle(color)
             }
         }
@@ -140,13 +140,14 @@ struct TaskFields: View {
     @ViewBuilder
     private var when: some View {
         if let booked = values.booked, let openPlanner = actions.openPlanner {
-            TaskRowWithActions {
+            TaskRowWithActions(isLate: actions.bookAgain != nil) {
                 pressable(
                     "calendar.badge.clock",
                     text(
                         actions.bookAgain == nil ? "contactsTasks.bookedWhen" : "thread.leadWasBooked",
                         ["when": words(booked)]
                     ),
+                    color: actions.bookAgain == nil ? BrandColor.ink : LeadTone.late.ink,
                     action: openPlanner
                 )
             } actions: {
@@ -160,14 +161,14 @@ struct TaskFields: View {
             }
         }
         if let due = values.due {
-            TaskRowWithActions {
+            TaskRowWithActions(isLate: values.isOverdue) {
                 pressable(
                     "calendar",
                     text(
                         values.isOverdue ? "thread.leadWasDue" : "contactsTasks.dueWhen",
                         ["when": words(due.when)]
                     ),
-                    color: values.isOverdue ? BrandColor.overdueAmber : BrandColor.ink
+                    color: values.isOverdue ? LeadTone.late.ink : BrandColor.ink
                 ) { sheet = .due }
             } actions: {
                 if !isBooked { dateMarks }

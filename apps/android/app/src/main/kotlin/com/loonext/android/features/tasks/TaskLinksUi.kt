@@ -190,6 +190,10 @@ private fun TaskLinkRow(
     }
 }
 
+/** A task that is done holds nothing up. It is listed again if somebody opens it again. */
+internal fun linksToShow(links: List<TaskLink>): List<TaskLink> =
+    links.filterNot { it.done && it.relation == TaskRelation.BLOCKED_BY }
+
 /** The tasks linked to this one, under how each is linked. */
 @Composable
 internal fun TaskLinksSection(
@@ -198,10 +202,11 @@ internal fun TaskLinksSection(
     onRemove: (TaskLink) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (links.isEmpty()) return
+    val shown = linksToShow(links)
+    if (shown.isEmpty()) return
     Column(modifier) {
         TaskRelation.ALL.forEach { relation ->
-            val group = links.filter { it.relation == relation }
+            val group = shown.filter { it.relation == relation }
             if (group.isNotEmpty()) TaskSectionHeading(t(TaskRelation.labelKey(relation)))
             group.forEach { link ->
                 val label = taskLinkLabel(link.number, link.title)

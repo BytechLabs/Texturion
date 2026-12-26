@@ -210,13 +210,13 @@ describe("ActivityTimeline (#714)", () => {
         ],
       },
     });
-    const html = renderToStaticMarkup(<ActivityTimeline recordType="contact" recordId="c1" />);
+    const html = renderToStaticMarkup(<ActivityTimeline recordType="call" recordId="c1" />);
     for (const label of ["All", "Messages", "Calls", "Changes"]) expect(html).toContain(label);
     expect(html).toContain('type="date"');
     expect(html).toContain("Text sent");
     expect(html).toContain("Sam Ortiz");
     expect(html).toContain('href="/inbox/conv-1?message=m1"');
-    expect(hook).toHaveBeenCalledWith("contact", "c1", null);
+    expect(hook).toHaveBeenCalledWith("call", "c1", null);
   });
 
   it("#725: names the automation behind a change instead of a person", () => {

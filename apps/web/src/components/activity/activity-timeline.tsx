@@ -246,7 +246,8 @@ export function ActivityTimeline({
           {showsDays && entries.length > 0 ? <JumpToDate /> : null}
         </h2>
       )}
-      {isLong && (
+      {/* A customer's page lists their conversations and calls beside this one. */}
+      {isLong && recordType !== "contact" && (
         <div role="group" aria-label={t("activity.filterAria")} className="flex flex-wrap gap-1.5 pb-2">
           {FILTERS.map((option) => (
             <ChoiceChip

@@ -42,6 +42,8 @@ import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.TaskLabel
 import com.loonext.android.core.model.TaskProfile
+import com.loonext.android.features.thread.LeadTone
+import com.loonext.android.features.thread.colors
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.RecordAction
@@ -156,11 +158,11 @@ internal fun TaskFields(
         booking?.invoke()
         if (due != null) {
             val late = !done && due.isPast(now.toLocalDateTime())
-            FieldRow(Icons.Outlined.CalendarToday, action = dueMarks) {
+            FieldRow(Icons.Outlined.CalendarToday, late = late, action = dueMarks) {
                 FieldButton(
                     text = t(if (late) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
                     onClick = { pick(Picking.Due) },
-                    color = if (late) warningInk() else MaterialTheme.colorScheme.onSurface,
+                    color = if (late) LeadTone.LATE.colors().ink else MaterialTheme.colorScheme.onSurface,
                 )
             }
         }

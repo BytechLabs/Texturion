@@ -24,10 +24,14 @@ export const TASK_RELATIONS: { id: TaskRelation; labelKey: MessageKey }[] = [
 const explain = (cause: unknown, t: Translate) =>
   toast.error(cause instanceof ApiError ? cause.message : t("tasks.linkFailed"));
 
+/** A task that is done holds nothing up. It is listed again if somebody opens it again. */
+export const linksToShow = (rows: readonly TaskLink[]): TaskLink[] =>
+  rows.filter((row) => row.relation !== "blocked_by" || !row.done);
+
 /** #690: what this task waits on, what waits on it, and the task it belongs to. Nothing until there is a link. */
 export function TaskLinksSection({ taskId }: { taskId: string }) {
   const t = useT();
-  const rows = useTaskLinks(taskId).data?.data ?? [];
+  const rows = linksToShow(useTaskLinks(taskId).data?.data ?? []);
   const remove = useRemoveTaskLink(taskId);
   if (rows.length === 0) return null;
   return (

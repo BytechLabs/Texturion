@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,12 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -52,7 +48,6 @@ import com.loonext.android.features.activity.ShowEarlier
 import com.loonext.android.features.thread.WaitingNote
 import com.loonext.android.features.thread.WaitingNoteText
 import com.loonext.android.ui.common.ActionGroup
-import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.SecondaryButton
@@ -268,7 +263,13 @@ internal fun TaskNote(
         Box(Modifier.width(TASK_TOUCH).padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
             TaskAvatar(author, size = 24.dp, fontSize = 9.sp, memberId = item.author?.user_id)
         }
-        Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val press = if (actions.isEmpty() || saving || draft != null) Modifier else Modifier.combinedClickable(
+            onClickLabel = t("thread.more"),
+            onLongClick = { menuOpen = true },
+            onClick = { menuOpen = true },
+        )
+        // A tap and a hold both open it, as they do on a text.
+        Column(press.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(author, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Timestamp(item.created_at, style = TimestampFormat.Style.LONG, fontSize = 12.sp, color = quiet)
@@ -305,30 +306,18 @@ internal fun TaskNote(
             if (others.isNotEmpty()) {
                 AttachmentRow(others.map(::commentFile), mutations, companyId, onError)
             }
-        }
-        if (actions.isNotEmpty() && draft == null) {
-            Box {
-                IconButton(onClick = { menuOpen = true }, enabled = !saving) {
-                    Icon(
-                        Icons.Outlined.MoreHoriz,
-                        contentDescription = t("contactsTasks.commentActions"),
-                        tint = quiet,
-                        modifier = Modifier.size(IconSize.Default),
-                    )
-                }
-                RecordMenu(
-                    expanded = menuOpen,
-                    onDismiss = { menuOpen = false },
-                    actions = actions,
-                    onSelect = { action, _ ->
-                        if (action == EDIT) {
-                            draft = item.body.orEmpty()
-                        } else {
-                            change(onDelete)
-                        }
-                    },
-                )
-            }
+            RecordMenu(
+                expanded = menuOpen,
+                onDismiss = { menuOpen = false },
+                actions = actions,
+                onSelect = { action, _ ->
+                    if (action == EDIT) {
+                        draft = item.body.orEmpty()
+                    } else {
+                        change(onDelete)
+                    }
+                },
+            )
         }
     }
 }

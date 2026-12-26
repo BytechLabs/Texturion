@@ -382,6 +382,7 @@ function TaskDetailLoaded({
             booking={!noAccess && booked && (
               <FieldRow
                 icon={CalendarClock}
+                late={isVisitOver}
                 action={isVisitOver ? (
                   <Button asChild variant="outline" size="sm">
                     <Link href={`/tasks/planner?book=${task.id}`}>{t("tasks.bookAgain")}</Link>

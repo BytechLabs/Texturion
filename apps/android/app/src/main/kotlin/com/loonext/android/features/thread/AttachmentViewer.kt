@@ -39,6 +39,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -302,6 +303,94 @@ private fun AttachmentVideo(source: String, onError: () -> Unit) {
     )
 }
 
+/** Saves one file to the phone, wherever the person says. */
+@Stable
+internal class AttachmentSaver {
+    var saving by mutableStateOf(false)
+    var failed by mutableStateOf(false)
+    var save: () -> Unit = {}
+}
+
+@Composable
+internal fun rememberAttachmentSaver(
+    contentType: String,
+    fileName: String,
+    mintOriginal: suspend () -> String,
+): AttachmentSaver {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val saver = remember { AttachmentSaver() }
+    val launch = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(contentType.substringBefore(';').ifBlank { "application/octet-stream" }),
+    ) { destination ->
+        if (destination == null) return@rememberLauncherForActivityResult
+        saver.saving = true
+        saver.failed = false
+        scope.launch {
+            try {
+                saveAttachment(context, mintOriginal(), destination)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                saver.failed = true
+            } finally {
+                saver.saving = false
+            }
+        }
+    }
+    saver.save = {
+        try {
+            launch.launch(fileName)
+        } catch (_: Exception) {
+            saver.failed = true
+        }
+    }
+    return saver
+}
+
+/** Save in words: "Save", "Saving…", or that it didn't work and to try again. */
+@Composable
+internal fun SaveInWords(saver: AttachmentSaver) {
+    SecondaryButton(onClick = saver.save, enabled = !saver.saving, compact = true) {
+        Text(
+            t(
+                when {
+                    saver.saving -> "thread.savingAttachment"
+                    saver.failed -> "thread.mediaSaveFailed"
+                    else -> "thread.saveAttachment"
+                },
+            ),
+        )
+    }
+}
+
+/** What can be done to a file that isn't there to press: save it, and delete or report it. */
+@Composable
+internal fun AttachmentMenu(
+    saver: AttachmentSaver,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+    onReport: (() -> Unit)? = null,
+) {
+    RecordMenu(
+        expanded = expanded,
+        onDismiss = onDismiss,
+        actions = listOfNotNull(
+            SAVE_FILE,
+            DELETE_FILE.takeIf { onDelete != null },
+            REPORT_FILE.takeIf { onReport != null },
+        ),
+        onSelect = { actionId, _ ->
+            when (actionId) {
+                DELETE_FILE.id -> onDelete?.invoke()
+                REPORT_FILE.id -> onReport?.invoke()
+                else -> saver.save()
+            }
+        },
+    )
+}
+
 @Composable
 internal fun AttachmentSaveButton(
     contentType: String,
@@ -310,73 +399,29 @@ internal fun AttachmentSaveButton(
     withLabel: Boolean = false,
     /** Puts save in a menu with delete. */
     onDelete: (() -> Unit)? = null,
-    /** Puts save in a menu with report. */
-    onReport: (() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var saving by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    val launch = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(contentType.substringBefore(';').ifBlank { "application/octet-stream" }),
-    ) { destination ->
-        if (destination == null) return@rememberLauncherForActivityResult
-        saving = true
-        failed = false
-        scope.launch {
-            try {
-                saveAttachment(context, mintOriginal(), destination)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                failed = true
-            } finally {
-                saving = false
-            }
-        }
-    }
-    val label = t(if (failed) "thread.mediaSaveFailed" else "thread.saveAttachment")
-    val onSave: () -> Unit = {
-        try {
-            launch.launch(fileName)
-        } catch (_: Exception) {
-            failed = true
-        }
-    }
-    if (withLabel || failed) {
-        SecondaryButton(onClick = onSave, enabled = !saving, compact = true) {
-            Text(if (saving) t("thread.savingAttachment") else label)
-        }
-    } else if (onDelete != null || onReport != null) {
+    val saver = rememberAttachmentSaver(contentType, fileName, mintOriginal)
+    if (withLabel || saver.failed) {
+        SaveInWords(saver)
+    } else if (onDelete != null) {
         var menuOpen by remember { mutableStateOf(false) }
         Box {
-            IconButton(onClick = { menuOpen = true }, enabled = !saving) {
+            IconButton(onClick = { menuOpen = true }, enabled = !saver.saving) {
                 Icon(
                     Icons.Outlined.MoreHoriz,
                     contentDescription = t("thread.fileActions", "name" to fileName),
                     modifier = Modifier.size(IconSize.Default),
                 )
             }
-            RecordMenu(
-                expanded = menuOpen,
-                onDismiss = { menuOpen = false },
-                actions = listOfNotNull(
-                    SAVE_FILE,
-                    DELETE_FILE.takeIf { onDelete != null },
-                    REPORT_FILE.takeIf { onReport != null },
-                ),
-                onSelect = { actionId, _ ->
-                    when (actionId) {
-                        DELETE_FILE.id -> onDelete?.invoke()
-                        REPORT_FILE.id -> onReport?.invoke()
-                        else -> onSave()
-                    }
-                },
-            )
+            AttachmentMenu(saver, menuOpen, onDismiss = { menuOpen = false }, onDelete = onDelete)
         }
     } else {
-        IconButton(onClick = onSave, enabled = !saving) {
-            Icon(Icons.Outlined.FileDownload, contentDescription = label, modifier = Modifier.size(IconSize.Large))
+        IconButton(onClick = saver.save, enabled = !saver.saving) {
+            Icon(
+                Icons.Outlined.FileDownload,
+                contentDescription = t("thread.saveAttachment"),
+                modifier = Modifier.size(IconSize.Large),
+            )
         }
     }
 }

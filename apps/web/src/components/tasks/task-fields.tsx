@@ -130,9 +130,9 @@ export function TaskFields({
     <div className="space-y-0.5">
       {booking}
       {isShown("due", due !== null) && (
-        <FieldRow icon={CalendarDays} action={dueMarks}>
+        <FieldRow icon={CalendarDays} action={dueMarks} late={overdue}>
           <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
-            <FieldButton empty={!due} className={cn(overdue && "text-warning")}>
+            <FieldButton empty={!due}>
               {due ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due), now, t) }) : t("tasks.addDueDate")}
             </FieldButton>
           </DueField>

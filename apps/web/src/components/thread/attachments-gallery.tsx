@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 
-import { fileLabel, groupByDate, itemsForTab, sourceLabel } from './gallery-grouping';
+import { fileLabel, groupByDate, itemsForTab } from './gallery-grouping';
 import type { GalleryTab } from './gallery-grouping';
 import { AttachmentViewer } from "./attachment-viewer";
 
@@ -205,7 +205,7 @@ export function GalleryItemViewer({
   );
 }
 
-/** A blur-up image thumbnail with its origin tag; click → lightbox. */
+/** A blur-up image thumbnail; click → lightbox. */
 export function GalleryThumb({
   item,
   onOpen,
@@ -252,14 +252,11 @@ export function GalleryThumb({
           loaded ? "opacity-100 blur-0" : "opacity-0 blur-sm",
         )}
       />
-      <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-background/85 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-        {sourceLabel(item.source, t)}
-      </span>
     </button>
   );
 }
 
-/** A file row (name, origin, size, date) with a signed-URL download. */
+/** A file row (name and date) with a signed-URL download. */
 export function GalleryFileRow({ item, onOpen }: { item: GalleryItem; onOpen: () => void }) {
   const t = useT();
   const video = mmsMediaKind(item.content_type) === "video";
@@ -273,7 +270,6 @@ export function GalleryFileRow({ item, onOpen }: { item: GalleryItem; onOpen: ()
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-foreground">{label}</span>
         <span className="block text-[11px] tabular-nums text-muted-foreground">
-          {sourceLabel(item.source, t)},{" "}
           <Timestamp at={item.created_at} style="short" />
         </span>
       </span>

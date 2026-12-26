@@ -427,7 +427,7 @@ export const tasksEn = {
   commentEdit: "Edit",
   commentDelete: "Delete",
   commentSave: "Save",
-  commentActionsAria: "Comment actions",
+  commentActionsAria: "Change this note",
   commentSaveFailed: "Couldn't save your change.",
   commentDeleteFailed: "Couldn't delete the comment.",
 
@@ -974,7 +974,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   commentEdit: "Modifier",
   commentDelete: "Supprimer",
   commentSave: "Enregistrer",
-  commentActionsAria: "Actions du commentaire",
+  commentActionsAria: "Modifier cette note",
   commentSaveFailed: "Impossible d'enregistrer votre modification.",
   commentDeleteFailed: "Impossible de supprimer le commentaire.",
 

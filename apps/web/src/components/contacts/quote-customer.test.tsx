@@ -6,13 +6,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 
-import { QuoteCustomerButton } from "./quote-customer";
+import { NewForCustomer } from "./quote-customer";
 
 const { apiFetch, navigate, toastError, active } = vi.hoisted(() => ({
   apiFetch: vi.fn(),
   navigate: vi.fn(),
   toastError: vi.fn(),
-  active: { role: "member" },
+  active: { role: "member", optedOut: false },
 }));
 
 vi.mock(import("@/lib/api/client"), async (importOriginal) => ({ ...await importOriginal(), apiFetch }));
@@ -29,18 +29,23 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   active.role = "member";
+  active.optedOut = false;
 });
 
-function open() {
+function show() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <LocaleProvider userLocale="en">
-        <QuoteCustomerButton contactId="k1" customerName="Dana" />
+        <NewForCustomer contactId="k1" customerName="Dana" optedOut={active.optedOut} task={{}} />
       </LocaleProvider>
     </QueryClientProvider>,
   );
-  const button = screen.queryByRole("button", { name: "New quote" });
-  if (button) fireEvent.click(button);
+}
+
+function open() {
+  show();
+  fireEvent.keyDown(screen.getByRole("button", { name: "New" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: "New quote" }));
 }
 
 function price() {
@@ -79,8 +84,14 @@ it("opens the conversation with the reason when the text could not go", async ()
   expect(toastError).toHaveBeenCalledWith("The quote text failed.");
 });
 
-it("is not offered to somebody who only reads", () => {
+it("offers only a task to somebody who can't text, and for a customer who opted out", () => {
   active.role = "read_only";
-  open();
-  expect(screen.queryByRole("button", { name: "New quote" })).toBeNull();
+  show();
+  expect(screen.getByRole("button", { name: "New task" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "New" })).toBeNull();
+  cleanup();
+  active.role = "member";
+  active.optedOut = true;
+  show();
+  expect(screen.queryByRole("button", { name: "New" })).toBeNull();
 });

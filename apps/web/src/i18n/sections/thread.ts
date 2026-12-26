@@ -106,8 +106,6 @@ export const threadEn = {
   noPhotosYet: "No photos yet",
   noFilesYet: "No files yet",
   openGalleryPhotoAria: "Open photo from {when}",
-  gallerySourceText: "Text",
-  gallerySourceNote: "Note",
   fileOfType: "{type} file",
 
   // --- One message bubble (message-bubble.tsx) ------------------------------
@@ -940,8 +938,6 @@ export const threadFr: Translated<typeof threadEn> = {
   noPhotosYet: "Aucune photo pour l'instant",
   noFilesYet: "Aucun fichier pour l'instant",
   openGalleryPhotoAria: "Ouvrir la photo du {when}",
-  gallerySourceText: "Texto",
-  gallerySourceNote: "Note",
   fileOfType: "Fichier {type}",
 
   // --- One message bubble ---------------------------------------------------

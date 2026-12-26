@@ -1,11 +1,13 @@
 "use client";
 
-import { FileText } from "lucide-react";
+import { FileText, ListChecks, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { billingCurrencyOf, formatMoney, parseMoneyInputToCents, QUOTE_EXPIRY_DAYS, roleHasCapability } from "@loonext/shared";
 
+import { NewTaskButton, openNewTask } from "@/components/tasks/new-task";
+import type { NewTaskContext } from "@/components/tasks/new-task";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +17,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale, useT } from "@/i18n/provider";
@@ -25,21 +33,41 @@ import { useActiveCompany } from "@/lib/company/provider";
 import { useNavigate } from "@/lib/use-navigate";
 
 /**
- * D233: a price for this customer, from their own page. It goes out as a text in
- * their conversation, which is where you land to watch for the answer.
+ * What can be started for this customer from their own page. D233: a quote goes out as
+ * a text in their conversation, which is where you land to watch for the answer.
  */
-export function QuoteCustomerButton({ contactId, customerName }: { contactId: string; customerName: string }) {
+export function NewForCustomer({ contactId, customerName, optedOut, task }: {
+  contactId: string;
+  customerName: string;
+  /** Nobody can text them a price. */
+  optedOut: boolean;
+  task: NewTaskContext;
+}) {
   const t = useT();
   const { role } = useActiveCompany();
   // Null until it is first asked for.
   const [open, setOpen] = useState<boolean | null>(null);
-  if (!roleHasCapability(role, "conversations.send")) return null;
+  if (optedOut || !roleHasCapability(role, "conversations.send")) return <NewTaskButton context={task} />;
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-        <FileText strokeWidth={1.75} aria-hidden />
-        {t("quotes.newQuote")}
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="outline" size="sm">
+            <Plus strokeWidth={1.75} aria-hidden />
+            {t("inbox.newAction")}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem onSelect={() => openNewTask(task)}>
+            <ListChecks strokeWidth={1.75} aria-hidden />
+            {t("tasks.newTask")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setOpen(true)}>
+            <FileText strokeWidth={1.75} aria-hidden />
+            {t("quotes.newQuote")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {open !== null && (
         <QuoteCustomerDialog contactId={contactId} customerName={customerName} open={open} onOpenChange={setOpen} />
       )}

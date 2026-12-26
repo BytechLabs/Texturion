@@ -264,86 +264,27 @@ private struct AttachmentVideo: View {
     }
 }
 
+/// Saves one file from the phone's own share sheet.
 @MainActor
-struct AttachmentSaveButton: View {
-    let fileName: String
-    let mintOriginal: @MainActor () async throws -> String
-    var withLabel = false
-    /// Puts save in a menu with delete.
-    var onDelete: (@MainActor () -> Void)?
-    /// Puts save in a menu with report.
-    var onReport: (@MainActor () -> Void)?
+@Observable
+final class AttachmentSaver {
+    var saving = false
+    var failed = false
+    var savedURL: URL?
+    var sharing = false
 
-    @Environment(\.appLocale) private var appLocale
-    @State private var confirmDelete = false
-    @State private var saving = false
-    @State private var failed = false
-    @State private var savedURL: URL?
-    @State private var sharing = false
-
-    var body: some View {
-        let label = AppStrings.translate(
-            appLocale, failed ? "thread.mediaSaveFailed" : "thread.saveAttachment"
-        )
-        Group {
-            if onDelete != nil || onReport != nil {
-                Menu {
-                    Button(action: startSaving) { Label(label, systemImage: "square.and.arrow.down") }
-                    if onDelete != nil {
-                        Button(role: .destructive) { confirmDelete = true } label: {
-                            Label(AppStrings.translate(appLocale, "thread.deleteFile"), systemImage: "trash")
-                        }
-                    }
-                    if let onReport { GalleryReportButton(onReport: onReport) }
-                } label: {
-                    face(
-                        icon: failed ? "exclamationmark.circle" : "ellipsis",
-                        name: AppStrings.translate(appLocale, "thread.fileActions", ["name": fileName])
-                    )
-                }
-            } else {
-                let failedIcon = withLabel ? "arrow.clockwise" : "exclamationmark.circle"
-                Button(action: startSaving) {
-                    face(icon: failed ? failedIcon : "square.and.arrow.down", name: label)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .disabled(saving || sharing)
-        .deleteFileDialog(isPresented: $confirmDelete, fileName: fileName) { onDelete?() }
-        .sheet(isPresented: $sharing, onDismiss: {
-            if let savedURL { try? FileManager.default.removeItem(at: savedURL.deletingLastPathComponent()) }
-            savedURL = nil
-        }) {
-            if let savedURL { AttachmentShareSheet(url: savedURL) }
-        }
-    }
-
-    private func face(icon: String, name: String) -> some View {
-        Group {
-            if saving {
-                ProgressView().accessibilityLabel(AppStrings.translate(appLocale, "thread.savingAttachment"))
-            } else if withLabel {
-                Label(name, systemImage: icon)
-                    .font(.golos(13, weight: .semibold))
-            } else {
-                Image(systemName: icon)
-                    .font(.scaled(IconSize.standard, weight: .medium))
-                    .accessibilityLabel(name)
-            }
-        }
-        .foregroundStyle(BrandColor.ink)
-        .frame(minWidth: 44, minHeight: 44)
-        .contentShape(Rectangle())
-    }
-
-    private func startSaving() {
+    func start(_ fileName: String, mintOriginal: @escaping @MainActor () async throws -> String) {
         failed = false
         saving = true
-        Task { await save() }
+        Task { await save(fileName, mintOriginal: mintOriginal) }
     }
 
-    private func save() async {
+    func finish() {
+        if let savedURL { try? FileManager.default.removeItem(at: savedURL.deletingLastPathComponent()) }
+        savedURL = nil
+    }
+
+    private func save(_ fileName: String, mintOriginal: @MainActor () async throws -> String) async {
         defer { saving = false }
         do {
             let source = try await mintOriginal()
@@ -370,6 +311,88 @@ struct AttachmentSaveButton: View {
         } catch {
             failed = true
         }
+    }
+}
+
+extension View {
+    /// The share sheet for what `saver` fetched.
+    func sharesFile(of saver: AttachmentSaver) -> some View {
+        modifier(SharesFile(saver: saver))
+    }
+}
+
+private struct SharesFile: ViewModifier {
+    @Bindable var saver: AttachmentSaver
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $saver.sharing, onDismiss: { saver.finish() }) {
+            if let url = saver.savedURL { AttachmentShareSheet(url: url) }
+        }
+    }
+}
+
+@MainActor
+struct AttachmentSaveButton: View {
+    let fileName: String
+    let mintOriginal: @MainActor () async throws -> String
+    var withLabel = false
+    /// Puts save in a menu with delete.
+    var onDelete: (@MainActor () -> Void)?
+
+    @Environment(\.appLocale) private var appLocale
+    @State private var confirmDelete = false
+    @State private var saver = AttachmentSaver()
+
+    var body: some View {
+        let label = AppStrings.translate(
+            appLocale, saver.failed ? "thread.mediaSaveFailed" : "thread.saveAttachment"
+        )
+        Group {
+            if onDelete != nil {
+                Menu {
+                    Button(action: startSaving) { Label(label, systemImage: "square.and.arrow.down") }
+                    Button(role: .destructive) { confirmDelete = true } label: {
+                        Label(AppStrings.translate(appLocale, "thread.deleteFile"), systemImage: "trash")
+                    }
+                } label: {
+                    face(
+                        icon: saver.failed ? "exclamationmark.circle" : "ellipsis",
+                        name: AppStrings.translate(appLocale, "thread.fileActions", ["name": fileName])
+                    )
+                }
+            } else {
+                let failedIcon = withLabel ? "arrow.clockwise" : "exclamationmark.circle"
+                Button(action: startSaving) {
+                    face(icon: saver.failed ? failedIcon : "square.and.arrow.down", name: label)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(saver.saving || saver.sharing)
+        .deleteFileDialog(isPresented: $confirmDelete, fileName: fileName) { onDelete?() }
+        .sharesFile(of: saver)
+    }
+
+    private func face(icon: String, name: String) -> some View {
+        Group {
+            if saver.saving {
+                ProgressView().accessibilityLabel(AppStrings.translate(appLocale, "thread.savingAttachment"))
+            } else if withLabel {
+                Label(name, systemImage: icon)
+                    .font(.golos(13, weight: .semibold))
+            } else {
+                Image(systemName: icon)
+                    .font(.scaled(IconSize.standard, weight: .medium))
+                    .accessibilityLabel(name)
+            }
+        }
+        .foregroundStyle(BrandColor.ink)
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
+    }
+
+    private func startSaving() {
+        saver.start(fileName, mintOriginal: mintOriginal)
     }
 }
 
