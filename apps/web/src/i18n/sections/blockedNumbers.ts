@@ -9,7 +9,6 @@ import type { Translated } from "../translated";
 
 export const blockedNumbersEn = {
   navBlockedNumbers: "Blocked numbers",
-  navBlockedNumbersDesc: "Numbers whose texts and calls go straight to spam",
 
   title: "Blocked numbers",
   intro:
@@ -46,8 +45,6 @@ export const blockedNumbersEn = {
 
 export const blockedNumbersFr: Translated<typeof blockedNumbersEn> = {
   navBlockedNumbers: "Numéros bloqués",
-  navBlockedNumbersDesc:
-    "Numéros dont les textos et appels vont directement aux pourriels",
 
   title: "Numéros bloqués",
   intro:

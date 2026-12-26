@@ -206,7 +206,6 @@ final class AutomaticTextsTests: XCTestCase {
         let key = SettingsSection.automaticTexts.titleKey
         XCTAssertEqual(AppStrings.translate(en, key), "Automatic texts")
         XCTAssertEqual(AppStrings.translate(fr, key), "Textos automatiques")
-        XCTAssertFalse(SettingsSection.automaticTexts.blurb.contains("domain."))
     }
 
     func testTheMemberCategoryComesRightAfterTasks() throws {

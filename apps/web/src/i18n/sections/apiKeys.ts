@@ -24,7 +24,6 @@ import type { Translated } from "../translated";
 
 export const apiKeysEn = {
   navApiKeys: "API keys",
-  navApiKeysDesc: "Let another app read or update this workspace",
 
   title: "API keys",
   intro:
@@ -89,7 +88,6 @@ export const apiKeysEn = {
 
 export const apiKeysFr: Translated<typeof apiKeysEn> = {
   navApiKeys: "Clés API",
-  navApiKeysDesc: "Permettez à une autre application de lire ou modifier cet espace",
 
   title: "Clés API",
   intro:

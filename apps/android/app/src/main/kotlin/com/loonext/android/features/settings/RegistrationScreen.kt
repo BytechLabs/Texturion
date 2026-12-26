@@ -93,12 +93,14 @@ fun RegistrationScreen(graph: AppGraph, companyId: String, me: Me, modifier: Mod
                         .navigationBarsPadding()
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                 ) {
-                    Text(
-                        t("settingsMore.textingRegistrationDesc"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 12.dp),
-                    )
+                    if (!registration.isStopped) {
+                        Text(
+                            t("settingsMore.textingRegistrationDesc"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                    }
                     RegistrationSteps(scope, company, registration, onChanged = { refreshKey++ }, startsOpen = true)
                 }
             }

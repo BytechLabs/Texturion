@@ -11,6 +11,7 @@ import { pauseReadOf } from "@/components/settings/pause-read";
 import { RegistrationFixForm } from "@/components/settings/registration-fix-form";
 import { RejectionNotice } from "@/components/settings/rejection-notice";
 import { SettingsCard } from "@/components/settings/section";
+import { WarnBadge } from "@/components/settings/warn-badge";
 import { LoadError } from "@/components/ui/load-error";
 import {
   usRegistrationFee,
@@ -475,12 +476,12 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
   return (
     <SettingsCard id="us-registration"
       title={t("settingsMore.regSectionTitle")}
-      description={t("settingsMore.regSectionDescription")}
+      description={suspended ? undefined : t("settingsMore.regSectionDescription")}
     >
       <div className="space-y-4">
         {suspended ? (
-          <div className="space-y-1 rounded-md bg-warning/10 px-3 py-2 text-sm">
-            <p className="font-medium">{t("settingsMore.regSuspended")}</p>
+          <div className="space-y-2 text-sm">
+            <WarnBadge>{t("settingsMore.regSuspended")}</WarnBadge>
             <p>{t("settingsMore.regSuspendedDetail")}</p>
             {suspendedReason && (
               <p className="break-words">

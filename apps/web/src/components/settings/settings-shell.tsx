@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 
+import { WorkspaceStatusBanner } from "@/components/registration/status-banner";
 import { SETTINGS_SECTIONS, SettingsNav } from "@/components/settings/settings-nav";
 import {
   SettingsAnchorFocus,
@@ -60,6 +61,7 @@ export function SettingsShell({
         {atIndex && <VersionFooter className="mt-6 px-3 lg:hidden" />}
       </aside>
       <div className={cn("min-w-0 flex-1", atIndex ? "hidden lg:block" : "block")}>
+        <WorkspaceStatusBanner isInSettings />
         {children}
       </div>
       <SettingsAnchorFocus />

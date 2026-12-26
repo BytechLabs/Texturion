@@ -19,7 +19,6 @@ package com.loonext.android.core.i18n
 object ApiKeysStrings : AppStrings.Section {
     override val en = mapOf(
         "apiKeys.navApiKeys" to "API keys",
-        "apiKeys.navApiKeysDesc" to "Let another app read or update this workspace",
         "apiKeys.title" to "API keys",
         "apiKeys.intro" to
             "Let another app read or update this workspace. Give each app its own " +
@@ -71,8 +70,6 @@ object ApiKeysStrings : AppStrings.Section {
 
     override val frCA = mapOf(
         "apiKeys.navApiKeys" to "Clés API",
-        "apiKeys.navApiKeysDesc" to
-            "Permettez à une autre application de lire ou modifier cet espace",
         "apiKeys.title" to "Clés API",
         "apiKeys.intro" to
             "Permettez à une autre application de lire ou modifier cet espace. Donnez " +

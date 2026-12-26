@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.37.0](https://github.com/BytechLabs/Texturion/compare/web-v0.36.0...web-v0.37.0) (2026-12-26)
+
+
+### Features
+
+* **clients:** plan the week, days off and repeats on a phone ([#1468](https://github.com/BytechLabs/Texturion/issues/1468)) ([0fab731](https://github.com/BytechLabs/Texturion/commit/0fab73190103d9a62cc371fcadfa744dc9aabc61))
+* **clients:** tidy the Trash, greetings and calendar settings ([#1465](https://github.com/BytechLabs/Texturion/issues/1465)) ([06748f0](https://github.com/BytechLabs/Texturion/commit/06748f0e675b5628159c900b2977b36d1d226adb))
+
 ## [0.36.0](https://github.com/BytechLabs/Texturion/compare/web-v0.35.0...web-v0.36.0) (2026-12-26)
 
 

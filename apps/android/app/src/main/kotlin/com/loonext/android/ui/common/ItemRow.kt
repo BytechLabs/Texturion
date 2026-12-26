@@ -1,5 +1,6 @@
 package com.loonext.android.ui.common
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,13 +12,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,8 +33,9 @@ import androidx.compose.ui.unit.dp
  * One thing in a list: who it is, a line about it, one figure and one state.
  * There is no slot for a button. Pressing the row opens what can be done with the
  * thing, so a list never repeats the same actions on every line. A row with nothing
- * to open leaves out [onOpen] and draws no arrow. A row about a phone number passes it
- * as [copyValue], so holding the row copies it.
+ * to open leaves out [onOpen] and draws no arrow. One that unfolds what is under it says in
+ * [isExpanded] whether that shows now. A row about a phone number passes it as [copyValue],
+ * so holding the row copies it.
  */
 @Composable
 fun ItemRow(
@@ -38,15 +45,25 @@ fun ItemRow(
     detail: TimedText? = null,
     detailLines: Int = 2,
     value: String? = null,
+    /** What a screen reader says for a [value] that is a compact time. */
+    valueSpoken: String? = null,
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     state: (@Composable () -> Unit)? = null,
+    isExpanded: Boolean? = null,
     onOpen: (() -> Unit)? = null,
 ) {
     val pressable = when {
         enabled && !copyValue.isNullOrBlank() -> modifier.copyPhoneNumberOnHold(copyValue, onOpen)
             .semantics { if (onOpen != null) role = Role.Button }
         onOpen != null -> modifier.clickable(enabled = enabled, role = Role.Button, onClick = onOpen)
+            .semantics {
+                when (isExpanded) {
+                    true -> collapse { onOpen(); true }
+                    false -> expand { onOpen(); true }
+                    null -> Unit
+                }
+            }
         else -> modifier
     }
     Row(
@@ -74,13 +91,20 @@ fun ItemRow(
                 )
             }
         }
-        if (value != null) Text(value, style = MaterialTheme.typography.bodyLarge)
+        if (value != null) {
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.spokenAs(TimedText(value, valueSpoken ?: value)),
+            )
+        }
         if (onOpen != null) {
+            val turn by animateFloatAsState(if (isExpanded == true) 180f else 0f)
             Icon(
-                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                if (isExpanded == null) Icons.AutoMirrored.Outlined.KeyboardArrowRight else Icons.Outlined.ExpandMore,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.size(IconSize.Default),
+                modifier = Modifier.size(IconSize.Default).rotate(turn),
             )
         }
     }

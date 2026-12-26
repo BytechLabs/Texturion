@@ -11,6 +11,7 @@ import { useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useNow } from "@/lib/use-now";
+import { cn } from "@/lib/utils";
 
 import { needsYouWords, REGISTRATION_ANCHOR } from "./needs-you";
 import { provisioningWaitCopy } from "./copy";
@@ -27,8 +28,11 @@ import type { RegistrationUiState } from './registration-ui-state';
  * SPEC §4.4 provisioning/registration states AND the workspace-level billing
  * states (canceled / payment issue / unfinished-setup-for-members) so a
  * not-ready workspace is obvious on every page, not just the inbox.
+ *
+ * In Settings on a computer it sits over the page rather than over the list of pages, so opening
+ * the page that fixes it doesn't move the list. SettingsShell mounts that one.
  */
-export function WorkspaceStatusBanner() {
+export function WorkspaceStatusBanner({ isInSettings = false }: Readonly<{ isInSettings?: boolean }>) {
   // #515: before any early return — this component bails out for the happy
   // cases below, and a hook called after that runs in a different order on
   // different renders.
@@ -58,7 +62,7 @@ export function WorkspaceStatusBanner() {
   const previousKind = useRef<RegistrationUiState["kind"] | null>(null);
   const kind = state?.kind ?? null;
   useEffect(() => {
-    if (kind === null) return;
+    if (kind === null || isInSettings) return;
     if (
       kind === "approved" &&
       previousKind.current !== null &&
@@ -71,10 +75,12 @@ export function WorkspaceStatusBanner() {
     // `t` re-runs this on a language change and cannot double-toast: the guard
     // above needs the PREVIOUS kind to differ, and the line below has just set
     // it to this one.
-  }, [kind, previousKind, t]);
+  }, [isInSettings, kind, previousKind, t]);
 
-  // The server's own answer for somebody who can act on it.
-  const needsYou = company.data?.needs_you && !completionStep
+  // The server's own answer for somebody who can act on it. An unpaid bill stops every text and
+  // takes a minute to fix, so it goes first for whoever can pay it.
+  const isPaymentFirst = kind === "payment_issue" && canOpen("billing");
+  const needsYou = company.data?.needs_you && !completionStep && !isPaymentFirst
     ? needsYouWords(company.data.needs_you, t)
     : null;
 
@@ -94,7 +100,7 @@ export function WorkspaceStatusBanner() {
   } else if (state.kind === "subscription_canceled") {
     message = t("shell.regSubscriptionCanceled");
   } else if (state.kind === "payment_issue") {
-    message = t("shell.regPaymentIssue");
+    message = t("shell.needsYouPaymentFailed");
   } else if (state.kind === "number_provisioning") {
     message = provisioningWaitCopy(state.createdAt, now, t);
   } else if (state.kind === "number_delayed") {
@@ -133,7 +139,7 @@ export function WorkspaceStatusBanner() {
   } else if (state.kind === "subscription_canceled") {
     rawAction = { href: billing, label: t("shell.navBilling") };
   } else if (state.kind === "payment_issue") {
-    rawAction = { href: billing, label: t("shell.regBannerUpdateBilling") };
+    rawAction = { href: billing, label: t("shell.needsYouUpdateCard") };
   } else if (state.kind === "otp_pending") {
     rawAction = {
         href: "/onboarding/setting-up",
@@ -166,7 +172,11 @@ export function WorkspaceStatusBanner() {
   return (
     <div
       role="status"
-      className="flex shrink-0 items-center gap-2.5 border-b border-warning/30 bg-warning/10 px-4 py-2"
+      className={cn(
+        "shrink-0 items-center gap-2.5 border-warning/30 bg-warning/10 px-4 py-2",
+        isInSettings ? "mb-6 hidden rounded-lg border lg:flex" : "flex border-b",
+        !isInSettings && pathname.startsWith("/settings") && "lg:hidden",
+      )}
     >
       <TriangleAlert
         className="size-4 shrink-0 text-warning"
@@ -179,7 +189,7 @@ export function WorkspaceStatusBanner() {
       {action && (
         <Link
           href={action.href}
-          className="shrink-0 text-[13px] font-medium text-foreground underline-offset-4 hover:underline"
+          className="tap-target shrink-0 rounded-full bg-foreground/10 px-3 py-1 text-[13px] font-medium text-foreground hover:bg-foreground/15"
         >
           {action.label}
         </Link>

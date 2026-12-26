@@ -703,8 +703,8 @@ private let settingsMoreRegistrationEn: [String: String] = [
     "settingsMore.regDraftLine": "Not sent yet",
     "settingsMore.regWaitsForBusiness": "Carriers read these once your business is approved",
     "settingsMore.regInReview": "In review",
-    "settingsMore.regSuspended": "Stopped by the carriers",
-    "settingsMore.regSuspendedDetail": "We're sorting it out with them, and we'll tell you when your US texts are back. Canadian texts and calls still work.",
+    "settingsMore.regSuspended": "US texts stopped",
+    "settingsMore.regSuspendedDetail": "The carriers stopped them. We're sorting it out, and we'll tell you when they're back. Canadian texts and calls still work.",
     "settingsMore.regSuspendedReason": "What they told us: {reason}",
     "settingsMore.regApprovedOn": "Approved {date}. You can text US customers.",
     "settingsMore.regLive": "US texting is live.",
@@ -744,8 +744,8 @@ private let settingsMoreRegistrationFr: [String: String] = [
     "settingsMore.regWaitsForBusiness":
         "Les opérateurs les lisent une fois votre entreprise approuvée",
     "settingsMore.regInReview": "En révision",
-    "settingsMore.regSuspended": "Arrêtée par les fournisseurs",
-    "settingsMore.regSuspendedDetail": "Nous nous en occupons avec eux et vous avertirons du retour de vos textos vers les États-Unis. Les textos canadiens et les appels fonctionnent toujours.",
+    "settingsMore.regSuspended": "Textos vers les États-Unis arrêtés",
+    "settingsMore.regSuspendedDetail": "Les fournisseurs les ont arrêtés. Nous nous en occupons et vous avertirons de leur retour. Les textos canadiens et les appels fonctionnent toujours.",
     "settingsMore.regSuspendedReason": "Leur explication : {reason}",
     "settingsMore.regApprovedOn": "Approuvée le {date}. Vous pouvez texter vos clients américains.",
     "settingsMore.regLive": "Les textos américains sont en service.",
@@ -1188,23 +1188,14 @@ private let settingsMoreIosHelpFr: [String: String] = [
 
 private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.sectionAi": "Lou",
-    "settingsMore.sectionAiBlurb": "What Lou drafts and fills in for you",
     "settingsMore.sectionBilling": "Billing",
-    "settingsMore.sectionBillingBlurb": "Plan, payment, and invoices",
     "settingsMore.sectionCalling": "Calling",
-    "settingsMore.sectionCallingBlurb": "Voicemail, how phones ring, screening, caller ID",
     "settingsMore.sectionDevices": "Devices",
-    "settingsMore.sectionDevicesBlurb": "Every browser and phone with access right now",
     "settingsMore.sectionHelp": "Help",
-    "settingsMore.sectionHelpBlurb": "Get in touch when something isn't right",
     "settingsMore.sectionHours": "Business hours",
-    "settingsMore.sectionHoursBlurb": "When you're open, days off, who's on call",
     "settingsMore.sectionNotifications": "Notifications",
-    "settingsMore.sectionNotificationsBlurb": "Email and push for new conversations",
     "settingsMore.sectionNumbers": "Numbers",
-    "settingsMore.sectionNumbersBlurb": "Your numbers, ports, text-enablement, registration",
     "settingsMore.sectionBlockedNumbers": "Blocked numbers",
-    "settingsMore.sectionBlockedNumbersBlurb": "Their texts and calls go straight to spam",
     "settingsMore.blockedNumbersIntro": "Texts and calls from these numbers go straight to spam.",
     "settingsMore.blockedNumbersEmpty": "No blocked numbers",
     "settingsMore.blockedNumbersEmptyBody":
@@ -1216,7 +1207,6 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.blockedNumbersUnblock": "Unblock",
     "settingsMore.blockedNumbersBlock": "Block",
     "settingsMore.sectionAuditLog": "Audit log",
-    "settingsMore.sectionAuditLogBlurb": "Who changed what in the last 12 months",
     "settingsMore.auditPerson": "Person",
     "settingsMore.auditChange": "Change",
     "settingsMore.auditAllChanges": "All changes",
@@ -1236,15 +1226,9 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.auditNoMatch": "No changes match",
     "settingsMore.auditExported": "Audit log saved",
     "settingsMore.sectionPayments": "Getting paid",
-    "settingsMore.sectionPaymentsBlurb":
-        "Take a deposit or a final payment straight from a conversation",
     "settingsMore.sectionTeam": "Team",
-    "settingsMore.sectionTeamBlurb": "Who can see and answer your customers' texts",
     "settingsMore.sectionTemplates": "Templates & tags",
-    "settingsMore.sectionTemplatesBlurb":
-        "Saved replies, and the tags you file conversations under",
     "settingsMore.sectionUsage": "Usage",
-    "settingsMore.sectionUsageBlurb": "Fair use, your spending cap, and the numbers",
     "settingsMore.searchPlaceholder": "Search settings",
     "settingsMore.searchClear": "Clear search",
     "settingsMore.searchEmpty": "No setting matches \"{query}\".",
@@ -1263,34 +1247,19 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.groupDevelopers": "Developers",
     "settingsMore.groupSupport": "Help and what's new",
     "settingsMore.sectionWhatsNew": "What's new",
-    "settingsMore.sectionWhatsNewBlurb": "What shipped recently, and where to find it",
     "settingsMore.sectionWorkspace": "Workspace",
-    "settingsMore.sectionWorkspaceBlurb": "Name, business identification, time zone",
 ]
 
 private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.sectionAi": "Lou",
-    "settingsMore.sectionAiBlurb": "Ce que Lou rédige et remplit pour vous",
     "settingsMore.sectionBilling": "Facturation",
-    "settingsMore.sectionBillingBlurb": "Forfait, paiement et factures",
     "settingsMore.sectionCalling": "Appels",
-    "settingsMore.sectionCallingBlurb": "Boîte vocale, sonnerie, filtrage, afficheur",
     "settingsMore.sectionDevices": "Appareils",
-    "settingsMore.sectionDevicesBlurb":
-        "Chaque navigateur et téléphone qui a accès en ce moment",
     "settingsMore.sectionHelp": "Aide",
-    "settingsMore.sectionHelpBlurb": "Écrivez-nous quand quelque chose ne va pas",
     "settingsMore.sectionHours": "Heures d'ouverture",
-    "settingsMore.sectionHoursBlurb": "Quand vous êtes ouvert, vos congés, qui est de garde",
     "settingsMore.sectionNotifications": "Notifications",
-    "settingsMore.sectionNotificationsBlurb":
-        "Courriel et notifications poussées pour les nouvelles "
-        + "conversations",
     "settingsMore.sectionNumbers": "Numéros",
-    "settingsMore.sectionNumbersBlurb":
-        "Vos numéros, transferts, activation des textos, inscription",
     "settingsMore.sectionBlockedNumbers": "Numéros bloqués",
-    "settingsMore.sectionBlockedNumbersBlurb": "Leurs textos et appels vont aux pourriels",
     "settingsMore.blockedNumbersIntro":
         "Les textos et appels de ces numéros vont directement aux pourriels.",
     "settingsMore.blockedNumbersEmpty": "Aucun numéro bloqué",
@@ -1303,7 +1272,6 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.blockedNumbersUnblock": "Débloquer",
     "settingsMore.blockedNumbersBlock": "Bloquer",
     "settingsMore.sectionAuditLog": "Journal d'audit",
-    "settingsMore.sectionAuditLogBlurb": "Qui a changé quoi depuis 12 mois",
     "settingsMore.auditPerson": "Personne",
     "settingsMore.auditChange": "Changement",
     "settingsMore.auditAllChanges": "Tous les changements",
@@ -1324,18 +1292,9 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.auditNoMatch": "Aucun changement ne correspond",
     "settingsMore.auditExported": "Journal d'audit enregistré",
     "settingsMore.sectionPayments": "Encaisser les paiements",
-    "settingsMore.sectionPaymentsBlurb":
-        "Prenez un acompte ou un paiement final directement depuis une "
-        + "conversation",
     "settingsMore.sectionTeam": "Équipe",
-    "settingsMore.sectionTeamBlurb": "Qui peut voir et répondre aux textos de vos clients",
     "settingsMore.sectionTemplates": "Modèles et étiquettes",
-    "settingsMore.sectionTemplatesBlurb":
-        "Réponses enregistrées, et les étiquettes qui classent vos "
-        + "conversations",
     "settingsMore.sectionUsage": "Utilisation",
-    "settingsMore.sectionUsageBlurb":
-        "Usage raisonnable, votre plafond de dépenses et les chiffres",
     "settingsMore.searchPlaceholder": "Rechercher dans les paramètres",
     "settingsMore.searchClear": "Effacer la recherche",
     "settingsMore.searchEmpty": "Aucun paramètre ne correspond à « {query} ».",
@@ -1354,9 +1313,7 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.groupDevelopers": "Développeurs",
     "settingsMore.groupSupport": "Aide et nouveautés",
     "settingsMore.sectionWhatsNew": "Nouveautés",
-    "settingsMore.sectionWhatsNewBlurb": "Ce qui a été livré récemment, et où le trouver",
     "settingsMore.sectionWorkspace": "Espace de travail",
-    "settingsMore.sectionWorkspaceBlurb": "Nom, identification de l'entreprise, fuseau horaire",
 ]
 
 private let settingsMoreIosWhatsNewEn: [String: String] = [

@@ -8,7 +8,7 @@ import XCTest
 /// row's title. Mirrors `SectionHeadingStyleTest.kt`.
 final class SectionHeadingStyleTests: XCTestCase {
     func testAHeadingIsSmallerThanARowTitle() {
-        XCTAssertLessThan(SectionHeadingStyle.size, SettingsRowStyle.titleSize)
+        XCTAssertLessThan(SectionHeadingStyle.size, ItemRowStyle.titleSize)
         XCTAssertEqual(SectionHeadingStyle.size, 12.5)
     }
 

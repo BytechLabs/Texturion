@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -69,12 +70,12 @@ internal fun WithWarningSign(content: @Composable () -> Unit) {
     }
 }
 
-/** What to do about a field or a file the carrier turned down, right under it. */
+/** What to do about a field or a file that was turned down, right under it. */
 @Composable
-internal fun RefusedHelp(text: String) {
+internal fun RefusedHelp(text: String, icon: ImageVector = Icons.Outlined.ErrorOutline) {
     val color = MaterialTheme.colorScheme.error
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = color, modifier = Modifier.size(IconSize.Small))
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(IconSize.Small))
         Text(text, style = MaterialTheme.typography.bodySmall, color = color)
     }
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.27.0...shared-v0.28.0) (2026-12-26)
+
+
+### Features
+
+* **clients:** plan the week, days off and repeats on a phone ([#1468](https://github.com/BytechLabs/Texturion/issues/1468)) ([0fab731](https://github.com/BytechLabs/Texturion/commit/0fab73190103d9a62cc371fcadfa744dc9aabc61))
+
 ## [0.27.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.26.0...shared-v0.27.0) (2026-12-26)
 
 

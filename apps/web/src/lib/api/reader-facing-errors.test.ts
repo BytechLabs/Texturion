@@ -92,6 +92,11 @@ describe("a French reader gets French", () => {
     expect(error.message).toBe(apiErrorsFr.quiet_hours_confirmation_required);
   });
 
+  it("leaves a catalogue key for the screen to say in French", () => {
+    const refused = body("validation_failed", "webhooks.urlError.otherPort");
+    expect(parseErrorBody(422, refused, fr).message).toBe("webhooks.urlError.otherPort");
+  });
+
   it("translates an unrecognised code as an internal error", () => {
     const error = parseErrorBody(418, body("teapot_error", "Short and stout."), fr);
     expect(error.message).toBe(apiErrorsFr.internal_error);

@@ -157,6 +157,50 @@ final class RegistrationTests: XCTestCase {
         XCTAssertNil(try decode(CompanyView.self, companyJson).needs_you)
     }
 
+    func testAPaymentThatFailedIsNamedToSomebodyWhoCanPayItBeforeANumber() throws {
+        let paid = try decode(CompanyView.self, companyJson)
+        var unpaid = try decode(
+            CompanyView.self, companyJson.replacingOccurrences(of: #""active""#, with: #""past_due""#)
+        )
+        XCTAssertNil(whatNeedsYou(paid, role: MemberRole.owner))
+        XCTAssertNil(whatNeedsYou(unpaid, role: MemberRole.member))
+        let need = try XCTUnwrap(whatNeedsYou(unpaid, role: MemberRole.owner))
+        XCTAssertEqual(numberNeedWords(need, locale: "en")?.message, "Payment failed, texts are paused")
+        unpaid.needs_you = NumberNeed(kind: "transfer_rejected")
+        XCTAssertEqual(whatNeedsYou(unpaid, role: MemberRole.owner)?.kind, paymentFailed)
+        XCTAssertEqual(whatNeedsYou(unpaid, role: MemberRole.member)?.kind, "transfer_rejected")
+    }
+
+    func testTheSettingsListSaysWhatNeedsSomebody() async throws {
+        let stopped = companyJson.replacingOccurrences(
+            of: #""timezone""#,
+            with: #""needs_you":{"kind":"registration_suspended"},"registration":{"completion_step":null},"timezone""#
+        )
+        let me = Me(
+            user_id: "u1",
+            display_name: "Jo Painter",
+            memberships: [
+                Membership(company_id: "c1", name: "Harbour Painting", role: "owner", subscription_status: "active"),
+            ],
+            email_state: nil,
+            company: nil
+        )
+        for (name, company) in [
+            ("settings needs you", stopped),
+            ("settings unpaid", companyJson.replacingOccurrences(of: #""active""#, with: #""past_due""#)),
+        ] {
+            XCTAssertNotNil(whatNeedsYou(try decode(CompanyView.self, company), role: MemberRole.owner), name)
+            try await keepPictures(
+                name, height: 844, answers: ["GET /v1/company": company], until: "GET /v1/company"
+            ) { server in
+                SettingsHome(
+                    graph: AppGraph(sessionStore: signedInStore(), transport: server), companyId: "c1", me: me,
+                    onSignOut: {}
+                )
+            }
+        }
+    }
+
     private func picture(_ name: String, _ registration: String, waitsFor route: String) async throws {
         let me = Me(
             user_id: "u1",

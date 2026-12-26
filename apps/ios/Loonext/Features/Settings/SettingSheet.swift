@@ -5,14 +5,22 @@ import SwiftUI
 struct SettingSheet<Content: View>: View {
     let title: String
     let message: TimedText?
+    /// Set when the sheet swapped what it shows: back to what it showed first, in place of Close.
+    let onBack: (@MainActor () -> Void)?
     @ViewBuilder let content: () -> Content
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
 
-    init(title: String, message: TimedText? = nil, @ViewBuilder content: @escaping () -> Content) {
+    init(
+        title: String,
+        message: TimedText? = nil,
+        onBack: (@MainActor () -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
         self.title = title
         self.message = message
+        self.onBack = onBack
         self.content = content
     }
 
@@ -41,8 +49,14 @@ struct SettingSheet<Content: View>: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                SheetDismissAction(placement: .confirmationAction) {
-                    Button(AppStrings.translate(appLocale, "common.close")) { dismiss() }
+                if let onBack {
+                    SheetDismissAction {
+                        Button(AppStrings.translate(appLocale, "common.back")) { onBack() }
+                    }
+                } else {
+                    SheetDismissAction(placement: .confirmationAction) {
+                        Button(AppStrings.translate(appLocale, "common.close")) { dismiss() }
+                    }
                 }
             }
         }

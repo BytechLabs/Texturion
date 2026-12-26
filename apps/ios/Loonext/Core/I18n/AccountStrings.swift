@@ -4,7 +4,6 @@ enum AccountStrings {
         name: "AccountStrings",
         en: [
             "account.title": "Account",
-            "account.blurb": "Your name, language, sign-in and calendar",
             "account.profileTitle": "Profile",
             "account.name": "Name",
             "account.nameSaved": "Name saved.",
@@ -50,7 +49,6 @@ enum AccountStrings {
         ],
         frCA: [
             "account.title": "Compte",
-            "account.blurb": "Votre nom, votre langue, la connexion et le calendrier",
             "account.profileTitle": "Profil",
             "account.name": "Nom",
             "account.nameSaved": "Nom enregistré.",
