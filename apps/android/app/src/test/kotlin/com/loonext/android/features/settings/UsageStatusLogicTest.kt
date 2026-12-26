@@ -5,11 +5,13 @@ import com.loonext.android.core.model.UsageStatus
 import com.loonext.android.core.model.UsageVoice
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * #178 fair-use presentation helpers: which meter the 'pacing' warning names,
- * how close the 'capped' state reads, and the decode default that keeps
+ * #178: what this period used of each cap, and the decode default that keeps
  * pre-#178 payloads rendering as the calm state.
  */
 class UsageStatusLogicTest {
@@ -31,66 +33,18 @@ class UsageStatusLogicTest {
         ),
     )
 
-    // -- pacingSubject --------------------------------------------------------
-
     @Test
-    fun `pacingSubject names messages when texts run hotter`() {
-        assertEquals(
-            "Messages",
-            pacingSubject(usage(usedSegments = 450, usedMinutes = 100)),
-        )
+    fun `a missing message cap means the ceiling, and calling can have none`() {
+        val uncapped = usage(capSegments = null, capMinutes = null, usedSegments = 400)
+        assertEquals(CapUse(400, 5000), messageCap(uncapped))
+        assertNull(minuteCap(uncapped))
     }
 
     @Test
-    fun `pacingSubject names calling minutes when voice runs hotter`() {
-        assertEquals(
-            "Calling minutes",
-            pacingSubject(usage(usedSegments = 50, usedMinutes = 2400)),
-        )
-    }
-
-    @Test
-    fun `pacingSubject names both only when both are past included`() {
-        assertEquals(
-            "Messages and calling minutes",
-            pacingSubject(usage(usedSegments = 600, usedMinutes = 2600)),
-        )
-        // One over, one merely warm: name the hot one alone.
-        assertEquals(
-            "Messages",
-            pacingSubject(usage(usedSegments = 600, usedMinutes = 2000)),
-        )
-    }
-
-    @Test
-    fun `pacingSubject defaults to messages when allowances are zero`() {
-        assertEquals(
-            "Messages",
-            pacingSubject(usage(includedSegments = 0, includedMinutes = 0)),
-        )
-    }
-
-    // -- capUseRatio / capUsePercent ------------------------------------------
-
-    @Test
-    fun `capUseRatio takes the hotter of the two cap meters`() {
-        val hotVoice = usage(usedSegments = 500, usedMinutes = 23750)
-        assertEquals(0.95, capUseRatio(hotVoice), 1e-9)
-        assertEquals(95, capUsePercent(hotVoice))
-    }
-
-    @Test
-    fun `capUsePercent clamps at 100 once the cap is reached`() {
-        assertEquals(100, capUsePercent(usage(usedSegments = 6000)))
-    }
-
-    @Test
-    fun `capUseRatio reads null caps as zero, never dividing`() {
-        assertEquals(
-            0.0,
-            capUseRatio(usage(capSegments = null, capMinutes = null, usedSegments = 400)),
-            1e-9,
-        )
+    fun `a cap is reached at its own number`() {
+        assertFalse(messageCap(usage(usedSegments = 4999)).isReached)
+        assertTrue(messageCap(usage(usedSegments = 5000)).isReached)
+        assertEquals(0.95, minuteCap(usage(usedMinutes = 23750))!!.share, 1e-9)
     }
 
     // -- decode default -------------------------------------------------------

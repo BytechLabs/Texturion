@@ -11,24 +11,21 @@ export const blockedNumbersEn = {
   navBlockedNumbers: "Blocked numbers",
 
   title: "Blocked numbers",
-  intro:
-    "Texts and calls from these numbers go straight to spam. You can still " +
-    "text them, and unblocking lets their next text or call through.",
-  empty: "No blocked numbers.",
+  intro: "Texts and calls from these numbers go straight to spam.",
+  empty: "No blocked numbers",
   emptyBody:
     "Block a number from its conversation or its contact page when it keeps " +
     "bothering the crew.",
   loadFailed: "Couldn't load the blocked numbers.",
 
-  blockedBy: "Blocked by {name}",
-  blockedByUnknown: "Blocked",
+  blockedBy: "Blocked by {name}, {date}",
+  blockedOn: "Blocked {date}",
   reason: "Reason: {reason}",
   teammate: "A teammate",
 
   blockAction: "Block number",
   unblockAction: "Unblock number",
   unblockRowAction: "Unblock",
-  unblockRowAria: "Unblock {number}",
   blockedBadge: "Blocked",
 
   blockTitle: "Block {number}?",
@@ -48,24 +45,21 @@ export const blockedNumbersFr: Translated<typeof blockedNumbersEn> = {
 
   title: "Numéros bloqués",
   intro:
-    "Les textos et appels de ces numéros vont directement aux pourriels. " +
-    "Vous pouvez quand même leur écrire, et débloquer un numéro laisse passer " +
-    "son prochain texto ou appel.",
-  empty: "Aucun numéro bloqué.",
+    "Les textos et appels de ces numéros vont directement aux pourriels.",
+  empty: "Aucun numéro bloqué",
   emptyBody:
     "Bloquez un numéro depuis sa conversation ou sa fiche client quand il " +
     "dérange l'équipe.",
   loadFailed: "Impossible de charger les numéros bloqués.",
 
-  blockedBy: "Bloqué par {name}",
-  blockedByUnknown: "Bloqué",
+  blockedBy: "Bloqué par {name}, {date}",
+  blockedOn: "Bloqué le {date}",
   reason: "Raison : {reason}",
   teammate: "Un coéquipier",
 
   blockAction: "Bloquer ce numéro",
   unblockAction: "Débloquer ce numéro",
   unblockRowAction: "Débloquer",
-  unblockRowAria: "Débloquer {number}",
   blockedBadge: "Bloqué",
 
   blockTitle: "Bloquer {number} ?",

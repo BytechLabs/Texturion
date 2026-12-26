@@ -43,7 +43,7 @@ export function SavedTimeInput({
       onKeyDown={(event) => {
         if (event.key === "Enter") save();
       }}
-      className="w-32 tabular-nums"
+      className="w-36 tabular-nums"
     />
   );
 }

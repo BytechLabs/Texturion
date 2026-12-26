@@ -11,12 +11,11 @@ import SwiftUI
 /// `ReferralCard.kt`.
 struct ReferralCard: View {
     let view: ReferralsView
-    let onCopied: () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
-    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(appLocale, key, vars)
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
     }
 
     var body: some View {
@@ -26,23 +25,12 @@ struct ReferralCard: View {
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.muted600)
 
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { shareButtons }
-                    VStack(alignment: .leading, spacing: 8) { shareButtons }
+                ShareLink(
+                    item: ReferralShare.shareText(link: view.link, code: view.code, locale: appLocale)
+                ) {
+                    Text(t(ReferralShare.actionKey))
                 }
-
-                if view.rewarded_this_year > 0 {
-                    Text(
-                        view.rewarded_this_year == 1
-                            ? t("settingsMore.freeMonthEarned")
-                            : t(
-                                "settingsMore.freeMonthsEarned",
-                                ["count": String(view.rewarded_this_year)]
-                            )
-                    )
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.ink)
-                }
+                .buttonStyle(.secondary)
 
                 if !view.referrals.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
@@ -61,26 +49,6 @@ struct ReferralCard: View {
                     }
                 }
             }
-        }
-    }
-
-    @ViewBuilder
-    private var shareButtons: some View {
-        ShareLink(
-            item: ReferralShare.shareText(link: view.link, code: view.code, locale: appLocale)
-        ) {
-            Text(t(ReferralShare.actionKey)).lineLimit(1)
-        }
-        .buttonStyle(.secondary)
-
-        if let link = view.link {
-            Button {
-                copyToClipboard(link)
-                onCopied()
-            } label: {
-                Text(t(ReferralShare.copyKey)).lineLimit(1)
-            }
-            .buttonStyle(.secondary)
         }
     }
 }

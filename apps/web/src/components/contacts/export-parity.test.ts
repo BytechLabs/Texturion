@@ -135,14 +135,14 @@ describe("#304/#595 an export is both halves, on every client that has one", () 
 });
 
 /**
- * #595 — the usage export card is mounted UNCONDITIONALLY on both phones, and
+ * #595 — the usage export row is mounted UNCONDITIONALLY on both phones, and
  * that is load-bearing rather than incidental.
  *
- * The card asks `billing.manage` for itself. A call site that ALSO asks —
- * `if (isOwner) UsageExportCard(scope)` — reads like belt and braces and is
- * neither: `isOwner` is `role == owner`, so it hides the card from the admin
+ * The row asks `billing.manage` for itself. A call site that ALSO asks —
+ * `if (isOwner) UsageExportRow(scope)` — reads like belt and braces and is
+ * neither: `isOwner` is `role == owner`, so it hides the row from the admin
  * and from the bookkeeper, who is the person the whole feature exists for. Both
- * phones have an `isOwner` in the very block this card is mounted in, one line
+ * phones have an `isOwner` in the very block this row is mounted in, one line
  * above it, so the mistake is one autocomplete away.
  *
  * A capability answered in two places is a capability that will be answered
@@ -150,17 +150,17 @@ describe("#304/#595 an export is both halves, on every client that has one", () 
  * for this: it catches a branch being ADDED, which is exactly what a source
  * lint can see and a behavioural test on a client we cannot compile cannot.
  */
-describe("#595 the usage export gate is asked once, at the card", () => {
+describe("#595 the usage export gate is asked once, at the row", () => {
   const MOUNTS = [
     [
       "android",
       "apps/android/app/src/main/kotlin/com/loonext/android/features/settings/UsageSection.kt",
-      "UsageExportCard(scope)",
+      "UsageExportRow(scope)",
     ],
     [
       "ios",
       "apps/ios/Loonext/Features/Settings/UsageSection.swift",
-      "UsageExportCard(scope: scope)",
+      "UsageExportRow(scope: scope)",
     ],
   ] as const;
 
@@ -169,21 +169,21 @@ describe("#595 the usage export gate is asked once, at the card", () => {
     const at = lines.findIndex((line) => line.includes(mount));
     expect(
       at,
-      `${file} no longer mounts the card as \`${mount}\`. If it moved, fix ` +
+      `${file} no longer mounts the row as \`${mount}\`. If it moved, fix ` +
         "this guard — do not delete it; the whole point is that the mount " +
         "site stays unconditional.",
     ).toBeGreaterThanOrEqual(0);
 
     // The mount and the line it sits on. A conditional wrapping it is either
-    // on the same line (`if (isOwner) UsageExportCard(...)`) or opens the line
+    // on the same line (`if (isOwner) UsageExportRow(...)`) or opens the line
     // before, so both are read.
     const suspect = `${lines[at - 1] ?? ""}\n${lines[at]}`;
     expect(
       /\bisOwner\b|\brole\b\s*[=!]=|canManage|isAdmin/.test(suspect),
       `The mount is wrapped in a role check:\n${suspect}\n\n` +
-        "The card already asks `billing.manage` for itself. A role check here " +
+        "The row already asks `billing.manage` for itself. A role check here " +
         "hides it from the bookkeeper — the reader this export is for — and " +
-        "every client test would stay green, because they render the card " +
+        "every client test would stay green, because they render the row " +
         "directly rather than through the section.",
     ).toBe(false);
   });

@@ -108,7 +108,6 @@ final class ReferralShareTests: XCTestCase {
             "domain.referralNote",
             ReferralShare.titleKey,
             ReferralShare.actionKey,
-            ReferralShare.copyKey,
             ReferralShare.rewardLineKey,
             ReferralShare.askDismissKey,
         ] {

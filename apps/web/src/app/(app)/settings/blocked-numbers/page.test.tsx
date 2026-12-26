@@ -50,10 +50,10 @@ beforeEach(() => {
 describe("/settings/blocked-numbers", () => {
   it("says so when nothing is blocked", () => {
     render(<BlockedNumbersPage />);
-    expect(screen.getByText("No blocked numbers.")).toBeInstanceOf(Element);
+    expect(screen.getByText("No blocked numbers")).toBeInstanceOf(Element);
   });
 
-  it("lists the number formatted, who blocked it, and the reason", () => {
+  it("lists the name and the number, and opens who blocked it, when and why", () => {
     state.rows = [
       {
         id: "b-1",
@@ -67,11 +67,14 @@ describe("/settings/blocked-numbers", () => {
     render(<BlockedNumbersPage />);
     expect(screen.getByText("Dana Whitfield")).toBeInstanceOf(Element);
     expect(screen.getByText("(416) 555-0182")).toBeInstanceOf(Element);
-    expect(screen.getByText(/Blocked by Priya Natarajan/)).toBeInstanceOf(Element);
+    expect(screen.queryByText(/Blocked by/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Dana Whitfield/ }));
+    expect(screen.getByRole("dialog", { name: "Dana Whitfield" })).toBeInstanceOf(Element);
+    expect(screen.getByText("Blocked by Priya Natarajan, Jan 2, 2026")).toBeInstanceOf(Element);
     expect(screen.getByText("Reason: Keeps calling at night")).toBeInstanceOf(Element);
   });
 
-  it("unblocks the row's id", () => {
+  it("unblocks the number that was opened", () => {
     state.rows = [
       {
         id: "b-7",
@@ -82,7 +85,9 @@ describe("/settings/blocked-numbers", () => {
       },
     ];
     render(<BlockedNumbersPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Unblock (416) 555-0182" }));
+    expect(screen.queryByRole("button", { name: "Unblock" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "(416) 555-0182" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unblock" }));
     expect(unblockMutate.mock.calls[0][0]).toBe("b-7");
   });
 });

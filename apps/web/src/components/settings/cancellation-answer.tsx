@@ -1,11 +1,17 @@
 "use client";
 
-import { CANCELLATION_GRACE_DAYS, cancellationOffer, isWithinCancellationGrace, numberReleaseAt } from '@loonext/shared';
+import {
+  CANCELLATION_GRACE_DAYS,
+  cancellationOffer,
+  isWithinCancellationGrace,
+  numberReleaseAt,
+} from "@loonext/shared";
 import type { CancellationOffer } from '@loonext/shared';
-import { Info } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { AttentionNotice } from "@/components/settings/attention-notice";
 import { ChangePlanDialog } from "@/components/settings/change-plan-dialog";
 import { sayWith, useT } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
@@ -24,14 +30,13 @@ import type { CompanyView, PlanId } from "@/lib/api/types";
  *
  * # What is in this file
  *
- *   CancellationAnswer  the note itself: a heading, a body, and at most one
+ *   CancellationAnswer  the note itself: maybe a heading, a body, and at most one
  *                       control. Given a `CancellationOffer` from
  *                       `@loonext/shared`, it renders it and nothing else.
- *   ResubscribeButton   the checkout control, lifted out of the billing page
- *                       so the win-back's "come back on Starter" and the plain
- *                       "Resubscribe" beside it are the SAME button with
- *                       different words, rather than two implementations of
- *                       starting a checkout that can drift apart.
+ *   PlanEndedNotice     what happens to the number once the plan has ended,
+ *                       with the plain "Resubscribe".
+ *   ResubscribeButton   the checkout control, shared by that notice and the
+ *                       win-back's "come back on Starter".
  *   WinbackAnswer       the grace-window surface: reads back what they told us,
  *                       renders the answer, and carries the "No thanks".
  *
@@ -52,115 +57,57 @@ import type { CompanyView, PlanId } from "@/lib/api/types";
  * copy for a null would be inventing the retention offer the shared module
  * exists to prevent, so this file has no fallback string anywhere in it.
  *
- * # Why it is a note and not a card
+ * # Why it is not a card
  *
- * Same muted, bordered block as `MissedWhileOff` directly above it on this
- * screen. Two supporting facts on one page in one visual language: the cards
- * are the workspace's own state, and these two are things we know that the
- * reader does not. A second SettingsCard here would read as a competing offer.
+ * It answers something said in the card it stands in, so it is plain text there. A box of its
+ * own would read as a competing offer.
  */
 
-/**
- * The day this workspace's number goes back to the carrier, or null.
- *
- * THE CLOCK RUNS FROM `canceled_at`, NOT FROM THE PERIOD END. `runGraceJob`
- * measures `now - canceled_at` and releases at 30, and the Stripe webhook
- * stamps `canceled_at` from Stripe's own `subscription.canceled_at` — the
- * moment cancelling was REQUESTED. On a cancel-at-period-end that can be most
- * of a month before texting even stops, so the sentence this replaces ("we hold
- * your number for 30 days after your last period") named a LATER date than the
- * one the number actually dies on. Wrong in the customer's favour about a
- * deadline is the expensive direction to be wrong in.
- *
- * UTC, matching `OffRampCard` on this same screen and `releaseDateLabel` in
- * grace.ts, which prints this same date into the day-27 email. The grace clock
- * is computed in UTC; formatting in the reader's zone would show a date a day
- * either side of the one the job acts on, and three surfaces disagreeing about
- * when somebody loses their business number is worse than no date at all.
- *
- * WITH THE YEAR, for the same reason the email carries one. `releaseDateLabel`
- * prints "August 4, 2026" into the day-27 mail and links straight here, and a
- * screen that answers "4 August" is a second, vaguer answer to the question the
- * mail just raised. The branch that actually needs it is the EXPIRED one: that
- * sentence is read by definition after the deadline has gone by, on a workspace
- * that may have been sitting cancelled for a year, and a yearless date there is
- * not a date — it is a date-shaped thing the reader has to guess the year of.
- */
+/** The day the number goes back to the phone company, or null when nothing was cancelled. */
 function releaseDay(canceledAt: string | null, locale: string): string | null {
-  const release = numberReleaseAt(canceledAt);
-  return release
-    ? release.toLocaleDateString(locale, {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-      })
-    : null;
+  return (
+    numberReleaseAt(canceledAt)?.toLocaleDateString(locale, {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      // The clock the daily job that gives the number back runs on, and the emails about it.
+      timeZone: "UTC",
+    }) ?? null
+  );
 }
 
 /**
- * What is true about the number, on a workspace that has already left.
+ * The plan has ended: what happens to the number, and the way back.
  *
- * Three states, because the hold really has three and the single sentence this
- * replaces covered one:
- *
- *   inside the hold   the date it goes, which is the only actionable fact on
- *                     this card.
- *   past the hold     the hold ENDED. Deliberately not "your number has been
- *                     released": this branch flips on the READER'S clock at
- *                     `canceled_at + 30d`, while the release runs on a
- *                     once-daily cron (`0 14 * * *`) that can fail and retry.
- *                     For up to a day the two disagree, and in that window the
- *                     old number is still recoverable — `handleCheckoutCompleted`
- *                     un-suspends every `suspended` row, so a resubscribe hands
- *                     the same number straight back. So nothing here may claim
- *                     an outcome only the cron can produce: not that the carrier
- *                     has it, and not that resubscribing WILL issue a new
- *                     number. What is true at exactly that boundary is that the
- *                     hold is over and we are no longer keeping the number for
- *                     them, which is also the only part they can act on. Once
- *                     the release really has happened, `releasedCopy` in grace.ts
- *                     says so by email, from the job that did it.
- *   no `canceled_at`  the general rule, with no date invented to fill the gap.
+ * Past the hold it says only that we stopped holding the number. The job that gives it back
+ * runs once a day and can fail, so coming back may still bring the same one.
  */
-export function HoldSentence({ company }: { company: CompanyView }) {
+export function PlanEndedNotice({
+  company,
+  canManage,
+}: {
+  company: CompanyView;
+  canManage: boolean;
+}) {
   const t = useT();
-  // #228: cancellationOffer names its sentences and takes the lookup, so the
-  // cancel card says them in the reader's language.
-  
-  const day = releaseDay(company.canceled_at, t.locale);
-
-  if (day === null) {
-    return (
-      <p className="text-sm">
-        {t("settings.holdGeneral", { days: CANCELLATION_GRACE_DAYS })}
-      </p>
-    );
+  const date = releaseDay(company.canceled_at, t.locale);
+  let text = t("settings.planEndedUndated", { days: CANCELLATION_GRACE_DAYS });
+  if (date) {
+    text = isWithinCancellationGrace(company.canceled_at)
+      ? t("settings.planEndedHeld", { date })
+      : t("settings.planEndedHoldOver", { date });
   }
-
-  /*
-   * The date is emphasised, so the sentence is read around it rather than
-   * folded into one key: the bold span is the deadline, and dropping it to buy
-   * a single string would be a visual change made in the name of a copy one.
-   * Both languages put the date in the same place, which is what makes the
-   * split safe here and nowhere it is not.
-   */
-  if (!isWithinCancellationGrace(company.canceled_at)) {
-    return (
-      <p className="text-sm">
-        {t("settings.holdEndedLead", { days: CANCELLATION_GRACE_DAYS })}{" "}
-        <span className="font-medium">{day}</span>
-        {t("settings.holdEndedTail")}
-      </p>
-    );
-  }
-
   return (
-    <p className="text-sm">
-      {t("settings.holdUntilLead")}{" "}
-      <span className="font-medium">{day}</span>
-      {t("settings.holdUntilTail")}
-    </p>
+    <AttentionNotice
+      action={
+        canManage &&
+        companyAllows(company, "resubscribe") && (
+          <ResubscribeButton plan={company.plan ?? "starter"} />
+        )
+      }
+    >
+      {text}
+    </AttentionNotice>
   );
 }
 
@@ -220,50 +167,25 @@ function OfferControl({
 }
 
 /**
- * The block every answer on this screen is drawn as: an icon, a heading, a body,
- * and at most one row of controls.
- *
- * Exported because #277's paid pause answers the seasonal reason in the SAME
- * place, in place of the offer below, and it has to be the same object visually
- * — the reader is looking at one answer to one question they just gave, and two
- * slightly different bordered notes in that slot would read as two competing
- * things. It is a layout and nothing else: no words, no controls, no decision
- * about when to appear. See `pause-plan.tsx` for the other caller.
- *
- * Muted and bordered, matching `MissedWhileOff` further up the same screen —
- * the cards are the workspace's own state, and these are things we know that the
- * reader does not. A SettingsCard here would read as a competing offer.
+ * One answer: at most a heading, a body and one row of controls. No border: it belongs to the
+ * card it stands in. The paid pause in `pause-plan.tsx` is drawn the same way.
  */
 export function AnswerNote({
   heading,
   body,
   children,
 }: {
-  heading: string;
+  heading: string | null;
   body: string;
-  /** The control row, or null when the words are the whole answer. */
   children?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-muted/40 px-4 py-3">
-      <div className="flex items-start gap-3">
-        <Info
-          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-          strokeWidth={1.75}
-          aria-hidden
-        />
-        {/* Heading and body are one thought, so they sit tight; the control is
-            a separate move, so it gets the wider gap. */}
-        <div className="space-y-3">
-          <div className="space-y-1">
-            <p className="text-sm font-medium">{heading}</p>
-            <p className="text-sm text-muted-foreground">{body}</p>
-          </div>
-          {children && (
-            <div className="flex flex-wrap items-center gap-2">{children}</div>
-          )}
-        </div>
+    <div className="space-y-3">
+      <div className="space-y-1">
+        {heading && <p className="text-sm font-medium">{heading}</p>}
+        <p className="text-sm text-muted-foreground">{body}</p>
       </div>
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }
@@ -298,8 +220,8 @@ export function CancellationAnswer({
 /**
  * Start a checkout for `plan`.
  *
- * `variant` exists so the win-back's control can be an outline beside the
- * card's own primary Resubscribe. The louder button stays the neutral one —
+ * `variant` exists so the win-back's control can be an outline under the
+ * notice's filled Resubscribe. The louder button stays the neutral one —
  * "come back on exactly what you had" — because making the cheaper plan the
  * prominent choice would be steering somebody who has already left.
  */
@@ -336,6 +258,7 @@ export function ResubscribeButton({
         {checkout.isPending
           ? t("settings.opening")
           : (label ?? t("settings.resubscribe"))}
+        <ExternalLink strokeWidth={1.75} aria-hidden />
       </Button>
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -365,8 +288,7 @@ export function ResubscribeButton({
  *
  * That card's docblock forbids persuasion in as many words — "a screen that
  * argues with them about leaving... is the last thing they will remember about
- * us" — and it is right. This sits in the Subscription card beside Resubscribe,
- * which is the control it is about.
+ * us" — and it is right. This has the last card on the page to itself.
  *
  * # The three gates, in the order they cost something
  *

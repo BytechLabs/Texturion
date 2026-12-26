@@ -90,7 +90,8 @@ class DevicesSectionTest {
         waitFor("Your devices")
     }
 
-    private fun count(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().size
+    private fun count(text: String, substring: Boolean = false) =
+        compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().size
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.waitForIdle(); count(text) > 0 }
 
@@ -127,8 +128,12 @@ class DevicesSectionTest {
         assertEquals(0, count("Sign out"))
         assertEquals(1, compose.onAllNodes(hasText("Android app") and hasClickAction()).fetchSemanticsNodes().size)
 
+        assertEquals(0, count("Toronto", substring = true))
+        assertEquals(0, count("sign-ins", substring = true))
+
         compose.onNode(hasText("Android app") and hasClickAction()).performScrollTo().performClick()
         waitFor("Sign out")
+        assertEquals(1, count("Toronto", substring = true))
         assertTrue(server.sent.isEmpty())
         compose.onNode(hasText("Sign out") and hasClickAction()).performClick()
         compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.size == 2 }
@@ -136,10 +141,14 @@ class DevicesSectionTest {
     }
 
     @Test
-    fun `a teammate has one row, which asks before signing them out everywhere`() {
+    fun `a teammate has one row, which shows their devices and asks before signing them out`() {
         show()
         assertEquals(0, count("Dana"))
+        assertEquals(0, count("iPhone or iPad"))
         compose.onNode(hasText("Sam") and hasClickAction()).performScrollTo().performClick()
+        waitFor("iPhone or iPad")
+        assertEquals(0, count("Sign Sam out?"))
+        compose.onNode(hasText("Sign them out") and hasClickAction()).performClick()
         waitFor("Sign Sam out?")
         assertTrue(server.sent.isEmpty())
         compose.onNode(hasText("Sign them out") and hasClickAction()).performClick()

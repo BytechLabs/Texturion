@@ -95,7 +95,6 @@ class ReferralShareTest {
             "domain.referralNote",
             ReferralShare.TITLE_KEY,
             ReferralShare.ACTION_KEY,
-            ReferralShare.COPY_KEY,
             ReferralShare.REWARD_LINE_KEY,
             ReferralShare.ASK_DISMISS_KEY,
         )) {

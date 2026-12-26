@@ -10,7 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.SecondaryButton
 import java.time.Instant
 import java.time.LocalDate
@@ -19,7 +21,7 @@ import java.time.ZoneOffset
 /**
  * A day, as a control that opens the picker this app already uses everywhere
  * else (tasks, send-later, snooze). Not a new idiom, and not a free-text field:
- * a typed date is a validation problem the platform already solved.
+ * a typed date is a validation problem the platform already solved. [day] is "2026-12-25".
  */
 @Composable
 internal fun DayField(
@@ -29,13 +31,17 @@ internal fun DayField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val locale = LocalAppLocale.current
+    val shown = runCatching {
+        TimestampFormat.shortDate(LocalDate.parse(day), locale, includeYear = true)
+    }.getOrDefault(day)
     Column(modifier) {
         ReadOnlyLine(label)
         SecondaryButton(
             onClick = onClick,
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(day) }
+        ) { Text(shown) }
     }
 }
 

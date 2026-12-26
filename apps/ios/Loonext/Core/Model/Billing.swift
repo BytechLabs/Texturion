@@ -24,48 +24,6 @@ struct UsageMonth: Codable, Sendable {
     let segments: Int
 }
 
-struct UsageStorage: Codable, Sendable {
-    @Default<DefaultZero> var attachments_bytes: Int
-    @Default<DefaultZero> var mms_bytes: Int
-    /// Media a customer sent us.
-    @Default<DefaultZero> var received_media_bytes: Int
-    /// Media we sent out.
-    @Default<DefaultZero> var sent_media_bytes: Int
-    /// Voicemail recordings we keep in our own bucket.
-    @Default<DefaultZero> var voicemail_bytes: Int
-    /// Anything stored that the named kinds do not account for.
-    @Default<DefaultZero> var other_bytes: Int
-    /// Every byte this workspace holds, measured from the buckets themselves.
-    @Default<DefaultZero> var total_bytes: Int
-
-    /// What is really stored. The old line added two figures together and so
-    /// left voicemail recordings out entirely; the server measures the buckets
-    /// now, and the sum is only a fallback for a response that predates it.
-    var totalStored: Int {
-        total_bytes > 0 ? total_bytes : attachments_bytes + mms_bytes
-    }
-
-    // The storage budgets went away with #121 (storage is free), so
-    // the fields went with them rather than lingering as zeros nothing reads.
-    init(
-        attachments_bytes: Int = 0,
-        mms_bytes: Int = 0,
-        received_media_bytes: Int = 0,
-        sent_media_bytes: Int = 0,
-        voicemail_bytes: Int = 0,
-        other_bytes: Int = 0,
-        total_bytes: Int = 0
-    ) {
-        self.attachments_bytes = attachments_bytes
-        self.mms_bytes = mms_bytes
-        self.received_media_bytes = received_media_bytes
-        self.sent_media_bytes = sent_media_bytes
-        self.voicemail_bytes = voicemail_bytes
-        self.other_bytes = other_bytes
-        self.total_bytes = total_bytes
-    }
-}
-
 struct UsageVoice: Codable, Sendable {
     @Default<DefaultZero> var used_minutes: Int
     @Default<DefaultZero> var included_minutes: Int
@@ -99,10 +57,6 @@ struct UsageOverageProjection: Codable, Sendable {
         self.trending_over = trending_over
         self.projected_overage_cents = projected_overage_cents
     }
-}
-
-enum DefaultEmptyStorage: DefaultCodableProvider {
-    static var defaultValue: UsageStorage { UsageStorage() }
 }
 
 enum DefaultEmptyVoice: DefaultCodableProvider {
@@ -155,9 +109,10 @@ struct Usage: Codable, Sendable {
     var sending_capped: Bool? = nil
     var calling_capped: Bool? = nil
     @Default<DefaultZero> var projected_overage_cents: Int
+    /// What a whole extra allowance costs. Nil for a role without billing, or an older server.
+    var allowance_overage_cents: Int? = nil
     @Default<DefaultEmptyProjection> var overage_projection: UsageOverageProjection
     @Default<DefaultEmptyList<UsageMonth>> var history: [UsageMonth]
-    @Default<DefaultEmptyStorage> var storage: UsageStorage
     @Default<DefaultEmptyVoice> var voice: UsageVoice
     /// What Lou has done this month, per feature. Empty against a server that
     /// predates it, so the section simply does not render.
@@ -178,7 +133,6 @@ struct Usage: Codable, Sendable {
         projected_overage_cents: Int = 0,
         overage_projection: UsageOverageProjection = UsageOverageProjection(),
         history: [UsageMonth] = [],
-        storage: UsageStorage = UsageStorage(),
         voice: UsageVoice = UsageVoice(),
         ai: [AiFeatureUsage] = []
     ) {
@@ -193,7 +147,6 @@ struct Usage: Codable, Sendable {
         self.projected_overage_cents = projected_overage_cents
         self.overage_projection = overage_projection
         self.history = history
-        self.storage = storage
         self.voice = voice
         self.ai = ai
     }

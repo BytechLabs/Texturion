@@ -15,36 +15,45 @@ import type { DeliveryMode, NotificationCategory } from "@loonext/shared";
 import { useState } from "react";
 
 import { SavedTimeInput } from "@/components/settings/saved-time-input";
-import { SettingsCard } from "@/components/settings/section";
 import { SettingRow } from "@/components/settings/setting-row";
 import { ChoiceCards } from "@/components/ui/choice-cards";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ItemRow } from "@/components/ui/item-row";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { Switch } from "@/components/ui/switch";
 import { sayWith, useT } from "@/i18n/provider";
 import type { NotificationPrefs } from "@/lib/api/types";
 
-/** The fourth choice: not a mode the server knows, but the list of nine kinds. */
-const PER_KIND = "per_kind";
+/** Two choices that are not a mode the server knows: the list of nine kinds, and push off. */
+const PER_KIND = "per_kind" as const;
+const NEVER = "never" as const;
+type Choice = DeliveryMode | typeof PER_KIND | typeof NEVER;
 
 type Delivery = Partial<Record<NotificationCategory, DeliveryMode>>;
 
 /**
- * When push notifications arrive: all at once, grouped, or once a day, plus the
- * daily summary and quiet hours.
- *
- * One answer covers every kind of notification. The nine kinds are listed only
- * for somebody who asks to set them one by one, or already has.
- * *Applying: Smart Defaults and Zen of Clarity.*
+ * What holds on all of somebody's devices: when notifications arrive, the daily
+ * summary and quiet hours. One answer covers every kind of notification, and
+ * "Never" turns push off everywhere. The nine kinds are listed only for somebody
+ * who asks to set them one by one, or already has.
  */
-export function PushTimingCard({
+export function PushTimingRows({
   prefs,
   onSave,
+  onNever,
 }: {
   prefs: NotificationPrefs;
   onSave: (next: NotificationPrefs) => void;
+  onNever: () => void;
 }) {
   const t = useT();
   const say = sayWith(t);
+  const [isOpen, setIsOpen] = useState(false);
   const [choosingPerKind, setChoosingPerKind] = useState(false);
 
   const delivery = (prefs.delivery ?? {}) as Delivery;
@@ -71,6 +80,7 @@ export function PushTimingCard({
     }
     const used = Object.values(next);
     save({
+      push_enabled: true,
       delivery: next,
       batch_window_minutes: used.includes("batched")
         ? (prefs.batch_window_minutes ?? DEFAULT_BATCH_WINDOW)
@@ -79,54 +89,68 @@ export function PushTimingCard({
     });
   }
 
-  function choose(choice: DeliveryMode | typeof PER_KIND) {
-    setChoosingPerKind(choice === PER_KIND);
-    if (choice !== PER_KIND) saveModes(() => choice);
+  function choose(next: Choice) {
+    setChoosingPerKind(next === PER_KIND);
+    if (next === NEVER) {
+      // Closed first: whoever is on call is asked about it.
+      setIsOpen(false);
+      onNever();
+    } else if (next !== PER_KIND) saveModes(() => next);
+    else if (!prefs.push_enabled) save({ push_enabled: true });
   }
 
+  let choice: Choice = perKind ? PER_KIND : modeOf("messages_mine");
+  if (!prefs.push_enabled) choice = NEVER;
+
   return (
-    <SettingsCard
-      id="delivery-modes"
-      title={say(DELIVERY_COPY.heading)}
-      description={say(DELIVERY_COPY.urgent_always)}
-    >
-      <div className="divide-y divide-border-subtle">
-        <div className="space-y-4 pb-4">
+    <>
+      <div id="delivery-modes">
+        <ItemRow
+          title={t("domain.deliveryWhen")}
+          detail={say(DELIVERY_COPY[choice])}
+          className="py-4"
+          onOpen={() => setIsOpen(true)}
+        />
+      </div>
+      <Dialog
+        open={isOpen}
+        onOpenChange={(open) => {
+          setIsOpen(open);
+          setChoosingPerKind(false);
+        }}
+      >
+        <DialogContent
+          className="max-h-[85vh] overflow-y-auto sm:max-w-md"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">
+              {say(DELIVERY_COPY.heading)}
+            </DialogTitle>
+          </DialogHeader>
           <ChoiceCards
             ariaLabel={say(DELIVERY_COPY.heading)}
-            value={perKind ? PER_KIND : modeOf("messages_mine")}
+            value={choice}
             onChange={choose}
-            options={[
-              ...DELIVERY_MODES.map((mode) => ({
-                value: mode,
-                label: say(DELIVERY_COPY[mode]),
-                description: say(DELIVERY_COPY[`${mode}_detail`]),
-              })),
-              {
-                value: PER_KIND,
-                label: say(DELIVERY_COPY.per_kind),
-                description: say(DELIVERY_COPY.per_kind_detail),
-              },
-            ]}
+            options={[...DELIVERY_MODES, NEVER, PER_KIND].map((option) => ({
+              value: option,
+              label: say(DELIVERY_COPY[option]),
+              description: say(DELIVERY_COPY[`${option}_detail`]),
+            }))}
           />
-          {perKind && (
+          {choice === PER_KIND && (
             <div className="space-y-2">
               {NOTIFICATION_CATEGORIES.map((category) => {
                 const label = say(CATEGORY_LABELS[category]);
                 return (
-                  <div
-                    key={category}
-                    className="flex items-center justify-between gap-4"
-                  >
+                  <div key={category} className="flex items-center justify-between gap-4">
                     <span className="min-w-0 text-sm">{label}</span>
                     <SimpleSelect
                       ariaLabel={label}
                       value={modeOf(category)}
                       onValueChange={(mode) =>
                         saveModes((other) =>
-                          other === category
-                            ? (mode as DeliveryMode)
-                            : modeOf(other),
+                          other === category ? (mode as DeliveryMode) : modeOf(other),
                         )
                       }
                       options={DELIVERY_MODES.map((mode) => ({
@@ -140,57 +164,57 @@ export function PushTimingCard({
               })}
             </div>
           )}
-        </div>
-
-        {modes.has("batched") && (
-          <SettingRow
-            htmlFor="batch-window"
-            label={t("settings.deliveryBatchEvery")}
-            control={
-              <SimpleSelect
-                id="batch-window"
-                value={String(prefs.batch_window_minutes ?? DEFAULT_BATCH_WINDOW)}
-                onValueChange={(minutes) =>
-                  save({ batch_window_minutes: Number(minutes) })
-                }
-                options={BATCH_WINDOW_CHOICES.map((minutes) => ({
-                  value: String(minutes),
-                  label: t("settings.deliveryBatchMinutes", { minutes }),
-                }))}
-                className="w-40 shrink-0"
-              />
-            }
-          />
-        )}
-
-        <SettingRow
-          htmlFor={summaryNeeded ? "summary-at" : "daily-summary"}
-          label={t("settings.deliverySummaryLabel")}
-          hint={t("settings.deliverySummaryBody")}
-          control={
-            !summaryNeeded && (
-              <Switch
-                id="daily-summary"
-                checked={summaryOn}
-                onCheckedChange={(on) =>
-                  save({ summary_at: on ? DEFAULT_SUMMARY_TIME : null })
-                }
-              />
-            )
-          }
-        >
-          {summaryOn && (
-            <SavedTimeInput
-              id="summary-at"
-              aria-label={t("settings.deliverySummaryTimeAria")}
-              value={summaryTime}
-              onSave={(time) => save({ summary_at: time })}
+          {choice !== NEVER && modes.has("batched") && (
+            <SettingRow
+              htmlFor="batch-window"
+              label={t("settings.deliveryBatchEvery")}
+              control={
+                <SimpleSelect
+                  id="batch-window"
+                  value={String(prefs.batch_window_minutes ?? DEFAULT_BATCH_WINDOW)}
+                  onValueChange={(minutes) => save({ batch_window_minutes: Number(minutes) })}
+                  options={BATCH_WINDOW_CHOICES.map((minutes) => ({
+                    value: String(minutes),
+                    label: t("settings.deliveryBatchMinutes", { minutes }),
+                  }))}
+                  className="w-40 shrink-0"
+                />
+              }
             />
           )}
-        </SettingRow>
+        </DialogContent>
+      </Dialog>
 
-        <div id="quiet-hours-row" className="pt-4">
+      {prefs.push_enabled && (
+        <>
           <SettingRow
+            htmlFor={summaryNeeded ? "summary-at" : "daily-summary"}
+            label={t("settings.deliverySummaryLabel")}
+            hint={t("settings.deliverySummaryBody")}
+            control={
+              !summaryNeeded && (
+                <Switch
+                  id="daily-summary"
+                  checked={summaryOn}
+                  onCheckedChange={(on) =>
+                    save({ summary_at: on ? DEFAULT_SUMMARY_TIME : null })
+                  }
+                />
+              )
+            }
+          >
+            {summaryOn && (
+              <SavedTimeInput
+                id="summary-at"
+                aria-label={t("settings.deliverySummaryTimeAria")}
+                value={summaryTime}
+                onSave={(time) => save({ summary_at: time })}
+              />
+            )}
+          </SettingRow>
+
+          <SettingRow
+            id="quiet-hours-row"
             htmlFor="quiet-hours"
             label={say(QUIET_HOURS_COPY.heading)}
             hint={say(QUIET_HOURS_COPY.reassurance)}
@@ -233,8 +257,8 @@ export function PushTimingCard({
               </div>
             )}
           </SettingRow>
-        </div>
-      </div>
-    </SettingsCard>
+        </>
+      )}
+    </>
   );
 }

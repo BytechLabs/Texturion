@@ -100,11 +100,10 @@ node scripts/ops/prod-dump-scale.mjs   # read-only; writes nothing to disk
 
 ### PITR status — a fact, with a date
 
-Re-checked by hand: run the posture script, or open Database > Backups in the
-Supabase dashboard, which lists the same snapshots. Nothing of ours runs it on a
-schedule, and Supabase sends no alert when a daily backup fails, so a stopped
-backup is found by the next person who looks (a named gap, not a monitor to
-build).
+A scheduled check (`backups` in `.github/workflows/ops.yml`) reads the backup list
+every day and fails when the newest backup is late, because Supabase sends no
+alert of its own. The table below is still filled in by hand: run the posture
+script, or open Database > Backups in the Supabase dashboard.
 
 | Checked | By | Plan | PITR | Backups retained |
 |---|---|---|---|---|

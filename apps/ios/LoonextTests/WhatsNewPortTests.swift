@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import Loonext
@@ -60,14 +61,6 @@ final class WhatsNewPortTests: XCTestCase {
         )
     }
 
-    func testReportsWhichEntriesAreNew() {
-        XCTAssertEqual(
-            unseenWhatsNewEntries(lastSeen: "2026-07-15", joinedAt: nil, entries: entries)
-                .map(\.title),
-            ["Newer"]
-        )
-    }
-
     func testFindsTheNewestDateRegardlessOfOrder() {
         XCTAssertEqual(latestWhatsNewDate(entries), "2026-08-01")
         XCTAssertEqual(latestWhatsNewDate([]), "")
@@ -93,6 +86,14 @@ final class WhatsNewPortTests: XCTestCase {
             // Law 6: no em or en dash in rendered copy.
             XCTAssertFalse(text.contains("—"), entry.title)
             XCTAssertFalse(text.contains("–"), entry.title)
+        }
+    }
+
+    @MainActor
+    func testThePageInBothThemes() async throws {
+        try await keepPictures("what's new", height: 900, answers: [:], until: nil) { _ in
+            ScrollView { WhatsNewSectionView() }
+                .background(BrandColor.canvas)
         }
     }
 }

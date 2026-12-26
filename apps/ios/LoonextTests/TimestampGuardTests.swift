@@ -53,7 +53,6 @@ final class TimestampGuardTests: XCTestCase {
         Entry(file: "Features/Contacts/ContactDetailView.swift", call: "DateFormatter(", reason: "Record lines say \"Added by Sam on {date}\" and the call list is grouped under day headings: calendar days, never times."),
         Entry(file: "Features/Contacts/ContactsData.swift", call: "DateFormatter(", reason: "The consent line says \"Consent · {date}\": a calendar day inside a sentence."),
         Entry(file: "Features/Settings/UsageExportCard.swift", call: "DateFormatter(", reason: "The UTC range sent to the export endpoint; a machine format."),
-        Entry(file: "Features/Settings/UsageSection.swift", call: "DateFormatter(", reason: "Billing-period bounds and month names on the history bars: calendar days and months."),
         Entry(file: "Features/Tasks/TaskRepeatDraft.swift", call: "DateFormatter(", reason: "Parses and writes the yyyy-MM-dd day a repeat rule ends on; a machine format."),
         Entry(file: "Features/Thread/Timeline.swift", call: "DateFormatter(", reason: "The day divider in a thread and its yyyy-MM-dd key: a calendar day, never a time."),
         Entry(file: "Support/Format.swift", call: "DateFormatter(", reason: "Parses an offset-less wire timestamp; a machine format."),

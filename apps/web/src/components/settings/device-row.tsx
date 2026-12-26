@@ -7,12 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { ItemRow } from "@/components/ui/item-row";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
-import type { DeviceSession, SessionClient } from "@/lib/api/sessions";
+import type { SessionClient } from "@/lib/api/sessions";
 import { browserAndSystem } from "@/lib/format/browser-name";
-import { formatTimestamp } from "@/lib/format/time";
+import { timeInWords } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
-import type { FoldedDevice } from "./fold-devices";
+import type { FoldedDevice, SignIn } from "./fold-devices";
 
 const CLIENT_ICON: Record<SessionClient, LucideIcon> = {
   web: Monitor,
@@ -31,7 +31,7 @@ const CLIENT_LABEL = {
 } as const satisfies Record<SessionClient, string>;
 
 /** "Chrome on Windows" or "Android app". The user agent itself tells nobody anything and never shows. */
-export function deviceName(session: DeviceSession, t: Translate): string {
+export function deviceName(session: SignIn, t: Translate): string {
   const browser =
     session.client === "web" && session.user_agent ? browserAndSystem(session.user_agent) : null;
   return browser
@@ -39,27 +39,21 @@ export function deviceName(session: DeviceSession, t: Translate): string {
     : t(`settings.${CLIENT_LABEL[session.client] ?? CLIENT_LABEL.unknown}`);
 }
 
-/** Where a device was, and when. This one is in use now, so only where. */
-export function DeviceDetail({ device }: { device: FoldedDevice }) {
-  const t = useT();
-  const when = formatTimestamp(device.lastActiveAt, { style: "long", t });
-  const count = device.sessionIds.length;
-  return (
-    <>
-      {device.location && <span className="block">{device.location}</span>}
-      {!device.current && (
-        <span className="block">
-          {count === 1
-            ? t("settings.deviceLastActive", { when })
-            : t("settings.deviceSignIns", { count, when })}
-        </span>
-      )}
-    </>
-  );
+export function lastActive(at: string, t: Translate): string {
+  return t("settings.deviceLastActive", { when: timeInWords(at, t, "long") });
 }
 
-/** One device. Which app and roughly where come first: the reader is looking for the one that isn't theirs. */
-export function DeviceRow({ device, onOpen }: { device: FoldedDevice; onOpen?: () => void }) {
+/** One device. This one is in use now, so it has no time. */
+export function DeviceRow({
+  device,
+  showsPlace = false,
+  onOpen,
+}: {
+  device: FoldedDevice;
+  /** For a list whose rows open nothing that says it. */
+  showsPlace?: boolean;
+  onOpen?: () => void;
+}) {
   const t = useT();
   const Icon = CLIENT_ICON[device.client] ?? CLIENT_ICON.unknown;
   return (
@@ -79,7 +73,14 @@ export function DeviceRow({ device, onOpen }: { device: FoldedDevice; onOpen?: (
           </Badge>
         )
       }
-      detail={<DeviceDetail device={device} />}
+      detail={
+        !device.current && (
+          <>
+            {showsPlace && device.location && <span className="block">{device.location}</span>}
+            {lastActive(device.lastActiveAt, t)}
+          </>
+        )
+      }
       onOpen={onOpen}
     />
   );

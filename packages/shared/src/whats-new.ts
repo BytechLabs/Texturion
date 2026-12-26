@@ -96,14 +96,3 @@ export function hasUnseenWhatsNew(
   if (floor === null) return false;
   return latest > floor.slice(0, 10);
 }
-
-/** Entries newer than the floor, for the list to mark as new. */
-export function unseenEntries(
-  lastSeen: string | null,
-  joinedAt: string | null,
-  entries: WhatsNewEntry[] = WHATS_NEW,
-): WhatsNewEntry[] {
-  const floor = lastSeen ?? joinedAt;
-  if (floor === null) return [];
-  return entries.filter((entry) => entry.date > floor.slice(0, 10));
-}

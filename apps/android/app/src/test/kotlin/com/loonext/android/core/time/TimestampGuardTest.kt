@@ -43,7 +43,6 @@ class TimestampGuardTest {
         Entry("features/contacts/ContactsData.kt", "DateTimeFormatter", "Record lines say \"Added by Sam on {date}\" and \"Consent · {date}\": a calendar day inside a sentence."),
         Entry("features/settings/OnCallCard.kt", "SimpleDateFormat", "Parses the server's wall-clock text as UTC; a machine format."),
         Entry("features/settings/UsageExportCard.kt", "DateTimeFormatter", "ISO_INSTANT builds the range sent to the export endpoint; a machine format."),
-        Entry("features/settings/UsageSection.kt", "DateTimeFormatter", "Billing-period bounds and month names on the history bars: calendar days and months."),
         Entry("features/tasks/QuickAdd.kt", "DateTimeFormatter", "The ISO instant a parsed quick-add sends to the API; a machine format."),
         Entry("features/tasks/TaskFormat.kt", "DateTimeFormatter", "The offset-bearing ISO a picked due time is sent to the API as; a machine format."),
         Entry("features/tasks/TaskPlanning.kt", "getDisplayName", "A weekday NAME for a repeat rule, not a moment."),

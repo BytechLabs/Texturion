@@ -82,8 +82,8 @@ private struct ListFilterIcon: View {
             }
         }
         .foregroundStyle(BrandColor.muted700)
-        .padding(.horizontal, 12)
-        .frame(minHeight: 44)
+        .padding(.horizontal, count > 0 ? 12 : 0)
+        .frame(minWidth: 44, minHeight: 44)
         .background(BrandColor.paper, in: Capsule())
         .contentShape(Capsule())
     }

@@ -70,4 +70,16 @@ final class TemplateGroupingTests: XCTestCase {
         let total = groupTemplates(rows).reduce(0) { $0 + $1.rows.count }
         XCTAssertEqual(total, rows.count)
     }
+
+    func testATimeInASentenceIsInWords() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func words(_ secondsAgo: TimeInterval, _ locale: String) -> String {
+            momentInWords(ISO8601DateFormatter().string(from: now - secondsAgo), locale: locale, now: now)
+        }
+        XCTAssertEqual(words(20, "en"), "just now")
+        XCTAssertEqual(words(60, "en"), "1 minute ago")
+        XCTAssertEqual(words(490, "fr-CA"), "il y a 8 minutes")
+        XCTAssertEqual(words(86_400, "en"), "yesterday")
+        XCTAssertEqual(words(86_400, "fr-CA"), "hier")
+    }
 }

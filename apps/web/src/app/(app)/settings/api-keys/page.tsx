@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -13,7 +14,15 @@ import { ShownOnceCard } from "@/components/settings/shown-once-card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ItemRow } from "@/components/ui/item-row";
 import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,11 +32,11 @@ import type { MessageKey, Translate } from "@/i18n/provider";
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from "@/lib/api/api-keys";
 import type { ApiKey } from "@/lib/api/api-keys";
 import { ApiError } from "@/lib/api/error";
-import { formatTimestamp } from "@/lib/format/time";
+import { timeInWords } from "@/lib/format/time";
 
 /**
- * #243 — API keys. "Last used" is the fact each card leads with, because the
- * question here is whether a key can be switched off safely.
+ * #243 — API keys. "Last used" is on each row, because the question here is whether a
+ * key can be switched off safely.
  */
 
 /** Reading only: what a key can do should be chosen, and most apps only read. */
@@ -118,44 +127,63 @@ function CreateForm({
   );
 }
 
-function KeyCard({ apiKey }: { apiKey: ApiKey }) {
+/**
+ * One key. Pressing it opens its code, what it can do, and Switch off. One that is
+ * switched off already says when.
+ */
+function KeyRow({ apiKey }: { apiKey: ApiKey }) {
   const t = useT();
   const revoke = useRevokeApiKey();
-  const [isConfirming, setIsConfirming] = useState(false);
-  const lastUsed = apiKey.last_used_at && formatTimestamp(apiKey.last_used_at, { t });
+  const [panel, setPanel] = useState<"details" | "revoke" | null>(null);
+  const lastUsed = apiKey.last_used_at && timeInWords(apiKey.last_used_at, t);
+  const isOff = apiKey.revoked_at !== null;
+  const usage = lastUsed ? t("apiKeys.lastUsed", { when: lastUsed }) : t("apiKeys.neverUsed");
 
   return (
-    <SettingsCard>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <h2 className="text-sm font-medium">{apiKey.name}</h2>
-          <p className="font-mono text-xs text-muted-foreground">{apiKey.token_prefix}…</p>
-          <p className="text-xs text-muted-foreground">
-            {lastUsed ? t("apiKeys.lastUsed", { when: lastUsed }) : t("apiKeys.neverUsed")}
-          </p>
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="text-destructive hover:text-destructive"
-          onClick={() => setIsConfirming(true)}
-        >
-          {t("apiKeys.revokeAction")}
-        </Button>
-      </div>
-
-      <ul className="mt-4 grid gap-1 text-sm sm:grid-cols-2">
-        {apiKey.scopes.map((scope) => (
-          <li key={scope}>{t(apiKeyScopeLabelKey(scope) as MessageKey)}</li>
-        ))}
-      </ul>
-
+    <>
+      <ItemRow
+        title={apiKey.name}
+        detail={isOff ? undefined : usage}
+        value={
+          isOff && (
+            <Timestamp at={apiKey.revoked_at} className="font-normal text-muted-foreground" />
+          )
+        }
+        onOpen={() => setPanel("details")}
+      />
+      <Dialog open={panel === "details"} onOpenChange={() => setPanel(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="px-4 leading-tight break-words sm:pr-6 sm:pl-0">
+              {apiKey.name}
+            </DialogTitle>
+            <DialogDescription className="font-mono text-xs">
+              {apiKey.token_prefix}…
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-2 text-sm">
+            {apiKey.scopes.map((scope) => (
+              <li key={scope} className="flex items-center gap-2">
+                <Check
+                  className="size-4 shrink-0 text-muted-foreground"
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
+                {t(apiKeyScopeLabelKey(scope) as MessageKey)}
+              </li>
+            ))}
+          </ul>
+          {!isOff && (
+            <Button type="button" variant="outline" onClick={() => setPanel("revoke")}>
+              {t("apiKeys.revokeAction")}
+            </Button>
+          )}
+        </DialogContent>
+      </Dialog>
       <ConfirmDialog
-        open={isConfirming}
-        onOpenChange={setIsConfirming}
-        title={t("apiKeys.revokeTitle")}
+        open={panel === "revoke"}
+        onOpenChange={() => setPanel(null)}
+        title={t("apiKeys.revokeTitle", { name: apiKey.name })}
         description={
           <>
             {t("apiKeys.revokeBody")}
@@ -164,35 +192,29 @@ function KeyCard({ apiKey }: { apiKey: ApiKey }) {
         }
         cancelLabel={t("apiKeys.keepIt")}
         confirmLabel={t("apiKeys.revokeConfirm")}
-        onConfirm={() => {
-          revoke.mutate(apiKey.id, { onError: (error) => toastProblem(error, t) });
-          setIsConfirming(false);
-        }}
+        pending={revoke.isPending}
+        onConfirm={() =>
+          revoke.mutate(apiKey.id, { onError: (error) => toastProblem(error, t) })
+        }
       />
-    </SettingsCard>
+    </>
   );
 }
 
 /** Kept, because "what did we switch off, and when" gets asked after a leak. */
 function SwitchedOffKeys({ apiKeys }: { apiKeys: ApiKey[] }) {
   const t = useT();
+  const [isOpen, setIsOpen] = useState(false);
   return (
     <SettingsCard>
-      <h2 className="text-sm font-medium">{t("apiKeys.revoked")}</h2>
-      <ul className="mt-2 divide-y divide-border-subtle">
-        {apiKeys.map((apiKey) => (
-          <li key={apiKey.id} className="flex items-start justify-between gap-4 py-2.5 text-sm">
-            <div className="min-w-0">
-              <p>{apiKey.name}</p>
-              <p className="font-mono text-xs text-muted-foreground">{apiKey.token_prefix}…</p>
-            </div>
-            <Timestamp
-              at={apiKey.revoked_at}
-              className="shrink-0 text-xs text-muted-foreground"
-            />
-          </li>
-        ))}
-      </ul>
+      <div className="divide-y divide-border-subtle">
+        <ItemRow
+          title={t("apiKeys.revoked")}
+          isExpanded={isOpen}
+          onOpen={() => setIsOpen(!isOpen)}
+        />
+        {isOpen && apiKeys.map((apiKey) => <KeyRow key={apiKey.id} apiKey={apiKey} />)}
+      </div>
     </SettingsCard>
   );
 }
@@ -228,9 +250,15 @@ export default function ApiKeysPage() {
             />
           )}
 
-          {live.map((apiKey) => (
-            <KeyCard key={apiKey.id} apiKey={apiKey} />
-          ))}
+          {live.length > 0 && (
+            <SettingsCard>
+              <div className="divide-y divide-border-subtle">
+                {live.map((apiKey) => (
+                  <KeyRow key={apiKey.id} apiKey={apiKey} />
+                ))}
+              </div>
+            </SettingsCard>
+          )}
 
           {isCreating && (
             <CreateForm

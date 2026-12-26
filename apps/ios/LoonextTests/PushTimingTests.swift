@@ -1,8 +1,9 @@
+import SwiftUI
 import XCTest
 
 @testable import Loonext
 
-/// One choice covers all nine kinds of notification (web: `push-timing-card.test.tsx`).
+/// One choice covers all nine kinds of notification (web: `push-timing-rows.test.tsx`).
 final class PushTimingTests: XCTestCase {
     private let everythingAtOnce = NotificationPrefs(email_enabled: true, push_enabled: true)
 
@@ -33,6 +34,16 @@ final class PushTimingTests: XCTestCase {
         XCTAssertEqual(atOnce.summary_at, "18:30")
     }
 
+    func testTheRowSaysOneChoiceOnlyWhenItCoversEveryKind() {
+        XCTAssertEqual(everythingAtOnce.sharedMode, OnCall.deliveryImmediate)
+        XCTAssertEqual(
+            everythingAtOnce.withModes { _ in OnCall.deliveryBatched }.sharedMode, OnCall.deliveryBatched
+        )
+        var prefs = everythingAtOnce
+        prefs.delivery = ["voicemails": OnCall.deliverySummary]
+        XCTAssertNil(prefs.sharedMode)
+    }
+
     func testChangingOneKindLeavesTheOthers() {
         var prefs = everythingAtOnce
         prefs.delivery = ["voicemails": OnCall.deliverySummary]
@@ -41,5 +52,50 @@ final class PushTimingTests: XCTestCase {
             next.delivery,
             ["voicemails": OnCall.deliverySummary, "missed_calls": OnCall.deliveryBatched]
         )
+    }
+
+    func testChoosingWhenTheyArriveTurnsPushBackOn() {
+        var off = everythingAtOnce
+        off.push_enabled = false
+        XCTAssertTrue(off.withModes { _ in OnCall.deliveryBatched }.push_enabled)
+    }
+
+    func testTheSwitchBringsPushBackFromNeverOnThisPhoneInOnePress() {
+        XCTAssertTrue(PhonePushState.off.missing(pushEnabled: false) == (push: true, thisPhone: true))
+        XCTAssertTrue(PhonePushState.on.missing(pushEnabled: false) == (push: true, thisPhone: false))
+        XCTAssertTrue(PhonePushState.off.missing(pushEnabled: true) == (push: false, thisPhone: true))
+    }
+
+    func testTheChoicesThatWaitSayThatEmergenciesDont() {
+        for (locale, word) in [("en", "mergencies"), ("fr-CA", "urgences")] {
+            for (choice, isTrue) in [("Immediate", false), ("Batched", true), ("Summary", true)] {
+                let detail = AppStrings.translate(locale, "domain.delivery\(choice)Detail")
+                XCTAssertEqual(detail.contains(word), isTrue, detail)
+            }
+        }
+    }
+
+    @MainActor
+    func testTheRowsAndWhatTheyOpenInBothThemes() async throws {
+        let prefs = everythingAtOnce
+        try await keepPictures("push timing", height: 420, answers: [:], until: nil) { _ in
+            VStack {
+                SettingsCard(title: "How we reach you") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        PushTimingRows(prefs: prefs, onSave: { _ in }, onNever: {})
+                    }
+                }
+                Spacer()
+            }
+            .background(BrandColor.canvas)
+        }
+        try await keepPictures("push timing choices", height: 700, answers: [:], until: nil) { _ in
+            DeliveryChoicesSheet(prefs: prefs, onSave: { _ in }, onNever: {})
+        }
+        var differing = prefs
+        differing.delivery = ["voicemails": OnCall.deliverySummary]
+        try await keepPictures("push timing each kind", height: 1000, answers: [:], until: nil) { _ in
+            DeliveryChoicesSheet(prefs: differing, onSave: { _ in }, onNever: {})
+        }
     }
 }

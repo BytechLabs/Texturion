@@ -303,7 +303,7 @@ fun WebhooksSection(scope: SettingsScope) {
             val add = { connections.open(ConnectionPanel.Add, id = null) }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ReadOnlyLine(t("webhooks.intro"), DeveloperPageMargin.padding(bottom = 4.dp))
+                DeveloperIntro(t("webhooks.intro"))
 
                 connections.newSecret?.let { secret ->
                     ShownOnceCard(
@@ -335,8 +335,6 @@ fun WebhooksSection(scope: SettingsScope) {
                     }
                     AddAnotherButton(t("webhooks.addAction"), limit, add)
                 }
-
-                DeveloperGuideButton()
             }
 
             OpenPanel(scope, connections, endpoints.find { it.id == connections.openId })

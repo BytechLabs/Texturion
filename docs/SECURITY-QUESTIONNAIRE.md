@@ -70,15 +70,15 @@ guarantees.
 
 | Question | Answer | Source |
 |---|---|---|
-| What is your RPO? | **Up to 24 hours.** Point-in-time recovery is OFF; recovery is from daily physical snapshots. | `docs/ACCEPTED-RISKS.md` R6, `docs/DISASTER-RECOVERY.md` §"PITR status" |
+| What is your RPO? | **Up to 24 hours.** Point-in-time recovery is OFF; recovery is from daily physical snapshots. | `docs/DISASTER-RECOVERY.md` §"PITR status" |
 | Evidence for that? | Checked **2026-11-07** by `scripts/ops/verify-backup-posture.mjs` against the Supabase Management API: us-east-1, PITR off, 8 daily physical snapshots present, all completed, newest 2.1h old. Re-observe before sending — the snapshot count has read 8, 7, 6 and 8 across four checks, and the "newest" age says where in the daily cycle the script ran rather than anything about the RPO. | `docs/DISASTER-RECOVERY.md` §"PITR status" |
-| Is that re-checked? | By hand, on the Supabase dashboard's Database > Backups page or with the script above, before an answer like this is sent. Nothing re-checks it on a schedule, and Supabase sends no alert when a daily backup fails. | `docs/DISASTER-RECOVERY.md` §"PITR status" |
+| Is that re-checked? | Yes. A scheduled check reads the backup list every day and fails when the newest backup is late. Run the script above before an answer like this is sent, so it carries today's date. | `backups` in `.github/workflows/ops.yml` |
 | Is there a documented recovery procedure? | Yes, including the state that is not in Postgres: storage buckets, Durable Objects, Stripe, and Telnyx numbers, registrations and in-flight ports. | `docs/DISASTER-RECOVERY.md` §§3-4 |
 | Has recovery been rehearsed? | There is a drill script (`scripts/ops/backup-drill.mjs`). Quote the date of the last run, not the existence of the script. | `docs/DISASTER-RECOVERY.md` |
 
 **Do not quote the D74 target instead of the observed number.** The target and
-the reality differ, R6 exists because of that gap, and a target quoted as an RPO
-is the overclaim most likely to be checked.
+the reality differ, and a target quoted as an RPO is the overclaim most likely
+to be checked.
 
 ## 5. Incident response and disclosure
 

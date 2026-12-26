@@ -41,7 +41,13 @@ export function HeaderMoreMenu({
           <MoreHorizontal strokeWidth={1.75} aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56" onCloseAutoFocus={onCloseAutoFocus}>
+      <DropdownMenuContent
+        align="end"
+        // The page's margin on a phone, where the button can sit on the left.
+        collisionPadding={16}
+        className="w-56"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         {children}
       </DropdownMenuContent>
     </DropdownMenu>

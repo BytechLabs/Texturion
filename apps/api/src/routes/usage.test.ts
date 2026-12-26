@@ -178,6 +178,8 @@ describe("GET /v1/usage", () => {
       sending_capped: false,
       calling_capped: false,
       projected_overage_cents: 360,
+      // 500 segments at 3¢ and 2,500 minutes at 1¢.
+      allowance_overage_cents: 4000,
       // Extrapolated end-of-period projection (exact value depends on the
       // wall-clock position in the period; the math is pinned in
       // overage-projection.test.ts, so here we assert only the shape).
@@ -462,6 +464,7 @@ describe("GET /v1/usage", () => {
       sending_capped: false,
       calling_capped: false,
       projected_overage_cents: 0,
+      allowance_overage_cents: null,
       overage_projection: { trending_over: false, projected_overage_cents: 0 },
       history: [],
       storage: {
@@ -595,6 +598,7 @@ describe("GET /v1/usage — what a member may not see (#515)", () => {
     // The commercial picture: gone.
     expect(body.projected_overage_cents).toBeNull();
     expect(body.cap_segments).toBeNull();
+    expect(body.allowance_overage_cents).toBeNull();
     expect(body.overage_projection).toBeNull();
     expect(body.period_start).toBeNull();
     expect(body.period_end).toBeNull();
@@ -664,12 +668,15 @@ describe("GET /v1/usage prices in the workspace's own currency (#522)", () => {
     const body = await res.json<{
       currency: string;
       projected_overage_cents: number;
+      allowance_overage_cents: number;
     }>();
 
     expect(body.currency).toBe("cad");
     // 120 over × 4¢ CAD = 480. At the USD rate it would read 360, which is the
     // exact figure the issue reported.
     expect(body.projected_overage_cents).toBe(480);
+    // 500 segments at 4¢ and 2,500 minutes at 1.5¢.
+    expect(body.allowance_overage_cents).toBe(5750);
   });
 
   it("still quotes a USD workspace the USD rate", async () => {

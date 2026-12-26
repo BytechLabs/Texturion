@@ -221,12 +221,12 @@ class PauseOfferTest {
         assertTrue(
             "and that one place must be the paused answer itself",
             cancellationOffer("seasonal", "pro", paused = true)!!
-                .heading.lowercase().contains("already paused"),
+                .heading!!.lowercase().contains("already paused"),
         )
         // Never to anybody else, which is the property the sweep above is about.
         assertFalse(
             "an unpaused workspace must not be told anything is already paused",
-            cancellationOffer("seasonal", "pro")!!.heading.lowercase()
+            cancellationOffer("seasonal", "pro")!!.heading!!.lowercase()
                 .contains("already paused"),
         )
     }
@@ -972,9 +972,9 @@ class PauseOfferTest {
      * A LIST, NOT A SET, and that is this round's fix rather than a style
      * preference. Compared as a set, the guard asked only WHICH names appear
      * above the exit — so a verifier inserted a real regression using nothing
-     * but names already on the list (a second `SettingsCard` wrapping the plan,
-     * an extra `PortalButton`) and the set was unchanged. Order and count are
-     * the properties that actually describe "nothing new got added here".
+     * but names already on the list (a second `PlanCard`) and the set was
+     * unchanged. Order and count are the properties that actually describe
+     * "nothing new got added here".
      *
      * The names are still named rather than counted, so a failure message says
      * which thing appeared and where.
@@ -1003,8 +1003,6 @@ class PauseOfferTest {
                 "MissedWhileOffNote",
                 "OffRampCard",
                 "PlanCard",
-                "SettingsCard",
-                "PortalButton",
             ),
             above,
         )
@@ -1232,7 +1230,7 @@ class PauseOfferTest {
             "the plan switch requires a running plan without a pending change. Before the " +
                 "answer lands it only holds its space",
             Regex(
-                "company\\.subscriptionActive &&\\s+\\(running \\|\\| unknown\\) && company\\.pending_plan == null\\s+" +
+                "company\\.subscriptionActive &&\\s+!company\\.cancel_at_period_end && \\(running \\|\\| unknown\\) && company\\.pending_plan == null\\s+" +
                     "\\) \\{\\s+Box\\(Modifier\\.holdSpace\\(unknown\\)\\) \\{\\s+ChangePlanControl\\(",
             ).containsMatchIn(card),
         )

@@ -286,13 +286,8 @@ class SettingsLogicTest {
     fun `a French reader approves the same cap, with the same numbers`() {
         val raised = describeCapChange(2.0, 3.0, 500, MessageLocale.FR_CA)
         assertTrue(raised.title, raised.title.contains("3×"))
-        // Asked through `groupDigits` rather than spelled out. It formats with
-        // Locale.US, so today a French reader sees "1,500" where Quebec writes
-        // "1 500" — a separate, cross-client question about the FORMATTER, not
-        // this sentence. Deriving it here means fixing the separator does not
-        // also break this test.
-        assertTrue(raised.summary, raised.summary.contains(groupDigits(1500)))
-        assertTrue(raised.summary, raised.summary.contains(groupDigits(1000)))
+        assertTrue(raised.summary, Regex("1\\h500").containsMatchIn(raised.summary))
+        assertTrue(raised.summary, Regex("1\\h000").containsMatchIn(raised.summary))
         assertTrue(raised.summary, !raised.summary.contains("{"))
         assertTrue(raised.title, !raised.title.contains("settings."))
 

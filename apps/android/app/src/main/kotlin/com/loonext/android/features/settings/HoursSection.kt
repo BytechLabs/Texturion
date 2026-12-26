@@ -119,76 +119,77 @@ private fun BusinessHoursCard(
 
     SettingsCard(
         anchor = "business-hours",
-        title = null,
     ) {
-        if (!hoursSet) {
-            Text(
-                if (canEdit) {
-                    t("settings.hoursNotSet") + " " + t("settings.hoursUsualWeek")
-                } else {
-                    t("settings.hoursNotSet")
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
-        }
-        if (hoursSet || canEdit) {
-            days.forEach { day ->
-                WeekdayRow(
-                    day = day,
-                    enabled = canEdit && !saving,
-                    onChange = { updated -> patchDay(day.weekday) { updated } },
+        Column(Modifier.padding(vertical = 10.dp)) {
+            if (!hoursSet) {
+                Text(
+                    if (canEdit) {
+                        t("settings.hoursNotSet") + " " + t("settings.hoursUsualWeek")
+                    } else {
+                        t("settings.hoursNotSet")
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 6.dp),
                 )
             }
-        }
-        ReadOnlyLine(
-            t(
-                "settings.hoursIntro",
-                "timezone" to TimestampFormat.timezoneName(company.timezone, locale),
-            ),
-            Modifier.padding(top = 8.dp),
-        )
-        if (!allValid) {
-            ReadOnlyLine(t("settings.hoursInvalid"))
-        }
-        InlineError(error)
-        if (canEdit) {
-            if (dirty) {
-                Button(
-                    onClick = {
-                        error = null
-                        saving = true
-                        coroutines.launch {
-                            try {
-                                val body = buildJsonObject {
-                                    putJsonObject("business_hours") {
-                                        days.forEach { day ->
-                                            if (day.enabled) {
-                                                putJsonObject(day.weekday) {
-                                                    put("open", day.open)
-                                                    put("close", day.close)
+            if (hoursSet || canEdit) {
+                days.forEach { day ->
+                    WeekdayRow(
+                        day = day,
+                        enabled = canEdit && !saving,
+                        onChange = { updated -> patchDay(day.weekday) { updated } },
+                    )
+                }
+            }
+            ReadOnlyLine(
+                t(
+                    "settings.hoursIntro",
+                    "timezone" to TimestampFormat.timezoneName(company.timezone, locale),
+                ),
+                Modifier.padding(top = 8.dp),
+            )
+            if (!allValid) {
+                ReadOnlyLine(t("settings.hoursInvalid"))
+            }
+            InlineError(error)
+            if (canEdit) {
+                if (dirty) {
+                    Button(
+                        onClick = {
+                            error = null
+                            saving = true
+                            coroutines.launch {
+                                try {
+                                    val body = buildJsonObject {
+                                        putJsonObject("business_hours") {
+                                            days.forEach { day ->
+                                                if (day.enabled) {
+                                                    putJsonObject(day.weekday) {
+                                                        put("open", day.open)
+                                                        put("close", day.close)
+                                                    }
                                                 }
                                             }
                                         }
                                     }
+                                    val updated = scope.repo.updateCompany(scope.companyId, body)
+                                    onCompanyUpdated(updated)
+                                    scope.showMessage(savedMessage)
+                                } catch (cause: Exception) {
+                                    error = cause.userMessage(locale)
+                                } finally {
+                                    saving = false
                                 }
-                                val updated = scope.repo.updateCompany(scope.companyId, body)
-                                onCompanyUpdated(updated)
-                                scope.showMessage(savedMessage)
-                            } catch (cause: Exception) {
-                                error = cause.userMessage(locale)
-                            } finally {
-                                saving = false
                             }
-                        }
-                    },
-                    enabled = allValid && !saving,
-                    modifier = Modifier.padding(top = 10.dp),
-                ) { Text(if (saving) t("common.saving") else t("settings.hoursSaveAction")) }
+                        },
+                        enabled = allValid && !saving,
+                        modifier = Modifier.padding(top = 10.dp),
+                    ) { Text(if (saving) t("common.saving") else t("settings.hoursSaveAction")) }
+                }
+            } else {
+                Spacer(Modifier.height(4.dp))
+                ReadOnlyLine(t("settings.hoursReadOnly"))
             }
-        } else {
-            Spacer(Modifier.height(4.dp))
-            ReadOnlyLine(t("settings.hoursReadOnly"))
         }
     }
 }

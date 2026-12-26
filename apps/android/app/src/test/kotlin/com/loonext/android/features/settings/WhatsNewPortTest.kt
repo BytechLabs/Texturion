@@ -60,14 +60,6 @@ class WhatsNewPortTest {
     }
 
     @Test
-    fun `reports which entries are new`() {
-        assertEquals(
-            listOf("Newer"),
-            unseenEntries("2026-07-15", null, entries).map { it.title },
-        )
-    }
-
-    @Test
     fun `finds the newest date regardless of order`() {
         assertEquals("2026-08-01", latestWhatsNewDate(entries))
         assertEquals("", latestWhatsNewDate(emptyList()))

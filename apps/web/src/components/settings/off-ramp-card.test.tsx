@@ -1,13 +1,11 @@
+// @vitest-environment happy-dom
 /**
- * #481 — the opt-in surface for a departing crew.
- *
- * The copy is the feature and the deadline is the copy: an owner who believes
- * this outlives their account has been misled by us at the worst possible
- * moment. So most of what is pinned here is what the screen must say, and what
- * it must never do on its own.
+ * #481: the text a business that left sends back. What is pinned here is what the card says, and
+ * what it must never do on its own.
  */
+import { cleanup, fireEvent, render as mount, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   company: {
@@ -43,53 +41,24 @@ const canceled = {
   canceled_at: "2026-07-01T00:00:00.000Z",
 };
 
+afterEach(cleanup);
+
 describe("OffRampCard", () => {
-  it("says when it stops, and what happens then", () => {
-    // The deadline IS the feature. This is not forwarding — it is "tell the
-    // people who text you, while we still can".
+  it("says one sentence, and leaves the date to the notice above it", () => {
     const html = render(canceled);
-    // canceled_at + 30 days, formatted the way the component does. Derived
-    // rather than hardcoded so this passes in any locale — the assertion is
-    // "the date is the release date", not "the date is spelled this way".
-    const expected = new Date(
-      Date.parse(canceled.canceled_at) + 30 * 24 * 60 * 60 * 1000,
-    ).toLocaleDateString(undefined, {
-      day: "numeric",
-      month: "long",
-      // The day-27 grace email links to this screen and prints the year. The
-      // same date in two formats on one journey reads as two dates.
-      year: "numeric",
-      timeZone: "UTC",
-    });
-    expect(html).toContain(expected);
-    expect(html).toContain("goes back to the phone company");
-    expect(html).toContain("whoever gets it next");
+    expect(html).toContain("Anyone who texts your old number gets this back, once each.");
+    expect(html).not.toContain("2026");
+    expect(html).not.toContain("characters");
   });
 
-  it("does not print a date that has gone by as though it were still coming", () => {
-    // This card renders for ANY canceled workspace, with no check that the
-    // hold is still running, so forty days out it was saying "It stops on 3
-    // September" about a date already past. The release runs on a once-daily
-    // cron that can fail and retry, so the past-tense branch says the HOLD
-    // ended rather than asserting the number is already back with the carrier.
-    const html = render({
-      ...canceled,
-      canceled_at: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString(),
-    });
-    expect(html).toContain("The hold ended on");
-    expect(html).not.toContain("It stops on");
-    expect(html).toContain("not holding the number for you any more");
-  });
-
-  it("still names the deadline in words when the date is unknown", () => {
-    const html = render({ ...canceled, canceled_at: null });
-    expect(html).toContain("goes back to the phone company");
-  });
-
-  it("says plainly that nothing is sent until they write something", () => {
-    // Writing the message IS the opt-in. A screen that leaves somebody unsure
-    // whether they have set this up is a screen that has failed.
-    expect(render(canceled)).toContain("Nothing is sent until you write");
+  it("counts the characters only near the end", () => {
+    state.company.data = canceled;
+    mount(<OffRampCard />);
+    const box = screen.getByRole("textbox");
+    fireEvent.change(box, { target: { value: "a".repeat(200) } });
+    expect(screen.queryByText(/characters/)).toBeNull();
+    fireEvent.change(box, { target: { value: "a".repeat(300) } });
+    expect(screen.getByText("300 of 320 characters.")).toBeInstanceOf(Element);
   });
 
   it("offers an example, never a draft", () => {

@@ -1,6 +1,7 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,21 +17,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.SecondaryButton
 
 /** The page's margin, for what sits between the cards. */
 internal val DeveloperPageMargin = Modifier.padding(horizontal = 16.dp)
 
-/** Opens the public page that tells a developer how connections and keys work. */
+/** What the page is for, and the public page that tells a developer how it works. */
 @Composable
-internal fun DeveloperGuideButton() {
+internal fun DeveloperIntro(text: String) {
     val context = LocalContext.current
     val page = t("webhooks.developerGuidePage")
-    SecondaryButton(
-        onClick = { openExternal(context, page) },
-        modifier = DeveloperPageMargin,
-        compact = true,
-    ) { Text(t("webhooks.developerGuide")) }
+    Column(DeveloperPageMargin) {
+        ReadOnlyLine(text)
+        LinkButton(onClick = { openExternal(context, page) }) { Text(t("webhooks.developerGuide")) }
+    }
 }
 
 /** A page's way to add another, and why it can't when [limit] is reached. */

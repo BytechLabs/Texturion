@@ -13,8 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,6 +37,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
@@ -50,34 +52,6 @@ import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-/**
- * #595 — the bookkeeper's usage export, on this phone.
- *
- * The reader is whoever does the books, reconciling against the Stripe invoice.
- * The card asks for the file and lists what has been asked for.
- *
- * Design notes, and the principles behind them:
- *
- *  - **Defaulted to last complete month, never empty.** `from` is REQUIRED by
- *    the API, so an empty pair is a form that cannot be submitted until
- *    somebody works out what to type. *Applying: Smart Defaults.*
- *
- *  - **Collapsed until asked for.** The Usage section is already the fair-use
- *    line, delivery, the spending cap and the owner's detail block. Pulling a
- *    file is occasional and does not earn permanent space above them.
- *    *Applying: Zen of Clarity.*
- *
- *  - **The caveat before the decision.** "Not a copy of your Stripe invoice"
- *    sits above the start button, not in the finished file where it would only
- *    arrive after the wait. *Applying: Ethical Friction.*
- *
- *  - **Absent, not disabled, for anybody without the capability.** Asked as
- *    `billing.manage` (#315 made roles capability SETS, so a future role
- *    holding it gets this for free) and deliberately not `contacts.bulk`,
- *    which guards the exports carrying customer data. This document names no
- *    customer, and gating it that way would lock out the person it is for.
- */
 
 // ---------------------------------------------------------------------------
 // The shared rule, hand-ported.
@@ -120,31 +94,9 @@ fun lastCompleteMonth(year: Int, month: Int): UsageExportPeriod {
     )
 }
 
-/**
- * The words, from `packages/shared/src/usage-export.ts`, now held in the
- * catalogue like every other sentence on this screen.
- *
- * THESE THREE CONSTANTS ARE THE ENGLISH, and they still exist because
- * `UsageExportCardTest` compares them character for character against the
- * shared module three clients read. `translate(null, …)` asks for the English
- * table by the same rule a missing locale always has, so there is still exactly
- * ONE place each sentence is written — the catalogue — and the parity check
- * still reads the sentence that ships. The CARD renders `t(…)`, in the reader's
- * language; these are only for the guard and for anything else that has to name
- * the English.
- */
+/** The words of `packages/shared/src/usage-export.ts`; `UsageExportCardTest` holds the two together. */
 const val EXPORT_USAGE_ACTION_KEY = "settingsMore.exportUsageAction"
-const val EXPORT_USAGE_BLURB_KEY = "settingsMore.exportUsageBlurb"
 const val EXPORT_USAGE_NOTE_KEY = "settingsMore.exportUsageNote"
-
-val EXPORT_USAGE_ACTION: String
-    get() = AppStrings.translate(null, EXPORT_USAGE_ACTION_KEY)
-
-val EXPORT_USAGE_BLURB: String
-    get() = AppStrings.translate(null, EXPORT_USAGE_BLURB_KEY)
-
-val EXPORT_USAGE_NOTE: String
-    get() = AppStrings.translate(null, EXPORT_USAGE_NOTE_KEY)
 
 /**
  * A picked day, as the instant the API is asking for.
@@ -223,38 +175,50 @@ internal suspend fun pollExports(
 }
 
 // ---------------------------------------------------------------------------
-// The card.
+// The row and its sheet.
 // ---------------------------------------------------------------------------
 
+/**
+ * #595: this workspace's metered usage for a period, as a file for whoever does the books.
+ * `billing.manage` and not `contacts.bulk`: the file holds no customer data, and the bookkeeper
+ * only has the first (#315).
+ */
 @Composable
-fun UsageExportCard(scope: SettingsScope) {
-    // Asked as a CAPABILITY, never re-derived as a rank and never a hardcoded
-    // role list. Absent rather than disabled: a control somebody may not use is
-    // a question with no answer on it.
+fun UsageExportRow(scope: SettingsScope) {
     if (!MemberRole.has(scope.role, Capability.BILLING_MANAGE)) return
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    ItemRow(title = t(EXPORT_USAGE_ACTION_KEY), onOpen = { isOpen = true })
+    if (isOpen) {
+        SettingSheet(
+            title = t(EXPORT_USAGE_ACTION_KEY),
+            body = plain(t(EXPORT_USAGE_NOTE_KEY)),
+            onDismiss = { isOpen = false },
+        ) { UsageExportForm(scope) }
+    }
+}
 
+/** Opens on the last complete month, so there is never an empty period to fill in. */
+@Composable
+private fun UsageExportForm(scope: SettingsScope) {
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
 
-    var open by rememberSaveable { mutableStateOf(false) }
     val initial = remember {
         val today = LocalDate.now()
         lastCompleteMonth(today.year, today.monthValue)
     }
     var from by rememberSaveable { mutableStateOf(initial.from) }
     var to by rememberSaveable { mutableStateOf(initial.to) }
-    var starting by remember { mutableStateOf(false) }
+    var isStarting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf<PickTarget?>(null) }
 
-    var exports by remember { mutableStateOf<List<DataExport>?>(null) }
+    var exports by remember { mutableStateOf<List<DataExport>>(emptyList()) }
     var listError by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
 
-    // The list, and the poll that STOPS. Restarted by [refreshKey] after a
-    // successful start, because there is then something in flight to watch.
     LaunchedEffect(scope.companyId, refreshKey) {
         pollExports(
             fetch = { scope.repo.dataExports(scope.companyId, "usage_summary").data },
@@ -266,121 +230,66 @@ fun UsageExportCard(scope: SettingsScope) {
         )
     }
 
-    SettingsCard(
-        anchor = "usage-export",
-        title = t("settingsMore.usageExportTitle"),
-        description = if (open) null else t(EXPORT_USAGE_BLURB_KEY),
-    ) {
-        if (!open) {
-            SecondaryButton(onClick = { open = true }, compact = true) {
-                Icon(
-                    Icons.Outlined.Description,
-                    contentDescription = null,
-                    modifier = Modifier.size(IconSize.Default),
+    fun start() {
+        error = null
+        isStarting = true
+        coroutines.launch {
+            try {
+                val zone = ZoneId.systemDefault()
+                val started = scope.repo.startUsageExport(
+                    companyId = scope.companyId,
+                    from = usageExportFromInstant(from, zone),
+                    to = usageExportToInstant(to, zone),
                 )
-                Spacer(Modifier.width(6.dp))
-                Text(t(EXPORT_USAGE_ACTION_KEY))
-            }
-        } else {
-            Text(t(EXPORT_USAGE_BLURB_KEY), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(10.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                DayField(
-                    label = t("settingsMore.exportFrom"),
-                    day = from,
-                    modifier = Modifier.weight(1f),
-                    onClick = { picking = PickTarget.FROM },
-                )
-                DayField(
-                    label = t("settingsMore.exportTo"),
-                    day = to,
-                    modifier = Modifier.weight(1f),
-                    onClick = { picking = PickTarget.TO },
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            // The honest caveat where the DECISION is made, not where the
-            // disappointment would be.
-            ReadOnlyLine(t(EXPORT_USAGE_NOTE_KEY))
-            InlineError(error)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 10.dp),
-            ) {
-                SecondaryButton(
-                    enabled = !starting,
-                    onClick = {
-                        error = null
-                        starting = true
-                        coroutines.launch {
-                            try {
-                                val zone = ZoneId.systemDefault()
-                                val started = scope.repo.startUsageExport(
-                                    companyId = scope.companyId,
-                                    from = usageExportFromInstant(from, zone),
-                                    to = usageExportToInstant(to, zone),
-                                )
-                                open = false
-                                haptics.confirm()
-                                if (started.already_building) {
-                                    scope.showMessage(
-                                        AppStrings.translate(locale, "settingsMore.exportAlreadyBuilding"),
-                                    )
-                                }
-                                // Re-read, which also restarts the poll: there is
-                                // now something in flight to watch.
-                                refreshKey++
-                            } catch (cause: Exception) {
-                                error = cause.userMessage(locale)
-                            } finally {
-                                starting = false
-                            }
-                        }
-                    },
-                ) {
-                    Text(
-                        if (starting) {
-                            t("settingsMore.starting")
-                        } else {
-                            t("settingsMore.startIt")
-                        },
-                    )
+                haptics.confirm()
+                if (started.already_building) {
+                    scope.showMessage(AppStrings.translate(locale, "settingsMore.exportAlreadyBuilding"))
                 }
-                SecondaryButton(onClick = { open = false }) { Text(t("common.cancel")) }
-            }
-        }
-
-        val rows = exports
-        if (listError != null) {
-            InlineError(listError)
-        } else if (rows != null && rows.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            for (row in rows) {
-                ExportRow(row) { url -> openExternal(context, url) }
+                // Reads the list again and watches what was started.
+                refreshKey++
+            } catch (cause: Exception) {
+                error = cause.userMessage(locale)
+            } finally {
+                isStarting = false
             }
         }
     }
 
-    when (picking) {
-        null -> Unit
-        PickTarget.FROM -> DayPicker(
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DayField(
+            label = t("settingsMore.exportFrom"),
             day = from,
-            onDismiss = { picking = null },
-            onPick = {
-                from = it
-                picking = null
-            },
+            modifier = Modifier.weight(1f),
+            onClick = { picking = PickTarget.FROM },
         )
-
-        PickTarget.TO -> DayPicker(
+        DayField(
+            label = t("settingsMore.exportTo"),
             day = to,
+            modifier = Modifier.weight(1f),
+            onClick = { picking = PickTarget.TO },
+        )
+    }
+    InlineError(error)
+    Spacer(Modifier.height(16.dp))
+    Button(onClick = ::start, enabled = !isStarting) {
+        Text(if (isStarting) t("settingsMore.starting") else t(EXPORT_USAGE_ACTION_KEY))
+    }
+
+    InlineError(listError)
+    if (exports.isNotEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        for (row in exports) {
+            HorizontalDivider()
+            ExportRow(row) { url -> openExternal(context, url) }
+        }
+    }
+
+    picking?.let { target ->
+        DayPicker(
+            day = if (target == PickTarget.FROM) from else to,
             onDismiss = { picking = null },
             onPick = {
-                to = it
+                if (target == PickTarget.FROM) from = it else to = it
                 picking = null
             },
         )

@@ -10,7 +10,7 @@ enum ItemRowStyle {
 /// thing, so a list never repeats the same actions on every line. A row with nothing
 /// to open leaves out `onOpen` and draws no arrow. A row about a phone number passes it
 /// as `copyValue`, so holding the row copies it. A row that unfolds what is under it passes
-/// `isExpanded`.
+/// `isExpanded`, and one that leaves the app `isExternal`.
 @MainActor
 struct ItemRow<Leading: View, Sign: View>: View {
     let title: String
@@ -21,6 +21,7 @@ struct ItemRow<Leading: View, Sign: View>: View {
     /// What VoiceOver says in place of `value`, when it is a compact time.
     let valueSpoken: String?
     let isExpanded: Bool?
+    let isExternal: Bool
     let onOpen: (@MainActor () -> Void)?
     let leading: Leading
     let sign: Sign
@@ -33,6 +34,7 @@ struct ItemRow<Leading: View, Sign: View>: View {
         value: String? = nil,
         valueSpoken: String? = nil,
         isExpanded: Bool? = nil,
+        isExternal: Bool = false,
         onOpen: (@MainActor () -> Void)? = nil,
         @ViewBuilder leading: () -> Leading,
         @ViewBuilder sign: () -> Sign
@@ -44,6 +46,7 @@ struct ItemRow<Leading: View, Sign: View>: View {
         self.value = value
         self.valueSpoken = valueSpoken
         self.isExpanded = isExpanded
+        self.isExternal = isExternal
         self.onOpen = onOpen
         self.leading = leading()
         self.sign = sign()
@@ -60,6 +63,7 @@ struct ItemRow<Leading: View, Sign: View>: View {
     }
 
     private var arrow: String {
+        if isExternal { return "arrow.up.right.square" }
         guard let isExpanded else { return "chevron.right" }
         return isExpanded ? "chevron.up" : "chevron.down"
     }
@@ -111,12 +115,13 @@ extension ItemRow where Leading == EmptyView {
         value: String? = nil,
         valueSpoken: String? = nil,
         isExpanded: Bool? = nil,
+        isExternal: Bool = false,
         onOpen: (@MainActor () -> Void)? = nil,
         @ViewBuilder sign: () -> Sign
     ) {
         self.init(
             title: title, copyValue: copyValue, detail: detail, detailLines: detailLines, value: value,
-            valueSpoken: valueSpoken, isExpanded: isExpanded, onOpen: onOpen,
+            valueSpoken: valueSpoken, isExpanded: isExpanded, isExternal: isExternal, onOpen: onOpen,
             leading: { EmptyView() }, sign: sign
         )
     }
@@ -131,11 +136,12 @@ extension ItemRow where Leading == EmptyView, Sign == EmptyView {
         value: String? = nil,
         valueSpoken: String? = nil,
         isExpanded: Bool? = nil,
+        isExternal: Bool = false,
         onOpen: (@MainActor () -> Void)? = nil
     ) {
         self.init(
             title: title, copyValue: copyValue, detail: detail, detailLines: detailLines, value: value,
-            valueSpoken: valueSpoken, isExpanded: isExpanded, onOpen: onOpen,
+            valueSpoken: valueSpoken, isExpanded: isExpanded, isExternal: isExternal, onOpen: onOpen,
             leading: { EmptyView() }, sign: { EmptyView() }
         )
     }

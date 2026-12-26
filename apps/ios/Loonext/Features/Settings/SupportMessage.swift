@@ -1,7 +1,5 @@
 import SwiftUI
 
-private let supportEmail = "support@loonext.com"
-
 /// What the server takes (SUPPORT_MESSAGE_MAX in packages/shared).
 private let supportMessageMax = 4000
 
@@ -20,19 +18,6 @@ struct SupportMessageForm: View {
     @Environment(\.appLocale) private var appLocale
 
     private var words: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    private var smallPrint: AttributedString {
-        let sentences = [
-            t("settings.helpReplyPromise"),
-            t("settings.helpFixPromise"),
-            t("settings.helpAttached"),
-            t("settings.helpEmailPhoto"),
-        ]
-        var email = AttributedString(supportEmail)
-        email.link = URL(string: "mailto:\(supportEmail)")
-        email.underlineStyle = .single
-        return AttributedString(sentences.joined(separator: " ") + " ") + email + AttributedString(".")
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -54,10 +39,7 @@ struct SupportMessageForm: View {
             }
             .buttonStyle(.filled)
             .disabled(isSending || (about == nil && words.isEmpty))
-            Text(smallPrint)
-                .font(.golos(12.5))
-                .foregroundStyle(BrandColor.muted600)
-                .tint(BrandColor.muted600)
+            ReadOnlyLine("\(t("settings.helpReplyPromise")) \(t("settings.helpAttached"))")
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

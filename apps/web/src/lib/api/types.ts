@@ -1926,24 +1926,6 @@ export interface UsageMonth {
   segments: number;
 }
 
-/** D30 storage accounting embedded in GET /v1/usage. */
-export interface UsageStorage {
-  /** Live note-borne attachments — the arm the plan budget gates on upload. */
-  attachments_bytes: number;
-  /** Stored MMS media of every kind — photos, audio, video, PDFs, cards. */
-  mms_bytes: number;
-  /** Media a customer sent us. */
-  received_media_bytes: number;
-  /** Media we sent out. */
-  sent_media_bytes: number;
-  /** Voicemail recordings we keep in our own bucket. */
-  voicemail_bytes: number;
-  /** Anything stored that the named kinds do not account for. */
-  other_bytes: number;
-  /** Every byte this workspace holds, measured from the buckets themselves. */
-  total_bytes: number;
-}
-
 /**
  * #426 — carrier-reported delivery, split by where the message was going.
  *
@@ -2073,14 +2055,14 @@ export interface Usage {
   sending_capped?: boolean;
   calling_capped?: boolean;
   projected_overage_cents: number;
+  /** What going through the whole allowance once more would cost. */
+  allowance_overage_cents?: number | null;
   /** #85: the dynamic END-OF-PERIOD projection. `trending_over` gates the
    *  conditional overage surface (shown only when the tenant is pacing past what
    *  they pay); `projected_overage_cents` is the extrapolated extra charge. */
-  overage_projection: UsageOverageProjection;
+  overage_projection: UsageOverageProjection | null;
   /** Last 6 calendar months, oldest first (empty pre-subscription). */
   history: UsageMonth[];
-  /** D30: the company's stored bytes, both arms. */
-  storage: UsageStorage;
   /**
    * What Lou has done this month, per feature. Absent from a Worker deployed
    * before this shipped, so every reader must default it.

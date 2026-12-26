@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -18,8 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
@@ -27,14 +30,16 @@ import com.loonext.android.core.model.ApiKey
 import com.loonext.android.core.model.ApiKeyList
 import com.loonext.android.core.model.CreateApiKeyBody
 import com.loonext.android.ui.common.ConfirmDialog
+import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.PaperCard
+import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.relativeTime
-import com.loonext.android.ui.common.spokenAs
-import com.loonext.android.ui.common.spokenTimeOf
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
+import com.loonext.android.ui.common.timeInWords
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -60,8 +65,8 @@ private fun scopeLabelKey(scope: String): String {
 }
 
 /**
- * #243 — API keys. Parity with the web's /settings/api-keys. "Last used" is the fact each card
- * leads with, because the question here is whether a key can be switched off safely.
+ * #243 — API keys. Parity with the web's /settings/api-keys. "Last used" is on each row,
+ * because the question here is whether a key can be switched off safely.
  */
 @Composable
 fun ApiKeysSection(scope: SettingsScope) {
@@ -96,7 +101,7 @@ fun ApiKeysSection(scope: SettingsScope) {
             val limit = t("apiKeys.capReached", "count" to cap.toString()).takeIf { cap > 0 && live.size >= cap }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ReadOnlyLine(t("apiKeys.intro"), DeveloperPageMargin.padding(bottom = 4.dp))
+                DeveloperIntro(t("apiKeys.intro"))
 
                 newToken?.let { token ->
                     ShownOnceCard(
@@ -110,7 +115,16 @@ fun ApiKeysSection(scope: SettingsScope) {
                     )
                 }
 
-                live.forEach { key -> ApiKeyCard(scope, key, onSwitchedOff = { refreshKey++ }) }
+                if (live.isNotEmpty()) {
+                    PaperCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                            live.forEachIndexed { index, key ->
+                                if (index > 0) RowDivider()
+                                ApiKeyRow(scope, key, onSwitchedOff = { refreshKey++ })
+                            }
+                        }
+                    }
+                }
 
                 when {
                     isCreating -> CreateApiKeyCard(
@@ -128,9 +142,7 @@ fun ApiKeysSection(scope: SettingsScope) {
                     else -> AddAnotherButton(t("apiKeys.createAction"), limit) { isCreating = true }
                 }
 
-                if (switchedOff.isNotEmpty()) SwitchedOffKeysCard(switchedOff)
-
-                DeveloperGuideButton()
+                if (switchedOff.isNotEmpty()) SwitchedOffKeysCard(scope, switchedOff)
             }
         }
     }
@@ -196,85 +208,123 @@ private fun CreateApiKeyCard(
     }
 }
 
+/**
+ * One key. Pressing it opens its code, what it can do, and Switch off. One that is switched
+ * off already says when.
+ */
 @Composable
-private fun TokenPrefix(prefix: String) {
-    Text(
-        "$prefix…",
-        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun ApiKeyRow(scope: SettingsScope, apiKey: ApiKey, onSwitchedOff: () -> Unit = {}) {
+    var isOpen by remember { mutableStateOf(false) }
+    var isConfirming by remember { mutableStateOf(false) }
+    val usage = timeInWords { time ->
+        apiKey.lastUsedAt?.let { t("apiKeys.lastUsed", "when" to time(it)) } ?: t("apiKeys.neverUsed")
+    }
+    val switchedOff = apiKey.revokedAt?.let { iso -> timedText { time -> time(iso) } }
+
+    ItemRow(
+        title = apiKey.name,
+        detail = usage.takeIf { switchedOff == null },
+        value = switchedOff?.visible,
+        valueSpoken = switchedOff?.spoken,
+        onOpen = { isOpen = true },
     )
+    if (isOpen) {
+        SettingSheet(
+            title = apiKey.name,
+            body = plain("${apiKey.tokenPrefix}…"),
+            onDismiss = { isOpen = false },
+        ) {
+            apiKey.scopes.forEach { ScopeLine(t(scopeLabelKey(it))) }
+            if (switchedOff == null) {
+                SecondaryButton(
+                    onClick = {
+                        isOpen = false
+                        isConfirming = true
+                    },
+                    modifier = Modifier.padding(top = 12.dp),
+                ) { Text(t("apiKeys.revokeAction")) }
+            }
+        }
+    }
+    if (isConfirming) SwitchOffDialog(scope, apiKey, onSwitchedOff, onDismiss = { isConfirming = false })
 }
 
 @Composable
-private fun ApiKeyCard(scope: SettingsScope, apiKey: ApiKey, onSwitchedOff: () -> Unit) {
+private fun ScopeLine(label: String) {
+    Row(
+        Modifier.padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Outlined.Check,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(IconSize.Small),
+        )
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun SwitchOffDialog(
+    scope: SettingsScope,
+    apiKey: ApiKey,
+    onSwitchedOff: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val locale = LocalAppLocale.current
     val coroutineScope = rememberCoroutineScope()
-    var isConfirming by remember { mutableStateOf(false) }
-
-    SettingsCard(title = apiKey.name) {
-        TokenPrefix(apiKey.tokenPrefix)
-        val usage = timedText { time ->
-            apiKey.lastUsedAt?.let { t("apiKeys.lastUsed", "when" to time(it)) } ?: t("apiKeys.neverUsed")
-        }
-        ReadOnlyLine(usage.visible, Modifier.padding(top = 4.dp).spokenAs(usage))
-
-        Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            apiKey.scopes.forEach { Text(t(scopeLabelKey(it)), style = MaterialTheme.typography.bodyMedium) }
-        }
-
-        SecondaryButton(
-            onClick = { isConfirming = true },
-            compact = true,
-            color = MaterialTheme.colorScheme.error,
-        ) { Text(t("apiKeys.revokeAction")) }
+    var isBusy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val body = timeInWords { time ->
+        listOfNotNull(
+            t("apiKeys.revokeBody"),
+            apiKey.lastUsedAt?.let { t("apiKeys.revokeUsedWarning", "when" to time(it)) },
+        ).joinToString(" ")
     }
-
-    if (isConfirming) {
-        val body = timedText { time ->
-            listOfNotNull(
-                t("apiKeys.revokeBody"),
-                apiKey.lastUsedAt?.let { t("apiKeys.revokeUsedWarning", "when" to time(it)) },
-            ).joinToString(" ")
-        }
-        ConfirmDialog(
-            title = t("apiKeys.revokeTitle"),
-            body = body.visible,
-            bodySpoken = body.spoken,
-            confirmLabel = t("apiKeys.revokeConfirm"),
-            onConfirm = {
-                isConfirming = false
-                coroutineScope.launch {
-                    try {
-                        scope.repo.revokeApiKey(scope.companyId, apiKey.id)
-                        onSwitchedOff()
-                    } catch (cause: CancellationException) {
-                        throw cause
-                    } catch (cause: Exception) {
-                        scope.showMessage(cause.userMessage(locale))
-                    }
+    ConfirmDialog(
+        title = t("apiKeys.revokeTitle", "name" to apiKey.name),
+        body = body.visible,
+        bodySpoken = body.spoken,
+        confirmLabel = t("apiKeys.revokeConfirm"),
+        dismissLabel = t("apiKeys.keepIt"),
+        destructive = true,
+        pending = isBusy,
+        error = error,
+        onConfirm = {
+            isBusy = true
+            error = null
+            coroutineScope.launch {
+                try {
+                    scope.repo.revokeApiKey(scope.companyId, apiKey.id)
+                    onDismiss()
+                    onSwitchedOff()
+                } catch (cause: CancellationException) {
+                    throw cause
+                } catch (cause: Exception) {
+                    error = cause.userMessage(locale)
+                } finally {
+                    isBusy = false
                 }
-            },
-            onDismiss = { isConfirming = false },
-            dismissLabel = t("apiKeys.keepIt"),
-        )
-    }
+            }
+        },
+        onDismiss = onDismiss,
+    )
 }
 
 /** Kept, because "what did we switch off, and when" gets asked after a leak. */
 @Composable
-private fun SwitchedOffKeysCard(keys: List<ApiKey>) {
-    SettingsCard(title = t("apiKeys.revoked")) {
-        keys.forEachIndexed { index, key ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(key.name, style = MaterialTheme.typography.bodyMedium)
-                    TokenPrefix(key.tokenPrefix)
+private fun SwitchedOffKeysCard(scope: SettingsScope, keys: List<ApiKey>) {
+    var isOpen by remember { mutableStateOf(false) }
+    PaperCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+            ItemRow(t("apiKeys.revoked"), isExpanded = isOpen) { isOpen = !isOpen }
+            if (isOpen) {
+                keys.forEach { key ->
+                    RowDivider()
+                    ApiKeyRow(scope, key)
                 }
-                key.revokedAt?.let { at -> ReadOnlyLine(relativeTime(at), Modifier.spokenTimeOf(at)) }
             }
         }
     }

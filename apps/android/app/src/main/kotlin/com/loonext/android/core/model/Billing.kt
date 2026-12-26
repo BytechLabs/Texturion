@@ -57,30 +57,6 @@ data class PrepayOffer(
 data class UsageMonth(val month: String, val segments: Long)
 
 @Serializable
-data class UsageStorage(
-    val attachments_bytes: Long = 0,
-    val mms_bytes: Long = 0,
-    /** Media a customer sent us. */
-    val received_media_bytes: Long = 0,
-    /** Media we sent out. */
-    val sent_media_bytes: Long = 0,
-    /** Voicemail recordings we keep in our own bucket. */
-    val voicemail_bytes: Long = 0,
-    /** Anything stored that the named kinds do not account for. */
-    val other_bytes: Long = 0,
-    /** Every byte this workspace holds, measured from the buckets themselves. */
-    val total_bytes: Long = 0,
-) {
-    /**
-     * What is really stored. The old line added two figures together and so
-     * left voicemail recordings out entirely; the server measures the buckets
-     * now, and the sum is only a fallback for a response that predates it.
-     */
-    val totalStored: Long
-        get() = if (total_bytes > 0) total_bytes else attachments_bytes + mms_bytes
-}
-
-@Serializable
 data class UsageVoice(
     val used_minutes: Long = 0,
     val included_minutes: Long = 0,
@@ -132,9 +108,10 @@ data class Usage(
     val overage_segments: Long = 0,
     val cap_segments: Long? = null,
     val projected_overage_cents: Long = 0,
+    /** What a whole extra allowance costs. Null for a role without billing, or an older server. */
+    val allowance_overage_cents: Long? = null,
     val overage_projection: UsageOverageProjection = UsageOverageProjection(),
     val history: List<UsageMonth> = emptyList(),
-    val storage: UsageStorage = UsageStorage(),
     val voice: UsageVoice = UsageVoice(),
     /**
      * What Lou has done this month, per feature. Defaults to empty so a client

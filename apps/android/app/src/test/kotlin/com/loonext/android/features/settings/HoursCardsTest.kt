@@ -12,8 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -25,6 +25,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
+import com.loonext.android.core.auth.Session
+import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.CompanyView
@@ -37,9 +39,9 @@ import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.net.ApiClient
-import com.loonext.android.core.auth.Session
-import com.loonext.android.core.auth.SessionSource
+import java.time.Instant
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
@@ -63,6 +65,8 @@ import org.robolectric.annotation.Config
 /** The cards on Business hours and Automatic texts: what saves, when, and what stays hidden. */
 private const val DANA =
     """{"id":"m-1","user_id":"user-1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Dana"}"""
+private fun daysAhead(days: Long) = Instant.now().plus(days, ChronoUnit.DAYS).toString()
+
 private const val TWO_MEMBERS =
     """$DANA,{"id":"m-2","user_id":"user-2","role":"member","created_at":"2026-01-01T00:00:00Z","display_name":"Sam"}"""
 private const val ONE_SHIFT =
@@ -408,7 +412,7 @@ class HoursCardsTest {
     @Test
     fun `a shift that has not started is under its own heading`() {
         members = TWO_MEMBERS
-        shifts = """[$ONE_SHIFT,{"id":"s-2","user_id":"user-2","starts_at":"2098-01-01T00:00:00Z","ends_at":"2098-01-02T00:00:00Z"}]"""
+        shifts = """[$ONE_SHIFT,{"id":"s-2","user_id":"user-2","starts_at":"${daysAhead(30)}","ends_at":"${daysAhead(31)}"}]"""
         render { OnCallCard(it, company) }
         awaitUntil("the heading") { count(en("settingsMore.onCallLater")) == 1 }
         val heading = compose.onNodeWithText(en("settingsMore.onCallLater")).getBoundsInRoot().top
@@ -433,7 +437,7 @@ class HoursCardsTest {
     @Test
     fun `a shift that has not started is removed, not ended`() {
         members = TWO_MEMBERS
-        shifts = """[{"id":"s-1","user_id":"user-2","starts_at":"2098-01-01T00:00:00Z","ends_at":"2098-01-02T00:00:00Z"}]"""
+        shifts = """[{"id":"s-1","user_id":"user-2","starts_at":"${daysAhead(30)}","ends_at":"${daysAhead(31)}"}]"""
         render { OnCallCard(it, company) }
         awaitUntil("the shift") { count(en("settingsMore.onCallLater")) == 1 }
         val row = hasText("Sam, ", substring = true)

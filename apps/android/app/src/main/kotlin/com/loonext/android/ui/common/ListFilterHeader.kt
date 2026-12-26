@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -81,38 +83,19 @@ class ListViews(
 /** The Filter button: an icon that says how many filters are on. */
 @Composable
 fun ListFilterButton(count: Int, onClick: () -> Unit) {
-    val haptics = rememberHaptics()
     val name = if (count > 0) {
         t("inbox.filterActionCount", "count" to count.toString())
     } else {
         t("inbox.filterAction")
     }
     Box {
-        Surface(
-            onClick = {
-                haptics.tap()
-                onClick()
-            },
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .touchTarget()
-                .asButton()
-                .semantics { contentDescription = name },
-        ) {
-            Icon(
-                Icons.Outlined.Tune,
-                contentDescription = null,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).size(IconSize.Default),
-            )
-        }
+        PaperIconButton(Icons.Outlined.Tune, name, onClick)
         if (count > 0) {
             CountPill(
                 count,
                 tone = CountPillTone.Primary,
                 size = CountPillSize.Small,
-                modifier = Modifier.align(Alignment.TopEnd).offset(x = (-2).dp, y = 4.dp),
+                modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
             )
         }
     }
@@ -147,14 +130,17 @@ fun ListViewsMenu(views: ListViews, modifier: Modifier = Modifier, labelled: Boo
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
+            // The same size and shadow as the filter button beside it.
+            shadowElevation = 1.dp,
             modifier = Modifier
-                .touchTarget()
+                .heightIn(min = 44.dp)
+                .widthIn(min = 44.dp)
                 .asButton()
                 .semantics { contentDescription = name },
         ) {
             Row(
-                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.Bookmarks, contentDescription = null, modifier = Modifier.size(IconSize.Default))

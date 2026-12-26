@@ -11515,6 +11515,22 @@ A day off and an empty day looked the same: two grey words. Every name had its o
 - **Hours are one line a day**, "Mon, 8 AM – 5 PM". Pressing them opens the two times for that day alone. Fourteen time buttons stood in a column before.
 - Once something is booked, the Planner goes to that day.
 
+## D247 - the product's pages run only the scripts they came with
+
+Every page of the app is sent with a policy that names its own scripts, and a browser runs nothing else on it.
+
+- **The web Worker adds the policy as a page goes out**, with a new value for each visit, so pages are still built ahead of time and cached.
+- **The marketing site only reports.** Its pages are cached whole and its tag manager's scripts change outside this repository, so stopping them would break pages we can't test first.
+- **CI loads the built Worker under the policy**, because `next start` doesn't send it.
+- **`SCRIPT_POLICY=report-only` on the web Worker turns stopping off** without a release, should a page break.
+
+## D248 - a sign-in link never swaps accounts by itself
+
+An email link for one account, opened where another is signed in, used to replace the person without a word.
+
+- **It asks first**, with both addresses, and one press does it. "Stay signed in" leaves everything as it was.
+- **Nobody signed in, or the same person, sees no extra step.**
+
 ## D250 - the settings list is names, and one line says what needs somebody
 
 Every row of the settings list had a sentence under its name. Most were cut off on a phone, and a warning could hide in any of them.
@@ -11524,6 +11540,38 @@ Every row of the settings list had a sentence under its name. Most were cut off 
 - **A payment that failed comes first**, for whoever can pay it. It stops every text and takes a minute to fix. After that comes what a number or the US registration waits on.
 - The page the button opens says it in full, so the line isn't there.
 - On a computer the line sits over the page in Settings, so the list of pages never moves.
+
+## D251 - Billing and Usage at a glance (amends D199)
+
+Both pages explained themselves at length, and what mattered most came last or had no button.
+
+- **What needs somebody is one notice on top, with the way out of it filled**: "Update card", "Keep my plan", "Resubscribe" or "Raise the cap". Only people who can do it get the button.
+- "Payment and invoices" is always there for whoever manages billing, also when a payment failed or the plan has ended.
+- **Cancelling is one press**, also after a payment failed. The optional question comes before the button, folded, because the button leaves the app. A plan that is ending offers only "Keep my plan".
+- **Usage says where the period stands in words**, and what it costs extra so far. It says "past what your plan includes" as soon as the numbers do. How much is used and included stays behind "Show the numbers".
+- It is called the spending cap everywhere, and its window says the most it could cost in a month.
+- Storage isn't shown. It is free on every plan (D34).
+- **Referring another business has one button.** "Share your link" opens the share sheet, which can copy too. A browser without one gets "Copy link" instead.
+
+## D252 - automatic texts read the way they are sent (amends D212, D239)
+
+- **Each text is one card with a switch beside its title.** Off shows only that row. Each reminder has the same switch on its row, and off keeps its words and time.
+- **A box shows the words as they arrive**, with the business's name and [day] in place of codes. The stored text doesn't change. No preview repeats what the box says.
+- A switch saves when pressed. Changed words or times wait for Save, because saving moves reminders that are planned already.
+- Menus show plain values. "More options" opens by itself when one of them was changed.
+- **Business hours and Calling say what an after-hours call really does** under the workspace's setting, with somebody on call and without.
+- On call is one line per shift and one button. Shifts that have not started are under "Coming up".
+- With 25 greetings kept, "Record another" says so and offers to delete one, asking first.
+- An error never shows its number.
+
+## D253 - blocked numbers, keys, devices and the audit log are rows (amends D190, D213, D215, D239)
+
+- **A row says who or what and when.** Pressing it shows the rest and what can be done: who blocked a number and why, what a key may do, where a device was. There is no count of sign-ins.
+- **The audit log has one Filter button**, which shows how many filters are on. Export is in the menu. An empty log shows neither.
+- **The switch on the Notifications page is about the device in your hand.** All devices are turned off under "When they arrive", with "Never". Pressing the switch after that turns them on again. A device that blocks notifications has no switch, only a warning and how to allow them.
+- Pressing somebody under "Your team's devices" shows their devices before it offers to sign them out.
+- What's new shows five entries by day, without "New" marks. On the website the whole entry is the link.
+- Help says that we reply by email and what is sent along, and nothing else.
 
 ## D255 - Numbers, Templates and Workspace are rows (amends D211)
 

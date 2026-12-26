@@ -125,6 +125,7 @@ private struct MyDevicesCard: View {
                         title: AppStrings.translate(
                             appLocale, "settings.devicesShowAll", ["count": "\(devices.count)"]
                         ),
+                        isExpanded: false,
                         onOpen: { showsAll = true }
                     )
                 }
@@ -143,7 +144,7 @@ private struct MyDevicesCard: View {
             }
         }
         .sheet(item: $target, onDismiss: { actionError = nil }) { device in
-            let detail = deviceDetail(device, locale: appLocale)
+            let detail = lastActive(device, showsPlace: true, locale: appLocale)
             ConfirmSheet(
                 title: device.name,
                 message: detail.visible,
@@ -248,7 +249,7 @@ private struct TeamDevicesCard: View {
         let teammates = devicesByTeammate(
             sessions,
             teammates: teammatesToSignOut(members, viewerId: scope.me.user_id),
-            fallbackName: t("settings.devicesCrewMemberFallback")
+            locale: appLocale
         )
         VStack(alignment: .leading, spacing: 0) {
             if !teammates.isEmpty {
@@ -260,31 +261,21 @@ private struct TeamDevicesCard: View {
                 }
             }
         }
-        .sheet(item: $target) { current in
-            ConfirmSheet(
-                title: AppStrings.translate(
-                    appLocale, "settings.devicesSignMemberOutTitle", ["name": current.name]
-                ),
-                message: t("settings.devicesSignMemberOutBody"),
-                confirmLabel: t("settings.devicesSignThemOut"),
-                destructive: true,
-                pending: busy,
-                error: actionError,
-                onConfirm: { signOutMember(current.memberId, who: current.name) },
-                onDismiss: { target = nil }
-            )
+        .sheet(item: $target, onDismiss: { actionError = nil }) { current in
+            TeammateDevicesSheet(teammate: current, isWorking: busy, error: actionError) {
+                signOutMember(current.memberId, who: current.name)
+            } onDismiss: {
+                actionError = nil
+            }
         }
     }
 
     private func row(_ teammate: TeammateDevices) -> some View {
-        let summary = timedText(locale: appLocale) { time in
-            AppStrings.translate(
-                appLocale,
-                teammate.count == 1 ? "settings.devicesCrewCountOne" : "settings.devicesCrewCount",
-                ["count": "\(teammate.count)", "when": time(teammate.lastActiveAt)]
-            )
-        }
-        return ItemRow(title: teammate.name, detail: summary, onOpen: { target = teammate }) {
+        ItemRow(
+            title: teammate.name,
+            detail: lastActive(teammate.devices[0], locale: appLocale),
+            onOpen: { target = teammate }
+        ) {
             InitialsAvatar(name: teammate.name, size: 36)
         } sign: {
             EmptyView()
@@ -324,43 +315,80 @@ private struct TeamDevicesCard: View {
     }
 }
 
-// MARK: - One row
+/// What a teammate is signed in on, and Sign them out, which takes the place of the list to
+/// ask first.
+struct TeammateDevicesSheet: View {
+    let teammate: TeammateDevices
+    let isWorking: Bool
+    let error: String?
+    let onSignOut: @MainActor () -> Void
+    let onDismiss: @MainActor () -> Void
 
-/// Where a device was, and when. This one is in use now, so only where.
-@MainActor
-private func deviceDetail(_ device: FoldedDevice, locale: String?) -> TimedText {
-    timedText(locale: locale) { time in
-        let count = device.sessionIds.count
-        var lines = [device.location].compactMap { $0 }
-        if !device.isCurrent {
-            let when = time(device.lastActiveAt)
-            lines.append(
-                count == 1
-                    ? AppStrings.translate(locale, "settings.devicesLastActive", ["when": when])
-                    : AppStrings.translate(
-                        locale, "settings.deviceSignIns", ["count": "\(count)", "when": when]
-                    )
+    @State private var isAsking = false
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+
+    var body: some View {
+        if isAsking {
+            ConfirmSheet(
+                title: AppStrings.translate(
+                    appLocale, "settings.devicesSignMemberOutTitle", ["name": teammate.name]
+                ),
+                message: t("settings.devicesSignMemberOutBody"),
+                confirmLabel: t("settings.devicesSignThemOut"),
+                destructive: true,
+                pending: isWorking,
+                error: error,
+                onConfirm: onSignOut,
+                onDismiss: {
+                    onDismiss()
+                    isAsking = false
+                }
             )
+        } else {
+            SettingSheet(title: teammate.name) {
+                ForEach(teammate.devices) { device in
+                    if device.id != teammate.devices.first?.id { RowDivider() }
+                    DeviceRow(device: device, showsPlace: true)
+                }
+                Button(t("settings.devicesSignThemOut")) { isAsking = true }
+                    .buttonStyle(.secondary)
+                    .padding(.top, 12)
+            }
         }
-        return lines.joined(separator: "\n")
     }
 }
 
-/// One device. Which app and roughly where come first: the reader is looking for the one
-/// that isn't theirs.
+// MARK: - One row
+
+@MainActor
+private func lastActive(_ device: FoldedDevice, showsPlace: Bool = false, locale: String?) -> TimedText {
+    timeInWords(locale: locale) { time in
+        [
+            showsPlace ? device.location : nil,
+            AppStrings.translate(locale, "settings.devicesLastActive", ["when": time(device.lastActiveAt)]),
+        ].compactMap { $0 }.joined(separator: "\n")
+    }
+}
+
+/// One device. The place is in what pressing it opens, or with `showsPlace` in the row. The
+/// one in the reader's hand is in use now.
 @MainActor
 private struct DeviceRow: View {
     let device: FoldedDevice
-    let onOpen: (@MainActor () -> Void)?
+    var showsPlace = false
+    var onOpen: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        let detail = deviceDetail(device, locale: appLocale)
         ItemRow(
             title: device.name,
-            detail: detail.visible.isEmpty ? nil : detail,
-            detailLines: 4,
+            detail: device.isCurrent ? nil : lastActive(device, showsPlace: showsPlace, locale: appLocale),
+            detailLines: 3,
             onOpen: onOpen
         ) {
             Image(systemName: deviceClientSymbol(device.client))

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +35,7 @@ import androidx.compose.ui.unit.dp
  * There is no slot for a button. Pressing the row opens what can be done with the
  * thing, so a list never repeats the same actions on every line. A row with nothing
  * to open leaves out [onOpen] and draws no arrow. One that unfolds what is under it says in
- * [isExpanded] whether that shows now. A row about a phone number passes it as [copyValue],
+ * [isExpanded] whether that shows now. One that leaves the app sets [isExternal]. A row about a phone number passes it as [copyValue],
  * so holding the row copies it.
  */
 @Composable
@@ -51,6 +52,7 @@ fun ItemRow(
     leading: (@Composable () -> Unit)? = null,
     state: (@Composable () -> Unit)? = null,
     isExpanded: Boolean? = null,
+    isExternal: Boolean = false,
     onOpen: (() -> Unit)? = null,
 ) {
     val pressable = when {
@@ -101,7 +103,11 @@ fun ItemRow(
         if (onOpen != null) {
             val turn by animateFloatAsState(if (isExpanded == true) 180f else 0f)
             Icon(
-                if (isExpanded == null) Icons.AutoMirrored.Outlined.KeyboardArrowRight else Icons.Outlined.ExpandMore,
+                when {
+                    isExternal -> Icons.AutoMirrored.Outlined.OpenInNew
+                    isExpanded == null -> Icons.AutoMirrored.Outlined.KeyboardArrowRight
+                    else -> Icons.Outlined.ExpandMore
+                },
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.size(IconSize.Default).rotate(turn),

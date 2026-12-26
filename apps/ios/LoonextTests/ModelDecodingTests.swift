@@ -404,7 +404,6 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(usage.included_segments, 0)
         XCTAssertNil(usage.cap_segments)
         XCTAssertFalse(usage.overage_projection.trending_over)
-        XCTAssertEqual(usage.storage.attachments_bytes, 0)
         XCTAssertEqual(usage.voice.included_minutes, 0)
         XCTAssertTrue(usage.voice.overage_billed) // pre-D42 payload default
         XCTAssertTrue(usage.history.isEmpty)

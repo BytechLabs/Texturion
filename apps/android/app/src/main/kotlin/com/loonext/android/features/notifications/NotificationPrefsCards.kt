@@ -8,15 +8,12 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,14 +35,18 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.NotificationPrefs
 import com.loonext.android.core.oncall.OnCallSilence
 import com.loonext.android.features.settings.LabeledSwitchRow
+import com.loonext.android.features.settings.PillTone
+import com.loonext.android.features.settings.SettingRow
 import com.loonext.android.features.settings.SettingsCard
 import com.loonext.android.features.settings.SettingsScope
+import com.loonext.android.features.settings.StatusPill
 import com.loonext.android.push.PushPrefs
 import com.loonext.android.push.PushRegistrar
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
@@ -85,7 +86,11 @@ fun NotificationPrefsCards(scope: SettingsScope) {
     // means nobody hears them, so that one case asks first. A failed read counts
     // as not on call, and the switches work as usual.
     var onCall by remember(companyId) { mutableStateOf(false) }
-    var silencing by remember(companyId) { mutableStateOf<String?>(null) }
+    var silencing by remember(companyId) { mutableStateOf<TurningOff?>(null) }
+
+    fun confirmOff(channel: String, turnOff: () -> Unit) {
+        if (onCall) silencing = TurningOff(channel, turnOff) else turnOff()
+    }
 
     LaunchedEffect(companyId, retryKey) {
         state = try {
@@ -157,16 +162,19 @@ fun NotificationPrefsCards(scope: SettingsScope) {
                 PushSetting(
                     enabled = prefs.push_enabled,
                     phone = phone.state,
-                    onChange = { on ->
-                        if (onCall && !on) silencing = "push"
-                        else save(prefs.copy(push_enabled = on), prefs)
+                    onEnable = { save(prefs.copy(push_enabled = true), prefs) },
+                    onTurnOnHere = phone.askOrOpenSettings,
+                    onTurnOffHere = { confirmOff("push", phone.askOrOpenSettings) },
+                )
+                RowDivider(Modifier.padding(vertical = 4.dp))
+                PushTimingRows(
+                    prefs,
+                    onSave = { save(it, prefs) },
+                    onNever = {
+                        confirmOff("push") { save(prefs.copy(push_enabled = false), prefs) }
                     },
-                    onTurnOnHere = phone.turnOn,
                 )
-                HorizontalDivider(
-                    Modifier.padding(vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                )
+                RowDivider(Modifier.padding(vertical = 4.dp))
                 val keepsBillingEmails =
                     !prefs.email_enabled && (scope.role == "owner" || scope.role == "admin")
                 LabeledSwitchRow(
@@ -180,30 +188,20 @@ fun NotificationPrefsCards(scope: SettingsScope) {
                     ),
                     checked = prefs.email_enabled,
                     onCheckedChange = { on ->
-                        if (onCall && !on) silencing = "email"
-                        else save(prefs.copy(email_enabled = on), prefs)
+                        if (on) save(prefs.copy(email_enabled = true), prefs)
+                        else confirmOff("email") { save(prefs.copy(email_enabled = false), prefs) }
                     },
                 )
             }
-            if (prefs.push_enabled) {
-                PushTimingCard(prefs, onSave = { save(it, prefs) })
-            }
 
-            silencing?.let { channel ->
+            silencing?.let { asked ->
                 ConfirmDialog(
                     title = t("contactsTasks.notifOnCallTitle"),
-                    body = OnCallSilence.warning(true, true, channel, locale) ?: "",
+                    body = OnCallSilence.warning(true, true, asked.channel, locale) ?: "",
                     confirmLabel = t(OnCallSilence.CONFIRM_KEY),
                     onConfirm = {
                         silencing = null
-                        save(
-                            if (channel == "push") {
-                                prefs.copy(push_enabled = false)
-                            } else {
-                                prefs.copy(email_enabled = false)
-                            },
-                            prefs,
-                        )
+                        asked.turnOff()
                     },
                     onDismiss = { silencing = null },
                     dismissLabel = t(OnCallSilence.CANCEL_KEY),
@@ -214,60 +212,56 @@ fun NotificationPrefsCards(scope: SettingsScope) {
 }
 
 /**
- * Push, as one switch. It belongs to the person and covers all their devices,
- * but a phone stays silent until it has been allowed too, so switching push on
- * also asks for this phone. A line appears underneath only when this phone still
- * needs something. The web twin is
- * `apps/web/src/components/notifications/push-setting.tsx`.
+ * Notifications on this phone: one switch that is on only while they arrive here. Where they
+ * can't, what is wrong and how to allow it take the switch's place. Turning them off here is
+ * done in the phone's own settings, and on all of somebody's devices under "When they arrive".
+ * The web twin is `apps/web/src/components/notifications/push-setting.tsx`.
  */
 @Composable
 internal fun PushSetting(
+    /** Push belongs to the person: while it is off, no device gets any. */
     enabled: Boolean,
     phone: PhonePushState,
-    onChange: (Boolean) -> Unit,
+    onEnable: () -> Unit,
     onTurnOnHere: () -> Unit,
+    onTurnOffHere: () -> Unit,
 ) {
-    LabeledSwitchRow(
-        label = t("contactsTasks.notifPushTitle"),
-        supporting = t(
-            if (enabled) {
-                "contactsTasks.notifPushSupporting"
-            } else {
-                "contactsTasks.notifPushOffSupporting"
+    val label = t("contactsTasks.notifPushTitle")
+    when {
+        enabled && phone == PhonePushState.Unavailable ->
+            SettingRow(label, hint = t("contactsTasks.notifPushUnavailable"))
+        enabled && phone == PhonePushState.Blocked -> SettingRow(
+            label = label,
+            hint = t("contactsTasks.notifDeviceBlockedBody"),
+            control = {
+                StatusPill(
+                    t("contactsTasks.notifDeviceBlocked"),
+                    PillTone.Warn,
+                    icon = Icons.Outlined.WarningAmber,
+                )
             },
-        ),
-        checked = enabled,
-        onCheckedChange = { on ->
-            onChange(on)
-            if (on && phone == PhonePushState.Off) onTurnOnHere()
-        },
-    )
-    if (!enabled || phone == PhonePushState.On) return
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            t(
-                when (phone) {
-                    PhonePushState.Off -> "contactsTasks.notifDeviceOffBody"
-                    PhonePushState.Blocked -> "contactsTasks.notifDeviceBlockedBody"
-                    else -> "contactsTasks.notifPushUnavailable"
-                },
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f).padding(end = 12.dp),
-        )
-        if (phone == PhonePushState.Off) {
-            Button(onClick = onTurnOnHere) { Text(t("contactsTasks.notifTurnOn")) }
-        } else if (phone == PhonePushState.Blocked) {
-            SecondaryButton(onClick = onTurnOnHere) { Text(t("contactsTasks.notifOpenSettings")) }
+        ) {
+            SecondaryButton(onClick = onTurnOnHere, modifier = Modifier.padding(top = 8.dp)) {
+                Text(t("contactsTasks.notifOpenSettings"))
+            }
         }
+        else -> LabeledSwitchRow(
+            label = label,
+            supporting = t("contactsTasks.notifPushSupporting"),
+            checked = enabled && phone == PhonePushState.On,
+            onCheckedChange = { on ->
+                if (on && !enabled) onEnable()
+                if (on && phone == PhonePushState.Off) onTurnOnHere()
+                if (!on) onTurnOffHere()
+            },
+        )
     }
 }
 
-private class PhonePush(val state: PhonePushState, val turnOn: () -> Unit)
+private class PhonePush(val state: PhonePushState, val askOrOpenSettings: () -> Unit)
+
+/** What somebody on call is about to stop hearing on. */
+private class TurningOff(val channel: String, val turnOff: () -> Unit)
 
 /**
  * This phone's own permission, read again on every return from Android's

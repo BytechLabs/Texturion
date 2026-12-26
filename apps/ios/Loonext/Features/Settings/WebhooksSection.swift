@@ -154,9 +154,7 @@ struct WebhooksSectionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ReadOnlyLine(words("webhooks.intro"))
-                .padding(.horizontal, 16)
-                .padding(.bottom, 6)
+            DeveloperIntro(text: words("webhooks.intro"))
 
             if let newSecret {
                 ShownOnceCard(
@@ -176,8 +174,6 @@ struct WebhooksSectionView: View {
             } else {
                 ListSkeleton(rows: 2, lines: 1, inset: 16)
             }
-
-            DeveloperGuideButton()
         }
         .task { await load() }
         .sheet(item: $opened) { sheet($0.endpoint) }

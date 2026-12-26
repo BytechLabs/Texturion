@@ -23,7 +23,7 @@ enum MessageStatus {
 
 /// #696: a number this workspace sends straight to spam. A block is the
 /// business's choice about its inbox, not an opt-out: the crew can still text it.
-struct BlockedSender: Codable, Sendable {
+struct BlockedSender: Identifiable, Codable, Sendable {
     let id: String
     let phone_e164: String
     let reason: String?
