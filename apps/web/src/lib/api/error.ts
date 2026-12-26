@@ -111,9 +111,11 @@ function readerFacing(
   const keyed = messageKey
     ? t(messageKey as MessageKey, messageVars)
     : undefined;
+  // A refused webhook address arrives as the key alone, and its screen translates it.
+  const isKeyItself = t(serverMessage as MessageKey) !== serverMessage;
   const sentence = keyed && keyed !== messageKey
     ? keyed
-    : (t.locale === DEFAULT_LOCALE
+    : (t.locale === DEFAULT_LOCALE || isKeyItself
       ? withoutFieldNames(serverMessage)
       : t(`apiErrors.${code}`));
   // Only on a 5xx, which is the only body that carries one. Appending a

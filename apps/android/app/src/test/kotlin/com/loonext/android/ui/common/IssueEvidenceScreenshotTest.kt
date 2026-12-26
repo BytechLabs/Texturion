@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -96,6 +97,7 @@ import com.loonext.android.features.foryou.ForYouList
 import com.loonext.android.features.inbox.InboxAuditBody
 import com.loonext.android.features.settings.SettingsIndex
 import com.loonext.android.features.settings.TrashScreen
+import com.loonext.android.features.settings.WebhooksSection
 import com.loonext.android.features.shell.AccountSheetContent
 import com.loonext.android.features.tasks.NewTaskCustomer
 import com.loonext.android.features.tasks.NewTaskSheet
@@ -175,12 +177,16 @@ class IssueEvidenceScreenshotTest {
     /** Bodies for the paths a test adds, over the ones below. */
     private val extraJson = mutableMapOf<String, String>()
 
+    /** The same for a write the server turns down. */
+    private val refusals = mutableMapOf<String, String>()
+
     @Before
     fun setUp() {
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.url.encodedPath
+                refusals[path]?.let { return MockResponse(code = 422, body = it) }
                 extraJson[path]?.let { return MockResponse(body = it) }
                 if (path == "/photo.png") {
                     return MockResponse.Builder().addHeader("Content-Type", "image/png").body(Buffer().write(samplePhoto())).build()
@@ -1137,6 +1143,91 @@ class IssueEvidenceScreenshotTest {
         }
     }
 
+    // --- connections --------------------------------------------------------------------------
+
+    @Test fun `connections light`() = connections("connections", dark = false)
+    @Test fun `connections dark`() = connections("connections", dark = true)
+    @Test fun `connections-fr light`() = connections("connections-fr", dark = false, locale = MessageLocale.FR_CA)
+
+    @Test fun `connection-stopped light`() = connections("connection-stopped", dark = false) { pressRow("Accounting") }
+    @Test fun `connection-refused light`() = connections("connection-refused", dark = false) { pressRow("Office tool") }
+    @Test fun `connection-working light`() = connections("connection-working", dark = false) { pressRow("Scheduling tool") }
+    @Test fun `connection-paused light`() = connections("connection-paused", dark = false) { pressRow("Newsletter") }
+
+    @Test fun `connection-tested light`() = connections("connection-tested", dark = false) {
+        pressRow("Scheduling tool")
+        pressRow("Send a test")
+    }
+
+    @Test fun `connection-deliveries light`() = connections("connection-deliveries", dark = false) {
+        pressRow("Scheduling tool")
+        pressRow("Recent deliveries")
+    }
+
+    @Test fun `connection-form-new light`() = connections("connection-form-new", dark = false) { pressRow("Add a connection") }
+
+    @Test fun `connection-form-refused light`() = connections("connection-form-refused", dark = false) { saveRefused() }
+
+    @Test fun `connection-form-refused-fr light`() =
+        connections("connection-form-refused-fr", dark = false, locale = MessageLocale.FR_CA) {
+            saveRefused("Office tool", "Changer l'adresse", "Enregistrer")
+        }
+
+    @Test @Config(qualifiers = "w390dp-h1300dp-xhdpi")
+    fun `connection-form-choices light`() = connections("connection-form-choices", dark = false, heightDp = 1300) {
+        pressRow("Shop website")
+        pressRow("Edit")
+        pressRow("What should we send?")
+    }
+
+    private fun saveRefused(row: String = "Office tool", change: String = "Change the address", save: String = "Save") {
+        pressRow(row)
+        pressRow(change)
+        pressRow(save)
+    }
+
+    private fun connections(
+        name: String,
+        dark: Boolean,
+        locale: String = MessageLocale.EN,
+        heightDp: Int = 844,
+        press: () -> Unit = {},
+    ) {
+        extraJson["/v1/webhooks"] = CONNECTIONS_JSON
+        extraJson["/v1/webhooks/w2/test"] = """{"ok":false,"status":404}"""
+        extraJson["/v1/webhooks/w2/deliveries"] = deliveriesJson()
+        refusals["/v1/webhooks/w5"] =
+            """{"error":{"code":"validation_failed","message":"webhooks.urlError.otherPort"}}"""
+        shoot(name, dark, heightDp = heightDp, settle = true, afterShow = {
+            compose.waitUntil(timeoutMillis = 10_000) {
+                compose.waitForIdle()
+                compose.onAllNodes(hasText("Newsletter")).fetchSemanticsNodes().isNotEmpty()
+            }
+            press()
+        }) {
+            CompositionLocalProvider(LocalAppLocale provides locale) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+                    WebhooksSection(remember { settingsScope() })
+                }
+            }
+        }
+    }
+
+    private fun deliveriesJson(): String {
+        val events = listOf("message.received", "task.created", "call.completed", "message.sent", "payment.paid", "quote.accepted")
+        val rows = (0 until 14).joinToString(",") { i ->
+            val status = when (i) {
+                0 -> "pending"
+                3 -> "failed"
+                else -> "succeeded"
+            }
+            val answer = if (status == "succeeded") 200 else 500
+            val at = java.time.Instant.now().minus(java.time.Duration.ofMinutes(4L + i * i * 23))
+            """{"id":"d$i","event_type":"${events[i % events.size]}","status":"$status","attempts":2,"response_status":$answer,"created_at":"$at"}"""
+        }
+        return """{"deliveries":[$rows]}"""
+    }
+
     // --- 16. team-roles (#746) ------------------------------------------------------------------
 
     @Test @Config(qualifiers = "w390dp-h3500dp-xhdpi")
@@ -1528,6 +1619,23 @@ class IssueEvidenceScreenshotTest {
         ).mapIndexed { i, title ->
             """{"id":"t${i + 1}","number":${101 + i},"title":"$title","done":${i >= 6},"due_at":"2026-07-${20 + i}T15:00:00Z","how":["contact"]}"""
         }.joinToString(",") + """],"next_cursor":null}"""
+
+        val EVERYTHING = listOf(
+            "message.received", "message.sent", "message.failed", "call.completed", "voicemail.received",
+            "task.created", "task.completed", "contact.created", "contact.deleted", "message.deleted",
+            "conversation.deleted", "call.deleted", "payment.paid", "payment.refunded", "quote.accepted",
+        ).joinToString(",", "[", "]") { "\"$it\"" }
+
+        val CONNECTIONS_JSON = listOf(
+            """{"id":"w1","description":"Shop website","events":["message.received","task.created","payment.paid"],"consecutive_failures":2""",
+            """{"id":"w2","description":"Scheduling tool","events":$EVERYTHING,"last_success_at":"2026-12-02T15:00:00Z"""",
+            """{"id":"w3","description":"Newsletter","events":$EVERYTHING,"active":false""",
+            """{"id":"w4","description":"Accounting","events":$EVERYTHING,"active":false,"disabled_reason":"webhooks.disabled.tooManyFailures"""",
+            """{"id":"w5","description":"Office tool","events":$EVERYTHING,"active":false,"disabled_reason":"webhooks.urlError.otherPort"""",
+            """{"id":"w6","description":null,"events":$EVERYTHING""",
+        ).withIndex().joinToString(",", """{"cap":10,"endpoints":[""", "]}") { (i, row) ->
+            """$row,"url":"https://hooks${i + 1}.example.com${if (i == 4) ":8443" else ""}/loonext"}"""
+        }
 
         const val CALLS_JSON = """{"data":[{"id":"k1","call_session_id":"s1","caller_e164":"+14155550134","contact_id":"p1","contact_name":"Dana Whitcomb","outcome":"answered","direction":"inbound","forward_seconds":184,"started_at":"2026-07-15T11:20:00Z"}],"next_cursor":null}"""
 

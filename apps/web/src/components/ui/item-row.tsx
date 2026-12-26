@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ export function ItemRow({
   onOpen,
   href,
   isCurrent = false,
+  isExpanded,
   disabled = false,
   className,
 }: {
@@ -31,9 +32,12 @@ export function ItemRow({
   href?: string;
   /** The row the keyboard is on. */
   isCurrent?: boolean;
+  /** Set on a row that unfolds what is under it: whether that shows now. */
+  isExpanded?: boolean;
   disabled?: boolean;
   className?: string;
 }) {
+  const Arrow = isExpanded === undefined ? ChevronRight : ChevronDown;
   const content = (
     <>
       {leading}
@@ -46,8 +50,11 @@ export function ItemRow({
       </span>
       {value && <span className="shrink-0 text-sm font-medium tabular-nums">{value}</span>}
       {(onOpen ?? href) !== undefined && (
-        <ChevronRight
-          className="size-4 shrink-0 text-muted-foreground"
+        <Arrow
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform duration-150",
+            isExpanded && "rotate-180",
+          )}
           strokeWidth={1.75}
           aria-hidden
         />
@@ -76,7 +83,13 @@ export function ItemRow({
   }
   if (!onOpen) return <div className={shape}>{content}</div>;
   return (
-    <button type="button" disabled={disabled} onClick={onOpen} className={pressable}>
+    <button
+      type="button"
+      disabled={disabled}
+      aria-expanded={isExpanded}
+      onClick={onOpen}
+      className={pressable}
+    >
       {content}
     </button>
   );

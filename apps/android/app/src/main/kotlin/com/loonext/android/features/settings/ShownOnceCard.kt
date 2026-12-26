@@ -3,10 +3,13 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,7 +23,8 @@ import com.loonext.android.ui.common.SecondaryButton
 
 /**
  * A key the server can never show again. It stays on the page until the person says they saved
- * it: a snackbar would be gone before they reached the other app.
+ * it: a snackbar would be gone before they reached the other app. It scrolls into view, because
+ * what made it can be a long list away.
  */
 @Composable
 internal fun ShownOnceCard(
@@ -34,7 +38,9 @@ internal fun ShownOnceCard(
 ) {
     val clipboard = LocalClipboardManager.current
     var isCopied by remember { mutableStateOf(false) }
-    SettingsCard(title = title) {
+    val inView = remember { BringIntoViewRequester() }
+    LaunchedEffect(secret) { inView.bringIntoView() }
+    SettingsCard(title = title, modifier = Modifier.bringIntoViewRequester(inView)) {
         Text(
             body,
             style = MaterialTheme.typography.bodyMedium,

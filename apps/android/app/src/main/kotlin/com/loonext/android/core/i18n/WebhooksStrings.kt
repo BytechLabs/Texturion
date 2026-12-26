@@ -45,7 +45,7 @@ object WebhooksStrings : AppStrings.Section {
         "webhooks.loadFailed" to "Couldn't load your connections. Try again.",
 
         "webhooks.statusNeverUsed" to "Not used yet",
-        "webhooks.statusFailing" to "Failing",
+        "webhooks.statusFailing" to "Retrying",
         "webhooks.statusPaused" to "Paused",
         "webhooks.statusStopped" to "Stopped",
         "webhooks.lastSuccess" to "Last delivered {when}",
@@ -53,19 +53,21 @@ object WebhooksStrings : AppStrings.Section {
             "The last attempt was refused. We'll keep trying, with longer gaps in " +
             "between.",
         "webhooks.stoppedBody" to
-            "This address refused too many deliveries in a row, so we stopped sending " +
-            "to it. Everything since then has been missed. Change the address, or " +
-            "turn it back on once it works again.",
+            "Your app refused too many deliveries, so we stopped. What happened " +
+            "since then wasn't sent.",
         "webhooks.resumeAction" to "Turn back on",
         "webhooks.pauseAction" to "Pause",
 
         "webhooks.addTitle" to "Add a connection",
         "webhooks.editTitle" to "Edit connection",
         "webhooks.editAction" to "Edit",
+        "webhooks.changeAddress" to "Change the address",
         "webhooks.urlLabel" to "Where should we send it?",
         "webhooks.nameLabel" to "Name (optional)",
         "webhooks.namePlaceholder" to "Scheduling tool",
         "webhooks.eventsLabel" to "What should we send?",
+        "webhooks.everything" to "Everything",
+        "webhooks.eventsSome" to "{count} of {total}",
         "webhooks.sendEverything" to "Send everything that happens",
         "webhooks.saveAction" to "Save",
         "webhooks.cancelAction" to "Cancel",
@@ -98,20 +100,16 @@ object WebhooksStrings : AppStrings.Section {
         "webhooks.rotateConfirm" to "Create a new key",
 
         "webhooks.deleteAction" to "Remove",
-        "webhooks.deleteTitle" to "Remove this connection?",
-        "webhooks.deleteBody" to
-            "We'll stop sending to {url}. Anything that app does with these events " +
-            "will stop happening.",
+        "webhooks.deleteTitle" to "Remove “{name}”?",
+        "webhooks.deleteBody" to "That app will get nothing more from Loonext.",
         "webhooks.deleteConfirm" to "Remove it",
         "webhooks.keepIt" to "Keep it",
 
         "webhooks.deliveriesAction" to "Recent deliveries",
         "webhooks.deliveriesTitle" to "Recent deliveries",
-        "webhooks.deliveriesHide" to "Hide",
         "webhooks.deliveriesMore" to "Show more",
         "webhooks.deliveriesEmpty" to "Nothing has been sent to this address yet.",
         "webhooks.deliveryPending" to "Waiting to retry",
-        "webhooks.deliverySucceeded" to "Delivered",
         "webhooks.deliveryFailed" to "Gave up",
         "webhooks.deliveryDelivering" to "Sending",
         "webhooks.deliveryAnswered" to "Your app answered {status}.",
@@ -174,7 +172,7 @@ object WebhooksStrings : AppStrings.Section {
         "webhooks.loadFailed" to "Impossible de charger vos connexions. Réessayez.",
 
         "webhooks.statusNeverUsed" to "Pas encore utilisée",
-        "webhooks.statusFailing" to "En échec",
+        "webhooks.statusFailing" to "Nouvel essai",
         "webhooks.statusPaused" to "En pause",
         "webhooks.statusStopped" to "Arrêtée",
         "webhooks.lastSuccess" to "Dernière livraison {when}",
@@ -182,19 +180,21 @@ object WebhooksStrings : AppStrings.Section {
             "La dernière tentative a été refusée. Nous continuerons d'essayer, à " +
             "intervalles plus longs.",
         "webhooks.stoppedBody" to
-            "Cette adresse a refusé trop de livraisons d'affilée, alors nous avons " +
-            "arrêté d'y envoyer. Tout ce qui a suivi a été manqué. Changez l'adresse, " +
-            "ou réactivez la connexion quand l'adresse fonctionnera de nouveau.",
+            "Votre application a refusé trop d'envois et nous avons arrêté. Ce qui " +
+            "s'est passé depuis n'a pas été envoyé.",
         "webhooks.resumeAction" to "Réactiver",
         "webhooks.pauseAction" to "Mettre en pause",
 
         "webhooks.addTitle" to "Ajouter une connexion",
         "webhooks.editTitle" to "Modifier la connexion",
         "webhooks.editAction" to "Modifier",
+        "webhooks.changeAddress" to "Changer l'adresse",
         "webhooks.urlLabel" to "Où devons-nous l'envoyer ?",
         "webhooks.nameLabel" to "Nom (facultatif)",
         "webhooks.namePlaceholder" to "Outil de planification",
         "webhooks.eventsLabel" to "Qu'est-ce qu'on envoie ?",
+        "webhooks.everything" to "Tout",
+        "webhooks.eventsSome" to "{count} sur {total}",
         "webhooks.sendEverything" to "Envoyer tout ce qui se passe",
         "webhooks.saveAction" to "Enregistrer",
         "webhooks.cancelAction" to "Annuler",
@@ -229,20 +229,16 @@ object WebhooksStrings : AppStrings.Section {
         "webhooks.rotateConfirm" to "Créer une nouvelle clé",
 
         "webhooks.deleteAction" to "Retirer",
-        "webhooks.deleteTitle" to "Retirer cette connexion ?",
-        "webhooks.deleteBody" to
-            "Nous cesserons d'envoyer à {url}. Tout ce que cette application fait " +
-            "avec ces événements cessera de se produire.",
+        "webhooks.deleteTitle" to "Retirer « {name} » ?",
+        "webhooks.deleteBody" to "Cette application ne recevra plus rien de Loonext.",
         "webhooks.deleteConfirm" to "La retirer",
         "webhooks.keepIt" to "La garder",
 
         "webhooks.deliveriesAction" to "Livraisons récentes",
         "webhooks.deliveriesTitle" to "Livraisons récentes",
-        "webhooks.deliveriesHide" to "Masquer",
         "webhooks.deliveriesMore" to "Afficher plus",
         "webhooks.deliveriesEmpty" to "Rien n'a encore été envoyé à cette adresse.",
         "webhooks.deliveryPending" to "En attente de reprise",
-        "webhooks.deliverySucceeded" to "Livré",
         "webhooks.deliveryFailed" to "Abandonné",
         "webhooks.deliveryDelivering" to "Envoi en cours",
         "webhooks.deliveryAnswered" to "Votre application a répondu {status}.",

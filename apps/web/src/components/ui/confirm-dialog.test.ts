@@ -60,6 +60,7 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/settings/tag-management-card.tsx":
     "form: what a tag means, and a picker for the tag to fold it into",
   "components/settings/two-factor-row.tsx": "enrolment wizard steps",
+  "components/settings/webhook-form.tsx": "form: where a connection sends, and what",
   "components/tasks/booking-form.tsx": "form: who, which days and what time",
   "components/tasks/task-planning-ui.tsx": "form: a repeat rule",
   "components/tasks/working-hours-form.tsx": "form: a person's hours",
