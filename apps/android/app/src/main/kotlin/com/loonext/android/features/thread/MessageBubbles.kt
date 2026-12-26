@@ -427,11 +427,11 @@ private fun MessageMedia(
 @Composable
 private fun TaskWords(link: MessageTaskLink, ours: Boolean, onOpenTask: ((taskId: String) -> Unit)?) {
     val opens = t("thread.openTaskAria", "title" to link.title)
-    // Right under the text it belongs to; the rest of the room a thumb needs is the gap to the next one.
+    // Right under the text it belongs to. A thumb gets 48dp all the same: Compose lets a press reach past the edges.
     Box(
         Modifier
             .clickable(enabled = onOpenTask != null, onClickLabel = opens, role = Role.Button) { onOpenTask?.invoke(link.id) }
-            .heightIn(min = 44.dp)
+            .heightIn(min = 24.dp)
             .widthIn(min = 48.dp)
             .padding(horizontal = 4.dp),
         contentAlignment = if (ours) Alignment.TopEnd else Alignment.TopStart,

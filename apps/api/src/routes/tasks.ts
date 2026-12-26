@@ -2138,7 +2138,8 @@ tasksRoutes.get(
     const rows = unwrap<unknown>(
       await db
         .from("tasks")
-        .select(`${TASK_COLUMNS},${TASK_DONE_SELECT},${SOURCE_CALL_EMBED}`)
+        // A visit today leads the conversation (D245), so the list says when each one is.
+        .select(`${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},${SOURCE_CALL_EMBED}`)
         .eq("company_id", companyId)
         .eq("conversation_id", conversationId)
         .is("deleted_at", null)

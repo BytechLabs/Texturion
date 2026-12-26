@@ -436,13 +436,13 @@ private struct TaskWords: View {
         Button {
             onOpen(link.id)
         } label: {
-            // Right under the text it belongs to; the rest of the room a thumb needs is the gap to the next one.
+            // Right under the text it belongs to. The press reaches past the words, not the layout.
             Text(AppStrings.translate(appLocale, "thread.task"))
                 .font(.golos(13))
                 .foregroundStyle(BrandColor.muted500)
                 .padding(.horizontal, 4)
-                .frame(minWidth: 48, minHeight: 44, alignment: isOurs ? .topTrailing : .topLeading)
-                .contentShape(Rectangle())
+                .frame(minWidth: 48, minHeight: 24, alignment: isOurs ? .topTrailing : .topLeading)
+                .contentShape(Rectangle().inset(by: -10))
         }
         .buttonStyle(.plain)
         .accessibilityHint(AppStrings.translate(appLocale, "thread.openTaskAria", ["title": link.title]))

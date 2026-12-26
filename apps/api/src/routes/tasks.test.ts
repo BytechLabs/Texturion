@@ -1276,6 +1276,8 @@ describe("GET /v1/conversations/:id/tasks — checklist", () => {
     });
     // Checklist read is company-scoped + live-only, ordered created_at asc.
     const q = list.calls[0].url.searchParams;
+    // A visit today leads the conversation, so each one says when it is.
+    expect(q.get("select")).toContain("scheduled_at:task_scheduled_start");
     expect(q.get("conversation_id")).toBe(`eq.${CONVERSATION_ID}`);
     expect(q.get("deleted_at")).toBe("is.null");
     expect(q.get("order")).toContain("created_at.asc");
