@@ -139,7 +139,7 @@ fun SendLaterSheet(
             presets.forEach { preset ->
                 val at = preset.at ?: return@forEach
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SendLaterRow(preset.label, trailing = clockOf(at, zone)) {
+                SendLaterRow(preset.label, trailing = yourTime(at, zone)) {
                     haptics.tap()
                     onPick(at)
                 }
@@ -319,6 +319,13 @@ fun QuietHoursScheduleDialog(
         onDismiss = onDismiss,
         onConfirm = onConfirm,
     )
+}
+
+/** "11 AM for you", beside a time on the customer's clock. Nothing when both clocks read the same. */
+@Composable
+private fun yourTime(at: Instant, theirs: ZoneId): String? {
+    val yours = clockOf(at, ZoneId.systemDefault())
+    return if (TwoClocks.sameClock(yours, clockOf(at, theirs))) null else t("thread.sendLaterYours", "time" to yours)
 }
 
 /** "8:00 AM" in a given zone, in the device's locale. */

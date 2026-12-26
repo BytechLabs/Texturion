@@ -490,7 +490,7 @@ object DomainStrings : AppStrings.Section {
         "domain.clockTheirTimeContact" to "their time, set on their contact",
         "domain.clockTheirTimeAreaCode" to "their time, from their area code",
         "domain.clockWorkspaceTime" to "your workspace's time, because we don't know theirs",
-        "domain.scheduledPresetTomorrow" to "Tomorrow, 8:00am",
+        "domain.scheduledPresetTomorrow" to "Tomorrow, 8:00 AM",
         // #228 — the relationship line and its months.
         "domain.monthJanuary" to "January",
         "domain.monthFebruary" to "February",
@@ -507,7 +507,7 @@ object DomainStrings : AppStrings.Section {
         "domain.contactSince" to "Customer since {since}, {conversations}",
         "domain.contactConversationOne" to "1 conversation",
         "domain.contactConversationMany" to "{count} conversations",
-        "domain.scheduledPresetMonday" to "Monday, 8:00am",
+        "domain.scheduledPresetMonday" to "Monday, 8:00 AM",
         "domain.scheduledPresetCustom" to "Pick a time",
 
         // ── Referring another business (#288/#399) ───────────────────────────

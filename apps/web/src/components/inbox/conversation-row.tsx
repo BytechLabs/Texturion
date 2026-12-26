@@ -4,6 +4,7 @@ import { memo, useEffect, useRef } from "react";
 import {
   AlarmClock,
   BellOff,
+  Clock,
   Lock,
   Paperclip,
   Pin,
@@ -343,6 +344,9 @@ function ConversationRowView({
               strokeWidth={1.75}
               aria-hidden
             />
+          )}
+          {!snippet && conversation.first_text_at && (
+            <Clock className="mt-0.5 size-3 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
           )}
           <span className={cn("min-w-0 break-words", compact ? "line-clamp-1" : "line-clamp-2")}>
             {previewText}

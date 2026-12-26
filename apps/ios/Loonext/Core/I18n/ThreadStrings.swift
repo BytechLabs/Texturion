@@ -293,6 +293,7 @@ enum ThreadStrings {
             "thread.newTask": "New task",
             "thread.taskTitleFallback": "Follow up",
             "thread.pickATime": "Pick a time…",
+            "thread.sendLaterYours": "{time} for you",
 
             // --- Contact panel (#165 / #301) ---------------------------------------
             "thread.openContact": "Open contact",
@@ -1126,6 +1127,7 @@ enum ThreadStrings {
             "thread.newTask": "Nouvelle tâche",
             "thread.taskTitleFallback": "Faire un suivi",
             "thread.pickATime": "Choisir une heure…",
+            "thread.sendLaterYours": "{time} pour vous",
 
             // --- Contact panel (#165 / #301) ---------------------------------------
             "thread.openContact": "Ouvrir la fiche",

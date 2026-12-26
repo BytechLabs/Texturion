@@ -182,7 +182,6 @@ private struct NewConversationLoaded: View {
                 } else if let composer {
                     form(composer: composer)
                     sendBar
-                    sendLaterBar
                 }
             }
             if let noticeText {
@@ -387,44 +386,8 @@ private struct NewConversationLoaded: View {
                     .padding(.top, 4)
                 }
 
-                HStack(spacing: 10) {
-                    if AttachmentCamera.isAvailable {
-                        PaperIconButton(systemImage: "camera", label: t("thread.takePhoto")) {
-                            cameraOpen = true
-                        }
-                        .disabled(composer.photos.count >= maxPhotos)
-                    }
-                    PaperIconButton(
-                        systemImage: "photo",
-                        label: t("thread.photoLibrary")
-                    ) {
-                        photosPickerOpen = true
-                    }
-                    .disabled(composer.photos.count >= maxPhotos)
-
-                    // A text carries more than photos. This screen could only
-                    // send those, so an audio clip or a PDF meant starting the
-                    // conversation somewhere else.
-                    PaperIconButton(
-                        systemImage: "paperclip",
-                        label: t("thread.attachFile")
-                    ) {
-                        fileImporterOpen = true
-                    }
-                    .disabled(composer.photos.count >= maxPhotos)
-
-                    Spacer()
-
-                    Button {
-                        templatePickerOpen = true
-                    } label: {
-                        Text(t("thread.templates"))
-                    }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .accessibilityLabel(t("thread.savedReplies"))
-                }
-                .padding(.top, 8)
+                tools(composer: composer)
+                    .padding(.top, 8)
 
                 ComposerHints(
                     text: composer.text,
@@ -661,20 +624,33 @@ private struct NewConversationLoaded: View {
         .disabled(!canSend)
         .padding(.horizontal, 18)
         .padding(.top, 12)
+        .padding(.bottom, 12)
     }
 
-    private var sendLaterBar: some View {
-        Button {
-            sendLaterOpen = true
-        } label: {
-            Label(t("thread.sendLater"), systemImage: "clock")
-                .frame(maxWidth: .infinity)
+    /// What else a first text can carry, and sending it later. One row, so the message and the
+    /// button that sends it stay the two things to see.
+    private func tools(composer: ComposerState) -> some View {
+        WrappingRows(spacing: 8) {
+            Menu {
+                AttachmentSourceActions(
+                    locale: appLocale,
+                    onCamera: { cameraOpen = true },
+                    onPhotos: { photosPickerOpen = true },
+                    onFiles: { fileImporterOpen = true }
+                )
+            } label: {
+                PaperIconButton.icon(systemImage: "paperclip", foreground: BrandColor.ink)
+            }
+            .disabled(composer.photos.count >= maxPhotos)
+            .accessibilityLabel(t("thread.addToMessage"))
+            Button(t("thread.templates")) { templatePickerOpen = true }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+            Button(t("thread.sendLater")) { sendLaterOpen = true }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .disabled(!canSend)
         }
-        .buttonStyle(.secondary)
-        .disabled(!canSend)
-        .padding(.horizontal, 18)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
         .modifier(SendLaterFlow(
             clock: recipientE164.flatMap {
                 Nanp.sendLaterClock($0, contactTimezone: selectedContact?.timezone)

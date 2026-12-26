@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,7 +34,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Schedule
@@ -515,13 +515,6 @@ private fun NewConversationLoaded(
                     }
                 }
 
-                // Consent attestation (canvas 3a, D4): the send itself records
-                // consent with the sender's name — shown as a statement of
-                // fact whenever this compose would start a brand-new contact.
-                if (selectedContact == null && rawE164 != null && validDestination) {
-                    ConsentCard()
-                }
-
                 // From-number picker (only when there's a real choice).
                 if (numbers.size > 1) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -573,21 +566,9 @@ private fun NewConversationLoaded(
                             composer.photos.isNotEmpty(),
                             locale,
                         )
-                        val chars = composer.text.length
-                        val meta = when {
-                            meter.visible && chars > 0 -> t(
-                                "thread.charactersWithMeter",
-                                "meter" to meter.label,
-                                "count" to "$chars",
-                            )
-
-                            meter.visible -> meter.label
-                            chars > 0 -> t("thread.characters", "count" to "$chars")
-                            else -> null
-                        }
-                        if (meta != null) {
+                        if (meter.visible) {
                             Text(
-                                meta,
+                                meter.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.5.sp,
                                 ),
@@ -595,10 +576,6 @@ private fun NewConversationLoaded(
                                 else MaterialTheme.colorScheme.onSurfaceVariant
                                     .copy(alpha = 0.75f),
                             )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        SecondaryButton(onClick = { templatePickerOpen = true }, compact = true) {
-                            Text(t("thread.templates"))
                         }
                     }
                     // #393: a plain draft about to be SIGNED needs the preview
@@ -638,19 +615,30 @@ private fun NewConversationLoaded(
                         info = composer.mediaInfo,
                     )
                 }
-                Box {
-                    PaperIconButton(
-                        icon = Icons.Outlined.AttachFile,
-                        contentDescription = t("thread.addToMessage"),
-                        onClick = { attachMenuOpen = true },
-                        enabled = composer.photos.size < MAX_PHOTOS,
-                    )
-                    AttachmentMenu(
-                        picker = attachmentPicker,
-                        enabled = composer.photos.size < MAX_PHOTOS,
-                        expanded = attachMenuOpen,
-                        dismiss = { attachMenuOpen = false },
-                    )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box {
+                        PaperIconButton(
+                            icon = Icons.Outlined.AttachFile,
+                            contentDescription = t("thread.addToMessage"),
+                            onClick = { attachMenuOpen = true },
+                            enabled = composer.photos.size < MAX_PHOTOS,
+                        )
+                        AttachmentMenu(
+                            picker = attachmentPicker,
+                            enabled = composer.photos.size < MAX_PHOTOS,
+                            expanded = attachMenuOpen,
+                            dismiss = { attachMenuOpen = false },
+                        )
+                    }
+                    SecondaryButton(onClick = { templatePickerOpen = true }, compact = true) {
+                        Text(t("thread.templates"))
+                    }
+                    SecondaryButton(onClick = { sendLaterOpen = true }, enabled = canSend, compact = true) {
+                        Text(t("thread.sendLater"))
+                    }
                 }
 
                 // Destination local time (canvas order: after the message,
@@ -696,18 +684,8 @@ private fun NewConversationLoaded(
                 // clearance: 20dp sides, 16dp off the bottom edge.
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 10.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp),
             )
-            SecondaryButton(
-                onClick = { sendLaterOpen = true },
-                enabled = canSend,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
-            ) {
-                Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(IconSize.Small))
-                Text(t("thread.sendLater"), Modifier.padding(start = 8.dp))
-            }
         }
         AppSnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
@@ -793,60 +771,6 @@ private fun NewConversationLoaded(
     }
 }
 
-/**
- * Consent attestation card (canvas 3a). Not a control: D4 records the
- * attestation implicitly on every gate-passing compose, so the card states
- * what sending does — a lime check mark and the recorded-with-your-name copy.
- */
-@Composable
-private fun ConsentCard(modifier: Modifier = Modifier) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(7.dp),
-                color = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier
-                    .padding(top = 1.dp)
-                    .size(21.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Outlined.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onTertiary,
-                        modifier = Modifier.size(IconSize.Small),
-                    )
-                }
-            }
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text(
-                    t("thread.consentAsked"),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.5.sp,
-                        lineHeight = 19.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                )
-                Text(
-                    t("thread.consentRecorded"),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.5.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
-    }
-}
 
 /** The To entry: paper pill, ink focus ring, tabular numerals. */
 @Composable

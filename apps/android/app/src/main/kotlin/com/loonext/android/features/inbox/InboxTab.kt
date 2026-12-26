@@ -2370,6 +2370,14 @@ private fun ConversationRow(
                         modifier = Modifier.size(IconSize.Small),
                     )
                 }
+                if (firstTextAt != null) {
+                    Icon(
+                        Icons.Outlined.Schedule,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.size(IconSize.Small),
+                    )
+                }
                 Text(
                     snippet,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),

@@ -102,9 +102,7 @@ export function SendLaterMenuItems({
           >
             <Clock className="size-4" strokeWidth={1.75} />
             <span>{preset.label}</span>
-            <span className="ml-auto pl-4 text-xs tabular-nums text-muted-foreground">
-              {formatPresetHint(preset.at, zone, t)}
-            </span>
+            {yourTime(preset.at, zone, t)}
           </DropdownMenuItem>
         ) : null,
       )}
@@ -323,8 +321,15 @@ export function QuietHoursConfirm({
 }
 
 /** "Tue 8:00 AM" in the DESTINATION's zone — enough to know what you picked. */
-function formatPresetHint(at: Date, timeZone: string, t: Translate): string {
-  return formatTimestamp(at.toISOString(), { style: "long", t, timeZone });
+function yourTime(at: Date, timeZone: string, t: Translate) {
+  const here = deviceZone();
+  const mine = clockAt(at, here, "en-US");
+  if (sameClock(mine, clockAt(at, timeZone, "en-US"))) return null;
+  return (
+    <span className="ml-auto pl-4 text-xs tabular-nums text-muted-foreground">
+      {t("thread.sendLaterYours", { time: clockAt(at, here, t.locale) })}
+    </span>
+  );
 }
 
 /** The browser's own zone, when we have no contact to resolve one from. */

@@ -538,11 +538,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.willText" to "Will text {number}",
         "thread.fromNumber" to "From: {number}",
         "thread.fromLabel" to "From",
-        "thread.charactersWithMeter" to "{meter}, {count} characters",
-        "thread.characters" to "{count} characters",
-        "thread.consentAsked" to "This customer asked us to text them.",
-        "thread.consentRecorded" to
-            "Required for new contacts. Consent is recorded with your name.",
         "thread.sendText" to "Send text",
         "thread.lateThereTitle" to "It's late where they are",
         "thread.lateThereBody" to "It's {time} at this number. Send anyway?",
@@ -652,6 +647,7 @@ object ThreadStrings : AppStrings.Section {
         // and core/time, which are not this section's to translate — the
         // sentence around them is.
         "thread.sendLaterClock" to "Send later, {clock}",
+        "thread.sendLaterYours" to "{time} for you",
         "thread.sendLaterWorkspaceClock" to "Send later, your workspace's time",
         "thread.quietHoursAround" to "That is around {hour} for this customer.",
         "thread.senderClockOwn" to "This is your own time. {reassurance}",
@@ -1385,12 +1381,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.willText" to "Textera {number}",
         "thread.fromNumber" to "De : {number}",
         "thread.fromLabel" to "De",
-        "thread.charactersWithMeter" to "{meter}, {count} caractères",
-        "thread.characters" to "{count} caractères",
-        "thread.consentAsked" to "Ce client nous a demandé de le texter.",
-        "thread.consentRecorded" to
-            "Requis pour les nouveaux contacts. Le consentement est inscrit à " +
-            "votre nom.",
         "thread.sendText" to "Envoyer le texto",
         "thread.lateThereTitle" to "Il est tard chez lui",
         "thread.lateThereBody" to "Il est {time} à ce numéro. Envoyer quand même ?",
@@ -1512,6 +1502,7 @@ object ThreadStrings : AppStrings.Section {
             "Impossible de joindre Loonext. Vérifiez votre connexion.",
 
         // --- Send later: whose clock ------------------------------------------------
+        "thread.sendLaterYours" to "{time} pour vous",
         "thread.sendLaterClock" to "Envoyer plus tard, {clock}",
         "thread.sendLaterWorkspaceClock" to
             "Envoyer plus tard, l'heure de votre espace de travail",

@@ -2030,9 +2030,14 @@ private struct ConversationRow: View {
         row.contact.name ?? formatPhone(row.contact.phone_e164)
     }
 
+    /// When the first text goes out, on a conversation where nothing has been said yet.
+    private var firstTextAt: Date? {
+        row.last_message == nil ? row.first_text_at.flatMap(parseSnoozeInstant) : nil
+    }
+
     private var snippet: String {
-        if row.last_message == nil, let at = row.first_text_at.flatMap(parseSnoozeInstant) {
-            return AppStrings.translate(appLocale, "inbox.rowScheduledFor", ["when": sendAtLabel(at, in: .current)])
+        if let firstTextAt {
+            return AppStrings.translate(appLocale, "inbox.rowScheduledFor", ["when": sendAtLabel(firstTextAt, in: .current)])
         }
         return messagePreview(row.last_message, locale: appLocale)
     }
@@ -2127,6 +2132,12 @@ private struct ConversationRow: View {
                             }
                             if row.last_message?.has_attachments == true {
                                 Image(systemName: "paperclip")
+                                    .font(.scaled(9.5))
+                                    .foregroundStyle(BrandColor.muted300)
+                                    .padding(.top, 2)
+                            }
+                            if firstTextAt != nil {
+                                Image(systemName: "clock")
                                     .font(.scaled(9.5))
                                     .foregroundStyle(BrandColor.muted300)
                                     .padding(.top, 2)

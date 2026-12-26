@@ -23,6 +23,7 @@ import com.loonext.android.core.model.ScheduledMessage
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.features.thread.ScheduledStrip
 import com.loonext.android.ui.theme.LoonextTheme
+import com.loonext.android.ui.common.pictureOfAllWindows
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -96,6 +97,13 @@ class FirstTextLaterTest {
         }
     }
 
+    private fun shootSheet(name: String) {
+        compose.waitForIdle()
+        File("build/screenshots/evidence/$name.png").outputStream().use {
+            compose.pictureOfAllWindows().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
     private fun write(send: String = "Send text") {
         waitFor(send)
         compose.onAllNodes(hasSetTextAction())[1].performTextReplacement("Hi, it's Jordan. When could we look at the porch?")
@@ -119,6 +127,7 @@ class FirstTextLaterTest {
         shoot("first-text-later")
         compose.onNodeWithText("Send later").performClick()
         waitFor("Tomorrow")
+        shootSheet("first-text-later-times")
         compose.onNodeWithText("Tomorrow", substring = true).performClick()
 
         waitFor("Schedule it anyway")
