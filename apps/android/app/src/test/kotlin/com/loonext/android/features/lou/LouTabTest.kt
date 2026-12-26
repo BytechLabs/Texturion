@@ -47,16 +47,52 @@ import org.robolectric.annotation.GraphicsMode
 private const val ASK = "POST /v1/lou/ask"
 private const val SETTINGS = "/v1/company/ai-settings"
 private const val OWED = "Who still owes us money?"
-private const val ANSWER = "Two people. Dana Whitcomb owes $450 and Marcus Bell owes $180."
+private const val ANSWER = "Two customers owe you $630 in total."
 
-private const val SOURCES = """[
-  {"kind":"payment","id":"p1","conversation_id":"c1","message_id":null,"title":"Dana Whitcomb",
-   "text":"Kitchen repaint, deposit","at":"2026-12-19T15:00:00Z","all_day":false,"amount_cents":45000,"currency":"usd"},
-  {"kind":"task","id":"t9","conversation_id":null,"message_id":null,"title":"Repaint the porch",
-   "text":"Marcus Bell, 12 Birch Lane","at":"2027-01-08","all_day":true,"amount_cents":null,"currency":null},
-  {"kind":"conversation","id":"c2","conversation_id":"c2","message_id":"m7","title":"",
-   "text":"I'll send the rest on Friday","at":"2020-01-08T15:00:00Z","all_day":false,"amount_cents":null,"currency":null}
-]"""
+private fun row(
+    kind: String, id: String, title: String, text: String = "", at: String? = "2026-12-19T15:00:00Z", day: Boolean = false,
+    cents: Int? = null, state: String? = null, conversation: String? = "c1", message: String? = null, ours: Boolean = false,
+): String {
+    fun quoted(value: String?) = value?.let { "\"$it\"" }
+    return """{"kind":"$kind","id":"$id","conversation_id":${quoted(conversation)},"message_id":${quoted(message)},
+        "title":"$title","text":"$text","from_crew":$ours,"at":${quoted(at)},"all_day":$day,"amount_cents":$cents,
+        "currency":${quoted("usd".takeIf { cents != null })},"state":${quoted(state)}}"""
+}
+
+private val OWED_ROWS = listOf(
+    row("payment", "p1", "Dana Whitcomb", "Kitchen repaint, second half", cents = 45_000),
+    row("payment", "p2", "Marcus Bell", "Porch steps", cents = 18_000, conversation = "c3"),
+).toString()
+
+private val FRENCH_ROWS = listOf(
+    row("payment", "p1", "Dana Whitcomb", "Peinture de la cuisine, deuxième moitié", cents = 45_000),
+    row("payment", "p2", "Marcus Bell", "Marches du balcon", cents = 18_000, conversation = "c3"),
+).toString()
+
+/** Everything about one customer: what has ended is signed, what is open isn't. */
+private val STORY = listOf(
+    row("quote", "q1", "Kitchen repaint", cents = 90_000, state = "accepted"),
+    row("payment", "p0", "Kitchen repaint, first half", cents = 45_000, state = "paid"),
+    row("payment", "p1", "Kitchen repaint, second half", cents = 45_000),
+    row("task", "t8", "Buy the primer", at = "2026-12-21", day = true, state = "done"),
+    row("task", "t9", "Repaint the kitchen", at = "2027-01-08", day = true),
+    row("photo", "f1", ""),
+).toString()
+
+private val TROUBLE = listOf(
+    row("quote", "q2", "Porch steps", cents = 60_000, state = "declined"),
+    row("payment", "p5", "Sample colours", cents = 4_000, state = "refunded"),
+    row("task", "t7", "Buy the primer", at = "2026-12-21", day = true, state = "late"),
+    row("conversation", "c1", "Dana Whitcomb", "The porch comes to $600.", at = "2020-01-08T15:00:00Z", ours = true),
+    row("conversation", "c4", "Dana Whitcomb", "That is too much for me.", at = "2020-01-09T15:00:00Z"),
+    row("note", "c1", "Dana Whitcomb", "Ask again in spring", at = "2020-01-10T15:00:00Z"),
+).toString()
+
+private val OTHERS = listOf(
+    row("payment", "p1", "Dana Whitcomb", "Kitchen repaint, second half", cents = 45_000),
+    row("task", "t9", "Repaint the kitchen", "Ola Berg", at = "2027-01-08", day = true, conversation = null),
+    row("conversation", "c2", "", "I'll send the rest on Friday", at = "2020-01-08T15:00:00Z", conversation = "c2", message = "m7"),
+).toString()
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -81,7 +117,7 @@ class LouTabTest {
         call = { opened += "call $it" },
     )
 
-    private fun reply(answer: String? = ANSWER, sources: String = SOURCES, reason: String? = null) = server.answer(
+    private fun reply(answer: String? = ANSWER, sources: String = OWED_ROWS, reason: String? = null) = server.answer(
         ASK,
         """{"answer":${answer?.let { "\"$it\"" }},"sources":$sources,"reason":${reason?.let { "\"$it\"" }}}""",
     )
@@ -125,15 +161,16 @@ class LouTabTest {
 
     @Test
     fun `a suggestion is asked with one tap, and each record opens`() {
+        reply(sources = OTHERS)
         show()
         ask()
-        waitFor("Dana Whitcomb owes")
+        waitFor("Two customers owe")
         assertTrue(server.sent.single(), "\"question\":\"$OWED\"" in server.sent.single() && "\"earlier\":[]" in server.sent.single())
         compose.onNodeWithText("$450").assertExists()
         compose.onNodeWithText("Jan 8").assertExists()
 
         compose.onNodeWithText("Dana Whitcomb").performScrollTo().performClick()
-        compose.onNodeWithText("Repaint the porch").performScrollTo().performClick()
+        compose.onNodeWithText("Repaint the kitchen").performScrollTo().performClick()
         compose.onNodeWithText("Unknown contact").performScrollTo().performClick()
         assertEquals(listOf("conversation c1 null", "task t9", "conversation c2 m7"), opened)
         compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.any { it.startsWith("POST /v1/ai/outcome") } }
@@ -145,7 +182,7 @@ class LouTabTest {
     fun `the next question carries what was said, until it is cleared`() {
         show()
         ask()
-        waitFor("Dana Whitcomb owes")
+        waitFor("Two customers owe")
         send.assertIsNotEnabled()
         compose.onNode(hasSetTextAction()).performTextInput("And Marcus?")
         send.assertIsEnabled().performClick()
@@ -162,11 +199,11 @@ class LouTabTest {
     fun `the talk is still there after opening a record and coming back`() {
         show()
         ask()
-        waitFor("Dana Whitcomb owes")
+        waitFor("Two customers owe")
         isShown = false
         compose.waitForIdle()
         isShown = true
-        waitFor("Dana Whitcomb owes")
+        waitFor("Two customers owe")
         assertEquals(1, server.sent.count { it.startsWith(ASK) })
     }
 
@@ -192,7 +229,7 @@ class LouTabTest {
         keep("lou-ask-failed")
         reply()
         compose.onNodeWithText("Try again").performClick()
-        waitFor("Dana Whitcomb owes")
+        waitFor("Two customers owe")
         compose.onNodeWithText(OWED).assertExists()
         val again = server.sent.last { it.startsWith(ASK) }
         assertTrue(again, "\"earlier\":[]" in again)
@@ -242,12 +279,40 @@ class LouTabTest {
         assertEquals(listOf("call s1", "contact k1"), opened)
     }
 
+    @Test
+    fun `what has ended is signed, and what is open isn't`() {
+        reply("Dana agreed to $900 for the kitchen, half up front and half at the end. The first half is paid.", STORY)
+        show()
+        waitFor(OWED)
+        compose.onNode(hasSetTextAction()).performTextInput("What did we agree with Dana?")
+        send.performClick()
+        waitFor("The first half is paid")
+        for (sign in listOf("Accepted", "Paid", "Done", "Photo")) compose.onNodeWithText(sign).performScrollTo().assertExists()
+        compose.onNodeWithText("Waiting").assertDoesNotExist()
+        keep("lou-ask-story")
+    }
+
+    @Test
+    fun `what went wrong or is late looks unlike what is finished`() {
+        reply("Dana turned down the porch, and the primer is late.", TROUBLE)
+        show()
+        waitFor(OWED)
+        compose.onNode(hasSetTextAction()).performTextInput("How are things with Dana?")
+        send.performClick()
+        waitFor("turned down the porch")
+        for (words in listOf("Declined", "Refunded", "Overdue", "Note", "You: The porch comes to $600.", "That is too much for me.")) {
+            compose.onNodeWithText(words).performScrollTo().assertExists()
+        }
+        keep("lou-ask-trouble")
+    }
+
     private fun shoot(name: String, dark: Boolean = false, locale: String = MessageLocale.EN, question: String = OWED) {
+        if (locale == MessageLocale.FR_CA) reply("Deux clients vous doivent 630 $ au total.", FRENCH_ROWS)
         show(dark = dark, locale = locale)
         waitFor(question)
         keep("$name-open")
         compose.onNode(hasText(question)).performClick()
-        waitFor("Dana Whitcomb owes")
+        waitFor("630")
         keep("$name-answer")
     }
 

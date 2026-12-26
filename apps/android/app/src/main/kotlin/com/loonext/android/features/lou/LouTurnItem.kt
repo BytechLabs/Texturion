@@ -11,13 +11,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.outlined.PhoneCallback
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Paid
 import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +39,8 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.LouSource
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.features.settings.PillTone
+import com.loonext.android.features.settings.StatusPill
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.AiOrb
@@ -54,12 +61,29 @@ private class SourceKind(val icon: ImageVector, val nameKey: String)
 
 private val KINDS = mapOf(
     "conversation" to SourceKind(Icons.Outlined.ChatBubbleOutline, "trash.kindConversation"),
-    "task" to SourceKind(Icons.Outlined.CheckBox, "shell.louSourceTask"),
+    "note" to SourceKind(Icons.AutoMirrored.Outlined.StickyNote2, "thread.modeNote"),
+    "task" to SourceKind(Icons.AutoMirrored.Outlined.Assignment, "shell.louSourceTask"),
     "contact" to SourceKind(Icons.Outlined.PersonOutline, "trash.kindContact"),
     "call" to SourceKind(Icons.AutoMirrored.Outlined.PhoneCallback, "trash.kindCall"),
     "payment" to SourceKind(Icons.Outlined.Paid, "shell.louSourcePayment"),
     "quote" to SourceKind(Icons.Outlined.Description, "shell.louSourceQuote"),
     "file" to SourceKind(Icons.Outlined.AttachFile, "trash.kindFile"),
+    "photo" to SourceKind(Icons.Outlined.Image, "thread.photo"),
+)
+
+private class SourceState(val nameKey: String, val icon: ImageVector, val tone: PillTone = PillTone.Neutral)
+
+private val STATES = mapOf(
+    "late" to SourceState("contactsTasks.overdue", Icons.Outlined.WarningAmber, PillTone.Warn),
+    "done" to SourceState("contactsTasks.timelineDone", Icons.Outlined.Check),
+    "paid" to SourceState("payments.statePaid", Icons.Outlined.Check),
+    "accepted" to SourceState("quotes.statusAccepted", Icons.Outlined.Check),
+    "refunded" to SourceState("payments.stateRefunded", Icons.Outlined.WarningAmber, PillTone.Warn),
+    "disputed" to SourceState("payments.stateDisputed", Icons.Outlined.WarningAmber, PillTone.Warn),
+    "cancelled" to SourceState("payments.stateCancelled", Icons.Outlined.Close),
+    "declined" to SourceState("quotes.statusDeclined", Icons.Outlined.Close),
+    "expired" to SourceState("quotes.statusExpired", Icons.Outlined.Close),
+    "withdrawn" to SourceState("quotes.statusWithdrawn", Icons.Outlined.Close),
 )
 
 /** One question and what Lou said: the answer first, then the records it came from. */
@@ -128,20 +152,30 @@ internal fun LouTurnItem(
 private fun SourceRow(source: LouSource, onOpen: (() -> Unit)?) {
     // A kind this version doesn't know still opens its conversation.
     val kind = KINDS[source.kind] ?: KINDS.getValue("conversation")
+    val isPhoto = source.kind == "photo"
+    val isNote = source.kind == "note"
+    val text = if (source.from_crew) t("inbox.rowPreviewYou", "body" to source.text) else source.text
     val value = sourceValue(source)
+    // What has ended is signed, and what is late. Anything else open is what a row means by itself.
+    val state = STATES[source.state]
     ItemRow(
-        title = source.title.ifEmpty { t("trash.unknownContact") },
+        title = source.title.ifEmpty { t(if (isPhoto) "thread.photo" else "trash.unknownContact") },
         leading = {
             Icon(
                 kind.icon,
-                contentDescription = t(kind.nameKey),
+                contentDescription = if (isPhoto || isNote) null else t(kind.nameKey),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(IconSize.Default),
             )
         },
-        detail = source.text.takeIf { it.isNotEmpty() }?.let { TimedText(it, it) },
+        detail = text.takeIf { it.isNotEmpty() }?.let { TimedText(it, it) },
         value = value?.visible,
         valueSpoken = value?.spoken,
+        state = when {
+            isNote -> { { StatusPill(t(kind.nameKey), PillTone.Neutral) } }
+            state != null -> { { StatusPill(t(state.nameKey), state.tone, icon = state.icon) } }
+            else -> null
+        },
         onOpen = onOpen,
     )
 }

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { CREW_QUESTIONS } from "./crew-questions";
 import { LOOK_GUIDE, parseLook, runLook } from "./lookups";
 import type { LouRead } from "./lookups";
-import { LouRecords } from "./records";
+import { LouRecords, withoutTheName } from "./records";
+import type { LouSource } from "./records";
 import { SAMPLE_ASKER, SAMPLE_NOW, SAMPLE_TIMEZONE, sampleRead } from "./sample-workspace";
 
 async function show(look: Record<string, unknown>, read: LouRead = sampleRead) {
@@ -37,6 +38,28 @@ describe("what Lou is shown for a crew's questions", () => {
   });
 });
 
+describe("the rows behind an answer", () => {
+  const row = (kind: LouSource["kind"], title: string, text: string) => ({ kind, title, text }) as LouSource;
+  const dana = [row("payment", "Dana Reyes", "Gutter repair"), row("task", "Clean the gutter", "Dana Reyes"),
+    row("conversation", "Dana Reyes", "Morning!"), row("photo", "", "")];
+  const titles = (rows: LouSource[]) => rows.map(({ title, text }) => [title, text]);
+
+  it("leads with what each one is for, once the answer has named the only customer", () => {
+    expect(titles(withoutTheName(dana, "Dana has paid for the gutter."))).toEqual([
+      ["Gutter repair", ""], ["Clean the gutter", ""], ["Dana Reyes", "Morning!"], ["", ""],
+    ]);
+  });
+
+  it.each([
+    ["the answer leaves out who", dana, "It is paid."],
+    ["there are two customers", [...dana, row("payment", "Tom Walsh", "Furnace")], "Dana and Tom owe you."],
+    ["there is one row", dana.slice(0, 1), "Dana owes $450."],
+    ["a task has no customer", [...dana, row("task", "Wash the van", "")], "Dana is waiting."],
+  ])("keeps the name when %s", (_why, rows, answer) => {
+    expect(withoutTheName(rows, answer)).toEqual(rows);
+  });
+});
+
 describe("what a look says", () => {
   it("leaves out what the filters rule out", async () => {
     const late = await show({ tool: "tasks", status: "late" });
@@ -52,11 +75,45 @@ describe("what a look says", () => {
     expect(text).toMatch(/Lakeside Condos, \$820 CAD for "Boiler service", not paid, its link has run out/);
   });
 
+  it("signs what is finished and leaves what is open bare", async () => {
+    const { records } = await show({ tool: "customer", name: "Dana" });
+    const states = Object.fromEntries(records.sources(records.allMarks(), 50)
+      .filter((row) => row.kind === "payment" || row.kind === "quote").map((row) => [row.id, row.state]));
+    expect(states).toEqual({ "p-dana": null, "p-old": "paid" });
+    const money = await show({ tool: "money" });
+    expect(money.records.sources(money.records.allMarks(), 50).map((row) => row.state)).toEqual([null, null, null]);
+    const done = await show({ tool: "tasks", status: "done" });
+    expect(done.records.sources(["r1"], 1)).toEqual([expect.objectContaining({ id: "t-filter", state: "done" })]);
+  });
+
+  it("signs a late task, and keeps no hour for a finished one", async () => {
+    const late = await show({ tool: "tasks", status: "late" });
+    expect(late.records.sources(["r1"], 1)).toEqual([expect.objectContaining({ kind: "task", state: "late" })]);
+    const done = await show({ tool: "tasks", status: "done" });
+    expect(done.records.sources(["r1"], 1)).toEqual([expect.objectContaining({ all_day: true, at: "2025-12-29T12:00:00Z" })]);
+  });
+
+  it("says which side wrote a text, and that a note is a note", async () => {
+    const { records } = await show({ tool: "customer", name: "Dana" });
+    const wrote = [...records.allMarks()].flatMap((mark) => records.sources([mark], 1))
+      .filter((row) => row.kind === "conversation" || row.kind === "note")
+      .map((row) => [row.kind, row.from_crew, row.text.slice(0, 9)]);
+    expect(wrote).toContainEqual(["note", false, "Gate code"]);
+    expect(wrote).toContainEqual(["conversation", false, "Morning! "]);
+    expect(wrote.some(([kind, isOurs]) => kind === "conversation" && isOurs)).toBe(true);
+  });
+
+  it("calls a picture a photo, not by the name the camera gave it", async () => {
+    const { records } = await show({ tool: "search", words: "leak" });
+    const files = records.sources(records.allMarks(), 50).filter((row) => row.kind === "photo" || row.kind === "file");
+    expect(files).toEqual([expect.objectContaining({ kind: "photo", title: "" })]);
+  });
+
   it("marks each record once, and opens the text it quoted", async () => {
     const { records, text } = await show({ tool: "customer", name: "Dana" });
     const mark = /\[(r\d+)\][^\n]*4417/.exec(text)?.[1] ?? "";
     expect(records.sources([mark], 5)).toEqual([expect.objectContaining({
-      kind: "conversation", id: "conv-dana", message_id: "m-dana-1", title: "Dana Reyes", text: "Gate code is 4417, side door sticks",
+      kind: "note", id: "conv-dana", message_id: "m-dana-1", title: "Dana Reyes", text: "Gate code is 4417, side door sticks",
     })]);
   });
 

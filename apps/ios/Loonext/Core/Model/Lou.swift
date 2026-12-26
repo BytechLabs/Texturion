@@ -16,19 +16,23 @@ struct LouQuestion: Codable, Sendable {
 
 /// A record behind an answer. Mirrors `LouSource` in apps/api/src/lou/records.ts.
 struct LouSource: Codable, Sendable {
-    /// conversation, task, contact, call, payment, quote or file.
+    /// conversation, note, task, contact, call, payment, quote, file or photo.
     let kind: String
     let id: String
     let conversation_id: String?
     let message_id: String?
-    /// Empty for somebody without a name or a number.
+    /// Empty for a photo, and for somebody without a name or a number.
     @Default<DefaultEmptyString> var title: String
     @Default<DefaultEmptyString> var text: String
+    /// Whether the crew wrote `text` to the customer.
+    @Default<DefaultFalse> var from_crew: Bool
     let at: String?
     /// Whether `at` is a day without a time.
     @Default<DefaultFalse> var all_day: Bool
     let amount_cents: Int?
     let currency: String?
+    /// How it ended, such as done, paid or accepted, or that it is late. Nil for anything else open.
+    let state: String?
 }
 
 struct LouAnswer: Codable, Sendable {

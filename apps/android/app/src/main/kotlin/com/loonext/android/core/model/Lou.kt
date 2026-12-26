@@ -15,19 +15,23 @@ data class LouQuestion(val question: String, val earlier: List<LouExchange>)
 /** A record behind an answer. Mirrors `LouSource` in apps/api/src/lou/records.ts. */
 @Serializable
 data class LouSource(
-    /** conversation, task, contact, call, payment, quote or file. */
+    /** conversation, note, task, contact, call, payment, quote, file or photo. */
     val kind: String,
     val id: String,
     val conversation_id: String? = null,
     val message_id: String? = null,
-    /** Empty for somebody without a name or a number. */
+    /** Empty for a photo, and for somebody without a name or a number. */
     val title: String = "",
     val text: String = "",
+    /** Whether the crew wrote [text] to the customer. */
+    val from_crew: Boolean = false,
     val at: String? = null,
     /** Whether [at] is a day without a time. */
     val all_day: Boolean = false,
     val amount_cents: Int? = null,
     val currency: String? = null,
+    /** How it ended, such as done, paid or accepted, or that it is late. Null for anything else open. */
+    val state: String? = null,
 )
 
 @Serializable

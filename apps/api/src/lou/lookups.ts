@@ -10,7 +10,7 @@
  */
 import { z } from "zod";
 
-import type { LouRecords } from "./records";
+import type { LouRecords, LouSource } from "./records";
 import { clip, dayText, moneyText, nameOf, shiftDay } from "./records";
 
 /** A read of one of our own routes. Null when this person can't see it or it isn't there. */
@@ -159,13 +159,26 @@ function dueText({ records }: Reading, task: Pick<TaskRow, "due_at" | "due_on" |
   return "no due date";
 }
 
+/** A finished task has no hour left to keep, and one past its day is late. */
+function taskTime({ records }: Reading, task: TaskRow): Pick<LouSource, "at" | "all_day" | "state"> {
+  const at = task.scheduled_at ?? task.due_at ?? null;
+  const day = task.due_on ?? (at && records.dayOf(at));
+  if (task.done) return { at: day ? `${day}T12:00:00Z` : null, all_day: true, state: "done" };
+  const isLate = task.due_on ? task.due_on < records.today : Boolean(task.due_at && Date.parse(task.due_at) < records.now);
+  const state = isLate ? "late" : null;
+  return at ? { at, all_day: false, state } : { at: day ? `${day}T12:00:00Z` : null, all_day: true, state };
+}
+
+/** Who wrote a text, so nobody reads the crew's own words as the customer's. */
+const writtenBy = (direction: string | undefined): Pick<LouSource, "kind" | "from_crew"> =>
+  ({ kind: direction === "note" ? "note" : "conversation", from_crew: direction === "outbound" });
+
 function taskLine(reading: Reading, task: TaskRow, customer?: string | null): string {
   const { records } = reading;
   const who = customer ?? task.contact?.name ?? null;
-  const at = task.scheduled_at ?? task.due_at ?? (task.due_on ? `${task.due_on}T12:00:00Z` : null);
   const mark = records.mark({
     kind: "task", id: task.id, title: clip(task.title, 120), text: who ?? "", conversation_id: task.conversation_id,
-    at, all_day: !task.scheduled_at && Boolean(task.due_on),
+    ...taskTime(reading, task),
   });
   const people = (task.assignee_ids ?? []).map((id) => personName(reading, id));
   return [
@@ -206,6 +219,8 @@ function paymentLine({ records }: Reading, row: PaymentRow, customer?: string): 
   const mark = records.mark({
     kind: "payment", id: row.id, title: who, text: row.description, conversation_id: row.conversation_id,
     at: row.paid_at ?? row.created_at, amount_cents: row.amount_cents, currency: row.currency,
+    // A link that ran out leaves the money owed.
+    state: row.state === "expired" ? null : row.state,
   });
   return `[${mark}] ${who}, ${moneyText(row.amount_cents, row.currency)} for "${clip(row.description, 120)}", ` +
     `${PAYMENT_WORDS[row.state] ?? row.state}, asked for ${records.time(row.created_at)}${row.paid_at ? `, paid ${records.time(row.paid_at)}` : ""}`;
@@ -216,6 +231,7 @@ function quoteLine({ records }: Reading, row: QuoteRow, customer?: string): stri
   const mark = records.mark({
     kind: "quote", id: row.id, title: who, text: row.description, conversation_id: row.conversation_id,
     at: row.sent_at ?? row.created_at, amount_cents: row.amount_cents, currency: row.currency,
+    state: row.effective_status,
   });
   return `[${mark}] Quote for ${who}, ${moneyText(row.amount_cents, row.currency)} for "${clip(row.description, 120)}", ` +
     `${row.effective_status}${row.sent_at ? `, sent ${records.time(row.sent_at)}` : ", not sent"}, runs out ${records.time(row.expires_at)}`;
@@ -226,7 +242,7 @@ function messageLine(reading: Reading, message: MessageRow, conversationId: stri
   const files = message.attachments?.length ?? 0;
   const names = (message.attachments ?? []).flatMap((file) => file.file_name ?? []);
   const mark = records.mark({
-    kind: "conversation", id: conversationId, message_id: message.id, title: customer, text: message.body,
+    ...writtenBy(message.direction), id: conversationId, message_id: message.id, title: customer, text: message.body,
     conversation_id: conversationId, at: message.created_at,
   });
   const crew = message.automated ? "Automatic text" : personName(reading, message.sent_by_user_id);
@@ -332,6 +348,8 @@ interface SearchRows {
   voicemails: { call_session_id: string; caller_e164: string | null; started_at: string; snippet: string }[];
 }
 
+const PICTURE = /\.(jpe?g|png|gif|webp|heic|heif)$/i;
+
 async function lookForWords({ read, records }: Reading, wanted: string): Promise<string> {
   const hits = await read<SearchRows>(`/search?q=${encodeURIComponent(wanted)}&limit=12`);
   if (!hits) return CANT_SEE;
@@ -342,7 +360,7 @@ async function lookForWords({ read, records }: Reading, wanted: string): Promise
     ...hits.conversations.map((row) => {
       const who = nameOf(row.contact);
       const mark = records.mark({
-        kind: "conversation", id: row.id, message_id: row.matched_message_id, title: who, text: row.snippet,
+        ...writtenBy(row.direction), id: row.id, message_id: row.matched_message_id, title: who, text: row.snippet,
         conversation_id: row.id, at: row.matched_at,
       });
       const by = { inbound: `${who} wrote`, note: `crew note about ${who}` }[row.direction] ?? `text to ${who}`;
@@ -353,9 +371,12 @@ async function lookForWords({ read, records }: Reading, wanted: string): Promise
     })}] ${records.time(row.started_at)}, voicemail from ${nameOf({ phone_e164: row.caller_e164 })}: "${clip(row.snippet)}"`),
     ...hits.tasks.map((row) => `[${records.mark({
       kind: "task", id: row.id, title: clip(row.title, 120), conversation_id: row.conversation_id,
+      state: row.done ? "done" : null,
     })}] Task "${clip(row.title, 160)}", ${row.done ? "done" : "open"}`),
     ...hits.attachments.map((row) => `[${records.mark({
-      kind: "file", id: row.id, title: row.file_name, conversation_id: row.conversation_id, at: row.created_at,
+      // A camera's name for a picture tells nobody anything, so the apps say "Photo".
+      ...(PICTURE.test(row.file_name) ? { kind: "photo", title: "" } : { kind: "file", title: row.file_name }),
+      id: row.id, conversation_id: row.conversation_id, at: row.created_at,
     })}] File "${clip(row.file_name, 120)}", added ${records.time(row.created_at)}`),
   ];
   return listed(`Found for "${clip(wanted, 60)}":`, lines, `Nothing has the words "${clip(wanted, 60)}".`);
@@ -388,7 +409,7 @@ async function lookAtTexts(reading: Reading, look: Extract<Look, { tool: "texts"
     const who = nameOf(row.contact);
     const last = row.last_message;
     const mark = records.mark({
-      kind: "conversation", id: row.id, message_id: last?.id ?? null, title: who, text: last?.body ?? "",
+      ...writtenBy(last?.direction), id: row.id, message_id: last?.id ?? null, title: who, text: last?.body ?? "",
       conversation_id: row.id, at: row.last_message_at,
     });
     const by = last?.direction === "inbound" ? "they wrote last" : "we wrote last";
@@ -456,6 +477,7 @@ async function lookAtSchedule(reading: Reading, look: Extract<Look, { tool: "sch
   const markOf = (task: PlannerRows["tasks"][number], on: string, start?: string) => records.mark({
     kind: "task", id: task.id, title: clip(task.title, 120), text: task.customer_text?.customer ?? "",
     at: start ? timeOn(records, on, start) : `${on}T12:00:00Z`, all_day: !start,
+    state: task.done ? "done" : null,
   });
   return plan.days.map((on) => {
     const bookings = plan.bookings.filter((row) => row.date === on && seen(row.assignee_id));
@@ -523,7 +545,7 @@ async function lookAtWaiting(reading: Reading): Promise<string> {
   const talk = (rows: QueueRow[]) => rows.map((row) => {
     const who = nameOf(row.contact);
     const mark = records.mark({
-      kind: "conversation", id: row.conversation_id, message_id: row.last_message?.id ?? null, title: who,
+      ...writtenBy(row.last_message?.direction), id: row.conversation_id, message_id: row.last_message?.id ?? null, title: who,
       text: row.last_message?.body ?? "", conversation_id: row.conversation_id, at: row.last_message_at,
     });
     return `[${mark}] ${who}, since ${records.time(row.last_message_at)}${row.last_message ? `: "${clip(row.last_message.body, 160)}"` : ""}`;

@@ -10,7 +10,10 @@ import type { BillingCurrency } from "@loonext/shared";
 
 import { instantAt, wallClock } from "../tasks/planner";
 
-export type LouSourceKind = "conversation" | "task" | "contact" | "call" | "payment" | "quote" | "file";
+export type LouSourceKind = "conversation" | "note" | "task" | "contact" | "call" | "payment" | "quote" | "file" | "photo";
+
+/** What a row says beside its name. An open thing has nothing to say, unless it is late. */
+const SIGNED = new Set(["done", "late", "paid", "refunded", "disputed", "cancelled", "accepted", "declined", "expired", "withdrawn"]);
 
 /** One row under an answer. The apps draw it and open what it points at. */
 export interface LouSource {
@@ -20,15 +23,19 @@ export interface LouSource {
   conversation_id: string | null;
   /** The text the row is about, so the conversation opens at it. */
   message_id: string | null;
-  /** Who or what it is about, in the workspace's own words. */
+  /** Who or what it is about, in the workspace's own words. Empty when there are none. */
   title: string;
   /** The words that matter, or empty. */
   text: string;
+  /** Whether the crew wrote `text` to the customer, and not the other way round. */
+  from_crew: boolean;
   at: string | null;
   /** Whether `at` is a day without a time. */
   all_day: boolean;
   amount_cents: number | null;
   currency: string | null;
+  /** late, done, paid, refunded, disputed, cancelled, accepted, declined, expired or withdrawn. Otherwise null. */
+  state: string | null;
 }
 
 const LINE_CHARS = 320;
@@ -79,11 +86,12 @@ export class LouRecords {
     const mark = `r${this.#marks.size + 1}`;
     this.#marks.set(key, mark);
     this.#sources.set(mark, {
-      conversation_id: null, message_id: null, at: null, all_day: false, amount_cents: null, currency: null,
+      conversation_id: null, message_id: null, from_crew: false, at: null, all_day: false, amount_cents: null, currency: null,
       ...source,
       // The apps have their own words for somebody unknown.
       title: source.title === NOBODY ? "" : source.title,
       text: clip(source.text, SOURCE_CHARS),
+      state: source.state && SIGNED.has(source.state) ? source.state : null,
     });
     return mark;
   }
@@ -123,6 +131,24 @@ export class LouRecords {
       hour: "numeric", minute: "2-digit",
     }).format(new Date(at)).replaceAll("\u202F", " ");
   }
+}
+
+/**
+ * The rows with the customer's name taken off, once the answer has said it and
+ * they are all about that one person. What each row is for then leads.
+ */
+export function withoutTheName(rows: LouSource[], answer: string): LouSource[] {
+  const names = new Set(rows.flatMap((row) => {
+    if (row.kind === "file" || row.kind === "photo") return [];
+    return row.kind === "task" ? row.text : row.title;
+  }));
+  const [name] = names;
+  if (rows.length < 2 || names.size !== 1 || !name || !answer.includes(name.split(" ")[0])) return rows;
+  return rows.map((row) => {
+    if (row.kind === "task") return { ...row, text: "" };
+    const isMoney = row.kind === "payment" || row.kind === "quote";
+    return isMoney && row.text ? { ...row, title: row.text, text: "" } : row;
+  });
 }
 
 /** "Mon, Dec 28, 2026" */

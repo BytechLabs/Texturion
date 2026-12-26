@@ -19,7 +19,7 @@ import type { getDb } from "../db";
 import type { Env } from "../env";
 import { LOOK_GUIDE, parseLook, runLook } from "./lookups";
 import type { Look, LouAsker, LouRead } from "./lookups";
-import { clip, LouRecords } from "./records";
+import { clip, LouRecords, withoutTheName } from "./records";
 import type { LouSource } from "./records";
 
 export { GEMMA_MODEL as ASK_LOU_MODEL, LLAMA_MODEL as ASK_LOU_FALLBACK_MODEL } from "../ai/models";
@@ -40,7 +40,7 @@ export const ASK_LOU_FIXED_CHARS = 13_500;
 /** Low on purpose: names, numbers and French take more tokens than English prose. */
 const CHARS_PER_TOKEN = 3;
 const EARLIER_ANSWER_CHARS = 600;
-const SOURCES_SHOWN = 5;
+const SOURCES_SHOWN = 8;
 const CALL_TIMEOUT_MS = 15_000;
 const QUESTION_TIMEOUT_MS = 45_000;
 
@@ -87,9 +87,11 @@ How to answer:
 - Look before you answer anything about customers, texts, calls, tasks, money or the workspace. Never guess.
 - Use only what the records say. If they don't say, say you couldn't find it and where you looked.
 - Never add up amounts yourself. Use a total only when the records give one.
-- Say what was asked for first, in one or two short sentences. For a list, one short line each, eight at most, and say how many more there are.
+- Say what was asked for first, in one or two short sentences.
+- The app shows the records in "sources" under your answer, as rows with the name, what it is, and the amount or date. So don't list them again: for a list, say in one sentence how many there are, with the total when the records give one, or which one matters most. Every one you count belongs in "sources".
+- Only things with no record of their own, such as who is off, go in the answer as a list: one short line each, ${SOURCES_SHOWN} at most.
 - Plain text only. No markdown, no links, no record marks like r3 in the answer.
-- "sources" holds the marks of the records the answer came from, the most useful first, five at most.
+- "sources" holds the marks of the records the answer came from, the most useful first. A list needs every one, up to ${SOURCES_SHOWN}. Any other answer needs only the ones it rests on, three at most.
 - Answer in the language of the question. Write dates and times the way people say them, such as "Thursday at 9 AM".
 - Say "task", never "job".
 - You can only look things up. You can't send, change, book or delete anything yet. If somebody asks for that, say so in one sentence and add what you can find that helps.
@@ -204,7 +206,7 @@ export async function askLou(
     if ("answer" in step) {
       const invented = inventedAmounts(step.answer, `${said}\n${records.text}`);
       if (invented.length === 0) {
-        return { ok: true, answer: step.answer, sources: sourcesOf(step.sources, records) };
+        return { ok: true, answer: step.answer, sources: withoutTheName(sourcesOf(step.sources, records), step.answer) };
       }
       if (last) return { ok: false, reason: "unusable_output" };
       messages.push(

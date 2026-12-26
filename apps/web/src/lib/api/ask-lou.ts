@@ -13,7 +13,10 @@ import { keys } from "./keys";
 export const ASK_LOU_QUESTION_CHARS = 500;
 const EARLIER = 3;
 
-export type LouSourceKind = "conversation" | "task" | "contact" | "call" | "payment" | "quote" | "file";
+export type LouSourceKind = "conversation" | "note" | "task" | "contact" | "call" | "payment" | "quote" | "file" | "photo";
+
+export type LouSourceState =
+  | "late" | "done" | "paid" | "refunded" | "disputed" | "cancelled" | "accepted" | "declined" | "expired" | "withdrawn";
 
 /** A record behind an answer. Mirrors `LouSource` in apps/api/src/lou/records.ts. */
 export interface LouSource {
@@ -21,14 +24,18 @@ export interface LouSource {
   id: string;
   conversation_id: string | null;
   message_id: string | null;
-  /** Empty for somebody without a name or a number. */
+  /** Empty for a picture, and for somebody without a name or a number. */
   title: string;
   text: string;
+  /** Whether the crew wrote `text` to the customer. */
+  from_crew: boolean;
   at: string | null;
   /** Whether `at` is a day without a time. */
   all_day: boolean;
   amount_cents: number | null;
   currency: string | null;
+  /** How it ended, or that it is late. Null for anything else open. */
+  state: LouSourceState | null;
 }
 
 export type AskLouReason =

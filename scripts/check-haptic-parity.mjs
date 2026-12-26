@@ -70,6 +70,7 @@ const AREAS = {
   contacts: "Contacts",
   foryou: "ForYou",
   inbox: "Inbox",
+  lou: "Lou",
   notifications: "Notifications",
   onboarding: "Onboarding",
   payments: "Payments",

@@ -53,7 +53,6 @@ import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
-import com.loonext.android.ui.common.LouIcon
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.RowDivider
@@ -221,7 +220,6 @@ private fun AskingIsOff(canTurnOn: Boolean, turnOn: suspend () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     EmptyState(
         title = t("shell.louAskOff"),
-        icon = LouIcon,
         description = if (canTurnOn) null else t("shell.louAskOffHow"),
         action = if (!canTurnOn) {
             null

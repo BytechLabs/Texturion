@@ -16,6 +16,8 @@ import type { Env } from "../env";
 import { ASK_LOU_MODEL, askLou } from "./ask";
 import { CREW_QUESTIONS } from "./crew-questions";
 import type { CrewQuestion } from "./crew-questions";
+import type { LouSource } from "./records";
+import { moneyText } from "./records";
 import { SAMPLE_ASKER, SAMPLE_NOW, SAMPLE_TIMEZONE, sampleRead } from "./sample-workspace";
 
 const PASS_MARK = 0.85;
@@ -48,6 +50,9 @@ const db = {
 const says = (text: string, need: string | string[]) =>
   [need].flat().some((words) => text.toLowerCase().includes(words.toLowerCase()));
 
+const rowText = ({ title, text, amount_cents: cents, currency }: LouSource) =>
+  `${title} ${text} ${cents !== null && currency ? moneyText(cents, currency) : ""}`;
+
 async function mark(row: CrewQuestion): Promise<{ right: boolean; line: string }> {
   const start = Date.now();
   const result = await askLou({ AI: { run } } as unknown as Env, db, {
@@ -55,14 +60,16 @@ async function mark(row: CrewQuestion): Promise<{ right: boolean; line: string }
     now: SAMPLE_NOW, asker: SAMPLE_ASKER, read: sampleRead, question: row.question, earlier: [],
   });
   const said = result.ok ? result.answer : `(${result.reason})`;
-  const missing = row.needs.filter((need) => !says(said, need));
-  const wrong = (row.never ?? []).filter((words) => says(said, words));
+  // The rows under an answer are part of what it tells somebody.
+  const shown = `${said}\n${result.ok ? result.sources.map((source) => rowText(source)).join("\n") : ""}`;
+  const missing = row.needs.filter((need) => !says(shown, need));
+  const wrong = (row.never ?? []).filter((words) => says(shown, words));
   const right = result.ok && missing.length === 0 && wrong.length === 0;
   const why = [missing.length > 0 && `missing ${JSON.stringify(missing)}`, wrong.length > 0 && `says ${JSON.stringify(wrong)}`]
     .filter(Boolean).join(", ");
   return {
     right,
-    line: `${right ? "right" : "WRONG"} ${((Date.now() - start) / 1000).toFixed(1)}s  ${row.question}\n      ${said.replaceAll("\n", " / ")}${why ? `\n      ${why}` : ""}`,
+    line: `${right ? "right" : "WRONG"} ${((Date.now() - start) / 1000).toFixed(1)}s  ${row.question}\n      ${shown.trim().replaceAll("\n", " / ")}${why ? `\n      ${why}` : ""}`,
   };
 }
 

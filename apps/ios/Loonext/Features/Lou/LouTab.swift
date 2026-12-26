@@ -262,7 +262,6 @@ private struct AskingIsOff: View {
             EmptyState(
                 title: t("shell.louAskOff"),
                 description: canTurnOn ? nil : t("shell.louAskOffHow"),
-                systemImage: "circle.dotted",
                 actionTitle: canTurnOn ? t("shell.louAskTurnOn") : nil,
                 action: canTurnOn ? { save() } : nil
             )

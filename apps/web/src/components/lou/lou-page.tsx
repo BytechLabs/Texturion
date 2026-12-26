@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ItemRow } from "@/components/ui/item-row";
 import { LoadError } from "@/components/ui/load-error";
-import { LouIcon } from "@/components/ui/lou-icon";
 import { PageFrame } from "@/components/ui/page-frame";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -102,7 +101,6 @@ function AskingIsOff() {
   return (
     <EmptyState
       className="grow"
-      icon={<LouIcon strokeWidth={1.75} />}
       title={t("shell.louAskOff")}
       description={canTurnOn ? undefined : t("shell.louAskOffHow")}
       action={

@@ -7,12 +7,33 @@ private struct SourceKind {
 
 private let sourceKinds: [String: SourceKind] = [
     "conversation": SourceKind(icon: "message", name: "trash.kindConversation"),
-    "task": SourceKind(icon: "checkmark.square", name: "shell.louSourceTask"),
+    "note": SourceKind(icon: "note.text", name: "thread.modeNote"),
+    "task": SourceKind(icon: "list.clipboard", name: "shell.louSourceTask"),
     "contact": SourceKind(icon: "person", name: "trash.kindContact"),
     "call": SourceKind(icon: "phone.arrow.down.left", name: "trash.kindCall"),
     "payment": SourceKind(icon: "dollarsign.circle", name: "shell.louSourcePayment"),
     "quote": SourceKind(icon: "doc.text", name: "shell.louSourceQuote"),
     "file": SourceKind(icon: "paperclip", name: "trash.kindFile"),
+    "photo": SourceKind(icon: "photo", name: "thread.photo"),
+]
+
+private struct SourceState {
+    let name: String
+    let icon: String
+    var tone = PillTone.neutral
+}
+
+private let sourceStates: [String: SourceState] = [
+    "late": SourceState(name: "contactsTasks.overdue", icon: "exclamationmark.triangle", tone: .warn),
+    "done": SourceState(name: "contactsTasks.timelineDone", icon: "checkmark"),
+    "paid": SourceState(name: "payments.statePaid", icon: "checkmark"),
+    "accepted": SourceState(name: "quotes.statusAccepted", icon: "checkmark"),
+    "refunded": SourceState(name: "payments.stateRefunded", icon: "exclamationmark.triangle", tone: .warn),
+    "disputed": SourceState(name: "payments.stateDisputed", icon: "exclamationmark.triangle", tone: .warn),
+    "cancelled": SourceState(name: "payments.stateCancelled", icon: "xmark"),
+    "declined": SourceState(name: "quotes.statusDeclined", icon: "xmark"),
+    "expired": SourceState(name: "quotes.statusExpired", icon: "xmark"),
+    "withdrawn": SourceState(name: "quotes.statusWithdrawn", icon: "xmark"),
 ]
 
 /// One question and what Lou said: the answer first, then the records it came from.
@@ -102,14 +123,34 @@ private struct LouSourceRow: View {
     var body: some View {
         let value = sourceValue(source, locale: appLocale)
         ItemRow(
-            title: source.title.isEmpty ? AppStrings.translate(appLocale, "trash.unknownContact") : source.title,
-            detail: source.text.isEmpty ? nil : TimedText(visible: source.text, spoken: source.text),
+            title: title,
+            detail: text.isEmpty ? nil : TimedText(visible: text, spoken: text),
             value: value?.visible,
             valueSpoken: value?.spoken,
             onOpen: onOpen,
             leading: { icon },
-            sign: { EmptyView() }
+            sign: { sign }
         )
+    }
+
+    private var text: String {
+        guard source.from_crew else { return source.text }
+        return AppStrings.translate(appLocale, "inbox.rowPreviewYou", ["body": source.text])
+    }
+
+    private var title: String {
+        guard source.title.isEmpty else { return source.title }
+        return AppStrings.translate(appLocale, source.kind == "photo" ? "thread.photo" : "trash.unknownContact")
+    }
+
+    /// What has ended is signed, and what is late. Anything else open is what a row means by itself.
+    @ViewBuilder
+    private var sign: some View {
+        if source.kind == "note" {
+            StatusPill(label: AppStrings.translate(appLocale, "thread.modeNote"), tone: .neutral)
+        } else if let state = source.state.flatMap({ sourceStates[$0] }) {
+            StatusPill(label: AppStrings.translate(appLocale, state.name), tone: state.tone, systemImage: state.icon)
+        }
     }
 
     /// A kind this version doesn't know still opens its conversation.
@@ -121,6 +162,7 @@ private struct LouSourceRow: View {
                 .foregroundStyle(BrandColor.muted600)
                 .frame(width: 24)
                 .accessibilityLabel(AppStrings.translate(appLocale, kind.name))
+                .accessibilityHidden(source.kind == "photo" || source.kind == "note")
         }
     }
 }

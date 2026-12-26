@@ -31,7 +31,7 @@ vi.mock("@/lib/company/provider", () => ({
 function source(over: Partial<LouSource>): LouSource {
   return {
     kind: "conversation", id: "source-1", conversation_id: "conversation-1", message_id: null, title: "Maria Alvarez",
-    text: "", at: null, all_day: false, amount_cents: null, currency: null, ...over,
+    text: "", from_crew: false, at: null, all_day: false, amount_cents: null, currency: null, state: null, ...over,
   };
 }
 
@@ -120,6 +120,31 @@ describe("asking", () => {
 });
 
 describe("the records behind an answer", () => {
+  it("says which words are the crew's own", async () => {
+    page.apiFetch.mockResolvedValue(answered("Here.",
+      source({ id: "ours", text: "It comes to $900.", from_crew: true }), source({ id: "hers", text: "That works." }),
+      source({ kind: "note", id: "note", text: "Dog in the yard" })));
+    show();
+    type("What about Maria?");
+    const [ours, hers, note] = await screen.findAllByRole("link", { name: /Maria Alvarez/ });
+    expect(ours.textContent).toContain(`${t("inbox.rowPreviewYou")}It comes to $900.`);
+    expect(hers.textContent).not.toContain(t("inbox.rowPreviewYou"));
+    expect(note.textContent).toContain(t("thread.modeNote"));
+  });
+
+  it("signs what has ended, says nothing about what is open, and calls a picture a photo", async () => {
+    page.apiFetch.mockResolvedValue(answered("Here.",
+      source({ kind: "payment", id: "paid", title: "First half", state: "paid" }),
+      source({ kind: "payment", id: "owed", title: "Second half" }),
+      source({ kind: "photo", id: "photo", title: "" })));
+    show();
+    type("What about Maria?");
+    await screen.findByRole("link", { name: new RegExp(`First half.*${t("payments.statePaid")}`) });
+    expect(screen.getAllByText(t("payments.statePaid"))).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /Second half/ }).textContent).not.toContain(t("payments.stateWaiting"));
+    expect(screen.getAllByText(t("thread.photo"))).toHaveLength(1);
+  });
+
   it.each([
     ["a text", source({ message_id: "message-1" }), "/inbox/conversation-1?message=message-1"],
     ["a task", source({ kind: "task" }), "/lou?task=source-1"],

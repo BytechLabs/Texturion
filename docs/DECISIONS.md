@@ -11610,6 +11610,7 @@ Lou did six small things and couldn't be asked anything. The Lou page was a list
 
 - **The Lou page is one box to ask in.** Its switches are in Settings, Lou, one press away.
 - **An answer shows the records it came from**, and pressing one opens it. An answer with a sum of money that is in none of the records Lou read is never shown.
+- **The answer is a sentence and the rows are the list**, so names and amounts aren't told twice. A row has a sign only when the thing has ended, such as done or paid.
 - **Lou sees what the person asking can see.** It reads through the same requests the apps make, with that person's own sign-in, so nothing has to be kept in step.
 - **It only reads.** It can't send, change or book anything yet. When it can, whatever reaches a customer waits for a press.
 - **Nothing asked or answered is kept.** It is there until the app is closed or somebody signs out, so a crew member can ask freely.
