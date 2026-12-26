@@ -100,7 +100,6 @@ struct MemberOrientationSheet: View {
                         fact("tray", "shell.orientationInbox")
                         fact("phone", "shell.orientationNumber")
                         fact("note.text", "shell.orientationNotes")
-                        if ask.askable { fact("bell", "shell.orientationNotifications") }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,7 +129,8 @@ struct MemberOrientationSheet: View {
             }
         }
         .padding(24)
-        .presentationDetents([.medium, .large])
+        // A note makes it taller than half the screen.
+        .presentationDetents([joiningNoteText(joining) == nil ? PresentationDetent.medium : .fraction(0.65), .large])
     }
 
     private func fact(_ icon: String, _ key: String) -> some View {

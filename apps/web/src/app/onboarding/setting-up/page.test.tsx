@@ -89,3 +89,16 @@ it("does not ask again, or ask anyone else", () => {
   renderPage({}, "admin");
   expect(screen.queryByText(QUESTION)).toBeNull();
 });
+
+it("shows only the number to a Canadian business that owes no registration", () => {
+  renderPage({});
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getByRole("link", { name: "Open your inbox" }).dataset.variant).toBe("default");
+});
+
+it("fills the button of the step that needs them, and asks nothing else", () => {
+  renderPage({ country: "US", us_texting_enabled: true });
+  expect(screen.getByRole("link", { name: "Continue setup" }).dataset.variant).toBe("default");
+  expect(screen.getByRole("link", { name: "Open your inbox" }).dataset.variant).toBe("outline");
+  expect(screen.queryByText(QUESTION)).toBeNull();
+});

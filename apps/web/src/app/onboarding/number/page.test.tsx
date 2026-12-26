@@ -160,8 +160,17 @@ it("asks for a pick before moving on", () => {
 
 it("takes someone bringing a number straight to the transfer", () => {
   renderStep();
-  fireEvent.click(screen.getByRole("button", { name: /Already have a business number/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Other numbers" }));
+  fireEvent.click(screen.getByRole("button", { name: "Use the number I already have" }));
   expect(saveDraft).toHaveBeenCalledWith({ mode: "port" });
+  expect(push).toHaveBeenCalledWith("/onboarding/port");
+});
+
+it("offers their own number straight away where Canada hides the digits", () => {
+  local.areaCode = "416";
+  renderStep();
+  expect(screen.queryByRole("button", { name: "Other numbers" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Use the number I already have" }));
   expect(push).toHaveBeenCalledWith("/onboarding/port");
 });
 

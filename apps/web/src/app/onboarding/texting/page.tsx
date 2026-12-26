@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -156,9 +155,6 @@ export default function TextingDetailsPage() {
                 <FormControl>
                   <Textarea rows={3} {...field} />
                 </FormControl>
-                <FormDescription>
-                  {t("onboarding.messageFlowHint")}
-                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -185,9 +181,6 @@ export default function TextingDetailsPage() {
                 <FormControl>
                   <Textarea rows={2} {...field} />
                 </FormControl>
-                <FormDescription>
-                  {t("onboarding.sample2Hint")}
-                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -205,7 +198,7 @@ export default function TextingDetailsPage() {
           >
             {saveRegistration.isPending
               ? t("common.saving")
-              : t("onboarding.saveAndContinue")}
+              : t("onboarding.continue")}
           </Button>
         </form>
       </Form>

@@ -1,23 +1,19 @@
 package com.loonext.android.features.inbox
 
 import android.content.Context
-import com.loonext.android.ui.common.PaperCard
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,20 +25,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.data.MeRepository
-import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Me
+import com.loonext.android.core.i18n.t
 import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.ItemRow
+import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.rememberHaptics
 import kotlinx.coroutines.CancellationException
@@ -61,9 +55,8 @@ import kotlinx.coroutines.CancellationException
  * The derivations and the copy live in `GettingStartedLogic.kt`; this file is
  * only the surface.
  *
- * *Applying: the Goal Gradient Effect — the bar is visible and neither list
- * starts at zero for somebody who has already done something. Zen of Clarity —
- * no card at all once there is nothing left to say.*
+ * *Applying: Zen of Clarity — one line with the next step until somebody asks
+ * for the list, and no card at all once there is nothing left to say.*
  */
 
 private const val PREFS = "loonext.getting-started"
@@ -158,7 +151,6 @@ fun GettingStartedCard(
     companyId: String,
     kind: StartedAudience,
     modifier: Modifier = Modifier,
-    footer: String? = null,
 ) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
@@ -167,141 +159,97 @@ fun GettingStartedCard(
     var dismissed by remember(companyId, kind) {
         mutableStateOf(readDismissed(context, companyId, kind))
     }
-    var showAll by rememberSaveable(companyId, kind) { mutableStateOf(false) }
+    var isOpen by rememberSaveable(companyId, kind) { mutableStateOf(false) }
 
     if (dismissed || steps.isEmpty() || stepsComplete(steps)) return
 
-    val doneCount = steps.count { it.done }
-    // Read out here rather than inside `semantics { }`: that lambda is not
-    // composition, so the catalogue cannot be reached from inside it.
-    val dismissLabel = t("inbox.startedDismissAria", "title" to title.lowercase())
+    val next = steps.first { !it.done }
+    // Read out here: `semantics { }` is not composition, so it can't reach the catalogue.
     val stepDone = t("inbox.startedStepDone")
     val stepNotDone = t("inbox.startedStepNotDone")
 
     PaperCard(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        t(
-                            "inbox.startedProgress",
-                            "done" to doneCount.toString(),
-                            "total" to steps.size.toString(),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                CardIconButton(
-                    if (showAll) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    label = if (showAll) t("inbox.startedShowLess") else t("inbox.startedShowAll"),
+        Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            ItemRow(
+                title = if (isOpen) title else t("inbox.startedNext", "step" to next.label),
+                modifier = Modifier.weight(1f).padding(end = if (isOpen) 0.dp else 14.dp),
+                isExpanded = isOpen,
+            ) {
+                haptics.tap()
+                isOpen = !isOpen
+            }
+            if (isOpen) {
+                IconButton(
+                    onClick = {
+                        haptics.tap()
+                        markDismissed(context, companyId, kind)
+                        dismissed = true
+                    },
+                    modifier = Modifier.asButton(),
                 ) {
-                    haptics.tap()
-                    showAll = !showAll
-                }
-                CardIconButton(Icons.Outlined.Close, label = dismissLabel) {
-                    haptics.tap()
-                    markDismissed(context, companyId, kind)
-                    dismissed = true
+                    Icon(
+                        Icons.Outlined.Close,
+                        contentDescription = t("inbox.startedDismissAria", "title" to title.lowercase()),
+                        modifier = Modifier.size(IconSize.Default),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-
-            // Progress you can see, not only count. The bar is the momentum;
-            // the numbers above are the detail.
-            Spacer(Modifier.height(10.dp))
-            LinearProgressIndicator(
-                progress = { doneCount.toFloat() / steps.size.toFloat() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    // The "4 of 5 done" line above already says it, so the bar stays silent.
-                    .semantics { hideFromAccessibility() },
-            )
-
-            shownSteps(steps, showAll).forEach { step ->
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Surface(
-                        color = if (step.done) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.surface,
-                        border = if (step.done) null
-                        else androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outline,
-                        ),
-                        shape = CircleShape,
-                        modifier = Modifier.size(16.dp),
-                    ) {
-                        if (step.done) {
-                            Icon(
-                                Icons.Filled.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.padding(3.dp),
-                            )
-                        }
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            step.label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (step.done) MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.onSurface,
-                            textDecoration = if (step.done) TextDecoration.LineThrough else null,
-                            modifier = Modifier.semantics {
-                                contentDescription =
-                                    step.label + if (step.done) stepDone else stepNotDone
-                            },
-                        )
-                        if (!step.done && step.hint != null) {
-                            Text(
-                                step.hint,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+        }
+        if (isOpen) {
+            Column(
+                Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                steps.forEach { step ->
+                    StepRow(
+                        step = step,
+                        hint = step.hint.takeIf { step == next },
+                        spoken = step.label + if (step.done) stepDone else stepNotDone,
+                    )
                 }
-            }
-
-            if (footer != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    footer,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
 }
 
 @Composable
-private fun CardIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Surface(
-        color = Color.Transparent,
-        modifier = Modifier
-            .size(32.dp)
-            .asButton()
-            .semantics { contentDescription = label },
-        onClick = onClick,
-        shape = CircleShape,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            modifier = Modifier.padding(8.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun StepRow(step: StartedStep, hint: String?, spoken: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Surface(
+            color = if (step.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+            border = if (step.done) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            shape = CircleShape,
+            modifier = Modifier.padding(top = 2.dp).size(16.dp),
+        ) {
+            if (step.done) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.padding(3.dp),
+                )
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                step.label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (step.done) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                textDecoration = if (step.done) TextDecoration.LineThrough else null,
+                modifier = Modifier.semantics { contentDescription = spoken },
+            )
+            if (hint != null) {
+                Text(
+                    hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }

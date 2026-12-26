@@ -170,8 +170,38 @@ final class SetupTests: XCTestCase {
             email_state: nil, company: nil
         )
         try await picture("setup closed", WorkspaceSetup(me: owner), until: nil)
-        try await picture("setup business", WorkspaceSetup(me: me), until: "GET /v1/available-numbers")
+        try await picture("setup name", WorkspaceSetup(me: me), until: nil)
         try await picture("setup plan", WorkspaceSetup(me: me, companyId: "c1"), until: "GET /v1/port-requests")
+    }
+
+    func testTheNumberPagesInBothThemes() async throws {
+        try await keepPictures(
+            "setup number",
+            height: 844,
+            answers: [
+                "GET /v1/area-codes": #"{"data":[\#(austin)]}"#,
+                "GET /v1/available-numbers": numbers((1 ... 8).map { "+1512555010\($0)" }),
+            ],
+            until: "GET /v1/available-numbers"
+        ) { server in
+            NumberStep(
+                repo: repository(server),
+                pick: .constant(NumberPick(country: "US", areaCode: "512", e164: "+15125550101")),
+                onContinue: { _ in },
+                onUseOwn: {},
+                onBack: {},
+                onSignOut: {}
+            )
+        }
+        try await keepPictures("setup own number", height: 844) { server in
+            OwnNumberStep(
+                repo: repository(server),
+                number: .constant("(512) 555-0177"),
+                onMove: { _, _ in throw URLError(.badServerResponse) },
+                onBack: {},
+                onSignOut: {}
+            )
+        }
     }
 
     private func picture(_ name: String, _ setup: WorkspaceSetup, until lastRequest: String?) async throws {

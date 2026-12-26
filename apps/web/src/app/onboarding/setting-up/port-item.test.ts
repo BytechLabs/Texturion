@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { PORT_CHECKOUT_TIMELINE_KEYS } from "@/components/porting/copy";
 import { makeTranslate } from "@/i18n/translate";
 import type { PortRequest } from "@/lib/api/types";
 
@@ -194,10 +193,7 @@ it.each([
   "uses the same transfer window before and after payment in %s",
   (locale, windowText) => {
     const t = makeTranslate(locale);
-    const checkout = PORT_CHECKOUT_TIMELINE_KEYS.map((key) => t(key));
-    const reviewWindow = portChecklistCopy(t).inReviewWindow;
-
-    expect(reviewWindow).toContain(windowText);
-    expect(checkout.filter((line) => line.includes(windowText))).toEqual([reviewWindow]);
+    expect(t("onboarding.startsWhenMoved")).toContain(windowText);
+    expect(portChecklistCopy(t).inReviewWindow).toContain(windowText);
   },
 );

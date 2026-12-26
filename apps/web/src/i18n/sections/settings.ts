@@ -278,7 +278,7 @@ export const settingsEn = {
   closeWorkspaceDescription:
     "Ends the account for everyone. You can reopen it for 30 days.",
   closeWorkspaceKept:
-    "Your phone numbers and everything else are kept for 30 days. Log in " +
+    "Your phone numbers and everything else are kept for 30 days. Sign in " +
     "before then to reopen it.",
   closeWorkspaceErased:
     "After that, everything is erased and other businesses can get your numbers.",
@@ -292,7 +292,7 @@ export const settingsEn = {
   closeWorkspaceKeep: "Keep it",
   closeWorkspaceClosing: "Closing…",
   closeWorkspaceConfirmAction: "Close workspace",
-  closeWorkspaceDone: "Workspace closed. Log in before {when} to reopen it.",
+  closeWorkspaceDone: "Workspace closed. Sign in before {when} to reopen it.",
   closeWorkspaceReceipt: "We've emailed you the details and the date.",
   closeWorkspaceFailed: "Couldn't close the workspace. Try again in a moment.",
 

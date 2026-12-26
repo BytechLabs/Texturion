@@ -74,7 +74,6 @@ internal fun MoveNumberStep(
         if (!moving.check.messaging_capable) Note(t("settingsMore.mayNotText"))
         LabeledSwitchRow(
             label = t("settingsMore.wantBridge"),
-            supporting = t("settingsMore.wantBridgeSupporting"),
             checked = wantsTemporaryNumber,
             onCheckedChange = { wantsTemporaryNumber = it },
             enabled = !saving,

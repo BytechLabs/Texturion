@@ -6,7 +6,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { makeTranslate } from "@/i18n/translate";
 import { PLAN_PRICING } from "@/lib/api/types";
 import type { CompanyView } from "@/lib/api/types";
@@ -92,9 +91,7 @@ function renderPlan(company: Partial<CompanyView>, currency: BillingCurrency = "
   wizard.currency = currency;
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <TooltipProvider>
-        <PlanStepPage />
-      </TooltipProvider>
+      <PlanStepPage />
     </QueryClientProvider>,
   );
 }
@@ -133,22 +130,34 @@ describe(planCards, () => {
   });
 });
 
+/** What the row with this label comes to. */
+function amount(label: string) {
+  return screen.getByText(label).nextElementSibling?.textContent;
+}
+
 describe("the plan step", () => {
   it("shows a US business the fee it owes and the guarantee under the button", () => {
     renderPlan(US_COMPANY);
-    const fee = formatMoney(US_REGISTRATION_FEE_CENTS.usd, "usd", "usd");
-    expect(screen.getByText(new RegExp(`\\+ \\${fee} one-time fee`))).toBeInstanceOf(HTMLElement);
-    expect(screen.queryByRole("checkbox")).toBeNull();
-    const button = screen.getByRole("button", { name: "Continue to checkout" });
+    expect(amount("US registration, one time")).toBe(formatMoney(US_REGISTRATION_FEE_CENTS.usd, "usd", "usd"));
+    expect(amount("Due today, before tax")).toBe(
+      formatMoney(PLAN_PRICE_CENTS.usd.starter + US_REGISTRATION_FEE_CENTS.usd, "usd", "usd"),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Pro/ }));
+    expect(amount("Due today, before tax")).toBe(
+      formatMoney(PLAN_PRICE_CENTS.usd.pro + US_REGISTRATION_FEE_CENTS.usd, "usd", "usd"),
+    );
+    expect(screen.queryByRole("switch")).toBeNull();
+    const button = screen.getByRole("button", { name: "Continue to payment" });
     expect(button.nextElementSibling?.textContent).toBe(MONEY_BACK);
   });
 
   it("lets a Canadian business add US texting, with its fee, and leaves it off", async () => {
     renderPlan(CANADIAN_COMPANY, "cad");
-    const usTexting = screen.getByRole("checkbox", { name: /Text customers with US numbers/ });
-    const fee = formatMoney(US_REGISTRATION_FEE_CENTS.usd, "usd", "cad");
+    const usTexting = screen.getByRole("switch", { name: /Text customers with US numbers/ });
+    const fee = formatMoney(US_REGISTRATION_FEE_CENTS.cad, "cad", "cad");
     expect(usTexting.getAttribute("aria-checked")).toBe("false");
     expect(usTexting.closest("label")?.textContent).toContain(fee);
+    expect(screen.queryByText("Due today, before tax")).toBeNull();
     fireEvent.click(usTexting);
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith({ companyId: "company-1", us_texting_enabled: true }),

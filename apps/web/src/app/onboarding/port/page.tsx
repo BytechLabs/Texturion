@@ -2,22 +2,19 @@
 
 import { NANP_AREA_CODES } from "@loonext/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { portabilityFailCopy, portabilityOkCopy } from "@/components/porting/copy";
+import { portabilityFailCopy } from "@/components/porting/copy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { useT } from "@/i18n/provider";
 import { trackOnboardingStepCompleted } from "@/lib/analytics/events";
 import { useCreateCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import { keys } from "@/lib/api/keys";
-import type { PortabilityCheck } from "@/lib/api/types";
 import { writeCompanyCookie } from "@/lib/company/cookie";
 import { formatPhone } from "@/lib/format/phone";
 import {
@@ -54,7 +51,8 @@ export default function PortNumberPage() {
   const [raw, setRaw] = useState("");
   const [seeded, setSeeded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<PortabilityCheck | null>(null);
+  /** Why the carrier won't let this number go. */
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const { draft } = onboarding;
@@ -79,7 +77,7 @@ export default function PortNumberPage() {
 
   async function checkAndContinue() {
     setError(null);
-    setResult(null);
+    setRefusal(null);
     if (!e164) {
       setError(t("onboarding.portEnterNumberError"));
       return;
@@ -117,13 +115,13 @@ export default function PortNumberPage() {
 
       // Run the portability check now that a company exists (§8.1 step 1).
       const check = await apiFetchCheck(activeCompanyId, e164);
-      setResult(check);
-      if (check.portable) {
-        onboarding.savePortDraft({
-          phoneE164: e164,
-          isWireless: check.is_wireless,
-        });
+      if (!check.portable) {
+        setRefusal(portabilityFailCopy(check.reason, t));
+        return;
       }
+      onboarding.savePortDraft({ phoneE164: e164, isWireless: check.is_wireless });
+      trackOnboardingStepCompleted("port_number");
+      router.push("/onboarding/port/carrier");
     } catch (error_) {
       // Actionable validation messages (e.g. not-portable, bad number) pass
       // through; a server/upstream outage (internal_error) gets a plain, calm
@@ -158,7 +156,7 @@ export default function PortNumberPage() {
             value={raw}
             onChange={(e) => {
               setRaw(e.target.value);
-              setResult(null);
+              setRefusal(null);
               setError(null);
             }}
             placeholder="(416) 555-0182"
@@ -166,36 +164,12 @@ export default function PortNumberPage() {
             autoComplete="tel"
             className="h-12 text-base tabular-nums"
           />
-          <p className="text-[13px] text-muted-foreground">
-            {t("onboarding.landlineNote")}
-          </p>
         </div>
 
-        {result?.portable ? (
-          <div className="flex items-start gap-2.5 rounded-lg border border-success/30 bg-success/5 px-4 py-3">
-            <Check
-              className="mt-0.5 size-4 shrink-0 text-success"
-              strokeWidth={2}
-              aria-hidden
-            />
-            <p className="text-sm">
-              {portabilityOkCopy(e164 ? formatPhone(e164) : raw, t)}
-              {e164 && <CopyablePhoneNumber number={e164} iconOnly className="ms-2 align-middle" />}
-            </p>
-          </div>
-        ) : null}
-
-        {result && !result.portable ? (
-          <div className="space-y-3 rounded-lg border border-border bg-card px-4 py-3">
-            <div className="flex items-start gap-2.5">
-              <X
-                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                strokeWidth={2}
-                aria-hidden
-              />
-              <p className="text-sm">{portabilityFailCopy(result.reason, t)}</p>
-            </div>
-            <Button asChild variant="outline" size="sm">
+        {refusal ? (
+          <div role="alert" className="space-y-3">
+            <p className="text-sm">{refusal}</p>
+            <Button asChild variant="outline" className="w-full">
               <Link href="/onboarding/number">
                 {t("onboarding.portGetNewInstead")}
               </Link>
@@ -209,30 +183,14 @@ export default function PortNumberPage() {
           </p>
         ) : null}
 
-        {result?.portable ? (
-          <Button
-            size="lg"
-            className="w-full"
-            onClick={() => {
-              trackOnboardingStepCompleted("port_number");
-              router.push("/onboarding/port/carrier");
-            }}
-          >
-            {t("onboarding.continue")}
-            <ArrowRight className="size-4" aria-hidden />
-          </Button>
-        ) : (
-          <Button
-            size="lg"
-            className="w-full"
-            onClick={() => void checkAndContinue()}
-            disabled={busy}
-          >
-            {busy
-              ? t("onboarding.portChecking")
-              : t("onboarding.portCheckAction")}
-          </Button>
-        )}
+        <Button
+          size="lg"
+          className="w-full"
+          onClick={() => void checkAndContinue()}
+          disabled={busy}
+        >
+          {busy ? t("onboarding.portChecking") : t("onboarding.continue")}
+        </Button>
       </div>
     </StepShell>
   );

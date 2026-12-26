@@ -34,7 +34,6 @@ export const onboardingEn = {
   signupSourcePrompt: "How did you hear about us?",
   // ── Shared across the wizard ──────────────────────────────────────────────
   continue: "Continue",
-  saveAndContinue: "Save and continue",
   optional: "(optional)",
   change: "Change",
   checking: "Checking…",
@@ -47,16 +46,11 @@ export const onboardingEn = {
 
   // ── Step: company name ────────────────────────────────────────────────────
   nameTitle: "What's your company called?",
-  nameSubtitle: "This is the name your customers see.",
   companyNameLabel: "Company name",
-  companyNamePlaceholder: "Mike's Plumbing",
 
   // ── Step: the business number ─────────────────────────────────────────────
   numberTitle: "Pick your business number",
-  bringNumberLabel: "Already have a business number?",
-  bringNumberHint: "Bring it with you. It's free, and it keeps working while it moves.",
-  landlineNote:
-    "Keeping your landline where it is? You can add texting to it after signup, in Settings, Numbers.",
+  portNumberSubtitle: "It's free to bring over, and it keeps working while it moves.",
   pickNumberError: "Pick a number to continue.",
   settingUpWorkspace: "Setting up your workspace…",
 
@@ -64,10 +58,7 @@ export const onboardingEn = {
   businessTitle: "Tell us about your business",
   customerLanguage: "Your customers will be texted in",
   businessSubtitle:
-    "Carriers require this before a business can text customers. We file " +
-    "everything for you. It takes about 2 minutes.",
-  businessLocked:
-    "Your business details were already submitted to carriers. Nothing more to do on this step.",
+    "Carriers ask for this before you can text US numbers. Customers never see it.",
   hasEinLabel: "Do you have an {idName}?",
   einNameUs: "EIN",
   einNameCa: "Business Number",
@@ -76,49 +67,29 @@ export const onboardingEn = {
   no: "No",
   einHintUs: "An EIN is the 9-digit tax ID the IRS gave your business.",
   einHintCa: "The 9-digit number the CRA gave your business.",
-  solePropLead: "No problem. We'll register you as a sole proprietor.",
-  solePropDetail:
-    "Sole proprietor registrations are limited to one phone number.",
+  solePropDetail: "We'll register you as a sole proprietor, which allows one phone number.",
   legalFirstName: "Legal first name",
   legalLastName: "Legal last name",
   mobileLabel: "Your mobile number",
-  mobileHint:
-    "Telnyx texts a 6-digit code to this number to verify your identity.",
+  mobileHint: "We text a 6-digit code to this number.",
   legalBusinessName: "Legal business name",
-  legalBusinessNameHint:
-    "Carriers check this against government business records.",
-  legalBusinessPlaceholderUs: "Mike's Plumbing LLC",
-  legalBusinessPlaceholderCa: "Mike's Plumbing Inc.",
-  einHint: "Proves your business to carriers. It's never shown to customers.",
   streetLabel: "Street address",
-  streetHint:
-    "Carriers require a physical address on file. It's never shown to customers.",
   cityLabel: "City",
   stateLabel: "State",
   provinceLabel: "Province",
   zipLabel: "ZIP code",
   postalLabel: "Postal code",
-  websiteLabel: "Website (optional)",
-  websiteHint:
-    "Carriers look for a real web presence. A Facebook or Google Business page counts.",
+  websiteLabel: "Website or Facebook page (optional)",
   contactEmailLabel: "Contact email",
-  contactEmailHint: "Where registration updates land.",
   contactPhoneLabel: "Contact phone",
-  contactPhoneHint: "A number carriers can reach you at. Your cell is fine.",
   verticalLabel: "What kind of work do you do?",
-  verticalHint: "Tells carriers the kind of texts you'll send.",
 
   // ── Step: how customers hear from you (campaign) ──────────────────────────
   textingTitle: "How customers hear from you",
-  textingSubtitle:
-    "Carriers review these before approving business texting. We've written " +
-    "honest defaults. Edit them if they don't fit.",
+  textingSubtitle: "Carriers read these before they approve you. Change what doesn't fit.",
   messageFlowLabel: "How do customers say yes to texts?",
-  messageFlowHint:
-    "Describe how customers agree to receive texts in person, by phone, or on your website.",
   sample1Label: "A text you'd actually send",
   sample2Label: "One more example",
-  sample2Hint: "Carriers just want to see everyday customer conversations.",
   textingDefaultMessageFlow:
     "Customers text or call our business, ask us to text them in person or by phone, or request a text on our website. We never send marketing blasts.",
   textingDefaultSample1:
@@ -128,41 +99,26 @@ export const onboardingEn = {
 
   // ── Step: plan + checkout ─────────────────────────────────────────────────
   planTitle: "Pick your plan",
-  planSubtitle:
-    "One flat price for your whole crew. No contracts. Cancel any time.",
   planGroupAria: "Plan",
   planFitsOneNumber: "Up to {seats} people, {numbers} phone number",
   planFitsNumbers: "Up to {seats} people, {numbers} phone numbers",
-  plansInclude:
-    "Both include calls and texts for everyday business use, and incoming texts are always free. If you text far more than most, extra texts cost a little more, up to a limit you set.",
   plansIncludeLink: "What's included",
   perMonth: "/month",
-  checkoutCanceled:
-    "Checkout was canceled. You haven't been charged. Pick a plan whenever you're ready.",
+  checkoutCanceled: "Checkout was canceled. You haven't been charged.",
   soleProp1Number:
     "Sole proprietor registrations are limited to 1 number by carriers. Pro " +
     "still adds teammates and texts.",
+  registrationFee: "US registration, one time",
+  dueToday: "Due today, before tax",
+  usTextingStarts:
+    "Texts to US numbers start once carriers approve you, usually in 3 to 7 business days.",
+  startsWhenMoved:
+    "Your number keeps working with your current carrier until it moves, usually in a few business days to about two weeks.",
   addOnsTitle: "Add-ons",
   addOnsHint:
     "Optional. Turn on only what you need. Add or remove them any time.",
-  registrationFeeLine: "+ {fee} one-time fee to register your business with US carriers",
-  registrationFeeAria: "Why the registration fee?",
-  registrationFeeTooltip:
-    "US carriers require every business to register before texting customers. " +
-    "This covers their registration and vetting fees, charged once, ever. We " +
-    "file the paperwork for you.",
-  portingTimelineTitle: "Bringing your number over",
-  afterYouPayTitle: "What happens after you pay",
-  afterYouPayWorksUs:
-    "Calls and incoming texts work as soon as your number is ready, usually in minutes.",
-  afterYouPayWorksCa:
-    "Calls and texts with Canadian numbers work as soon as your number is ready, usually in minutes.",
-  afterYouPayRegistration:
-    "You tell us about your business, and we register it with US carriers for you.",
-  afterYouPayUsTexting:
-    "Texting US numbers starts once carriers approve you, usually in 3 to 7 business days. We'll email you.",
-  sendingToCheckout: "Sending you to checkout…",
-  continueToCheckout: "Continue to checkout",
+  sendingToCheckout: "Opening payment…",
+  continueToCheckout: "Continue to payment",
   moneyBack: "Not for you? Tell us within 30 days and get your whole first payment back.",
   checkoutOpenFailed:
     "We couldn't open checkout. This is usually a brief connection hiccup. " +
@@ -171,44 +127,30 @@ export const onboardingEn = {
   // ── The editable pre-checkout summary ─────────────────────────────────────
   businessNumberLabel: "Your business number",
   alsoTextUsLabel: "Text customers with US numbers",
-  alsoTextUsHint:
-    "Adds a one-time {fee} fee that US carriers charge to register your business. You can turn this on later.",
+  alsoTextUsHint: "Adds a one-time {fee} fee. You can turn it on later.",
   saveChangeFailed: "Couldn't save that change. Try again in a moment.",
 
   // ── Port sub-wizard: the number ───────────────────────────────────────────
   portNumberTitle: "Which number do you want to bring?",
-  portNumberSubtitle:
-    "Enter the number your customers already text. We'll check it can move to " +
-    "Loonext. No commitment yet.",
   portCurrentNumberLabel: "Your current business number",
   portTollFreeNote:
     "US or Canadian local numbers only. Toll-free numbers can't be transferred here.",
   portGetNewInstead: "Get a new number instead",
   portChecking: "Checking your number…",
-  portCheckAction: "Check this number",
   portEnterNumberError: "Enter your 10-digit US or Canadian number.",
   portCheckFailed:
     "We couldn't check this number just now. Try again in a moment.",
 
   // ── Port sub-wizard: the losing carrier's account ─────────────────────────
   portCarrierTitle: "Your current carrier account",
-  portCarrierSubtitle:
-    "These come from your current provider. Matching them to your latest bill " +
-    "is the surest way to a smooth transfer.",
+  portCarrierSubtitle: "Copy these from your latest bill.",
   portEntityNameLabel: "Account holder name",
-  portEntityNamePlaceholder: "The business or person on the bill",
-  portEntityNameHint: "Exactly as it appears on your current carrier bill.",
   portAuthPersonLabel: "Authorized person",
-  portAuthPersonPlaceholder: "Who's allowed to make account changes",
   portAccountNumberLabel: "Account number",
-  portAccountNumberPlaceholder: "Your current carrier account number",
   portBillingPhoneLabel: "Billing phone number",
   ifDifferent: "(if different)",
-  portBillingPhoneHint:
-    "The main number on the account, if it isn't the one you're transferring.",
   portWirelessNote: "Get the transfer PIN for this mobile number from your current carrier.",
   portPinLabel: "Transfer PIN / passcode",
-  portPinPlaceholder: "Your carrier can give you this",
   portCarrierMissing:
     "Fill in the account holder, authorized person, and account number.",
   portPinError: "Enter the transfer PIN from your current carrier.",
@@ -216,28 +158,16 @@ export const onboardingEn = {
   // ── Port sub-wizard: the service address ──────────────────────────────────
   portAddressTitle: "Service address on file",
   portAddressSubtitle:
-    "The address your current carrier has for this number. A mismatch here is " +
-    "the most common reason a transfer gets held up. Copy it from your latest bill.",
-  streetPlaceholder: "1 Main St",
+    "The address your carrier has for this number. Copy it from your latest bill.",
   suiteLabel: "Suite / unit",
-  suitePlaceholder: "Unit 4",
   portAddressMissing: "Fill in the street, city, {region}, and {postal}.",
 
   // ── Port sub-wizard: timing ───────────────────────────────────────────────
   portTimingTitle: "When should the switch happen?",
-  portTimingSubtitle:
-    "Pick a target date if you have one, or leave it to us to move it as soon " +
-    "as your carrier confirms.",
+  portTimingSubtitle: "Without a date, it moves as soon as your carrier confirms.",
   portFocDateLabel: "Preferred switch-over date",
-  portHowItWorks: "How the transfer works",
-  portDocumentsNote:
-    "After you pay, you'll upload a signed authorization and a recent bill. " +
-    "Then we send the transfer to your carrier. We'll walk you through it.",
-  portBridgeAria: "Give me a temporary number while my number transfers",
-  portBridgeLabel: "Give me a temporary number to text from now",
-  portBridgeHint:
-    "Text customers today while {number} transfers. You can release it once " +
-    "your number arrives.",
+  portDocumentsNote: "After you pay, we'll ask for a signed form and a recent bill.",
+  portBridgeLabel: "Give me a temporary number while it transfers",
   portSavingTransfer: "Saving your transfer…",
   portWorkspaceError:
     "Something went wrong setting up your workspace. Go back a step and try again.",
@@ -245,7 +175,6 @@ export const onboardingEn = {
     "Some transfer details are missing. Go back and complete them.",
   portSaveFailed:
     "We couldn't save your transfer just now. Try again in a moment.",
-  yourNumberFallback: "your number",
 
   // ── The setting-up checklist ──────────────────────────────────────────────
   settingUpTitle: "Setting up your number",
@@ -255,17 +184,11 @@ export const onboardingEn = {
   rowInProgress: ", in progress",
   rowCreatingNumber: "Creating your number",
   rowRegistering: "Registering your business with carriers",
-  rowInboxReady: "Inbox ready",
   confirmingPayment: "Confirming your payment. A few seconds.",
   chooseYourNumber: "Choose your number",
-  registrationNotNeeded: "Not needed. Canadian texting works right away.",
   fixAndResubmit: "Fix and resubmit",
   fixMemberNote:
     "Ask an owner or admin to fix the flagged details and resubmit.",
-  inboxReadyHint: "Text your new number from your phone and watch it land.",
-  inboxWaitingHint:
-    "You can start using Loonext now. Your inbox fills in the moment your " +
-    "number is ready, and we'll keep you posted at the top of every screen.",
   openInbox: "Open your inbox",
   yourMobileFallback: "your mobile",
   switchDateFallback: "your switch-over date",
@@ -278,14 +201,13 @@ export const onboardingEn = {
   otpOwnerOnly: "Your account owner or an admin enters the code here.",
 
   // ── Sign in ───────────────────────────────────────────────────────────────
-  logIn: "Log in",
-  loggingIn: "Logging in…",
-  loginSubtitle: "Your team's texts are waiting.",
+  signIn: "Sign in",
+  signingIn: "Signing in…",
+  backToSignIn: "Back to sign in",
   emailLabel: "Email",
   passwordLabel: "Password",
-  forgotPassword: "Forgot your password?",
+  forgotPassword: "Forgot password?",
   newToLoonext: "New to Loonext?",
-  createAccount: "Create an account",
   useDifferentAccount: "Use a different account",
   signedOutElsewhere: "This device was signed out.",
   switchAccountTitle: "Switch accounts?",
@@ -297,8 +219,7 @@ export const onboardingEn = {
   oauthFailed:
     "We couldn't finish signing you in with that provider. Try again, or use " +
     "your email and password below.",
-  verificationLinkFailed:
-    "That email link was already used or has expired. Log in to carry on.",
+  verificationLinkFailed: "That email link was already used or has expired. Sign in to carry on.",
   continueWithGoogle: "Continue with Google",
   openingGoogle: "Opening Google…",
   or: "or",
@@ -409,13 +330,6 @@ export const onboardingEn = {
   textingSampleTooShort: "Make it a realistic text, at least 20 characters.",
   textingSampleTooLong: "Keep it under 1,024 characters.",
 
-  // The status line under the setting-up heading (setting-up/headline.ts).
-  setupNeedsYou: "One step below needs you. The rest updates itself.",
-  setupAllLive: "Everything below is live. Text your new number to see it land.",
-  setupNumberReady:
-    "Text your new number to see it land. One step below is still finishing.",
-  setupUpdatesItself: "This screen updates itself. No refreshing needed.",
-
   /*
    * The port branch of the same checklist (setting-up/port-item.ts).
    *
@@ -440,12 +354,13 @@ export const onboardingEn = {
 
   // ── Sign up ───────────────────────────────────────────────────────────────
   createYourAccount: "Create your account",
-  signupSubtitle: "A business number for your whole crew. Set up in minutes.",
   yourNameLabel: "Your name",
-  yourNamePlaceholder: "Sam Rivera",
   creatingAccount: "Creating your account…",
-  createAccountAction: "Create account",
+  createAccount: "Create account",
   alreadyHaveAccount: "Already have an account?",
+  legal: "By continuing you agree to the {terms} and the {policy}.",
+  legalTerms: "Terms",
+  legalUsePolicy: "Acceptable Use Policy",
   checkYourEmail: "Check your email",
   codeSentPrefix: "We sent a code to",
   codeSentSuffix: ".",
@@ -464,7 +379,6 @@ export const onboardingEn = {
   resetSentSuffix: ", we sent it a code.",
   sending: "Sending…",
   sendCode: "Send code",
-  rememberedIt: "Remembered it?",
   linkExpiredTitle: "This link has expired",
   linkExpiredBody: "We can email you a code instead.",
   setNewPasswordTitle: "Choose a new password",
@@ -499,7 +413,6 @@ export const onboardingEn = {
   captchaNotConfigured: "Captcha isn't configured in this environment.",
 
   // ── Help on the front door (WCAG 3.2.6) ────────────────────────────────────
-  authHelpPrompt: "Trouble signing in?",
   authHelpLink: "Contact support",
 
   // ── A closed workspace ────────────────────────────────────────────────────
@@ -522,33 +435,26 @@ export const onboardingEn = {
   join: "Join",
   joinCompany: "Join {company}",
   setUpOwnBusiness: "Set up my own business",
-  joiningTeamHint: "Joining a team? Log in with the email your invite was sent to.",
+  joiningTeamHint: "Joining a team? Sign in with the email your invite was sent to.",
   dismissInvite: "Dismiss invite",
   openingInvite: "Opening your invite…",
   invitedTitle: "You're invited",
-  invitedBody:
-    "Log in to join your team's shared inbox. Use the email address this " +
-    "invite was sent to.",
-  loginToAccept: "Log in to accept",
+  invitedBody: "Sign in with the email this invite was sent to.",
   inviteLinkExpiredBody:
-    "We can email you a code to join instead. Use the email address this invite was sent to.",
+    "We can email you a code instead. Use the email this invite was sent to.",
   inviteEmailCode: "Email me a code",
   openLoonext: "Open Loonext",
   noPasswordYet: "No password yet?",
-  setOneHere: "Set one here",
   whatsYourName: "What's your name?",
-  nameForTeammates: "Your teammates will see this on messages, notes, and tasks.",
-  inviteNamePlaceholder: "Alex Rivera",
   inviteProfileTitle: "Finish setting up your account",
   inviteChoosePassword: "Choose a password",
   inviteProfileSaveFailed: "We couldn't save your account details. Please try again.",
   joining: "Joining…",
   joiningTeam: "Joining your team…",
   saveNameFailed: "Couldn't save your name. Try again.",
-  loginDifferentEmail: "Log in with a different email",
   inviteWrongEmailTitle: "This invite belongs to another email",
   inviteWrongEmailBody:
-    "Log in with the email address the invite was sent to, then open the link again.",
+    "Sign in with the email the invite was sent to, then open the link again.",
   inviteConflictTitle: "This invite can't be used",
   inviteNotFoundTitle: "This invite link doesn't work",
   inviteNotFoundBody:
@@ -567,8 +473,6 @@ export const onboardingEn = {
   orientationInbox: "Your crew shares one inbox for every text and call.",
   orientationNumber: "Customers see the business number, not yours.",
   orientationNotes: "Notes are for the crew. Customers never see them.",
-  orientationNotifications:
-    "We can notify you about the texts, calls and tasks meant for you.",
   saysAttribution: "{name} says",
   theySaid: "They said",
   stepXofY: "Step {current} of {total}",
@@ -588,14 +492,14 @@ export const onboardingEn = {
      replaced, because a wrong guess about an unknown failure is worse than an
      English one. */
   authInvalidCredentials: "That email or password isn't right. Try again.",
-  authEmailExists: "You already have an account with this email. Log in instead.",
+  authEmailExists: "You already have an account with this email. Sign in instead.",
   authWeakPassword: "Choose another password: this one has leaked online.",
   authSamePassword: "That's already your password. Pick a new one.",
   authCodeRefused:
     "That code isn't right or has expired. Check it, or send a new one.",
   authTooManyAttempts: "Too many attempts. Wait a minute and try again.",
   authUserNotFound: "We couldn't find an account with that email.",
-  authSessionEnded: "Your session ended. Log in again.",
+  authSessionEnded: "Your session ended. Sign in again.",
   authCaptchaFailed:
     "We couldn't confirm you're human. Refresh the page and try again.",
   authFailed: "Something went wrong. Try again in a moment.",
@@ -618,7 +522,6 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   signupSourcePrompt: "Comment avez-vous entendu parler de nous ?",
   // ── Shared across the wizard ──────────────────────────────────────────────
   continue: "Continuer",
-  saveAndContinue: "Enregistrer et continuer",
   optional: "(facultatif)",
   change: "Changer",
   checking: "Vérification…",
@@ -632,16 +535,12 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
   // ── Step: company name ────────────────────────────────────────────────────
   nameTitle: "Quel est le nom de votre entreprise ?",
-  nameSubtitle: "C'est le nom que vos clients voient.",
   companyNameLabel: "Nom de l'entreprise",
-  companyNamePlaceholder: "Plomberie Mike",
 
   // ── Step: the business number ─────────────────────────────────────────────
   numberTitle: "Choisissez votre numéro d'affaires",
-  bringNumberLabel: "Vous avez déjà un numéro d'affaires ?",
-  bringNumberHint: "Gardez-le. C'est gratuit, et il continue de fonctionner pendant le transfert.",
-  landlineNote:
-    "Vous gardez votre ligne fixe où elle est ? Vous pourrez y ajouter les textos après l'inscription, dans Paramètres, Numéros.",
+  portNumberSubtitle:
+    "Le transfert est gratuit, et votre numéro continue de fonctionner entre-temps.",
   pickNumberError: "Choisissez un numéro pour continuer.",
   settingUpWorkspace: "Création de votre espace de travail…",
 
@@ -649,10 +548,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   businessTitle: "Parlez-nous de votre entreprise",
   customerLanguage: "Vos clients recevront leurs textos en",
   businessSubtitle:
-    "Les opérateurs l'exigent avant qu'une entreprise puisse texter des " +
-    "clients. Nous remplissons tout pour vous. Ça prend environ 2 minutes.",
-  businessLocked:
-    "Les renseignements sur votre entreprise ont déjà été transmis aux opérateurs. Rien de plus à faire à cette étape.",
+    "Les opérateurs l'exigent avant que vous puissiez texter des numéros américains. Vos clients ne le voient jamais.",
   hasEinLabel: "Avez-vous un {idName} ?",
   einNameUs: "EIN",
   einNameCa: "numéro d'entreprise",
@@ -662,54 +558,31 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   einHintUs:
     "L'EIN est le numéro fiscal à 9 chiffres que l'IRS a donné à votre entreprise.",
   einHintCa: "Le numéro à 9 chiffres que l'ARC a donné à votre entreprise.",
-  solePropLead:
-    "Aucun problème. Nous vous inscrirons comme travailleur autonome.",
   solePropDetail:
-    "Les inscriptions de travailleurs autonomes sont limitées à un seul numéro de téléphone.",
+    "Nous vous inscrirons comme travailleur autonome, ce qui permet un seul numéro de téléphone.",
   legalFirstName: "Prénom légal",
   legalLastName: "Nom légal",
   mobileLabel: "Votre numéro de cellulaire",
-  mobileHint:
-    "Telnyx envoie un code à 6 chiffres à ce numéro par texto pour vérifier votre identité.",
+  mobileHint: "Nous envoyons un code à 6 chiffres à ce numéro par texto.",
   legalBusinessName: "Nom légal de l'entreprise",
-  legalBusinessNameHint:
-    "Les opérateurs le comparent aux registres gouvernementaux des entreprises.",
-  legalBusinessPlaceholderUs: "Plomberie Mike LLC",
-  legalBusinessPlaceholderCa: "Plomberie Mike inc.",
-  einHint:
-    "Prouve l'existence de votre entreprise aux opérateurs. Ce n'est jamais montré aux clients.",
   streetLabel: "Adresse municipale",
-  streetHint:
-    "Les opérateurs exigent une adresse physique au dossier. Elle n'est jamais montrée aux clients.",
   cityLabel: "Ville",
   stateLabel: "État",
   provinceLabel: "Province",
   zipLabel: "Code ZIP",
   postalLabel: "Code postal",
-  websiteLabel: "Site Web (facultatif)",
-  websiteHint:
-    "Les opérateurs cherchent une véritable présence en ligne. Une page Facebook ou Google Business compte.",
+  websiteLabel: "Site Web ou page Facebook (facultatif)",
   contactEmailLabel: "Courriel de contact",
-  contactEmailHint: "Où arrivent les nouvelles de l'inscription.",
   contactPhoneLabel: "Téléphone de contact",
-  contactPhoneHint:
-    "Un numéro où les opérateurs peuvent vous joindre. Votre cellulaire fait l'affaire.",
   verticalLabel: "Quel genre de travail faites-vous ?",
-  verticalHint: "Indique aux opérateurs le genre de textos que vous enverrez.",
 
   // ── Step: how customers hear from you ─────────────────────────────────────
   textingTitle: "Comment vos clients reçoivent de vos nouvelles",
   textingSubtitle:
-    "Les opérateurs examinent ces renseignements avant d'autoriser les textos " +
-    "d'affaires. Nous avons rédigé des réponses honnêtes par défaut. " +
-    "Modifiez-les si elles ne vous conviennent pas.",
+    "Les opérateurs lisent ces textes avant de vous approuver. Changez ce qui ne convient pas.",
   messageFlowLabel: "Comment vos clients acceptent-ils de recevoir des textos ?",
-  messageFlowHint:
-    "Décrivez comment vos clients acceptent de recevoir des textos en personne, par téléphone ou sur votre site Web.",
   sample1Label: "Un texto que vous enverriez vraiment",
   sample2Label: "Un autre exemple",
-  sample2Hint:
-    "Les opérateurs veulent simplement voir des conversations courantes avec des clients.",
   // Submitted verbatim to the US carrier registry; see the catalogue header.
   textingDefaultMessageFlow: onboardingEn.textingDefaultMessageFlow,
   textingDefaultSample1:
@@ -719,42 +592,25 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
   // ── Step: plan + checkout ─────────────────────────────────────────────────
   planTitle: "Choisissez votre forfait",
-  planSubtitle:
-    "Un prix fixe pour toute votre équipe. Sans contrat. Annulez quand vous voulez.",
   planGroupAria: "Forfait",
   planFitsOneNumber: "Jusqu'à {seats} personnes, {numbers} numéro de téléphone",
   planFitsNumbers: "Jusqu'à {seats} personnes, {numbers} numéros de téléphone",
-  plansInclude:
-    "Les deux comprennent les appels et les textos pour un usage d'affaires courant, et les textos reçus sont toujours gratuits. Si vous textez beaucoup plus que la plupart, les textos supplémentaires coûtent un peu plus, jusqu'à une limite que vous fixez.",
   plansIncludeLink: "Ce qui est compris",
   perMonth: "/mois",
-  checkoutCanceled:
-    "Le paiement a été annulé. Rien ne vous a été facturé. Choisissez un forfait quand vous serez prêt.",
+  checkoutCanceled: "Le paiement a été annulé. Rien ne vous a été facturé.",
   soleProp1Number:
     "Les opérateurs limitent les inscriptions de travailleurs autonomes à 1 " +
     "numéro. Pro ajoute quand même des coéquipiers et des textos.",
+  registrationFee: "Inscription aux États-Unis, une seule fois",
+  dueToday: "À payer aujourd'hui, avant taxes",
+  usTextingStarts:
+    "Les textos vers les numéros américains commencent dès que les opérateurs vous approuvent, généralement en 3 à 7 jours ouvrables.",
+  startsWhenMoved:
+    "Votre numéro continue de fonctionner chez votre fournisseur actuel jusqu'au transfert, généralement de quelques jours ouvrables à environ deux semaines.",
   addOnsTitle: "Modules complémentaires",
   addOnsHint:
     "Facultatif. Activez seulement ce dont vous avez besoin. Ajoutez-les ou retirez-les quand vous voulez.",
-  registrationFeeLine:
-    "+ {fee} de frais uniques pour inscrire votre entreprise auprès des opérateurs américains",
-  registrationFeeAria: "Pourquoi ces frais d'inscription ?",
-  registrationFeeTooltip:
-    "Les opérateurs américains exigent que chaque entreprise s'inscrive avant " +
-    "de texter des clients. Ces frais couvrent leur inscription et leur " +
-    "vérification, facturés une seule fois, à vie. Nous remplissons les " +
-    "formulaires pour vous.",
-  portingTimelineTitle: "Transfert de votre numéro",
-  afterYouPayTitle: "Ce qui se passe après le paiement",
-  afterYouPayWorksUs:
-    "Les appels et les textos reçus fonctionnent dès que votre numéro est prêt, généralement en quelques minutes.",
-  afterYouPayWorksCa:
-    "Les appels et les textos avec des numéros canadiens fonctionnent dès que votre numéro est prêt, généralement en quelques minutes.",
-  afterYouPayRegistration:
-    "Vous nous parlez de votre entreprise, et nous l'inscrivons pour vous auprès des opérateurs américains.",
-  afterYouPayUsTexting:
-    "Les textos vers les numéros américains commencent dès que les opérateurs vous approuvent, généralement en 3 à 7 jours ouvrables. Nous vous enverrons un courriel.",
-  sendingToCheckout: "Redirection vers le paiement…",
+  sendingToCheckout: "Ouverture du paiement…",
   continueToCheckout: "Continuer vers le paiement",
   moneyBack:
     "Ça ne vous convient pas ? Dites-le-nous dans les 30 jours et récupérez la totalité de votre premier paiement.",
@@ -765,22 +621,17 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   // ── The editable pre-checkout summary ─────────────────────────────────────
   businessNumberLabel: "Votre numéro d'affaires",
   alsoTextUsLabel: "Texter des clients avec des numéros américains",
-  alsoTextUsHint:
-    "Ajoute des frais uniques de {fee} que les opérateurs américains exigent pour inscrire votre entreprise. Vous pourrez l'activer plus tard.",
+  alsoTextUsHint: "Ajoute des frais uniques de {fee}. Vous pourrez l'activer plus tard.",
   saveChangeFailed:
     "Impossible d'enregistrer ce changement. Réessayez dans un moment.",
 
   // ── Port sub-wizard: the number ───────────────────────────────────────────
   portNumberTitle: "Quel numéro voulez-vous transférer ?",
-  portNumberSubtitle:
-    "Entrez le numéro que vos clients textent déjà. Nous vérifierons qu'il " +
-    "peut être transféré vers Loonext. Aucun engagement pour l'instant.",
   portCurrentNumberLabel: "Votre numéro d'affaires actuel",
   portTollFreeNote:
     "Numéros locaux américains ou canadiens seulement. Les numéros sans frais ne peuvent pas être transférés ici.",
   portGetNewInstead: "Obtenir un nouveau numéro à la place",
   portChecking: "Vérification de votre numéro…",
-  portCheckAction: "Vérifier ce numéro",
   portEnterNumberError:
     "Entrez votre numéro américain ou canadien à 10 chiffres.",
   portCheckFailed:
@@ -788,24 +639,14 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
   // ── Port sub-wizard: the losing carrier's account ─────────────────────────
   portCarrierTitle: "Votre compte chez l'opérateur actuel",
-  portCarrierSubtitle:
-    "Ces renseignements viennent de votre fournisseur actuel. Les faire " +
-    "correspondre à votre dernière facture est le moyen le plus sûr d'obtenir " +
-    "un transfert sans accroc.",
+  portCarrierSubtitle: "Copiez ces renseignements de votre dernière facture.",
   portEntityNameLabel: "Nom du titulaire du compte",
-  portEntityNamePlaceholder: "L'entreprise ou la personne inscrite sur la facture",
-  portEntityNameHint: "Exactement comme sur votre facture actuelle.",
   portAuthPersonLabel: "Personne autorisée",
-  portAuthPersonPlaceholder: "Qui a le droit de modifier le compte",
   portAccountNumberLabel: "Numéro de compte",
-  portAccountNumberPlaceholder: "Le numéro de votre compte actuel",
   portBillingPhoneLabel: "Numéro de téléphone de facturation",
   ifDifferent: "(s'il est différent)",
-  portBillingPhoneHint:
-    "Le numéro principal du compte, s'il n'est pas celui que vous transférez.",
   portWirelessNote: "Demandez à votre fournisseur actuel le NIP de transfert de ce numéro de cellulaire.",
   portPinLabel: "NIP / mot de passe de transfert",
-  portPinPlaceholder: "Votre opérateur peut vous le fournir",
   portCarrierMissing:
     "Remplissez le titulaire du compte, la personne autorisée et le numéro de compte.",
   portPinError: "Entrez le NIP de transfert fourni par votre opérateur actuel.",
@@ -813,32 +654,18 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   // ── Port sub-wizard: the service address ──────────────────────────────────
   portAddressTitle: "Adresse de service au dossier",
   portAddressSubtitle:
-    "L'adresse que votre opérateur actuel a pour ce numéro. Un écart ici est " +
-    "la cause la plus fréquente de retard d'un transfert. Copiez-la de votre " +
-    "dernière facture.",
-  streetPlaceholder: "1, rue Principale",
+    "L'adresse que votre opérateur a pour ce numéro. Copiez-la de votre dernière facture.",
   suiteLabel: "Bureau / unité",
-  suitePlaceholder: "Unité 4",
   portAddressMissing:
     "Remplissez ces champs : rue, ville, {region} et {postal}.",
 
   // ── Port sub-wizard: timing ───────────────────────────────────────────────
   portTimingTitle: "Quand le transfert doit-il avoir lieu ?",
-  portTimingSubtitle:
-    "Choisissez une date cible si vous en avez une, ou laissez-nous le faire " +
-    "dès que votre opérateur confirme.",
+  portTimingSubtitle: "Sans date, le transfert se fait dès que votre opérateur confirme.",
   portFocDateLabel: "Date de transfert souhaitée",
-  portHowItWorks: "Comment se déroule le transfert",
   portDocumentsNote:
-    "Après le paiement, vous téléverserez une autorisation signée et une " +
-    "facture récente. Nous enverrons ensuite le transfert à votre opérateur. " +
-    "Nous vous guiderons.",
-  portBridgeAria:
-    "Donnez-moi un numéro temporaire pendant le transfert de mon numéro",
-  portBridgeLabel: "Donnez-moi un numéro temporaire pour texter dès maintenant",
-  portBridgeHint:
-    "Textez vos clients dès aujourd'hui pendant le transfert de {number}. " +
-    "Vous pourrez le libérer une fois votre numéro arrivé.",
+    "Après le paiement, nous vous demanderons un formulaire signé et une facture récente.",
+  portBridgeLabel: "Donnez-moi un numéro temporaire pendant le transfert",
   portSavingTransfer: "Enregistrement de votre transfert…",
   portWorkspaceError:
     "Une erreur s'est produite pendant la création de votre espace de travail. Revenez à l'étape précédente et réessayez.",
@@ -846,7 +673,6 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Certains renseignements du transfert sont manquants. Revenez en arrière et complétez-les.",
   portSaveFailed:
     "Impossible d'enregistrer votre transfert pour l'instant. Réessayez dans un moment.",
-  yourNumberFallback: "votre numéro",
 
   // ── The setting-up checklist ──────────────────────────────────────────────
   settingUpTitle: "Configuration de votre numéro",
@@ -856,20 +682,11 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   rowInProgress: ", en cours",
   rowCreatingNumber: "Création de votre numéro",
   rowRegistering: "Inscription de votre entreprise auprès des opérateurs",
-  rowInboxReady: "Boîte de réception prête",
   confirmingPayment: "Confirmation de votre paiement. Quelques secondes.",
   chooseYourNumber: "Choisir votre numéro",
-  registrationNotNeeded:
-    "Pas nécessaire. Les textos au Canada fonctionnent tout de suite.",
   fixAndResubmit: "Corriger et renvoyer",
   fixMemberNote:
     "Demandez au propriétaire ou à un administrateur de corriger les renseignements signalés et de renvoyer le tout.",
-  inboxReadyHint:
-    "Textez votre nouveau numéro depuis votre téléphone et regardez le message arriver.",
-  inboxWaitingHint:
-    "Vous pouvez commencer à utiliser Loonext dès maintenant. Votre boîte de " +
-    "réception se remplit dès que votre numéro est prêt, et nous vous " +
-    "tiendrons au courant en haut de chaque écran.",
   openInbox: "Ouvrir votre boîte de réception",
   yourMobileFallback: "votre cellulaire",
   switchDateFallback: "votre date de transfert",
@@ -883,14 +700,13 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Le propriétaire du compte ou un administrateur entre le code ici.",
 
   // ── Sign in ───────────────────────────────────────────────────────────────
-  logIn: "Se connecter",
-  loggingIn: "Connexion…",
-  loginSubtitle: "Les textos de votre équipe vous attendent.",
+  signIn: "Se connecter",
+  signingIn: "Connexion…",
+  backToSignIn: "Retour à la connexion",
   emailLabel: "Courriel",
   passwordLabel: "Mot de passe",
   forgotPassword: "Mot de passe oublié ?",
   newToLoonext: "Nouveau sur Loonext ?",
-  createAccount: "Créer un compte",
   useDifferentAccount: "Utiliser un autre compte",
   signedOutElsewhere: "Cet appareil a été déconnecté.",
   switchAccountTitle: "Changer de compte ?",
@@ -902,8 +718,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   oauthFailed:
     "Nous n'avons pas pu terminer votre connexion avec ce fournisseur. " +
     "Réessayez, ou utilisez votre courriel et votre mot de passe ci-dessous.",
-  verificationLinkFailed:
-    "Ce lien est invalide ou a expiré. Connectez-vous ci-dessous ou demandez un nouveau lien.",
+  verificationLinkFailed: "Ce lien a déjà servi ou est expiré. Connectez-vous pour continuer.",
   continueWithGoogle: "Continuer avec Google",
   openingGoogle: "Ouverture de Google…",
   or: "ou",
@@ -980,15 +795,6 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
 
 
-  setupNeedsYou:
-    "Une étape ci-dessous a besoin de vous. Le reste se met à jour tout seul.",
-  setupAllLive:
-    "Tout ci-dessous est actif. Textez votre nouveau numéro pour le voir arriver.",
-  setupNumberReady:
-    "Textez votre nouveau numéro pour le voir arriver. Une étape ci-dessous " +
-    "est encore en cours.",
-  setupUpdatesItself:
-    "Cet écran se met à jour tout seul. Aucun rafraîchissement nécessaire.",
 
   portChecklistTitle: "Transfert de votre numéro vers Loonext",
   portChecklistNeedsDocuments:
@@ -1007,13 +813,13 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
   // ── Sign up ───────────────────────────────────────────────────────────────
   createYourAccount: "Créez votre compte",
-  signupSubtitle:
-    "Un numéro d'affaires pour toute votre équipe. Configuré en quelques minutes.",
   yourNameLabel: "Votre nom",
-  yourNamePlaceholder: "Sam Rivard",
   creatingAccount: "Création de votre compte…",
-  createAccountAction: "Créer le compte",
+  createAccount: "Créer un compte",
   alreadyHaveAccount: "Vous avez déjà un compte ?",
+  legal: "En continuant, vous acceptez les {terms} et la {policy}.",
+  legalTerms: "Conditions",
+  legalUsePolicy: "Politique d'utilisation acceptable",
   checkYourEmail: "Vérifiez vos courriels",
   codeSentPrefix: "Nous avons envoyé un code à",
   codeSentSuffix: ".",
@@ -1032,7 +838,6 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   resetSentSuffix: ", nous lui avons envoyé un code.",
   sending: "Envoi…",
   sendCode: "Envoyer le code",
-  rememberedIt: "Vous vous en souvenez ?",
   linkExpiredTitle: "Ce lien est expiré",
   linkExpiredBody: "Nous pouvons plutôt vous envoyer un code par courriel.",
   setNewPasswordTitle: "Choisissez un nouveau mot de passe",
@@ -1072,7 +877,6 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Le captcha n'est pas configuré dans cet environnement.",
 
   // ── Help on the front door (WCAG 3.2.6) ────────────────────────────────────
-  authHelpPrompt: "Un problème de connexion?",
   authHelpLink: "Contacter l'assistance",
 
   // ── A closed workspace ────────────────────────────────────────────────────
@@ -1101,26 +905,19 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   openingInvite: "Ouverture de votre invitation…",
   invitedTitle: "Vous êtes invité",
   invitedBody:
-    "Connectez-vous pour joindre la boîte de réception partagée de votre " +
-    "équipe. Utilisez l'adresse courriel à laquelle cette invitation a été envoyée.",
-  loginToAccept: "Se connecter pour accepter",
+    "Connectez-vous avec l'adresse courriel à laquelle cette invitation a été envoyée.",
   inviteLinkExpiredBody:
-    "Nous pouvons vous envoyer un code pour vous joindre à l'équipe. Utilisez l'adresse courriel à laquelle cette invitation a été envoyée.",
+    "Nous pouvons plutôt vous envoyer un code. Utilisez l'adresse courriel à laquelle cette invitation a été envoyée.",
   inviteEmailCode: "M'envoyer un code",
   openLoonext: "Ouvrir Loonext",
   noPasswordYet: "Pas encore de mot de passe ?",
-  setOneHere: "Définissez-en un ici",
   whatsYourName: "Quel est votre nom ?",
-  nameForTeammates:
-    "Vos coéquipiers le verront sur les messages, les notes et les tâches.",
-  inviteNamePlaceholder: "Alex Rivard",
   inviteProfileTitle: "Terminez la configuration de votre compte",
   inviteChoosePassword: "Choisissez un mot de passe",
   inviteProfileSaveFailed: "Impossible d'enregistrer vos renseignements. Réessayez.",
   joining: "Adhésion…",
   joiningTeam: "Adhésion à votre équipe…",
   saveNameFailed: "Impossible d'enregistrer votre nom. Réessayez.",
-  loginDifferentEmail: "Se connecter avec une autre adresse",
   inviteWrongEmailTitle: "Cette invitation appartient à une autre adresse",
   inviteWrongEmailBody:
     "Connectez-vous avec l'adresse courriel à laquelle l'invitation a été envoyée, puis ouvrez le lien de nouveau.",
@@ -1140,8 +937,6 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Les clients voient le numéro de l'entreprise, pas le vôtre.",
   orientationNotes:
     "Les notes sont pour l'équipe. Les clients ne les voient jamais.",
-  orientationNotifications:
-    "Nous pouvons vous aviser des textos, des appels et des tâches qui vous concernent.",
   saysAttribution: "{name} dit",
   theySaid: "On a écrit",
   stepXofY: "Étape {current} sur {total}",

@@ -1,7 +1,10 @@
 package com.loonext.android.features.setup
 
 import android.app.Application
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,7 +31,9 @@ import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.Invite
 import com.loonext.android.core.model.Me
 import com.loonext.android.features.shell.RootState
+import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
+import java.io.File
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.ConcurrentHashMap
@@ -50,6 +55,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 private const val AUSTIN = """{"code":"512","country":"US","region":"Texas"}"""
 private const val TORONTO = """{"code":"416","country":"CA","region":"Ontario"}"""
@@ -57,7 +63,8 @@ private const val PAYMENT_PAGE = "https://pay.example.test/one"
 
 /** Setting up a business from sign-in to paid, without leaving the app for anything but the payment. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w390dp-h1400dp-xhdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "w390dp-h844dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SetupTest {
     @get:Rule(order = 0)
     val preferences = SessionPreferencesRule()
@@ -131,16 +138,18 @@ class SetupTest {
     private fun show() {
         compose.setContent {
             LoonextTheme {
-                Setup(
-                    repo = graph.settingsRepo,
-                    state = state,
-                    onWorkspaceMade = { state = RootState.NeedsCheckout(me, it) },
-                    onJoin = { _, _ -> },
-                    onReopen = {},
-                    onRecheck = { rechecks++ },
-                    onRefresh = {},
-                    onSignOut = {},
-                )
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Setup(
+                        repo = graph.settingsRepo,
+                        state = state,
+                        onWorkspaceMade = { state = RootState.NeedsCheckout(me, it) },
+                        onJoin = { _, _ -> },
+                        onReopen = {},
+                        onRecheck = { rechecks++ },
+                        onRefresh = {},
+                        onSignOut = {},
+                    )
+                }
             }
         }
     }
@@ -159,15 +168,43 @@ class SetupTest {
     private fun type(label: String, text: String) =
         compose.onNode(hasText(label) and hasSetTextAction()).performTextReplacement(text)
 
-    @Test
-    fun `a business starts with a local number picked and only needs its name`() {
-        show()
-        waitForText("(512) 555-0101")
-        button("(512) 555-0101").assertIsSelected()
-
+    private fun toNumber() {
+        waitForText("What's your company called?")
         type("Business name", "Harbour Painting")
         press("Continue")
+        waitForText("Pick your business number")
+    }
+
+    private fun toOwnNumber() {
+        toNumber()
+        waitForText("(512) 555-0101")
+        press("Other numbers")
+        keep("setup-number-other")
+        press("Use the number I already have")
+        waitForText("Which number do you want to bring?")
+        type("Your business number", "512 555 0177")
+    }
+
+    /** For somebody to look at. */
+    private fun keep(name: String) {
+        compose.waitForIdle()
+        val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
+        file.outputStream().use { compose.pictureOfAllWindows().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun `a business is named, and its local number is already picked`() {
+        show()
+        keep("setup-name")
+        toNumber()
+        waitForText("(512) 555-0101")
+        button("(512) 555-0101").assertIsSelected()
+        keep("setup-number")
+
+        press("Continue")
         waitForText("Pick your plan")
+        waitForText("Continue to payment")
+        keep("setup-plan")
 
         assertEquals(
             """POST /v1/companies {"name":"Harbour Painting","country":"US","requested_area_code":"512",""" +
@@ -179,7 +216,6 @@ class SetupTest {
     @Test
     fun `a missing name is asked for and nothing is sent`() {
         show()
-        waitForText("(512) 555-0101")
         press("Continue")
         waitForText("Enter your business name.")
         assertTrue(sent.isEmpty())
@@ -189,9 +225,14 @@ class SetupTest {
     fun `a Canadian business picks an area code and pays no US fee`() {
         answers["GET /v1/area-codes"] = """{"data":[$TORONTO]}"""
         answers["GET /v1/available-numbers"] = numbers(masked = true)
+        answers["GET /v1/company"] = company(country = "CA", areaCode = "416", number = null)
         show()
+        toNumber()
         waitForText("You'll get a (416) number")
-        type("Business name", "Harbour Painting")
+        // There is no list to open, so their own number is offered right away.
+        button("Use the number I already have").assertExists()
+        assertFalse(shows("Other numbers"))
+        keep("setup-number-ca")
         press("Continue")
 
         compose.waitUntil(10_000) { sent.isNotEmpty() }
@@ -200,6 +241,31 @@ class SetupTest {
                 """"us_texting_enabled":false,"locale":"en"}""",
             sent.single(),
         )
+        waitForText("Adds a one-time US$29 fee. You can turn it on later.")
+        assertFalse(shows("Due today, before tax"))
+        keep("setup-plan-ca")
+    }
+
+    @Test
+    fun `the plan step adds up what is due today`() {
+        state = RootState.NeedsCheckout(me, "c1")
+        show()
+        waitForText("US registration, one time")
+        waitForText("$58")
+        press("Pro")
+        waitForText("$108")
+    }
+
+    @Test
+    fun `the plan step goes back to the number and the name`() {
+        state = RootState.NeedsCheckout(me, "c1")
+        show()
+        waitForText("Continue to payment")
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitForText("Pick your business number")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNode(hasText("Business name") and hasSetTextAction()).assertTextContains("Harbour Painting")
+        assertFalse("They have a workspace", shows("Joining a team? Sign in with the email your invite was sent to."))
     }
 
     @Test
@@ -245,7 +311,6 @@ class SetupTest {
         waitForText("Change")
         press("Change")
         waitForText("(512) 555-0102")
-        compose.onNode(hasText("Business name") and hasSetTextAction()).assertTextContains("Harbour Painting")
         press("(512) 555-0102")
         press("Continue")
         waitForText("Pick your plan")
@@ -260,13 +325,11 @@ class SetupTest {
     fun `a number that can't move says why and keeps what was typed`() {
         answers["POST /v1/port-requests/check"] = """{"portable":false,"reason":"This number is with a carrier we can't move from."}"""
         show()
-        waitForText("(512) 555-0101")
-        type("Business name", "Harbour Painting")
-        press("Use the number I already have")
-        type("Your business number", "512 555 0177")
+        toOwnNumber()
         press("Continue")
         waitForText("This number is with a carrier we can't move from.")
-        compose.onNode(hasText("Business name") and hasSetTextAction()).assertTextContains("Harbour Painting")
+        compose.onNode(hasText("Your business number") and hasSetTextAction()).assertTextContains("512 555 0177")
+        keep("setup-own-number")
     }
 
     @Test
@@ -274,12 +337,10 @@ class SetupTest {
         answers["POST /v1/port-requests/check"] = """{"portable":true,"country":"US","messaging_capable":true}"""
         answers["POST /v1/port-requests"] = port()
         show()
-        waitForText("(512) 555-0101")
-        type("Business name", "Harbour Painting")
-        press("Use the number I already have")
-        type("Your business number", "512 555 0177")
+        toOwnNumber()
         press("Continue")
         waitForText("Move (512) 555-0177")
+        keep("setup-move")
 
         compose.onNode(hasText("Harbour Painting") and hasSetTextAction()).assertExists()
         compose.onNode(hasText("Jo Painter") and hasSetTextAction()).assertExists()
@@ -294,6 +355,8 @@ class SetupTest {
 
         waitForText("(512) 555-0177")
         assertFalse("A number on the move can't be swapped here", shows("Change"))
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+        keep("setup-plan-moving")
         assertTrue(sent.last(), """"phone_e164":"+15125550177"""" in sent.last())
         assertTrue(sent.first(), "chosen_number_e164" !in sent.first())
     }
@@ -319,7 +382,7 @@ class SetupTest {
         )
         show()
         press("Set up my own business")
-        waitForText("Set up your business")
+        waitForText("What's your company called?")
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Join Cove Electric").assertExists()
     }

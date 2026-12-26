@@ -136,13 +136,12 @@ export default function ResetPasswordPage() {
           </Button>
         </form>
       </Form>
-      <p className="text-center text-sm text-muted-foreground">
-        {t("onboarding.rememberedIt")}{" "}
+      <p className="text-center text-sm">
         <Link
           href="/login"
           className="font-medium text-primary underline-offset-4 hover:underline"
         >
-          {t("onboarding.logIn")}
+          {t("onboarding.backToSignIn")}
         </Link>
       </p>
     </div>

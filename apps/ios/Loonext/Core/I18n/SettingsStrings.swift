@@ -1165,21 +1165,15 @@ private let settingsBillingFr: [String: String] = [
 /// guards compare against `packages/shared` — do it on purpose or not at all.
 private let settingsCoreEn: [String: String] = [
     "misc.ownershipDetailAcceptOffer":
-        "Accepting makes you responsible for billing, the spending cap and "
-            + "your numbers; the current owner stays on the team as an admin. "
-            + "Everyone is told either way. The offer expires {when}.",
+        "You take on billing, the spending cap and your numbers, and the current owner becomes an admin. The offer expires {when}.",
     "misc.ownershipDetailBackupStanding":
         "If the owner ever can't get in (they leave, they lose access to "
             + "their email, or worse), you're the one person who can ask to take "
             + "over. They get a week to say no, and everyone on the team is "
             + "told. Nothing changes until you ask.",
-    "misc.ownershipDetailClaimWaiting":
-        "The owner has been emailed and can stop this until {when}. If "
-            + "nobody stops it, you can complete the takeover after that.",
+    "misc.ownershipDetailClaimWaiting": "The owner can stop this until {when}. After that you can complete it.",
     "misc.ownershipDetailCompleteClaim":
-        "The waiting period is over and nobody stopped it. Completing this "
-            + "makes you the owner, with billing, the spending cap and your numbers, "
-            + "and puts the previous owner on the team as an admin.",
+        "You take on billing, the spending cap and your numbers, and the previous owner becomes an admin.",
     "settings.awayEmergencyNotMentioned":
         "This message doesn't tell customers they can text {word} in an emergency.",
     "settings.awayEmergencyOff":
@@ -1613,10 +1607,7 @@ private let settingsCoreEn: [String: String] = [
 /// checks both, in both directions.
 private let settingsCoreFr: [String: String] = [
     "misc.ownershipDetailAcceptOffer":
-        "En acceptant, vous devenez responsable de la facturation, du "
-            + "plafond de dépenses et de vos numéros ; le propriétaire actuel "
-            + "reste dans l'équipe comme administrateur. Tout le monde est "
-            + "informé dans les deux cas. L'offre expire {when}.",
+        "Vous prenez en charge la facturation, le plafond de dépenses et vos numéros, et le propriétaire actuel devient administrateur. L'offre expire {when}.",
     "misc.ownershipDetailBackupStanding":
         "Si le propriétaire ne peut plus accéder au compte un jour (il "
             + "quitte, il perd l'accès à son courriel, ou pire), vous êtes la "
@@ -1624,14 +1615,9 @@ private let settingsCoreFr: [String: String] = [
             + "pour refuser, et toute l'équipe en est informée. Rien ne change "
             + "tant que vous ne demandez pas.",
     "misc.ownershipDetailClaimWaiting":
-        "Le propriétaire a reçu un courriel et peut arrêter cette demande "
-            + "jusqu'au {when}. Si personne ne l'arrête, vous pourrez terminer "
-            + "la reprise après ce moment.",
+        "Le propriétaire peut arrêter cette demande jusqu'au {when}. Ensuite, vous pourrez la terminer.",
     "misc.ownershipDetailCompleteClaim":
-        "Le délai d'attente est écoulé et personne ne l'a arrêté. Terminer "
-            + "cette reprise fait de vous le propriétaire, avec la facturation, le "
-            + "plafond de dépenses et vos numéros, et place l'ancien "
-            + "propriétaire dans l'équipe comme administrateur.",
+        "Vous prenez en charge la facturation, le plafond de dépenses et vos numéros, et l'ancien propriétaire devient administrateur.",
     "settings.awayEmergencyNotMentioned":
         "Ce message ne dit pas aux clients qu'ils peuvent texter {word} en cas "
         + "d'urgence.",

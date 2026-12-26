@@ -2,11 +2,10 @@
 
 import { NANP_AREA_CODES } from "@loonext/shared";
 import { areaCodeHint, searchAreaCodes } from "@loonext/shared/area-codes";
-import { Loader2, Search } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { CopyablePhoneNumber, phoneCopyOnHover } from "@/components/ui/copyable-phone-number";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/ui/load-error";
@@ -21,6 +20,7 @@ type Country = "US" | "CA";
 
 const DIGITS_SETTLE_MS = 400;
 const MIN_SEARCH_DIGITS = 2;
+const NUMBERS_AT_FIRST = 5;
 
 /**
  * A NumberPicker pick is either a full E.164 (order that exact number) or a
@@ -62,17 +62,20 @@ export function NumberPicker({
   initialAreaCode = null,
   selected,
   onSelect,
+  onUseOwn,
 }: {
   /** Fixed once the workspace has a number. Omit it to search both countries. */
   country?: Country;
   initialAreaCode?: string | null;
   selected: string | null;
   onSelect: (value: string | null) => void;
+  /** Signing up only: bring the number they already have. */
+  onUseOwn?: () => void;
 }) {
   const t = useT();
   const likely = useMemo(() => likelyCountry(), []);
   const [query, setQuery] = useState(initialAreaCode ?? "");
-  const [searchingDigits, setSearchingDigits] = useState(false);
+  const [showsOthers, setShowsOthers] = useState(false);
   const [digits, setDigits] = useState("");
   const settledDigits = useDebouncedValue(digits, DIGITS_SETTLE_MS);
 
@@ -107,7 +110,8 @@ export function NumberPicker({
 
   const masked = list.data?.masked === true;
   const found = masked ? [] : (list.data?.data ?? []);
-  const pickIsListed = found.some((n) => n.phone_number === selected);
+  const shown = showsOthers ? found : found.slice(0, NUMBERS_AT_FIRST);
+  const pickIsListed = shown.some((n) => n.phone_number === selected);
   const pickAbove = selected !== null && isFullNumber(selected) && !pickIsListed;
   const firstPick = masked ? areaCode : (found[0]?.phone_number ?? null);
 
@@ -127,35 +131,30 @@ export function NumberPicker({
   function renderRow(phoneNumber: string, region: string | null) {
     const on = selected === phoneNumber;
     return (
-      <div
+      <button
         key={phoneNumber}
+        type="button"
+        role="radio"
+        aria-checked={on}
+        onClick={() => onSelect(phoneNumber)}
         className={cn(
-          "group/phone flex items-center pr-3 transition-colors",
+          "flex w-full items-center gap-3 px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
           on ? "bg-accent/40" : "hover:bg-accent/20",
         )}
       >
-        <button
-          type="button"
-          role="radio"
-          aria-checked={on}
-          onClick={() => onSelect(phoneNumber)}
-          className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        <SelectDot on={on} />
+        <span
+          className={cn(
+            "flex-1 text-base tabular-nums",
+            on ? "font-semibold text-primary" : "font-medium",
+          )}
         >
-          <SelectDot on={on} />
-          <span
-            className={cn(
-              "flex-1 text-base tabular-nums",
-              on ? "font-semibold text-primary" : "font-medium",
-            )}
-          >
-            {formatPhone(phoneNumber)}
-          </span>
-          {region ? (
-            <span className="shrink-0 text-[13px] text-muted-foreground">{region}</span>
-          ) : null}
-        </button>
-        <CopyablePhoneNumber number={phoneNumber} iconOnly className={phoneCopyOnHover} />
-      </div>
+          {formatPhone(phoneNumber)}
+        </span>
+        {region ? (
+          <span className="shrink-0 text-[13px] text-muted-foreground">{region}</span>
+        ) : null}
+      </button>
     );
   }
 
@@ -221,13 +220,22 @@ export function NumberPicker({
           className="max-h-64 divide-y divide-border overflow-auto rounded-lg border"
         >
           {pickAbove ? renderRow(selected, null) : null}
-          {found.map((n) => renderRow(n.phone_number, n.region))}
+          {shown.map((n) =>
+            // An exact area code already names the place above the list.
+            renderRow(n.phone_number, areaCode === null || noneExact ? n.region : null),
+          )}
         </div>
       </div>
     );
   }
 
   const browsing = areaCode !== null || typed === "";
+  const hasOthers = browsing && !masked && (showsOthers || found.length > 0);
+  const ownNumber = onUseOwn && (
+    <Button type="button" variant="outline" className="w-full" onClick={onUseOwn}>
+      {t("misc.numbersUseOwn")}
+    </Button>
+  );
 
   return (
     <div className="space-y-3">
@@ -270,34 +278,35 @@ export function NumberPicker({
         </p>
       ))}
 
-      {browsing ? renderNumbers() : null}
-
-      {browsing && !masked && (searchingDigits || found.length > 0) ? (
-        (searchingDigits ? (
+      {hasOthers && showsOthers && (
+        <>
+          {ownNumber}
           <Input
             value={digits}
             onChange={(event) =>
               setDigits(event.target.value.replaceAll(/\D/g, "").slice(0, 7))
             }
             placeholder={t("misc.digitsPlaceholder")}
-            aria-label={t("misc.digitsAction")}
+            aria-label={t("misc.digitsPlaceholder")}
             inputMode="numeric"
             autoComplete="off"
-            // oxlint-disable-next-line jsx-a11y/no-autofocus -- The button this replaces opens the field.
-            autoFocus
           />
-        ) : (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setSearchingDigits(true)}
-          >
-            <Search className="size-4" strokeWidth={1.75} aria-hidden />
-            {t("misc.digitsAction")}
-          </Button>
-        ))
-      ) : null}
+        </>
+      )}
+
+      {browsing && renderNumbers()}
+
+      {hasOthers && !showsOthers && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="w-full"
+          onClick={() => setShowsOthers(true)}
+        >
+          {t("misc.numbersOthers")}
+        </Button>
+      )}
+      {!hasOthers && !list.isLoading && ownNumber}
     </div>
   );
 }

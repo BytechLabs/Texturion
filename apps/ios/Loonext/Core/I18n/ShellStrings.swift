@@ -335,7 +335,6 @@ enum ShellStrings {
             "shell.orientationInbox": "Your crew shares one inbox for every text and call.",
             "shell.orientationNumber": "Customers see the business number, not yours.",
             "shell.orientationNotes": "Notes are for the crew. Customers never see them.",
-            "shell.orientationNotifications": "We can notify you about the texts, calls and tasks meant for you.",
             "shell.orientationSays": "{name} says",
             "shell.orientationTheySaid": "They said",
             "shell.orientationStartWorking": "Start working",
@@ -794,8 +793,6 @@ enum ShellStrings {
                 "Votre équipe partage une seule boîte de réception pour les textos et les appels.",
             "shell.orientationNumber": "Les clients voient le numéro de l'entreprise, pas le vôtre.",
             "shell.orientationNotes": "Les notes sont pour l'équipe. Les clients ne les voient jamais.",
-            "shell.orientationNotifications":
-                "Nous pouvons vous aviser des textos, des appels et des tâches qui vous concernent.",
             "shell.orientationSays": "{name} dit",
             "shell.orientationTheySaid": "On a écrit",
             "shell.orientationStartWorking": "Commencer à travailler",

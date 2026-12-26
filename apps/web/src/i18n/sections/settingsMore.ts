@@ -407,8 +407,6 @@ export const settingsMoreEn = {
   portabilityFail:
     "We can't transfer this number: {reason}. You can start with a new local number instead.",
 
-  portTimelineTextingStarts:
-    "Texting through Loonext starts once the switch completes. We'll show you exactly where it is and email you at each step.",
 
   /* One banner per state the transfer can be in. */
   portStateSubmitted:
@@ -1441,8 +1439,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   portabilityFail:
     "Nous ne pouvons pas transférer ce numéro : {reason}. Vous pouvez commencer avec un nouveau numéro local.",
 
-  portTimelineTextingStarts:
-    "Les textos par Loonext commencent une fois le basculement terminé. Nous vous montrerons exactement où en est la demande et nous vous écrirons à chaque étape.",
 
   portStateSubmitted:
     "Transfert en cours. Nous avons envoyé la demande à votre fournisseur actuel. Il répond habituellement en deux jours ouvrables. Votre numéro fonctionne encore chez votre ancien fournisseur pour l'instant.",

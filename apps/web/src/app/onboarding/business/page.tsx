@@ -352,11 +352,8 @@ export default function BusinessIdentityPage() {
           />
 
           {hasEin === "no" ? (
-            <div className="space-y-4 rounded-lg border border-border bg-card p-4">
-              <p className="text-sm">{t("onboarding.solePropLead")}</p>
-              <p className="text-[13px] text-muted-foreground">
-                {t("onboarding.solePropDetail")}
-              </p>
+            <>
+              <p className="text-sm text-muted-foreground">{t("onboarding.solePropDetail")}</p>
               <div className="grid grid-cols-2 gap-3">
                 <FormField
                   control={form.control}
@@ -406,7 +403,7 @@ export default function BusinessIdentityPage() {
                   </FormItem>
                 )}
               />
-            </div>
+            </>
           ) : (
             <>
               <FormField
@@ -416,19 +413,8 @@ export default function BusinessIdentityPage() {
                   <FormItem>
                     <FormLabel>{t("onboarding.legalBusinessName")}</FormLabel>
                     <FormControl>
-                      <Input
-                        autoComplete="organization"
-                        placeholder={
-                          country === "US"
-                            ? t("onboarding.legalBusinessPlaceholderUs")
-                            : t("onboarding.legalBusinessPlaceholderCa")
-                        }
-                        {...field}
-                      />
+                      <Input autoComplete="organization" {...field} />
                     </FormControl>
-                    <FormDescription>
-                      {t("onboarding.legalBusinessNameHint")}
-                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -448,9 +434,6 @@ export default function BusinessIdentityPage() {
                         {...field}
                       />
                     </FormControl>
-                    <FormDescription>
-                      {t("onboarding.einHint")}
-                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -467,9 +450,6 @@ export default function BusinessIdentityPage() {
                 <FormControl>
                   <Input autoComplete="street-address" {...field} />
                 </FormControl>
-                <FormDescription>
-                  {t("onboarding.streetHint")}
-                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -547,13 +527,9 @@ export default function BusinessIdentityPage() {
                     type="url"
                     inputMode="url"
                     autoComplete="url"
-                    placeholder="mikesplumbing.com"
                     {...field}
                   />
                 </FormControl>
-                <FormDescription>
-                  {t("onboarding.websiteHint")}
-                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -569,9 +545,6 @@ export default function BusinessIdentityPage() {
                   <FormControl>
                     <Input type="email" autoComplete="email" {...field} />
                   </FormControl>
-                  <FormDescription>
-                    {t("onboarding.contactEmailHint")}
-                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -590,9 +563,6 @@ export default function BusinessIdentityPage() {
                       {...field}
                     />
                   </FormControl>
-                  <FormDescription>
-                    {t("onboarding.contactPhoneHint")}
-                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -612,9 +582,6 @@ export default function BusinessIdentityPage() {
                     options={verticalOptions(t)}
                   />
                 </FormControl>
-                <FormDescription>
-                  {t("onboarding.verticalHint")}
-                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -627,7 +594,7 @@ export default function BusinessIdentityPage() {
           ) : null}
 
           <Button type="submit" size="lg" className="w-full" disabled={saving}>
-            {saving ? t("common.saving") : t("onboarding.saveAndContinue")}
+            {saving ? t("common.saving") : t("onboarding.continue")}
           </Button>
         </form>
       </Form>

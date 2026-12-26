@@ -6,6 +6,10 @@ struct MovingNumber {
     let check: PortabilityCheck
 }
 
+private enum BusinessPage {
+    case name, number, ownNumber
+}
+
 /// What a signed-in person sees until they're in a workspace that pays: reopen theirs, join a team,
 /// or set up a business.
 @MainActor
@@ -22,6 +26,10 @@ struct SetupView: View {
     @State private var madeCompanyId: String?
     @State private var wantsOwnBusiness = false
     @State private var changesBusiness = false
+    @State private var page = BusinessPage.name
+    @State private var name = ""
+    @State private var pick: NumberPick?
+    @State private var ownNumber = ""
     @State private var company: CompanyView?
     @State private var moving: MovingNumber?
 
@@ -64,35 +72,68 @@ struct SetupView: View {
             PlanStep(
                 repo: repo,
                 companyId: companyId,
-                onLoaded: { company = $0 },
-                onChangeNumber: { changesBusiness = true },
+                onLoaded: { loaded in
+                    company = loaded
+                    name = loaded.name
+                    pick = NumberPick(
+                        country: loaded.country,
+                        areaCode: loaded.requested_area_code,
+                        e164: loaded.chosen_number_e164
+                    )
+                },
+                onChangeNumber: {
+                    page = .number
+                    changesBusiness = true
+                },
                 onRecheck: onRecheck,
                 onSignOut: onSignOut
             )
         } else {
-            BusinessStep(
+            business
+        }
+    }
+
+    @ViewBuilder
+    private var business: some View {
+        switch page {
+        case .name:
+            NameStep(
+                name: $name,
+                canJoinTeam: companyId == nil,
+                onContinue: { page = .number },
+                onBack: backToInvite,
+                onSignOut: onSignOut
+            )
+        case .number:
+            NumberStep(
                 repo: repo,
-                company: company,
-                onContinue: { name, number in
-                    _ = try await save(name: name, number: number)
+                pick: $pick,
+                onContinue: { number in
+                    _ = try await save(number)
                     changesBusiness = false
                 },
-                onMoveNumber: checkMove,
-                onBack: goBack,
+                onUseOwn: { page = .ownNumber },
+                onBack: { page = .name },
+                onSignOut: onSignOut
+            )
+        case .ownNumber:
+            OwnNumberStep(
+                repo: repo,
+                number: $ownNumber,
+                onMove: checkMove,
+                onBack: { page = .number },
                 onSignOut: onSignOut
             )
         }
     }
 
-    private var goBack: (@MainActor () -> Void)? {
-        if companyId != nil { return { changesBusiness = false } }
-        if !setup.invites.isEmpty || !setup.me.closed_workspaces.isEmpty {
-            return { wantsOwnBusiness = false }
-        }
-        return nil
+    private var backToInvite: (@MainActor () -> Void)? {
+        guard companyId == nil, wantsOwnBusiness else { return nil }
+        return { wantsOwnBusiness = false }
     }
 
-    private func save(name: String, number: NumberPick) async throws -> CompanyView {
+    private func save(_ number: NumberPick) async throws -> CompanyView {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         var before = company
         if before == nil, let companyId { before = try await repo.company(companyId) }
         let saved: CompanyView
@@ -108,9 +149,9 @@ struct SetupView: View {
         return saved
     }
 
-    private func checkMove(name: String, place: NumberPick, e164: String) async throws -> PortabilityCheck {
+    private func checkMove(place: NumberPick, e164: String) async throws -> PortabilityCheck {
         changesBusiness = true
-        let saved = try await save(name: name, number: place)
+        let saved = try await save(place)
         let check = try await repo.checkPortability(saved.id, phoneE164: e164)
         if check.portable { moving = MovingNumber(e164: e164, check: check) }
         return check

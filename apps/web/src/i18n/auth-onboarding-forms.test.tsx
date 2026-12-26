@@ -29,7 +29,7 @@ it("renders French signup when the language hint overrides the browser preferenc
       <SignupPage />
     </LocaleProvider>,
   );
-  expect(html).toContain("Créer le compte");
+  expect(html).toContain("Créer un compte");
   expect(html).not.toContain("Create account");
 });
 

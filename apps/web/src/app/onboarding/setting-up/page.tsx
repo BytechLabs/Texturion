@@ -41,7 +41,6 @@ import { cn } from "@/lib/utils";
 import { StepError, StepLoading } from "../step-shell";
 import { hasPaid, owesUsRegistration, pendingRegistrationStep } from "../steps";
 import { useOnboardingState } from "../use-onboarding-state";
-import { setupHeadline } from "./headline";
 import { portChecklistCopy, resolvePortChecklistItem } from "./port-item";
 import type { PortChecklistItem } from "./port-item";
 import { useProvisioningEvents } from "./use-provisioning-events";
@@ -319,7 +318,7 @@ function PortRow({
       <div className="space-y-3">
         <RejectionReason domain="port" reason={port.rejection_reason} />
         {canAct ? (
-          <Button asChild variant="outline" size="sm">
+          <Button asChild>
             <Link href={`/settings/numbers#${NEEDS_YOU_ANCHOR}`}>
               {t("onboarding.fixAndResubmit")}
             </Link>
@@ -344,7 +343,7 @@ function PortRow({
   } else if (phase === "texting_delayed") {
     body = t("settingsMore.portStateMessagingException");
   } else {
-    body = `${t("settingsMore.portStateSubmitted")} ${copy.inReviewWindow}`;
+    body = copy.inReviewWindow;
   }
   return (
     <div className="space-y-2">
@@ -543,31 +542,21 @@ function SettingUp() {
     numberStatus = "working";
   }
   let registrationStatus: RowStatus;
-  if (!owes || campaignApproved) {
+  if (campaignApproved) {
     registrationStatus = "done";
-  } else if (registrationStep || otpPending) {
+  } else if (registrationStep || otpPending || registrationRejected) {
     registrationStatus = "action";
   } else if (confirming) {
     registrationStatus = "waiting";
   } else {
     registrationStatus = "working";
   }
-  const inboxStatus: RowStatus = activeNumber ? "done" : "waiting";
-
   // The §3.4 peak: once the number lands, the heading carries the app's ONE
   // exclamation mark (G10) and the number reveals below. Until then it stays a
   // calm, honest present-tense status line.
   const numberReady = Boolean(activeNumber?.number_e164);
-  // The number landing is not the whole checklist. Carrier registration runs
-  // for days after it, so claiming every row is live the moment the number
-  // arrives contradicts the row right underneath, which is still counting
-  // business days (and, on the OTP path, is waiting on the reader).
-  const everyRowDone =
-    numberStatus === "done" &&
-    registrationStatus === "done" &&
-    inboxStatus === "done";
-  const aRowNeedsYou =
-    numberActionNeeded || portItem?.actionNeeded || otpPending || registrationStep !== null;
+  const numberNeedsYou = canActOnRegistration && (numberActionNeeded || portItem?.actionNeeded === true);
+  const needsYou = numberNeedsYou || (canActOnRegistration && owes && registrationStatus === "action");
 
   let setupAction;
   if (owes) {
@@ -584,7 +573,7 @@ function SettingUp() {
             {t(registrationStep === "business" ? "shell.regBusinessDetailsNeeded" : "shell.regTextingDetailsNeeded")}
           </p>
           {canActOnRegistration ? (
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant={numberNeedsYou ? "outline" : "default"}>
               <Link href={`/onboarding/${registrationStep}`}>
                 {t("shell.regFinishRegistration")}
               </Link>
@@ -597,7 +586,7 @@ function SettingUp() {
         <div className="space-y-2">
           <RejectionReason domain="registration" reason={rejectionReason} />
           {canActOnRegistration ? (
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant={numberNeedsYou ? "outline" : "default"}>
               <Link href={`/settings/numbers#${REGISTRATION_ANCHOR}`}>
                 {t("onboarding.fixAndResubmit")}
               </Link>
@@ -620,12 +609,6 @@ function SettingUp() {
         </p>
       );
     }
-  } else {
-    setupAction = (
-      <p className="text-sm text-muted-foreground">
-        {t("onboarding.registrationNotNeeded")}
-      </p>
-    );
   }
 
   function renderNumberStatus() {
@@ -661,12 +644,9 @@ function SettingUp() {
               t,
             )}
           </p>
-          <Link
-            href="/settings/numbers"
-            className="inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {t("onboarding.chooseYourNumber")}
-          </Link>
+          <Button asChild>
+            <Link href="/settings/numbers">{t("onboarding.chooseYourNumber")}</Link>
+          </Button>
         </div>
       );
     }
@@ -681,18 +661,13 @@ function SettingUp() {
 
   return (
     <div className="space-y-10">
-      <div className="space-y-2">
-        {/* §3.4: the hero line carries the app's ONE exclamation mark once the
-            number lands (G10). */}
-        <h1 className="app-hero-line">
-          {numberReady
-            ? t("onboarding.numberReadyTitle")
-            : t("onboarding.settingUpTitle")}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {setupHeadline({ numberReady, everyRowDone, aRowNeedsYou }, t)}
-        </p>
-      </div>
+      {/* §3.4: the hero line carries the app's ONE exclamation mark once the
+          number lands (G10). */}
+      <h1 className="app-hero-line">
+        {numberReady
+          ? t("onboarding.numberReadyTitle")
+          : t("onboarding.settingUpTitle")}
+      </h1>
 
       <ul
         className="divide-y divide-border-subtle rounded-lg border border-border bg-card px-6 py-5"
@@ -713,37 +688,30 @@ function SettingUp() {
           <ChecklistRow
             status={numberStatus}
             order={0}
-            title={t("onboarding.rowCreatingNumber")}
+            title={t(activeNumber ? "onboarding.businessNumberLabel" : "onboarding.rowCreatingNumber")}
           >
             {renderNumberStatus()}
           </ChecklistRow>
         )}
 
-        <ChecklistRow
-          status={registrationStatus}
-          order={1}
-          title={t("onboarding.rowRegistering")}
-        >
-          {setupAction}
-        </ChecklistRow>
-
-        <ChecklistRow
-          status={inboxStatus}
-          order={2}
-          title={t("onboarding.rowInboxReady")}
-        >
-          <div className={cn("space-y-3", activeNumber && "animate-in fade-in duration-300 ease-out")}>
-            <p className="text-sm text-muted-foreground">
-              {t(activeNumber ? "onboarding.inboxReadyHint" : "onboarding.inboxWaitingHint")}
-            </p>
-            <Button asChild size={activeNumber ? "lg" : "sm"} variant={activeNumber ? "default" : "outline"}>
-              <Link href="/inbox">{t("onboarding.openInbox")}</Link>
-            </Button>
-          </div>
-        </ChecklistRow>
+        {owes ? (
+          <ChecklistRow
+            status={registrationStatus}
+            order={1}
+            title={t("onboarding.rowRegistering")}
+          >
+            {setupAction}
+          </ChecklistRow>
+        ) : null}
       </ul>
 
-      {paid && state.role === "owner" && company.signup_source === null ? (
+      {!confirming && (
+        <Button asChild size="lg" className="w-full" variant={needsYou ? "outline" : "default"}>
+          <Link href="/inbox">{t("onboarding.openInbox")}</Link>
+        </Button>
+      )}
+
+      {!needsYou && paid && state.role === "owner" && company.signup_source === null ? (
         <SourceQuestion companyId={companyId} />
       ) : null}
     </div>

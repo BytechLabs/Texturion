@@ -159,7 +159,8 @@ export const miscEn = {
   areaCodeSearchCa: "Toronto or 416",
   areaCodeNoMatch: "No US or Canadian area code matches that.",
   digitsPlaceholder: "Digits you'd like",
-  digitsAction: "Search by digits",
+  numbersOthers: "Other numbers",
+  numbersUseOwn: "Use the number I already have",
   numbersAvailable: "Available numbers",
   numbersLoadFailed: "Couldn't load numbers.",
   numbersFinding: "Finding available numbers…",
@@ -173,60 +174,25 @@ export const miscEn = {
 
   /* Ownership (#515) — /ownership and the banner that points at it */
   ownershipTitle: "Ownership",
-  ownershipSubtitle:
-    "Who {workspace} belongs to, and anything in the middle of changing that.",
-  ownershipThisWorkspace: "this workspace",
   ownershipActionFailed: "That didn't go through. Try again.",
   ownershipAccepted: "You now own this workspace.",
   ownershipStopped: "Stopped. Nothing changed hands.",
-  ownershipClaimAsked: "Asked. The owner has 7 days to stop it.",
-  ownershipAskTitle: "Ask to take over {workspace}?",
-  ownershipAskBody:
-    "The owner will be emailed straight away and can stop this with one " +
-    "click for the next 7 days. Everyone on the team is told too. If nobody " +
-    "stops it, you can complete the takeover after 7 days. Only do this if " +
-    "the owner genuinely cannot act.",
-  ownershipAskAction: "Ask to take over",
-  ownershipInProgress: "A handover is in progress",
   ownershipOfferedOut: "Ownership of this workspace has been offered to a teammate.",
   ownershipClaimedByBackup: "The backup owner has asked to take over this workspace.",
   ownershipStopThis: "Stop this",
-  ownershipSettled: "Nothing is changing hands",
-  ownershipYouOwnIt:
-    "You own this workspace. If you ever can't get in, a backup owner is the " +
-    "one person who can ask to take over. Name one before you need one.",
-  ownershipUnchanged:
-    "This workspace has the owner it has always had. If that ever needs to " +
-    "change, whoever it involves will find it here.",
-  ownershipManageSuccession: "Manage succession",
-  ownershipNameBackup: "Name a backup owner",
-  ownershipForYou: "This is for you",
   ownershipAcceptAction: "Accept ownership",
   ownershipCompleteAction: "Complete the takeover",
   ownershipReview: "Review",
   ownershipDetailAcceptOffer:
-    "Accepting makes you responsible for billing, the spending cap and your " +
-    "numbers; the current owner stays on the team as an admin. Everyone is " +
-    "told either way. The offer expires {when}.",
+    "You take on billing, the spending cap and your numbers, and the current owner becomes an admin. The offer expires {when}.",
   ownershipDetailCompleteClaim:
-    "The waiting period is over and nobody stopped it. Completing this makes " +
-    "you the owner, with billing, the spending cap and your numbers, and puts " +
-    "the previous owner on the team as an admin.",
+    "You take on billing, the spending cap and your numbers, and the previous owner becomes an admin.",
   ownershipDetailClaimWaiting:
-    "The owner has been emailed and can stop this until {when}. If nobody " +
-    "stops it, you can complete the takeover after that.",
-  ownershipDetailBackupStanding:
-    "If the owner ever can't get in (they leave, they lose access to their " +
-    "email, or worse), you're the one person who can ask to take over. They " +
-    "get a week to say no, and everyone on the team is told. Nothing " +
-    "changes until you ask.",
-  ownershipDetailOfferPending:
-    "Nothing changes until they accept. The offer expires {when}.",
+    "The owner can stop this until {when}. After that you can complete it.",
+  ownershipDetailOfferPending: "The offer expires {when}.",
   ownershipDetailClaimReady:
     "The waiting period is over. They can complete this at any time.",
-  ownershipDetailClaimPending:
-    "This completes {when} unless the owner stops it. Stopping it takes " +
-    "effect immediately.",
+  ownershipDetailClaimPending: "This completes {when} unless the owner stops it.",
 
   /* The shared controls (components/ui) */
   pickerSearchPlaceholder: "Search",
@@ -260,7 +226,7 @@ export const miscEn = {
      translation that drifts from the one the phones show. These two are the
      cases where no server sentence exists: the client refused before sending,
      and the body came back unreadable. */
-  apiSignedOut: "You're signed out. Log in again.",
+  apiSignedOut: "You're signed out. Sign in again.",
   apiServerError: "Something went wrong on our end. Try again in a moment.",
 
   /* ── Un-blocking notifications, per browser (lib/push/support.ts) ─────────
@@ -482,7 +448,8 @@ export const miscFr: Translated<typeof miscEn> = {
   areaCodeSearchCa: "Toronto ou 416",
   areaCodeNoMatch: "Aucun indicatif régional américain ou canadien ne correspond.",
   digitsPlaceholder: "Chiffres souhaités",
-  digitsAction: "Chercher par chiffres",
+  numbersOthers: "Autres numéros",
+  numbersUseOwn: "Utiliser le numéro que j'ai déjà",
   numbersAvailable: "Numéros disponibles",
   numbersLoadFailed: "Impossible de charger les numéros.",
   numbersFinding: "Recherche de numéros disponibles…",
@@ -496,70 +463,28 @@ export const miscFr: Translated<typeof miscEn> = {
     "Aucun numéro ici en ce moment. Essayez une autre ville ou un autre indicatif régional.",
 
   ownershipTitle: "Propriété",
-  ownershipSubtitle:
-    "À qui appartient {workspace}, et tout ce qui est en train de changer " +
-    "cela.",
-  ownershipThisWorkspace: "cet espace de travail",
   ownershipActionFailed: "L'opération n'a pas abouti. Réessayez.",
   ownershipAccepted: "Vous êtes maintenant propriétaire de cet espace de travail.",
   ownershipStopped: "Arrêté. Rien n'a changé de mains.",
-  ownershipClaimAsked:
-    "Demande envoyée. Le propriétaire a 7 jours pour l'arrêter.",
-  ownershipAskTitle: "Demander à reprendre {workspace} ?",
-  ownershipAskBody:
-    "Le propriétaire recevra un courriel immédiatement et peut arrêter cette " +
-    "demande d'un seul clic pendant les 7 prochains jours. Toute l'équipe en " +
-    "est informée également. Si personne ne l'arrête, vous pourrez terminer " +
-    "la reprise après 7 jours. Ne faites cela que si le propriétaire est " +
-    "vraiment dans l'impossibilité d'agir.",
-  ownershipAskAction: "Demander à reprendre",
-  ownershipInProgress: "Un transfert est en cours",
   ownershipOfferedOut:
     "La propriété de cet espace de travail a été offerte à un coéquipier.",
   ownershipClaimedByBackup:
     "Le propriétaire de relève a demandé à reprendre cet espace de travail.",
   ownershipStopThis: "Arrêter cela",
-  ownershipSettled: "Rien ne change de mains",
-  ownershipYouOwnIt:
-    "Vous êtes propriétaire de cet espace de travail. Si vous ne pouvez plus " +
-    "y accéder un jour, un propriétaire de relève est la seule personne qui " +
-    "peut demander à reprendre. Nommez-en un avant d'en avoir besoin.",
-  ownershipUnchanged:
-    "Cet espace de travail a le propriétaire qu'il a toujours eu. Si cela " +
-    "doit changer un jour, les personnes concernées le trouveront ici.",
-  ownershipManageSuccession: "Gérer la succession",
-  ownershipNameBackup: "Nommer un propriétaire de relève",
-  ownershipForYou: "Ceci est pour vous",
   ownershipAcceptAction: "Accepter la propriété",
   ownershipCompleteAction: "Terminer la reprise",
   ownershipReview: "Consulter",
   ownershipDetailAcceptOffer:
-    "En acceptant, vous devenez responsable de la facturation, du plafond de " +
-    "dépenses et de vos numéros ; le propriétaire actuel reste dans l'équipe " +
-    "comme administrateur. Tout le monde est informé dans les deux cas. " +
-    "L'offre expire {when}.",
+    "Vous prenez en charge la facturation, le plafond de dépenses et vos numéros, et le propriétaire actuel devient administrateur. L'offre expire {when}.",
   ownershipDetailCompleteClaim:
-    "Le délai d'attente est écoulé et personne ne l'a arrêté. Terminer cette " +
-    "reprise fait de vous le propriétaire, avec la facturation, le plafond de " +
-    "dépenses et vos numéros, et place l'ancien propriétaire dans l'équipe " +
-    "comme administrateur.",
+    "Vous prenez en charge la facturation, le plafond de dépenses et vos numéros, et l'ancien propriétaire devient administrateur.",
   ownershipDetailClaimWaiting:
-    "Le propriétaire a reçu un courriel et peut arrêter cette demande " +
-    "jusqu'au {when}. Si personne ne l'arrête, vous pourrez terminer la " +
-    "reprise après ce moment.",
-  ownershipDetailBackupStanding:
-    "Si le propriétaire ne peut plus accéder au compte un jour (il quitte, " +
-    "il perd l'accès à son courriel, ou pire), vous êtes la seule personne " +
-    "qui peut demander à reprendre. Il a une semaine pour refuser, et toute " +
-    "l'équipe en est informée. Rien ne change tant que vous ne demandez pas.",
-  ownershipDetailOfferPending:
-    "Rien ne change tant qu'il n'a pas accepté. L'offre expire {when}.",
+    "Le propriétaire peut arrêter cette demande jusqu'au {when}. Ensuite, vous pourrez la terminer.",
+  ownershipDetailOfferPending: "L'offre expire {when}.",
   ownershipDetailClaimReady:
     "Le délai d'attente est écoulé. La reprise peut être terminée à tout " +
     "moment.",
-  ownershipDetailClaimPending:
-    "Cela se termine {when} à moins que le propriétaire ne l'arrête. " +
-    "L'arrêter prend effet immédiatement.",
+  ownershipDetailClaimPending: "La reprise se termine {when}, sauf si le propriétaire l'arrête.",
 
   pickerSearchPlaceholder: "Rechercher",
   repeatMonthlyAria: "Le jour du mois où cela se répète",

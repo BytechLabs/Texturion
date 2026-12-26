@@ -53,7 +53,6 @@ struct MoveNumberStep: View {
             if !moving.check.messaging_capable { SetupNote(text("settingsMore.mayNotText")) }
             LabeledToggleRow(
                 label: text("settingsMore.wantBridge"),
-                supporting: text("settingsMore.wantBridgeSupporting"),
                 isOn: wantsTemporaryNumber,
                 enabled: !saving
             ) { wantsTemporaryNumber = $0 }

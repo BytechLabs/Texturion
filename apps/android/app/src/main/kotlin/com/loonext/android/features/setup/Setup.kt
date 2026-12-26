@@ -41,6 +41,8 @@ import com.loonext.android.ui.common.contentMaxWidth
 /** A number at another carrier, checked and ready to bring over. */
 internal data class MovingNumber(val e164: String, val check: PortabilityCheck)
 
+private enum class BusinessPage { NAME, NUMBER, OWN_NUMBER }
+
 /** What a signed-in person sees until they're in a workspace that pays: reopen theirs, join a team, or set up a business. */
 @Composable
 internal fun Setup(
@@ -59,13 +61,17 @@ internal fun Setup(
     val companyId = (state as? RootState.NeedsCheckout)?.companyId ?: madeCompanyId
     var wantsOwnBusiness by rememberSaveable { mutableStateOf(false) }
     var changesBusiness by rememberSaveable { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf(BusinessPage.NAME) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var pick by rememberSaveable { mutableStateOf<NumberPick?>(null) }
+    var ownNumber by rememberSaveable { mutableStateOf("") }
     var company by remember { mutableStateOf<CompanyView?>(null) }
     var moving by remember { mutableStateOf<MovingNumber?>(null) }
 
-    suspend fun save(name: String, number: NumberPick): CompanyView {
+    suspend fun save(number: NumberPick): CompanyView {
         val before = company ?: companyId?.let { repo.company(it) }
-        if (before != null) return repo.updateUnpaidCompany(before, name, number).also { company = it }
-        val id = repo.createCompany(name, number, locale)
+        if (before != null) return repo.updateUnpaidCompany(before, name.trim(), number).also { company = it }
+        val id = repo.createCompany(name.trim(), number, locale)
         madeCompanyId = id
         onWorkspaceMade(id)
         return repo.company(id).also { company = it }
@@ -106,35 +112,57 @@ internal fun Setup(
             onSignOut = onSignOut,
         )
 
-        companyId == null || changesBusiness -> BusinessStep(
-            repo = repo,
-            company = company,
-            onContinue = { name, number ->
-                save(name, number)
-                changesBusiness = false
-            },
-            onMoveNumber = { name, place, e164 ->
-                changesBusiness = true
-                val saved = save(name, place)
-                val check = repo.checkPortability(saved.id, e164)
-                if (check.portable) moving = MovingNumber(e164, check)
-                check
-            },
-            onBack = when {
-                companyId != null -> ({ changesBusiness = false })
-                state is RootState.NeedsWorkspace &&
-                    (state.invites.isNotEmpty() || state.me.closed_workspaces.isNotEmpty()) ->
-                    ({ wantsOwnBusiness = false })
-                else -> null
-            },
-            onSignOut = onSignOut,
-        )
+        companyId == null || changesBusiness -> when (page) {
+            BusinessPage.NAME -> NameStep(
+                name = name,
+                onName = { name = it },
+                onContinue = { page = BusinessPage.NUMBER },
+                canJoinTeam = companyId == null,
+                onBack = { wantsOwnBusiness = false }.takeIf { companyId == null && wantsOwnBusiness },
+                onSignOut = onSignOut,
+            )
+
+            BusinessPage.NUMBER -> NumberStep(
+                repo = repo,
+                pick = pick,
+                onPick = { pick = it },
+                onContinue = { number ->
+                    save(number)
+                    changesBusiness = false
+                },
+                onUseOwn = { page = BusinessPage.OWN_NUMBER },
+                onBack = { page = BusinessPage.NAME },
+                onSignOut = onSignOut,
+            )
+
+            BusinessPage.OWN_NUMBER -> OwnNumberStep(
+                repo = repo,
+                number = ownNumber,
+                onNumber = { ownNumber = it },
+                onMove = { place, e164 ->
+                    changesBusiness = true
+                    val saved = save(place)
+                    val check = repo.checkPortability(saved.id, e164)
+                    if (check.portable) moving = MovingNumber(e164, check)
+                    check
+                },
+                onBack = { page = BusinessPage.NUMBER },
+                onSignOut = onSignOut,
+            )
+        }
 
         else -> PlanStep(
             repo = repo,
             companyId = companyId,
-            onLoaded = { company = it },
-            onChangeNumber = { changesBusiness = true },
+            onLoaded = {
+                company = it
+                name = it.name
+                pick = NumberPick(it.country, it.requested_area_code, it.chosen_number_e164)
+            },
+            onChangeNumber = {
+                page = BusinessPage.NUMBER
+                changesBusiness = true
+            },
             onRecheck = onRecheck,
             onSignOut = onSignOut,
         )

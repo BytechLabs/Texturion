@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowRight, Info } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -89,12 +88,8 @@ export default function PortCarrierPage() {
             id="entity-name"
             value={entityName}
             onChange={(e) => setEntityName(e.target.value)}
-            placeholder={t("onboarding.portEntityNamePlaceholder")}
             autoComplete="organization"
           />
-          <p className="text-[13px] text-muted-foreground">
-            {t("onboarding.portEntityNameHint")}
-          </p>
         </div>
 
         <div className="space-y-2">
@@ -105,7 +100,6 @@ export default function PortCarrierPage() {
             id="auth-person"
             value={authPersonName}
             onChange={(e) => setAuthPersonName(e.target.value)}
-            placeholder={t("onboarding.portAuthPersonPlaceholder")}
             autoComplete="name"
           />
         </div>
@@ -118,7 +112,6 @@ export default function PortCarrierPage() {
             id="account-number"
             value={accountNumber}
             onChange={(e) => setAccountNumber(e.target.value)}
-            placeholder={t("onboarding.portAccountNumberPlaceholder")}
             autoComplete="off"
             inputMode="numeric"
           />
@@ -142,34 +135,22 @@ export default function PortCarrierPage() {
             autoComplete="tel"
             className="tabular-nums"
           />
-          <p className="text-[13px] text-muted-foreground">
-            {t("onboarding.portBillingPhoneHint")}
-          </p>
         </div>
 
         {isWireless ? (
-          <div className="space-y-5 rounded-lg border border-border bg-muted/30 p-4">
-            <div className="flex items-start gap-2">
-              <Info
-                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                strokeWidth={1.75}
-                aria-hidden
-              />
-              <p className="text-[13px] text-muted-foreground">
-                {t("onboarding.portWirelessNote")}
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="pin">{t("onboarding.portPinLabel")}</Label>
-              <Input
-                id="pin"
-                value={pinPasscode}
-                onChange={(e) => setPinPasscode(e.target.value)}
-                placeholder={t("onboarding.portPinPlaceholder")}
-                autoComplete="off"
-                inputMode="numeric"
-              />
-            </div>
+          <div className="space-y-2">
+            <Label htmlFor="pin">{t("onboarding.portPinLabel")}</Label>
+            <Input
+              id="pin"
+              value={pinPasscode}
+              onChange={(e) => setPinPasscode(e.target.value)}
+              autoComplete="off"
+              inputMode="numeric"
+              aria-describedby="pin-note"
+            />
+            <p id="pin-note" className="text-[13px] text-muted-foreground">
+              {t("onboarding.portWirelessNote")}
+            </p>
           </div>
         ) : null}
 
@@ -181,7 +162,6 @@ export default function PortCarrierPage() {
 
         <Button size="lg" className="w-full" onClick={onContinue}>
           {t("onboarding.continue")}
-          <ArrowRight className="size-4" aria-hidden />
         </Button>
       </div>
     </StepShell>

@@ -231,12 +231,31 @@ final class GettingStartedLogicTests: XCTestCase {
         XCTAssertFalse(stepsComplete(memberSteps(firsts(replied: true, noted: true))))
     }
 
-    // MARK: - what the card shows
+    // MARK: - Pictures
 
-    func testTheCardShowsTheNextStepUntilAskedForTheRest() {
-        let steps = memberSteps(firsts(replied: true))
-        XCTAssertEqual(shownSteps(steps, showAll: false).map(\.key), ["note"])
-        XCTAssertEqual(shownSteps(steps, showAll: true), steps)
+    @MainActor
+    func testTheCardInBothThemes() async throws {
+        let me = Me(
+            user_id: "u1",
+            display_name: "Jo Painter",
+            memberships: [
+                Membership(company_id: "c1", name: "Harbour Painting", role: MemberRole.member, subscription_status: "active"),
+            ],
+            email_state: nil,
+            company: nil
+        )
+        try await keepPictures(
+            "getting started",
+            height: 90,
+            answers: ["GET /v1/me/firsts": #"{"replied":true,"noted":false,"marked_done":false}"#],
+            until: "GET /v1/me/firsts"
+        ) { server in
+            GettingStartedCard(
+                graph: AppGraph(sessionStore: signedInStore(), transport: server), companyId: "c1", me: me
+            )
+            .padding(.horizontal, 16)
+            .background(BrandColor.canvas)
+        }
     }
 
     // MARK: - dismissal

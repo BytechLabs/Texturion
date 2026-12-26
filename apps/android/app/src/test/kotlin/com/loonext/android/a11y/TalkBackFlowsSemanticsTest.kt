@@ -202,7 +202,7 @@ class TalkBackFlowsSemanticsTest {
         compose.onNode(hasClickAction()).assert(hasContentDescription("Views: Mine"))
     }
 
-    @Test fun `the getting started card is a heading, a button to dismiss, and one progress line`() {
+    @Test fun `the getting started card is one line that opens the list`() {
         show {
             GettingStartedCard(
                 title = "Getting started",
@@ -214,17 +214,15 @@ class TalkBackFlowsSemanticsTest {
                 kind = StartedAudience.SETUP,
             )
         }
-        compose.onNode(hasText("Getting started")).assert(isHeading)
+        compose.onNode(hasContentDescription("Set your workspace up", substring = true)).assertDoesNotExist()
+        compose.onNode(hasText("Next: Send your first reply")).assert(hasRole(Role.Button)).performClick()
+        compose.onNode(hasText("Getting started")).assert(hasRole(Role.Button))
+        compose.onNode(hasContentDescription("Set your workspace up, done")).assertExists()
+        compose.onNode(hasContentDescription("Send your first reply, not done yet")).assertExists()
         compose.onNode(hasClickAction() and hasContentDescription("Dismiss", substring = true))
             .assert(hasRole(Role.Button))
-        compose.onNode(hasContentDescription("Set your workspace up", substring = true)).assertDoesNotExist()
-        compose.onNode(hasContentDescription("Show all steps")).assert(hasRole(Role.Button)).performClick()
-        compose.onNode(hasContentDescription("Set your workspace up, done")).assertExists()
-        compose.onNode(hasContentDescription("Show only the next step")).assertExists()
-        // The "1 of 2 done" line says it; the bar must not say it again.
-        val bar = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
-            .fetchSemanticsNode().config
-        assertTrue("the bar must be hidden from the reader", bar.contains(SemanticsProperties.HideFromAccessibility))
+            .performClick()
+        compose.onNode(hasText("Getting started")).assertDoesNotExist()
     }
 
     // French

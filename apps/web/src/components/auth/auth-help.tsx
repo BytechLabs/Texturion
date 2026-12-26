@@ -21,11 +21,10 @@ export function AuthHelp() {
   // a marketing page; a link there would navigate the sheet away from the app.
   if (pathname?.startsWith("/native-captcha")) return null;
   return (
-    <p className="mt-6 text-center text-sm text-muted-foreground">
-      {t("onboarding.authHelpPrompt")}{" "}
+    <p className="mt-6 text-center text-sm">
       <Link
         href="/contact"
-        className="font-medium text-primary underline-offset-4 hover:underline"
+        className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
         {t("onboarding.authHelpLink")}
       </Link>

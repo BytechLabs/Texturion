@@ -1682,8 +1682,6 @@ private fun InboxList(
                         kind = startedAudience,
                         // Capped so that at 200% text the card cannot crowd out the list.
                         modifier = Modifier.cappedAtLargeText(),
-                        footer = if (startedAudience == StartedAudience.SETUP) null
-                        else t("inbox.startedMemberFooter"),
                     )
                     Spacer(Modifier.height(14.dp))
                 }

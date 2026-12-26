@@ -80,7 +80,6 @@ export default function CompanyNamePage() {
       index={progress.index}
       total={progress.total}
       title={t("onboarding.nameTitle")}
-      subtitle={t("onboarding.nameSubtitle")}
     >
       <Form {...form}>
         <form
@@ -97,7 +96,6 @@ export default function CompanyNamePage() {
                 <FormControl>
                   <Input
                     autoComplete="organization"
-                    placeholder={t("onboarding.companyNamePlaceholder")}
                     className="h-12 text-base"
                     {...field}
                   />

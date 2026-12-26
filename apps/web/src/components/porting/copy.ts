@@ -7,11 +7,6 @@ import type { Translate } from "@/i18n/translate";
  * registration copy: plain, no false urgency, no "instant".
  */
 
-export const PORT_CHECKOUT_TIMELINE_KEYS = [
-  "settings.portTransferWindow",
-  "settingsMore.portTimelineTextingStarts",
-] as const;
-
 /** The 4-step tracker's label per step (PORTING.md §8.2 table). */
 export const PORT_STEP_LABELS = {
   submitted: "settingsMore.portStepSubmittedLabel",

@@ -328,9 +328,7 @@ private let settingsMorePortEn: [String: String] = [
     "settingsMore.portDocReplaceAria": "Replace file: {label}",
     "settingsMore.portDocChooseAria": "Choose file: {label}",
     "settingsMore.portDocCaTemplate": "Download the Canadian authorization template",
-    "settingsMore.portFormIntro":
-        "Enter these exactly as they appear on your current carrier's bill. "
-        + "Mismatches are the top cause of rejections.",
+    "settingsMore.portFormIntro": "Copy these from your latest bill.",
     "settingsMore.portWirelessNote":
         "Get the transfer PIN for this mobile number from your current carrier.",
     "settingsMore.streetAddress": "Street address",
@@ -425,10 +423,7 @@ private let settingsMorePortFr: [String: String] = [
     "settingsMore.portDocReplaceAria": "Remplacer le fichier : {label}",
     "settingsMore.portDocChooseAria": "Choisir un fichier : {label}",
     "settingsMore.portDocCaTemplate": "Télécharger le modèle d'autorisation canadien",
-    "settingsMore.portFormIntro":
-        "Entrez ces renseignements exactement comme ils apparaissent sur la "
-        + "facture de votre fournisseur actuel. Les écarts sont la première "
-        + "cause de refus.",
+    "settingsMore.portFormIntro": "Copiez ces renseignements de votre dernière facture.",
     "settingsMore.portWirelessNote":
         "Demandez à votre fournisseur actuel le NIP de transfert de ce numéro de cellulaire.",
     "settingsMore.streetAddress": "Adresse",
@@ -587,8 +582,8 @@ private let settingsMorePickerEn: [String: String] = [
     "numberPicker.nearby": "No ({code}) numbers right now. These are nearby.",
     "numberPicker.none": "No numbers here right now. Try another city or area code.",
     "numberPicker.noneWithDigits": "No numbers with {digits} right now. Try fewer digits.",
-    "numberPicker.more": "Show more",
-    "numberPicker.byDigits": "Search by digits",
+    "numberPicker.others": "Other numbers",
+    "numberPicker.useOwn": "Use the number I already have",
     "numberPicker.digits": "Digits you'd like",
     "numberPicker.order": "Get this number",
     "numberPicker.ordering": "Ordering…",
@@ -607,8 +602,8 @@ private let settingsMorePickerFr: [String: String] = [
     "numberPicker.nearby": "Aucun numéro en ({code}) en ce moment. En voici à proximité.",
     "numberPicker.none": "Aucun numéro ici en ce moment. Essayez une autre ville ou un autre indicatif régional.",
     "numberPicker.noneWithDigits": "Aucun numéro avec {digits} en ce moment. Essayez moins de chiffres.",
-    "numberPicker.more": "En voir plus",
-    "numberPicker.byDigits": "Chercher par chiffres",
+    "numberPicker.others": "Autres numéros",
+    "numberPicker.useOwn": "Utiliser le numéro que j'ai déjà",
     "numberPicker.digits": "Chiffres souhaités",
     "numberPicker.order": "Obtenir ce numéro",
     "numberPicker.ordering": "Commande en cours…",
@@ -785,7 +780,6 @@ private let settingsMoreProfileEn: [String: String] = [
     "settingsMore.nameLength": "1 to 80 characters.",
     "settingsMore.newEmail": "New email",
     "settingsMore.newPassword": "New password",
-    "settingsMore.passwordTooShort": "Use at least 8 characters.",
     "settingsMore.passwordUpdated": "Password updated.",
     "settingsMore.sending": "Sending…",
 ]
@@ -800,7 +794,6 @@ private let settingsMoreProfileFr: [String: String] = [
     "settingsMore.nameLength": "De 1 à 80 caractères.",
     "settingsMore.newEmail": "Nouveau courriel",
     "settingsMore.newPassword": "Nouveau mot de passe",
-    "settingsMore.passwordTooShort": "Utilisez au moins 8 caractères.",
     "settingsMore.passwordUpdated": "Mot de passe mis à jour.",
     "settingsMore.sending": "Envoi…",
 ]
