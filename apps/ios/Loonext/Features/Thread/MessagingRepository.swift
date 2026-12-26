@@ -245,6 +245,15 @@ struct MessagingRepository: Sendable {
         )
     }
 
+    /// Nil takes the urgent mark off; the time it had puts it back.
+    func setEmergencyAt(companyId: String, conversationId: String, at: String?) async throws -> Conversation {
+        try await patchConversation(
+            companyId: companyId,
+            conversationId: conversationId,
+            body: .object(["emergency_at": at.map(JSONValue.string) ?? .null])
+        )
+    }
+
     /// nil = unassign (the server needs an explicit null).
     func setAssignee(
         companyId: String,

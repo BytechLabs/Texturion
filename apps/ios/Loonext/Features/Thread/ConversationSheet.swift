@@ -35,19 +35,12 @@ struct ConversationSheet: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private let statuses = [
-        ConversationStatus.new,
-        ConversationStatus.open,
-        ConversationStatus.waiting,
-        ConversationStatus.closed,
-    ]
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 // #712: the sheet draws the conversation's one action list, in its order.
-                // Close and reopen are the status pills; snooze, unsnooze and follow-up are
-                // the deferral card; everything else is a row.
+                // Snooze, unsnooze and follow-up are the deferral card; everything else is
+                // a row.
                 ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                     blockView(block)
                 }
@@ -61,36 +54,6 @@ struct ConversationSheet: View {
         .presentationDragIndicator(.visible)
     }
 
-    private var statusSection: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            SectionLabel(AppStrings.translate(appLocale, "thread.statusHeading"))
-                .padding(.leading, 6)
-            statusControl
-        }
-    }
-
-    private var statusControl: some View {
-        // #722: a move the server would refuse is not offered.
-        let offered = statuses.filter { status in
-            status == detail.status
-                || detail.allowed_actions.allows(
-                    ConversationAllowed.statusMove(from: detail.status, to: status)
-                )
-        }
-        let options = offered.map { status in
-            SegmentedOption(status, title: statusLabel(status, locale: appLocale))
-        }
-        return SegmentedControl(
-            options: options,
-            selected: detail.status,
-            size: .compact,
-            fill: false
-        ) { next in
-            if detail.status != next { controller.setStatus(next) }
-            onDismiss()
-        }
-    }
-
     /// The conversation's one action list for this thread. The thread being open IS
     /// the read state, so leaving it unread is the one choice.
     private var actions: [RecordAction] {
@@ -98,6 +61,8 @@ struct ConversationSheet: View {
             ConversationActionsInput(
                 unread: false,
                 closed: detail.status == ConversationStatus.closed,
+                waiting: detail.status == ConversationStatus.waiting,
+                urgent: isConversationFlaggedUrgent(emergencyAt: detail.emergency_at, closedAt: detail.closed_at),
                 pinned: detail.pinned_at != nil,
                 deferred: detail.snoozed_until.map { isSnoozed($0) } ?? false,
                 muted: detail.muted == true,
@@ -129,8 +94,6 @@ struct ConversationSheet: View {
     @ViewBuilder
     private func blockView(_ block: ConversationSheetBlock) -> some View {
         switch block {
-        case .status:
-            statusSection
         case .deferral:
             snoozeCard
         case .rows(let rows):
@@ -151,6 +114,13 @@ struct ConversationSheet: View {
         }
     }
 
+    private func statusRow(_ label: String, icon: String, to status: String) -> some View {
+        sheetRow(label, icon: icon) {
+            controller.setStatus(status)
+            onDismiss()
+        }
+    }
+
     /// One row of the list. Pinned, followed and spam are STATES, drawn and named as
     /// such (#465): a trailing mark means state, and the label names the state.
     @ViewBuilder
@@ -162,6 +132,17 @@ struct ConversationSheet: View {
             sheetRow(label, icon: symbol, action: onMarkUnread)
         case ConversationActionId.assign:
             sheetRow(label, icon: symbol, action: onAssign)
+        case ConversationActionId.notUrgent:
+            sheetRow(label, icon: symbol) {
+                controller.notUrgent()
+                onDismiss()
+            }
+        case ConversationActionId.close:
+            statusRow(label, icon: symbol, to: ConversationStatus.closed)
+        case ConversationActionId.wait:
+            statusRow(label, icon: symbol, to: ConversationStatus.waiting)
+        case ConversationActionId.reopen, ConversationActionId.stopWaiting:
+            statusRow(label, icon: symbol, to: ConversationStatus.open)
         case ConversationActionId.pin:
             toggleRow(label, icon: symbol, on: action.checked == true) {
                 controller.toggleConversationPin()

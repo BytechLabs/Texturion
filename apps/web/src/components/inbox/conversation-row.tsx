@@ -91,7 +91,7 @@ function firstTextLabel(conversation: ConversationListItem, t: Translate): strin
     : null;
 }
 
-function TagChip({ tag }: { tag: Tag }) {
+export function TagChip({ tag }: { tag: Tag }) {
   return (
     <span
       className="max-w-full truncate rounded-full bg-app-line-soft px-2 py-0.5 text-[11px] font-medium leading-tight text-app-muted"

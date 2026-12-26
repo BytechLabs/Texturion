@@ -21,6 +21,11 @@ struct CallLine: View {
     private var sessionId: String? { event.payload["call_session_id"]?.stringValue }
     private var isVoicemail: Bool { event.payload["kind"]?.stringValue == "voicemail" }
 
+    private var callKind: CallPill.Kind {
+        if event.payload["direction"]?.stringValue == "outbound" { return .ours }
+        return event.payload["outcome"]?.stringValue == "missed" ? .missed : .theirs
+    }
+
     private var sentence: String {
         eventLine(event, memberNames: memberNames, contactName: contactName, locale: appLocale)
     }
@@ -35,7 +40,7 @@ struct CallLine: View {
                         CallPill(
                             sentence: sentence,
                             time: time,
-                            isMissed: event.payload["outcome"]?.stringValue == "missed"
+                            kind: callKind
                         ) { open(sessionId) }
                     )
                 }
@@ -128,17 +133,20 @@ struct CallLine: View {
 
 /// One call on one white line, in the middle, because it is nobody's side.
 struct CallPill: View {
+    /// Who called, and whether anybody picked up when it was them.
+    enum Kind { case ours, theirs, missed }
+
     let sentence: String
     let time: String?
-    let isMissed: Bool
+    let kind: Kind
     let onOpen: @MainActor () -> Void
 
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 8) {
-                Image(systemName: isMissed ? "phone.down" : "phone")
+                Image(systemName: symbol)
                     .font(.scaled(IconSize.standard))
-                    .foregroundStyle(BrandColor.ink)
+                    .foregroundStyle(kind == .missed ? BrandColor.destructive : BrandColor.ink)
                     .accessibilityHidden(true)
                 WrappingRows(spacing: 8, lineSpacing: 0) {
                     Text(sentence).foregroundStyle(BrandColor.ink)
@@ -154,6 +162,14 @@ struct CallPill: View {
         }
         .buttonStyle(.plain)
         .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: kind == .ours ? .trailing : .leading)
+    }
+
+    private var symbol: String {
+        switch kind {
+        case .ours: "phone.arrow.up.right"
+        case .theirs: "phone.arrow.down.left"
+        case .missed: "phone.down"
+        }
     }
 }

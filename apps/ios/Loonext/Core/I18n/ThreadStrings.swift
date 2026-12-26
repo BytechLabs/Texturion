@@ -130,7 +130,6 @@ enum ThreadStrings {
                 + "Allow it in Settings › Loonext.",
 
             // --- Status ---------------------------------------------------
-            "thread.statusHeading": "Status",
             "thread.statusNew": "New",
             "thread.statusOpen": "Open",
             "thread.statusWaiting": "Waiting",
@@ -217,6 +216,8 @@ enum ThreadStrings {
             "thread.muteForever": "Until I unmute",
             "thread.unmute": "Unmute notifications",
             "thread.mutedBadge": "Muted",
+            "thread.following": "Following",
+            "thread.notUrgentToast": "Not urgent any more",
             "thread.mutedToast": "Muted. @mentions and assignments still reach you.",
             "thread.unmutedToast": "Notifications back on for this conversation",
             "thread.follow": "Follow conversation",
@@ -516,6 +517,7 @@ enum ThreadStrings {
             "thread.whatHappened": "What happened",
             "thread.nothingHappened": "Nothing yet.",
             "thread.customerDetails": "Customer details",
+            "thread.inTheirDetails": "In their details",
             "thread.openCustomer": "Open their money, tasks and notes",
             "thread.assignedToYou": "Assigned to you",
             "thread.you": "you",
@@ -960,7 +962,6 @@ enum ThreadStrings {
                 + "Autorisez-le dans Réglages › Loonext.",
 
             // --- Status ---------------------------------------------------
-            "thread.statusHeading": "Statut",
             "thread.statusNew": "Nouveau",
             "thread.statusOpen": "Ouvert",
             "thread.statusWaiting": "En attente",
@@ -1050,6 +1051,8 @@ enum ThreadStrings {
             "thread.muteForever": "Jusqu'à ce que je les réactive",
             "thread.unmute": "Réactiver les notifications",
             "thread.mutedBadge": "En sourdine",
+            "thread.following": "Conversation suivie",
+            "thread.notUrgentToast": "Ce n'est plus urgent",
             "thread.mutedToast": "En sourdine. Les @mentions et les assignations vous parviennent toujours.",
             "thread.unmutedToast": "Notifications réactivées pour cette conversation",
             "thread.follow": "Suivre la conversation",
@@ -1356,6 +1359,7 @@ enum ThreadStrings {
             "thread.whatHappened": "Ce qui s'est passé",
             "thread.nothingHappened": "Rien pour l'instant.",
             "thread.customerDetails": "Détails du client",
+            "thread.inTheirDetails": "Dans les détails du client",
             "thread.openCustomer": "Ouvrir l'argent, les tâches et les notes",
             "thread.assignedToYou": "Assignée à vous",
             "thread.you": "vous",

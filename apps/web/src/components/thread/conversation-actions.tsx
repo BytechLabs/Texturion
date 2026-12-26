@@ -21,13 +21,14 @@ import {
   RotateCcw,
   SquareArrowOutUpRight,
   Trash2,
+  TriangleAlert,
   Undo2,
   UserRound,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { followUpPresets, roleHasCapability, snoozePresets } from '@loonext/shared';
+import { followUpPresets, isFlaggedUrgent, roleHasCapability, snoozePresets } from '@loonext/shared';
 import type { DeferralKind } from '@loonext/shared';
 
 import {
@@ -91,6 +92,7 @@ export interface ConversationActionsInput {
     followed: boolean;
     snoozedUntil: string | null;
     snoozeKind: DeferralKind | null;
+    urgent: boolean;
     assignedUserId: string | null;
     /** #722: the server's status, spam and trash actions for this member; absent where the surface holds none. */
     allowedActions?: readonly string[];
@@ -126,6 +128,7 @@ export interface ConversationActionsInput {
     unmute: () => void;
     toggleFollow: () => void;
     setStatus: (status: ConversationStatus) => void;
+    notUrgent: () => void;
     assign: (userId: string | null) => void;
     toggleSpam: () => void;
     askBlock: () => void;
@@ -272,6 +275,14 @@ export function buildConversationActions(
           allowed: state.status !== "closed" && statusMoveAllowed(state.allowedActions, "mark_waiting", viewer.canWrite),
           onSelect: () => run.setStatus("waiting"),
         },
+    {
+      id: "not-urgent",
+      label: t("recordMenu.notUrgent"),
+      icon: TriangleAlert,
+      group: "state",
+      allowed: state.urgent && viewer.canWrite,
+      onSelect: () => run.notUrgent(),
+    },
     {
       id: "pin",
       label: t("thread.pinnedInInbox"),
@@ -451,6 +462,8 @@ export interface ConversationLike {
   snooze_kind?: DeferralKind | null;
   unread?: boolean;
   allowed_actions?: readonly string[];
+  emergency_at: string | null;
+  closed_at: string | null;
   contact: { name: string | null; phone_e164: string };
 }
 
@@ -525,6 +538,19 @@ export function useConversationActions({
           : undefined,
       },
     );
+  };
+
+  const notUrgent = () => {
+    const since = conversation.emergency_at;
+    update.mutate({ emergency_at: null }, {
+      onError: (e) => onApiError(e, t("thread.statusUpdateFailed")),
+      onSuccess: () =>
+        undoableToast({
+          undoLabel: t("thread.undo"),
+          message: t("thread.notUrgentToast"),
+          onUndo: () => update.mutate({ emergency_at: since }, { onError: (e) => onApiError(e, t("thread.undoFailed")) }),
+        }),
+    });
   };
 
   const toggleSpam = () => {
@@ -634,6 +660,7 @@ export function useConversationActions({
       followed,
       snoozedUntil,
       snoozeKind,
+      urgent: isFlaggedUrgent(conversation),
       assignedUserId: conversation.assigned_user_id,
       allowedActions: conversation.allowed_actions,
     },
@@ -703,6 +730,7 @@ export function useConversationActions({
           },
         ),
       setStatus,
+      notUrgent,
       assign: assignTo,
       toggleSpam,
       askBlock: () => setConfirmBlock(true),

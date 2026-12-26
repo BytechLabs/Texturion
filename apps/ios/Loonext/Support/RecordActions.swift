@@ -97,6 +97,9 @@ enum ConversationActionId {
     static let assign = "assign"
     static let reopen = "reopen"
     static let close = "close"
+    static let stopWaiting = "stop-waiting"
+    static let wait = "wait"
+    static let notUrgent = "not-urgent"
     static let pin = "pin"
     static let unsnooze = "unsnooze"
     static let snooze = "snooze"
@@ -129,6 +132,8 @@ struct ConversationSurface: Equatable, Sendable {
 struct ConversationActionsInput: Sendable {
     let unread: Bool
     let closed: Bool
+    let waiting: Bool
+    let urgent: Bool
     let pinned: Bool
     let deferred: Bool
     let muted: Bool
@@ -198,6 +203,24 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
                 allowed: viewer.canWrite && input.allowedActions.allows(ConversationAllowed.close)
             )
     )
+    list.append(
+        input.waiting
+            ? RecordAction(
+                id: ConversationActionId.stopWaiting, labelKey: "recordMenu.stopWaiting",
+                group: .state,
+                allowed: viewer.canWrite && input.allowedActions.allows(ConversationAllowed.markOpen)
+            )
+            : RecordAction(
+                id: ConversationActionId.wait, labelKey: "recordMenu.waitForReply",
+                group: .state,
+                allowed: viewer.canWrite && !input.closed
+                    && input.allowedActions.allows(ConversationAllowed.markWaiting)
+            )
+    )
+    list.append(RecordAction(
+        id: ConversationActionId.notUrgent, labelKey: "recordMenu.notUrgent",
+        group: .state, allowed: viewer.canWrite && input.urgent
+    ))
     list.append(RecordAction(
         id: ConversationActionId.pin, labelKey: "thread.pinnedInInbox",
         group: .state, allowed: viewer.canWrite, checked: input.pinned

@@ -516,6 +516,8 @@ export const threadEn = {
   unmute: "Unmute notifications",
   mutedUntil: "Muted until {when}",
   mutedBadge: "Muted",
+  following: "Following",
+  notUrgentToast: "Not urgent any more",
   mutedToast: "Muted. @mentions and assignments still reach you.",
   unmutedToast: "Notifications back on for this conversation",
   muteFailed: "Couldn't mute this conversation.",
@@ -586,6 +588,7 @@ export const threadEn = {
   whatHappened: "What happened",
   nothingHappened: "Nothing yet.",
   customerDetails: "Customer details",
+  inTheirDetails: "In their details",
   hidePinned: "Show only the newest pinned message",
 
   // --- The empty conversation -----------------------------------------------
@@ -1339,6 +1342,8 @@ export const threadFr: Translated<typeof threadEn> = {
   unmute: "Réactiver les notifications",
   mutedUntil: "En sourdine jusqu'à {when}",
   mutedBadge: "En sourdine",
+  following: "Conversation suivie",
+  notUrgentToast: "Ce n'est plus urgent",
   mutedToast: "En sourdine. Les @mentions et les assignations vous parviennent toujours.",
   unmutedToast: "Notifications réactivées pour cette conversation",
   muteFailed: "Impossible de mettre cette conversation en sourdine.",
@@ -1406,6 +1411,7 @@ export const threadFr: Translated<typeof threadEn> = {
   whatHappened: "Ce qui s'est passé",
   nothingHappened: "Rien pour l'instant.",
   customerDetails: "Détails du client",
+  inTheirDetails: "Dans les détails du client",
   hidePinned: "Montrer seulement le dernier message épinglé",
 
   // --- The empty conversation -----------------------------------------------

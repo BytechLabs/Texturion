@@ -251,7 +251,8 @@ final class ConversationPicturesTests: XCTestCase {
         try await keepBehind("conversation behind the line") { open in
             ScrollView {
                 WorkPanel(
-                    who: ["(415) 556-0111", "1214 Cypress Ave, San Rafael, CA", "Prefers mornings. Two labs in the yard."],
+                    who: ["(415) 556-0111", "1214 Cypress Ave, San Rafael, CA"],
+                    tags: open.detail.tags, memo: "Prefers mornings. Two labs in the yard.",
                     work: open.work, money: open.money, memberNames: open.names, canWrite: true, hasFiles: true,
                     onRetryMoney: {},
                     actions: WorkPanelActions(

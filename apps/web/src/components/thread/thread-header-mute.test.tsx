@@ -109,8 +109,9 @@ describe("ThreadHeader mute and follow", () => {
     });
   });
 
-  it("offers Stop following on a followed thread", () => {
+  it("says a followed thread is followed, and offers Stop following", () => {
     renderHeader({ followed: true });
+    expect(screen.queryByText("Following")).not.toBeNull();
     openOverflow();
     fireEvent.click(screen.getByText("Stop following"));
     expect(followMutate.mock.calls[0][0]).toEqual({

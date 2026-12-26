@@ -236,7 +236,8 @@ class ConversationScreenTest {
         press("What happened")
         waitFor("added the tag")
         press("Back")
-        press("Prefers mornings")
+        press("Notes")
+        press("In their details")
         waitFor("Consent")
     }
 
@@ -423,7 +424,7 @@ class ConversationScreenTest {
         show(full())
         waitFor("owed for")
         pressName()
-        press("Prefers mornings")
+        press("(415) 556")
         waitFor("Consent")
         shoot("thread-details")
     }

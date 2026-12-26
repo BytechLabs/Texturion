@@ -113,7 +113,6 @@ object ThreadStrings : AppStrings.Section {
             "Allow it in Settings › Apps › Loonext › Permissions.",
 
         // --- Status ------------------------------------------------------
-        "thread.statusHeading" to "Status",
         "thread.statusNew" to "New",
         "thread.statusOpen" to "Open",
         "thread.statusWaiting" to "Waiting",
@@ -220,6 +219,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.muteForever" to "Until I unmute",
         "thread.unmute" to "Unmute notifications",
         "thread.mutedBadge" to "Muted",
+        "thread.following" to "Following",
+        "thread.notUrgentToast" to "Not urgent any more",
         "thread.mutedUntil" to "Muted until {when}",
         "thread.mutedToast" to "Muted. @mentions and assignments still reach you.",
         "thread.unmutedToast" to "Notifications back on for this conversation",
@@ -395,6 +396,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.whatHappened" to "What happened",
         "thread.nothingHappened" to "Nothing yet.",
         "thread.customerDetails" to "Customer details",
+        "thread.inTheirDetails" to "In their details",
         "thread.openCustomer" to "Open their money, tasks and notes",
         "thread.assignedToYou" to "Assigned to you",
         "thread.you" to "you",
@@ -949,7 +951,6 @@ object ThreadStrings : AppStrings.Section {
             "Autorisez-le dans Paramètres › Applis › Loonext › Autorisations.",
 
         // --- Status ------------------------------------------------------
-        "thread.statusHeading" to "Statut",
         "thread.statusNew" to "Nouveau",
         "thread.statusOpen" to "Ouvert",
         "thread.statusWaiting" to "En attente",
@@ -1057,6 +1058,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.muteForever" to "Jusqu'à ce que je les réactive",
         "thread.unmute" to "Réactiver les notifications",
         "thread.mutedBadge" to "En sourdine",
+        "thread.following" to "Conversation suivie",
+        "thread.notUrgentToast" to "Ce n'est plus urgent",
         "thread.mutedUntil" to "En sourdine jusqu'à {when}",
         "thread.mutedToast" to "En sourdine. Les @mentions et les assignations vous parviennent toujours.",
         "thread.unmutedToast" to "Notifications réactivées pour cette conversation",
@@ -1234,6 +1237,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.whatHappened" to "Ce qui s'est passé",
         "thread.nothingHappened" to "Rien pour l'instant.",
         "thread.customerDetails" to "Détails du client",
+        "thread.inTheirDetails" to "Dans les détails du client",
         "thread.openCustomer" to "Ouvrir l'argent, les tâches et les notes",
         "thread.assignedToYou" to "Assignée à vous",
         "thread.you" to "vous",

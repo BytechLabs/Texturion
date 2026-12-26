@@ -14,6 +14,8 @@ final class RecordActionsTests: XCTestCase {
         _ role: String,
         unread: Bool = false,
         closed: Bool = false,
+        waiting: Bool = false,
+        urgent: Bool = false,
         deferred: Bool = false,
         muted: Bool = false,
         blocked: Bool? = false,
@@ -26,6 +28,8 @@ final class RecordActionsTests: XCTestCase {
             ConversationActionsInput(
                 unread: unread,
                 closed: closed,
+                waiting: waiting,
+                urgent: urgent,
                 pinned: false,
                 deferred: deferred,
                 muted: muted,
@@ -44,7 +48,7 @@ final class RecordActionsTests: XCTestCase {
         XCTAssertEqual(
             conversation(MemberRole.owner).visibleIds,
             [
-                "mark-unread", "catch-up", "assign", "close", "pin", "snooze",
+                "mark-unread", "catch-up", "assign", "close", "wait", "pin", "snooze",
                 "follow-up", "mute", "follow",
                 "spam", "block", "delete", "opt-out",
             ]
@@ -63,7 +67,7 @@ final class RecordActionsTests: XCTestCase {
         XCTAssertEqual(
             ids,
             [
-                "open", "mark-unread", "assign", "close", "pin", "snooze", "follow-up",
+                "open", "mark-unread", "assign", "close", "wait", "pin", "snooze", "follow-up",
                 "mute", "follow", "spam", "delete",
             ]
         )
@@ -75,7 +79,7 @@ final class RecordActionsTests: XCTestCase {
         XCTAssertTrue(member.contains("close") && member.contains("spam") && member.contains("block"))
 
         let readOnly = conversation(MemberRole.readOnly).visibleIds
-        for write in ["assign", "close", "pin", "spam", "block", "delete"] {
+        for write in ["assign", "close", "wait", "pin", "spam", "block", "delete"] {
             XCTAssertFalse(readOnly.contains(write), "\(write) for read-only")
         }
         // What reaches only me stays: nobody else's inbox changes when I snooze.
@@ -89,7 +93,11 @@ final class RecordActionsTests: XCTestCase {
             MemberRole.owner, unread: true, closed: true, deferred: true, muted: true
         ).visibleIds
         XCTAssertTrue(ids.contains("mark-read") && !ids.contains("mark-unread"))
-        XCTAssertTrue(ids.contains("reopen") && !ids.contains("close"))
+        XCTAssertTrue(ids.contains("reopen") && !ids.contains("close") && !ids.contains("wait"))
+        let waiting = conversation(MemberRole.owner, waiting: true).visibleIds
+        XCTAssertTrue(waiting.contains("stop-waiting") && waiting.contains("close") && !waiting.contains("wait"))
+        XCTAssertTrue(conversation(MemberRole.owner, urgent: true).visibleIds.contains("not-urgent"))
+        XCTAssertFalse(waiting.contains("not-urgent"))
         XCTAssertTrue(
             ids.contains("unsnooze") && !ids.contains("snooze") && !ids.contains("follow-up")
         )
@@ -122,7 +130,6 @@ final class RecordActionsTests: XCTestCase {
             let drawn: [String] = conversationSheetBlocks(actions).flatMap { block -> [String] in
                 switch block {
                 case .rows(let rows): return rows.map(\.id)
-                case .status: return ["close", "reopen"].filter { ids.contains($0) }
                 case .deferral:
                     return ["snooze", "unsnooze", "follow-up"].filter { ids.contains($0) }
                 }
@@ -141,12 +148,11 @@ final class RecordActionsTests: XCTestCase {
             blocks.map { block -> String in
                 switch block {
                 case .rows(let rows): return rows.map(\.id).joined(separator: ",")
-                case .status: return "status"
                 case .deferral: return "deferral"
                 }
             },
             [
-                "mark-unread,catch-up,assign", "status", "pin", "deferral",
+                "mark-unread,catch-up,assign,close,wait,pin", "deferral",
                 "mute,follow", "spam,block,delete,opt-out",
             ]
         )

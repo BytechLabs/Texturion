@@ -19,7 +19,7 @@ import org.junit.Test
 class ConversationMenuTest {
     private fun actions(role: String = MemberRole.OWNER, catchUp: Boolean = false) = conversationActions(
         ConversationActionsInput(
-            unread = false, closed = false, pinned = false, deferred = false, muted = false,
+            unread = false, closed = false, waiting = false, urgent = false, pinned = false, deferred = false, muted = false,
             followed = false, spam = false, blocked = false,
             optOut = OptOutState(optedOut = false, carrierEnforced = false),
             viewer = RecordViewer.of(role), hasMembers = true,
@@ -31,7 +31,6 @@ class ConversationMenuTest {
         conversationSheetBlocks(actions(role, catchUp)).map { block ->
             when (block) {
                 is SheetBlock.Rows -> block.actions.map { it.id }
-                SheetBlock.Status -> listOf("status")
                 SheetBlock.Deferral -> listOf("deferral")
             }
         }
@@ -40,9 +39,7 @@ class ConversationMenuTest {
     fun cardsFollowTheWebOrderWithDestructiveLast() {
         assertEquals(
             listOf(
-                listOf("mark-unread", "assign"),
-                listOf("status"),
-                listOf("pin"),
+                listOf("mark-unread", "assign", "close", "wait", "pin"),
                 listOf("deferral"),
                 listOf("mute", "follow"),
                 listOf("spam", "block", "delete", "opt-out"),
@@ -64,10 +61,9 @@ class ConversationMenuTest {
     }
 
     @Test
-    fun aReadOnlyViewerGetsNoStatusPillsAndNoWriteRows() {
+    fun aReadOnlyViewerGetsNoWriteRows() {
         val flat = cards(MemberRole.READ_ONLY).flatten()
-        assertFalse("status" in flat)
-        assertFalse("assign" in flat || "pin" in flat || "spam" in flat)
+        assertFalse("close" in flat || "wait" in flat || "assign" in flat || "pin" in flat || "spam" in flat)
     }
 
     @Test

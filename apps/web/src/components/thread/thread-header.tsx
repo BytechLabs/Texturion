@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Ban,
   BellOff,
+  BellPlus,
   BellRing,
   ChevronRight,
   CircleCheck,
@@ -121,6 +122,7 @@ export function ThreadHeader({
     status === "closed" && { Icon: CircleCheck, label: statusLabel(status, t) },
     status === "waiting" && { Icon: Hourglass, label: statusLabel(status, t) },
     muted && { Icon: BellOff, label: muted },
+    conversation.followed && { Icon: BellPlus, label: t("thread.following") },
     snoozedUntil && {
       Icon: conversation.snooze_kind === "follow_up" ? BellRing : AlarmClock,
       label: deferralReturnLabel(snoozedUntil, conversation.snooze_kind === "follow_up" ? "chase" : "back", t),

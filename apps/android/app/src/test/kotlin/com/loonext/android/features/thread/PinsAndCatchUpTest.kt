@@ -108,7 +108,7 @@ class PinsAndCatchUpTest {
     fun `Catch me up is in the menu only when the thread offers it`() {
         fun ids(catchUp: Boolean) = conversationActions(
             ConversationActionsInput(
-                unread = false, closed = false, pinned = false, deferred = false, muted = false,
+                unread = false, closed = false, waiting = false, urgent = false, pinned = false, deferred = false, muted = false,
                 followed = false, spam = false, blocked = false, optOut = null,
                 viewer = RecordViewer(canWrite = true, canDelete = true), hasMembers = true,
                 surface = ConversationSurface(canOpen = false, hasCatchUp = catchUp),

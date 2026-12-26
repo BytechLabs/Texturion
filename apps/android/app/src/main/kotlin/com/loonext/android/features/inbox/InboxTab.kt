@@ -1372,6 +1372,8 @@ private class InboxController(
             ConversationActionsInput(
                 unread = row.unread,
                 closed = row.status == ConversationStatus.CLOSED,
+                waiting = row.status == ConversationStatus.WAITING,
+                urgent = isConversationFlaggedUrgent(row.emergency_at, row.closed_at),
                 pinned = row.pinned_at != null,
                 deferred = deferred,
                 muted = row.muted,
@@ -1427,6 +1429,9 @@ private class InboxController(
         when (actionId) {
             ConversationActionId.MARK_READ, ConversationActionId.MARK_UNREAD -> toggleRead(row)
             ConversationActionId.CLOSE, ConversationActionId.REOPEN -> toggleStatus(row)
+            ConversationActionId.WAIT -> call { repo.setStatus(companyId, row.id, ConversationStatus.WAITING) }
+            ConversationActionId.NOT_URGENT -> call { repo.setEmergencyAt(companyId, row.id, null) }
+            ConversationActionId.STOP_WAITING -> call { repo.setStatus(companyId, row.id, ConversationStatus.OPEN) }
             ConversationActionId.ASSIGN -> call {
                 repo.setAssignee(companyId, row.id, subId?.takeIf { it != UNASSIGNED_CHOICE })
             }
@@ -2459,7 +2464,7 @@ private fun ConversationRow(
 }
 
 @Composable
-private fun TagChip(tag: Tag) {
+internal fun TagChip(tag: Tag) {
     val tint = tag.color?.let { hex ->
         runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
     }

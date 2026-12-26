@@ -1282,6 +1282,30 @@ final class ThreadController {
         }
     }
 
+    /// Takes the urgent mark off, with the way back to the time it had.
+    func notUrgent() {
+        guard let since = conversation?.emergency_at else { return }
+        setEmergencyAt(nil) { [weak self] in
+            guard let self else { return }
+            self.notifyUndoable(self.t("thread.notUrgentToast")) { [weak self] in
+                self?.setEmergencyAt(since)
+            }
+        }
+    }
+
+    private func setEmergencyAt(_ at: String?, done: @escaping @MainActor () -> Void = {}) {
+        Task {
+            do {
+                applyConversationRow(
+                    try await repo.setEmergencyAt(companyId: companyId, conversationId: conversationId, at: at)
+                )
+                done()
+            } catch {
+                notify(error.userMessage)
+            }
+        }
+    }
+
     func setAssignee(_ userId: String?) {
         Task {
             do {

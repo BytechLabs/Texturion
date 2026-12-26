@@ -938,6 +938,8 @@ final class InboxController {
             ConversationActionsInput(
                 unread: row.unread,
                 closed: row.status == ConversationStatus.closed,
+                waiting: row.status == ConversationStatus.waiting,
+                urgent: isConversationFlaggedUrgent(emergencyAt: row.emergency_at, closedAt: row.closed_at),
                 pinned: row.pinned_at != nil,
                 deferred: row.snoozed_until.map { isSnoozed($0) } ?? false,
                 muted: row.muted == true,
@@ -995,6 +997,16 @@ final class InboxController {
         switch actionId {
         case ConversationActionId.markRead, ConversationActionId.markUnread:
             toggleRead(row)
+        case ConversationActionId.notUrgent:
+            call { _ = try await repo.setEmergencyAt(companyId: companyId, conversationId: row.id, at: nil) }
+        case ConversationActionId.wait, ConversationActionId.stopWaiting:
+            let waits = actionId == ConversationActionId.wait
+            setRowStatus(
+                row.id,
+                status: waits ? ConversationStatus.waiting : ConversationStatus.open,
+                from: row.status,
+                announce: false
+            )
         case ConversationActionId.close, ConversationActionId.reopen:
             let closed = row.status == ConversationStatus.closed
             setRowStatus(
@@ -2219,7 +2231,7 @@ private struct ConversationRow: View {
     }
 }
 
-private struct TagChip: View {
+struct TagChip: View {
     let tag: Tag
 
     var body: some View {

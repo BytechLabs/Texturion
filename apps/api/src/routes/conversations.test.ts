@@ -1102,6 +1102,26 @@ describe("PATCH /v1/conversations/:id (events per changed field)", () => {
     expect(sb.find("POST", "/rest/v1/conversation_events")).toHaveLength(0);
   });
 
+  it("takes the urgent mark off, and puts it back as it was but never later than now", async () => {
+    const patched = async (emergencyAt: string | null, body: string | null) => {
+      const sb = patchStub(conversationRow({ emergency_at: emergencyAt }));
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}`, {
+        method: "PATCH", companyId: COMPANY_ID, body: { emergency_at: body },
+      });
+      expect(res.status).toBe(200);
+      const [update] = sb.find("PATCH", "/rest/v1/conversations");
+      return (update?.body as { emergency_at: string | null } | undefined)?.emergency_at;
+    };
+    const since = "2026-07-04T09:00:00.000Z";
+    await expect(patched(since, null)).resolves.toBeNull();
+    await expect(patched(null, since)).resolves.toBe(since);
+    const later = await patched(null, new Date(Date.now() + 86_400_000).toISOString());
+    expect(Date.parse(later ?? "")).toBeLessThanOrEqual(Date.now());
+    // Already urgent: the newer alarm stands.
+    await expect(patched(since, "2026-07-01T09:00:00Z")).resolves.toBeUndefined();
+  });
+
   it("unpin: clears both pin columns (#3)", async () => {
     const sb = patchStub(
       conversationRow({
@@ -2436,6 +2456,17 @@ describe("#293 snooze routes", () => {
     );
     expect(res.status).toBe(422);
     expect(writes).toHaveLength(0);
+  });
+
+  it("puts a reminder back that was already due", async () => {
+    const { sb, writes } = snoozeStub();
+    stubFetch(jwksRoute(auth), sb.route);
+    const until = new Date(Date.now() - 60_000).toISOString();
+    const res = await apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}/snooze`, {
+      method: "POST", companyId: COMPANY_ID, body: { until, kind: "follow_up" },
+    });
+    expect(res.status).toBe(200);
+    expect(writes[0].body).toMatchObject({ until, kind: "follow_up" });
   });
 
   it("refuses a return time past the cap, and a note past the column check", async () => {

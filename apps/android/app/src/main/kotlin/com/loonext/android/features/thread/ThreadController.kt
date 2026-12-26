@@ -1316,6 +1316,23 @@ class ThreadController(
         }
     }
 
+    /** Takes the urgent mark off, with the way back to the time it had. */
+    fun notUrgent() {
+        val since = conversation?.emergency_at ?: return
+        setEmergencyAt(null) { notify(say("thread.notUrgentToast"), actionLabel = say("thread.undo")) { setEmergencyAt(since) } }
+    }
+
+    private fun setEmergencyAt(at: String?, done: () -> Unit = {}) {
+        scope.launch {
+            try {
+                applyConversationRow(repo.setEmergencyAt(companyId, conversationId, at))
+                done()
+            } catch (cause: Exception) {
+                notify(cause.userMessageForReader())
+            }
+        }
+    }
+
     fun setAssignee(userId: String?) {
         scope.launch {
             try {

@@ -14,7 +14,7 @@ import org.junit.Test
 class AllowedActionsGatingTest {
     private fun conversationIds(allowed: List<String>?, closed: Boolean = false) = conversationActions(
         ConversationActionsInput(
-            unread = false, closed = closed, pinned = false, deferred = false, muted = false,
+            unread = false, closed = closed, waiting = false, urgent = false, pinned = false, deferred = false, muted = false,
             followed = false, spam = false, blocked = false,
             optOut = OptOutState(optedOut = false, carrierEnforced = false),
             viewer = RecordViewer.of(MemberRole.OWNER), hasMembers = true,

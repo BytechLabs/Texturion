@@ -1,15 +1,20 @@
 import SwiftUI
 
-/// Their number when the name isn't it, their address and what is worth knowing about them.
+/// Their number when the name isn't it, and their address.
 func whoLines(_ detail: ConversationDetail, contact: Contact?) -> [String] {
     let phone = formatPhone(detail.contact_phone_e164 ?? detail.contact.phone_e164)
     let isNamed = (contact?.name ?? detail.contact.name) != nil
     let lines = [
         isNamed ? phone : nil,
         contact?.address ?? detail.contact.address,
-        contact?.notes ?? detail.contact.notes,
     ]
     return lines.compactMap { $0 }.filter { !$0.isBlank }
+}
+
+/// What is written down about them for good: a gate code, a dog, when to ring.
+func memoOf(_ detail: ConversationDetail, contact: Contact?) -> String? {
+    let memo = (contact?.notes ?? detail.contact.notes)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    return memo.flatMap { $0.isEmpty ? nil : $0 }
 }
 
 /// What somebody can press in the list behind the customer's name.
@@ -31,8 +36,11 @@ struct WorkPanelActions {
 ///
 /// Mirrors `apps/web/src/components/thread/work-panel.tsx`.
 struct WorkPanel<MoneyForm: View>: View {
-    /// Their number, address and what is worth knowing about them: what there is of it.
+    /// Their number and address: what there is of it.
     let who: [String]
+    let tags: [Tag]
+    /// What is written down about them for good, listed with the notes so there is one place to look.
+    let memo: String?
     let work: ThreadWork
     let money: ThreadMoney
     let memberNames: [String: String]
@@ -56,6 +64,7 @@ struct WorkPanel<MoneyForm: View>: View {
             MoreRow(
                 label: who.first ?? t("thread.customerDetails"),
                 under: Array(who.dropFirst()),
+                tags: tags,
                 hint: t("thread.customerDetails"),
                 onOpen: actions.onOpenDetails
             )
@@ -66,7 +75,7 @@ struct WorkPanel<MoneyForm: View>: View {
             }
             taskSection
             Divider()
-            if !work.notes.isEmpty { notes }
+            if !work.notes.isEmpty || memo != nil { notes }
             if hasFiles { MoreRow(label: t("thread.photosAndFiles"), onOpen: actions.onOpenGallery) }
             MoreRow(label: t("thread.whatHappened"), onOpen: actions.onOpenHistory)
         }
@@ -111,8 +120,9 @@ struct WorkPanel<MoneyForm: View>: View {
 
     @ViewBuilder
     private var notes: some View {
-        FoldRow(label: t("thread.workNotes"), count: work.notes.count, isOpen: $showsNotes)
+        FoldRow(label: t("thread.workNotes"), count: work.notes.count + (memo == nil ? 0 : 1), isOpen: $showsNotes)
         if showsNotes {
+            if let memo { MemoLine(memo: memo, onOpen: actions.onOpenDetails) }
             ForEach(work.notes, id: \.id) { note in
                 NoteLine(
                     note: note,
@@ -232,6 +242,33 @@ private struct TaskLine: View {
     }
 }
 
+/// What their details say about them for good. Pressing it goes there.
+private struct MemoLine: View {
+    let memo: String
+    let onOpen: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        Button(action: onOpen) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(memo)
+                    .font(.golos(15))
+                    .foregroundStyle(BrandColor.ink)
+                Text(AppStrings.translate(appLocale, "thread.inTheirDetails"))
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted500)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// Pressing it goes to the note, where it was written.
 private struct NoteLine: View {
     let note: Message
@@ -314,6 +351,7 @@ private struct FoldRow: View {
 struct MoreRow: View {
     let label: String
     var under: [String] = []
+    var tags: [Tag] = []
     var hint = ""
     var inset: CGFloat = 16
     let onOpen: @MainActor () -> Void
@@ -330,6 +368,12 @@ struct MoreRow: View {
                             .font(.golos(13))
                             .foregroundStyle(BrandColor.muted500)
                             .lineLimit(2)
+                    }
+                    if !tags.isEmpty {
+                        WrappingRows(spacing: 4, lineSpacing: 4) {
+                            ForEach(tags, id: \.id) { TagChip(tag: $0) }
+                        }
+                        .padding(.top, 4)
                     }
                 }
                 .multilineTextAlignment(.leading)

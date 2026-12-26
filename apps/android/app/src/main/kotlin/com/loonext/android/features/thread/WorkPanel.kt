@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -46,8 +48,10 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ConversationDetail
 import com.loonext.android.core.model.Message
+import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
+import com.loonext.android.features.inbox.TagChip
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.CountPill
@@ -59,13 +63,12 @@ import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.relativeTime
 import com.loonext.android.ui.common.spokenTimeOf
 
-/** Their number when the name isn't it, their address and what is worth knowing about them. */
+/** Their number when the name isn't it, and their address. */
 internal fun whoLines(detail: ConversationDetail, contact: Contact?): List<String> {
     val name = contact?.name ?: detail.contact.name
     return listOfNotNull(
         name?.let { formatPhone(detail.contact_phone_e164 ?: detail.contact.phone_e164) },
         contact?.address ?: detail.contact.address,
-        contact?.notes ?: detail.contact.notes,
     ).filter { it.isNotBlank() }
 }
 
@@ -79,8 +82,11 @@ internal fun whoLines(detail: ConversationDetail, contact: Contact?): List<Strin
  */
 @Composable
 internal fun WorkPanel(
-    /** Their number, address and what is worth knowing about them: what there is of it. */
+    /** Their number and address: what there is of it. */
     who: List<String>,
+    tags: List<Tag>,
+    /** What is written down about them for good, listed with the notes so there is one place to look. */
+    memo: String?,
     work: ThreadWork,
     money: ThreadMoney,
     names: Map<String, String>,
@@ -97,7 +103,7 @@ internal fun WorkPanel(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
-        MoreRow(who.firstOrNull() ?: t("thread.customerDetails"), who.drop(1), t("thread.customerDetails"), onOpen = onOpenDetails)
+        MoreRow(who.firstOrNull() ?: t("thread.customerDetails"), who.drop(1), t("thread.customerDetails"), tags, onOpen = onOpenDetails)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         if (money.lines.isNotEmpty() || money.actions.isNotEmpty() || money.failed) {
             WorkSection(t("thread.workMoney"), t("thread.addMoneyAria"), money.actions) {
@@ -129,10 +135,12 @@ internal fun WorkPanel(
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-        if (work.notes.isNotEmpty()) {
+        val noteCount = work.notes.size + (if (memo == null) 0 else 1)
+        if (noteCount > 0) {
             var showsNotes by rememberSaveable { mutableStateOf(false) }
-            FoldRow(t("thread.workNotes"), work.notes.size, showsNotes) { showsNotes = !showsNotes }
+            FoldRow(t("thread.workNotes"), noteCount, showsNotes) { showsNotes = !showsNotes }
             if (showsNotes) {
+                memo?.let { MemoLine(it, onOpenDetails) }
                 work.notes.forEach { note ->
                     NoteLine(note, names[note.sent_by_user_id] ?: t("thread.teammate")) { onOpenNote(note.id) }
                 }
@@ -224,6 +232,26 @@ private fun TaskLine(
 
 private const val FINISHED_ALPHA = 0.65f
 
+/** What their details say about them for good. Pressing it goes there. */
+@Composable
+private fun MemoLine(memo: String, onOpen: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onOpen)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(memo, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            t("thread.inTheirDetails"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** Pressing it goes to the note, where it was written. */
 @Composable
 private fun NoteLine(note: Message, author: String, onOpen: () -> Unit) {
@@ -293,8 +321,15 @@ private fun FoldRow(label: String, count: Int, open: Boolean, onClick: () -> Uni
 }
 
 /** The way to a list of its own, or to more about what it says. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun MoreRow(label: String, under: List<String> = emptyList(), opens: String? = null, onOpen: () -> Unit) {
+internal fun MoreRow(
+    label: String,
+    under: List<String> = emptyList(),
+    opens: String? = null,
+    tags: List<Tag> = emptyList(),
+    onOpen: () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -317,6 +352,13 @@ internal fun MoreRow(label: String, under: List<String> = emptyList(), opens: St
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (tags.isNotEmpty()) {
+                FlowRow(
+                    Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) { tags.forEach { TagChip(it) } }
             }
         }
         Icon(

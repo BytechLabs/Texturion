@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.PhoneCallback
+import androidx.compose.material.icons.outlined.PhoneForwarded
 import androidx.compose.material.icons.outlined.PhoneMissed
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +42,7 @@ import com.loonext.android.core.model.ConversationEvent
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailIntakeSummary
 import com.loonext.android.features.calls.VoicemailPlayerRow
+import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.tasks.CallTaskSheet
 import com.loonext.android.features.tasks.answeredCallSessionOf
 import com.loonext.android.ui.common.ActionMenu
@@ -126,9 +129,11 @@ internal fun CallLine(
                 )
             }
         } else {
+            val ours = event.payloadString("direction") == "outbound"
+            val missed = !ours && event.payloadString("outcome") == "missed"
             Row(
                 Modifier
-                    .align(Alignment.Center)
+                    .align(if (ours) Alignment.CenterEnd else Alignment.CenterStart)
                     .clip(RoundedCornerShape(18.dp))
                     .background(MaterialTheme.colorScheme.surface)
                     .combinedClickable(role = Role.Button, onLongClick = hold, onClick = open)
@@ -138,8 +143,13 @@ internal fun CallLine(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    if (event.payloadString("outcome") == "missed") Icons.Outlined.PhoneMissed else Icons.Outlined.Phone,
+                    when {
+                        ours -> Icons.Outlined.PhoneForwarded
+                        missed -> Icons.Outlined.PhoneMissed
+                        else -> Icons.Outlined.PhoneCallback
+                    },
                     contentDescription = null,
+                    tint = if (missed) missedInk() else LocalContentColor.current,
                     modifier = Modifier.size(IconSize.Default),
                 )
                 FlowRow(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

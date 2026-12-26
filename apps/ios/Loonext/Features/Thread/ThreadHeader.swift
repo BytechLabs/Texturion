@@ -129,6 +129,9 @@ struct ThreadHeader: View {
             }
             signs.append(HeaderSign(symbol: "bell.slash", label: until ?? t("thread.mutedBadge")))
         }
+        if detail.followed == true {
+            signs.append(HeaderSign(symbol: "bell.badge", label: t("thread.following")))
+        }
         if let until = detail.snoozed_until, isSnoozed(until) {
             let lead = SnoozeLead.of(detail.snooze_kind)
             signs.append(HeaderSign(

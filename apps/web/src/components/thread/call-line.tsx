@@ -1,6 +1,6 @@
 "use client";
 
-import { ListPlus, Phone, PhoneMissed } from "lucide-react";
+import { ListPlus, PhoneIncoming, PhoneMissed, PhoneOutgoing } from "lucide-react";
 import Link from "next/link";
 
 import { MakeCallTask, openCallTask } from "@/components/calls/make-call-task";
@@ -17,8 +17,8 @@ import { eventSentence } from "./system-line";
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
 /**
- * A call, where it happened (D245): one line that opens the call's own page, or
- * a voicemail on the customer's side, since it is something they said. A task
+ * A call, where it happened (D245), on the side of whoever called: one line that
+ * opens the call's own page, or a voicemail, which is something they said. A task
  * is made from either the way one is made from a text. The other thing drawn
  * here is a file of theirs that could not be kept, said in one quiet line.
  */
@@ -83,15 +83,18 @@ export function CallLine({
     );
   }
 
-  const Icon = payload.outcome === "missed" ? PhoneMissed : Phone;
+  const ours = payload.direction === "outbound";
+  const missed = !ours && payload.outcome === "missed";
+  const theirs = missed ? PhoneMissed : PhoneIncoming;
+  const Icon = ours ? PhoneOutgoing : theirs;
   return (
     <RecordContextMenu actions={actions}>
-      <div className="group/message flex items-center justify-center py-2">
+      <div className={cn("group/message flex items-center py-1.5", ours && "flex-row-reverse")}>
         <Link
           href={`/calls/${sessionId}`}
           className="flex min-h-9 min-w-0 items-center gap-2 rounded-[18px] bg-app-paper px-3.5 py-1 text-[13px] text-app-ink transition-colors hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+          <Icon className={cn("size-4 shrink-0", missed && "text-destructive")} strokeWidth={1.75} aria-hidden />
           <span className="flex min-w-0 flex-wrap gap-x-2">
             <span>{sentence}</span>
             {when && <span className="text-app-muted">{when}</span>}

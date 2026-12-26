@@ -11,14 +11,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.NotificationAdd
@@ -26,10 +28,12 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Undo
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,12 +54,10 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.model.ConversationAllowed
 import com.loonext.android.core.model.ConversationDetail
 import com.loonext.android.core.model.ConversationStatus
-import com.loonext.android.core.model.allows
+import com.loonext.android.core.model.isConversationFlaggedUrgent
 import com.loonext.android.core.model.isCarrierEnforcedOptOut
 import com.loonext.android.core.snooze.isSnoozed
 import com.loonext.android.ui.common.AppSheet
@@ -68,7 +70,6 @@ import com.loonext.android.ui.common.LouIcon
 import com.loonext.android.ui.common.OptOutState
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordViewer
-import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.conversationActions
 import com.loonext.android.ui.common.rememberHaptics
 import kotlinx.coroutines.flow.first
@@ -102,6 +103,8 @@ internal fun ConversationSheet(
             // The thread being open IS the read state: leaving it unread is the one choice.
             unread = false,
             closed = detail.status == ConversationStatus.CLOSED,
+            waiting = detail.status == ConversationStatus.WAITING,
+            urgent = isConversationFlaggedUrgent(detail.emergency_at, detail.closed_at),
             pinned = detail.pinned_at != null,
             deferred = detail.snoozed_until?.let { isSnoozed(it) } == true,
             muted = detail.muted,
@@ -125,7 +128,6 @@ internal fun ConversationSheet(
         ),
     )
     val haptics = rememberHaptics()
-    val locale = LocalAppLocale.current
     AppSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.background,
@@ -138,12 +140,10 @@ internal fun ConversationSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // #712: the sheet draws the conversation's one action list, in its order.
-            // Close and reopen are the status pills; snooze, unsnooze and follow-up are
-            // the deferral card; everything else is a row.
+            // Snooze, unsnooze and follow-up are the deferral card; everything else is a row.
             val blocks = conversationSheetBlocks(actions)
             blocks.forEach { block ->
                 when (block) {
-                    SheetBlock.Status -> StatusPills(detail, controller, haptics, locale, onDismiss)
                     // #293: deferral is a CHOICE (which "later"), not a toggle, so
                     // it keeps its own card rather than folding four presets into
                     // the one-tap rows.
@@ -184,65 +184,6 @@ internal fun ConversationSheet(
 }
 
 @Composable
-private fun StatusPills(
-    detail: ConversationDetail,
-    controller: ThreadController,
-    haptics: Haptics,
-    locale: String,
-    onDismiss: () -> Unit,
-) {
-    Column {
-        SectionLabel(t("thread.statusHeading"), modifier = Modifier.padding(start = 6.dp, bottom = 7.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf(
-                ConversationStatus.NEW,
-                ConversationStatus.OPEN,
-                ConversationStatus.WAITING,
-                ConversationStatus.CLOSED,
-            ).filter { status ->
-                // #722: a move the server would refuse is not offered.
-                status == detail.status ||
-                    detail.allowed_actions.allows(ConversationAllowed.statusMove(detail.status, status))
-            }.forEach { status ->
-                val selected = detail.status == status
-                Surface(
-                    onClick = {
-                        if (!selected) {
-                            haptics.tap()
-                            controller.setStatus(status)
-                        }
-                        onDismiss()
-                    },
-                    shape = CircleShape,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-                    contentColor = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                ) {
-                    Text(
-                        statusLabel(status, locale),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        modifier = Modifier.padding(
-                            horizontal = 13.dp,
-                            vertical = 8.dp,
-                        ),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun ConversationSheetRow(
     action: RecordAction,
     controller: ThreadController,
@@ -269,6 +210,24 @@ private fun ConversationSheetRow(
             onClick = onMarkUnread,
         )
         ConversationActionId.ASSIGN -> SheetActionRow(Icons.Outlined.PersonAdd, label, onClick = onAssign)
+        ConversationActionId.NOT_URGENT -> SheetActionRow(Icons.Outlined.WarningAmber, label, onClick = {
+            haptics.tap()
+            controller.notUrgent()
+            onDismiss()
+        })
+        ConversationActionId.CLOSE, ConversationActionId.REOPEN, ConversationActionId.WAIT, ConversationActionId.STOP_WAITING -> {
+            val (icon, status) = when (action.id) {
+                ConversationActionId.CLOSE -> Icons.Outlined.CheckCircle to ConversationStatus.CLOSED
+                ConversationActionId.REOPEN -> Icons.Outlined.Replay to ConversationStatus.OPEN
+                ConversationActionId.WAIT -> Icons.Outlined.HourglassEmpty to ConversationStatus.WAITING
+                else -> Icons.Outlined.ChatBubbleOutline to ConversationStatus.OPEN
+            }
+            SheetActionRow(icon, label, onClick = {
+                haptics.tap()
+                controller.setStatus(status)
+                onDismiss()
+            })
+        }
         // #465: pinned and spam are STATES, drawn and named as such.
         ConversationActionId.PIN -> SheetToggleRow(
             icon = Icons.Outlined.PushPin,

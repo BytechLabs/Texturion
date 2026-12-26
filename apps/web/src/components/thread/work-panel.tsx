@@ -4,6 +4,7 @@ import { CalendarClock, ChevronDown, ChevronRight, Pin, Plus } from "lucide-reac
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { TagChip } from "@/components/inbox/conversation-row";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { LinkedTasks } from "@/components/tasks/linked-tasks";
 import { openNewTask } from "@/components/tasks/new-task";
@@ -28,7 +29,7 @@ import {
 import { LoadError } from "@/components/ui/load-error";
 import { Timestamp } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
-import type { ChecklistTask, Message } from "@/lib/api/types";
+import type { ChecklistTask, Message, Tag } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,8 @@ const ROW = "flex w-full items-center gap-3 px-4 text-left transition-colors hov
  */
 export function WorkPanel({
   who,
+  tags,
+  memo,
   conversationId,
   work,
   money,
@@ -54,8 +57,11 @@ export function WorkPanel({
   onOpenHistory,
   onOpenDetails,
 }: {
-  /** Their number, address and what is worth knowing about them: what there is of it. */
+  /** Their number and address: what there is of it. */
   who: readonly string[];
+  tags: readonly Tag[];
+  /** What is written down about them for good, listed with the notes so there is one place to look. */
+  memo: string | null;
   conversationId: string;
   work: Work;
   money: Money;
@@ -76,11 +82,12 @@ export function WorkPanel({
   const [showsNotes, setShowsNotes] = useState(false);
   const open = tasks.filter((task) => !task.done);
   const done = tasks.filter((task) => task.done);
+  const noteCount = work.notes.length + (memo ? 1 : 0);
   const hasMoney = money.lines.length > 0 || money.actions.length > 0 || money.failed;
 
   return (
     <div className="divide-y divide-app-line pb-4">
-      <Who lines={who} onOpen={onOpenDetails} />
+      <Who lines={who} tags={tags} onOpen={onOpenDetails} />
 
       {hasMoney && (
         <Section title={t("thread.workMoney")} add={money.actions}>
@@ -119,15 +126,23 @@ export function WorkPanel({
       </Section>
 
       <div className="pt-1">
-        {work.notes.length > 0 && (
+        {noteCount > 0 && (
           <>
             <button type="button" aria-expanded={showsNotes} onClick={() => setShowsNotes(!showsNotes)} className={cn(ROW, "min-h-11 text-[14px] text-app-ink")}>
               <span className="min-w-0 flex-1">{t("thread.workNotes")}</span>
-              <CountPill>{work.notes.length}</CountPill>
+              <CountPill>{noteCount}</CountPill>
               <ChevronDown className={cn("size-4 shrink-0 text-app-muted-2 transition-transform duration-150", showsNotes && "rotate-180")} strokeWidth={1.75} aria-hidden />
             </button>
             {showsNotes && (
               <ul className="pb-2">
+                {memo && (
+                  <li>
+                    <button type="button" onClick={onOpenDetails} className={cn(ROW, "flex-col items-stretch gap-0 py-2")}>
+                      <span className="whitespace-pre-line break-words text-[14px]">{memo}</span>
+                      <span className="text-[13px] text-app-muted">{t("thread.inTheirDetails")}</span>
+                    </button>
+                  </li>
+                )}
                 {work.notes.map((note) => (
                   <NoteRow key={note.id} note={note} tone={lead?.id === note.id ? lead.tone : undefined} onOpen={() => onJump(note.id)} />
                 ))}
@@ -143,7 +158,7 @@ export function WorkPanel({
 }
 
 /** Who they are, opening everything that is written down about them. */
-function Who({ lines, onOpen }: { lines: readonly string[]; onOpen: () => void }) {
+function Who({ lines, tags, onOpen }: { lines: readonly string[]; tags: readonly Tag[]; onOpen: () => void }) {
   const t = useT();
   const [first, ...rest] = lines;
   return (
@@ -154,6 +169,11 @@ function Who({ lines, onOpen }: { lines: readonly string[]; onOpen: () => void }
         {rest.map((line) => (
           <span key={line} className="line-clamp-2 break-words text-[13px] text-app-muted">{line}</span>
         ))}
+        {tags.length > 0 && (
+          <span className="flex flex-wrap gap-1 pt-1">
+            {tags.map((tag) => <TagChip key={tag.id} tag={tag} />)}
+          </span>
+        )}
       </span>
       <ChevronRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
     </button>

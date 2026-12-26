@@ -92,7 +92,7 @@ describe("#712 conversation", () => {
       muted: false,
       followed: false,
       snoozedUntil: null,
-      snoozeKind: null,
+      snoozeKind: null, urgent: false,
       assignedUserId: null,
     },
     members: [{ id: "u-1", name: "Sam", isYou: true }],
@@ -135,6 +135,13 @@ describe("#712 conversation", () => {
     expect(list.indexOf("mute")).toBeGreaterThan(list.indexOf("snooze"));
     expect(list.indexOf("spam")).toBeGreaterThan(list.indexOf("follow"));
     expect(header.find((a) => a.id === "delete")?.destructive).toBe(true);
+  });
+
+  it("offers to take the urgent mark off only while it is on", () => {
+    const urgent = { ...base, state: { ...base.state, urgent: true } };
+    expect(actionIds(buildConversationActions({ ...urgent, viewer: { canWrite: true, canDelete: true } }))).toContain("not-urgent");
+    expect(actionIds(buildConversationActions({ ...urgent, viewer: { canWrite: false, canDelete: false } }))).not.toContain("not-urgent");
+    expect(actionIds(header)).not.toContain("not-urgent");
   });
 
   it("swaps Snooze for Bring back while deferred, and the opt-out for the carrier note after a STOP", () => {

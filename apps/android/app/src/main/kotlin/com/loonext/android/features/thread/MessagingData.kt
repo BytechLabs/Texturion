@@ -527,6 +527,10 @@ class MessagingRepository(private val api: ApiClient) {
     suspend fun setStatus(companyId: String, conversationId: String, status: String): Conversation =
         patchConversation(companyId, conversationId, buildJsonObject { put("status", status) })
 
+    /** Null takes the urgent mark off; the time it had puts it back. */
+    suspend fun setEmergencyAt(companyId: String, conversationId: String, at: String?): Conversation =
+        patchConversation(companyId, conversationId, buildJsonObject { put("emergency_at", at) })
+
     /** null = unassign (the server needs an explicit null). */
     suspend fun setAssignee(
         companyId: String,

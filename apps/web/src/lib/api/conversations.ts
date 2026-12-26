@@ -464,6 +464,8 @@ export interface ConversationPatch {
    * stops being the machine's own opinion.
    */
   spam_suspected?: false;
+  /** Null takes the urgent mark off; the time it had puts it back. */
+  emergency_at?: string | null;
   /**
    * #301: where this customer came from, as a person answered it. Null CLEARS
    * it back to unknown rather than falling back to the line's source — a tech
@@ -491,6 +493,7 @@ function optimisticConversationFields(
     fields.status = patch.status;
     fields.closed_at = patch.status === "closed" ? now.toISOString() : null;
   }
+  if (patch.emergency_at !== undefined) fields.emergency_at = patch.emergency_at;
   if (patch.is_spam !== undefined && patch.is_spam !== current.is_spam) {
     fields.is_spam = patch.is_spam;
     // Marking spam also closes the thread; un-marking leaves it closed.

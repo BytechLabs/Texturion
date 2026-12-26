@@ -102,6 +102,9 @@ object ConversationActionId {
     const val ASSIGN = "assign"
     const val REOPEN = "reopen"
     const val CLOSE = "close"
+    const val STOP_WAITING = "stop-waiting"
+    const val WAIT = "wait"
+    const val NOT_URGENT = "not-urgent"
     const val PIN = "pin"
     const val UNSNOOZE = "unsnooze"
     const val SNOOZE = "snooze"
@@ -134,6 +137,8 @@ data class ConversationSurface(
 data class ConversationActionsInput(
     val unread: Boolean,
     val closed: Boolean,
+    val waiting: Boolean,
+    val urgent: Boolean,
     val pinned: Boolean,
     val deferred: Boolean,
     val muted: Boolean,
@@ -193,6 +198,22 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
                 allowed = viewer.canWrite && input.allowedActions.allows(ConversationAllowed.CLOSE),
             )
         },
+        if (input.waiting) {
+            RecordAction(
+                ConversationActionId.STOP_WAITING, "recordMenu.stopWaiting", ActionGroup.STATE,
+                allowed = viewer.canWrite && input.allowedActions.allows(ConversationAllowed.MARK_OPEN),
+            )
+        } else {
+            RecordAction(
+                ConversationActionId.WAIT, "recordMenu.waitForReply", ActionGroup.STATE,
+                allowed = viewer.canWrite && !input.closed &&
+                    input.allowedActions.allows(ConversationAllowed.MARK_WAITING),
+            )
+        },
+        RecordAction(
+            ConversationActionId.NOT_URGENT, "recordMenu.notUrgent", ActionGroup.STATE,
+            allowed = viewer.canWrite && input.urgent,
+        ),
         RecordAction(
             ConversationActionId.PIN, "thread.pinnedInInbox", ActionGroup.STATE,
             allowed = viewer.canWrite, checked = input.pinned,

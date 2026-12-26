@@ -1460,6 +1460,8 @@ private fun ThreadLoaded(
                         when (panel) {
                             ThreadPanel.WORK -> WorkPanel(
                                 who = whoLines(detail, controller.contact),
+                                tags = detail.tags,
+                                memo = (controller.contact?.notes ?: detail.contact.notes)?.trim()?.ifEmpty { null },
                                 work = work,
                                 money = money,
                                 names = names,

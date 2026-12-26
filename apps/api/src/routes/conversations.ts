@@ -226,6 +226,8 @@ const patchSchema = z
     // Only literal false has meaning — nothing may set a suspicion from
     // outside, because then it would no longer be the machine's opinion.
     spam_suspected: z.literal(false).optional(),
+    // Null takes the urgent mark off. A time puts back one taken off by mistake.
+    emergency_at: z.iso.datetime({ offset: true }).nullable().optional(),
     /**
      * #301: where this customer came from, as a person answered it.
      *
@@ -250,6 +252,7 @@ const patchSchema = z
       body.pinned !== undefined ||
       body.spam_reviewed === true ||
       body.spam_suspected === false ||
+      body.emergency_at !== undefined ||
       "lead_source_id" in body,
     { error: "Provide at least one field to update." },
   );
@@ -1135,6 +1138,12 @@ conversationsRoutes.patch(
     if (body.spam_suspected === false && current.spam_suspected_at) {
       patch.spam_suspected_at = null;
       patch.spam_signals = null;
+    }
+
+    if (body.emergency_at === null) patch.emergency_at = null;
+    else if (body.emergency_at !== undefined && !current.emergency_at) {
+      // Never later than now: a new urgent text alerts the crew only when the last one is an hour old.
+      patch.emergency_at = new Date(Math.min(Date.parse(body.emergency_at), Date.now())).toISOString();
     }
 
     if (

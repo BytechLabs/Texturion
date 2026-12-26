@@ -69,7 +69,7 @@ function Screen({ onToggle }: { onToggle: () => void }) {
       <div data-testid="bar"><WorkBar lead={work.lead} onOpen={onToggle} /></div>
       <div data-testid="panel">
         <WorkPanel
-          who={["(415) 556-0111", "1214 Cypress Ave"]} conversationId="c1" work={work} money={money} leads canAddTasks hasFiles onJump={onJump}
+          who={["(415) 556-0111", "1214 Cypress Ave"]} tags={[]} memo="Two labs in the yard" conversationId="c1" work={work} money={money} leads canAddTasks hasFiles onJump={onJump}
           onOpenGallery={vi.fn()} onOpenHistory={vi.fn()} onOpenDetails={vi.fn()}
         />
       </div>
@@ -199,13 +199,14 @@ it("lists the money, the tasks and the notes, each thing once", async () => {
   expect(onJump).toHaveBeenCalledWith("n1");
 });
 
-it("keeps the notes folded, with the finished ones last", async () => {
+it("keeps the notes folded, with their details first and the finished ones last", async () => {
   const { panel } = await show({ messages: [note("n1", -40, { body: "Handled", done_at: from(-39) }), note("n2", -41, { body: "Dog is loose" })] });
-  const notes = await panel.findByRole("button", { name: "Notes 2" });
+  const notes = await panel.findByRole("button", { name: "Notes 3" });
   expect(panel.queryByText("Dog is loose")).toBeNull();
   fireEvent.click(notes);
-  const rows = panel.getAllByRole("button", { name: /Handled|Dog is loose/ }).map((row) => row.textContent);
-  expect(rows[0]).toContain("Dog is loose");
+  const rows = panel.getAllByRole("button", { name: /Handled|Dog is loose|Two labs/ }).map((row) => row.textContent);
+  expect(rows[0]).toContain("Two labs in the yard");
+  expect(rows[1]).toContain("Dog is loose");
 });
 
 it("offers the booking with the work they said yes to, not twice", async () => {

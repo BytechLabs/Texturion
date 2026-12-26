@@ -29,6 +29,8 @@ class RecordActionsTest {
         role: String,
         unread: Boolean = false,
         closed: Boolean = false,
+        waiting: Boolean = false,
+        urgent: Boolean = false,
         deferred: Boolean = false,
         muted: Boolean = false,
         blocked: Boolean? = false,
@@ -38,7 +40,7 @@ class RecordActionsTest {
         ),
     ) = conversationActions(
         ConversationActionsInput(
-            unread = unread, closed = closed, pinned = false, deferred = deferred,
+            unread = unread, closed = closed, waiting = waiting, urgent = urgent, pinned = false, deferred = deferred,
             muted = muted, followed = false, spam = false, blocked = blocked, optOut = optOut,
             viewer = viewer(role), hasMembers = true, surface = surface,
         ),
@@ -48,7 +50,7 @@ class RecordActionsTest {
     fun `an owner's conversation list is the web order, destructive last`() {
         assertEquals(
             listOf(
-                "mark-unread", "catch-up", "assign", "close", "pin", "snooze", "follow-up",
+                "mark-unread", "catch-up", "assign", "close", "wait", "pin", "snooze", "follow-up",
                 "mute", "follow",
                 "spam", "block", "delete", "opt-out",
             ),
@@ -68,7 +70,7 @@ class RecordActionsTest {
         ).visibleIds()
         assertEquals(
             listOf(
-                "open", "mark-unread", "assign", "close", "pin", "snooze", "follow-up",
+                "open", "mark-unread", "assign", "close", "wait", "pin", "snooze", "follow-up",
                 "mute", "follow", "spam", "delete",
             ),
             ids,
@@ -82,7 +84,7 @@ class RecordActionsTest {
         assertTrue("close" in member && "spam" in member && "block" in member)
 
         val readOnly = conversation(MemberRole.READ_ONLY).visibleIds()
-        for (write in listOf("assign", "close", "pin", "spam", "block", "delete")) {
+        for (write in listOf("assign", "close", "wait", "pin", "spam", "block", "delete")) {
             assertFalse("$write for read-only", write in readOnly)
         }
         // What reaches only me stays: nobody else's inbox changes when I snooze.
@@ -93,7 +95,10 @@ class RecordActionsTest {
     fun `states swap their verb and a deferred thread offers only the way back`() {
         val ids = conversation(MemberRole.OWNER, unread = true, closed = true, deferred = true, muted = true).visibleIds()
         assertTrue("mark-read" in ids && "mark-unread" !in ids)
-        assertTrue("reopen" in ids && "close" !in ids)
+        assertTrue("reopen" in ids && "close" !in ids && "wait" !in ids)
+        val waiting = conversation(MemberRole.OWNER, waiting = true).visibleIds()
+        assertTrue("stop-waiting" in waiting && "close" in waiting && "wait" !in waiting)
+        assertTrue("not-urgent" in conversation(MemberRole.OWNER, urgent = true).visibleIds() && "not-urgent" !in waiting)
         assertTrue("unsnooze" in ids && "snooze" !in ids && "follow-up" !in ids)
         assertTrue("unmute" in ids && "mute" !in ids)
     }
@@ -118,7 +123,6 @@ class RecordActionsTest {
             val drawn = conversationSheetBlocks(actions).flatMap { block ->
                 when (block) {
                     is SheetBlock.Rows -> block.actions.map { it.id }
-                    SheetBlock.Status -> listOf("close", "reopen").filter { it in actions.visibleIds() }
                     SheetBlock.Deferral ->
                         listOf("snooze", "unsnooze", "follow-up").filter { it in actions.visibleIds() }
                 }

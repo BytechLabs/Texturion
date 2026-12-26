@@ -4,8 +4,6 @@ import Foundation
 enum ConversationSheetBlock: Equatable {
     /// Plain rows that share a card: one card per run inside one group (#710).
     case rows([RecordAction])
-    /// The status pills. They are how this sheet draws `close` and `reopen`.
-    case status
     /// The snooze and chase ladders. They are how this sheet draws `snooze`,
     /// `unsnooze` and `follow-up`.
     case deferral
@@ -15,7 +13,7 @@ enum ConversationSheetBlock: Equatable {
 /// action list. Nothing is chosen here: the order, the groups and who may see what
 /// all come from `conversationActions`, so this sheet and the inbox row's menu list
 /// the same actions in the same order. This function only decides which actions
-/// need a richer control than a row (status, deferral) and where a card breaks.
+/// need a richer control than a row (deferral) and where a card breaks.
 ///
 /// Everyday actions, then deferral, then alerts, then the gallery, with the
 /// destructive ones last in a card of their own (#710). Android's
@@ -32,9 +30,6 @@ func conversationSheetBlocks(_ actions: [RecordAction]) -> [ConversationSheetBlo
         if let current = group, action.group != current { flush() }
         group = action.group
         switch action.id {
-        case ConversationActionId.close, ConversationActionId.reopen:
-            flush()
-            if !blocks.contains(.status) { blocks.append(.status) }
         case ConversationActionId.snooze, ConversationActionId.unsnooze:
             flush()
             if !blocks.contains(.deferral) { blocks.append(.deferral) }

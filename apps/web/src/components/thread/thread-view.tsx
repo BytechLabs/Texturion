@@ -459,8 +459,9 @@ function ThreadLoaded({
         // Anything wider has the number in the header.
         isPhone && person.name && formatPhone(conversation.contact_phone_e164 ?? person.phone_e164),
         person.address,
-        person.notes,
       ].filter((line): line is string => typeof line === "string" && line.trim() !== "")}
+      tags={conversation.tags}
+      memo={person.notes?.trim() || null}
       conversationId={conversationId}
       work={work}
       money={money}

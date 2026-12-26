@@ -533,6 +533,8 @@ private struct ThreadBody: View {
                 case .work:
                     WorkPanel(
                         who: whoLines(detail, contact: controller.contact),
+                        tags: detail.tags,
+                        memo: memoOf(detail, contact: controller.contact),
                         work: work,
                         money: money,
                         memberNames: names,

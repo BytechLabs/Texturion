@@ -46,7 +46,7 @@ function build() {
       muted: false,
       followed: false,
       snoozedUntil: null,
-      snoozeKind: null,
+      snoozeKind: null, urgent: false,
       assignedUserId: null,
     },
     members: [],

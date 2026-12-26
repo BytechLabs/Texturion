@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.NotificationAdd
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Phone
@@ -322,6 +323,7 @@ private fun UnderTheName(
             val muted = until?.let { t("thread.mutedUntil", "when" to it) } ?: t("thread.mutedBadge")
             add(HeaderSign(Icons.Outlined.NotificationsOff, muted))
         }
+        if (detail.followed) add(HeaderSign(Icons.Outlined.NotificationAdd, t("thread.following")))
         detail.snoozed_until?.takeIf { isSnoozed(it) }?.let { until ->
             val lead = SnoozeLead.of(detail.snooze_kind)
             add(
