@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  inviteWithALinkTitle: "Invite somebody with a link",
+  inviteWithALinkBody: "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
   whatTheyNeedFirstTitle: "See what a customer needs first",
   whatTheyNeedFirstBody: "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
   taskChecklistsTitle: "Give a task a checklist",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   setupInTheAppBody: "Set up a business in the Android and iPhone apps: its name, a number, the plan and US registration. If the carriers ever need something from you, your phone says so and opens the page to fix it.",
   moreOnThePhoneTitle: "Do more from your phone",
   moreOnThePhoneBody: "Pick several contacts or conversations, then tag or delete them together. Add files to a note you saved, unblock a number in Settings, and fix a paused text right where you write it.",
-  teamJoinAndLeaveTitle: "Joining and leaving your team is easier",
-  teamJoinAndLeaveBody: "People you invite can join from the website or a phone, without the email link. When you remove someone, their conversations, tasks and visits move to you or whoever you pick.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  inviteWithALinkTitle: "Invitez quelqu’un avec un lien",
+  inviteWithALinkBody: "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
   whatTheyNeedFirstTitle: "Voyez d’abord ce qu’il faut au client",
   whatTheyNeedFirstBody: "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
   taskChecklistsTitle: "Ajoutez une liste de contrôle à une tâche",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   setupInTheAppBody: "Configurez une entreprise dans les apps Android et iPhone : nom, numéro, forfait et inscription américaine. Si les opérateurs ont besoin de vous, votre téléphone vous le dit et ouvre la bonne page.",
   moreOnThePhoneTitle: "Faites-en plus sur votre téléphone",
   moreOnThePhoneBody: "Choisissez plusieurs clients ou conversations, puis étiquetez-les ou supprimez-les ensemble. Ajoutez des fichiers à une note, débloquez un numéro et réglez un texto bloqué sur place.",
-  teamJoinAndLeaveTitle: "Rejoindre et quitter l’équipe, plus simplement",
-  teamJoinAndLeaveBody: "Une personne invitée rejoint l’équipe sur le site ou un téléphone, sans le lien du courriel. Quand vous retirez quelqu’un, ses conversations, tâches et visites passent à vous ou à la personne choisie.",
 };
