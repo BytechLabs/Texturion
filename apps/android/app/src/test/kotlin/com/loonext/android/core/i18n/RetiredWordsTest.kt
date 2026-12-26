@@ -108,7 +108,6 @@ class RetiredWordsTest {
     /** Key to why "job" is the right word there: the work itself, not the record. */
     private val jobOtherMeanings = mapOf(
         "domain.rejectRegAddressFix" to "a job-site address",
-        "settingsMore.inviteNotePlaceholder" to "a sample note from an owner",
     )
 
     @Test

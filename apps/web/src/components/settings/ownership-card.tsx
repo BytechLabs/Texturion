@@ -9,6 +9,14 @@ import { toast } from "sonner";
 import { HandoverConfirmDialog } from "@/components/ownership/handover-confirm-dialog";
 import { SettingsCard } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ItemRow } from "@/components/ui/item-row";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
@@ -46,7 +54,6 @@ const NOBODY = "none";
  */
 export function OwnershipCard({ members }: { members: Member[] }) {
   const t = useT();
-  const backupId = useId();
   const newOwnerId = useId();
   const ownership = useOwnership();
   const act = useOwnershipAction();
@@ -55,6 +62,7 @@ export function OwnershipCard({ members }: { members: Member[] }) {
   // nowhere on the screen to type one — the action was simply impossible from the
   // Team page, which is the only place an owner can start one.
   const gate = useActionConfirmation();
+  const [isChoosingBackup, setIsChoosingBackup] = useState(false);
   const [offerTo, setOfferTo] = useState<string>("");
   const [confirming, setConfirming] = useState<"offer" | "claim" | null>(null);
 
@@ -79,6 +87,7 @@ export function OwnershipCard({ members }: { members: Member[] }) {
     act.mutate(input, {
       onSuccess: () => {
         setConfirming(null);
+        setIsChoosingBackup(false);
         // The gate cannot see a mutation succeed, so it is told. Without this a
         // confirmed handover is left sitting behind its own code prompt.
         gate.handleDismiss();
@@ -197,49 +206,22 @@ export function OwnershipCard({ members }: { members: Member[] }) {
         )}
 
         {isManaging && (
-          <>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-              <div className="min-w-0 space-y-0.5">
-                <Label htmlFor={backupId}>{t("settingsMore.ownershipBackupOwner")}</Label>
-                <p className="text-sm text-muted-foreground">
-                  {t("settingsMore.ownershipBackupBody")}
-                </p>
-              </div>
-              <SimpleSelect
-                id={backupId}
-                className="w-full shrink-0 sm:w-56"
-                value={state.backup_member_id ?? NOBODY}
-                disabled={act.isPending}
-                onValueChange={(value) =>
-                  run(
-                    { action: "backup", memberId: value === NOBODY ? null : value },
-                    value === NOBODY
-                      ? t("settingsMore.ownershipBackupCleared")
-                      : t("settingsMore.ownershipBackupSet", {
-                          name: nameOf(value),
-                        }),
-                  )
-                }
-                options={[
-                  { value: NOBODY, label: t("settingsMore.ownershipNobody") },
-                  ...teammateOptions,
-                ]}
-              />
-            </div>
+          <div className="-my-3 divide-y divide-border-subtle">
+            <ItemRow
+              title={t("settingsMore.ownershipBackupOwner")}
+              detail={state.backup_member_id ? nameOf(state.backup_member_id) : t("settingsMore.ownershipNobody")}
+              onOpen={() => setIsChoosingBackup(true)}
+            />
             {state.can_offer && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={act.isPending}
-                onClick={() => {
+              <ItemRow
+                title={t("settingsMore.ownershipHandOverTitle")}
+                onOpen={() => {
                   setOfferTo(others.length === 1 ? others[0].id : "");
                   setConfirming("offer");
                 }}
-              >
-                {t("settingsMore.ownershipHandOverTitle")}
-              </Button>
+              />
             )}
-          </>
+          </div>
         )}
 
         {state.can_claim && (
@@ -256,6 +238,30 @@ export function OwnershipCard({ members }: { members: Member[] }) {
           </div>
         )}
       </div>
+
+      <Dialog open={isChoosingBackup} onOpenChange={setIsChoosingBackup}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader className="px-6 sm:pl-0">
+            <DialogTitle>{t("settingsMore.ownershipBackupOwner")}</DialogTitle>
+            <DialogDescription>{t("settingsMore.ownershipBackupBody")}</DialogDescription>
+          </DialogHeader>
+          <SimpleSelect
+            ariaLabel={t("settingsMore.ownershipBackupOwner")}
+            className="w-full"
+            value={state.backup_member_id ?? NOBODY}
+            disabled={act.isPending}
+            onValueChange={(value) =>
+              run(
+                { action: "backup", memberId: value === NOBODY ? null : value },
+                value === NOBODY
+                  ? t("settingsMore.ownershipBackupCleared")
+                  : t("settingsMore.ownershipBackupSet", { name: nameOf(value) }),
+              )
+            }
+            options={[{ value: NOBODY, label: t("settingsMore.ownershipNobody") }, ...teammateOptions]}
+          />
+        </DialogContent>
+      </Dialog>
 
       {/* Both of these hand a business to somebody. Neither gets a one-tap
           path — the pause is the point, and the copy is what somebody needs

@@ -14,11 +14,13 @@ struct NumberAccessExplanation: Codable, Sendable, Identifiable, Equatable {
     let phone_number_id: String
     var number_e164: String? = nil
     /// "text" | "note" | "none"
-    let level: String
+    var level: String
     /// user | role | all | no-match | unruled | role-override | not-a-member
     let decided_by: String
     /// The role a 'role' rule named. Nil for every other kind.
     var principal: String? = nil
+    /// What the business calls it. Only for whoever manages the numbers.
+    var label: String? = nil
 
     var id: String { phone_number_id }
 }
@@ -29,17 +31,37 @@ struct MemberNumberAccess: Codable, Sendable {
     @Default<DefaultEmptyList<NumberAccessExplanation>> var numbers: [NumberAccessExplanation]
 }
 
+/// GET /v1/numbers/access/newcomer.
+struct NewcomerNumbers: Codable, Sendable {
+    @Default<DefaultEmptyList<NumberAccessExplanation>> var numbers: [NumberAccessExplanation]
+}
+
 /// What they can do, in the crew's words rather than the schema's.
 ///
 /// #228: `locale` is last and defaulted, so the hand-port tests that pin the
 /// English are untouched while the screen that knows the reader's language can
 /// pass it.
-func numberAccessLevelLabel(_ level: String, locale: String? = nil) -> String {
+func numberAccessLevelLabel(_ level: String, locale: String? = nil, role: String = MemberRole.member) -> String {
     switch level {
-    case "text": AppStrings.translate(locale, "domain.numberAccessCanText")
+    case "text":
+        AppStrings.translate(
+            locale,
+            MemberRole.has(role, Capability.conversationsSend)
+                ? "domain.numberAccessCanText" : "domain.numberAccessCanRead"
+        )
     case "note": AppStrings.translate(locale, "domain.numberAccessNoteOnly")
     default: AppStrings.translate(locale, "domain.numberAccessHidden")
     }
+}
+
+/// D237: what one person's level can be. Somebody who can only look has nothing between seeing and not.
+func numberAccessChoices(_ role: String) -> [String] {
+    MemberRole.has(role, Capability.conversationsNote) ? ["text", "note", "none"] : ["text", "none"]
+}
+
+/// D237: whether the numbers somebody uses are a choice in that role at all.
+func numberAccessIsChosen(_ role: String) -> Bool {
+    role != MemberRole.owner && role != MemberRole.admin && MemberRole.has(role, Capability.conversationsRead)
 }
 
 /// Why, in one short clause naming the rule an owner would go and edit.

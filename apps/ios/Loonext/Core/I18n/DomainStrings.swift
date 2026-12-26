@@ -98,6 +98,7 @@ enum DomainStrings {
             "domain.spamWhyCount": "{count} messages since it was marked",
             // ── What one member reaches on a number, and why (#348/#286) — Model/NumberAccessExplained.swift ───
             "domain.numberAccessCanText": "Can text",
+            "domain.numberAccessCanRead": "Can read",
             "domain.numberAccessNoteOnly": "Read and notes only",
             "domain.numberAccessHidden": "Hidden",
             "domain.numberAccessRuleNamingYou": "A rule naming you",
@@ -530,7 +531,6 @@ enum DomainStrings {
             "domain.twoClocksThere": "their time",
             "domain.twoClocksHere": "yours",
             "domain.twoClocksLine": "{there} their time, {here} yours",
-            "domain.twoClocksSpoken": "{there} their time, which is {here} yours",
             "domain.twoClocksChoiceTheirs": "Their time",
             "domain.twoClocksChoiceYours": "Your time",
             // ── Taking your own access away (#315) — SelfDowngrade.swift ────────────
@@ -573,7 +573,8 @@ enum DomainStrings {
             "domain.spamWhyCount": "{count} messages depuis le marquage",
             // ── What one member reaches on a number, and why (#348/#286) — Model/NumberAccessExplained.swift ───
             "domain.numberAccessCanText": "Peut texter",
-            "domain.numberAccessNoteOnly": "Consultation et notes seulement",
+            "domain.numberAccessCanRead": "Peut lire",
+            "domain.numberAccessNoteOnly": "Lecture et notes",
             "domain.numberAccessHidden": "Masqué",
             "domain.numberAccessRuleNamingYou": "Une règle qui vous nomme",
             "domain.numberAccessRuleNamingThem": "Une règle qui nomme cette personne",
@@ -1052,7 +1053,6 @@ enum DomainStrings {
             "domain.twoClocksThere": "à leur heure",
             "domain.twoClocksHere": "à la vôtre",
             "domain.twoClocksLine": "{there} à leur heure, {here} à la vôtre",
-            "domain.twoClocksSpoken": "{there} à leur heure, ce qui fait {here} à la vôtre",
             "domain.twoClocksChoiceTheirs": "Son heure locale",
             "domain.twoClocksChoiceYours": "Votre heure locale",
             // ── Taking your own access away (#315) — SelfDowngrade.swift ────────────

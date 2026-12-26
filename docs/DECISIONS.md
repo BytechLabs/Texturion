@@ -11618,6 +11618,17 @@ A task typed by hand or made from a call keeps its files on its own comments. Th
 - A new link leaves the earlier ones working, because the customer may hold one. A text that is refused leaves no link behind.
 - **Only what a task says is a row.** What it doesn't say yet is a button or two for the next thing to do, and the rest is behind "More". A form for a new task is the same.
 
+## D225 - invite somebody with a link you text them (amends D185)
+
+Inviting somebody needed their email address, which a boss standing on a site rarely has. A link that went missing could not be sent again for a day, a wrong role meant cancelling and starting over, and somebody who already had a workspace never saw an invite in the phone apps.
+
+- **An invite is a link first**, made from a name alone. The phones open their own share sheet with it and the website copies it. "Invite by email" is one press away and works as before.
+- The link is the only thing that lets somebody in, so it is shown once and we keep only its hash. It works once, for 7 days, and it can't make an admin: an admin is invited by email.
+- Whoever opens it first joins with their own email address. Somebody already on the team who opens it is told so, and the link stays good.
+- "New link" makes another at once, and the earlier one stops. An emailed invite can be sent again after 10 minutes instead of a day.
+- **The role can be changed while they haven't joined.**
+- Opening the link without an account says who is asking and for which business. Making an account from there leads back to the invitation, not to setting up a business.
+
 ## D226 - ticks, notes and photos wait on the phone for a signal (extends D28 and D118)
 
 Only texts to customers waited for a signal. Ticking off a task, writing a private note and adding a photo failed in a basement or on a rural site, which is where that work happens. On an iPhone, photos picked for a note could be gone by the time they were sent.
@@ -11714,6 +11725,17 @@ What there was to do on a visit went into the notes, where nothing could be tick
 - An open task's row says "2 of 5 done". Ticking the last line doesn't finish the task: somebody may still have to talk to the customer.
 - Ticking a line tells nobody.
 - **It works with no signal on the phones**, like ticking a task off (D226). Changes are kept in order and sent later.
+
+## D237 - one person's numbers are chosen from that person
+
+Who can use a number was only set on the number. To keep a new hire off the emergency line, the boss had to open each number in turn and pick everybody else, and somebody invited today saw every open number until then.
+
+- **"Numbers they can use" on a person is where it is chosen**: each number, with "Can text", "Read and notes only" or "Hidden". A change is saved as it is made. It used to be a list to read.
+- **An invite can carry the same choice**, made in the form or later from the invite's menu, so the numbers are right the moment somebody joins. "Choose numbers" shows only when there is more than one.
+- Nothing is restricted unless somebody chooses it. A number nobody touched follows the rule on the number.
+- One person's choice wins over the rule on the number, and choosing what the rule already says takes the choice away again.
+- The number's own page says who it is different for. Saving that page unchanged leaves them alone; choosing another rule there replaces every choice made on that number.
+- Owners and admins use every number, and a bookkeeper uses none, so neither has a choice. Somebody who can only look is offered "Can read" or "Hidden".
 
 ## D243 - money is one line with one next step
 

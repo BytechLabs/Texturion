@@ -148,7 +148,12 @@ data class NumberAccess(
     val role: String? = null,
     val level: String? = null,
     val user_ids: List<String> = emptyList(),
+    /** D237: whoever was given a level of their own on top of that. */
+    val people: List<NumberAccessPerson> = emptyList(),
 )
+
+@Serializable
+data class NumberAccessPerson(val user_id: String, val level: String)
 
 // ---------------------------------------------------------------------------
 // 10DLC registration (GET /v1/registration — O/A additionally receive `data`)
