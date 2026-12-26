@@ -169,9 +169,30 @@ class RegistrationTest {
         val texts = sentPart("campaign")
         assertTrue(texts.text("messageFlow").orEmpty().startsWith("Customers text or call our business"))
         assertTrue(texts.text("sample1").orEmpty().startsWith("Hi, it's Harbour Painting."))
-        waitForText("Carriers read these once your business is approved")
-        assertTrue(shows("In review") && shows("Edit your texts"))
-        assertFalse(shows("Submit registration"))
+        waitForText("In review")
+        for (words in listOf("Your business", "Your texts", "Edit your texts", "Submit registration")) {
+            assertFalse(words, shows(words))
+        }
+    }
+
+    @Test
+    fun `in review says since when, and nothing else`() {
+        answers["GET /v1/registration"] = """{"brand":{"id":"b","kind":"brand","status":"submitted",
+            "submitted_at":"2026-12-24T17:00:00Z"},"campaign":${row("campaign", "draft")}}"""
+        show()
+        waitForText("In review since Dec 24, usually 3 to 7 business days.")
+        assertFalse(shows("Edit your texts"))
+    }
+
+    @Test
+    fun `texts the server can't send are still asked for`() {
+        answers["GET /v1/company"] = answers.getValue("GET /v1/company")
+            .replace("\"timezone\"", "\"registration\":{\"completion_step\":\"texting\"},\"timezone\"")
+        answers["GET /v1/registration"] =
+            """{"brand":${row("brand", "approved")},"campaign":${row("campaign", "draft")}}"""
+        show()
+        waitForText("Edit your texts")
+        assertTrue(shows("Not sent yet"))
     }
 
     @Test
@@ -218,8 +239,7 @@ class RegistrationTest {
     fun `a member sees where it stands while the code is awaited`() {
         waitingForTheCode()
         show(role = "member")
-        waitForText("Only owners and admins can change registration.")
-        assertTrue(shows("Your business"))
+        waitForText("In review")
         assertFalse(shows("Verify"))
     }
 

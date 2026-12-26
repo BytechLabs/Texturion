@@ -225,7 +225,7 @@ private struct FieldSheet: View {
                         error = nil
                         isRemoving = true
                     }
-                    .buttonStyle(.secondary)
+                    .buttonStyle(.secondary(BrandColor.destructive))
                 }
             }
             .disabled(isPending)

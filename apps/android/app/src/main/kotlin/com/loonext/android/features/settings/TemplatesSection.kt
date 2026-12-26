@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -34,9 +33,6 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Template
-import com.loonext.android.core.time.TimestampBucket
-import com.loonext.android.core.time.parseServerTime
-import com.loonext.android.core.time.timestampShape
 import com.loonext.android.features.compose.MergeFields
 import com.loonext.android.features.compose.segmentMeter
 import com.loonext.android.features.thread.MessagingRepository
@@ -45,16 +41,12 @@ import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.assertAboveIme
-import com.loonext.android.ui.common.TimedText
-import com.loonext.android.ui.common.spokenAs
-import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.ZoneId
 
 /**
  * Templates (parity with apps/web settings/templates): saved replies the crew
@@ -130,49 +122,44 @@ fun TemplatesSection(
 
             is LoadState.Ready -> {
                 val templates = current.value
-                SettingsCard(title = null, anchor = "templates-list") {
-                    if (templates.isEmpty()) {
+                if (templates.isEmpty()) {
+                    SettingsCard(title = null, anchor = "templates-list") {
                         ReadOnlyLine(t("settingsMore.noTemplatesYet"))
-                    } else {
-                        // #274: gathered under whatever headings the crew has
-                        // written. A shop that never uses categories sees the
-                        // flat list it always had.
-                        groupTemplates(templates).forEachIndexed { place, (label, rows) ->
-                            // The gap also ends a group when the next one has no heading.
-                            if (place > 0) Spacer(Modifier.height(20.dp))
+                    }
+                } else {
+                    // #274: a card for each heading the crew has written, and one without a
+                    // heading for the rest.
+                    SettingsRowAnchor("templates-list") {
+                        groupTemplates(templates).forEach { (label, rows) ->
                             if (label != null) {
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 2.dp),
-                                )
+                                SectionLabel(label, Modifier.padding(start = 20.dp, top = 8.dp))
                             }
-                            rows.forEachIndexed { index, template ->
-                                if (index > 0) {
-                                    HorizontalDivider(
-                                        color = MaterialTheme.colorScheme.outlineVariant,
-                                    )
-                                }
-                                val edit = {
-                                    editing = template
-                                    editorOpen = true
-                                }
-                                ItemRow(
-                                    title = template.name,
-                                    detail = plain(MergeFields.nameMergeFields(template.body, locale)),
-                                    onOpen = edit.takeIf { canCurate },
-                                )
-                            }
+                            RowsCard(
+                                *rows.map { template ->
+                                    @Composable {
+                                        val edit = {
+                                            editing = template
+                                            editorOpen = true
+                                        }
+                                        ItemRow(
+                                            title = template.name,
+                                            detail = plain(MergeFields.nameMergeFields(template.body, locale)),
+                                            onOpen = edit.takeIf { canCurate },
+                                        )
+                                    }
+                                }.toTypedArray(),
+                            )
                         }
                     }
-                    if (canCurate) {
-                        Spacer(Modifier.height(10.dp))
-                        Button(onClick = {
+                }
+                if (canCurate) {
+                    Button(
+                        onClick = {
                             editing = null
                             editorOpen = true
-                        }) { Text(t("settingsMore.newTemplate")) }
-                    }
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    ) { Text(t("settingsMore.newTemplate")) }
                 }
             }
         }
@@ -219,37 +206,6 @@ fun TemplatesSection(
             },
         )
     }
-}
-
-/** "just now" or "8 minutes ago", where a list would say "8m"; null past the first hour. */
-internal fun minutesAgoInWords(iso: String, locale: String?, now: Instant = Instant.now()): String? {
-    val at = parseServerTime(iso) ?: return null
-    val shape = timestampShape(at.toEpochMilli(), now.toEpochMilli(), ZoneId.systemDefault())
-    return when {
-        shape.bucket == TimestampBucket.NOW -> AppStrings.translate(locale, "thread.agoJustNow")
-        shape.bucket != TimestampBucket.MINUTES_AGO -> null
-        shape.minutes == 1 -> AppStrings.translate(locale, "thread.agoOneMinute")
-        else -> AppStrings.translate(
-            locale, "thread.agoMinutes", mapOf("count" to shape.minutes.toString()),
-        )
-    }
-}
-
-/** "Updated 8 minutes ago by Dana". */
-@Composable
-private fun updatedLine(iso: String, editor: String?): TimedText {
-    val locale = LocalAppLocale.current
-    val stamp = timedText { time -> time(iso) }
-    val inWords = minutesAgoInWords(iso, locale)
-    fun say(time: String): String {
-        val line = AppStrings.translate(locale, "settingsMore.updatedOn", mapOf("when" to time))
-        // Who changed it: one person's edit changes what everyone else says to customers.
-        if (editor.isNullOrBlank()) return line
-        return AppStrings.translate(
-            locale, "settingsMore.updatedBy", mapOf("line" to line, "editor" to editor),
-        )
-    }
-    return TimedText(say(inWords ?: stamp.visible), say(inWords ?: stamp.spoken))
 }
 
 /** Create ([template] null) or edit a saved reply — the web dialog's twin. */
@@ -300,24 +256,7 @@ private fun TemplateEditorDialog(
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = {
-            Column {
-                Text(
-                    if (template == null) {
-                        t("settingsMore.newTemplate")
-                    } else {
-                        t("settingsMore.editTemplate")
-                    },
-                )
-                if (template != null) {
-                    val updated = updatedLine(template.updated_at, template.updated_by_name)
-                    Text(
-                        updated.visible,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.spokenAs(updated),
-                    )
-                }
-            }
+            Text(t(if (template == null) "settingsMore.newTemplate" else "settingsMore.editTemplate"))
         },
         text = {
             // #180: the dialog body scrolls so the preview below the fields is

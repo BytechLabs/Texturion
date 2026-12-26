@@ -62,7 +62,7 @@ function Step({
 }: {
   state: StepState;
   label: string;
-  detail?: string | null;
+  detail?: string;
   last?: boolean;
 }) {
   return (
@@ -116,10 +116,6 @@ function CodeForm({ brand }: { brand: RegistrationRow }) {
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!/^\d{6}$/.test(code)) {
-          setError(t("settingsMore.regOtpCodeInvalid"));
-          return;
-        }
         setError(null);
         verify.mutate(code, {
           onSuccess: () => toast.success(t("settingsMore.regOtpVerified")),
@@ -144,9 +140,10 @@ function CodeForm({ brand }: { brand: RegistrationRow }) {
           }
           inputMode="numeric"
           autoComplete="one-time-code"
-          className="w-36 tabular-nums"
+          // The usual outline all but disappears on a dark card.
+          className="w-36 tabular-nums dark:border-control"
         />
-        <Button type="submit" disabled={verify.isPending}>
+        <Button type="submit" disabled={verify.isPending || code.length < 6}>
           {verify.isPending
             ? t("settingsMore.regOtpChecking")
             : t("settingsMore.regOtpVerify")}
@@ -250,7 +247,10 @@ function EnableUsCard({ company }: { company: CompanyView }) {
               </div>
             </div>
           )}
-          <Button onClick={() => setConfirming(true)}>
+          <Button
+            className="h-auto min-h-9 max-w-full whitespace-normal"
+            onClick={() => setConfirming(true)}
+          >
             {t("settingsMore.regEnableUsAction", { fee })}
           </Button>
           <ConfirmDialog
@@ -342,6 +342,21 @@ function isApproved({ brand, campaign }: RegistrationState): boolean {
   );
 }
 
+/**
+ * Whether everything is sent and only the carriers' answer is missing. The texts stay a
+ * draft until the business is approved, and then the server sends them by itself.
+ */
+function isInReview(company: CompanyView, { brand, campaign }: RegistrationState): boolean {
+  return (
+    brand !== null &&
+    campaign !== null &&
+    ["submitted", "pending", "approved"].includes(brand.status) &&
+    ["draft", "submitted", "pending"].includes(campaign.status) &&
+    campaign.deactivated_at === null &&
+    !company.registration.completion_step
+  );
+}
+
 /** The registration once there is nothing left to do about it: one line (D211). */
 export function ApprovedRegistrationRow() {
   const t = useT();
@@ -416,6 +431,19 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
     );
   }
 
+  if (isInReview(company, registration.data)) {
+    return (
+      <section id="us-registration" className="rounded-lg border bg-card px-5 sm:px-6">
+        <ItemRow
+          title={t("settingsMore.regSectionTitle")}
+          detail={t("settingsMore.regInReviewSince", {
+            date: shortDate(brand?.submitted_at ?? null, t.locale) ?? "",
+          })}
+        />
+      </section>
+    );
+  }
+
   if (!brand && !campaign) {
     return (
       <SettingsCard id="us-registration" title={t("settingsMore.regSectionTitle")}>
@@ -455,10 +483,9 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
     !rejectedRow &&
     (brand?.status === "draft" || campaign?.status === "draft");
 
-  const submittedAt = brand?.submitted_at ?? campaign?.submitted_at ?? null;
-  const inReview = !rejectedRow && !suspended && !isDraft && submittedAt !== null;
+  const submittedAt = isDraft ? null : (brand?.submitted_at ?? campaign?.submitted_at ?? null);
 
-  const steps: { state: StepState; label: string; detail?: string | null }[] = [
+  const steps: { state: StepState; label: string; detail?: string }[] = [
     {
       state: submittedAt ? "done" : (isDraft ? "active" : "todo"),
       label: t("settingsMore.regStepSubmitted"),
@@ -468,15 +495,8 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
           })
         : t("settingsMore.regStepNotSubmitted"),
     },
-    {
-      state: inReview ? "active" : "todo",
-      label: t("settingsMore.regStepReview"),
-      detail: inReview ? t("settingsMore.regStepReviewDetail") : null,
-    },
-    {
-      state: "todo",
-      label: t("settingsMore.regStepLive"),
-    },
+    { state: "todo", label: t("settingsMore.regStepReview") },
+    { state: "todo", label: t("settingsMore.regStepLive") },
   ];
 
   return (
@@ -507,12 +527,6 @@ export function RegistrationSection({ company }: { company: CompanyView }) {
               />
             ))}
           </ol>
-        )}
-
-        {inReview && !isWaitingForCode && (
-          <p className="rounded-md bg-warning/10 px-3 py-2 text-sm">
-            {t("settingsMore.regInReview")}
-          </p>
         )}
 
         {deactivated && !rejectedRow && (

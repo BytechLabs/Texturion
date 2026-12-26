@@ -14,40 +14,6 @@ private func appendToken(_ body: String, _ token: String) -> String {
     return "\(body)\(separator){\(token)}"
 }
 
-/// "Updated 8 minutes ago by Dana".
-private func updatedLine(_ iso: String, editor: String?, locale: String?) -> TimedText {
-    let stamp = timedText(locale: locale) { time in time(iso) }
-    let inWords = parseWireTimestamp(iso).flatMap { minutesAgoInWords(since: $0, locale: locale) }
-    func say(_ time: String) -> String {
-        let line = AppStrings.translate(locale, "settingsMore.updatedOn", ["when": time])
-        // Who changed it: one person's edit changes what everyone else says to customers.
-        guard let editor, !editor.trimmingCharacters(in: .whitespaces).isEmpty else { return line }
-        return AppStrings.translate(
-            locale, "settingsMore.updatedBy", ["line": line, "editor": editor]
-        )
-    }
-    return TimedText(visible: say(inWords ?? stamp.visible), spoken: say(inWords ?? stamp.spoken))
-}
-
-/// "just now" or "8 minutes ago", where a list would say "8m"; nil past the first hour.
-func minutesAgoInWords(since date: Date, locale: String?, now: Date = Date()) -> String? {
-    let shape = timestampShape(
-        atMs: Int64(date.timeIntervalSince1970 * 1000),
-        nowMs: Int64(now.timeIntervalSince1970 * 1000),
-        timeZone: .current
-    )
-    switch shape.bucket {
-    case .now:
-        return AppStrings.translate(locale, "thread.agoJustNow")
-    case .minutesAgo where shape.minutes == 1:
-        return AppStrings.translate(locale, "thread.agoOneMinute")
-    case .minutesAgo:
-        return AppStrings.translate(locale, "thread.agoMinutes", ["count": String(shape.minutes)])
-    default:
-        return nil
-    }
-}
-
 /// Templates (parity with apps/web settings/templates): saved replies the crew
 /// can send in one tap. The phones could already READ these in the composer's
 /// picker but not manage them, so fixing a typo in the reply you send twenty
@@ -115,42 +81,46 @@ struct TemplatesSectionView: View {
     @ViewBuilder
     private func content(_ templates: [Template]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            SettingsCard(title: nil, anchor: "templates-list") {
-                VStack(alignment: .leading, spacing: 0) {
-                    if templates.isEmpty {
-                        ReadOnlyLine(t("settingsMore.noTemplatesYet"))
-                    } else {
-                        // #274: gathered under whatever headings the crew has
-                        // written. A shop that never uses categories sees the
-                        // flat list it always had.
-                        let groups = groupTemplates(templates)
-                        ForEach(groups) { group in
-                            // The gap also ends a group when the next one has no heading.
-                            if group.id != groups.first?.id { Spacer().frame(height: 20) }
-                            if let label = group.label {
-                                Text(label)
-                                    .font(.golos(11, weight: .semibold))
-                                    .foregroundStyle(BrandColor.muted500)
-                                    .padding(.bottom, 2)
-                            }
-                            ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, template in
-                                if index > 0 { RowDivider() }
-                                TemplateRowView(
-                                    scope: scope,
-                                    company: company,
-                                    template: template,
-                                    canEdit: canCurate,
-                                    existingCategories: knownCategories
-                                ) { refreshKey += 1 }
-                            }
+            if templates.isEmpty {
+                SettingsCard(title: nil, anchor: "templates-list") {
+                    ReadOnlyLine(t("settingsMore.noTemplatesYet"))
+                }
+            } else {
+                // #274: a card for each heading the crew has written, and one without a
+                // heading for the rest.
+                SettingsRowAnchor(anchor: "templates-list") {
+                    ForEach(groupTemplates(templates)) { group in
+                        if let label = group.label {
+                            SectionLabel(label)
+                                .padding(.leading, 20)
+                                .padding(.top, 8)
                         }
-                    }
-                    if canCurate {
-                        Button(t("settingsMore.newTemplate")) { creating = true }
-                            .buttonStyle(.filled)
-                            .padding(.top, 10)
+                        PaperCard {
+                            VStack(spacing: 0) {
+                                ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, template in
+                                    if index > 0 { RowDivider() }
+                                    TemplateRowView(
+                                        scope: scope,
+                                        company: company,
+                                        template: template,
+                                        canEdit: canCurate,
+                                        existingCategories: knownCategories
+                                    ) { refreshKey += 1 }
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 4)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 6)
                     }
                 }
+            }
+            if canCurate {
+                Button(t("settingsMore.newTemplate")) { creating = true }
+                    .buttonStyle(.filled)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
             }
 
             // #298: tags live here rather than in a fifteenth settings section.
@@ -380,17 +350,7 @@ private struct TemplateEditorSheet: View {
             Text(t(template == nil ? "settingsMore.newTemplate" : "settingsMore.editTemplate"))
                 .font(.golos(17, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
-            if let template {
-                let updated = updatedLine(
-                    template.updated_at, editor: template.updated_by_name, locale: appLocale
-                )
-                Text(updated.visible)
-                    .spokenAs(updated)
-                    .font(.golos(12))
-                    .foregroundStyle(BrandColor.muted600)
-                    .padding(.top, 2)
-                    .padding(.bottom, 12)
-            }
+                .padding(.bottom, 12)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     nameField

@@ -128,12 +128,18 @@ function WidgetCode({
       <pre className="overflow-x-auto rounded-app-card border border-app-line bg-app-inset p-3 text-xs leading-relaxed">
         <code className="whitespace-pre-wrap">{snippet}</code>
       </pre>
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => { void copy(); }}>{t("settings.widgetCopy")}</Button>
-        <Button variant="outline" onClick={onPreview}>
+      <div className="flex flex-wrap gap-2 max-sm:[&>button]:px-2">
+        <Button size="sm" onClick={() => { void copy(); }}>{t("settings.widgetCopy")}</Button>
+        <Button variant="outline" size="sm" onClick={onPreview}>
           {t("settings.widgetPreviewOpen")}
         </Button>
-        <Button variant="outline" onClick={onReplace}>
+        {/* Away from the two that change nothing. */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="ml-auto text-destructive hover:text-destructive"
+          onClick={onReplace}
+        >
           {t("settings.widgetRotate")}
         </Button>
       </div>

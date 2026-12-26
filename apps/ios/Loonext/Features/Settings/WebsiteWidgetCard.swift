@@ -127,15 +127,17 @@ private struct WidgetCode: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .padding(.vertical, 12)
-        WrappingRows(spacing: 8) {
+        // The one that breaks the old code stands away from the harmless one.
+        HStack(spacing: 8) {
             Button(t(isCopied ? "settings.widgetCopied" : "settings.widgetCopy")) {
                 Haptics.tap()
                 UIPasteboard.general.string = snippet
                 isCopied = true
             }
             .buttonStyle(.filled)
+            Spacer(minLength: 0)
             Button(t("settings.widgetRotate")) { onReplace() }
-                .buttonStyle(.secondary)
+                .buttonStyle(.secondary(BrandColor.destructive))
         }
     }
 }

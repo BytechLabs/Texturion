@@ -93,6 +93,8 @@ describe("the export row", () => {
     open();
     expect(screen.getAllByRole("link").map((part) => part.textContent))
       .toEqual(["Download 1 of 2 (1.1 GB)", "Download 2 of 2 (668 MB)"]);
+    expect(screen.getAllByRole("link").map((part) => part.getAttribute("href")))
+      .toEqual(["https://files.test/1", "https://files.test/2"]);
   });
 
   it("says when the last one failed, and lets them try again", () => {

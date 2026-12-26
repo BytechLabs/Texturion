@@ -2,7 +2,7 @@ import SwiftUI
 
 private let registrationAnchor = "us-registration"
 
-/// The registration while carriers have yet to approve it.
+/// The registration while carriers have yet to approve it. One line while only their answer is missing.
 @MainActor
 struct RegistrationCard: View {
     let scope: SettingsScope
@@ -13,14 +13,17 @@ struct RegistrationCard: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        let showsIntro = !registration.isStopped && !isWaitingForCode(scope, registration)
-        SettingsCard(
-            title: AppStrings.translate(appLocale, "settingsMore.regSectionTitle"),
-            anchor: registrationAnchor,
-            description: showsIntro
-                ? AppStrings.translate(appLocale, "settingsMore.textingRegistrationDesc") : nil
-        ) {
-            RegistrationSteps(scope: scope, company: company, registration: registration, onChanged: onChanged)
+        if isInReview(scope, company, registration) {
+            RowsCard(AnyView(RegistrationLine(line: inReviewLine(registration, locale: appLocale))))
+        } else {
+            SettingsCard(
+                title: AppStrings.translate(appLocale, "settingsMore.regSectionTitle"),
+                anchor: registrationAnchor,
+                description: showsRegistrationIntro(scope, company, registration)
+                    ? AppStrings.translate(appLocale, "settingsMore.textingRegistrationDesc") : nil
+            ) {
+                RegistrationSteps(scope: scope, company: company, registration: registration, onChanged: onChanged)
+            }
         }
     }
 }
@@ -44,6 +47,16 @@ struct ApprovedRegistrationRow: View {
     }
 
     var body: some View {
+        RegistrationLine(line: line)
+    }
+}
+
+private struct RegistrationLine: View {
+    let line: String
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
         SettingsRowAnchor(anchor: registrationAnchor) {
             ItemRow(
                 title: AppStrings.translate(appLocale, "settingsMore.regSectionTitle"),
@@ -60,6 +73,37 @@ func isWaitingForCode(_ scope: SettingsScope, _ registration: RegistrationDetail
     guard let brand = registration.brand, brand.sole_proprietor,
           SettingsRoleGate.canManageNumbers(scope.role) else { return false }
     return brand.status == RegistrationStatus.submitted || brand.status == RegistrationStatus.pending
+}
+
+/// Whether everything is sent and only the carriers' answer is missing. The texts stay a draft
+/// until the business is approved, and then the server sends them by itself.
+@MainActor
+func isInReview(_ scope: SettingsScope, _ company: CompanyView, _ registration: RegistrationDetailPair) -> Bool {
+    guard let brand = registration.brand, let campaign = registration.campaign,
+          !isWaitingForCode(scope, registration) else { return false }
+    let sent = [RegistrationStatus.submitted, RegistrationStatus.pending]
+    return (sent + [RegistrationStatus.approved]).contains(brand.status)
+        && (sent + [RegistrationStatus.draft]).contains(campaign.status)
+        && campaign.deactivated_at == nil
+        && company.registration.completion_step == nil
+}
+
+/// Why there is a registration at all, for somebody who still has something to send.
+@MainActor
+func showsRegistrationIntro(
+    _ scope: SettingsScope, _ company: CompanyView, _ registration: RegistrationDetailPair
+) -> Bool {
+    !registration.isStopped && !isWaitingForCode(scope, registration) && !isInReview(scope, company, registration)
+}
+
+/// Since when, and how long carriers usually take.
+private func inReviewLine(_ registration: RegistrationDetailPair, locale: String?) -> String {
+    guard let sentAt = parseWireTimestamp(registration.brand?.submitted_at) else {
+        return AppStrings.translate(locale, "settingsMore.regInReview")
+    }
+    return AppStrings.translate(
+        locale, "settingsMore.regInReviewSince", ["date": TimestampFormat.shortDate(sentAt, locale: locale)]
+    )
 }
 
 /// Where the registration stands, and whatever it needs from the business next.
@@ -89,12 +133,6 @@ struct RegistrationSteps: View {
         parts.contains { $0.status != RegistrationStatus.draft }
     }
 
-    /// The server sends the texts by itself once the business is approved.
-    private var textsWait: Bool {
-        let business = registration.brand?.status
-        return business == RegistrationStatus.submitted || business == RegistrationStatus.pending
-    }
-
     private var rejected: RegistrationDetail? {
         parts.first { $0.status == RegistrationStatus.rejected }
     }
@@ -108,6 +146,10 @@ struct RegistrationSteps: View {
             CodeForm(
                 scope: scope, phone: registration.brand?.data?["mobilePhone"]?.stringValue, onChanged: onChanged
             )
+        } else if isInReview(scope, company, registration) {
+            Text(inReviewLine(registration, locale: appLocale))
+                .font(.golos(15))
+                .foregroundStyle(BrandColor.ink)
         } else {
             standing
         }
@@ -116,16 +158,8 @@ struct RegistrationSteps: View {
     private var standing: some View {
         VStack(alignment: .leading, spacing: 0) {
             if wasSent {
-                RegistrationRow(
-                    label: text("settingsMore.businessIdentity"),
-                    detail: registration.brand,
-                    draftLine: text("settingsMore.regDraftLine")
-                )
-                RegistrationRow(
-                    label: text("settingsMore.messagingCampaign"),
-                    detail: registration.campaign,
-                    draftLine: text(textsWait ? "settingsMore.regWaitsForBusiness" : "settingsMore.regDraftLine")
-                )
+                RegistrationRow(label: text("settingsMore.businessIdentity"), detail: registration.brand)
+                RegistrationRow(label: text("settingsMore.messagingCampaign"), detail: registration.campaign)
             }
 
             if let rejected {
@@ -205,7 +239,6 @@ struct RegistrationSteps: View {
 private struct RegistrationRow: View {
     let label: String
     let detail: RegistrationDetail?
-    let draftLine: String
 
     @Environment(\.appLocale) private var appLocale
 
@@ -230,7 +263,7 @@ private struct RegistrationRow: View {
                 return AppStrings.translate(appLocale, "settingsMore.regInReview")
                     + ago("settingsMore.submittedSuffix", detail.submitted_at)
             default:
-                return draftLine
+                return AppStrings.translate(appLocale, "settingsMore.regDraftLine")
             }
         }
     }

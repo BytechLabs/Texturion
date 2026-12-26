@@ -456,8 +456,6 @@ export const appShellEn = {
     "No templates yet. Save a reply you type all the time, then insert it " +
     "with / in the composer.",
   templateNew: "New template",
-  templateUpdatedAgo: "Updated {when}",
-  templateUpdatedBy: " by {name}",
   templateDeleteTitle: "Delete \"{name}\"?",
   templateDeleteBody:
     "It disappears from the composer's / picker for the whole team. This " +
@@ -1084,8 +1082,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "Aucun modèle pour l'instant. Enregistrez une réponse que vous écrivez " +
     "tout le temps, puis insérez-la avec / dans la zone de rédaction.",
   templateNew: "Nouveau modèle",
-  templateUpdatedAgo: "Mis à jour {when}",
-  templateUpdatedBy: " par {name}",
   templateDeleteTitle: "Supprimer « {name} » ?",
   templateDeleteBody:
     "Il disparaît du sélecteur / de la zone de rédaction pour toute l'équipe. " +

@@ -50,7 +50,7 @@ import java.time.ZoneId
 
 private const val REGISTRATION_ANCHOR = "us-registration"
 
-/** The registration while carriers have yet to approve it. */
+/** The registration while carriers have yet to approve it. One line while only their answer is missing. */
 @Composable
 internal fun RegistrationCard(
     scope: SettingsScope,
@@ -58,10 +58,13 @@ internal fun RegistrationCard(
     registration: RegistrationDetailPair,
     onChanged: () -> Unit,
 ) {
-    val showsIntro = !registration.isStopped && !isWaitingForCode(scope, registration)
+    if (isInReview(scope, company, registration)) {
+        RowsCard({ RegistrationLine(inReviewLine(registration)) })
+        return
+    }
     SettingsCard(
         title = t("settingsMore.regSectionTitle"),
-        description = t("settingsMore.textingRegistrationDesc").takeIf { showsIntro },
+        description = t("settingsMore.textingRegistrationDesc").takeIf { showsRegistrationIntro(scope, company, registration) },
         anchor = REGISTRATION_ANCHOR,
     ) { RegistrationSteps(scope, company, registration, onChanged) }
 }
@@ -79,9 +82,20 @@ internal fun ApprovedRegistrationRow(registration: RegistrationDetailPair) {
             "date" to TimestampFormat.shortDate(day, LocalAppLocale.current, includeYear = true),
         )
     }
-    SettingsRowAnchor(REGISTRATION_ANCHOR) {
-        ItemRow(t("settingsMore.regSectionTitle"), detail = plain(line))
-    }
+    RegistrationLine(line)
+}
+
+@Composable
+private fun RegistrationLine(line: String) = SettingsRowAnchor(REGISTRATION_ANCHOR) {
+    ItemRow(t("settingsMore.regSectionTitle"), detail = plain(line))
+}
+
+/** Since when, and how long carriers usually take. */
+@Composable
+private fun inReviewLine(registration: RegistrationDetailPair): String {
+    val sentAt = parseServerTime(registration.brand?.submitted_at) ?: return t("settingsMore.regInReview")
+    val day = sentAt.atZone(ZoneId.systemDefault()).toLocalDate()
+    return t("settingsMore.regInReviewSince", "date" to TimestampFormat.shortDate(day, LocalAppLocale.current))
 }
 
 /**
@@ -93,6 +107,30 @@ internal fun isWaitingForCode(scope: SettingsScope, registration: RegistrationDe
     return SettingsRoleGate.canManageNumbers(scope.role) && brand.sole_proprietor &&
         (brand.status == RegistrationStatus.SUBMITTED || brand.status == RegistrationStatus.PENDING)
 }
+
+private val SENT = setOf(RegistrationStatus.SUBMITTED, RegistrationStatus.PENDING)
+
+/**
+ * Whether everything is sent and only the carriers' answer is missing. The texts stay a draft
+ * until the business is approved, and then the server sends them by itself.
+ */
+internal fun isInReview(scope: SettingsScope, company: CompanyView, registration: RegistrationDetailPair): Boolean {
+    val brand = registration.brand ?: return false
+    val campaign = registration.campaign ?: return false
+    return !isWaitingForCode(scope, registration) &&
+        brand.status in SENT + RegistrationStatus.APPROVED &&
+        campaign.status in SENT + RegistrationStatus.DRAFT &&
+        campaign.deactivated_at == null &&
+        company.registration?.completion_step == null
+}
+
+/** Why there is a registration at all, for somebody who still has something to send. */
+internal fun showsRegistrationIntro(
+    scope: SettingsScope,
+    company: CompanyView,
+    registration: RegistrationDetailPair,
+): Boolean = !registration.isStopped && !isWaitingForCode(scope, registration) &&
+    !isInReview(scope, company, registration)
 
 /** Where the registration stands, and whatever it needs from the business next. */
 @Composable
@@ -108,6 +146,10 @@ internal fun RegistrationSteps(
         CodeForm(scope, phone = (registration.brand?.data?.get("mobilePhone") as? JsonPrimitive)?.contentOrNull, onChanged)
         return
     }
+    if (isInReview(scope, company, registration)) {
+        Text(inReviewLine(registration), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
     val (brand, campaign) = registration
     val canManage = SettingsRoleGate.canManageNumbers(scope.role)
     var submitting by remember { mutableStateOf(false) }
@@ -119,14 +161,8 @@ internal fun RegistrationSteps(
 
     val wasSent = listOfNotNull(brand, campaign).any { it.status != RegistrationStatus.DRAFT }
     if (wasSent) {
-        RegistrationRow(t("settingsMore.businessIdentity"), brand, draftLine = t("settingsMore.regDraftLine"))
-        // The server sends the texts by itself once the business is approved.
-        val textsWait = brand?.status == RegistrationStatus.SUBMITTED || brand?.status == RegistrationStatus.PENDING
-        RegistrationRow(
-            t("settingsMore.messagingCampaign"),
-            campaign,
-            draftLine = t(if (textsWait) "settingsMore.regWaitsForBusiness" else "settingsMore.regDraftLine"),
-        )
+        RegistrationRow(t("settingsMore.businessIdentity"), brand)
+        RegistrationRow(t("settingsMore.messagingCampaign"), campaign)
     }
 
     val rejected = listOfNotNull(brand, campaign)
@@ -426,7 +462,7 @@ fun enableUsCopy(fee: String, paused: Boolean, locale: String? = null): EnableUs
 }
 
 @Composable
-private fun RegistrationRow(label: String, detail: RegistrationDetail?, draftLine: String) {
+private fun RegistrationRow(label: String, detail: RegistrationDetail?) {
     // The status word and the "how long ago" clause are separate keys: the
     // clause is optional on every branch, and a language that puts its time
     // expression somewhere else can move it without rewriting the status words.
@@ -440,7 +476,7 @@ private fun RegistrationRow(label: String, detail: RegistrationDetail?, draftLin
             RegistrationStatus.SUSPENDED -> t("settingsMore.regSuspended")
             RegistrationStatus.SUBMITTED, RegistrationStatus.PENDING ->
                 t("settingsMore.regInReview") + ago("settingsMore.submittedSuffix", detail.submitted_at)
-            else -> draftLine
+            else -> t("settingsMore.regDraftLine")
         }
     }
     val isStopped = detail?.status == RegistrationStatus.SUSPENDED

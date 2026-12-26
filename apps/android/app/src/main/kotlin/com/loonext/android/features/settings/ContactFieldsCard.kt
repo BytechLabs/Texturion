@@ -236,7 +236,11 @@ private fun FieldSheet(
                 Text(t(if (isSaving) "common.saving" else "common.save"))
             }
             if (onRemove != null) {
-                SecondaryButton(onClick = onRemove, enabled = !isSaving) { Text(t("settings.contactFieldsRemove")) }
+                SecondaryButton(
+                    onClick = onRemove,
+                    enabled = !isSaving,
+                    color = MaterialTheme.colorScheme.error,
+                ) { Text(t("settings.contactFieldsRemove")) }
             }
         }
     }

@@ -93,7 +93,7 @@ fun RegistrationScreen(graph: AppGraph, companyId: String, me: Me, modifier: Mod
                         .navigationBarsPadding()
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                 ) {
-                    if (!registration.isStopped && !isWaitingForCode(scope, registration)) {
+                    if (showsRegistrationIntro(scope, company, registration)) {
                         Text(
                             t("settingsMore.textingRegistrationDesc"),
                             style = MaterialTheme.typography.bodyMedium,

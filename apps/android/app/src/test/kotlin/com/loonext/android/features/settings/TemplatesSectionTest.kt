@@ -16,7 +16,6 @@ import com.loonext.android.ui.common.previewCompany
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -24,7 +23,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.Instant
 
 /** Templates and tags: plain rows that open what can be done with them. */
 @RunWith(RobolectricTestRunner::class)
@@ -98,15 +96,6 @@ class TemplatesSectionTest {
         )
         show()
         assertEquals(1, count("Hi [first name], we're on our way."))
-    }
-
-    @Test
-    fun `the first hour since a change is in words`() {
-        val now = Instant.parse("2026-07-20T09:30:00Z")
-        assertEquals("just now", minutesAgoInWords("2026-07-20T09:29:40Z", "en", now))
-        assertEquals("1 minute ago", minutesAgoInWords("2026-07-20T09:29:00Z", "en", now))
-        assertEquals("il y a 8 minutes", minutesAgoInWords("2026-07-20T09:21:50Z", "fr-CA", now))
-        assertNull(minutesAgoInWords("2026-07-20T08:00:00Z", "en", now))
     }
 
     @Test

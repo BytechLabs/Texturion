@@ -701,8 +701,8 @@ private let settingsMoreRegistrationEn: [String: String] = [
     "settingsMore.otpVerified": "Verified. Carriers are reviewing your registration.",
     "settingsMore.regApproved": "Approved",
     "settingsMore.regDraftLine": "Not sent yet",
-    "settingsMore.regWaitsForBusiness": "Carriers read these once your business is approved",
     "settingsMore.regInReview": "In review",
+    "settingsMore.regInReviewSince": "In review since {date}, usually 3 to 7 business days.",
     "settingsMore.regSuspended": "US texts stopped",
     "settingsMore.regSuspendedDetail": "The carriers stopped them. We're sorting it out, and we'll tell you when they're back. Canadian texts and calls still work.",
     "settingsMore.regSuspendedReason": "What they told us: {reason}",
@@ -740,9 +740,8 @@ private let settingsMoreRegistrationFr: [String: String] = [
     "settingsMore.otpVerified": "Vérifié. Les fournisseurs examinent votre inscription.",
     "settingsMore.regApproved": "Approuvé",
     "settingsMore.regDraftLine": "Pas encore envoyé",
-    "settingsMore.regWaitsForBusiness":
-        "Les opérateurs les lisent une fois votre entreprise approuvée",
     "settingsMore.regInReview": "En révision",
+    "settingsMore.regInReviewSince": "En révision depuis le {date}, habituellement de 3 à 7 jours ouvrables.",
     "settingsMore.regSuspended": "Textos vers les États-Unis arrêtés",
     "settingsMore.regSuspendedDetail": "Les fournisseurs les ont arrêtés. Nous nous en occupons et vous avertirons de leur retour. Les textos canadiens et les appels fonctionnent toujours.",
     "settingsMore.regSuspendedReason": "Leur explication : {reason}",
@@ -1672,8 +1671,6 @@ private let settingsMoreIosTemplatesEn: [String: String] = [
     "settingsMore.templateName": "Name",
     "settingsMore.templateNameSample": "On my way",
     "settingsMore.templateSaved": "Template saved.",
-    "settingsMore.updatedBy": "{line} by {editor}",
-    "settingsMore.updatedOn": "Updated {when}",
 ]
 
 private let settingsMoreIosTemplatesFr: [String: String] = [
@@ -1698,8 +1695,6 @@ private let settingsMoreIosTemplatesFr: [String: String] = [
     "settingsMore.templateName": "Nom",
     "settingsMore.templateNameSample": "En route",
     "settingsMore.templateSaved": "Modèle enregistré.",
-    "settingsMore.updatedBy": "{line} par {editor}",
-    "settingsMore.updatedOn": "Mis à jour {when}",
 ]
 
 private let settingsMoreIosGreetingEn: [String: String] = [

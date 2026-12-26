@@ -1,6 +1,8 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -157,12 +159,15 @@ private fun WidgetCode(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
             .padding(12.dp),
     )
-    ButtonFlow {
+    // The one that breaks the old code stands away from the harmless one.
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Button(onClick = {
             clipboard.setText(AnnotatedString(snippet))
             isCopied = true
         }) { Text(t(if (isCopied) "settings.widgetCopied" else "settings.widgetCopy")) }
-        SecondaryButton(onClick = onReplace) { Text(t("settings.widgetRotate")) }
+        SecondaryButton(onClick = onReplace, color = MaterialTheme.colorScheme.error) {
+            Text(t("settings.widgetRotate"))
+        }
     }
 }
 

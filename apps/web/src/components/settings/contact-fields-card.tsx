@@ -246,7 +246,12 @@ function FieldDialog({
         )}
         <DialogFooter>
           {field !== null && (
-            <Button type="button" variant="outline" className="sm:mr-auto" onClick={onRemove}>
+            <Button
+              type="button"
+              variant="outline"
+              className="text-destructive hover:text-destructive sm:mr-auto"
+              onClick={onRemove}
+            >
               {t("settings.contactFieldsRemove")}
             </Button>
           )}

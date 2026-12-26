@@ -125,7 +125,7 @@ final class RegistrationTests: XCTestCase {
         try await picture(
             "register sent",
             #"""
-            {"brand":{"id":"b","kind":"brand","status":"submitted"},
+            {"brand":{"id":"b","kind":"brand","status":"submitted","submitted_at":"2026-12-24T17:00:00Z"},
             "campaign":{"id":"c","kind":"campaign","status":"draft"}}
             """#,
             waitsFor: "GET /v1/registration"

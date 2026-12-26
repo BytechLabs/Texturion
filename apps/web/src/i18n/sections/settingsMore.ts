@@ -760,16 +760,13 @@ export const settingsMoreEn = {
   regStepSubmittedOn: "Submitted {date}",
   regStepNotSubmitted: "Your details are saved but not submitted yet",
   regStepReview: "Carrier review",
-  regStepReviewDetail: "Usually 3 to 7 business days, we handle it",
   regStepLive: "US texting on",
+  regInReviewSince: "In review since {date}, usually 3 to 7 business days.",
   regLive: "Approved",
   regApprovedOn: "Approved {date}",
   regSuspended: "US texts stopped",
   regSuspendedDetail: "The carriers stopped them. We're sorting it out, and we'll tell you when they're back. Canadian texts and calls still work.",
   regSuspendedReason: "What they told us: {reason}",
-  regInReview:
-    "US texting activates in ~3 to 7 business days (carrier approval). " +
-    "Calling, receiving texts, and texting Canadian numbers already work.",
   regDeactivated:
     "US texting is paused while your subscription is inactive. Resubscribing " +
     "restarts carrier approval automatically.",
@@ -1788,18 +1785,13 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   regStepNotSubmitted:
     "Vos renseignements sont enregistrés mais pas encore envoyés",
   regStepReview: "Examen par les fournisseurs",
-  regStepReviewDetail:
-    "Habituellement de 3 à 7 jours ouvrables, nous nous en occupons",
   regStepLive: "Textos américains activés",
+  regInReviewSince: "En révision depuis le {date}, habituellement de 3 à 7 jours ouvrables.",
   regLive: "Approuvée",
   regApprovedOn: "Approuvée le {date}",
   regSuspended: "Textos vers les États-Unis arrêtés",
   regSuspendedDetail: "Les fournisseurs les ont arrêtés. Nous nous en occupons et vous avertirons de leur retour. Les textos canadiens et les appels fonctionnent toujours.",
   regSuspendedReason: "Leur explication : {reason}",
-  regInReview:
-    "Les textos américains s'activent dans environ 3 à 7 jours ouvrables " +
-    "(approbation des fournisseurs). Les appels, la réception de textos et " +
-    "les textos vers les numéros canadiens fonctionnent déjà.",
   regDeactivated:
     "Les textos américains sont en pause pendant que votre abonnement est " +
     "inactif. Vous réabonner relance automatiquement l'approbation des " +

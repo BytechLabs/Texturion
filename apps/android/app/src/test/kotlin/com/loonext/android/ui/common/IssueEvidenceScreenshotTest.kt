@@ -1664,6 +1664,14 @@ class IssueEvidenceScreenshotTest {
         shootNumbers("numbers-code", dark = false, registration = WAITING_FOR_CODE_JSON)
 
     @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers waiting for the code dark`() =
+        shootNumbers("numbers-code", dark = true, registration = WAITING_FOR_CODE_JSON)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers in review light`() =
+        shootNumbers("numbers-review", dark = false, registration = IN_REVIEW_JSON)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
     fun `numbers website button light`() =
         shootNumbers("numbers-website-button", dark = false) { pressRow("Text us button for your website") }
 
@@ -1686,6 +1694,16 @@ class IssueEvidenceScreenshotTest {
     @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
     fun `workspace export opened light`() =
         shootWorkspace("workspace-export-open", dark = false) { pressRow("Export your data") }
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `workspace export opened with three parts light`() =
+        shootWorkspace("workspace-export-parts-open", dark = false, exports = EXPORT_IN_PARTS_JSON) {
+            pressRow("Export your data")
+        }
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `workspace contact field opened light`() =
+        shootWorkspace("workspace-field-open", dark = false) { pressRow("Property type") }
 
     private fun shootNumbers(
         name: String,
@@ -1939,6 +1957,10 @@ class IssueEvidenceScreenshotTest {
             "data":{"firstName":"Dana","lastName":"Reyes","mobilePhone":"+14155550107"}},
           "campaign":{"kind":"campaign","status":"draft"}}"""
 
+        const val IN_REVIEW_JSON = """{
+          "brand":{"kind":"brand","status":"submitted","sole_proprietor":false,"submitted_at":"2026-12-24T17:00:00Z"},
+          "campaign":{"kind":"campaign","status":"draft","allowed_actions":["edit","submit"]}}"""
+
         const val TEMPLATES_JSON = """{"data":[
           {"id":"t1","name":"On my way","body":"Hi {first_name}, it's {my_name} from {business_name}. I'm on my way to {address}.",
             "created_at":"2026-07-01T09:00:00Z","updated_at":"2026-07-20T09:00:00Z","updated_by_name":"Dana"},
@@ -1961,6 +1983,12 @@ class IssueEvidenceScreenshotTest {
         const val READY_EXPORT_JSON = """{"data":[{"id":"e1","status":"ready","requested_at":"2026-12-03T16:00:00Z",
           "completed_at":"2026-12-03T16:00:09Z","expires_at":"2026-12-10T16:00:09Z",
           "files":[{"name":"northside.zip","url":"https://files.example/1","size_bytes":48200000}]}],"next_cursor":null}"""
+
+        const val EXPORT_IN_PARTS_JSON = """{"data":[{"id":"e1","status":"ready","requested_at":"2026-12-03T16:00:00Z",
+          "completed_at":"2026-12-03T16:00:09Z","expires_at":"2026-12-10T16:00:09Z",
+          "files":[{"name":"northside-1.zip","url":"https://files.example/1","size_bytes":1200000000},
+            {"name":"northside-2.zip","url":"https://files.example/2","size_bytes":1150000000},
+            {"name":"northside-3.zip","url":"https://files.example/3","size_bytes":310000000}]}],"next_cursor":null}"""
 
         const val REMINDERS_JSON = """{"rules":[
           {"id":"r-1","offset_minutes":1440,"enabled":true,"body":"Hi {first_name}, reminder that {business_name} is booked for {job_day} at {job_time}. Reply C to confirm, or let us know if you need a different time."},

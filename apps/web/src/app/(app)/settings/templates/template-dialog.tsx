@@ -33,7 +33,6 @@ import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import { useCreateTemplate, useTemplates, useUpdateTemplate } from "@/lib/api/templates";
 import type { Template } from "@/lib/api/types";
-import { formatTimestamp } from "@/lib/format/time";
 import { previewTemplate, SAMPLE_FIRST_NAME } from "@/lib/settings/template-preview";
 import { cn } from "@/lib/utils";
 
@@ -91,24 +90,6 @@ function makeSchema(t: Translate) {
 }
 
 type FormValues = z.infer<ReturnType<typeof makeSchema>>;
-
-/** "Updated 8 minutes ago by Dana". The name is left out when nobody can be named. */
-function lastChange(template: Template, t: Translate): string {
-  const by = template.updated_by_name;
-  return (
-    t("appShell.templateUpdatedAgo", { when: sinceChange(template.updated_at, t) }) +
-    (by === null ? "" : t("appShell.templateUpdatedBy", { name: by }))
-  );
-}
-
-/** A time inside a sentence: the first hour in words, where a list would say "8m". */
-function sinceChange(iso: string, t: Translate): string {
-  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (minutes >= 60 || minutes < 0) return formatTimestamp(iso, { style: "long", t });
-  if (minutes === 0) return t("thread.agoJustNow");
-  if (minutes === 1) return t("thread.agoOneMinute");
-  return t("thread.agoMinutes", { count: minutes });
-}
 
 /** Create/edit dialog for saved replies (G8 Templates; RHF + zod per G12). */
 export function TemplateDialog({
@@ -224,18 +205,16 @@ export function TemplateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent {...(template && { "aria-describedby": undefined })}>
         <DialogHeader>
           <DialogTitle>
             {template
               ? t("appShell.templateDialogEditTitle")
               : t("appShell.templateNew")}
           </DialogTitle>
-          <DialogDescription className={template ? "text-xs" : undefined}>
-            {template
-              ? lastChange(template, t)
-              : t("appShell.templateDialogDescription")}
-          </DialogDescription>
+          {template === null && (
+            <DialogDescription>{t("appShell.templateDialogDescription")}</DialogDescription>
+          )}
         </DialogHeader>
         <Form {...form}>
           <form

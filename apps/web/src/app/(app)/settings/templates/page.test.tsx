@@ -52,17 +52,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the saved replies", () => {
-  it("shows the name and the words, and says who changed it only in the editor", () => {
+  it("shows the name and the words", () => {
     render(<TemplatesSettingsPage />);
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
       "New template",
       "On my wayOn our way. See you in about 20 minutes.",
     ]);
-    expect(screen.queryByText(/by Dana/)).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /^On my way/ }));
-    const editor = within(screen.getByRole("dialog", { name: "Edit template" }));
-    expect(editor.getByText(/^Updated .* by Dana$/)).toBeInstanceOf(Element);
   });
 
   it("names the blanks in the list, and on the buttons that insert them", () => {
@@ -122,13 +117,6 @@ describe("the saved replies", () => {
     expect(field.placeholder).toBe("");
     fireEvent.change(field, { target: { value: "" } });
     expect(screen.getByRole("button", { name: "Quoting" })).toBeInstanceOf(Element);
-  });
-
-  it("says how long ago a template changed in words", () => {
-    templates.rows[0].updated_at = new Date(Date.now() - 8.5 * 60_000).toISOString();
-    render(<TemplatesSettingsPage />);
-    fireEvent.click(screen.getByRole("button", { name: /^On my way/ }));
-    expect(screen.getByText("Updated 8 minutes ago by Dana")).toBeInstanceOf(Element);
   });
 
   it("closes the editor before it asks about deleting", () => {
