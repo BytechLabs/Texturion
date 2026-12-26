@@ -590,6 +590,7 @@ fun ShellContent(
             graph, companyId, modifier,
             me = me,
             onOpenContact = onOpenContact,
+            onOpenBlockedNumbers = { onOpenSettings(SettingsSection.BlockedNumbers) },
             onComposeNew = { contactId -> onComposeNew(contactId) },
             onComposeTo = onComposeTo,
         )

@@ -48,21 +48,6 @@ enum ContactImportField: String, CaseIterable, Sendable {
             return AppStrings.translate(locale, "contactsTasks.importActionOptedOut")
         }
     }
-
-    var icon: String {
-        switch self {
-        case .phone: return "phone"
-        case .name, .firstName, .lastName: return "person"
-        case .address: return "mappin.and.ellipse"
-        case .notes: return "text.alignleft"
-        case .otherPhone: return "phone"
-        case .email: return "envelope"
-        case .businessName: return "building.2"
-        case .tags: return "tag"
-        case .customFields: return "list.bullet.rectangle"
-        case .optedOut: return "hand.raised"
-        }
-    }
 }
 
 /// What a caller may say about ONE column: which contact field it is, or that
@@ -91,13 +76,6 @@ enum ContactImportColumnAction: Hashable, Sendable {
         switch self {
         case .field(let field): return field.localizedLabel(locale)
         case .ignore: return ContactColumns.localizedIgnoreLabel(locale)
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .field(let field): return field.icon
-        case .ignore: return "minus.circle"
         }
     }
 
@@ -208,30 +186,14 @@ struct ContactImportColumn: Identifiable, Hashable, Sendable {
         )
     }
 
-    /// Its values, said out loud, bounded — and the count of the ones left out.
-    ///
-    /// ", and 12 more" rather than the old bare list, because a person deciding
-    /// whether to dismiss a column needs to know whether they have seen it. A list
-    /// that simply stopped read as complete, so a value at the sixth was on screen
-    /// in the sense that matters legally and absent in the sense that matters to
-    /// the person about to skip the column holding it.
+    /// An example of what it holds, and the count of the values left out.
     var sampleLine: String { line(showingAll: false) }
 
-    /// The same line in either state. Expanded, it reports the length of what it
-    /// actually listed, so it does not end in ", and 40 more" while
-    /// `ContactColumns.valueCeilingNote` says the same thing a second way.
+    /// The same line in either state: one example, or everything held.
     func line(showingAll: Bool, locale: String? = nil) -> String {
-        let listed = showingAll ? values : samples
-        if listed.isEmpty { return ContactColumns.localizedEmptyColumnNote(locale) }
-        let hidden = (showingAll ? values.count : total) - listed.count
-        let more = hidden > 0
-            ? ", " + AppStrings.translate(
-                locale,
-                "contactsTasks.importHiddenValues",
-                ["count": ContactColumns.formattedCount(hidden, locale: locale)]
-            )
-            : ""
-        return listed.joined(separator: ", ") + more
+        values.isEmpty
+            ? ContactColumns.localizedEmptyColumnNote(locale)
+            : ContactColumns.valuesLine(values, total: total, showingAll: showingAll, locale: locale)
     }
 }
 
@@ -637,6 +599,26 @@ enum ContactColumns {
         }
     }
 
+    /// One example and ", and 12 more", or every value held.
+    ///
+    /// The count is not politeness: a person deciding whether to dismiss a column needs to know
+    /// whether they have seen it. Expanded past the ceiling, the list says that it is cut.
+    static func valuesLine(
+        _ values: [String], total: Int, showingAll: Bool, locale: String?
+    ) -> String {
+        if showingAll {
+            let list = values.joined(separator: ", ")
+            guard total > values.count else { return list }
+            return list + "\n" + valueCeilingNote(shown: values.count, total: total, locale: locale)
+        }
+        guard let example = values.first, total > 1 else { return values.first ?? "" }
+        return example + ", " + AppStrings.translate(
+            locale,
+            "contactsTasks.importHiddenValues",
+            ["count": formattedCount(total - 1, locale: locale)]
+        )
+    }
+
     /// The control that puts every value a column holds on the screen.
     ///
     /// #228: the locale is optional and nil-defaulted, which is this app's
@@ -651,7 +633,7 @@ enum ContactColumns {
         )
     }
 
-    /// The control that puts an expanded column back to its first few values.
+    /// The control that puts an expanded column back to its one example.
     static func showFewerValuesLabel(locale: String? = nil) -> String {
         AppStrings.translate(locale, "contactsTasks.importShowFewerValues")
     }
@@ -735,6 +717,18 @@ enum ContactColumns {
     /// field, turning a spreadsheet export into one enormous row. Every CSV a
     /// crew exports from Excel is that file.
     static func parse(_ text: String) -> (headers: [String], rows: [[String]]) {
+        let kept = parseLines(text).filter { cells in
+            cells.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        }
+        guard let header = kept.first else { return (headers: [], rows: []) }
+        return (
+            headers: header.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) },
+            rows: Array(kept.dropFirst())
+        )
+    }
+
+    /// Every row, the blank ones too, so a row's place is the number the server knows it by.
+    static func parseLines(_ text: String) -> [[String]] {
         var scalars = Array(text.unicodeScalars)
         if scalars.first?.value == 0xFEFF { scalars.removeFirst() }
 
@@ -789,15 +783,7 @@ enum ContactColumns {
             }
         }
         if !field.isEmpty || !row.isEmpty { endRow() }
-
-        let kept = parsed.filter { cells in
-            cells.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        }
-        guard let header = kept.first else { return (headers: [], rows: []) }
-        return (
-            headers: header.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) },
-            rows: Array(kept.dropFirst())
-        )
+        return parsed
     }
 
     // MARK: - The whole answer
@@ -888,54 +874,11 @@ enum ContactColumns {
 
     // MARK: - What the sheet says about them
 
-    /// What choosing `Ignore` asserts.
-    ///
-    /// Lives HERE, beside the rule that produces the question, rather than on
-    /// the sheet: the sheet is `@MainActor`, and a piece of copy that can only
-    /// be read from the main actor is a piece of copy a plain unit test cannot
-    /// assert against.
-    static let ignoreAssertion = localizedIgnoreAssertion(nil)
-
-    static func localizedIgnoreAssertion(_ locale: String?) -> String {
-        AppStrings.translate(locale, "contactsTasks.importIgnoreAssertion")
-    }
-
-    /// The menu's word for it. Short, because it sits in a chip beside seven
-    /// field names; what it MEANS is spelled out once, above the list, in
-    /// `ignoreMeaning`.
+    /// The menu's word for a column that says nothing about who may be texted.
     static let ignoreLabel = localizedIgnoreLabel(nil)
 
     static func localizedIgnoreLabel(_ locale: String?) -> String {
         AppStrings.translate(locale, "contactsTasks.importIgnore")
-    }
-
-    /// The instruction over the list, BUILT from the assertion, so the promise
-    /// a person makes and the promise they are shown cannot come to differ.
-    static let ignoreMeaning = localizedIgnoreMeaning(nil)
-
-    static func localizedIgnoreMeaning(_ locale: String?) -> String {
-        AppStrings.translate(
-            locale,
-            "contactsTasks.importIgnoreMeaning",
-            [
-                "ignore": localizedIgnoreLabel(locale),
-                "assertion": localizedIgnoreAssertion(locale),
-            ]
-        )
-    }
-
-    /// What the card is called. A constant so the two doors' headings sit
-    /// beside each other in source and read as the same promise.
-    static let columnsHeading = localizedColumnsHeading(nil)
-
-    static func localizedColumnsHeading(_ locale: String?) -> String {
-        AppStrings.translate(locale, "contactsTasks.importColumnsHeading")
-    }
-
-    static let columnsExplanation = localizedColumnsExplanation(nil)
-
-    static func localizedColumnsExplanation(_ locale: String?) -> String {
-        AppStrings.translate(locale, "contactsTasks.importColumnsExplanation")
     }
 
     /// What a column with nothing in it says for itself.
@@ -947,39 +890,6 @@ enum ContactColumns {
 
     static func localizedEmptyColumnNote(_ locale: String?) -> String {
         AppStrings.translate(locale, "contactsTasks.importEmptyColumn")
-    }
-
-    /// The bulk answer, and the only one this app offers.
-    ///
-    /// Allowed ONLY because it sits at the BOTTOM of the list: reaching it
-    /// means scrolling past every remaining column and its values, which is the
-    /// phone's version of "the columns are on screen when it is pressed". A
-    /// button at the top of the card would be a way to skip the screen, which
-    /// is the screen's whole opposite.
-    static func ignoreRestLabel(_ count: Int, locale: String? = nil) -> String {
-        AppStrings.translate(
-            locale,
-            count == 1
-                ? "contactsTasks.importIgnoreColumnOne"
-                : "contactsTasks.importIgnoreColumnsMany",
-            ["count": formattedCount(count, locale: locale)]
-        )
-    }
-
-    /// How many of them have an answer, said plainly.
-    ///
-    /// A counter rather than a bar: the number that matters is how many
-    /// questions are LEFT, and it never starts at zero on a real file because
-    /// the detector has already answered the phone and name columns.
-    static func answeredLine(answered: Int, total: Int, locale: String? = nil) -> String {
-        AppStrings.translate(
-            locale,
-            "contactsTasks.importProgress",
-            [
-                "answered": formattedCount(answered, locale: locale),
-                "total": formattedCount(total, locale: locale),
-            ]
-        )
     }
 
     /// Why the Import button is grey, when it is grey for this reason.

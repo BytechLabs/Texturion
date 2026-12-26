@@ -19,9 +19,6 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/api/contacts-export-hook", () => ({
   useExportContacts: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("./import-wizard", () => ({ ImportWizard: () => null }));
-vi.mock("./vcard-import-dialog", () => ({ VCardImportDialog: () => null }));
-vi.mock("./phone-picker-dialog", () => ({ PhonePickerDialog: () => null }));
 vi.mock("./new-contact-dialog", () => ({
   NewContactDialog: ({
     open,
@@ -56,30 +53,43 @@ describe(NewContactAction, () => {
 });
 
 describe(ContactsActions, () => {
-  function renderActions(allowed: boolean) {
-    return render(
-      <ContactsActions
-        canImport={allowed}
-        canExport={allowed}
-        query=""
-        importSource={null}
-        onImportSourceChange={vi.fn()}
-      />,
-    );
-  }
+  const onSelect = vi.fn();
+  const onImport = vi.fn();
 
-  function openPhoneMenu() {
-    renderActions(true);
+  function openMenu(props: Partial<React.ComponentProps<typeof ContactsActions>>) {
+    render(<ContactsActions canPick canExport={false} query="" {...props} />);
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
     return screen.getAllByRole("menuitem").map((item) => item.textContent);
   }
 
-  it("puts every action an owner has in the phone menu", () => {
-    expect(openPhoneMenu()).toEqual(["Export", "CSV file", "vCard file (.vcf)", "Blocked numbers"]);
+  it("has everything an owner can do to the whole list, in one menu", () => {
+    expect(openMenu({ onSelect, onImport, canExport: true })).toEqual([
+      "Select",
+      "Import contacts",
+      "Export",
+      "Blocked numbers",
+    ]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Import contacts" }));
+    expect(onImport).toHaveBeenCalledOnce();
   });
 
-  it("shows a member no export, and no menu that would open empty", () => {
-    const { container } = renderActions(false);
+  it("is just the one button for somebody who can only select", () => {
+    onSelect.mockReset();
+    render(<ContactsActions canPick canExport={false} query="" onSelect={onSelect} />);
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    expect(onSelect).toHaveBeenCalledOnce();
+  });
+
+  it("has nothing to select when there is nobody", () => {
+    openMenu({ onSelect, onImport, canPick: false });
+    expect(screen.getByRole("menuitem", { name: "Select" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+  });
+
+  it("is not there for somebody who can do none of it", () => {
+    const { container } = render(<ContactsActions canPick canExport={false} query="" />);
     expect(container.childElementCount).toBe(0);
   });
 });

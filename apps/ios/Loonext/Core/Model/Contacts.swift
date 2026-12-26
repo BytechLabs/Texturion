@@ -254,18 +254,9 @@ struct ImportResult: Codable, Sendable {
     /// the skipped count would be answering a second question wrongly.
     @Default<DefaultZero> var consent_refused: Int = 0
 
-    /// Which rows, in the same `{row, reason}` shape as `errors` — so one list
-    /// renderer covers both, and so the reason can name the phone, which is
-    /// the workspace's next question.
+    /// Which rows, in the same `{row, reason}` shape as `errors`. The reason ends with the number.
     @Default<DefaultEmptyList<ImportRowError>> var consent_refusals: [ImportRowError] = []
 
-    /// The server's own sentence about what a refusal means, or nil when it
-    /// refused nothing.
-    ///
-    /// Printed as it arrives. `ContactImport.consentRefusedNote` exists only
-    /// for the case this is absent while rows are not — see the note there for
-    /// why a second copy is safe here and normally would not be.
-    var consent_refused_note: String? = nil
     @Default<DefaultZero> var kept: Int = 0
     @Default<DefaultEmptyList<ImportRowError>> var detail_warnings: [ImportRowError] = []
 }

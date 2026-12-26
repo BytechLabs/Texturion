@@ -1,4 +1,4 @@
-import { CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT, CONTACT_IMPORT_IGNORE, contactImportAllColumnValues, contactImportColumnCount, defaultContactImportColumns, joinContactName, mappingFromDeclarations, normalizeNanpInput, readContactFlag } from '@loonext/shared';
+import { CONTACT_IMPORT_IGNORE, contactImportAllColumnValues, contactImportColumnCount, defaultContactImportColumns, joinContactName, mappingFromDeclarations, normalizeNanpInput, readContactFlag } from '@loonext/shared';
 import type { ContactImportColumnAction, ContactImportColumnDeclaration } from '@loonext/shared';
 
 /**
@@ -88,18 +88,9 @@ export function csvRows(parsed: readonly (readonly string[])[]): CsvRow[] {
 export type ColumnAnswer = ContactImportColumnAction | null;
 
 /**
- * How many of a column's own distinct values a person is shown unprompted.
- *
- * The shared figure, so this screen and both phone apps show the same amount.
- * It was 3 here and 5 on the phones, which meant a value at the fourth was on
- * screen for a crew's phone and behind a control on their laptop.
- */
-export const SAMPLE_VALUE_LIMIT = CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT;
-
-/**
  * One column of the uploaded file, as the mapping screen asks about it.
  *
- * `samples` is not decoration. The whole design rests on somebody SEEING "DO
+ * `values` is not decoration. The whole design rests on somebody SEEING "DO
  * NOT CALL" before dismissing the column that holds it — a person who cannot
  * see the values cannot dismiss them knowingly, and then the click is theatre.
  */
@@ -108,12 +99,7 @@ export interface ImportColumn {
   index: number;
   /** Header as the file spelled it, trimmed. `""` for a nameless column. */
   header: string;
-  /** Distinct non-blank values, in file order, at most SAMPLE_VALUE_LIMIT. */
-  samples: string[];
-  /**
-   * Every distinct value held for this column, for the reader who asks to see
-   * them. `samples` is its first few; this is bounded only by the shared ceiling.
-   */
+  /** Its distinct values in file order, bounded only by the shared ceiling. */
   values: string[];
   /** How many distinct values the column really has, counted past the ceiling. */
   total: number;
@@ -169,7 +155,6 @@ export function importColumns(
     columns.push({
       index,
       header: (headers[index] ?? "").trim(),
-      samples: column.values.slice(0, SAMPLE_VALUE_LIMIT),
       values: column.values,
       total: column.total,
       // Carried through as it comes. `?? null` covers the column the guesser

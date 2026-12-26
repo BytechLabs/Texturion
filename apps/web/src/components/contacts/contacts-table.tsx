@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { roleHasCapability } from "@loonext/shared";
 
@@ -24,7 +24,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { contactDetailOptions, useContacts } from '@/lib/api/contacts';
-import type { ContactSort } from '@/lib/api/contacts';
 import type { ContactListItem } from "@/lib/api/types";
 import { ContactActiveFilters, ContactListFilter } from "@/components/contacts/contact-filter";
 import { ContactsBulkBar } from "@/components/contacts/contacts-bulk-bar";
@@ -38,12 +37,15 @@ import { Timestamp } from "@/components/ui/timestamp";
 import { SearchField } from "@/components/ui/search-field";
 import { ResultsStatus } from "@/components/ui/results-status";
 import { PICKED_ROW_CLASS, useReportPicking } from "@/components/ui/selection-bar";
-import { SimpleSelect } from "@/components/ui/simple-select";
 import { cn } from "@/lib/utils";
 import { contactsViewFromSearch, writeField, writeQuery, writeSort, writeTag } from "@/lib/url/contact-list-url";
 
 const SEARCH_DEBOUNCE_MS = 250;
 const HOVER_PREFETCH_MS = 100;
+const TAGS_ON_ROW = 2;
+
+/** The picked contacts. Null outside of picking. */
+export type ContactSelection = ReadonlySet<string> | null;
 
 /**
  * #712: right-click, long-press or the menu key on a contact row opens the
@@ -105,7 +107,7 @@ function ContactSearch({
   }, [input, onSettle]);
   return (
     <SearchField
-      containerClassName="min-w-0 basis-full sm:max-w-sm sm:flex-1"
+      containerClassName="min-w-0 flex-1 sm:max-w-sm"
       value={input}
       onValueChange={setInput}
       placeholder={t("contacts.searchPlaceholder")}
@@ -114,16 +116,24 @@ function ContactSearch({
   );
 }
 
+/** On a phone the boxes are only there while picking. */
+const PICK_CELL_CLASS =
+  "hidden w-9 pl-3 md:table-cell group-data-[picking=true]/list:table-cell";
+const NAME_CELL_CLASS = "max-md:pl-4 max-md:pr-4 group-data-[picking=true]/list:pl-2";
+
 const ContactRow = memo(ContactRowView);
 
 function ContactRowView({
   contact,
   selected,
+  canPick,
   isPicking,
   onToggle,
 }: {
   contact: ContactListItem;
   selected: boolean;
+  /** Whether the reader can do anything to picked rows. */
+  canPick: boolean;
   /** A ref, so the first pick doesn't redraw every row. */
   isPicking: React.RefObject<boolean>;
   onToggle: (id: string, on: boolean) => void;
@@ -134,6 +144,12 @@ function ContactRowView({
   const companyId = useCompanyId();
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const href = `/contacts/${contact.id}`;
+  const name = contactDisplayName(contact, t);
+  const tags = contact.tags ?? [];
+  // A contact with no name goes by its number, which is then on the row already.
+  const number = contact.name?.trim() ? (
+    <CopyablePhoneNumber number={contact.phone_e164} />
+  ) : null;
 
   // Starts the detail read before the route lands, so the page opens on it.
   function prefetch() {
@@ -158,7 +174,7 @@ function ContactRowView({
   return (
     <ContactRowMenu contact={contact}>
       <TableRow
-        className={cn("cursor-pointer", selected && PICKED_ROW_CLASS)}
+        className={cn("group/row cursor-pointer", selected && PICKED_ROW_CLASS)}
         onFocus={prefetch}
         onTouchStart={prefetch}
         onPointerEnter={(event) => {
@@ -202,34 +218,31 @@ function ContactRowView({
           router.push(href);
         }}
       >
-        <TableCell className="w-10">
-          <Checkbox
-            aria-label={t("contacts.selectContact", {
-              name: contactDisplayName(contact, t),
-            })}
-            checked={selected}
-            onCheckedChange={(on) => onToggle(contact.id, on === true)}
-          />
-        </TableCell>
-        <TableCell className="font-medium whitespace-normal">
-          <span className="flex flex-wrap items-center gap-2">
+        {canPick && (
+          <TableCell className={PICK_CELL_CLASS}>
+            {/* Its space is always there on a computer, so nothing moves when it shows. */}
+            <Checkbox
+              className="opacity-0 group-hover/row:opacity-100 group-data-[picking=true]/list:opacity-100 focus-visible:opacity-100"
+              aria-label={t("contacts.selectContact", { name })}
+              checked={selected}
+              onCheckedChange={(on) => onToggle(contact.id, on === true)}
+            />
+          </TableCell>
+        )}
+        <TableCell className={cn(NAME_CELL_CLASS, "py-2.5 font-medium whitespace-normal")}>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link
               href={href}
               className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {contactDisplayName(contact)}
+              {name}
             </Link>
             {contact.opted_out && (
-              // G6 opted-out badge — same treatment as the
-              // contact detail header.
               <Badge variant="outline" className="border-destructive text-foreground">
                 {t("contacts.optedOut")}
               </Badge>
             )}
-            {/* #695: the tags this customer carries, quietly -
-                three at most, so a heavily tagged row does not
-                outgrow its neighbours. */}
-            {(contact.tags ?? []).slice(0, 3).map((tag) => (
+            {tags.slice(0, TAGS_ON_ROW).map((tag) => (
               <span
                 key={tag.id}
                 className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground"
@@ -237,17 +250,14 @@ function ContactRowView({
                 {tag.name}
               </span>
             ))}
-            {(contact.tags ?? []).length > 3 && (
+            {tags.length > TAGS_ON_ROW && (
               <span className="text-[11px] text-muted-foreground">
-                +{(contact.tags ?? []).length - 3}
+                +{tags.length - TAGS_ON_ROW}
               </span>
             )}
           </span>
-          {contact.business_name && (
-            <div className="text-xs text-muted-foreground">{contact.business_name}</div>
-          )}
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs font-normal tabular-nums text-muted-foreground md:hidden">
-            <CopyablePhoneNumber number={contact.phone_e164} />
+          <div className="mt-0.5 flex items-center gap-x-3 text-xs font-normal tabular-nums text-muted-foreground md:hidden">
+            {number}
             <span className="ml-auto">
               <span className="sr-only">{t("contacts.fieldLastActivity")} </span>
               {activity}
@@ -255,9 +265,9 @@ function ContactRowView({
           </div>
         </TableCell>
         <TableCell className="hidden tabular-nums text-muted-foreground md:table-cell">
-          <CopyablePhoneNumber number={contact.phone_e164} />
+          {number}
         </TableCell>
-        <TableCell className="hidden text-right tabular-nums text-muted-foreground md:table-cell">
+        <TableCell className="hidden pr-4 text-right tabular-nums text-muted-foreground md:table-cell">
           {activity}
         </TableCell>
       </TableRow>
@@ -265,59 +275,70 @@ function ContactRowView({
   );
 }
 
-/**
- * The G6 contacts table: trgm search (debounced 250ms), name / number /
- * last activity / opted-out badge, cursor pagination. Rows open the
- * contact detail page.
- */
+/** The contact list (G6): search, filter, the rows, and the bar for picked ones. */
 export function ContactsTable({
-  emptyAction,
+  selection,
+  onSelectionChange,
+  onCanPickChange,
   onPickingChange,
+  duplicates,
+  emptyAction,
 }: {
-  /** Rendered inside the brand-new empty state (e.g. the import button). */
-  emptyAction?: React.ReactNode;
+  selection: ContactSelection;
+  onSelectionChange: React.Dispatch<React.SetStateAction<ContactSelection>>;
+  /** Whether there are rows to pick, for somebody who may. */
+  onCanPickChange?: (canPick: boolean) => void;
   /** Whether the bar for the picked rows is showing. */
   onPickingChange?: (picking: boolean) => void;
+  /** The row about two contacts that look like one. It belongs to the whole list. */
+  duplicates?: React.ReactNode;
+  /** The one button of the list nobody is on yet. */
+  emptyAction?: React.ReactNode;
 }) {
   const t = useT();
+  const selectAllId = useId();
   const { role } = useActiveCompany();
   const canEdit = roleHasCapability(role, "conversations.note");
   const canMerge = roleHasCapability(role, "settings.manage");
   const canExport = roleHasCapability(role, "contacts.bulk");
+  const mayPick = canEdit || canMerge || canExport;
   // #291 / #695: the search, the tag and the one-field answer, from the URL.
   const searchParams = useSearchParams();
   const { query, tagId: tagFilter, field: fieldFilter, sort } =
     contactsViewFromSearch(searchParams);
 
-  // #695: select rows to act on together.
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
-
   const contacts = useContacts(query, { field: fieldFilter, tagId: tagFilter, sort });
   const rows = useMemo(() => flattenPages(contacts.data), [contacts.data]);
   const searching = query.trim() !== "";
-  const filtering = fieldFilter !== undefined;
+  const narrowed = searching || tagFilter !== undefined || fieldFilter !== undefined;
+  const nobodyYet =
+    contacts.isSuccess && !contacts.isPlaceholderData && rows.length === 0 && !narrowed;
 
   // The selection is only ever rows still on screen: a delete, a merge or a
   // new filter drops the ones that left, so the bar never counts a ghost.
   const selectedRows = useMemo(
-    () => rows.filter((row) => selectedIds.has(row.id)),
-    [rows, selectedIds],
+    () => rows.filter((row) => selection?.has(row.id)),
+    [rows, selection],
   );
-  const picking = !contacts.isError && selectedRows.length > 0;
+  const canPick = mayPick && !contacts.isError && rows.length > 0;
+  const picking = selection !== null && canPick;
+  useReportPicking(canPick, onCanPickChange);
   useReportPicking(picking, onPickingChange);
   const isPicking = useRef(picking);
   useEffect(() => {
     isPicking.current = picking;
   }, [picking]);
   const allSelected = rows.length > 0 && selectedRows.length === rows.length;
-  const toggleRow = useCallback((id: string, on: boolean) => {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  }, []);
+  const toggleRow = useCallback(
+    (id: string, on: boolean) =>
+      onSelectionChange((current) => {
+        const next = new Set(current);
+        if (on) next.add(id);
+        else next.delete(id);
+        return next.size > 0 ? next : null;
+      }),
+    [onSelectionChange],
+  );
 
   let tableBody;
   if (contacts.isPending) {
@@ -328,66 +349,47 @@ export function ContactsTable({
         <LoadError onRetry={() => void contacts.refetch()} />
       </div>
     );
+  } else if (nobodyYet) {
+    tableBody = (
+      <EmptyState
+        icon={<Users strokeWidth={1.5} aria-hidden />}
+        title={t("contacts.emptyTitle")}
+        action={emptyAction ?? undefined}
+      />
+    );
   } else if (rows.length === 0) {
-    if (searching) {
-      tableBody = (
-        <EmptyState
-          title={t("contacts.noMatchesFor", { query: query.trim() })}
-          description={t("contacts.noMatchesDetail")}
-        />
-      );
-    } else if (tagFilter !== undefined) {
-      tableBody = (
-        <EmptyState
-          title={t("contacts.tagFilteredEmptyTitle")}
-          description={t("contacts.tagFilteredEmptyDetail")}
-        />
-      );
-    } else if (filtering) {
-      tableBody = (
-        <EmptyState
-          title={t("contacts.filteredEmptyTitle")}
-          description={t("contacts.filteredEmptyDetail")}
-        />
-      );
-    } else {
-      tableBody = (
-        <EmptyState
-          icon={<Users strokeWidth={1.5} aria-hidden />}
-          title={t("contacts.emptyTitle")}
-          description={t("contacts.emptyDetail")}
-          action={emptyAction ?? undefined}
-        />
-      );
-    }
+    let title = t("contacts.filteredEmptyTitle");
+    if (searching) title = t("contacts.noMatchesFor", { query: query.trim() });
+    else if (tagFilter !== undefined) title = t("contacts.tagFilteredEmptyTitle");
+    tableBody = <EmptyState title={title} />;
   } else {
     tableBody = (
       <>
         <Table>
-          <TableHeader>
+          <TableHeader className="hidden md:table-header-group group-data-[picking=true]/list:table-header-group">
             <TableRow>
-              <TableHead className="w-10">
-                <Checkbox
-                  aria-label={t("contacts.selectAllOnPage")}
-                  checked={
-                    allSelected
-                      ? true
-                      : (selectedRows.length > 0
-                        ? "indeterminate"
-                        : false)
-                  }
-                  onCheckedChange={(on) =>
-                    setSelectedIds(
-                      on === true
-                        ? new Set(rows.map((row) => row.id))
-                        : new Set(),
-                    )
-                  }
-                />
+              {mayPick && (
+                <TableHead className={PICK_CELL_CLASS}>
+                  <Checkbox
+                    id={selectAllId}
+                    className="invisible group-data-[picking=true]/list:visible"
+                    aria-label={t("tasks.selectAll", { count: rows.length })}
+                    checked={allSelected || (selectedRows.length > 0 && "indeterminate")}
+                    onCheckedChange={(on) =>
+                      onSelectionChange(on === true ? new Set(rows.map((row) => row.id)) : null)
+                    }
+                  />
+                </TableHead>
+              )}
+              <TableHead className={NAME_CELL_CLASS}>
+                {/* A phone has no column titles, so while picking this names the box. */}
+                <label htmlFor={selectAllId} className="md:hidden">
+                  {t("tasks.selectAll", { count: rows.length })}
+                </label>
+                <span className="hidden md:inline">{t("contacts.fieldName")}</span>
               </TableHead>
-              <TableHead>{t("contacts.fieldName")}</TableHead>
               <TableHead className="hidden md:table-cell">{t("contacts.fieldNumber")}</TableHead>
-              <TableHead className="hidden text-right md:table-cell">
+              <TableHead className="hidden pr-4 text-right md:table-cell">
                 {t("contacts.fieldLastActivity")}
               </TableHead>
             </TableRow>
@@ -397,7 +399,8 @@ export function ContactsTable({
               <ContactRow
                 key={contact.id}
                 contact={contact}
-                selected={selectedIds.has(contact.id)}
+                selected={selection?.has(contact.id) ?? false}
+                canPick={mayPick}
                 isPicking={isPicking}
                 onToggle={toggleRow}
               />
@@ -424,34 +427,28 @@ export function ContactsTable({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-        <ContactSearch query={query} onSettle={writeQuery} />
-        <SimpleSelect
-          ariaLabel={t("contacts.sort")}
-          className="w-auto"
-          value={sort}
-          onValueChange={(value) => writeSort(value as ContactSort)}
-          options={[
-            { value: "name", label: t("contacts.sortName") },
-            { value: "recent", label: t("contacts.sortRecent") },
-            { value: "added", label: t("contacts.sortAdded") },
-          ]}
-        />
-        {/* #291 / #711: beside the search box, because both answer "show me
-            less", behind the same Filter button every list uses. */}
-        <ContactListFilter
-          field={fieldFilter}
-          onField={writeField}
-          tag={tagFilter}
-          onTag={writeTag}
-        />
-      </div>
+      {!nobodyYet && (
+        <div className="flex items-center gap-2">
+          <ContactSearch query={query} onSettle={writeQuery} />
+          <ContactListFilter
+            sort={sort}
+            onSort={writeSort}
+            field={fieldFilter}
+            onField={writeField}
+            tag={tagFilter}
+            onTag={writeTag}
+          />
+        </div>
+      )}
       <ContactActiveFilters
+        sort={nobodyYet ? "name" : sort}
+        onSort={writeSort}
         field={fieldFilter}
         onField={writeField}
         tag={tagFilter}
         onTag={writeTag}
       />
+      {!narrowed && !picking && duplicates}
 
       <ResultsStatus
         query={query}
@@ -463,10 +460,10 @@ export function ContactsTable({
           canEdit={canEdit}
           canMerge={canMerge}
           canExport={canExport}
-          onClear={() => setSelectedIds(new Set())}
+          onClear={() => onSelectionChange(null)}
         />
       )}
-      <div className="rounded-lg border bg-card">
+      <div data-picking={picking} className="group/list rounded-lg border bg-card">
         {tableBody}
       </div>
     </div>

@@ -1,6 +1,7 @@
 package com.loonext.android.core.contacts
 
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.MessageLocale
 import java.util.Locale
 
 /**
@@ -25,6 +26,8 @@ import java.util.Locale
  * `ContactImportTest` reads the TypeScript and fails if any of this drifts.
  */
 object ContactImport {
+
+    private const val KIND_BYTES = 64
 
     /**
      * The multipart field carrying the importer's consent attestation. Only the
@@ -139,23 +142,40 @@ object ContactImport {
         }
     }
 
+    /** The first step's one sentence. The number holds for both kinds of file. */
+    fun limitsLine(locale: String? = null): String = AppStrings.translate(
+        locale,
+        "contactsTasks.importLimit",
+        mapOf("count" to grouped(ContactImportKind.entries.minOf { it.maxEntries }, locale)),
+    )
+
     /**
-     * "Up to 2,000 rows, 2 MB." — both figures derived, neither typed.
-     *
-     * #228: one KEY per door rather than one sentence with the unit slotted in,
-     * because the two caps differ and a sentence quoting the CSV cap at a vCard
-     * promises a file the server refuses. The unit is inside the sentence so
-     * French can say "Mo".
+     * Which kind of file this is, so nobody has to say. What is in it decides, because phones and
+     * mail apps rename what they pass on; the name is for a file with nothing readable at its start.
      */
-    fun limitsLine(kind: ContactImportKind, locale: String? = null): String =
-        AppStrings.translate(
-            locale,
-            kind.limitsKey,
-            mapOf(
-                "count" to grouped(kind.maxEntries),
-                "size" to megabytes(kind.maxBytes),
-            ),
+    fun kindOf(fileName: String, bytes: ByteArray = ByteArray(0)): ContactImportKind {
+        val start = String(bytes, 0, minOf(bytes.size, KIND_BYTES), Charsets.UTF_8)
+            .removePrefix("\uFEFF")
+            .trimStart()
+        val isVCard = start.startsWith("BEGIN:VCARD", ignoreCase = true) ||
+            fileName.endsWith(".vcf", ignoreCase = true) ||
+            fileName.endsWith(".vcard", ignoreCase = true)
+        return if (isVCard) ContactImportKind.VCARD else ContactImportKind.CSV
+    }
+
+    /** "41 added, 3 updated". */
+    fun resultLine(imported: Int, updated: Int, locale: String? = null): String {
+        fun say(key: String, count: Int = 0) = AppStrings.translate(locale, key, mapOf("count" to "$count"))
+        val parts = listOfNotNull(
+            when (imported) {
+                0 -> null
+                1 -> say("contactsTasks.importAddedOne")
+                else -> say("contactsTasks.importAddedMany", imported)
+            },
+            if (updated > 0) say("contactsTasks.importUpdated", updated) else null,
         )
+        return parts.joinToString(", ").ifEmpty { say("contactsTasks.importNobody") }
+    }
 
     /**
      * Said when the picked file is over the cap, before anything uploads —
@@ -170,28 +190,36 @@ object ContactImport {
         )
 
     /**
-     * #248 — the heading over the rows whose attestation the server refused.
-     *
-     * The server sends its own sentence about what a refusal MEANS, and that
-     * sentence is rendered verbatim beside this one. This says only how BIG it
-     * is, because a count is the one thing a sentence written before the import
-     * cannot know and the first thing anybody asks.
-     *
-     * Derived from the server's number rather than typed, so a report can never
-     * say "3 customers" over four rows.
+     * #248 - people the file brought in who had asked this business to stop. They are in the list
+     * and stay blocked, so this never calls them left out.
      */
-    fun consentRefusedHeadline(count: Int, locale: String? = null): String =
-        AppStrings.translate(
-            locale,
-            if (count == 1) {
-                "contactsTasks.importOptedOutOne"
-            } else {
-                "contactsTasks.importOptedOutMany"
-            },
-            mapOf("count" to count.toString()),
-        )
+    fun staysOptedOutTitle(count: Int, locale: String? = null): String = AppStrings.translate(
+        locale,
+        if (count == 1) "contactsTasks.importStaysOptedOutOne" else "contactsTasks.importStaysOptedOutMany",
+        mapOf("count" to grouped(count, locale)),
+    )
 
-    private fun grouped(count: Int): String = String.format(Locale.US, "%,d", count)
+    /** The server's reason for leaving a row out, in the reader's words where this app knows it. */
+    fun reasonLine(reason: String, locale: String? = null): String = when {
+        reason == "no phone number" || reason == "invalid phone: (empty)" ->
+            AppStrings.translate(locale, "contactsTasks.reasonNoNumber")
+        reason.startsWith(BAD_NUMBER) -> AppStrings.translate(
+            locale,
+            "contactsTasks.reasonBadNumber",
+            mapOf("number" to reason.removePrefix(BAD_NUMBER)),
+        )
+        reason.startsWith("duplicate phone in file") ->
+            AppStrings.translate(locale, "contactsTasks.reasonRepeated")
+        else -> reason
+    }
+
+    /** The number at the end of a reason, for a row without a name. */
+    fun numberIn(reason: String): String? = Regex("""\+\d+$""").find(reason)?.value
+
+    private const val BAD_NUMBER = "invalid phone: "
+
+    private fun grouped(count: Int, locale: String?): String =
+        String.format(if (locale == MessageLocale.FR_CA) Locale.CANADA_FRENCH else Locale.US, "%,d", count)
 
     /**
      * The megabyte figure alone.
@@ -216,10 +244,6 @@ object ContactImport {
      * field it guards still live in the same object.
      */
     object Copy {
-        const val TITLE = "contactsTasks.importBeforeTitle"
-
-        const val LEAD = "contactsTasks.importBeforeLead"
-
         /**
          * THE CLAIM. Never pre-ticked, on any surface: a consent box that
          * arrives already agreed to is not an attestation, and this is the one
@@ -227,17 +251,8 @@ object ContactImport {
          */
         const val ATTESTATION = "contactsTasks.importAttestation"
 
-        /**
-         * What ticking it actually writes. The server records the attestation
-         * only where there is no basis yet and leaves an existing one alone, so
-         * saying "we record it for everyone" would be the older, wrong story.
-         */
-        const val RECORDED = "contactsTasks.importRecorded"
-
         /** The primary action — it opens the file picker, it does not upload. */
         const val CONTINUE = "contactsTasks.importChooseFile"
-
-        const val CANCEL = "common.cancel"
     }
 
     /**
@@ -289,55 +304,20 @@ object ContactImport {
     object Columns {
         const val TITLE = "contactsTasks.importColumnsTitle"
 
-        /**
-         * WHY they are being asked, naming the consequence rather than the
-         * mechanism. "We did not recognise these" invites "so skip them", which
-         * is the behaviour that caused #248 in the first place.
-         */
-        const val LEAD = "contactsTasks.importColumnsLead"
-
-        /**
-         * THE CONSEQUENCE OF A WRONG ANSWER, on the path to the button rather
-         * than above the list: this is the last thing read before committing.
-         *
-         * The answer it names is DERIVED from the control's own label rather than
-         * retyped beside it — the catalogue sentence carries a `{answer}` slot and
-         * [wrongColumn] fills it from [actionLabel]. A sentence telling somebody to
-         * choose an option that is no longer called that is worse than no sentence:
-         * it reads as a bug in the moment somebody is deciding whether to text a
-         * person who said stop.
-         */
-        const val WRONG_COLUMN = "contactsTasks.importWrongColumn"
-
-        /** [WRONG_COLUMN], with the do-not-text answer's own label in it. */
-        fun wrongColumn(locale: String? = null): String = AppStrings.translate(
-            locale,
-            WRONG_COLUMN,
-            mapOf("answer" to actionLabel(ImportColumns.FIELD_OPTED_OUT, locale)),
-        )
+        /** Shown under a column once it is set to "Do not text", and nowhere else. */
+        const val DO_NOT_TEXT_NOTE = "contactsTasks.importDoNotTextNote"
 
         /** Enabled only once every column has an answer. */
         const val CONFIRM = "contactsTasks.importConfirm"
 
-        const val CANCEL = "common.cancel"
-
         /** Shown while anything is unanswered, so the disabled button has a reason. */
         const val UNANSWERED_HINT = "contactsTasks.importUnansweredColumns"
 
-        /**
-         * The two groups the list is split into, and the order is the point: the
-         * work is in the columns nobody has spoken for, so they come first.
-         *
-         * The split is by what the DETECTOR recognised, which never changes while
-         * the sheet is open — grouping by what is answered right now would make
-         * cards jump between sections under the finger that just answered them.
-         *
-         * #228: these two travel as KEYS on `ImportColumns.SheetRow.heading`, and
-         * the sheet resolves them where it draws them.
-         */
-        const val NEEDS_ANSWER = "contactsTasks.importNotRecognised"
+        /** Answers what nobody answered yet with "ignore". Under the last one, never above. */
+        const val SKIP_THE_REST = "contactsTasks.importSkipTheRest"
 
-        const val RECOGNISED = "contactsTasks.importRecognisedHeading"
+        /** On a column the detector didn't recognise, until somebody answers for it. */
+        const val NEEDS_ANSWER = "contactsTasks.importNotRecognised"
 
         /**
          * Said when a person has given two columns the same job. The server
@@ -354,72 +334,36 @@ object ContactImport {
         /** What an unanswered column's control says. */
         const val CHOOSE = "contactsTasks.importChoose"
 
-        /** "Column 3" — 1-based, matching how the server names a column at fault. */
-        fun positionLabel(index: Int, locale: String? = null): String =
-            AppStrings.translate(
-                locale,
-                "contactsTasks.importColumnPosition",
-                mapOf("number" to "${index + 1}"),
-            )
-
         /**
-         * The header as the file spelled it, quoted so its spaces are visible —
-         * they have to find this exact string in their own spreadsheet.
-         *
-         * A nameless column is named by its position instead and is asked about
-         * like any other. Round two withheld these from the person because its
-         * field matched columns BY NAME and there was no answer that would work;
-         * the declaration is by INDEX, so there is now an answer, and a cell past
-         * the end of the header row — `Phone,Name` over `+1206…,Ann,DO NOT CALL`
-         * — arrives here as a column with no name and gets asked about.
+         * What the file calls the column, to be found again in the spreadsheet. One without a name
+         * is called by its place, "Column 3", and is asked about like any other.
          */
-        fun headerLabel(header: String, locale: String? = null): String =
-            if (header.isBlank()) {
-                AppStrings.translate(locale, "contactsTasks.importColumnNoHeader")
-            } else {
+        fun headerLabel(index: Int, header: String, locale: String? = null): String =
+            header.ifBlank {
                 AppStrings.translate(
                     locale,
-                    "contactsTasks.importColumnQuoted",
-                    mapOf("header" to header),
+                    "contactsTasks.importColumnNoHeader",
+                    mapOf("number" to "${index + 1}"),
                 )
             }
 
         /**
-         * "Values include: DO NOT CALL, OK, and 12 more" — what a header alone
-         * will not tell you, and the reason this screen exists at all.
-         *
-         * "include" rather than "holds", because these are the first
-         * [ImportColumns.SAMPLE_LIMIT] distinct values and claiming to have listed
-         * the column would be a claim nobody checked. THE HEDGE WAS NOT ENOUGH ON
-         * ITS OWN: it admitted there might be more without saying how many, so a
-         * column with nine answers and one with four hundred read identically, and
-         * neither said where to find the rest. [showAllValuesLabel] is the other
-         * half — a count nobody can act on is a better-worded dead end.
+         * What the column holds: one example and how many more there are, or all of them. A count
+         * of what is not shown is always there, because somebody is about to say what this means.
          */
-        fun valuesLine(
-            samples: List<String>,
-            total: Int = samples.size,
-            locale: String? = null,
-        ): String =
-            if (samples.isEmpty()) {
-                AppStrings.translate(locale, "contactsTasks.importValuesEmpty")
-            } else {
-                val hidden = total - samples.size
-                val more = if (hidden > 0) {
-                    AppStrings.translate(
-                        locale,
-                        "contactsTasks.importValuesAndMore",
-                        mapOf("count" to hidden.toString()),
-                    )
-                } else {
-                    ""
-                }
-                AppStrings.translate(
-                    locale,
-                    "contactsTasks.importValuesInclude",
-                    mapOf("samples" to samples.joinToString(", ")),
-                ) + more
+        fun exampleLine(values: List<String>, total: Int, isWhole: Boolean, locale: String? = null): String {
+            if (values.isEmpty()) return AppStrings.translate(locale, "contactsTasks.importValuesEmpty")
+            if (isWhole) {
+                val list = values.joinToString(", ")
+                return if (total > values.size) "$list\n${valueCeilingNote(values.size, total, locale)}" else list
             }
+            if (total <= 1) return values.first()
+            return values.first() + AppStrings.translate(
+                locale,
+                "contactsTasks.importValuesAndMore",
+                mapOf("count" to "${total - 1}"),
+            )
+        }
 
         /** The control that puts every value a column holds on the screen. */
         fun showAllValuesLabel(total: Int, locale: String? = null): String =
@@ -445,21 +389,6 @@ object ContactImport {
                 locale,
                 "contactsTasks.importValueCeiling",
                 mapOf("shown" to shown.toString(), "total" to total.toString()),
-            )
-
-        /**
-         * "4 of 7 answered".
-         *
-         * It starts at whatever the detector recognised rather than at zero,
-         * because it is telling the truth about work already done — and a
-         * progress line that opens at 0% on a screen that is one third complete
-         * is the reason people abandon the flow.
-         */
-        fun progressLine(answered: Int, total: Int, locale: String? = null): String =
-            AppStrings.translate(
-                locale,
-                "contactsTasks.importProgress",
-                mapOf("answered" to answered.toString(), "total" to total.toString()),
             )
 
         /**
@@ -506,46 +435,58 @@ object ContactImport {
     object Properties {
         const val TITLE = "contactsTasks.importPropertiesTitle"
 
-        const val LEAD = "contactsTasks.importPropertiesLead"
-
-        /**
-         * WHAT A NAME WITH A `;` IN IT IS, shown only when one is in the list.
-         *
-         * Half the names on this sheet are now parameters, and `TEL;TYPE` is not
-         * a word — somebody meeting it with no explanation cannot answer it, and
-         * the honest answer to a question you do not understand is to pick the
-         * one that makes the sheet go away. The server's own refusal explains the
-         * `;` for the same reason; this says it before the refusal, not after.
-         *
-         * Named after the shape rather than the example, because the example is
-         * whatever their phone happened to write.
-         */
-        const val PARAMETER_NOTE = "contactsTasks.importParameterNote"
-
-        /**
-         * The coarseness, stated rather than discovered. It is genuinely blunt —
-         * a `CATEGORIES` of "Friends" is blocked alongside one of "DNC" — and
-         * somebody should know that before they choose it rather than after.
-         *
-         * Names the option by DERIVING its label, for the same reason
-         * [Columns.WRONG_COLUMN] does.
-         */
-        const val COARSE = "contactsTasks.importPropertiesCoarse"
-
-        /** [COARSE], with the blocking answer's own label in it. */
-        fun coarse(locale: String? = null): String = AppStrings.translate(
-            locale,
-            COARSE,
-            mapOf("answer" to actionLabel(VCardProperties.ACTION_OPTED_OUT, locale)),
-        )
+        /** Shown under a property once it is set to "Do not text", and nowhere else. */
+        const val DO_NOT_TEXT_NOTE = "contactsTasks.importDoNotTextCards"
 
         const val CONFIRM = "contactsTasks.importConfirm"
-
-        const val CANCEL = "common.cancel"
 
         const val UNANSWERED_HINT = "contactsTasks.importUnansweredProperties"
 
         const val CHOOSE = ContactImport.Columns.CHOOSE
+
+        /** What vCard calls a thing, and what a person does. */
+        private val NAMES = mapOf(
+            "ADR" to "contactsTasks.address",
+            "ANNIVERSARY" to "contactsTasks.vcardAnniversary",
+            "BDAY" to "contactsTasks.vcardBirthday",
+            "CATEGORIES" to "contactsTasks.vcardCategory",
+            "EMAIL" to "contactsTasks.importActionEmail",
+            "GENDER" to "contactsTasks.vcardGender",
+            "GEO" to "contactsTasks.vcardLocation",
+            "IMPP" to "contactsTasks.vcardChat",
+            "LANG" to "contactsTasks.vcardLanguage",
+            "LOGO" to "contactsTasks.vcardLogo",
+            "NICKNAME" to "contactsTasks.vcardNickname",
+            "NOTE" to "contactsTasks.vcardNote",
+            "ORG" to "contactsTasks.importActionBusinessName",
+            "PHOTO" to "contactsTasks.vcardPhoto",
+            "PRODID" to "contactsTasks.vcardMadeBy",
+            "RELATED" to "contactsTasks.vcardRelated",
+            "REV" to "contactsTasks.vcardLastChanged",
+            "ROLE" to "contactsTasks.vcardRole",
+            "TEL" to "contactsTasks.importActionPhone",
+            "TITLE" to "contactsTasks.vcardPosition",
+            "TZ" to "contactsTasks.vcardTimeZone",
+            "UID" to "contactsTasks.vcardCardId",
+            "URL" to "contactsTasks.vcardWebsite",
+            "X-ABLABEL" to "contactsTasks.vcardHeading",
+            "X-ABRELATEDNAMES" to "contactsTasks.vcardRelated",
+            "X-SOCIALPROFILE" to "contactsTasks.vcardSocial",
+        )
+
+        /**
+         * The property in words, where there are any. `TEL;TYPE` is what the phone wrote beside a
+         * number. A name only one app uses is shown as the file has it.
+         */
+        fun nameLabel(property: String, locale: String? = null): String {
+            fun words(name: String) = NAMES[name]?.let { AppStrings.translate(locale, it) }
+            val name = words(property.substringBefore(';')) ?: return property
+            return when (val part = property.substringAfter(';', "")) {
+                "" -> name
+                "TYPE" -> AppStrings.translate(locale, "contactsTasks.importTypeOf", mapOf("name" to name))
+                else -> "$name (${words(part) ?: part})"
+            }
+        }
 
         fun actionLabel(action: String, locale: String? = null): String = when (action) {
             VCardProperties.ACTION_IGNORE ->
@@ -578,38 +519,19 @@ enum class ContactImportKind(
      * so this stays attached to the KIND, in whatever language it is read in.
      */
     val rowWord: String,
-    /** The limits sentence for this door — its own, because the caps differ. */
-    val limitsKey: String,
     /** What this door says when the picked file is over its cap. */
     val tooLargeKey: String,
-    /**
-     * The opt-out truth for this door, which is genuinely different on each.
-     * An import can only ever ADD a block: the CSV path revives a REVOKED
-     * opt-out and inserts new ones, and neither path can clear an active one.
-     *
-     * STOP is a carrier keyword and is never translated in either sentence.
-     */
-    val optOutNote: String,
 ) {
     CSV(
         maxEntries = ContactImport.MAX_ROWS,
         maxBytes = ContactImport.MAX_BYTES,
         rowWord = "contactsTasks.importRowWordRow",
-        limitsKey = "contactsTasks.importLimitsCsv",
         tooLargeKey = "contactsTasks.importTooLargeCsv",
-        optOutNote = "contactsTasks.importOptOutNoteCsv",
     ),
     VCARD(
         maxEntries = ContactImport.VCARD_MAX_CARDS,
         maxBytes = ContactImport.VCARD_MAX_BYTES,
         rowWord = "contactsTasks.importRowWordCard",
-        limitsKey = "contactsTasks.importLimitsVcard",
         tooLargeKey = "contactsTasks.importTooLargeVcard",
-        // #248 round 3: a .vcf CAN now say it, in the one place the format
-        // allows — a property somebody declared do-not-text blocks every card
-        // carrying it. The old wording ("a .vcf carries no opt-out column") was
-        // true of the parser and false of the format, which is how CATEGORIES:DNC
-        // came to be dropped in silence.
-        optOutNote = "contactsTasks.importOptOutNoteVcard",
     ),
 }

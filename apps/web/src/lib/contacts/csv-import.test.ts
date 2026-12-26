@@ -6,7 +6,7 @@ import {
 } from "@loonext/shared";
 import { describe, expect, it } from "vitest";
 
-import { answerColumn, answerRemaining, buildPreview, csvEscape, csvRows, decideColumns, IMPORT_FIELDS, importColumns, normalizeNanpPhone, SAMPLE_VALUE_LIMIT, skippedRowsCsv, summarizePreview } from './csv-import';
+import { answerColumn, answerRemaining, buildPreview, csvEscape, csvRows, decideColumns, IMPORT_FIELDS, importColumns, normalizeNanpPhone, skippedRowsCsv, summarizePreview } from './csv-import';
 import type { CsvRow } from './csv-import';
 
 /** Data rows as they leave the parser: the header is line 1, so these start at 2. */
@@ -95,7 +95,7 @@ describe("importColumns: the file's columns, not our field list", () => {
     expect(columns[2].answer).toBeNull();
     // And it is not merely counted: the value that decides who gets texted is
     // the thing a person has to be able to read.
-    expect(columns[2].samples).toEqual(["DO NOT CALL"]);
+    expect(columns[2].values).toEqual(["DO NOT CALL"]);
   });
 
   it("IC-4: shows a whole sentence, because a decision is not a token", () => {
@@ -110,7 +110,7 @@ describe("importColumns: the file's columns, not our field list", () => {
       ),
     );
 
-    expect(columns[1].samples).toContain("Do not text this customer");
+    expect(columns[1].values).toContain("Do not text this customer");
   });
 
   it("IC-5: asks about a column that answers every row the same way", () => {
@@ -128,7 +128,7 @@ describe("importColumns: the file's columns, not our field list", () => {
     );
 
     expect(columns[1].answer).toBeNull();
-    expect(columns[1].samples).toEqual(["Unsubscribed"]);
+    expect(columns[1].values).toEqual(["Unsubscribed"]);
     expect(columns[1].total).toBe(1);
   });
 
@@ -150,7 +150,7 @@ describe("importColumns: the file's columns, not our field list", () => {
     // read `toHaveLength(SAMPLE_VALUE_LIMIT)` and `more === true` — with the
     // limit at three it PINNED the fourth answer out of sight, which is the
     // defect #528 found dressed as its own test.
-    expect(columns[1].samples).toEqual(["DNC", "OK", "HOLD", "PENDING"]);
+    expect(columns[1].values).toEqual(["DNC", "OK", "HOLD", "PENDING"]);
     expect(columns[1].total).toBe(4);
   });
 
@@ -170,7 +170,6 @@ describe("importColumns: the file's columns, not our field list", () => {
       ),
     );
 
-    expect(columns[1].samples).toHaveLength(SAMPLE_VALUE_LIMIT);
     expect(columns[1].total).toBe(answers.length);
     expect(columns[1].values).toEqual(answers);
     // The one that matters is reachable, which is the whole point of keeping it.
@@ -190,7 +189,7 @@ describe("importColumns: the file's columns, not our field list", () => {
 
     expect(columns).toHaveLength(3);
     expect(columns[2].answer).toBeNull();
-    expect(columns[2].samples).toEqual([]);
+    expect(columns[2].values).toEqual([]);
   });
 });
 

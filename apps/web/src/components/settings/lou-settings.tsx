@@ -4,7 +4,6 @@ import { toast } from "sonner";
 
 import { LOU_SKILLS } from "@/components/settings/lou-skills";
 import type { LouSkill } from "@/components/settings/lou-skills";
-import { SettingsCard } from "@/components/settings/section";
 import { SettingRow } from "@/components/settings/setting-row";
 import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/ui/load-error";
@@ -14,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
 import { useAiSettings, useUpdateAiSettings } from "@/lib/api/ai-settings";
 import { ApiError } from "@/lib/api/error";
-import type { AiFeatureUsage } from "@/lib/api/types";
+import type { AiFeatureUsage, CompanyAiSettings } from "@/lib/api/types";
 import { useUsage } from "@/lib/api/usage";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useDebouncedAutosave } from "@/lib/hooks/use-debounced-autosave";
@@ -27,7 +26,10 @@ const BUSINESS_DESCRIPTION_NEAR_MAX = 240;
 /** From here a skill shows its monthly limit. */
 const NEAR_LIMIT_SHARE = 0.8;
 
-/** What Lou does, each with its switch. The Lou page and Settings, Lou both draw this. */
+/**
+ * What Lou does, each with its switch. The Lou page and Settings, Lou both draw this.
+ * A phone has no card around the rows, so each hint has room for its one line.
+ */
 export function LouSettings() {
   const t = useT();
   const settings = useAiSettings();
@@ -46,30 +48,29 @@ export function LouSettings() {
   if (settings.isError) return <LoadError onRetry={() => void settings.refetch()} />;
 
   const { business_description: description } = settings.data;
-  const skill = (key: string) => ({
-    skill: LOU_SKILLS[key],
-    usage: usage.data?.ai?.find((feature) => feature.key === key),
-    on: LOU_SKILLS[key].isOn(settings.data),
-    canEdit,
-  });
+  const isOn = (skill: LouSkill) => skill.isOn(settings.data);
+  const shared = { settings: settings.data, usage: usage.data?.ai, canEdit };
 
   return (
     <div className="space-y-6">
-      {(canEdit || description) && (
-        <SettingsCard id="ai-business">
-          <BusinessDescription saved={description ?? ""} canEdit={canEdit} />
-        </SettingsCard>
-      )}
-      <SettingsCard>
-        <div className="divide-y divide-border-subtle">
-          <SkillRow id="ai-replies" {...skill("suggest_reply")} />
-          <SkillRow id="ai-catchup" {...skill("thread_summary")} />
-          <SkillRow id="ai-task" {...skill("enrich")} />
-          <SkillRow id="ai-voicemail" {...skill("voicemail_transcript")} />
-          <SkillRow id="ai-intake" {...skill("voicemail_intake")} />
-          <SkillRow id="ai-wrapup" {...skill("call_wrapup")} />
+      {canEdit && <BusinessDescription saved={description ?? ""} />}
+      {!canEdit && description && (
+        <div className="space-y-1 text-sm">
+          <h2 className="font-medium">{t("shell.louBusinessLabel")}</h2>
+          <p>{description}</p>
         </div>
-      </SettingsCard>
+      )}
+      {(canEdit || Object.values(LOU_SKILLS).some(isOn)) && (
+        <div className="divide-y divide-border sm:divide-border-subtle sm:rounded-lg sm:border sm:bg-card sm:px-6 sm:py-5">
+          {/* The settings search scrolls to these ids. */}
+          <SkillRow id="ai-replies" name="suggest_reply" {...shared} />
+          <SkillRow id="ai-catchup" name="thread_summary" {...shared} />
+          <SkillRow id="ai-task" name="enrich" {...shared} />
+          <SkillRow id="ai-voicemail" name="voicemail_transcript" {...shared} />
+          <SkillRow id="ai-intake" name="voicemail_intake" {...shared} />
+          <SkillRow id="ai-wrapup" name="call_wrapup" {...shared} />
+        </div>
+      )}
       {!canEdit && (
         <p className="text-sm text-muted-foreground">{t("shell.louOwnersOnly")}</p>
       )}
@@ -77,36 +78,41 @@ export function LouSettings() {
   );
 }
 
+/** One skill. Somebody who can't change it sees it only while it is on, without a switch. */
 function SkillRow({
   id,
-  skill,
-  usage,
-  on,
+  name,
+  settings,
+  usage: usages,
   canEdit,
 }: {
   id: string;
-  skill: LouSkill;
-  usage: AiFeatureUsage | undefined;
-  on: boolean;
+  name: string;
+  settings: CompanyAiSettings;
+  usage: AiFeatureUsage[] | undefined;
   canEdit: boolean;
 }) {
   const t = useT();
   const update = useUpdateAiSettings();
+  const skill = LOU_SKILLS[name];
+  const on = skill.isOn(settings);
+  const usage = usages?.find((feature) => feature.key === name);
   const switchId = `${id}-switch`;
   const isNearLimit =
     on && usage !== undefined && usage.cap > 0 && usage.used >= usage.cap * NEAR_LIMIT_SHARE;
 
+  if (!canEdit && !on) return null;
   return (
     <SettingRow
       id={id}
-      htmlFor={switchId}
+      htmlFor={canEdit ? switchId : undefined}
       label={t(skill.name)}
       hint={t(skill.how, { button: skill.button ? t(skill.button) : "" })}
       control={
-        <Switch
+        canEdit && <Switch
           id={switchId}
           checked={on}
-          disabled={!canEdit || update.isPending}
+          disabled={update.isPending}
           onCheckedChange={(next) =>
             update.mutate(skill.turn(next), {
               onError: (cause) =>
@@ -133,13 +139,7 @@ function SkillRow({
 }
 
 /** The one sentence Lou may repeat about the business, saved as it is typed. */
-function BusinessDescription({
-  saved,
-  canEdit,
-}: {
-  saved: string;
-  canEdit: boolean;
-}) {
+function BusinessDescription({ saved }: { saved: string }) {
   const t = useT();
   const update = useUpdateAiSettings();
   const { draft, setDraft, onBlur, state, error } = useDebouncedAutosave({
@@ -149,7 +149,7 @@ function BusinessDescription({
   });
 
   return (
-    <div className="space-y-2">
+    <div id="ai-business" className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
         <Label htmlFor="ai-description" className="text-sm font-medium">
           {t("shell.louBusinessLabel")}
@@ -171,7 +171,6 @@ function BusinessDescription({
         value={draft}
         maxLength={BUSINESS_DESCRIPTION_MAX}
         rows={2}
-        disabled={!canEdit}
         placeholder={t("shell.louBusinessPlaceholder")}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={onBlur}

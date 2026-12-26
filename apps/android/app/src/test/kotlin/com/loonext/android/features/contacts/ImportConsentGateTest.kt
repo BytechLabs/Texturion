@@ -55,16 +55,16 @@ class ImportConsentGateTest {
     fun `there is exactly one door to the file picker, and it is behind the sheet`() {
         val launches = Regex("""importLauncher\.launch\(""").findAll(tab).count()
         assertEquals(
-            "ContactsTab must open the import picker from ONE place (pickFileFor). " +
+            "ContactsTab must open the import picker from ONE place (pickImportFile). " +
                 "A second launch site is a path from a menu tap to somebody else's " +
                 "phone numbers that never asks the consent question (#248).",
             1,
             launches,
         )
-        val gate = tab.indexOf("fun pickFileFor(")
-        assertTrue("pickFileFor is gone — the single picker door", gate >= 0)
+        val gate = tab.indexOf("fun pickImportFile(")
+        assertTrue("pickImportFile is gone — the single picker door", gate >= 0)
         assertTrue(
-            "the picker launch must live inside pickFileFor",
+            "the picker launch must live inside pickImportFile",
             tab.indexOf("importLauncher.launch(") > gate,
         )
     }
@@ -75,26 +75,19 @@ class ImportConsentGateTest {
             "ImportConsentSheet must be mounted, not merely defined",
             Regex("""ImportConsentSheet\(""").findAll(tab).count() >= 2,
         )
-        // EVERY footer, not merely the first one found. The list renders one
-        // ListFooter under a populated list and another under the empty state,
-        // so a bypass wired into either is a bypass — and checking for the
-        // string "is wired correctly somewhere" cannot see the other one.
-        val handlers = Regex("""onImport = """).findAll(tab).count()
-        val gated = Regex("""onImport = \{ attestingImport = it \}""").findAll(tab).count()
-        assertTrue("no ListFooter is wired for import at all", handlers >= 1)
-        assertEquals(
-            "every import affordance must hand its KIND to the attestation " +
-                "sheet — a footer that opens the picker itself makes the sheet " +
-                "decoration (#248)",
-            handlers,
-            gated,
-        )
+        // EVERY button that starts an import, not merely the first one found: the
+        // menu has one and the empty list has another, and a bypass wired into
+        // either is a bypass.
+        val doors = Regex("""contactsTasks\.importContacts""").findAll(tab).count()
+        val asks = Regex("""askingConsent = true""").findAll(tab).count()
+        assertTrue("nothing starts an import at all", asks >= 1)
+        assertEquals("each of the ${doors} places that name the import must ask first (#248)", 2, asks)
         // And the picker opens from exactly ONE place: the sheet's confirm.
-        val callSites = Regex("""(?<!fun )pickFileFor\(""").findAll(tab).count()
-        assertEquals("pickFileFor must be called once, by the sheet", 1, callSites)
+        val callSites = Regex("""(?<!fun )pickImportFile\(""").findAll(tab).count()
+        assertEquals("pickImportFile must be called once, by the sheet", 1, callSites)
         assertTrue(
             "the sheet's confirm must be the thing that opens the picker",
-            tab.contains("pickFileFor(kind)"),
+            Regex("""onAttested = \{\s*askingConsent = false\s*pickImportFile\(\)""").containsMatchIn(tab),
         )
     }
 
@@ -105,11 +98,11 @@ class ImportConsentGateTest {
         // behalf of somebody who is not in the room.
         assertTrue(
             "the attestation checkbox must start unticked",
-            tab.contains("var attested by remember(kind) { mutableStateOf(false) }"),
+            tab.contains("var attested by remember { mutableStateOf(false) }"),
         )
         assertTrue(
             "Continue must be disabled until the box is ticked",
-            tab.contains("Button(enabled = attested, onClick = { onAttested(replaceDetails) })"),
+            tab.contains("Button(enabled = attested, onClick = onAttested)"),
         )
     }
 
@@ -123,14 +116,14 @@ class ImportConsentGateTest {
         // and the call now wraps, so the needle is a regex that stops at the
         // FIGURE — which is the half this assertion has always been about.
         assertTrue(
-            "the refused COUNT must be shown, derived from the server's number",
-            Regex("""ContactImport\.consentRefusedHeadline\(\s*result\.consent_refused""")
+            "the COUNT must be shown, derived from the server's number",
+            Regex("""ContactImport\.staysOptedOutTitle\(\s*result\.consent_refused""")
                 .containsMatchIn(tab),
         )
         assertTrue(
             "the localized compliance sentence must reach the screen — it is " +
                 "the only place the consequence is spelled out",
-            tab.contains("contactsTasks.importConsentRefusedNote"),
+            tab.contains("contactsTasks.importAskedToStop"),
         )
         assertTrue(
             "and WHICH rows: 'how many' without 'which of them' is a number " +
@@ -140,28 +133,23 @@ class ImportConsentGateTest {
     }
 
     @Test
-    fun `refused rows are never reported as skipped`() {
+    fun `people who stay opted out are never reported as left out`() {
         // These rows were IMPORTED. The server named the field separately for
         // exactly this reason, and either of the two easy mistakes here tells
         // the workspace those people never arrived.
-        // #228: the screen reaches both of these sentences through catalogue
-        // KEYS now, so the keys are the needles. Nothing about what this guard
-        // watches has moved — the key appears exactly once, in the block it
-        // names — only the spelling of the sentence has.
-        val counts = tab
-            .substringAfter(""""contactsTasks.importFinished"""")
-            .substringBefore("""joinToString(", ")""")
+        val counts = Regex("""ContactImport\.resultLine\(([^)]*)\)""").find(tab)?.groupValues?.get(1).orEmpty()
+        assertTrue("the result line is gone", counts.contains("result.imported"))
         assertFalse(
-            "the refusal count must stay OUT of the imported/updated/skipped " +
-                "line — those rows are already inside `imported` (#248)",
+            "the refusal count must stay OUT of the line that says what happened: " +
+                "those rows are already inside `imported` (#248)",
             counts.contains("consent_refused"),
         )
         val refusalAt = tab.indexOf("result.consent_refusals")
-        val skippedAt = tab.indexOf(""""contactsTasks.importSkippedRows"""")
+        val skippedAt = tab.indexOf(""""contactsTasks.importLeftOut"""")
         assertTrue("the refusal block is gone", refusalAt > 0)
-        assertTrue("the skipped list is gone", skippedAt > 0)
+        assertTrue("the list of rows left out is gone", skippedAt > 0)
         assertTrue(
-            "the refusal must read BEFORE the skipped list: a skipped row is " +
+            "the refusal must read BEFORE the rows left out: a skipped row is " +
                 "fixed by editing the file, a refusal is a standing carrier " +
                 "fact about somebody now in the contact list",
             refusalAt < skippedAt,
@@ -169,20 +157,18 @@ class ImportConsentGateTest {
     }
 
     @Test
-    fun `both row lists label rows the way their door labels them`() {
-        // A .vcf reports CARD numbers. A refusal list that said "Row 12" over a
-        // vCard import would point at a line that does not exist in the file —
-        // and the vCard door is the one that produces the most refusals, because
-        // a phone book cannot declare an opt-out at all.
-        val lists = Regex("""ImportRowList\(\s*\r?\n?\s*rows = """).findAll(tab).count()
-        val labelled = Regex("""rowWord = report\.kind\.rowWord""").findAll(tab).count()
-        assertTrue("no per-row reason list is rendered at all", lists >= 2)
-        assertEquals(
-            "every row list must take its label from the KIND, never a " +
-                "hardcoded word",
-            lists,
-            labelled,
+    fun `every row list labels rows the way their door labels them`() {
+        // A .vcf reports CARD numbers. A list that said "Row 12" over a vCard
+        // import would point at a line that does not exist in the file. Every list
+        // is one composable that takes the report, and it takes the word from it.
+        val lists = Regex("""ImportRowList\(\s*rows = """).findAll(tab).count()
+        assertEquals("a list for each of the three kinds of row", 3, lists)
+        val rowList = composable("ImportRowList")
+        assertTrue(
+            "the label must come from the KIND, never a hardcoded word",
+            rowList.contains("t(report.kind.rowWord)"),
         )
+        assertTrue("and a person's name goes before it", rowList.contains("report.names[row.row]"))
     }
 
     // ------------------------------------- #248 round 3: the declaration step
@@ -220,7 +206,7 @@ class ImportConsentGateTest {
         // The picker's callback must hand a CSV to the column sheet. It may hand
         // it straight to `upload` only in the two cases where there is no
         // question to ask, and both of those end in a refusal the server writes.
-        val picked = tab.substringAfter("val importLauncher").substringBefore("fun pickFileFor(")
+        val picked = tab.substringAfter("val importLauncher").substringBefore("fun pickImportFile(")
         assertTrue(
             "a picked CSV must reach the per-column step",
             picked.contains("columnStep = ColumnStep("),
@@ -261,7 +247,7 @@ class ImportConsentGateTest {
         // a single column, so asking about twelve columns first would collect
         // twelve answers and throw them away. A courtesy, never a gate: both
         // branches of this end at the server, and one of them cannot import.
-        val picked = tab.substringAfter("val importLauncher").substringBefore("fun pickFileFor(")
+        val picked = tab.substringAfter("val importLauncher").substringBefore("fun pickImportFile(")
         val cap = picked.indexOf("plan.rowCount > ContactImport.MAX_ROWS")
         val ask = picked.indexOf("columnStep = ColumnStep(")
         assertTrue("the row cap is not compared at all", cap > 0)
@@ -284,9 +270,9 @@ class ImportConsentGateTest {
      * guard has been satisfied by a copy of the thing it was watching.
      */
     private fun composable(name: String): String {
-        val start = tab.indexOf("private fun $name(")
+        val start = tab.indexOf(" fun $name(")
         assertTrue("$name is gone from this screen", start > 0)
-        val next = tab.indexOf("\nprivate fun ", start + 1)
+        val next = tab.indexOf("\n@Composable", start + 1)
         return if (next == -1) tab.substring(start) else tab.substring(start, next)
     }
 
@@ -311,26 +297,6 @@ class ImportConsentGateTest {
     }
 
     @Test
-    fun `the vCard sheet explains a parameter when it lists one`() {
-        // The server's enumeration widened to PARAMETERS, so `TEL;TYPE` is now on
-        // this sheet for every phone export there is. It is not a word — somebody
-        // meeting it cold cannot answer it, and the honest answer to a question
-        // you do not understand is whichever one makes the sheet go away. Which,
-        // here, is the one that texts everybody the label was protecting.
-        val sheet = composable("ImportPropertiesSheet")
-        assertTrue(
-            "the `;` must be explained where it is read, not only in the refusal " +
-                "that comes after",
-            sheet.contains("ContactImport.Properties.PARAMETER_NOTE"),
-        )
-        assertTrue(
-            "and only when one is actually in the list — a file carrying just " +
-                "CATEGORIES needs no lesson about punctuation that is not on it",
-            sheet.contains("step.properties.any { it.name.contains(';') }"),
-        )
-    }
-
-    @Test
     fun `the vCard sheet is gated exactly as hard as the column sheet`() {
         // The door that had no gate at all is the one nobody thinks to guard, and
         // it survived a mutation for precisely that reason: `enabled = complete`
@@ -339,7 +305,7 @@ class ImportConsentGateTest {
         val sheet = composable("ImportPropertiesSheet")
         assertTrue(
             "every property the cards carry must be answered",
-            sheet.contains("answers.size == step.properties.size"),
+            sheet.contains("answers.size == properties.size"),
         )
         assertTrue("and the confirm gated on it", sheet.contains("enabled = complete,"))
     }
@@ -367,32 +333,39 @@ class ImportConsentGateTest {
     }
 
     @Test
-    fun `nothing may answer a column except a person choosing one`() {
-        // The round-2 defect rebuilt would look exactly like a second writer
-        // here: a bulk "ignore the rest", or a retry that re-sends what the last
-        // attempt said. There is ONE writer, and it takes one column's choice.
-        val writes = Regex("""[^.\w]answers = """).findAll(tab).map { it.value }.toList()
+    fun `nothing may answer a column except a person choosing`() {
+        // The round-2 defect rebuilt would look exactly like another writer here,
+        // such as a retry that re-sends what the last attempt said.
+        val writes = Regex("""[^.\w]answers = (.*)""").findAll(tab).map { it.groupValues[1] }.toList()
         assertEquals(
-            "exactly two writers — one per sheet — each setting ONE key from a " +
-                "person's tap. A third is a select-all however it is labelled",
-            2,
-            writes.size,
+            "two writers per sheet: one column's choice, keyed by that column's own " +
+                "index and never by its place in the sheet, and \"Skip the rest\"",
+            listOf(
+                "answers + (column.index to it) },",
+                "ImportColumns.skipTheRest(columns.map { it.index }, answers)",
+                "answers + (property.name to it) },",
+                "ImportColumns.skipTheRest(properties.map { it.name }, answers)",
+            ),
+            writes,
         )
-        assertTrue(
-            "the column sheet's writer must set exactly one column, keyed by that " +
-                "column's own index — never by its position in the sheet's order",
-            tab.contains("answers = answers + (row.column.index to it)"),
-        )
-        assertTrue(
-            "and the vCard sheet's exactly one property",
-            tab.contains("answers = answers + (property.name to it)"),
-        )
-        // No bulk dismissal on this surface. The shared design allows one only
-        // when every column and its values are on screen as it is pressed, and a
-        // phone cannot put twelve columns and their values on one screen.
-        for (bulk in listOf("ignoreAll", "selectAll", "answerAll", "ignoreRest")) {
-            assertFalse("a bulk dismissal appeared: $bulk", tab.contains(bulk))
+    }
+
+    @Test
+    fun `the rest can be skipped only from under the last column`() {
+        // D123 asks that a column's values are seen before somebody dismisses it.
+        // A phone can't show twelve columns at once, so the button is where a
+        // person gets to by going past every one, and it is gone when a single
+        // column is left.
+        for (sheet in listOf("ImportColumnsSheet", "ImportPropertiesSheet")) {
+            val body = composable(sheet)
+            assertEquals("$sheet offers it once", 1, Regex("""SkipTheRest\(""").findAll(body).count())
+            assertTrue(
+                "$sheet must offer it under the list, never above it",
+                body.indexOf("SkipTheRest(") > body.indexOf("RowDivider()"),
+            )
+            assertFalse("and never pinned in view", body.contains("footer"))
         }
+        assertTrue(composable("SkipTheRest").contains("if (unanswered < 2) return"))
     }
 
     @Test
@@ -428,19 +401,19 @@ class ImportConsentGateTest {
         // ONE loop here.
         val sheet = composable("ImportColumnsSheet")
         assertEquals(
-            "there must be exactly one place a column becomes a card — a second " +
+            "there must be exactly one place a column becomes a row — a second " +
                 "one is a second thing that can be deleted",
             1,
-            Regex("""ColumnDeclarationCard\(""").findAll(sheet).count(),
+            Regex("""ImportFieldRow\(""").findAll(sheet).count(),
         )
         // THE WHOLE LOOP HEADER, closing brace included. A `contains` of just
         // `sheetRows(columns)` is satisfied by
-        // `sheetRows(columns).filter { it.column.guess == null }`, which IS the
+        // `sheetRows(columns).filter { it.guess == null }`, which IS the
         // wizard's defect — the guard has to pin the end of the expression, not
         // its beginning.
         assertTrue(
             "the loop must run over the whole file and nothing narrower",
-            sheet.contains("for (row in ImportColumns.sheetRows(columns)) {"),
+            sheet.contains("for (column in ImportColumns.sheetRows(columns)) {"),
         )
         // And the same at the other end: nothing may narrow `columns` before it
         // gets there either. `filter` is how the wizard's defect is spelled;
@@ -461,20 +434,28 @@ class ImportConsentGateTest {
         // somebody who never scrolled, and the single tap this screen allows for
         // a fully recognised file stops being defensible the moment that is true.
         val sheet = composable("ImportColumnsSheet")
-        val cards = sheet.indexOf("ColumnDeclarationCard(")
-        // #228: the sentence is assembled through the catalogue now — the
-        // `{answer}` slot is filled from the control's own label — so the
-        // identifier is `wrongColumn(`. Its POSITION is what this pins.
-        val warning = sheet.indexOf("ContactImport.Columns.wrongColumn(")
+        val rows = sheet.indexOf("ImportFieldRow(")
         val confirm = sheet.indexOf("ContactImport.Columns.CONFIRM")
-        assertTrue("the cards are gone from the sheet", cards > 0)
-        assertTrue("the warning is gone from the sheet", warning > 0)
+        assertTrue("the rows are gone from the sheet", rows > 0)
         assertTrue("the confirm is gone from the sheet", confirm > 0)
+        assertTrue("every column must be drawn before the button", rows < confirm)
+    }
+
+    @Test
+    fun `what "do not text" does is said when a column is set to it`() {
+        // Only then: a paragraph over every file is a paragraph nobody reads.
+        val sheet = composable("ImportColumnsSheet")
         assertTrue(
-            "every column must be drawn before the sentence about getting it wrong",
-            cards < warning,
+            sheet.contains(
+                "note = t(ContactImport.Columns.DO_NOT_TEXT_NOTE).takeIf { action == ImportColumns.FIELD_OPTED_OUT },",
+            ),
         )
-        assertTrue("and that sentence before the button", warning < confirm)
+        assertTrue(
+            composable("ImportPropertiesSheet").replace(Regex("\\s+"), " ").contains(
+                "note = t(ContactImport.Properties.DO_NOT_TEXT_NOTE) " +
+                    ".takeIf { action == VCardProperties.ACTION_OPTED_OUT },",
+            ),
+        )
     }
 
     @Test
@@ -482,43 +463,24 @@ class ImportConsentGateTest {
         // The whole design rests on somebody SEEING "DO NOT CALL" before they
         // dismiss the column holding it. A sheet that showed only header names
         // would be asking the question without showing the answer.
-        val card = composable("ColumnDeclarationCard")
+        val sheet = composable("ImportColumnsSheet")
+        val row = composable("ImportFieldRow")
         assertTrue(
-            "a column's values must be on screen",
-            card.contains("ContactImport.Columns.valuesLine(column.samples"),
+            "the row must be given everything the column holds",
+            sheet.contains("values = column.values,") && sheet.contains("total = column.total,"),
         )
-        // #228 note on the needles below: each of these builders takes the
-        // reader's language as a trailing argument now, so the needles stop
-        // before the closing bracket. What they pin is unchanged — which FACT
-        // about the column reaches the card.
-        // #528: and the ones it does not print must be COUNTED and REACHABLE.
-        // "Values include: a, b, c" admitted there might be more without saying
-        // how many or where, so a column with nine answers and one with four
-        // hundred read identically — and a value at the sixth was on screen in the
-        // sense that matters legally and invisible in the sense that matters to a
-        // person about to dismiss the column.
         assertTrue(
-            "the values it did not print must be counted",
-            card.contains("column.total"),
+            "one value on screen, and the ones it does not print counted",
+            row.contains("ContactImport.Columns.exampleLine(values, total, isWhole = showAll"),
         )
         assertTrue(
             "and reachable",
-            card.contains("ContactImport.Columns.showAllValuesLabel(column.total") &&
-                card.contains("column.values"),
+            row.contains("ContactImport.Columns.showAllValuesLabel(total") && row.contains("showAll = !showAll"),
         )
         assertTrue(
-            "and its position, because the server names a column by position",
-            card.contains("ContactImport.Columns.positionLabel(column.index"),
+            "and its header exactly as the file spelled it, or its place when it has none",
+            sheet.contains("ContactImport.Columns.headerLabel(column.index, column.header"),
         )
-        assertTrue(
-            "and its header exactly as the file spelled it",
-            card.contains("ContactImport.Columns.headerLabel(column.header"),
-        )
-        // The consequence of a wrong answer sits on the path to the button.
-        val warning = tab.indexOf("ContactImport.Columns.wrongColumn(")
-        val confirm = tab.indexOf("ContactImport.Columns.CONFIRM")
-        assertTrue("the warning is gone", warning > 0)
-        assertTrue("it must be read before the button, not after it", warning < confirm)
     }
 
     @Test

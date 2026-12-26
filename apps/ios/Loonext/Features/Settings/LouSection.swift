@@ -6,6 +6,21 @@ private let nearLimitShare = 0.8
 /// From here the sentence about the business shows how much room is left.
 private let descriptionNearMax = 240
 
+/// The rows, in order: where the settings search scrolls to, and the skill.
+private let louRows: [(anchor: String, key: String)] = [
+    ("ai-replies", "suggest_reply"),
+    ("ai-catchup", "thread_summary"),
+    ("ai-task", "enrich"),
+    ("ai-voicemail", "voicemail_transcript"),
+    ("ai-intake", "voicemail_intake"),
+    ("ai-wrapup", "call_wrapup"),
+]
+
+/// What somebody sees: all of it with a switch, or only what is on when they can't change it.
+func louRowsShown(_ settings: CompanyAiSettings, canEdit: Bool) -> [(anchor: String, key: String)] {
+    louRows.filter { canEdit || louSkills[$0.key]?.isOn(settings) == true }
+}
+
 /// Everything Lou does and its switches: the whole of the Lou tab, and Settings, Lou.
 @MainActor
 struct LouSectionView: View {
@@ -55,36 +70,42 @@ struct LouSectionView: View {
     private func content(_ settings: CompanyAiSettings) -> some View {
         let description = settings.business_description ?? ""
         if canEdit || !description.isEmpty {
-            BusinessDescription(saved: description, canEdit: canEdit) { words in
-                try await save(description: words)
-                change { $0.business_description = words }
+            SettingsRowAnchor(anchor: "ai-business") {
+                if canEdit {
+                    BusinessDescription(saved: description) { words in
+                        try await save(description: words)
+                        change { $0.business_description = words }
+                    }
+                } else {
+                    BusinessHeading()
+                    Text(description)
+                        .font(.golos(13.5))
+                        .foregroundStyle(BrandColor.ink)
+                        .padding(.top, 2)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 8)
+        }
+        let rows = louRowsShown(settings, canEdit: canEdit)
+        if !rows.isEmpty {
+            SettingsCard {
+                ForEach(rows, id: \.key) { row in
+                    if row.key != rows.first?.key { RowDivider() }
+                    SettingsRowAnchor(anchor: row.anchor) { skillRow(row.key, settings) }
+                }
             }
         }
-        PaperCard {
-            VStack(alignment: .leading, spacing: 0) {
-                SettingsRowAnchor(anchor: "ai-replies") { row("suggest_reply", settings, isFirst: true) }
-                SettingsRowAnchor(anchor: "ai-catchup") { row("thread_summary", settings) }
-                SettingsRowAnchor(anchor: "ai-task") { row("enrich", settings) }
-                SettingsRowAnchor(anchor: "ai-voicemail") { row("voicemail_transcript", settings) }
-                SettingsRowAnchor(anchor: "ai-intake") { row("voicemail_intake", settings) }
-                SettingsRowAnchor(anchor: "ai-wrapup") { row("call_wrapup", settings) }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
         if !canEdit {
             ReadOnlyLine(t("shell.louOwnersOnly"))
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 18)
                 .padding(.top, 4)
         }
     }
 
     @ViewBuilder
-    private func row(_ key: String, _ settings: CompanyAiSettings, isFirst: Bool = false) -> some View {
+    private func skillRow(_ key: String, _ settings: CompanyAiSettings) -> some View {
         if let skill = louSkills[key] {
-            if !isFirst { RowDivider() }
             SkillRow(
                 skill: skill,
                 isOn: skill.isOn(settings),
@@ -149,6 +170,10 @@ private struct SkillRow: View {
         AppStrings.translate(appLocale, key, vars)
     }
 
+    private var how: String {
+        t(skill.how, ["button": skill.button.map { t($0) } ?? ""])
+    }
+
     private var limitLine: String? {
         guard isOn, let usage, usage.cap > 0,
               Double(usage.used) >= Double(usage.cap) * nearLimitShare
@@ -161,13 +186,12 @@ private struct SkillRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            LabeledToggleRow(
-                label: t(skill.name),
-                supporting: t(skill.how, ["button": skill.button.map { t($0) } ?? ""]),
-                isOn: isOn,
-                enabled: canEdit,
-                onChange: turn
-            )
+            if canEdit {
+                LabeledToggleRow(label: t(skill.name), supporting: how, isOn: isOn, onChange: turn)
+            } else {
+                SettingRow(label: t(skill.name), hint: how)
+                    .padding(.vertical, 4)
+            }
             if let limitLine {
                 Text(limitLine)
                     .font(.golos(12))
@@ -190,9 +214,18 @@ private struct SkillRow: View {
     }
 }
 
+private struct BusinessHeading: View {
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        Text(AppStrings.translate(appLocale, "shell.louBusinessLabel"))
+            .font(.golos(13.5, weight: .semibold))
+            .foregroundStyle(BrandColor.ink)
+    }
+}
+
 /// The one sentence Lou may repeat about the business, saved as it is typed.
 private struct BusinessDescription: View {
-    let canEdit: Bool
     let onSave: @MainActor (String) async throws -> Void
 
     @State private var text: String
@@ -204,8 +237,7 @@ private struct BusinessDescription: View {
     @Environment(\.appLocale) private var appLocale
     @Environment(\.scenePhase) private var scenePhase
 
-    init(saved: String, canEdit: Bool, onSave: @escaping @MainActor (String) async throws -> Void) {
-        self.canEdit = canEdit
+    init(saved: String, onSave: @escaping @MainActor (String) async throws -> Void) {
         self.onSave = onSave
         _text = State(initialValue: saved)
         _autosave = State(initialValue: DebouncedTextSave(saved))
@@ -221,37 +253,35 @@ private struct BusinessDescription: View {
     }
 
     var body: some View {
-        SettingsCard(title: t("shell.louBusinessLabel"), anchor: "ai-business") {
-            VStack(alignment: .leading, spacing: 6) {
-                TextField(
-                    t("shell.louBusinessLabel"),
-                    text: Binding(
-                        get: { text },
-                        set: { next in
-                            guard next.count <= businessDescriptionMax, next != text else { return }
-                            text = next
-                            isSaved = nil
-                            autosave.schedule(next, save: persist)
-                        }
-                    ),
-                    prompt: Text(t("shell.louBusinessPlaceholder")),
-                    axis: .vertical
-                )
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(2 ... 5)
-                .disabled(!canEdit)
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(notes)
-                    Spacer(minLength: 0)
-                    if text.count >= descriptionNearMax {
-                        Text(verbatim: "\(text.count) / \(businessDescriptionMax)")
-                            .fixedSize()
+        VStack(alignment: .leading, spacing: 6) {
+            BusinessHeading()
+            TextField(
+                t("shell.louBusinessLabel"),
+                text: Binding(
+                    get: { text },
+                    set: { next in
+                        guard next.count <= businessDescriptionMax, next != text else { return }
+                        text = next
+                        isSaved = nil
+                        autosave.schedule(next, save: persist)
                     }
+                ),
+                prompt: Text(t("shell.louBusinessPlaceholder")),
+                axis: .vertical
+            )
+            .textFieldStyle(.roundedBorder)
+            .lineLimit(2 ... 5)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(notes)
+                Spacer(minLength: 0)
+                if text.count >= descriptionNearMax {
+                    Text(verbatim: "\(text.count) / \(businessDescriptionMax)")
+                        .fixedSize()
                 }
-                .font(.golos(12))
-                .foregroundStyle(BrandColor.muted600)
-                InlineError(error)
             }
+            .font(.golos(12))
+            .foregroundStyle(BrandColor.muted600)
+            InlineError(error)
         }
         .onDisappear { autosave.flush() }
         .onChange(of: scenePhase) { _, phase in

@@ -550,3 +550,15 @@ func consentLine(
     }
     return AppStrings.translate(locale, "contactsTasks.consentRecorded") + suffix
 }
+
+extension Contact {
+    /// The server answers a new number and one it already had the same way. Only the second has
+    /// been changed by somebody.
+    var wasAlreadyHere: Bool { updated_by_user_id != nil }
+
+    /// The name, or the number of somebody without one.
+    var displayName: String {
+        guard let name, !name.isBlank else { return formatPhone(phone_e164) }
+        return name
+    }
+}

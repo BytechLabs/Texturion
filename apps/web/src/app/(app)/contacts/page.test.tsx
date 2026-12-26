@@ -23,8 +23,11 @@ vi.mock("@/components/contacts/contacts-actions", () => ({
   ),
   NewContactAction: () => null,
 }));
-vi.mock("@/components/contacts/duplicate-contacts-card", () => ({
-  DuplicateContactsCard: () => null,
+vi.mock("@/components/contacts/duplicate-contacts", () => ({
+  DuplicateContacts: () => null,
+}));
+vi.mock("@/components/contacts/import-contacts-dialog", () => ({
+  ImportContactsDialog: () => null,
 }));
 vi.mock("@/components/contacts/contacts-table", async (importOriginal) => ({
   ...(await importOriginal<typeof ContactsTableModule>()),
