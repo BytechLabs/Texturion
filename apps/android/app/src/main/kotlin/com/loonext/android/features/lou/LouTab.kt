@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -182,6 +183,7 @@ private fun AskField(isWaiting: Boolean, onAsk: (String) -> Unit) {
     var draft by rememberSaveable { mutableStateOf("") }
     val question = draft.trim()
     val label = t("shell.louAskSend")
+    val focus = LocalFocusManager.current
     Surface(
         shape = RoundedCornerShape(26.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -202,6 +204,8 @@ private fun AskField(isWaiting: Boolean, onAsk: (String) -> Unit) {
                 onClick = {
                     onAsk(question)
                     draft = ""
+                    // The keyboard would cover the answer.
+                    focus.clearFocus()
                 },
                 enabled = question.isNotEmpty() && !isWaiting,
                 modifier = Modifier.padding(start = 4.dp).touchTarget(),

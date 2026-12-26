@@ -28,7 +28,7 @@ private let sourceStates: [String: SourceState] = [
     "done": SourceState(name: "contactsTasks.timelineDone", icon: "checkmark"),
     "paid": SourceState(name: "payments.statePaid", icon: "checkmark"),
     "accepted": SourceState(name: "quotes.statusAccepted", icon: "checkmark"),
-    "refunded": SourceState(name: "payments.stateRefunded", icon: "exclamationmark.triangle", tone: .warn),
+    "refunded": SourceState(name: "payments.stateRefunded", icon: "arrow.uturn.backward"),
     "disputed": SourceState(name: "payments.stateDisputed", icon: "exclamationmark.triangle", tone: .warn),
     "cancelled": SourceState(name: "payments.stateCancelled", icon: "xmark"),
     "declined": SourceState(name: "quotes.statusDeclined", icon: "xmark"),
@@ -182,6 +182,10 @@ func sourceValue(
         guard let date = TaskRepeatDraft.parseDay(String(at.prefix(10)), calendar: calendar) else { return nil }
         let day = TimestampFormat.shortDate(date, locale: locale, timeZone: timeZone)
         return TimedText(visible: day, spoken: day)
+    }
+    if source.hour_only, let date = parseWireTimestamp(at) {
+        let hour = TimestampFormat.clock(date, locale: locale, timeZone: timeZone)
+        return timedText(locale: locale, now: now, timeZone: timeZone, drawTime: { _ in hour }) { time in time(at) }
     }
     // A task is ahead of now, so its day and hour are what matters.
     guard source.kind == "task" else {

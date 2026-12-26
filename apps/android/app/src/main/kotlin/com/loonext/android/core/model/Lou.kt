@@ -28,6 +28,8 @@ data class LouSource(
     val at: String? = null,
     /** Whether [at] is a day without a time. */
     val all_day: Boolean = false,
+    /** Whether the answer already says the day. */
+    val hour_only: Boolean = false,
     val amount_cents: Int? = null,
     val currency: String? = null,
     /** How it ended, such as done, paid or accepted, or that it is late. Null for anything else open. */

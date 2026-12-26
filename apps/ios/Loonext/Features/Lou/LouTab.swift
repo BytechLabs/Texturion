@@ -198,6 +198,7 @@ private struct AskField: View {
     let onAsk: @MainActor (String) -> Void
 
     @State private var draft = ""
+    @FocusState private var isTyping: Bool
 
     @Environment(\.appLocale) private var appLocale
 
@@ -215,10 +216,13 @@ private struct AskField: View {
             .lineLimit(1 ... 6)
             .font(.golos(16))
             .padding(.vertical, 12)
+            .focused($isTyping)
             .accessibilityLabel(label)
             Button {
                 onAsk(question)
                 draft = ""
+                // The keyboard would cover the answer.
+                isTyping = false
             } label: {
                 Image(systemName: "arrow.up")
                     .font(.scaled(IconSize.standard, weight: .semibold))

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CREW_QUESTIONS } from "./crew-questions";
 import { LOOK_GUIDE, parseLook, runLook } from "./lookups";
 import type { LouRead } from "./lookups";
-import { LouRecords, withoutTheName } from "./records";
+import { LouRecords, rowsUnder } from "./records";
 import type { LouSource } from "./records";
 import { SAMPLE_ASKER, SAMPLE_NOW, SAMPLE_TIMEZONE, sampleRead } from "./sample-workspace";
 
@@ -41,12 +41,13 @@ describe("what Lou is shown for a crew's questions", () => {
 describe("the rows behind an answer", () => {
   const row = (kind: LouSource["kind"], title: string, text: string) => ({ kind, title, text }) as LouSource;
   const dana = [row("payment", "Dana Reyes", "Gutter repair"), row("task", "Clean the gutter", "Dana Reyes"),
-    row("conversation", "Dana Reyes", "Morning!"), row("photo", "", "")];
+    row("conversation", "Dana Reyes", "Morning!")];
+  const dayOf = (at: string) => at.slice(0, 10);
   const titles = (rows: LouSource[]) => rows.map(({ title, text }) => [title, text]);
 
   it("leads with what each one is for, once the answer has named the only customer", () => {
-    expect(titles(withoutTheName(dana, "Dana has paid for the gutter."))).toEqual([
-      ["Gutter repair", ""], ["Clean the gutter", ""], ["Dana Reyes", "Morning!"], ["", ""],
+    expect(titles(rowsUnder("Dana has paid for the gutter.", dana, dayOf))).toEqual([
+      ["Gutter repair", ""], ["Clean the gutter", ""], ["Dana Reyes", "Morning!"],
     ]);
   });
 
@@ -56,7 +57,22 @@ describe("the rows behind an answer", () => {
     ["there is one row", dana.slice(0, 1), "Dana owes $450."],
     ["a task has no customer", [...dana, row("task", "Wash the van", "")], "Dana is waiting."],
   ])("keeps the name when %s", (_why, rows, answer) => {
-    expect(withoutTheName(rows, answer)).toEqual(rows);
+    expect(rowsUnder(answer, rows, dayOf)).toEqual(rows);
+  });
+
+  it("leaves the day out when the whole list is one day", () => {
+    const visit = (at: string) => ({ ...row("task", "Clean the gutter", at), at, all_day: false });
+    const hours = (...days: string[]) =>
+      rowsUnder("Two visits.", days.map((at) => visit(at)), dayOf).map((entry) => Boolean(entry.hour_only));
+    expect(hours("2026-01-06T14:00:00Z", "2026-01-06T16:00:00Z")).toEqual([true, true]);
+    expect(hours("2026-01-06T14:00:00Z", "2026-01-07T16:00:00Z")).toEqual([false, false]);
+    expect(hours("2026-01-06T14:00:00Z")).toEqual([false]);
+  });
+
+  it("shows a few things about one customer, and every one of a list", () => {
+    expect(rowsUnder("It is all paid.", [...dana, row("photo", "", ""), row("call", "Dana Reyes", "")], dayOf)).toEqual(dana);
+    const tasks = Array.from({ length: 6 }, () => row("task", "Clean the gutter", "Dana Reyes"));
+    expect(rowsUnder("Dana has six tasks.", tasks, dayOf)).toHaveLength(6);
   });
 });
 

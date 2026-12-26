@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.outlined.PhoneCallback
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -39,6 +40,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.LouSource
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.settings.PillTone
 import com.loonext.android.features.settings.StatusPill
 import com.loonext.android.features.settings.billingCurrencyOrNull
@@ -54,6 +56,7 @@ import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.TimedText
 import com.loonext.android.ui.common.timedText
 import java.time.LocalDate
+import java.time.ZoneId
 
 private val QUESTION_SHAPE = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)
 
@@ -78,7 +81,7 @@ private val STATES = mapOf(
     "done" to SourceState("contactsTasks.timelineDone", Icons.Outlined.Check),
     "paid" to SourceState("payments.statePaid", Icons.Outlined.Check),
     "accepted" to SourceState("quotes.statusAccepted", Icons.Outlined.Check),
-    "refunded" to SourceState("payments.stateRefunded", Icons.Outlined.WarningAmber, PillTone.Warn),
+    "refunded" to SourceState("payments.stateRefunded", Icons.AutoMirrored.Outlined.Undo),
     "disputed" to SourceState("payments.stateDisputed", Icons.Outlined.WarningAmber, PillTone.Warn),
     "cancelled" to SourceState("payments.stateCancelled", Icons.Outlined.Close),
     "declined" to SourceState("quotes.statusDeclined", Icons.Outlined.Close),
@@ -192,6 +195,13 @@ private fun sourceValue(source: LouSource): TimedText? {
     if (source.all_day) {
         val day = runCatching { LocalDate.parse(at.take(10)) }.getOrNull() ?: return null
         return TimestampFormat.shortDate(day, locale).let { TimedText(it, it) }
+    }
+    if (source.hour_only) {
+        return timedText(
+            label = { iso ->
+                parseServerTime(iso)?.let { TimestampFormat.clock(it, ZoneId.systemDefault(), locale) }.orEmpty()
+            },
+        ) { time -> time(at) }
     }
     // A task is ahead of now, so its day and hour are what matters.
     if (source.kind == "task") {

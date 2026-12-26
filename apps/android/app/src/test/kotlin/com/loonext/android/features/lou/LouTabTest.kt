@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -52,10 +53,11 @@ private const val ANSWER = "Two customers owe you $630 in total."
 private fun row(
     kind: String, id: String, title: String, text: String = "", at: String? = "2026-12-19T15:00:00Z", day: Boolean = false,
     cents: Int? = null, state: String? = null, conversation: String? = "c1", message: String? = null, ours: Boolean = false,
+    hourOnly: Boolean = false,
 ): String {
     fun quoted(value: String?) = value?.let { "\"$it\"" }
     return """{"kind":"$kind","id":"$id","conversation_id":${quoted(conversation)},"message_id":${quoted(message)},
-        "title":"$title","text":"$text","from_crew":$ours,"at":${quoted(at)},"all_day":$day,"amount_cents":$cents,
+        "title":"$title","text":"$text","from_crew":$ours,"at":${quoted(at)},"all_day":$day,"hour_only":$hourOnly,"amount_cents":$cents,
         "currency":${quoted("usd".takeIf { cents != null })},"state":${quoted(state)}}"""
 }
 
@@ -69,24 +71,30 @@ private val FRENCH_ROWS = listOf(
     row("payment", "p2", "Marcus Bell", "Marches du balcon", cents = 18_000, conversation = "c3"),
 ).toString()
 
-/** Everything about one customer: what has ended is signed, what is open isn't. */
 private val STORY = listOf(
     row("quote", "q1", "Kitchen repaint", cents = 90_000, state = "accepted"),
     row("payment", "p0", "Kitchen repaint, first half", cents = 45_000, state = "paid"),
-    row("payment", "p1", "Kitchen repaint, second half", cents = 45_000),
-    row("task", "t8", "Buy the primer", at = "2026-12-21", day = true, state = "done"),
-    row("task", "t9", "Repaint the kitchen", at = "2027-01-08", day = true),
-    row("photo", "f1", ""),
+    row("conversation", "c1", "Dana Whitcomb", "Half up front, and half when it's done?", at = "2026-12-10T15:00:00Z", ours = true),
 ).toString()
 
 private val TROUBLE = listOf(
     row("quote", "q2", "Porch steps", cents = 60_000, state = "declined"),
-    row("payment", "p5", "Sample colours", cents = 4_000, state = "refunded"),
     row("task", "t7", "Buy the primer", at = "2026-12-21", day = true, state = "late"),
-    row("conversation", "c1", "Dana Whitcomb", "The porch comes to $600.", at = "2020-01-08T15:00:00Z", ours = true),
-    row("conversation", "c4", "Dana Whitcomb", "That is too much for me.", at = "2020-01-09T15:00:00Z"),
-    row("note", "c1", "Dana Whitcomb", "Ask again in spring", at = "2020-01-10T15:00:00Z"),
+    row("conversation", "c4", "Dana Whitcomb", "The porch is too much for me.", at = "2026-12-18T15:00:00Z"),
 ).toString()
+
+/** The signs the pictures don't have. */
+private val OTHER_SIGNS = listOf(
+    row("payment", "p5", "Sample colours", cents = 4_000, state = "refunded"),
+    row("task", "t8", "Wash the rollers", at = "2026-12-21", day = true, state = "done"),
+    row("note", "c1", "Dana Whitcomb", "Ask again in spring"),
+    row("photo", "f1", ""),
+).toString()
+
+private val TOMORROW = listOf(
+    "Repaint the kitchen" to "Dana Whitcomb", "Sand the porch steps" to "Marcus Bell", "Look at the ceiling" to "Priya Nair",
+    "Second coat in the hall" to "Tom Walsh", "Pick up the scaffolding" to "", "Price the garage door" to "Ola Berg",
+).mapIndexed { index, (title, who) -> row("task", "b$index", title, who, at = "2027-01-08T${14 + index}:00:00Z", hourOnly = true) }.toString()
 
 private val OTHERS = listOf(
     row("payment", "p1", "Dana Whitcomb", "Kitchen repaint, second half", cents = 45_000),
@@ -279,31 +287,55 @@ class LouTabTest {
         assertEquals(listOf("call s1", "contact k1"), opened)
     }
 
+    private fun type(question: String) {
+        waitFor(OWED)
+        compose.onNode(hasSetTextAction()).performTextInput(question)
+        send.performClick()
+    }
+
     @Test
-    fun `what has ended is signed, and what is open isn't`() {
+    fun `what has ended is signed, and the crew's own words are marked`() {
         reply("Dana agreed to $900 for the kitchen, half up front and half at the end. The first half is paid.", STORY)
         show()
-        waitFor(OWED)
-        compose.onNode(hasSetTextAction()).performTextInput("What did we agree with Dana?")
-        send.performClick()
+        type("What did we agree with Dana?")
         waitFor("The first half is paid")
-        for (sign in listOf("Accepted", "Paid", "Done", "Photo")) compose.onNodeWithText(sign).performScrollTo().assertExists()
-        compose.onNodeWithText("Waiting").assertDoesNotExist()
+        for (words in listOf("Accepted", "Paid", "You: Half up front, and half when it's done?")) {
+            compose.onNodeWithText(words).performScrollTo().assertExists()
+        }
+        // The keyboard would cover the answer.
+        compose.onNode(hasSetTextAction()).assertIsNotFocused()
         keep("lou-ask-story")
     }
 
     @Test
     fun `what went wrong or is late looks unlike what is finished`() {
-        reply("Dana turned down the porch, and the primer is late.", TROUBLE)
+        reply("Dana turned down the porch, and buying the primer is late.", TROUBLE)
         show()
-        waitFor(OWED)
-        compose.onNode(hasSetTextAction()).performTextInput("How are things with Dana?")
-        send.performClick()
+        type("How are things with Dana?")
         waitFor("turned down the porch")
-        for (words in listOf("Declined", "Refunded", "Overdue", "Note", "You: The porch comes to $600.", "That is too much for me.")) {
+        for (words in listOf("Declined", "Overdue", "The porch is too much for me.")) {
             compose.onNodeWithText(words).performScrollTo().assertExists()
         }
         keep("lou-ask-trouble")
+    }
+
+    @Test
+    fun `a refund, a finished task, a note and a photo each say so`() {
+        reply("Here is the rest.", OTHER_SIGNS)
+        show()
+        type("What else?")
+        waitFor("Here is the rest.")
+        for (words in listOf("Refunded", "Done", "Note", "Photo")) compose.onNodeWithText(words).performScrollTo().assertExists()
+    }
+
+    @Test
+    fun `a list shows every one`() {
+        reply("Six tasks are booked on Friday.", TOMORROW)
+        show()
+        type("What is booked for Friday?")
+        waitFor("Six tasks are booked on Friday.")
+        keep("lou-ask-list")
+        compose.onNodeWithText("Price the garage door").performScrollTo().assertExists()
     }
 
     private fun shoot(name: String, dark: Boolean = false, locale: String = MessageLocale.EN, question: String = OWED) {

@@ -19,12 +19,12 @@ final class LouTabTests: XCTestCase {
 
     private func row(
         _ kind: String, _ id: String, _ title: String, _ text: String = "", at: String = "2026-12-19T15:00:00Z",
-        cents: Int? = nil, state: String? = nil, message: String? = nil, ours: Bool = false
+        cents: Int? = nil, state: String? = nil, message: String? = nil, ours: Bool = false, hourOnly: Bool = false
     ) -> JSONValue {
         .object([
             "kind": .string(kind), "id": .string(id), "title": .string(title), "text": .string(text),
             "conversation_id": .string("c1"), "message_id": message.map(JSONValue.string) ?? .null,
-            "from_crew": .bool(ours), "at": .string(at), "all_day": .bool(at.count == 10),
+            "from_crew": .bool(ours), "at": .string(at), "all_day": .bool(at.count == 10), "hour_only": .bool(hourOnly),
             "amount_cents": cents.map { .number(Double($0)) } ?? .null,
             "currency": cents == nil ? .null : .string("usd"), "state": state.map(JSONValue.string) ?? .null,
         ])
@@ -50,27 +50,41 @@ final class LouTabTests: XCTestCase {
         ])
     }
 
-    /// Everything about one customer: what has ended is signed, what is open isn't.
     private var story: String {
         reply("Dana agreed to $900 for the kitchen, half up front and half at the end. The first half is paid.", [
             row("quote", "q1", "Kitchen repaint", cents: 90_000, state: "accepted"),
             row("payment", "p0", "Kitchen repaint, first half", cents: 45_000, state: "paid"),
-            row("payment", "p1", "Kitchen repaint, second half", cents: 45_000),
-            row("task", "t8", "Buy the primer", at: "2026-12-21", state: "done"),
-            row("task", "t9", "Repaint the kitchen", at: "2027-01-08"),
-            row("conversation", "c1", "Dana Whitcomb", "Half now is fine", at: "2020-01-08T15:00:00Z", message: "m7"),
-            row("photo", "f1", ""),
+            row("conversation", "c1", "Dana Whitcomb", "Half up front, and half when it is done?",
+                at: "2026-12-10T15:00:00Z", message: "m7", ours: true),
         ])
     }
 
     private var trouble: String {
-        reply("Dana turned down the porch, and the primer is late.", [
+        reply("Dana turned down the porch, and buying the primer is late.", [
             row("quote", "q2", "Porch steps", cents: 60_000, state: "declined"),
-            row("payment", "p5", "Sample colours", cents: 4_000, state: "refunded"),
             row("task", "t7", "Buy the primer", at: "2026-12-21", state: "late"),
-            row("conversation", "c1", "Dana Whitcomb", "The porch comes to $600.", at: "2020-01-08T15:00:00Z", ours: true),
-            row("conversation", "c4", "Dana Whitcomb", "That is too much for me.", at: "2020-01-09T15:00:00Z"),
-            row("note", "c1", "Dana Whitcomb", "Ask again in spring", at: "2020-01-10T15:00:00Z"),
+            row("conversation", "c4", "Dana Whitcomb", "The porch is too much for me.", at: "2026-12-18T15:00:00Z"),
+        ])
+    }
+
+    private var booked: String {
+        let visits = [
+            ("Repaint the kitchen", "Dana Whitcomb"), ("Sand the porch steps", "Marcus Bell"),
+            ("Look at the ceiling", "Priya Nair"), ("Second coat in the hall", "Tom Walsh"),
+            ("Pick up the scaffolding", ""), ("Price the garage door", "Ola Berg"),
+        ]
+        return reply("Six tasks are booked on Friday.", visits.enumerated().map { index, visit in
+            row("task", "b\(index)", visit.0, visit.1, at: "2027-01-08T\(14 + index):00:00Z", hourOnly: true)
+        })
+    }
+
+    /// The signs and kinds the other pictures don't have.
+    private var otherSigns: String {
+        reply("Here is the rest.", [
+            row("payment", "p5", "Sample colours", cents: 4_000, state: "refunded"),
+            row("task", "t8", "Wash the rollers", at: "2026-12-21", state: "done"),
+            row("note", "c1", "Dana Whitcomb", "Ask again in spring"),
+            row("photo", "f1", ""),
         ])
     }
 
@@ -167,10 +181,18 @@ final class LouTabTests: XCTestCase {
 
     func testARowShowsItsAmountOrElseItsDate() throws {
         let sources = try JSONDecoder().decode(LouAnswer.self, from: Data(story.utf8)).sources
-        XCTAssertEqual(sources.map(\.state), ["accepted", "paid", nil, "done", nil, nil, nil])
+        XCTAssertEqual(sources.map(\.state), ["accepted", "paid", nil])
+        XCTAssertEqual(sources.map(\.from_crew), [false, false, true])
         XCTAssertEqual(sourceValue(sources[1], locale: MessageLocale.en)?.visible, "$450")
-        XCTAssertEqual(sourceValue(sources[4], locale: MessageLocale.en)?.visible, "Jan 8")
-        XCTAssertNotNil(sourceValue(sources[5], locale: MessageLocale.en))
+        XCTAssertNotNil(sourceValue(sources[2], locale: MessageLocale.en))
+        let late = try JSONDecoder().decode(LouAnswer.self, from: Data(trouble.utf8)).sources[1]
+        XCTAssertEqual(sourceValue(late, locale: MessageLocale.en)?.visible, "Dec 21")
+        let visit = try JSONDecoder().decode(LouAnswer.self, from: Data(booked.utf8)).sources[0]
+        XCTAssertEqual(
+            sourceValue(visit, locale: MessageLocale.en, timeZone: try XCTUnwrap(TimeZone(identifier: "UTC")))?
+                .visible.replacingOccurrences(of: "\u{202F}", with: " "),
+            "2:00 PM"
+        )
         XCTAssertNil(try sourceValue(source("file"), locale: MessageLocale.en))
     }
 
@@ -182,6 +204,8 @@ final class LouTabTests: XCTestCase {
             ("ask lou answer", on, answer, MemberRole.owner, MessageLocale.en),
             ("ask lou story", on, story, MemberRole.owner, MessageLocale.en),
             ("ask lou trouble", on, trouble, MemberRole.owner, MessageLocale.en),
+            ("ask lou list", on, booked, MemberRole.owner, MessageLocale.en),
+            ("ask lou other signs", on, otherSigns, MemberRole.owner, MessageLocale.en),
             ("ask lou answer french", on, frenchAnswer, MemberRole.owner, MessageLocale.frCA),
             ("ask lou failed", on, failed, MemberRole.owner, MessageLocale.en),
             ("ask lou off", #"{"ask_lou":false}"#, nil, MemberRole.owner, MessageLocale.en),
@@ -190,7 +214,7 @@ final class LouTabTests: XCTestCase {
         for picture in cases {
             LouTalk.forgetAll()
             if let reply = picture.reply {
-                let question = ["ask lou story", "ask lou trouble"].contains(picture.name)
+                let question = ["ask lou story", "ask lou trouble", "ask lou other signs"].contains(picture.name)
                     ? "How is it going with Dana?" : AppStrings.translate(picture.locale, "shell.louAskOwed")
                 await LouTalk.of("c1").ask(question, through: graph(AnsweringServer([askRoute: reply])).api)
             }

@@ -31,7 +31,7 @@ vi.mock("@/lib/company/provider", () => ({
 function source(over: Partial<LouSource>): LouSource {
   return {
     kind: "conversation", id: "source-1", conversation_id: "conversation-1", message_id: null, title: "Maria Alvarez",
-    text: "", from_crew: false, at: null, all_day: false, amount_cents: null, currency: null, state: null, ...over,
+    text: "", from_crew: false, at: null, all_day: false, hour_only: false, amount_cents: null, currency: null, state: null, ...over,
   };
 }
 
@@ -130,6 +130,15 @@ describe("the records behind an answer", () => {
     expect(ours.textContent).toContain(`${t("inbox.rowPreviewYou")}It comes to $900.`);
     expect(hers.textContent).not.toContain(t("inbox.rowPreviewYou"));
     expect(note.textContent).toContain(t("thread.modeNote"));
+  });
+
+  it("shows the hour alone when the answer says the day", async () => {
+    const at = new Date(2026, 0, 6, 9).toISOString();
+    page.apiFetch.mockResolvedValue(answered("Tomorrow.", source({ kind: "task", at, hour_only: true })));
+    show();
+    type("What is booked for tomorrow?");
+    const link = await screen.findByRole("link", { name: /Maria Alvarez/ });
+    expect(link.querySelector("time")?.textContent).toMatch(/^9:00\sAM$/);
   });
 
   it("signs what has ended, says nothing about what is open, and calls a picture a photo", async () => {

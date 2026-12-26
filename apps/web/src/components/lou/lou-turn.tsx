@@ -12,6 +12,7 @@ import {
   Paperclip,
   PhoneIncoming,
   StickyNote,
+  Undo2,
   User,
   X,
 } from "lucide-react";
@@ -29,7 +30,7 @@ import { askLouFailure, canAskAgain } from "@/lib/api/ask-lou";
 import type { LouSource, LouSourceKind, LouSourceState, LouTurn } from "@/lib/api/ask-lou";
 import { reportAiOutcome } from "@/lib/api/conversations";
 import { useCompanyId } from "@/lib/company/provider";
-import { getFormatter } from "@/lib/format/time";
+import { formatScheduledTime, getFormatter } from "@/lib/format/time";
 import { threadHref } from "@/lib/inbox/thread-href";
 
 const KINDS: Record<LouSourceKind, { icon: LucideIcon; name: MessageKey }> = {
@@ -50,7 +51,7 @@ const STATES: Record<LouSourceState, { name: MessageKey; icon?: LucideIcon }> = 
   done: { name: "contacts.timelineDone", icon: Check },
   paid: { name: "payments.statePaid", icon: Check },
   accepted: { name: "quotes.statusAccepted", icon: Check },
-  refunded: { name: "payments.stateRefunded" },
+  refunded: { name: "payments.stateRefunded", icon: Undo2 },
   disputed: { name: "payments.stateDisputed" },
   cancelled: { name: "payments.stateCancelled", icon: X },
   declined: { name: "quotes.statusDeclined", icon: X },
@@ -176,6 +177,9 @@ function SourceValue({ source }: { source: LouSource }) {
   if (source.all_day) {
     const day = getFormatter(t.locale, "UTC", { month: "short", day: "numeric" });
     return <time dateTime={source.at.slice(0, 10)} className={when}>{day.format(new Date(source.at))}</time>;
+  }
+  if (source.hour_only) {
+    return <time dateTime={source.at} className={when}>{formatScheduledTime(source.at, t.locale)}</time>;
   }
   return <Timestamp at={source.at} style={source.kind === "task" ? "long" : "short"} className={when} />;
 }

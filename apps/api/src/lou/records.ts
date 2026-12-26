@@ -32,6 +32,8 @@ export interface LouSource {
   at: string | null;
   /** Whether `at` is a day without a time. */
   all_day: boolean;
+  /** Every row is on one day, which the answer says, so the rows show the hour alone. */
+  hour_only: boolean;
   amount_cents: number | null;
   currency: string | null;
   /** late, done, paid, refunded, disputed, cancelled, accepted, declined, expired or withdrawn. Otherwise null. */
@@ -86,7 +88,7 @@ export class LouRecords {
     const mark = `r${this.#marks.size + 1}`;
     this.#marks.set(key, mark);
     this.#sources.set(mark, {
-      conversation_id: null, message_id: null, from_crew: false, at: null, all_day: false, amount_cents: null, currency: null,
+      conversation_id: null, message_id: null, from_crew: false, at: null, all_day: false, hour_only: false, amount_cents: null, currency: null,
       ...source,
       // The apps have their own words for somebody unknown.
       title: source.title === NOBODY ? "" : source.title,
@@ -133,18 +135,27 @@ export class LouRecords {
   }
 }
 
+/** An answer about one customer rests on a few things. Only a list of one kind of thing needs them all. */
+const ROWS_ABOUT_ONE = 3;
+
 /**
- * The rows with the customer's name taken off, once the answer has said it and
- * they are all about that one person. What each row is for then leads.
+ * The rows somebody sees. When they are all about one customer there are only a
+ * few, and once the answer has said the name, what each row is for leads instead.
  */
-export function withoutTheName(rows: LouSource[], answer: string): LouSource[] {
+export function rowsUnder(answer: string, found: LouSource[], dayOf: (at: string) => string): LouSource[] {
+  const isTimed = found.length > 1 && found.every((row) => row.kind === "task" && row.at !== null && !row.all_day);
+  const isOneDay = isTimed && new Set(found.map((row) => dayOf(row.at ?? ""))).size === 1;
+  const rows = isOneDay ? found.map((row) => ({ ...row, hour_only: true })) : found;
   const names = new Set(rows.flatMap((row) => {
     if (row.kind === "file" || row.kind === "photo") return [];
     return row.kind === "task" ? row.text : row.title;
   }));
   const [name] = names;
-  if (rows.length < 2 || names.size !== 1 || !name || !answer.includes(name.split(" ")[0])) return rows;
-  return rows.map((row) => {
+  if (rows.length < 2 || names.size !== 1 || !name) return rows;
+  const isList = new Set(rows.map((row) => row.kind)).size === 1;
+  const few = isList ? rows : rows.slice(0, ROWS_ABOUT_ONE);
+  if (!answer.includes(name.split(" ")[0])) return few;
+  return few.map((row) => {
     if (row.kind === "task") return { ...row, text: "" };
     const isMoney = row.kind === "payment" || row.kind === "quote";
     return isMoney && row.text ? { ...row, title: row.text, text: "" } : row;

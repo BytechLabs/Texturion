@@ -19,7 +19,7 @@ import type { getDb } from "../db";
 import type { Env } from "../env";
 import { LOOK_GUIDE, parseLook, runLook } from "./lookups";
 import type { Look, LouAsker, LouRead } from "./lookups";
-import { clip, LouRecords, withoutTheName } from "./records";
+import { clip, LouRecords, rowsUnder } from "./records";
 import type { LouSource } from "./records";
 
 export { GEMMA_MODEL as ASK_LOU_MODEL, LLAMA_MODEL as ASK_LOU_FALLBACK_MODEL } from "../ai/models";
@@ -88,7 +88,7 @@ How to answer:
 - Use only what the records say. If they don't say, say you couldn't find it and where you looked.
 - Never add up amounts yourself. Use a total only when the records give one.
 - Say what was asked for first, in one or two short sentences.
-- The app shows the records in "sources" under your answer, as rows with the name, what it is, and the amount or date. So don't list them again: for a list, say in one sentence how many there are, with the total when the records give one, or which one matters most. Every one you count belongs in "sources".
+- The app shows the records in "sources" under your answer, as rows with the name, what it is, and the amount or date. So don't list them again: for a list, say in one sentence how many there are, with the total when the records give one, or which one matters most. Every one you count belongs in "sources". When they are all on one day, say the day.
 - Only things with no record of their own, such as who is off, go in the answer as a list: one short line each, ${SOURCES_SHOWN} at most.
 - Plain text only. No markdown, no links, no record marks like r3 in the answer.
 - "sources" holds the marks of the records the answer came from, the most useful first. A list needs every one, up to ${SOURCES_SHOWN}. Any other answer needs only the ones it rests on, three at most.
@@ -206,7 +206,7 @@ export async function askLou(
     if ("answer" in step) {
       const invented = inventedAmounts(step.answer, `${said}\n${records.text}`);
       if (invented.length === 0) {
-        return { ok: true, answer: step.answer, sources: withoutTheName(sourcesOf(step.sources, records), step.answer) };
+        return { ok: true, answer: step.answer, sources: rowsUnder(step.answer, sourcesOf(step.sources, records), (at) => records.dayOf(at)) };
       }
       if (last) return { ok: false, reason: "unusable_output" };
       messages.push(

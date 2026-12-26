@@ -29,6 +29,8 @@ struct LouSource: Codable, Sendable {
     let at: String?
     /// Whether `at` is a day without a time.
     @Default<DefaultFalse> var all_day: Bool
+    /// Whether the answer already says the day.
+    @Default<DefaultFalse> var hour_only: Bool
     let amount_cents: Int?
     let currency: String?
     /// How it ended, such as done, paid or accepted, or that it is late. Nil for anything else open.

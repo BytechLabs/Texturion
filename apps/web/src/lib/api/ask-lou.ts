@@ -32,6 +32,8 @@ export interface LouSource {
   at: string | null;
   /** Whether `at` is a day without a time. */
   all_day: boolean;
+  /** Whether the answer already says the day. */
+  hour_only: boolean;
   amount_cents: number | null;
   currency: string | null;
   /** How it ended, or that it is late. Null for anything else open. */
