@@ -84,8 +84,8 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
         moneyOwed = MoneyOwed(
             data = listOf(
                 owed("r1", "Maria Alvarez", "Water heater, second half", 45_000, 9),
-                owed("r2", "Sam Ortiz", "Drain clearing", 18_500, 4),
-                owed("r3", "Lee Chan", "Bathroom rough-in", 120_000, 1).copy(reminded_at = ago(60), allowed_actions = listOf("mark_paid")),
+                owed("r2", "Sam Ortiz", "Drain clearing", 18_500, 4).copy(reminded_at = ago(60), allowed_actions = listOf("mark_paid")),
+                owed("r3", "Lee Chan", "Bathroom rough-in", 120_000, 0).copy(allowed_actions = listOf("mark_paid")),
             ),
             total = 3,
             totals = listOf(MoneyTotal("usd", 183_500)),
@@ -106,6 +106,10 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
             Call(
                 id = "k3", call_session_id = "s3", caller_e164 = "+14155560145", contact_name = "Sam Ortiz", conversation_id = "c3",
                 outcome = CallOutcome.MISSED, direction = "outbound", started_at = ago(240),
+            ),
+            Call(
+                id = "k4", call_session_id = "s4", caller_e164 = "+14155560122", contact_name = "Priya Natarajan", conversation_id = "c2",
+                outcome = CallOutcome.VOICEMAIL, direction = "inbound", started_at = ago(1500),
             ),
         ),
         responseTime = ResponseTimeReport(leads = 4, answered = 3, unanswered = 1, median_seconds = 372.0, p90_seconds = 1840.0),

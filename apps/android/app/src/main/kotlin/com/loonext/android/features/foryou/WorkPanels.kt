@@ -3,6 +3,7 @@ package com.loonext.android.features.foryou
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PhoneForwarded
 import androidx.compose.material.icons.outlined.PhoneMissed
+import androidx.compose.material.icons.outlined.Voicemail
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -66,14 +67,15 @@ private const val RECENT_CALLS_SHOWN = 5
 /** More than show, for the ones [callsToShow] leaves out. */
 internal const val RECENT_CALLS_LOADED = 15
 
-/**
- * What the calls panel shows: a missed call somebody still has to answer is in
- * the list of needs as a customer waiting, so it isn't said again here.
- */
+/** What the calls panel shows: a call the list of needs already names isn't said again here. */
 internal fun ForYouContent.callsToShow(): List<Call> {
-    val waiting = forYou.waiting_on_you.map { it.conversation_id } +
-        forYou.triage?.conversations.orEmpty().map { it.conversation_id }
-    return recentCalls.filterNot { isActionableMiss(it) && it.conversation_id in waiting }.take(RECENT_CALLS_SHOWN)
+    val named = (
+        forYou.waiting_on_you.map { it.conversation_id to it.missed_call } +
+            forYou.triage?.conversations.orEmpty().map { it.conversation_id to it.missed_call }
+        ).toMap()
+    return recentCalls
+        .filterNot { call -> named[call.conversation_id]?.let { isActionableMiss(call) || it.at == call.started_at } == true }
+        .take(RECENT_CALLS_SHOWN)
 }
 
 /** The last few calls, and the way in to the rest. */
@@ -94,6 +96,7 @@ internal fun RecentCallsPanel(calls: List<Call>, onOpenConversation: (String) ->
                 // The face, unless nobody got to talk: then it has to show at a glance.
                 sign = when {
                     waits -> ({ RowSign(Icons.Outlined.PhoneMissed, missedInk()) })
+                    call.outcome == CallOutcome.VOICEMAIL -> ({ RowSign(Icons.Outlined.Voicemail) })
                     call.outcome == CallOutcome.MISSED && call.direction == "outbound" -> ({ RowSign(Icons.Outlined.PhoneForwarded) })
                     else -> null
                 },

@@ -32,7 +32,7 @@
  * metric's usefulness, and a number that only ever improves is the fastest way
  * there.
  */
-import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowRight, ChevronDown, TrendingDown, TrendingUp } from "lucide-react";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { formatPhone } from "@/lib/format/phone";
 import Link from "next/link";
@@ -226,11 +226,12 @@ export function ResponseTimeCard() {
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
-            className="w-full px-4 py-2 text-left text-[12px] font-medium text-app-muted-2 transition-colors duration-150 ease-out hover:bg-app-hover"
+            className="flex w-full items-center justify-between px-4 py-2 text-left text-[12px] font-medium text-app-muted-2 transition-colors duration-150 ease-out hover:bg-app-hover"
           >
             {open
               ? t("inbox.responseHideDetails")
               : t("inbox.responseDetails")}
+            <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} strokeWidth={1.75} aria-hidden />
           </button>
           {open && (
             <div className="border-t border-app-line-soft px-4 py-2">

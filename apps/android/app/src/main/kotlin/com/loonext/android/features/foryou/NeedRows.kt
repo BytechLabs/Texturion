@@ -40,6 +40,8 @@ internal sealed interface NeedRow : Need {
         val said: ConversationSnippet?,
         /** The call nobody took or returned, when that is why they wait. */
         val missed: ForYouMissedCall? = null,
+        /** Nobody has this customer yet, and there is a crew to take them. */
+        val isUntaken: Boolean = false,
     ) : NeedRow {
         override val kind = if (isNew) NeedKind.LEAD else NeedKind.WAITING
     }
@@ -72,7 +74,7 @@ internal fun ForYou.needsYou(now: ZonedDateTime): List<NeedRow> = NeedsYou.inOrd
         }
         triage?.conversations.orEmpty().mapTo(this) {
             val at = it.missed_call?.at ?: it.last_message_at
-            NeedRow.Waiting(it.conversation_id, at, it.status == "new", it.contact, it.last_message, it.missed_call)
+            NeedRow.Waiting(it.conversation_id, at, it.status == "new", it.contact, it.last_message, it.missed_call, has_teammates)
         }
     },
 )

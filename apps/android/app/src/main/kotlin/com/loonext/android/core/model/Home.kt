@@ -336,6 +336,8 @@ data class ForYou(
     val triage: ForYouTriage? = null,
     /** #306. Null from an older Worker; see [ForYouTotals]. */
     val totals: ForYouTotals? = null,
+    /** Somebody else could take a customer nobody has yet. */
+    val has_teammates: Boolean = false,
 )
 
 // --- Notifications (D24 derived feed) ---

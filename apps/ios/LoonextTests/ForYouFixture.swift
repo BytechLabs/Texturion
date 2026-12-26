@@ -50,9 +50,7 @@ struct ForYouFixture {
               "contact":{"id":"p3","name":"Maria Alvarez","phone_e164":"+14155560111"},
               "assigned_user_id":"u1","last_message_at":"\(ago(1500))","unread":true,"has_overdue_task":false,"urgency":1,
               "last_message":{"id":"m3","direction":"inbound","created_at":"\(ago(1500))","has_attachments":false,
-               "body":"Sounds good. One more thing, the upstairs bathroom faucet has really low pressure"}},
-              {"conversation_id":"c5","status":"open","contact":{"id":"p5","name":"Leo Martin","phone_e164":"+14155560155"},
-               "last_message_at":"\(ago(9000))","unread":true,"missed_call":{"at":"\(ago(40))","voicemail":false}}],
+               "body":"Sounds good. One more thing, the upstairs bathroom faucet has really low pressure"}}],
              "my_tasks":[
               {"task_id":"t1","title":"Send Dana the estimate","due_on":"\(day(-1))","overdue":true,"customer":"Dana Whitcomb"},
               {"task_id":"t2","title":"Replace the shower valve","scheduled_at":"\(later(0, hour: 14))",
@@ -63,28 +61,31 @@ struct ForYouFixture {
              "triage":{"conversations":[{"conversation_id":"c4","status":"new",
                "contact":{"id":"p4","name":null,"phone_e164":"+14155560133"},"last_message_at":"\(ago(24))","unread":true,
                "last_message":{"id":"m4","direction":"inbound","created_at":"\(ago(24))","has_attachments":false,
-                "body":"Hey do you guys do tankless installs? Ballpark for a 2 bath house?"}}],
+                "body":"Hey do you guys do tankless installs? Ballpark for a 2 bath house?"}},
+              {"conversation_id":"c5","status":"open","contact":{"id":"p5","name":"Leo Martin","phone_e164":"+14155560155"},
+               "last_message_at":"\(ago(9000))","unread":true,"missed_call":{"at":"\(ago(40))","voicemail":false}}],
               "tasks":[
                {"task_id":"t5","title":"Swap the kitchen faucet","due_on":"\(day(-2))","overdue":true},
                {"task_id":"t6","title":"Replace the back steps","customer":"Maria Alvarez"},
                {"task_id":"t7","title":"Quote the fence","due_at":"\(later(2, hour: 15))"}]},
-             "totals":{"waiting_on_you":1,"my_tasks":4,"triage_conversations":1,"triage_tasks":3,"follow_ups":1}}
+             "totals":{"waiting_on_you":1,"my_tasks":4,"triage_conversations":2,"triage_tasks":3,"follow_ups":1},
+             "has_teammates":true}
             """
         )
     }
 
     private func moneyOwed() throws -> MoneyOwed {
-        func owed(_ id: String, _ who: String, _ what: String, _ cents: Int, days: Double) -> String {
+        func owed(_ id: String, _ who: String, _ what: String, _ cents: Int, days: Double, _ rest: String) -> String {
             """
             {"id":"\(id)","conversation_id":"c-\(id)","contact":{"name":"\(who)","phone_e164":"+14155560150"},
              "amount_cents":\(cents),"currency":"usd","description":"\(what)","status":"requested",
-             "allowed_actions":["mark_paid","remind"],"created_at":"\(ago(days * 24 * 60))"}
+             "created_at":"\(ago(days * 24 * 60))",\(rest)}
             """
         }
         let rows = [
-            owed("r1", "Maria Alvarez", "Water heater, second half", 45_000, days: 9),
-            owed("r2", "Sam Ortiz", "Drain clearing", 18_500, days: 4),
-            owed("r3", "Lee Chan", "Bathroom rough-in", 120_000, days: 1),
+            owed("r1", "Maria Alvarez", "Water heater, second half", 45_000, days: 9, #""allowed_actions":["mark_paid","remind"]"#),
+            owed("r2", "Sam Ortiz", "Drain clearing", 18_500, days: 4, #""allowed_actions":["mark_paid"],"reminded_at":"2026-01-05T09:00:00Z""#),
+            owed("r3", "Lee Chan", "Bathroom rough-in", 120_000, days: 0, #""allowed_actions":["mark_paid"]"#),
         ]
         return try decode(
             """
@@ -119,7 +120,10 @@ struct ForYouFixture {
               "started_at":"\(ago(40))"},
              {"id":"k3","call_session_id":"s3","caller_e164":"+14155560145","contact_name":"Sam Ortiz",
               "conversation_id":"c8","outcome":"missed","direction":"outbound","forward_seconds":0,
-              "started_at":"\(ago(240))"}]
+              "started_at":"\(ago(240))"},
+             {"id":"k4","call_session_id":"s4","caller_e164":"+14155560122","contact_name":"Priya Natarajan",
+              "conversation_id":"c2","outcome":"voicemail","direction":"inbound","forward_seconds":0,
+              "started_at":"\(ago(1500))"}]
             """
         )
     }

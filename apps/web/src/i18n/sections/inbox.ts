@@ -397,8 +397,8 @@ export const inboxEn = {
   pipelineDeltaPoints: "{delta} pts",
   pipelineQuoted: "Quoted",
   pipelineWon: "Won",
-  pipelineStillOut: "Still out",
-  pipelineShareAria: "Of {quoted} quoted, {won} won and {open} still out",
+  pipelineStillOut: "No answer",
+  pipelineShareAria: "Of {quoted} quoted, {won} won and {open} with no answer",
   pipelineChase: "Waiting for follow-up",
   pipelineOpenConversation: "Open conversation",
 
@@ -882,9 +882,9 @@ export const inboxFr: Translated<typeof inboxEn> = {
   pipelineDeltaPoints: "{delta} pts",
   pipelineQuoted: "Envoyés",
   pipelineWon: "Gagnés",
-  pipelineStillOut: "En attente",
+  pipelineStillOut: "Sans réponse",
   pipelineShareAria:
-    "Sur {quoted} devis envoyés, {won} gagnés et {open} en attente",
+    "Sur {quoted} devis envoyés, {won} gagnés et {open} sans réponse",
   pipelineChase: "En attente de suivi",
   pipelineOpenConversation: "Ouvrir la conversation",
 

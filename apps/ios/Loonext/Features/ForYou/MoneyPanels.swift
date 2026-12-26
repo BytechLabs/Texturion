@@ -64,13 +64,13 @@ struct MoneyOwedPanel: View {
     private func actions(_ request: PaymentRequest) -> [LineAction] {
         guard let changer else { return [] }
         var all: [LineAction] = []
-        if request.can("mark_paid") {
-            all += paidWays(appLocale) { changer.settle(request, .paid($0), locale: appLocale) }
-        }
         if request.can("remind") {
             all.append(LineAction(id: "remind", label: AppStrings.translate(appLocale, "quotes.remind")) {
                 changer.settle(request, .remind, locale: appLocale)
             })
+        }
+        if request.can("mark_paid") {
+            all += paidWays(appLocale) { changer.settle(request, .paid($0), locale: appLocale) }
         }
         return all
     }

@@ -97,8 +97,8 @@ final class NeedRowsTests: XCTestCase {
 
     func testAMissedCallInTheListIsLeftOutOfTheRecentCalls() throws {
         let day = try ForYouFixture(now: now).content()
-        XCTAssertEqual(day.recentCalls.map(\.id), ["k1", "k2", "k3"])
-        XCTAssertEqual(day.callsToShow.map(\.id), ["k1", "k3"])
+        XCTAssertEqual(day.recentCalls.map(\.id), ["k1", "k2", "k3", "k4"])
+        XCTAssertEqual(day.callsToShow.map(\.id), ["k1", "k3", "k4"])
     }
 
     func testCustomersTheServerCountedButDidNotSendAreStillCounted() throws {

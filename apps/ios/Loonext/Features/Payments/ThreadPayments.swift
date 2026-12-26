@@ -257,9 +257,14 @@ final class ThreadPaymentsModel {
 
 // MARK: - One line
 
-/// Owed for long enough that they can be reminded, or already were.
-func isLate(_ row: PaymentRequest) -> Bool {
-    row.can("mark_paid") && (row.can("remind") || row.reminded_at != nil)
+/// The server's `PAYMENT_REMINDER_GAP_MS`.
+private let lateAfter: TimeInterval = 20 * 3600
+
+/// Owed for about a day, so they can be reminded, or already were. Money somebody
+/// only wrote down can be asked for at once, and isn't late for that.
+func isLate(_ row: PaymentRequest, now: Date = Date()) -> Bool {
+    guard let since = parseWireTimestamp(row.created_at), now.timeIntervalSince(since) >= lateAfter else { return false }
+    return row.can("mark_paid") && (row.can("remind") || row.reminded_at != nil)
 }
 
 /// Never "for 0 days".
@@ -271,7 +276,7 @@ func daysOwed(_ row: PaymentRequest, now: Date) -> Int {
 func owedTitle(_ row: PaymentRequest, now: Date, locale: String?) -> String {
     // An amount stays in one piece where the line has to wrap.
     var said = ["amount": row.amountLabel(locale: locale).replacingOccurrences(of: " ", with: "\u{00A0}")]
-    guard isLate(row) else { return AppStrings.translate(locale, "payments.owes", said) }
+    guard isLate(row, now: now) else { return AppStrings.translate(locale, "payments.owes", said) }
     let days = daysOwed(row, now: now)
     said["days"] = String(days)
     return AppStrings.translate(locale, days == 1 ? "thread.leadOwedDay" : "thread.leadOwedDays", said)

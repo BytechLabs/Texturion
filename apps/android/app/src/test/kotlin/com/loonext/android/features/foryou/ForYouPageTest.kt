@@ -162,19 +162,22 @@ class ForYouPageTest {
     /** The day of [fullDay], and Leo rang and got nobody. */
     private fun dayWithMissedCall(): ForYouContent {
         val day = fullDay()
-        val texted = day.forYou.waiting_on_you.first()
-        val called = texted.copy(
+        val triage = checkNotNull(day.forYou.triage)
+        val called = triage.conversations.first().copy(
             conversation_id = "c9",
+            status = "open",
             contact = ContactSummary("p9", "Leo Martin", "+14155560155"),
             missed_call = ForYouMissedCall(Instant.now().minus(40, ChronoUnit.MINUTES).toString()),
         )
-        return day.copy(forYou = day.forYou.copy(waiting_on_you = listOf(texted, called)))
+        val queue = triage.copy(conversations = triage.conversations + called)
+        return day.copy(forYou = day.forYou.copy(triage = queue, has_teammates = true))
     }
 
     @Test
     fun `a customer whose call nobody took is in the list, by when they called`() {
         open(dayWithMissedCall())
         assertShown("Missed call")
+        assertShown("Unassigned")
         assertTrue(top("Leo Martin") < top("Maria Alvarez"))
         shoot("for-you-missed-call")
     }
@@ -182,8 +185,8 @@ class ForYouPageTest {
     @Test
     fun `a missed call in the list is left out of the recent calls`() {
         val shown = { day: ForYouContent -> day.callsToShow().map { it.id } }
-        assertEquals(listOf("k1", "k2", "k3"), shown(fullDay()))
-        assertEquals(listOf("k1", "k3"), shown(dayWithMissedCall()))
+        assertEquals(listOf("k1", "k2", "k3", "k4"), shown(fullDay()))
+        assertEquals(listOf("k1", "k3", "k4"), shown(dayWithMissedCall()))
         val many = List(9) { fullDay().recentCalls.first().copy(id = "n$it") }
         assertEquals(5, shown(fullDay().copy(recentCalls = many)).size)
     }
@@ -310,7 +313,7 @@ class ForYouPageTest {
             listOf("unassigned" to DashboardLayouts.LINE, "recent_calls" to DashboardLayouts.OPEN, "tasks" to DashboardLayouts.LINE)
                 .map { LayoutEntry(it.first, it.second) },
         )
-        open()
+        open(fullDay().copy(recentCalls = fullDay().recentCalls.take(1)))
         fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
         assertTrue(top("Unassigned tasks") < top("View all calls"))
         assertTrue(top("View all calls") < top("My other tasks"))

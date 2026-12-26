@@ -353,10 +353,10 @@ object InboxStrings : AppStrings.Section {
 
         "inbox.pipelineQuoted" to "Quoted",
         "inbox.pipelineWon" to "Won",
-        "inbox.pipelineStillOut" to "Still out",
+        "inbox.pipelineStillOut" to "No answer",
         "inbox.pipelineChase" to "Waiting for follow-up",
         "inbox.pipelineOpenConversation" to "Open conversation",
-        "inbox.pipelineShareAria" to "Of {quoted} quoted, {won} won and {open} still out",
+        "inbox.pipelineShareAria" to "Of {quoted} quoted, {won} won and {open} with no answer",
 
         // --- Response time (#239) ------------------------------------------------------------
         // Read verbatim by components/for-you/response-time-parity.test.ts.
@@ -742,11 +742,11 @@ object InboxStrings : AppStrings.Section {
 
         "inbox.pipelineQuoted" to "Envoyés",
         "inbox.pipelineWon" to "Gagnés",
-        "inbox.pipelineStillOut" to "En attente",
+        "inbox.pipelineStillOut" to "Sans réponse",
         "inbox.pipelineChase" to "En attente de suivi",
         "inbox.pipelineOpenConversation" to "Ouvrir la conversation",
         "inbox.pipelineShareAria" to
-            "Sur {quoted} devis envoyés, {won} gagnés et {open} en attente",
+            "Sur {quoted} devis envoyés, {won} gagnés et {open} sans réponse",
 
         // --- Response time -------------------------------------------------------------------------------
         "inbox.responseTimeTitle" to "Temps de réponse",

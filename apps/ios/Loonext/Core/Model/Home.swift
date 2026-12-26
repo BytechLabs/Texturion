@@ -366,6 +366,8 @@ struct ForYou: Codable, Sendable {
     /// memberwise initializer and every preview that builds a `ForYou` stops
     /// compiling. That exact trap broke the iOS build earlier today.
     var totals: ForYouTotals? = nil
+    /// Somebody else could take a customer nobody has yet. Nil from an older Worker.
+    var has_teammates: Bool? = nil
 }
 
 // MARK: - Notifications (D24 derived feed)

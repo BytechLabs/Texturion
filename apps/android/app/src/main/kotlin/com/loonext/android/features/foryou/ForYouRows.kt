@@ -64,7 +64,7 @@ internal fun PersonRow(
     onOpen: () -> Unit,
     detailColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     at: String? = null,
-    chip: String? = null,
+    chip: (@Composable () -> Unit)? = null,
     /** Stands where the face would, for a row that is about something else. */
     sign: (@Composable () -> Unit)? = null,
 ) {
@@ -105,13 +105,13 @@ internal fun PersonRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (chip != null && !largeText) DsChip(chip)
+                    if (!largeText) chip?.invoke()
                 }
                 if (!largeText) time?.invoke()
             }
             if (largeText && (chip != null || time != null)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (chip != null) DsChip(chip)
+                    chip?.invoke()
                     time?.invoke()
                 }
             }

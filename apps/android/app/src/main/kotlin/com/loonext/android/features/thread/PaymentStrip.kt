@@ -42,15 +42,24 @@ fun toneFor(state: PaymentState): LineTone = when (state) {
     PaymentState.REQUESTED, PaymentState.CANCELLED, PaymentState.EXPIRED -> LineTone.PLAIN
 }
 
-/** Owed for long enough that they can be reminded, or already were. */
-internal fun isLate(row: PaymentRequest): Boolean =
-    row.can("mark_paid") && (row.can("remind") || row.reminded_at != null)
+/** The server's `PAYMENT_REMINDER_GAP_MS`. */
+private val LATE_AFTER: Duration = Duration.ofHours(20)
+
+/**
+ * Owed for about a day, so they can be reminded, or already were. Money somebody
+ * only wrote down can be asked for at once, and isn't late for that.
+ */
+internal fun isLate(row: PaymentRequest, now: Instant = Instant.now()): Boolean {
+    val since = parseServerTime(row.created_at) ?: return false
+    if (Duration.between(since, now) < LATE_AFTER) return false
+    return row.can("mark_paid") && (row.can("remind") || row.reminded_at != null)
+}
 
 /** "$450 owed", with for how long once it is late. */
 @Composable
 internal fun owedTitle(row: PaymentRequest, now: Instant): String {
     val said = "amount" to formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current)
-    if (!isLate(row)) return t("payments.owes", said)
+    if (!isLate(row, now)) return t("payments.owes", said)
     val since = parseServerTime(row.created_at)?.let { Duration.between(it, now).toDays() } ?: 0
     val days = since.coerceAtLeast(1)
     return if (days == 1L) t("thread.leadOwedDay", said) else t("thread.leadOwedDays", said, "days" to "$days")

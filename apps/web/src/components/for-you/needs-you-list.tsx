@@ -34,7 +34,7 @@ function TextAlertRow({ item }: { item: ForYouTextAlert }) {
   );
 }
 
-function WaitingRow({ item }: { item: ForYouWaiting | ForYouTriageConversation }) {
+function WaitingRow({ item, isUntaken }: { item: ForYouWaiting | ForYouTriageConversation; isUntaken: boolean }) {
   const t = useT();
   const name = contactDisplayName(item.contact, t);
   const { missed_call: missed, last_message: said } = item;
@@ -43,7 +43,10 @@ function WaitingRow({ item }: { item: ForYouWaiting | ForYouTriageConversation }
       href={`/inbox/${item.conversation_id}`}
       lead={missed ? <Sign icon={missed.voicemail ? Voicemail : PhoneMissed} tone="failed" /> : <Avatar name={name} />}
       title={name}
-      chip={item.status === "new" ? t("inbox.forYouNewLead") : undefined}
+      chip={
+        item.status === "new" ? { says: t("inbox.forYouNewLead") }
+          : (isUntaken ? { says: t("thread.unassigned"), quiet: true } : undefined)
+      }
       detail={
         missed
           ? t(missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall")
@@ -113,7 +116,7 @@ function NeedLine({ need }: { need: NeedRow }) {
     }
     case "lead":
     case "waiting": {
-      return <WaitingRow item={need.item} />;
+      return <WaitingRow item={need.item} isUntaken={need.isUntaken} />;
     }
   }
 }

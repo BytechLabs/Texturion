@@ -77,8 +77,8 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
         busy = changer?.busyId == row.id,
         onOpen = onOpen,
         actions = buildList {
-            if (changer != null && row.can("mark_paid")) addAll(paidWays { changer.markPaid(row, it) })
             if (changer != null && row.can("remind")) add(LineAction(t("quotes.remind")) { changer.remind(row) })
+            if (changer != null && row.can("mark_paid")) addAll(paidWays { changer.markPaid(row, it) })
         },
     )
 }

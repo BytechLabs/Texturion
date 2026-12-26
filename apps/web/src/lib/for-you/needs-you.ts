@@ -16,7 +16,14 @@ export type NeedRow =
   | { kind: "text_alert"; id: string; item: ForYouTextAlert }
   | { kind: "visit" | "task"; id: string; at?: string | null; item: ForYouTask }
   | { kind: "reminder"; id: string; item: ForYouFollowUp }
-  | { kind: "lead" | "waiting"; id: string; at: string; item: ForYouWaiting | ForYouTriageConversation };
+  | {
+      kind: "lead" | "waiting";
+      id: string;
+      at: string;
+      item: ForYouWaiting | ForYouTriageConversation;
+      /** Nobody has this customer yet, and there is a crew to take them. */
+      isUntaken: boolean;
+    };
 
 /** Late, today, or to sort out. A visit only a teammate is going to is theirs. */
 export function isForToday(task: ForYouTask, now: Date): boolean {
@@ -30,6 +37,16 @@ export function isForToday(task: ForYouTask, now: Date): boolean {
 function isVisitToday(task: ForYouTask, now: Date): boolean {
   const when = task.calendar_hold || task.teammate_visit ? null : taskWhen(task, now);
   return when !== null && when.booked && when.day === dayKey(now);
+}
+
+function waiting(item: ForYouWaiting | ForYouTriageConversation, isUntaken: boolean): NeedRow {
+  return {
+    kind: item.status === "new" ? "lead" : "waiting",
+    id: item.conversation_id,
+    at: item.missed_call?.at ?? item.last_message_at,
+    item,
+    isUntaken,
+  };
 }
 
 /** D247: everything that needs this member today, in the order to deal with it. */
@@ -46,12 +63,8 @@ export function needsYou(data: ForYou, now: Date): NeedRow[] {
       })),
     ...(data.follow_ups ?? []).map((item) => ({ kind: "reminder" as const, id: item.conversation_id, item })),
     // Theirs, and the ones nobody has yet, where anybody's answer will do.
-    ...[...data.waiting_on_you, ...(data.triage?.conversations ?? [])].map((item) => ({
-      kind: item.status === "new" ? "lead" as const : "waiting" as const,
-      id: item.conversation_id,
-      at: item.missed_call?.at ?? item.last_message_at,
-      item,
-    })),
+    ...data.waiting_on_you.map((item) => waiting(item, false)),
+    ...(data.triage?.conversations ?? []).map((item) => waiting(item, data.has_teammates ?? false)),
   ]);
 }
 

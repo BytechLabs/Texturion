@@ -343,11 +343,11 @@ enum InboxStrings {
             "inbox.pipelineDeltaPoints": "{delta} pts",
             "inbox.pipelineQuoted": "Quoted",
             "inbox.pipelineWon": "Won",
-            "inbox.pipelineStillOut": "Still out",
+            "inbox.pipelineStillOut": "No answer",
             "inbox.pipelineChase": "Waiting for follow-up",
             "inbox.pipelineOpenConversation": "Open conversation",
             "inbox.pipelineShareAria":
-                "Of {quoted} quoted, {won} won and {open} still out",
+                "Of {quoted} quoted, {won} won and {open} with no answer",
 
 
             // --- Response time (#239 ResponseTimeCard.swift) --------------------------------------
@@ -774,11 +774,11 @@ enum InboxStrings {
             "inbox.pipelineDeltaPoints": "{delta} pts",
             "inbox.pipelineQuoted": "Envoyés",
             "inbox.pipelineWon": "Gagnés",
-            "inbox.pipelineStillOut": "En attente",
+            "inbox.pipelineStillOut": "Sans réponse",
             "inbox.pipelineChase": "En attente de suivi",
             "inbox.pipelineOpenConversation": "Ouvrir la conversation",
             "inbox.pipelineShareAria":
-                "Sur {quoted} devis envoyés, {won} gagnés et {open} en attente",
+                "Sur {quoted} devis envoyés, {won} gagnés et {open} sans réponse",
 
 
             // --- Response time (#239 ResponseTimeCard.swift) --------------------------------------

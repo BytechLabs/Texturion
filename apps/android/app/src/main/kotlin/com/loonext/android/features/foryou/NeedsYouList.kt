@@ -24,6 +24,7 @@ import com.loonext.android.core.model.ForYouTextAlert
 import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.inbox.messagePreview
 import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.ui.common.DsChip
 import com.loonext.android.ui.common.EmptyState
 import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.PaperCard
@@ -98,6 +99,14 @@ private fun ReminderRow(reminder: ForYouFollowUp, onOpen: () -> Unit, onDone: ()
     }
 }
 
+/** Quiet, because it is a fact and not a new customer. */
+@Composable
+private fun UntakenChip() = DsChip(
+    t("thread.unassigned"),
+    container = MaterialTheme.colorScheme.surfaceContainerHigh,
+    content = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
 @Composable
 private fun WaitingRow(need: NeedRow.Waiting, onOpen: () -> Unit) {
     val missed = need.missed
@@ -111,7 +120,11 @@ private fun WaitingRow(need: NeedRow.Waiting, onOpen: () -> Unit) {
         },
         detailColor = if (missed == null) MaterialTheme.colorScheme.onSurfaceVariant else missedInk(),
         at = need.at,
-        chip = if (need.isNew) t("inbox.forYouNewLead") else null,
+        chip = when {
+            need.isNew -> ({ DsChip(t("inbox.forYouNewLead")) })
+            need.isUntaken -> ({ UntakenChip() })
+            else -> null
+        },
         sign = missed?.let {
             { RowSign(if (it.voicemail) Icons.Outlined.Voicemail else Icons.Outlined.PhoneMissed, missedInk()) }
         },

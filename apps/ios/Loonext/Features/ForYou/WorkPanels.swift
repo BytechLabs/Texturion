@@ -59,14 +59,14 @@ private let recentCallsShown = 5
 let recentCallsLoaded = 15
 
 extension ForYouContent {
-    /// What the calls panel shows: a missed call somebody still has to answer is in
-    /// the list of needs as a customer waiting, so it isn't said again here.
+    /// What the calls panel shows: a call the list of needs already names isn't said again here.
     var callsToShow: [Call] {
-        let waiting = forYou.waiting_on_you.map(\.conversation_id)
-            + (forYou.triage?.conversations ?? []).map(\.conversation_id)
+        var named: [String: String] = [:]
+        for row in forYou.waiting_on_you { named[row.conversation_id] = row.missed_call?.at }
+        for row in forYou.triage?.conversations ?? [] { named[row.conversation_id] = row.missed_call?.at }
         let rest = recentCalls.filter { call in
-            guard isActionableMiss(call), let id = call.conversation_id else { return true }
-            return !waiting.contains(id)
+            guard let id = call.conversation_id, let at = named[id] else { return true }
+            return !isActionableMiss(call) && at != call.started_at
         }
         return Array(rest.prefix(recentCallsShown))
     }
@@ -108,6 +108,7 @@ struct RecentCallsPanel: View {
     /// The face, unless nobody got to talk: then it has to show at a glance.
     private func sign(_ call: Call, waits: Bool) -> RowSign? {
         if waits { return RowSign(symbol: "phone.down", color: BrandColor.destructive) }
+        if call.outcome == CallOutcome.voicemail { return RowSign(symbol: "recordingtape") }
         if call.outcome == CallOutcome.missed, call.direction == "outbound" {
             return RowSign(symbol: "phone.arrow.up.right")
         }

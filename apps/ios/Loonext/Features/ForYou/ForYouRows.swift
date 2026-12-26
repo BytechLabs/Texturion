@@ -9,7 +9,7 @@ struct PersonRow: View {
     let detail: TimedText?
     var detailColor = BrandColor.muted600
     var at: String?
-    var chip: String?
+    var chip: DsChip?
     /// Stands where the face would, for a row that is about something else.
     var sign: RowSign?
     let onOpen: @MainActor () -> Void
@@ -63,7 +63,7 @@ struct PersonRow: View {
                 .font(.golos(13.5, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
                 .lineLimit(isLarge ? 2 : 1)
-            if let chip { DsChip(text: chip) }
+            if let chip { chip }
             if !isLarge { Spacer(minLength: 0) }
             if let at {
                 Text(relativeTime(at))

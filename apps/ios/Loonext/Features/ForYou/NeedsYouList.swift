@@ -97,10 +97,16 @@ struct NeedsYouList: View {
             detail: plainText(whyTheyWait(customer)),
             detailColor: missed == nil ? BrandColor.muted600 : BrandColor.destructive,
             at: customer.at,
-            chip: customer.isNew ? text("inbox.forYouNewLead") : nil,
+            chip: chip(customer),
             sign: sign,
             onOpen: { actions.openConversation(customer.conversationId) }
         )
+    }
+
+    private func chip(_ customer: WaitingCustomer) -> DsChip? {
+        if customer.isNew { return DsChip(text: text("inbox.forYouNewLead")) }
+        guard customer.isUntaken else { return nil }
+        return DsChip(text: text("thread.unassigned"), container: BrandColor.inset, content: BrandColor.muted700)
     }
 
     private func whyTheyWait(_ customer: WaitingCustomer) -> String {

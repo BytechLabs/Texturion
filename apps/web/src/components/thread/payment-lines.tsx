@@ -1,7 +1,14 @@
 import { BadgeCheck, Ban, Banknote, Send, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { formatMoney, PAID_BY_HAND, paymentRequestCancellable, paymentRequestLabel, roleHasCapability } from "@loonext/shared";
+import {
+  formatMoney,
+  PAID_BY_HAND,
+  PAYMENT_REMINDER_GAP_MS,
+  paymentRequestCancellable,
+  paymentRequestLabel,
+  roleHasCapability,
+} from "@loonext/shared";
 import type { PaidByHand, PaymentRequestState } from "@loonext/shared";
 
 import type { LineAction, MoneyLine } from "@/components/thread/use-money";
@@ -48,8 +55,12 @@ const ICONS: Record<PaymentRequestState, LucideIcon> = {
   disputed: TriangleAlert,
 };
 
-/** Owed for long enough that they can be reminded, or already were. */
-export function isLate(row: PaymentRequest): boolean {
+/**
+ * Owed for about a day, so they can be reminded, or already were. Money somebody
+ * only wrote down can be asked for at once, and isn't late for that.
+ */
+export function isLate(row: PaymentRequest, now = Date.now()): boolean {
+  if (now - Date.parse(row.created_at) < PAYMENT_REMINDER_GAP_MS) return false;
   if (!row.allowed_actions?.includes("mark_paid")) return false;
   return row.allowed_actions.includes("remind") || Boolean(row.reminded_at);
 }
@@ -58,7 +69,7 @@ export function isLate(row: PaymentRequest): boolean {
 export function owedTitle(row: PaymentRequest, now: number, t: Translate): string {
   // An amount stays in one piece where the line has to wrap.
   const amount = formatMoney(row.amount_cents, row.currency, row.currency, t.locale).replaceAll(" ", "\u00A0");
-  if (!isLate(row)) return t("payments.owes", { amount });
+  if (!isLate(row, now)) return t("payments.owes", { amount });
   const days = Math.max(1, Math.floor((now - Date.parse(row.created_at)) / DAY_MS));
   return t(days === 1 ? "thread.leadOwedDay" : "thread.leadOwedDays", { amount, days: String(days) });
 }
@@ -87,7 +98,7 @@ export function usePaymentLines(conversationId: string): MoneyLine[] {
       id: row.id,
       rank: rankOf(row.state, owed),
       icon: wasReminded(row, can("remind")) ? Send : ICONS[row.state],
-      tone: isLate(row) ? "late" : toneOf(row.state),
+      tone: isLate(row, now) ? "late" : toneOf(row.state),
       title: owed || row.state === "requested"
         ? owedTitle(row, now, t)
         : t("payments.lineIs", { state: t(paymentRequestLabel(row.state)), amount }),

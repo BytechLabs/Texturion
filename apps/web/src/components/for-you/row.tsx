@@ -36,7 +36,8 @@ export function Row({
 }: {
   lead?: React.ReactNode;
   title: string;
-  chip?: string;
+  /** Loud for a new customer, quiet for a fact. */
+  chip?: { says: string; quiet?: boolean };
   detail?: React.ReactNode;
   /** The detail is something wrong. */
   tone?: Tone;
@@ -50,8 +51,13 @@ export function Row({
         <span className="flex items-center gap-2">
           <span className="min-w-0 truncate text-[13.5px] font-semibold text-app-ink">{title}</span>
           {chip && (
-            <span className="shrink-0 rounded-full bg-app-tint px-2 py-[2px] text-[10.5px] font-semibold text-app-olive-deep">
-              {chip}
+            <span
+              className={cn(
+                "shrink-0 rounded-full px-2 py-[2px] text-[10.5px] font-semibold",
+                chip.quiet ? SIGN.quiet : "bg-app-tint text-app-olive-deep",
+              )}
+            >
+              {chip.says}
             </span>
           )}
           {figure && <span className="ml-auto shrink-0 text-[11.5px] text-app-muted-2">{figure}</span>}

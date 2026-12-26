@@ -2868,6 +2868,8 @@ export interface ForYou {
   triage: ForYouTriage | null;
   /** #306. Absent from an older Worker; see {@link ForYouTotals}. */
   totals?: ForYouTotals;
+  /** Somebody else could take a customer nobody has yet. Absent from an older Worker. */
+  has_teammates?: boolean;
 }
 
 /** One derived notification (api_notifications RPC row). */

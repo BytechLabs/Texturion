@@ -45,6 +45,8 @@ struct WaitingCustomer {
     let said: ConversationSnippet?
     /// The call nobody took or returned, when that is why they wait.
     let missed: ForYouMissedCall?
+    /// Nobody has this customer yet, and there is a crew to take them.
+    var isUntaken = false
 }
 
 extension ForYouTask {
@@ -81,7 +83,8 @@ extension ForYou {
         for row in triage?.conversations ?? [] {
             rows.append(.waiting(WaitingCustomer(
                 conversationId: row.conversation_id, at: row.missed_call?.at ?? row.last_message_at,
-                isNew: row.status == "new", contact: row.contact, said: row.last_message, missed: row.missed_call
+                isNew: row.status == "new", contact: row.contact, said: row.last_message, missed: row.missed_call,
+                isUntaken: has_teammates == true
             )))
         }
         return NeedsYou.inOrder(rows)

@@ -336,6 +336,22 @@ describe("the list of what needs this member", () => {
     expect(link(/Wendy Lead.*New lead/)).toBe("/inbox/conv-w");
   });
 
+  it("says nobody has a customer yet, once there is a crew to take them", () => {
+    const { has_overdue_task: _late, urgency: _urgency, assigned_user_id: _who, ...unassigned } = waitingItem;
+    const triage = { conversations: [unassigned], tasks: [] };
+    state.forYou = queue({ triage, has_teammates: true });
+    show();
+    expect(link(/Wendy Lead.*Unassigned/)).toBe("/inbox/conv-w");
+    cleanup();
+    state.forYou = queue({ triage, has_teammates: false });
+    show();
+    expect(screen.queryByText("Unassigned")).toBeNull();
+    cleanup();
+    state.forYou = queue({ waiting_on_you: [waitingItem], has_teammates: true });
+    show();
+    expect(screen.queryByText("Unassigned")).toBeNull();
+  });
+
   it("shows five and then the rest, and more to begin with on a computer", () => {
     const waiting = Array.from({ length: 14 }, (_, i) => ({ ...waitingItem, conversation_id: `c${i}` }));
     state.forYou = queue({ waiting_on_you: waiting });
@@ -411,18 +427,21 @@ describe("the lines under the list", () => {
     expect(screen.queryByText("Dana Roofer")).toBeNull();
   });
 
-  it("leave out a missed call that is already in the list", () => {
+  it("leave out a call that is already in the list", () => {
+    const at = "2026-01-08T11:00:00Z";
     state.forYou = queue({
-      waiting_on_you: [{ ...waitingItem, conversation_id: "conv-1", missed_call: { at: "2026-01-08T11:00:00Z", voicemail: false } }],
+      waiting_on_you: [{ ...waitingItem, conversation_id: "conv-1", missed_call: { at, voicemail: true } }],
     });
     state.calls = [
       call(),
+      call({ id: "message", outcome: "voicemail", started_at: at, contact_name: "Dana Voicemail" }),
       call({ id: "theirs", conversation_id: "conv-2", contact_name: "Sam Ortiz" }),
       call({ id: "before", outcome: "answered", contact_name: "Dana Before" }),
     ];
     show();
     fireEvent.click(line(/^Recent calls/));
     expect(screen.queryByText("Dana Roofer")).toBeNull();
+    expect(screen.queryByText("Dana Voicemail")).toBeNull();
     expect(link(/Sam Ortiz.*Missed/)).toBe("/inbox/conv-2");
     expect(link(/Dana Before/)).toBe("/inbox/conv-1");
   });

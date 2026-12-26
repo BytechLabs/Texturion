@@ -34,7 +34,7 @@ export function MoneyOwedSection() {
   const total = (owed.data?.totals ?? [])
     .map(({ amount_cents, currency }) => formatMoney(amount_cents, currency, currency, locale))
     .join(" + ");
-  const late = all.filter((row) => isLate(row)).length;
+  const late = all.filter((row) => isLate(row, now)).length;
 
   return (
     <Section
@@ -45,7 +45,7 @@ export function MoneyOwedSection() {
       {rows.map((row) => {
         const can = (action: string) => row.allowed_actions?.includes(action) ?? false;
         const days = Math.max(1, Math.floor((now - Date.parse(row.created_at)) / DAY_MS));
-        const since = isLate(row) && (
+        const since = isLate(row, now) && (
           <span className="font-medium text-warning">
             {t(days === 1 ? "payments.forDay" : "payments.forDays", { days: String(days) })}
           </span>
@@ -61,8 +61,8 @@ export function MoneyOwedSection() {
             note={actions.remindingId === row.id ? t("quotes.sending") : said}
             busy={actions.busyId === row.id}
             actions={[
-              ...(can("mark_paid") ? paidWays(t, (way) => actions.markPaid(row, way)) : []),
               ...(can("remind") ? [{ id: "remind", label: t("quotes.remind"), onSelect: () => actions.remind(row) }] : []),
+              ...(can("mark_paid") ? paidWays(t, (way) => actions.markPaid(row, way)) : []),
             ]}
           />
         );

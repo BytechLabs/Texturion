@@ -134,7 +134,7 @@ export function useWork({
   const lead = conversationLead({
     now: now.toISOString(),
     seen_until: seenUntil,
-    payments: payments.map((row) => ({ id: row.id, state: row.state, paid_at: row.paid_at, late: isLate(row) })),
+    payments: payments.map((row) => ({ id: row.id, state: row.state, paid_at: row.paid_at, late: isLate(row, now.getTime()) })),
     quotes: quotes.map((quote) => ({
       id: quote.id,
       status: quote.effective_status,

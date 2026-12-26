@@ -86,6 +86,13 @@ it("adds up what is owed", () => {
   expect(screen.getByText("$500")).toBeInstanceOf(Element);
 });
 
+it("doesn't call money late on the day it was written down", () => {
+  const today = new Date(Date.now() - 2 * 3_600_000).toISOString();
+  world.rows = [owed(), owed({ id: "p2", created_at: today })];
+  render(<MoneyOwedSection />);
+  expect(screen.getAllByText(/^Overdue/)).toHaveLength(1);
+});
+
 it("marks one as paid in cash, and takes it back", () => {
   render(<MoneyOwedSection />);
   pick(/Maria/, "Paid in cash");
