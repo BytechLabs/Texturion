@@ -377,13 +377,13 @@ struct ForYouTab: View {
     private func tick(
         before: LoadState<ForYou>,
         said: String?,
-        save: @escaping @MainActor () async throws -> Void,
+        change: @escaping @MainActor () async throws -> Void,
         undo: @escaping @MainActor () -> Void
     ) {
         if said != nil { Haptics.confirm() }
         Task {
             do {
-                try await save()
+                try await change()
                 if let said {
                     AppRouter.shared.notice = Toast.undoable(
                         id: AppRouter.newNoticeId(),

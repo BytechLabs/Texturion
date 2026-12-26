@@ -143,7 +143,7 @@ struct A11yAuditHost: View {
             Spacer(minLength: 0)
             ThreadActionCards {
                 ForEach(0..<24) { index in
-                    Text("Queued \(index)").frame(maxWidth: .infinity, minHeight: 44)
+                    Text(verbatim: "\(index)").frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
             composerFixture()
