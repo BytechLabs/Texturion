@@ -1,4 +1,4 @@
-import { BadgeCheck, Ban, Banknote, Send, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Ban, Banknote, CircleAlert, Send, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import {
@@ -16,6 +16,7 @@ import { PAID_BY_KEYS, PAID_WAY_KEYS } from "@/components/thread/payment-line";
 import { usePaymentActions } from "@/components/thread/use-payment-actions";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
+import { useRetryMessage } from "@/lib/api/messages";
 import { usePaymentRequests } from "@/lib/api/payments";
 import type { PaymentRequest } from "@/lib/api/payments";
 import { useActiveCompany } from "@/lib/company/provider";
@@ -82,30 +83,36 @@ export function usePaymentLines(conversationId: string): MoneyLine[] {
   const canAct = roleHasCapability(role, "conversations.send");
   const requests = usePaymentRequests(conversationId);
   const actions = usePaymentActions();
+  const retry = useRetryMessage(conversationId);
   const now = useNow();
 
   return (requests.data?.payment_requests ?? []).filter((row) => isWorthShowing(row)).map((row): MoneyLine => {
     const can = (action: string) => row.allowed_actions?.includes(action) ?? false;
-    const amount = formatMoney(row.amount_cents, row.currency, row.currency, t.locale);
     const owed = can("mark_paid");
-    const more: LineAction[] = [];
-    if (can("remind")) more.push({ id: "remind", label: t("quotes.remind"), onSelect: () => actions.remind(row) });
+    const failed = row.failed_text;
+    const ways = owed ? paidWays(t, (way) => actions.markPaid(row, way)) : [];
+    const again: LineAction[] = failed?.send_again && canAct
+      ? [{ id: "again", label: t("thread.sendAgain"), onSelect: () => retry.mutate(failed.message_id) }]
+      : [];
+    // Paid anyway, while the text that asked for it goes out again.
+    const more: LineAction[] = again.length > 0 ? ways : [];
+    if (can("remind") && !failed) more.push({ id: "remind", label: t("quotes.remind"), onSelect: () => actions.remind(row) });
     if (can("mark_unpaid")) more.push({ id: "unpaid", label: t("payments.notPaid"), onSelect: () => actions.markUnpaid(row) });
     if (row.allowed_actions?.includes("cancel") ?? (canAct && paymentRequestCancellable(row))) {
       more.push({ id: "cancel", label: t("payments.cancelRequest"), destructive: true, onSelect: () => actions.cancel(row) });
     }
+    function nextStep() {
+      if (again.length > 0) return { label: retry.isPending ? t("quotes.sending") : again[0].label, busy: retry.isPending, actions: again };
+      return owed ? { label: t("payments.markPaid"), busy: actions.busyId === row.id, actions: ways } : undefined;
+    }
     return {
       id: row.id,
-      rank: rankOf(row.state, owed),
-      icon: wasReminded(row, can("remind")) ? Send : ICONS[row.state],
-      tone: isLate(row, now) ? "late" : toneOf(row.state),
-      title: owed || row.state === "requested"
-        ? owedTitle(row, now, t)
-        : t("payments.lineIs", { state: t(paymentRequestLabel(row.state)), amount }),
+      rank: failed ? 0 : rankOf(row.state, owed),
+      icon: failed ? CircleAlert : (wasReminded(row, can("remind")) ? Send : ICONS[row.state]),
+      tone: failed ? "failed" : (isLate(row, now) ? "late" : toneOf(row.state)),
+      title: titleOf(row, owed, now, t),
       detail: `${stateNote(row, can("remind"), t)}${row.description}`,
-      main: owed
-        ? { label: t("payments.markPaid"), busy: actions.busyId === row.id, actions: paidWays(t, (way) => actions.markPaid(row, way)) }
-        : undefined,
+      main: nextStep(),
       more,
     };
   });
@@ -126,6 +133,18 @@ function toneOf(state: PaymentRequestState): MoneyLine["tone"] {
   return state === "paid" ? "good" : undefined;
 }
 
+/** "$450 owed for 6 days", "$450 paid", "Refunded, $450". */
+function titleOf(row: PaymentRequest, owed: boolean, now: number, t: Translate): string {
+  if (row.failed_text) {
+    return t("thread.leadRequestFailed", { amount: formatMoney(row.amount_cents, row.currency, row.currency, t.locale).replaceAll(" ", "\u00A0") });
+  }
+  if (owed || row.state === "requested") return owedTitle(row, now, t);
+  const amount = formatMoney(row.amount_cents, row.currency, row.currency, t.locale);
+  return row.state === "paid"
+    ? t("thread.leadPaid", { amount })
+    : t("payments.lineIs", { state: t(paymentRequestLabel(row.state)), amount });
+}
+
 /** What the title leaves out: how it was paid, what went back, that they were reminded. */
 function stateNote(row: PaymentRequest, canRemind: boolean, t: Translate): string {
   if (row.state === "paid" && row.paid_by) return `${t(PAID_BY_KEYS[row.paid_by])}, `;
@@ -133,6 +152,6 @@ function stateNote(row: PaymentRequest, canRemind: boolean, t: Translate): strin
     return `${t("payments.refundedBack", { amount: formatMoney(row.amount_refunded_cents, row.currency, row.currency, t.locale) })} `;
   }
   if (row.state === "disputed") return `${t("payments.disputedNote")} `;
-  if (wasReminded(row, canRemind)) return `${t("quotes.reminded")}, `;
+  if (!row.failed_text && wasReminded(row, canRemind)) return `${t("quotes.reminded")}, `;
   return "";
 }

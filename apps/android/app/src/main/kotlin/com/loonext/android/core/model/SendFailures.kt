@@ -1,6 +1,7 @@
 package com.loonext.android.core.model
 
 import com.loonext.android.core.i18n.AppStrings
+import kotlinx.serialization.Serializable
 
 /**
  * Why a text did not arrive, in words the person reading the thread can act on.
@@ -195,6 +196,10 @@ fun isRetryableFailure(reason: CarrierFailureReason): Boolean =
     reason != CarrierFailureReason.OPT_OUT
 
 enum class SendFailureAction { Call, SendAgain }
+
+/** The text that carried a quote or a payment request, when it never arrived, and whether sending it again can help. */
+@Serializable
+data class FailedText(val message_id: String, val send_again: Boolean = false)
 
 fun sendFailureAction(storedReason: String?, errorCode: String?): SendFailureAction? {
     val reason = failureReasonOf(storedReason, errorCode)

@@ -41,7 +41,7 @@ enum ThreadStrings {
             // so the three clients say one thing; pinned by
             // quote-copy-parity.test.ts.
             "quotes.statusDraft":
-                "Draft",
+                "Not sent",
             "quotes.statusSent":
                 "Not opened yet",
             "quotes.statusViewed":
@@ -59,8 +59,7 @@ enum ThreadStrings {
             "quotes.markDeclined": "They said no",
             "quotes.declineReason": "Why they said no",
             "quotes.declineCrewDetail": "The customer will no longer be able to accept this quote.",
-            "quotes.editDraft": "Edit draft",
-            "quotes.deleteDraft": "Delete draft",
+            "quotes.deleteDraft": "Delete quote",
             "quotes.deleteDraftDetail": "This removes the unsent quote from the conversation.",
             "quotes.statusExpired":
                 "Expired",
@@ -207,13 +206,10 @@ enum ThreadStrings {
             "thread.numberBlocked": "Number blocked",
             "thread.numberUnblocked": "Number unblocked",
             "thread.blockedBadge": "Blocked",
-            "thread.muteMenu": "Mute notifications",
-            "thread.muteHint": "Keeps it in your inbox, without alerts",
             "thread.mute1h": "For 1 hour",
             "thread.mute8h": "For 8 hours",
             "thread.mute1w": "For 1 week",
             "thread.muteForever": "Until I unmute",
-            "thread.unmute": "Unmute notifications",
             "thread.mutedBadge": "Muted",
             "thread.following": "Following",
             "thread.notUrgentToast": "Not urgent any more",
@@ -245,23 +241,12 @@ enum ThreadStrings {
                 + "can reply as normal.",
 
             // --- Snooze (#293) -------------------------------------------------
-            "thread.bringBackNow": "Bring back now",
             "thread.cancelReminder": "Cancel the reminder",
-            "thread.snoozeUntil": "Snooze until",
-            "thread.snoozeHint": "Hides it from your inbox until then",
-            "thread.remindMeToChase": "Remind me to chase",
             "thread.pickADate": "Pick a date…",
             "thread.remindMe": "Remind me",
-            "thread.snooze": "Snooze",
             "thread.whyOptional": "Why? (optional)",
             "thread.returnDateTime": "Return date and time",
-            "thread.snoozeExplainer":
-                "It comes back to your inbox then, and immediately if the customer "
-                + "replies before that.",
-            "thread.followUpExplainer":
-                "It comes back then as something to chase, unless they reply first, "
-                + "in which case there is nothing to chase and the reminder "
-                + "disappears.",
+            "thread.laterDescription": "It leaves your inbox until then, or until they write back.",
 
             // --- Pinned ----------------------------------------------------------
             "thread.pinnedCount": "Pinned ({count})",
@@ -321,8 +306,6 @@ enum ThreadStrings {
             "thread.summaryReading": "Reading the conversation…",
             "thread.summaryReady": "Lou's catch-up",
             "thread.summaryOffer": "Catch me up",
-            "thread.catchUpHint": "Catch up on this conversation?",
-            "thread.catchUpRecap": "Recap",
             "thread.notNow": "Not now",
             "thread.summaryOfferAria": "Catch me up on this conversation",
             "thread.summaryOfferHint":
@@ -340,7 +323,7 @@ enum ThreadStrings {
             // --- Photos & files (#165 / #317) --------------------------------------
             "thread.photosAndFiles": "Photos and files",
             "thread.galleryView": "View",
-            "thread.galleryImages": "Images",
+            "thread.galleryImages": "Photos",
             "thread.galleryFiles": "Files",
             "thread.noPhotosLoaded": "No photos loaded yet.",
             "thread.noPhotosYet": "No photos yet",
@@ -494,10 +477,15 @@ enum ThreadStrings {
             "thread.noteFrom": "Note from {name}",
             "thread.task": "Task",
             "thread.openTaskAria": "Open the task: {title}",
-            "thread.leadPaid": "Paid {amount}",
+            "thread.leadPaid": "{amount} paid",
             "thread.leadDisputed": "Disputed {amount}",
             "thread.leadSaidYes": "Said yes to {amount}",
-            "thread.leadNotSent": "Quote for {amount}, not sent",
+            "thread.leadSaidNo": "Said no to {amount}",
+            "thread.leadWithdrawn": "Quote for {amount}, withdrawn",
+            "thread.leadExpired": "Quote for {amount}, expired",
+            "thread.leadNotSent": "Quote for {amount}, not\u{00A0}sent",
+            "thread.leadQuoteFailed": "Quote for {amount}, not\u{00A0}delivered",
+            "thread.leadRequestFailed": "Request for {amount}, not\u{00A0}delivered",
             "thread.leadNoAnswer": "Quote for {amount}, no answer yet",
             "thread.leadOwedDay": "{amount} owed for 1 day",
             "thread.leadOwedDays": "{amount} owed for {days} days",
@@ -506,7 +494,6 @@ enum ThreadStrings {
             "thread.leadYouOnTheWay": "You're on the way, about {time}",
             "thread.leadWasBooked": "Was booked {when}",
             "thread.leadWasDue": "Was due {when}",
-            "thread.showIt": "Show it",
             "thread.openWorkAria": "{line}. Open money, tasks and notes",
             "thread.workMoney": "Money",
             "thread.workTasks": "Tasks",
@@ -696,12 +683,9 @@ enum ThreadStrings {
             "thread.snoozeWhenTomorrow": "tomorrow, {time}",
             "thread.snoozeWhenWeekday": "{weekday}, {time}",
             "thread.snoozeWhenDate": "{date}",
-            "thread.snoozeLeadBack": "Snoozed, back {when}",
-            "thread.snoozeLeadChase": "Chase {when}",
-            "thread.snoozeLeadSnoozedToast": "Snoozed, back {when}",
-            "thread.snoozeLeadRemindToast": "I'll remind you, back {when}",
+            "thread.snoozeLeadBack": "Reminder {when}",
+            "thread.snoozeLeadToast": "I'll remind you {when}",
             "thread.reminderCancelled": "Reminder cancelled.",
-            "thread.backInYourInbox": "Back in your inbox.",
             "thread.audioMessage": "Audio message",
             "thread.audioUnavailable": "Audio unavailable. Tap to retry.",
             "thread.louPausedForBilling":
@@ -876,7 +860,7 @@ enum ThreadStrings {
             // so the three clients say one thing; pinned by
             // quote-copy-parity.test.ts.
             "quotes.statusDraft":
-                "Brouillon",
+                "Pas envoyé",
             "quotes.statusSent":
                 "Pas encore ouvert",
             "quotes.statusViewed":
@@ -894,8 +878,7 @@ enum ThreadStrings {
             "quotes.markDeclined": "Le client a dit non",
             "quotes.declineReason": "Raison du non",
             "quotes.declineCrewDetail": "Le client ne pourra plus accepter ce devis.",
-            "quotes.editDraft": "Modifier le brouillon",
-            "quotes.deleteDraft": "Supprimer le brouillon",
+            "quotes.deleteDraft": "Supprimer le devis",
             "quotes.deleteDraftDetail": "Le devis non envoyé sera retiré de la conversation.",
             "quotes.statusExpired":
                 "Expiré",
@@ -1041,13 +1024,10 @@ enum ThreadStrings {
             "thread.numberBlocked": "Numéro bloqué",
             "thread.numberUnblocked": "Numéro débloqué",
             "thread.blockedBadge": "Bloqué",
-            "thread.muteMenu": "Mettre les notifications en sourdine",
-            "thread.muteHint": "Le garde dans votre boîte, sans alertes",
             "thread.mute1h": "Pendant 1 heure",
             "thread.mute8h": "Pendant 8 heures",
             "thread.mute1w": "Pendant 1 semaine",
             "thread.muteForever": "Jusqu'à ce que je les réactive",
-            "thread.unmute": "Réactiver les notifications",
             "thread.mutedBadge": "En sourdine",
             "thread.following": "Conversation suivie",
             "thread.notUrgentToast": "Ce n'est plus urgent",
@@ -1079,23 +1059,12 @@ enum ThreadStrings {
                 + "pouvez répondre normalement.",
 
             // --- Snooze (#293) -------------------------------------------------
-            "thread.bringBackNow": "Ramener maintenant",
             "thread.cancelReminder": "Annuler le rappel",
-            "thread.snoozeUntil": "Reporter jusqu'à",
-            "thread.snoozeHint": "Le retire de votre boîte jusque-là",
-            "thread.remindMeToChase": "Me rappeler de relancer",
             "thread.pickADate": "Choisir une date…",
             "thread.remindMe": "Me rappeler",
-            "thread.snooze": "Reporter",
             "thread.whyOptional": "Pourquoi ? (facultatif)",
             "thread.returnDateTime": "Date et heure du retour",
-            "thread.snoozeExplainer":
-                "Elle revient dans votre boîte de réception à ce moment-là, et "
-                + "immédiatement si le client répond avant.",
-            "thread.followUpExplainer":
-                "Elle revient à ce moment-là comme une relance à faire, sauf si le "
-                + "client répond avant, auquel cas il n'y a rien à relancer et le "
-                + "rappel disparaît.",
+            "thread.laterDescription": "Elle quitte votre boîte jusque-là, ou jusqu'à la réponse du client.",
 
             // --- Pinned ----------------------------------------------------------
             "thread.pinnedCount": "Épinglés ({count})",
@@ -1156,8 +1125,6 @@ enum ThreadStrings {
             "thread.summaryReading": "Lecture de la conversation…",
             "thread.summaryReady": "Le résumé de Lou",
             "thread.summaryOffer": "Faites-moi un résumé",
-            "thread.catchUpHint": "Résumer cette conversation ?",
-            "thread.catchUpRecap": "Résumé",
             "thread.notNow": "Pas maintenant",
             "thread.summaryOfferAria": "Faites-moi un résumé de cette conversation",
             "thread.summaryOfferHint":
@@ -1175,7 +1142,7 @@ enum ThreadStrings {
             // --- Photos & files (#165 / #317) --------------------------------------
             "thread.photosAndFiles": "Photos et fichiers",
             "thread.galleryView": "Affichage",
-            "thread.galleryImages": "Images",
+            "thread.galleryImages": "Photos",
             "thread.galleryFiles": "Fichiers",
             "thread.noPhotosLoaded": "Aucune photo chargée pour l'instant.",
             "thread.noPhotosYet": "Aucune photo pour l'instant",
@@ -1338,7 +1305,12 @@ enum ThreadStrings {
             "thread.leadPaid": "{amount} payés",
             "thread.leadDisputed": "{amount} contestés",
             "thread.leadSaidYes": "A dit oui à {amount}",
-            "thread.leadNotSent": "Devis de {amount}, pas envoyé",
+            "thread.leadSaidNo": "A dit non à {amount}",
+            "thread.leadWithdrawn": "Devis de {amount}, retiré",
+            "thread.leadExpired": "Devis de {amount}, expiré",
+            "thread.leadNotSent": "Devis de {amount}, pas\u{00A0}envoyé",
+            "thread.leadQuoteFailed": "Devis de {amount}, non\u{00A0}livré",
+            "thread.leadRequestFailed": "Demande de {amount}, non\u{00A0}livrée",
             "thread.leadNoAnswer": "Devis de {amount}, sans réponse",
             "thread.leadOwedDay": "{amount} dus depuis 1 jour",
             "thread.leadOwedDays": "{amount} dus depuis {days} jours",
@@ -1347,7 +1319,6 @@ enum ThreadStrings {
             "thread.leadYouOnTheWay": "Vous êtes en route, vers {time}",
             "thread.leadWasBooked": "Était prévu {when}",
             "thread.leadWasDue": "Était à faire {when}",
-            "thread.showIt": "Voir",
             "thread.openWorkAria": "{line}. Ouvrir l'argent, les tâches et les notes",
             "thread.workMoney": "Argent",
             "thread.workTasks": "Tâches",
@@ -1563,12 +1534,9 @@ enum ThreadStrings {
             "thread.snoozeWhenTomorrow": "demain, {time}",
             "thread.snoozeWhenWeekday": "{weekday}, {time}",
             "thread.snoozeWhenDate": "le {date}",
-            "thread.snoozeLeadBack": "Reportée, de retour {when}",
-            "thread.snoozeLeadChase": "Relancer {when}",
-            "thread.snoozeLeadSnoozedToast": "Reportée, de retour {when}",
-            "thread.snoozeLeadRemindToast": "Je vous le rappellerai, de retour {when}",
+            "thread.snoozeLeadBack": "Rappel {when}",
+            "thread.snoozeLeadToast": "Je vous le rappellerai {when}",
             "thread.reminderCancelled": "Rappel annulé.",
-            "thread.backInYourInbox": "De retour dans votre boîte de réception.",
             "thread.audioMessage": "Message audio",
             "thread.audioUnavailable": "Audio indisponible. Touchez pour réessayer.",
             "thread.louPausedForBilling":

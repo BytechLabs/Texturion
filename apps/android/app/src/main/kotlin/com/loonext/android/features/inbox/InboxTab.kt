@@ -134,18 +134,18 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.snooze.isSnoozed
 import com.loonext.android.core.snooze.DeferralKind
-import com.loonext.android.core.snooze.followUpPresets
-import com.loonext.android.core.snooze.snoozePresets
+import com.loonext.android.core.snooze.laterKind
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.ConversationActionId
+import com.loonext.android.ui.common.ConversationChoiceId
 import com.loonext.android.ui.common.ConversationActionsInput
 import com.loonext.android.ui.common.ConversationSurface
-import com.loonext.android.ui.common.MUTE_CHOICES
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.RecordSubAction
 import com.loonext.android.ui.common.RecordViewer
 import com.loonext.android.ui.common.conversationActions
+import com.loonext.android.ui.common.laterChoices
 import java.time.Instant
 import java.time.ZoneId
 import com.loonext.android.core.snooze.snoozeReturnLabel
@@ -1367,7 +1367,7 @@ private class InboxController(
         viewer: RecordViewer,
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<RecordAction> {
-        val deferred = row.snoozed_until?.let { isSnoozed(it) } == true
+        val owner = row.assigned_user_id
         return conversationActions(
             ConversationActionsInput(
                 unread = row.unread,
@@ -1375,9 +1375,10 @@ private class InboxController(
                 waiting = row.status == ConversationStatus.WAITING,
                 urgent = isConversationFlaggedUrgent(row.emergency_at, row.closed_at),
                 pinned = row.pinned_at != null,
-                deferred = deferred,
+                hasReminder = isSnoozed(row.snoozed_until),
                 muted = row.muted,
                 followed = row.followed,
+                hears = row.followed || owner == null || owner == meUserId,
                 spam = row.is_spam,
                 blocked = null,
                 optOut = null,
@@ -1390,21 +1391,7 @@ private class InboxController(
                     hasCatchUp = false,
                 ),
                 assignChoices = assignChoices(),
-                snoozeChoices = snoozePresets(zone = zone, locale = locale).map {
-                    RecordSubAction(
-                        Instant.ofEpochMilli(it.at).toString(),
-                        label = it.label,
-                        trailing = TimestampFormat.clock(Instant.ofEpochMilli(it.at), zone),
-                    )
-                },
-                followUpChoices = followUpPresets(zone = zone, locale = locale).map {
-                    RecordSubAction(
-                        Instant.ofEpochMilli(it.at).toString(),
-                        label = it.label,
-                        trailing = TimestampFormat.clock(Instant.ofEpochMilli(it.at), zone),
-                    )
-                },
-                muteChoices = MUTE_CHOICES,
+                laterChoices = laterChoices(laterKind(row.last_message?.direction), zone, locale),
             ),
         )
     }
@@ -1429,7 +1416,6 @@ private class InboxController(
         when (actionId) {
             ConversationActionId.MARK_READ, ConversationActionId.MARK_UNREAD -> toggleRead(row)
             ConversationActionId.CLOSE, ConversationActionId.REOPEN -> toggleStatus(row)
-            ConversationActionId.WAIT -> call { repo.setStatus(companyId, row.id, ConversationStatus.WAITING) }
             ConversationActionId.NOT_URGENT -> call { repo.setEmergencyAt(companyId, row.id, null) }
             ConversationActionId.STOP_WAITING -> call { repo.setStatus(companyId, row.id, ConversationStatus.OPEN) }
             ConversationActionId.ASSIGN -> call {
@@ -1438,18 +1424,23 @@ private class InboxController(
             ConversationActionId.PIN -> call {
                 repo.setConversationPinned(companyId, row.id, row.pinned_at == null)
             }
-            ConversationActionId.SNOOZE -> call {
-                repo.snooze(companyId, row.id, subId ?: return@call, kind = DeferralKind.SNOOZE)
-            }
-            ConversationActionId.FOLLOW_UP -> call {
-                repo.snooze(companyId, row.id, subId ?: return@call, kind = DeferralKind.FOLLOW_UP)
+            ConversationActionId.LATER -> call {
+                if (subId == ConversationChoiceId.WHEN_THEY_REPLY) {
+                    repo.setStatus(companyId, row.id, ConversationStatus.WAITING)
+                } else {
+                    repo.snooze(companyId, row.id, subId ?: return@call, kind = laterKind(row.last_message?.direction))
+                }
             }
             ConversationActionId.UNSNOOZE -> call { repo.unsnooze(companyId, row.id) }
             ConversationActionId.MUTE -> call {
-                repo.muteConversation(companyId, row.id, subId ?: return@call)
+                if (subId == ConversationChoiceId.UNFOLLOW) {
+                    repo.setFollowing(companyId, row.id, false)
+                } else {
+                    repo.muteConversation(companyId, row.id, subId ?: return@call)
+                }
             }
             ConversationActionId.UNMUTE -> call { repo.unmuteConversation(companyId, row.id) }
-            ConversationActionId.FOLLOW -> call { repo.setFollowing(companyId, row.id, !row.followed) }
+            ConversationActionId.FOLLOW -> call { repo.setFollowing(companyId, row.id, true) }
             ConversationActionId.SPAM -> call { repo.setSpam(companyId, row.id, !row.is_spam) }
             ConversationActionId.DELETE -> scope.launch {
                 try {

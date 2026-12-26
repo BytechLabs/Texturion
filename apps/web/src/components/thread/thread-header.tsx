@@ -6,7 +6,7 @@ import {
   Ban,
   BellOff,
   BellPlus,
-  BellRing,
+  
   ChevronRight,
   CircleCheck,
   Hourglass,
@@ -112,6 +112,8 @@ export function ThreadHeader({
     ? t("thread.mutedUntil", { when: formatTimestamp(conversation.muted_until, { style: "clock", t }) })
     : t("thread.mutedBadge"));
   const { status, assigned_user_id: assignee } = conversation;
+  // Muting wins over following, and whoever it is assigned to hears about it anyway.
+  const hears = conversation.followed && !muted && assignee !== userId;
   // What is out of the ordinary, each with its own sign. An open one has none.
   const signs = [
     // #565: an alert, on the screen its notification opens.
@@ -122,10 +124,10 @@ export function ThreadHeader({
     status === "closed" && { Icon: CircleCheck, label: statusLabel(status, t) },
     status === "waiting" && { Icon: Hourglass, label: statusLabel(status, t) },
     muted && { Icon: BellOff, label: muted },
-    conversation.followed && { Icon: BellPlus, label: t("thread.following") },
+    hears && { Icon: BellPlus, label: t("thread.following") },
     snoozedUntil && {
-      Icon: conversation.snooze_kind === "follow_up" ? BellRing : AlarmClock,
-      label: deferralReturnLabel(snoozedUntil, conversation.snooze_kind === "follow_up" ? "chase" : "back", t),
+      Icon: AlarmClock,
+      label: deferralReturnLabel(snoozedUntil, "back", t),
     },
   ].filter((sign) => typeof sign === "object" && sign !== null);
   const whose = assignee && (assignee === userId

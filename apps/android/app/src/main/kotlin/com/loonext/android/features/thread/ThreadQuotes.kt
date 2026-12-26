@@ -10,11 +10,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.TimerOff
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -125,6 +128,8 @@ fun threadQuotes(
     onNotice: (String) -> Unit,
     /** A sent quote goes out as an ordinary text the timeline does not know of. */
     onSent: () -> Unit,
+    /** Sends a text that never arrived again. */
+    onSendAgain: suspend (messageId: String) -> Unit = {},
     /** What a new quote is written in. */
     currency: BillingCurrency,
     /** Opens the planner with this task's booking up. */
@@ -241,13 +246,16 @@ fun threadQuotes(
         }
     }
 
-    val lines = shown.map { quote ->
+    // The form stands in for the quote it changes, so there is one amount and one way to send it.
+    val changing = editId ?: revising?.id
+    val lines = shown.filter { it.id != changing }.map { quote ->
         quoteLine(
             quote = quote,
             now = now,
             canAct = canAct,
             sending = sendingId == quote.id,
             onSend = { send(quote.id) },
+            onSendAgain = { messageId -> textCustomer(quote.id) { onSendAgain(messageId) } },
             onRemind = { textCustomer(quote.id) { repo.remind(companyId, quote.id) } },
             onRevise = {
                 revising = Revising(quote.id, Quotes.isOutstanding(quote.status, quote.expires_at, now))
@@ -345,18 +353,17 @@ fun threadQuotes(
                     label = { Text(t("quotes.amountLabel")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(0.4f),
-                )
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text(t("quotes.descriptionLabel")) },
-                    singleLine = true,
-                    modifier = Modifier.weight(0.6f),
+                    modifier = Modifier.weight(1f),
                 )
                 // A new quote keeps what was typed, in case the press was a slip.
                 CloseForm({ if (editId != null || revising != null) closeForm() else onCloseDraft() }, enabled = !busy)
             }
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it },
+                label = { Text(t("quotes.descriptionLabel")) },
+                modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+            )
             // The default, said out loud rather than hidden in a field nobody
             // filled in. A price with no expiry binds the business forever.
             Text(
@@ -396,6 +403,7 @@ internal fun quoteLine(
     canAct: Boolean,
     sending: Boolean,
     onSend: () -> Unit,
+    onSendAgain: (messageId: String) -> Unit = {},
     onRemind: () -> Unit,
     onRevise: () -> Unit,
     onBook: (taskId: String) -> Unit,
@@ -410,13 +418,16 @@ internal fun quoteLine(
     fun allowed(action: String) = canAct && quote.allowed_actions?.contains(action) == true
     val toBook = quote.task?.takeIf { canAct && !it.booked }
     val booked = status == QuoteStatus.ACCEPTED && quote.task?.booked == true
+    val failed = quote.failed_text
     // A quote keeps the currency it was written in.
     val money = formatMoney(quote.amount_cents, quote.money, locale = LocalAppLocale.current)
 
     val next = buildList {
         toBook?.let { task -> add(LineAction(t("quotes.bookWork")) { onBook(task.id) }) }
-        if (allowed("send")) add(LineAction(t("quotes.sendFor", "amount" to money), onSelect = onSend))
-        if (allowed("remind")) add(LineAction(t("quotes.remind"), onSelect = onRemind))
+        if (canAct && failed?.send_again == true) add(LineAction(t("thread.sendAgain")) { onSendAgain(failed.message_id) })
+        // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
+        if (allowed("send") && failed == null) add(LineAction(t("quotes.sendFor", "amount" to money), onSelect = onSend))
+        if (allowed("remind") && failed == null) add(LineAction(t("quotes.remind"), onSelect = onRemind))
         if (status == QuoteStatus.ACCEPTED && canAct && onAskForPayment != null) {
             add(LineAction(t(if (canCharge) "quotes.askForPayment" else "payments.recordAction"), onSelect = onAskForPayment))
         }
@@ -425,7 +436,7 @@ internal fun quoteLine(
     }
     val rest = buildList {
         if (allowed("revise") && open) add(LineAction(t("quotes.change"), onSelect = onRevise))
-        if (allowed("edit")) add(LineAction(t("quotes.editDraft"), onSelect = onEdit))
+        if (allowed("edit")) add(LineAction(t("quotes.change"), onSelect = onEdit))
         listOfNotNull(
             QuoteDecision.Withdraw.takeIf { allowed("withdraw") },
             QuoteDecision.Decline.takeIf { allowed("decline") },
@@ -433,33 +444,54 @@ internal fun quoteLine(
         ).forEach { action -> add(LineAction(t(action.label)) { onDecision(action) }) }
         if (allowed("delete")) add(LineAction(t("quotes.deleteDraft"), destructive = true, onSelect = onDelete))
     }
-    val reminded = open && quote.reminded_at != null && !allowed("remind")
+    val reminded = open && failed == null && quote.reminded_at != null && !allowed("remind")
     val state = when {
         booked -> "quotes.booked"
         reminded -> "quotes.reminded"
-        else -> QUOTE_STATUS_KEYS[status] ?: "quotes.statusDraft"
+        open && failed == null -> QUOTE_STATUS_KEYS[status]
+        else -> null
     }
     return MoneyLine(
         id = quote.id,
         rank = when {
+            failed != null -> 0
             toBook != null -> 1
             status == QuoteStatus.DRAFT -> 3
             open -> 4
             else -> 5
         },
         icon = when {
+            failed != null -> Icons.Outlined.ErrorOutline
             reminded -> Icons.AutoMirrored.Outlined.Send
             booked -> Icons.Outlined.EventAvailable
             status == QuoteStatus.SENT -> Icons.Outlined.Schedule
             status == QuoteStatus.VIEWED -> Icons.Outlined.Visibility
             status == QuoteStatus.ACCEPTED -> Icons.Outlined.CheckCircle
             status == QuoteStatus.DRAFT -> Icons.Outlined.Description
-            else -> Icons.Outlined.Cancel
+            status == QuoteStatus.WITHDRAWN -> Icons.Outlined.Block
+            status == QuoteStatus.DECLINED -> Icons.Outlined.Cancel
+            else -> Icons.Outlined.TimerOff
         },
-        tone = if (status == QuoteStatus.ACCEPTED) LineTone.GOOD else LineTone.PLAIN,
-        title = t(if (toBook == null) "quotes.lineFor" else "thread.leadSaidYes", "amount" to money),
+        tone = when {
+            failed != null -> LineTone.FAILED
+            status == QuoteStatus.ACCEPTED -> LineTone.GOOD
+            else -> LineTone.PLAIN
+        },
+        title = t(
+            // How it ended is said here. While they still have to answer, the line under it says where it stands.
+            when {
+                failed != null -> "thread.leadQuoteFailed"
+                open -> "quotes.lineFor"
+                status == QuoteStatus.ACCEPTED -> "thread.leadSaidYes"
+                status == QuoteStatus.DECLINED -> "thread.leadSaidNo"
+                status == QuoteStatus.WITHDRAWN -> "thread.leadWithdrawn"
+                status == QuoteStatus.EXPIRED -> "thread.leadExpired"
+                else -> "thread.leadNotSent"
+            },
+            "amount" to money,
+        ),
         toBook = toBook?.id,
-        detail = if (toBook == null) "${t(state)}, ${quote.description}" else quote.description,
+        detail = listOfNotNull(state?.let { t(it) }, quote.description).joinToString(", "),
         main = next.firstOrNull()?.let {
             NextStep(if (sending) t("quotes.sending") else it.label, listOf(it), busy = sending)
         },

@@ -23,6 +23,8 @@ final class PaymentChanger {
         case paid(String)
         case unpaid
         case remind
+        /// The text that asked for it, which never arrived.
+        case sendAgain(messageId: String)
         case cancel
     }
 
@@ -64,6 +66,8 @@ final class PaymentChanger {
         case .paid(let way): try await payments.markPaid(companyId: companyId, requestId: id, paidBy: way)
         case .unpaid: try await payments.markUnpaid(companyId: companyId, requestId: id)
         case .remind: try await payments.remind(companyId: companyId, requestId: id)
+        case .sendAgain(let messageId):
+            _ = try await MessagingRepository(api: payments.api).retry(companyId: companyId, messageId: messageId)
         case .cancel: _ = try await payments.cancelRequest(companyId: companyId, requestId: id)
         }
     }

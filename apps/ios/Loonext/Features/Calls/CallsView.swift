@@ -56,7 +56,6 @@ struct CallsView: View {
     @State private var loadingMore = false
     @State private var paginationTask: Task<Void, Never>?
     @State private var refreshKey = 0
-    @State private var offerVoicemailIntake = false
     /// #210: the rows the Ongoing card pins, and the roster that names who is
     /// holding each line. Both are derived reads — the log below stays the
     /// single source of the call history.
@@ -104,14 +103,6 @@ struct CallsView: View {
         .modifier(blocking)
         .task(id: companyId) {
             manager.start(companyId: companyId, callerIdName: me.display_name)
-        }
-        .task(id: "\(companyId)|\(refreshKey)") {
-            guard me.memberships.contains(where: { $0.company_id == companyId && $0.role == "owner" }) else {
-                offerVoicemailIntake = false
-                return
-            }
-            let settings: CompanyAiSettings? = try? await graph.api.get("/v1/company/ai-settings", companyId: companyId)
-            offerVoicemailIntake = settings?.voicemail_intake == false
         }
         .task(id: "\(companyId)|\(phoneLineId ?? "")|\(filter.rawValue)|\(reason ?? "")|\(refreshKey)") { await reload() }
         .onChange(of: phoneLineId) { _, _ in
@@ -519,8 +510,7 @@ struct CallsView: View {
                                 actions: recordActions(for: call),
                                 onAction: { actionId in performAction(actionId, for: call) },
                                 onOpen: rowOpenHandler(for: call),
-                                isBlocked: blocked.contains { $0.phone_e164 == call.caller_e164 },
-                                offerVoicemailIntake: offerVoicemailIntake
+                                isBlocked: blocked.contains { $0.phone_e164 == call.caller_e164 }
                             )
                             if call.id != calls.last?.id {
                                 RowDivider().padding(.leading, 64)
@@ -908,7 +898,6 @@ private struct CallRow: View {
     /// #734: a tap on the row opens the call's details.
     var onOpen: (@MainActor () -> Void)?
     var isBlocked = false
-    var offerVoicemailIntake = false
 
     /// #228: AFTER the required `let`s, so the memberwise init every call site
     /// above uses keeps the same argument order.
@@ -988,8 +977,7 @@ private struct CallRow: View {
             }
             .padding(.leading, 15)
             .padding(.trailing, offersCallBack ? 4 : 15)
-            .padding(.top, offersCallBack ? 5 : 10)
-            .padding(.bottom, offersCallBack ? 2 : 10)
+            .padding(.vertical, offersCallBack ? 5 : 10)
             if let makeTask {
                 // Hidden: it only owns the Make a task sheet the menu opens.
                 makeTask
@@ -1016,14 +1004,6 @@ private struct CallRow: View {
                         .padding(.leading, 64)
                         .padding(.trailing, 15)
                         .padding(.bottom, transcript == nil ? 12 : 4)
-                } else if offerVoicemailIntake {
-                    Button(AppStrings.translate(appLocale, "shell.louIntakeName")) {
-                        AppRouter.shared.openSettingsSection = .ai
-                    }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .padding(.leading, 64)
-                    .padding(.trailing, 15)
                 }
                 // What it says, for the times playing it is not an option: on
                 // a roof, in a truck, next to a running compressor. The player
@@ -1038,12 +1018,8 @@ private struct CallRow: View {
                 }
             }
         }
-        // #712: long-press draws the call's one action list. The time's own long-press
-        // yields to it, so the menu leads with the exact time instead.
-        .recordContextMenu(
-            actions,
-            exactTime: TimestampFormat.exact(call.started_at, locale: appLocale)
-        ) { actionId, _ in
+        // #712: long-press draws the call's one action list. The exact time is on the call's page.
+        .recordContextMenu(actions) { actionId, _ in
             onAction?(actionId)
         }
     }
@@ -1073,9 +1049,6 @@ private struct CallRowSummary: View {
                         .lineLimit(largeText ? nil : 1)
                         .phoneNumberCopyOnHold(call.contact_name == nil && call.caller_name == nil ? call.caller_e164 : nil)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Image(systemName: directionIcon)
-                            .font(.scaled(IconSize.small, weight: .medium))
-                            .foregroundStyle(metaColor)
                         // #566: the screening mark comes BEFORE the outcome and
                         // holds its size. It is a judgement about the CALLER, not
                         // about how the call went, so it reads first — it says
@@ -1084,7 +1057,7 @@ private struct CallRowSummary: View {
                         // priority costs nothing.
                         if isBlocked {
                             BlockedBadge().layoutPriority(1)
-                        } else if let label = screeningLabel(call.screening_result, callerName: call.caller_name) {
+                        } else if let label = screeningLabel(call.screening_result, callerName: call.caller_name, locale: appLocale) {
                             DsChip(
                                 text: label,
                                 container: BrandColor.inset,
@@ -1101,13 +1074,16 @@ private struct CallRowSummary: View {
                         // middle of it. #725: two lines at most, not one, because
                         // the line now carries how the call ended and a cut ending
                         // ("Nobody an…") tells nobody anything. Android does the same.
-                        Text(callOutcomeLabel(call, locale: appLocale))
+                        Image(systemName: directionIcon)
+                            .font(.scaled(IconSize.small, weight: .medium))
+                            .foregroundStyle(metaColor)
+                        Text(callOutcomeLabel(call, locale: appLocale, withReason: !isBlocked))
                             .font(.golos(
                                 11.5,
                                 weight: isActionableMiss(call) && !isBlocked ? .semibold : .regular
                             ))
                             .foregroundStyle(metaColor)
-                            .lineLimit(largeText ? nil : (isBlocked ? 1 : 2))
+                            .lineLimit(largeText ? nil : 2)
                             .fixedSize(horizontal: false, vertical: true)
                             .truncationMode(.tail)
                     }

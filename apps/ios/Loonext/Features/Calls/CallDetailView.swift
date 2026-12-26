@@ -374,7 +374,8 @@ struct CallDetailView: View {
                         companyId: companyId,
                         conversationId: conversationId,
                         callerName: callerDisplayName(call, locale: appLocale),
-                        voicemailDraft: draft
+                        voicemailDraft: draft,
+                        withWords: true
                     )
                 }
             }

@@ -378,7 +378,7 @@ export const shellEn = {
   callActionCallBack: "Call back",
   callActionContact: "Contact",
   callActionAddContact: "Add contact",
-  callActionTask: "Task",
+  callActionTask: "Make a task",
   callActionDetails: "Details",
   /** #734: the row's one inline action, naming who it is for. */
   callActionCallBackFor: "Call back {name}",
@@ -769,7 +769,7 @@ export const shellFr: Translated<typeof shellEn> = {
   callActionCallBack: "Rappeler",
   callActionContact: "Contact",
   callActionAddContact: "Ajouter le contact",
-  callActionTask: "Tâche",
+  callActionTask: "Créer une tâche",
   callActionDetails: "Détails",
   callActionCallBackFor: "Rappeler {name}",
 

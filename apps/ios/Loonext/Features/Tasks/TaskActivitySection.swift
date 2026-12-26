@@ -1,14 +1,24 @@
 import SwiftUI
 
-/// What the crew wrote about a task, oldest first, so the newest sits above the note box.
-/// Nothing until somebody writes.
+/// What the crew wrote about a task, oldest first. They come before the photos, because a gate
+/// code is what somebody at the gate opens the task for. Nothing until somebody writes.
 struct TaskNotesSection: View {
     let model: TaskDetailModel
     let me: Me
     /// Notes this phone has kept and the server does not have yet. They stand where the saved ones will.
     let waiting: [QueuedSend]
 
+    @State private var showsEarlier = false
     @Environment(\.appLocale) private var appLocale
+
+    /// More than this, and the older ones fold so the photos under them stay in reach.
+    private static let shown = 4
+
+    private var isFolded: Bool { !showsEarlier && model.notes.count > Self.shown + 1 }
+
+    private var shownNotes: [TaskFeedItem] {
+        isFolded ? Array(model.notes.suffix(Self.shown)) : model.notes
+    }
 
     var body: some View {
         if !model.notes.isEmpty || !waiting.isEmpty || model.notesFailed || model.earlierNotes != nil {
@@ -19,15 +29,18 @@ struct TaskNotesSection: View {
                         message: AppStrings.translate(appLocale, "common.loadFailed"), variant: .inline
                     ) { model.refresh() }
                 }
-                if model.earlierNotes != nil { earlier }
-                ForEach(model.notes, id: \.id) { saved($0) }
+                if isFolded || model.earlierNotes != nil { earlier }
+                ForEach(shownNotes, id: \.id) { saved($0) }
                 ForEach(waiting) { kept($0) }
             }
         }
     }
 
     private var earlier: some View {
-        Button(AppStrings.translate(appLocale, "activity.showEarlier")) { model.loadEarlierNotes() }
+        Button(AppStrings.translate(appLocale, "activity.showEarlier")) {
+            if !isFolded { model.loadEarlierNotes() }
+            showsEarlier = true
+        }
             .buttonStyle(.secondary)
             .controlSize(.small)
             .frame(maxWidth: .infinity, minHeight: 44)

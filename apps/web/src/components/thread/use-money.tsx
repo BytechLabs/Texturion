@@ -50,7 +50,7 @@ export interface MoneyLine {
   /** What needs somebody first: the lowest is the line that comes first. */
   rank: number;
   icon: LucideIcon;
-  tone?: "good" | "alert" | "late";
+  tone?: "good" | "alert" | "late" | "failed";
   /** The task they said yes to, while nobody has booked it. */
   toBook?: string;
   title: string;
@@ -118,7 +118,10 @@ export function useMoney({
       start("payment");
     },
   });
-  const lines = [...payments, ...quotes.lines].toSorted((a, b) => a.rank - b.rank);
+  const writing = quotes.writing || form === "payment";
+  const lines = [...payments, ...quotes.lines]
+    .map((line) => (writing ? withoutButton(line) : line))
+    .toSorted((a, b) => a.rank - b.rank);
   const actions: MoneyAction[] = canSend
     ? [{ id: "quote", label: t("quotes.newQuote"), icon: ReceiptText, onSelect: () => start("quote") }]
     : [];
@@ -156,6 +159,11 @@ export function useMoney({
   };
 }
 
+/** While a form is open its button is the only one, and what the others did is in the menu of their line. */
+function withoutButton({ main, more, ...line }: MoneyLine): MoneyLine {
+  return { ...line, more: [...(main?.actions ?? []), ...more] };
+}
+
 /** How many lines show before "Show more". */
 const LINES_SHOWN = 3;
 
@@ -184,14 +192,14 @@ export function MoneyLines({ lines, pressing }: { lines: MoneyLine[]; pressing: 
 
 function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
   const t = useT();
-  // Work they said yes to is green until it is booked, and what is late is amber, also where
-  // the conversation leads with something else.
-  const tone = lead?.tone ?? (line.toBook ? "good" : (line.tone === "late" ? "late" : undefined));
+  // Work they said yes to is green until it is booked, what is late is amber and what never
+  // arrived is red, also where the conversation leads with something else.
+  const tone = lead?.tone ?? (line.toBook ? "good" : (line.tone === "late" || line.tone === "failed" ? line.tone : undefined));
   const { title, detail } = lead && !lead.quiet ? lead : line;
   const Icon = line.icon;
   // Beside a row of amounts a button gets pressed for the wrong amount, so an amount keeps
   // it in the menu unless the conversation leads with it.
-  const showsStep = lead !== undefined || line.toBook !== undefined;
+  const showsStep = lead?.action !== undefined || line.toBook !== undefined;
   const more = showsStep ? line.more : [...(line.main?.actions ?? []), ...line.more];
   const look = cn(
     "flex min-w-0 flex-1 basis-52 items-center gap-2.5 px-4 py-2 text-left",
@@ -212,9 +220,10 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
         aria-hidden
       />
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1 font-medium">
-          <span className="truncate tabular-nums">{title}</span>
-          {more.length > 0 && <ChevronDown className="size-3.5 shrink-0 opacity-60" strokeWidth={1.75} aria-hidden />}
+        {/* The arrow takes no room of its own, so it never drops to a line by itself. */}
+        <span className="line-clamp-2 break-words pr-4.5 font-medium tabular-nums">
+          {title}
+          {more.length > 0 && <ChevronDown className="-mr-4.5 ml-1 inline size-3.5 align-[-2px] opacity-60" strokeWidth={1.75} aria-hidden />}
         </span>
         <span className={cn("line-clamp-2 break-words text-[13px]", tone ? "opacity-80" : "text-app-muted")}>{detail}</span>
       </span>
@@ -255,7 +264,10 @@ export function NextStep({ label, busy = false, heading, actions, tone }: NextAc
   // Filled where it answers what the conversation leads with, and plain anywhere else.
   const look = {
     variant: tone && tone !== "plain" ? "default" as const : "outline" as const,
-    className: cn(tone === "today" && "bg-app-today-ink text-app-today hover:bg-app-today-ink/90"),
+    className: cn(
+      tone === "today" && "bg-app-today-ink text-app-today hover:bg-app-today-ink/90",
+      tone === "failed" && "bg-app-failed-ink text-app-failed hover:bg-app-failed-ink/90",
+    ),
   };
   if (actions.length === 1) {
     return (

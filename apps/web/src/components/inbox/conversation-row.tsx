@@ -202,9 +202,7 @@ function ConversationRowView({
     assigneeName ? t("inbox.rowAriaAssignedTo", { name: assigneeName }) : ""
   }${spamView ? t("inbox.rowAriaSpam") : ""}${
     snoozedUntil
-      ? `${t("inbox.rowAriaSnoozed", {
-          until: deferralReturnLabel(snoozedUntil, "back", t),
-        })}${conversation.snooze_note ? `, ${conversation.snooze_note}` : ""}`
+      ? `, ${deferralReturnLabel(snoozedUntil, "back", t)}${conversation.snooze_note ? `, ${conversation.snooze_note}` : ""}`
       : ""
   }${tagNames ? t("inbox.rowAriaTags", { tags: tagNames }) : ""}${attachmentNote}${deliveryFailure ? `. ${deliveryFailure}` : ""}${previewText ? `. ${previewText}` : ""}`;
 

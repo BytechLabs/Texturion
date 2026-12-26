@@ -1,5 +1,6 @@
 package com.loonext.android.features.payments
 
+import com.loonext.android.core.model.FailedText
 import com.loonext.android.core.model.HostedUrl
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.pathSegment
@@ -136,6 +137,7 @@ data class PaymentRequest(
     val disputed_at: String? = null,
     val cancelled_at: String? = null,
     val reminded_at: String? = null,
+    val failed_text: FailedText? = null,
     val expires_at: String? = null,
     val created_at: String? = null,
     val created_by: String? = null,

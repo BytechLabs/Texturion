@@ -112,7 +112,7 @@ class TaskLinksTest {
         fun link(relation: String, done: Boolean) =
             TaskLink(relation = relation, task_id = "$relation $done", number = 4, title = "Order the part", done = done)
         val links = listOf(link("blocked_by", true), link("blocked_by", false), link("sub_task", true))
-        assertEquals(listOf("blocked_by false", "sub_task true"), linksToShow(links).map { it.task_id })
+        assertEquals(listOf("blocked_by false"), blockersOf(links).map { it.task_id })
     }
 
     @Test

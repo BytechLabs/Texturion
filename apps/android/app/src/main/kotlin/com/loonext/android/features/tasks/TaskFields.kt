@@ -16,7 +16,6 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.EditCalendar
-import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Place
@@ -34,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
@@ -102,8 +102,9 @@ private enum class Typed { Address, Notes }
 
 /**
  * The New task form and the task's own screen both draw this. Only what a task says is
- * a row. What it doesn't say yet is a few buttons for the next thing to do, with the
- * rest behind "More".
+ * a row, and what is out of the ordinary comes first: that it is urgent, or waits on
+ * another task. What it doesn't say yet is a few buttons for the next thing to do, with
+ * the rest behind "More".
  */
 @Composable
 internal fun TaskFields(
@@ -117,6 +118,8 @@ internal fun TaskFields(
     done: Boolean = false,
     /** Left out once there is a checklist, and before the task exists. */
     onAddChecklist: (() -> Unit)? = null,
+    /** The tasks that have to be done first. */
+    blockers: (@Composable () -> Unit)? = null,
     /** When somebody is going. */
     booking: (@Composable () -> Unit)? = null,
     /** Books the first visit. Null when there is one, or none to book. */
@@ -155,6 +158,19 @@ internal fun TaskFields(
     val offersDue = due == null && !saved
 
     Column(modifier.fillMaxWidth()) {
+        if (flagged) {
+            val ink = priorityInk(values.priority)
+            FieldRow(priorityIcon(values.priority), iconInk = ink) {
+                FieldButton(
+                    text = t(TaskPriority.labelKey(values.priority)),
+                    onClick = { pick(Picking.Priority) },
+                    label = t("contactsTasks.priority"),
+                    color = ink,
+                    weight = FontWeight.SemiBold,
+                )
+            }
+        }
+        blockers?.invoke()
         booking?.invoke()
         if (due != null) {
             val late = !done && due.isPast(now.toLocalDateTime())
@@ -229,16 +245,6 @@ internal fun TaskFields(
                 saveFailures = saveFailures,
                 startsFocused = typing == Typed.Notes,
             )
-        }
-        if (flagged) {
-            FieldRow(Icons.Outlined.Flag) {
-                FieldButton(
-                    text = t(TaskPriority.labelKey(values.priority)),
-                    onClick = { pick(Picking.Priority) },
-                    label = t("contactsTasks.priority"),
-                    color = if (values.priority == TaskPriority.URGENT) MaterialTheme.colorScheme.error else warningInk(),
-                )
-            }
         }
         if (values.repeat != null) {
             FieldRow(Icons.Outlined.Repeat) {

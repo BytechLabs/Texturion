@@ -40,11 +40,10 @@ final class PinsAndCatchUpTests: XCTestCase {
 
     func testTheNewStringsExistInBothLanguages() {
         for locale in ["en", "fr-CA"] {
-            for key in ["thread.catchUpHint", "thread.catchUpRecap", "thread.notNow"] {
+            for key in ["recordMenu.catchUp", "thread.notNow"] {
                 let text = AppStrings.translate(locale, key)
                 XCTAssertFalse(text.isEmpty || text == key, "\(locale) \(key)")
             }
         }
-        XCTAssertEqual(AppStrings.translate("fr-CA", "thread.catchUpHint"), "Résumer cette conversation ?")
     }
 }

@@ -73,7 +73,8 @@ struct TaskFieldChoices {
 
 let taskAddressMax = 200
 
-/// Only what a task says is a row. What it doesn't say yet is a few buttons for the next
+/// Only what a task says is a row, and what is out of the ordinary comes first: that it is
+/// urgent, or waits on another task. What it doesn't say yet is a few buttons for the next
 /// thing to do, with the rest behind "More". New task and the task itself both draw this, so
 /// a task looks the same before and after it exists.
 struct TaskFields: View {
@@ -82,6 +83,8 @@ struct TaskFields: View {
     let choices: TaskFieldChoices
     /// A form sends everything at once, so it reads each letter.
     var isForm = false
+    /// The tasks that have to be done first.
+    var blockers: TaskBlockers?
 
     private enum Sheet: String, Identifiable {
         case due, people, customer, tag, customRepeat
@@ -97,6 +100,8 @@ struct TaskFields: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            priority
+            blockers
             when
             if showsPeople { people }
             customer
@@ -302,16 +307,21 @@ struct TaskFields: View {
     // MARK: - Priority, repeat and tags
 
     @ViewBuilder
-    private var extras: some View {
+    private var priority: some View {
         if values.priority.isFlagged {
             priorityMenu {
-                TaskRow(icon: "flag") {
+                TaskRow(icon: values.priority.symbol, iconColor: values.priority.ink) {
                     Text(text(values.priority.labelKey))
-                        .foregroundStyle(values.priority == .urgent ? BrandColor.destructive : BrandColor.overdueAmber)
+                        .font(.golos(15, weight: .semibold))
+                        .foregroundStyle(values.priority.ink)
                 }
             }
             .buttonStyle(.plain)
         }
+    }
+
+    @ViewBuilder
+    private var extras: some View {
         if let rule = values.repeatRule {
             repeatMenu {
                 TaskRow(icon: "repeat") { Text(taskRepeatDetailLine(rule, locale: appLocale)) }

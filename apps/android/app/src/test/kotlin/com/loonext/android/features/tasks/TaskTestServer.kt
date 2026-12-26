@@ -109,6 +109,11 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
             refusal?.let { return it }
             if (path.startsWith("/v1/tasks/t1/checklist")) return changeChecklist(request.method, path.substringAfter("checklist").trim('/'), body)
             if (path == "/v1/tasks/t1" && request.method == "PATCH") change(Json.parseToJsonElement(body).jsonObject)
+            if (path == "/v1/tasks/t1/subscription") task = JsonObject(task + ("subscribed" to JsonPrimitive(request.method != "DELETE")))
+            if (path == "/v1/tasks/t1/confirmation") {
+                val confirmed = Json.parseToJsonElement(body).jsonObject["confirmed"] == JsonPrimitive(true)
+                task = JsonObject(task + ("confirmed_at" to if (confirmed) JsonPrimitive("2026-12-23T10:00:00Z") else JsonNull))
+            }
         }
         (answers["$route$query"] ?: answers[route])?.let { return it }
         return when {

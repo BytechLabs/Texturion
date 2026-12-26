@@ -5,12 +5,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
@@ -48,7 +51,7 @@ class NextStep(
     val heading: String? = null,
 )
 
-enum class LineTone { PLAIN, GOOD, ALERT, LATE }
+enum class LineTone { PLAIN, GOOD, ALERT, LATE, FAILED }
 
 /** One payment or one quote, in one line with its latest state. */
 class MoneyLine(
@@ -65,7 +68,10 @@ class MoneyLine(
     val more: List<LineAction> = emptyList(),
     /** The task they said yes to, while nobody has booked it: green, with its button. */
     val toBook: String? = null,
-)
+) {
+    /** While a form is open its button is the only one, and what the others did is in the menu of their line. */
+    fun withoutButton() = MoneyLine(id, rank, icon, tone, title, detail, null, main?.actions.orEmpty() + more, toBook)
+}
 
 /** The payments or the quotes of a conversation. */
 class MoneyPart<T>(
@@ -89,14 +95,19 @@ private const val LINES_SHOWN = 3
  * Mirrors `MoneyLines` in apps/web/src/components/thread/use-money.tsx.
  */
 @Composable
-internal fun MoneyLines(lines: List<MoneyLine>, modifier: Modifier = Modifier) {
+internal fun MoneyLines(
+    lines: List<MoneyLine>,
+    /** What the line under the name says, when it leads with one of these. */
+    lead: LeadLine? = null,
+    modifier: Modifier = Modifier,
+) {
     if (lines.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     val sorted = lines.sortedBy { it.rank }
     val hidden = sorted.size - LINES_SHOWN
     Column(modifier.fillMaxWidth()) {
         (if (open) sorted else sorted.take(LINES_SHOWN)).forEach { line ->
-            Line(line)
+            Line(line, lead?.takeIf { it.id == line.id })
         }
         if (hidden > 0) {
             FoldButton(
@@ -120,19 +131,27 @@ internal fun FoldButton(label: String, open: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Beside a row of amounts one button gets pressed for the wrong amount, so what can be done is in the menu. */
+/**
+ * Beside a row of amounts a button gets pressed for the wrong amount, so an amount
+ * keeps it in the menu unless the conversation leads with it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Line(line: MoneyLine) {
-    val step = line.main?.takeIf { line.toBook != null }
+private fun Line(line: MoneyLine, lead: LeadLine?) {
+    val step = line.main?.takeIf { lead?.step != null || line.toBook != null }
     val more = if (step == null) line.main?.actions.orEmpty() + line.more else line.more
-    val look = when {
-        line.toBook != null -> LeadTone.GOOD.colors()
-        line.tone == LineTone.LATE -> LeadTone.LATE.colors()
+    val tone = lead?.tone ?: when {
+        line.toBook != null -> LeadTone.GOOD
+        line.tone == LineTone.LATE -> LeadTone.LATE
+        line.tone == LineTone.FAILED -> LeadTone.FAILED
         else -> null
     }
+    val look = tone?.colors()
+    val title = lead?.title ?: line.title
+    val detail = lead?.detail ?: line.detail
     val quiet = look?.ink?.copy(alpha = 0.8f) ?: MaterialTheme.colorScheme.onSurfaceVariant
     var menuOpen by remember(line.id) { mutableStateOf(false) }
-    val moreFor = t("payments.moreFor", "what" to "${line.title}, ${line.detail}")
+    val moreFor = t("payments.moreFor", "what" to "$title, $detail")
     val pressable = if (more.isEmpty()) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = moreFor) { menuOpen = true }
     Row(
         Modifier
@@ -154,35 +173,30 @@ private fun Line(line: MoneyLine) {
             },
             modifier = Modifier.size(IconSize.Default),
         )
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    line.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = look?.ink ?: MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+        // With large text the button goes under the words rather than squeezing them.
+        FlowRow(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).widthIn(min = WORDS_MIN)) {
+                TitleWithArrow(
+                    title,
+                    Icons.Outlined.KeyboardArrowDown.takeIf { more.isNotEmpty() },
+                    look?.ink ?: MaterialTheme.colorScheme.onSurface,
+                    FontWeight.Medium,
+                    arrowColor = quiet,
                 )
-                if (more.isNotEmpty()) {
-                    Icon(
-                        Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = quiet,
-                        modifier = Modifier.padding(start = 2.dp).size(IconSize.Small),
-                    )
-                }
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = quiet,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Text(
-                line.detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = quiet,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            step?.let { NextStepButton(it, tone ?: LeadTone.PLAIN) }
         }
-        step?.let { NextStepButton(it, LeadTone.GOOD) }
         ActionMenu(menuOpen, { menuOpen = false }, more)
     }
 }
@@ -198,7 +212,7 @@ internal fun NextStepButton(step: NextStep, tone: LeadTone) {
             SecondaryButton(onClick = press, enabled = !step.busy, compact = true) { Text(step.label) }
         } else {
             val colors = tone.colors()
-            val inked = tone == LeadTone.TODAY
+            val inked = tone == LeadTone.TODAY || tone == LeadTone.FAILED
             Button(
                 onClick = press,
                 enabled = !step.busy,

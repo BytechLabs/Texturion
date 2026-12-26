@@ -158,6 +158,7 @@ struct PaymentRequest: Codable, Sendable, Identifiable {
     /// How the money came: card, or one of `paidByHand`. Nil from an older API.
     var paid_by: String? = nil
     var reminded_at: String? = nil
+    var failed_text: FailedText? = nil
     var refunded_at: String?
     var amount_refunded_cents: Int?
     var disputed_at: String?

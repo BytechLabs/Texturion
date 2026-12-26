@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Event
@@ -30,10 +32,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,25 +98,13 @@ internal fun WorkBar(lead: LeadLine?, onOpen: () -> Unit, modifier: Modifier = M
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f).widthIn(min = 150.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            line.title,
-                            Modifier.weight(1f, fill = false),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (line.quiet) FontWeight.Normal else FontWeight.SemiBold,
-                            color = colors.ink,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        // Beside the words, as it is beside the name, so it isn't taken for more of the button.
-                        Icon(
-                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = colors.ink,
-                            modifier = Modifier.size(IconSize.Default),
-                        )
-                    }
+                Column(Modifier.weight(1f).widthIn(min = WORDS_MIN).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    TitleWithArrow(
+                        line.title,
+                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        colors.ink,
+                        fontWeight = if (line.quiet) FontWeight.Normal else FontWeight.SemiBold,
+                    )
                     if (line.detail.isNotEmpty()) LineUnder(line.detail, visit = false, colors.ink.copy(alpha = UNDER_ALPHA))
                 }
                 line.step?.let { NextStepButton(it, line.tone) }
@@ -115,7 +113,51 @@ internal fun WorkBar(lead: LeadLine?, onOpen: () -> Unit, modifier: Modifier = M
     }
 }
 
+/**
+ * The words of a line, in two lines at most, and after the last of them the arrow that says
+ * what a press does: beside the words, so it isn't taken for more of the button.
+ */
+@Composable
+internal fun TitleWithArrow(
+    title: String,
+    /** Null on a line that nothing more can be done with. */
+    arrow: ImageVector?,
+    color: Color,
+    fontWeight: FontWeight,
+    arrowColor: Color = color,
+) {
+    val size = with(LocalDensity.current) { IconSize.Small.toSp() }
+    val icon = arrow?.let { vector ->
+        InlineTextContent(Placeholder(size, size, PlaceholderVerticalAlign.TextCenter)) {
+            Icon(vector, contentDescription = null, tint = arrowColor, modifier = Modifier.size(IconSize.Small))
+        }
+    }
+    Text(
+        buildAnnotatedString {
+            append(title)
+            if (icon != null) {
+                append(NO_BREAK_SPACE)
+                appendInlineContent(ARROW)
+            }
+        },
+        // The arrow stands in the text as a character nobody should hear.
+        Modifier.clearAndSetSemantics { text = AnnotatedString(title) },
+        inlineContent = if (icon == null) emptyMap() else mapOf(ARROW to icon),
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = fontWeight,
+        color = color,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+private const val ARROW = "arrow"
+private const val NO_BREAK_SPACE = "\u00A0"
+
 private const val SLIDE_MS = 180
+
+/** Narrower than this and the words are hard to read, so a button beside them goes under them. */
+internal val WORDS_MIN = 150.dp
 
 /** Quieter than the words over it, and still easy to read on a colour. */
 internal const val UNDER_ALPHA = 0.85f

@@ -76,6 +76,10 @@ fun threadPayments(
      * the timeline does not know about yet.
      */
     onSent: () -> Unit,
+    /** Sends a text that never arrived again. */
+    onSendAgain: suspend (messageId: String) -> Unit = {},
+    /** Goes up when a text of this conversation failed, or went out after all. */
+    deliveryTick: Int = 0,
     /** The form, opened from the menu beside the message box or by [prefill]. */
     formOpen: Boolean,
     onFormOpen: (Boolean) -> Unit,
@@ -143,7 +147,7 @@ fun threadPayments(
     val requestsState = rememberCacheFirst(
         cache = graph.storeCache,
         key = CacheKeys.paymentRequests(companyId, conversationId),
-        refreshKey = requestsRefresh,
+        refreshKey = requestsRefresh + deliveryTick,
     ) { repo.requests(companyId, conversationId) }
 
     val rows = (requestsState as? LoadState.Ready)?.value?.payment_requests ?: emptyList()
@@ -156,6 +160,7 @@ fun threadPayments(
             locale = locale,
             onNotice = onNotice,
             onUndoable = onUndoable,
+            textAgain = onSendAgain,
             onChanged = {
                 requestsRefresh++
                 onSent()

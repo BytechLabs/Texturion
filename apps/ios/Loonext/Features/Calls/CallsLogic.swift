@@ -118,13 +118,14 @@ func callWhyLine(_ call: Call, _ locale: String? = nil) -> String? {
 /// crew). A null outcome is a session still in flight. #191: an answered call
 /// names the acting member (placer/answerer) when the server resolved one, so a
 /// crew's log doesn't mis-attribute every member's call to the viewer.
-func callOutcomeLabel(_ call: Call, locale: String? = nil) -> String {
+/// `withReason` is false for a blocked caller, where why nobody answered is no news.
+func callOutcomeLabel(_ call: Call, locale: String? = nil, withReason: Bool = true) -> String {
     let outbound = call.direction == "outbound"
     let duration = call.forward_seconds > 0
         ? ", \(formatCallDuration(call.forward_seconds, locale: locale))"
         : ""
     let actor = call.answered_by_name
-    let why = callWhyLine(call, locale).map { ". \($0)" } ?? ""
+    let why = withReason ? callWhyLine(call, locale).map { ". \($0)" } ?? "" : ""
     func say(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(locale, key, vars)
     }
@@ -268,8 +269,8 @@ func callLooksSpam(_ result: String?, callerName: String?) -> Bool {
 }
 
 /// The carrier's spam verdict as a label (web parity); anything else shows nothing.
-func screeningLabel(_ result: String?, callerName: String?) -> String? {
-    callLooksSpam(result, callerName: callerName) ? "Spam likely" : nil
+func screeningLabel(_ result: String?, callerName: String?, locale: String? = nil) -> String? {
+    callLooksSpam(result, callerName: callerName) ? AppStrings.translate(locale, "shell.spamLikely") : nil
 }
 
 /// "0:42" / "12:04" / "1:02:33" — the live in-call timer.

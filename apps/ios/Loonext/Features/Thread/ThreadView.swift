@@ -587,7 +587,6 @@ private struct ThreadBody: View {
                 )
             },
             onOpenTask: { AppRouter.shared.openTaskId = $0 },
-            onOpenNote: { jump(to: $0) },
             onOpenGallery: { galleryOpen = true },
             onOpenHistory: { open(.history) },
             onOpenDetails: { detailSheet = .contactPanel }
@@ -684,7 +683,7 @@ private struct ThreadBody: View {
                     country: controller.company?.country,
                     // #607: the controller is the thread's only realtime listener, so a
                     // `payment.updated` naming this conversation is handed on as a tick.
-                    paymentChangedTick: controller.paymentChangedTick,
+                    paymentChangedTick: controller.paymentChangedTick + controller.deliveryTick,
                     onSent: { controller.refreshAfterReconnect() }
                 )
             )
@@ -694,7 +693,8 @@ private struct ThreadBody: View {
                     companyId: detail.company_id,
                     conversationId: detail.id,
                     // A booked task ends the offer to book it.
-                    quoteChangedTick: controller.quoteChangedTick + controller.taskChangedTick,
+                    quoteChangedTick: controller.quoteChangedTick + controller.taskChangedTick
+                        + controller.deliveryTick,
                     onNotice: { controller.notifyExternally($0) },
                     money: moneyState
                 )
@@ -776,8 +776,8 @@ private struct ThreadBody: View {
                 }
             }
 
-            // #716: Lou's catch-up offer, one line beside the input. Answering it (Recap
-            // or Not now) hides it until somebody else sends something newer; the
+            // #716: Lou's catch-up offer, one line beside the input. Answering it (pressing it
+            // or putting it away) hides it until somebody else sends something newer; the
             // conversation menu keeps Catch me up.
             if catchUpHintShown(
                 offered: controller.catchUpOffer.isOffered,

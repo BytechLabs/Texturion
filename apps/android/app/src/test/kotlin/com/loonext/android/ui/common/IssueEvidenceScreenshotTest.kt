@@ -291,7 +291,7 @@ class IssueEvidenceScreenshotTest {
         val repo = CallsRepository(graph.api)
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
             Spacer(Modifier.height(12.dp))
-            SectionHeader("Today", count = 3)
+            SectionHeader("Jul 15", count = 4)
             PaperCard(Modifier.fillMaxWidth()) {
                 callFixtures().forEachIndexed { index, call ->
                     if (index > 0) RowDivider()
@@ -314,6 +314,7 @@ class IssueEvidenceScreenshotTest {
                 callerE164 = call.caller_e164,
                 hasVoicemail = false,
                 canDelete = true,
+                canBlock = true,
             ),
         ),
         onAction = {},
@@ -350,11 +351,12 @@ class IssueEvidenceScreenshotTest {
                                 callerE164 = call.caller_e164,
                                 hasVoicemail = false,
                                 canDelete = true,
+                                canBlock = true,
+                                canOpenDetails = true,
                             ),
                         ),
                         onDismiss = {},
                         onSelect = { _, _ -> },
-                        exactTime = TimestampFormat.exact(call.started_at),
                     )
                 }
             }
@@ -1791,6 +1793,12 @@ class IssueEvidenceScreenshotTest {
         Call(
             id = "k3", call_session_id = "s3", caller_e164 = "+14155550199", outcome = CallOutcome.MISSED,
             direction = "inbound", ended_reason = "declined_by_everyone", started_at = "2026-07-15T09:12:00Z",
+        ),
+        Call(
+            id = "k4", call_session_id = "s4", caller_e164 = "+14155550122", contact_id = "p4",
+            contact_name = "Sam Whitlock", conversation_id = "c4", outcome = CallOutcome.VOICEMAIL,
+            direction = "inbound", voicemail_seconds = 18, started_at = "2026-07-15T08:40:00Z",
+            voicemail_transcript = "Hi, it's Sam. The hallway paint is peeling again. Could you come by on Thursday?",
         ),
     )
 

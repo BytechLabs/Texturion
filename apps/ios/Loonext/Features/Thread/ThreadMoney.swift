@@ -64,7 +64,7 @@ extension ThreadMoney {
         let owed = (state.payments?.visibleRequests ?? []).map {
             paymentLine($0, changer: canAct ? state.changer : nil, locale: locale)
         }
-        let quoted = quotes.map { quote in
+        let quoted = quotes.filter { $0.id != state.form.quoteId }.map { quote in
             quoteLine(
                 quote,
                 canAct: canAct,
@@ -78,6 +78,7 @@ extension ThreadMoney {
             }
         }
         lines = (owed + quoted).byRank
+        if state.form.isOpen { lines = lines.map(\.withoutButton) }
 
         guard canAct else { return }
         if state.quotes != nil {
@@ -107,6 +108,8 @@ private extension ThreadMoneyState {
         switch step {
         case .book(let taskId): onBook(taskId)
         case .send: Task { if await quotes?.send(quote.id, locale: locale) == true { onSent() } }
+        case .sendAgain(let messageId):
+            Task { if await quotes?.sendAgain(quote.id, messageId: messageId, locale: locale) == true { onSent() } }
         case .remind: Task { if await quotes?.remind(quote.id, locale: locale) == true { onSent() } }
         case .askForPayment:
             prefill = PaymentPrefill(amountCents: quote.amount_cents, description: quote.description)

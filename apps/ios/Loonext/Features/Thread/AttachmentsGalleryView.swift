@@ -426,7 +426,7 @@ struct GalleryReportButton: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        Button(role: .destructive, action: onReport) {
+        Button(action: onReport) {
             Label(
                 AppStrings.translate(appLocale, "thread.reportThisFile"),
                 systemImage: "exclamationmark.shield"

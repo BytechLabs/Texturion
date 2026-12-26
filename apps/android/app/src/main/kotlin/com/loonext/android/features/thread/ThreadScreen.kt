@@ -1260,7 +1260,7 @@ private fun ThreadLoaded(
                 }
 
                 // #716: Lou's catch-up offer, one line beside the input. Answering it
-                // (Recap or Not now) hides it until somebody else sends something newer.
+                // (pressing it or putting it away) hides it until somebody else sends something newer.
                 // Its state is declared at the top of this screen, where the
                 // conversation menu can reach it too.
                 if (catchUpHintShown(catchUpOffered, recapOpen, newestFromOthers, answeredCatchUp)) {
@@ -1469,7 +1469,6 @@ private fun ThreadLoaded(
                                 onTaskDone = controller::toggleTaskDone,
                                 onNewTask = { newTaskOpen = true },
                                 onOpenTask = onOpenTask,
-                                onOpenNote = ::jumpTo,
                                 onOpenGallery = onOpenGallery,
                                 onOpenHistory = { open(ThreadPanel.HISTORY) },
                                 onOpenDetails = { contactPanelOpen = true },

@@ -99,8 +99,8 @@ beforeEach(() => {
 });
 
 describe("ThreadHeader mute and follow", () => {
-  it("offers Follow, and follows the thread", () => {
-    renderHeader();
+  it("offers Follow on a colleague's thread, and follows it", () => {
+    renderHeader({ assigned_user_id: "u-2" });
     openOverflow();
     fireEvent.click(screen.getByText("Follow conversation"));
     expect(followMutate.mock.calls[0][0]).toEqual({
@@ -113,11 +113,18 @@ describe("ThreadHeader mute and follow", () => {
     renderHeader({ followed: true });
     expect(screen.queryByText("Following")).not.toBeNull();
     openOverflow();
+    fireEvent.keyDown(screen.getByText("Mute notifications"), { key: "ArrowRight" });
     fireEvent.click(screen.getByText("Stop following"));
     expect(followMutate.mock.calls[0][0]).toEqual({
       conversationId: "conv-1",
       follow: false,
     });
+  });
+
+  it("leaves out Following where it changes nothing", () => {
+    renderHeader({ followed: true, muted: true });
+    expect(screen.queryByText("Following")).toBeNull();
+    expect(screen.queryByText("Muted")).not.toBeNull();
   });
 
   it("shows no muted mark on an ordinary thread", () => {
@@ -139,5 +146,6 @@ describe("ThreadHeader mute and follow", () => {
     openOverflow();
     expect(screen.getByText("Mute notifications")).toBeInstanceOf(Element);
     expect(screen.queryByText("Unmute notifications")).toBeNull();
+    expect(screen.queryByText("Follow conversation")).toBeNull();
   });
 });

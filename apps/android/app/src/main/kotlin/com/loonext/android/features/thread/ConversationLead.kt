@@ -16,14 +16,18 @@ import java.time.Duration
 /** How long after today's work was to start the question turns from "on my way" to "is it done". */
 private val WORK_UNDER_WAY: Duration = Duration.ofMinutes(30)
 
-/** With fewer texts than this after it, a note is still in sight at the bottom. */
-private const val NOTE_OUT_OF_SIGHT = 3
+/** About how many lines of a conversation a phone shows. */
+internal const val LINES_IN_SIGHT = 26
+
+/** About how many lines a text or note takes up on a phone, with its photo and the space around it. */
+internal fun linesOf(body: String, hasMedia: Boolean): Int = 2 + (body.length + 31) / 32 + if (hasMedia) 8 else 0
 
 /** Most pressing first. [quiet] ones can wait: said with no colour and no button. */
 @Serializable
 internal enum class LeadKind(val quiet: Boolean = false) {
     @SerialName("disputed") DISPUTED,
     @SerialName("today") TODAY,
+    @SerialName("undelivered") UNDELIVERED,
     @SerialName("to_book") TO_BOOK,
     @SerialName("owed") OWED,
     @SerialName("overdue") OVERDUE,
@@ -65,6 +69,8 @@ internal data class LeadPayment(
     @SerialName("paid_at") val paidAt: String?,
     /** Still owed, and long enough that a reminder is allowed or was sent. */
     val late: Boolean,
+    /** The text that asked for it never arrived. */
+    val undelivered: Boolean,
 )
 
 @Serializable
@@ -75,6 +81,8 @@ internal data class LeadQuote(
     @SerialName("to_book") val toBook: Boolean,
     @SerialName("can_send") val canSend: Boolean,
     @SerialName("can_remind") val canRemind: Boolean,
+    /** The text with it never arrived. */
+    val undelivered: Boolean,
 )
 
 @Serializable
@@ -90,8 +98,8 @@ internal data class LeadTask(
 internal data class LeadNote(
     val id: String,
     @SerialName("created_at") val createdAt: String,
-    /** How many texts and notes came after it. */
-    @SerialName("said_since") val saidSince: Int,
+    /** About how many lines of a phone's screen came after it. */
+    @SerialName("lines_since") val linesSince: Int,
 )
 
 private fun isAfter(at: String?, than: String?): Boolean {
@@ -102,11 +110,13 @@ private fun isAfter(at: String?, than: String?): Boolean {
 
 /** The most pressing thing, then what comes next. Null when no money and no task is open. */
 internal fun conversationLead(facts: LeadFacts): Lead? {
-    val news = facts.note?.takeIf { it.saidSince >= NOTE_OUT_OF_SIGHT && isAfter(it.createdAt, facts.seenUntil) }
+    val news = facts.note?.takeIf { it.linesSince >= LINES_IN_SIGHT && isAfter(it.createdAt, facts.seenUntil) }
     val today = facts.tasks.firstOrNull { it.today }
     val about = mapOf(
         LeadKind.DISPUTED to facts.payments.firstOrNull { it.state == "disputed" }?.id,
         LeadKind.TODAY to today?.id,
+        // They were never asked, whatever else the quote or the payment says.
+        LeadKind.UNDELIVERED to (facts.quotes.firstOrNull { it.undelivered }?.id ?: facts.payments.firstOrNull { it.undelivered }?.id),
         LeadKind.TO_BOOK to facts.quotes.firstOrNull { it.toBook }?.id,
         LeadKind.OWED to facts.payments.firstOrNull { it.late }?.id,
         LeadKind.OVERDUE to facts.tasks.firstOrNull { it.overdue }?.id,

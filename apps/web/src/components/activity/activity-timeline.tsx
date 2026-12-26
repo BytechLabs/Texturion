@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 
 import { activityLine } from './activity-line';
 import type { ActivityIcon } from './activity-line';
+import { latestOfEach } from './task-edit';
 
 /**
  * #714: the ONE timeline every record uses (a customer, a job, a thread, a
@@ -106,8 +107,11 @@ export function ActivityTimeline({
     userId ? (members.data?.data.find((m) => m.user_id === userId)?.display_name ?? null) : null;
 
   // Whoever makes a record is put on it in the same moment, and "Created" comes before that.
-  const entries = useMemo(() => flattenPages(activity.data).toSorted((a, b) =>
-    b.occurred_at.localeCompare(a.occurred_at) || Number(a.kind === "created") - Number(b.kind === "created")), [activity.data]);
+  const entries = useMemo(() => {
+    const newestFirst = flattenPages(activity.data).toSorted((a, b) =>
+      b.occurred_at.localeCompare(a.occurred_at) || Number(a.kind === "created") - Number(b.kind === "created"));
+    return recordType === "task" ? latestOfEach(newestFirst) : newestFirst;
+  }, [activity.data, recordType]);
 
   const isLong = filter !== "all" || activity.hasNextPage || entries.length > LONG_LIST_ROWS;
   const showsDays = !compact && isLong;

@@ -472,7 +472,9 @@ private struct DeliveryLine: View {
         }
         if action == .sendAgain, let sendAgain = actions.onSendAgain,
            message.error_code != "send_interrupted", !message.body.isBlank {
-            return FollowUp(key: "thread.sendAgain", act: sendAgain)
+            return FollowUp(
+                key: "thread.sendAgain", act: message.isResentByServer ? actions.onRetry : sendAgain
+            )
         }
         return message.retryable ? FollowUp(key: "thread.retry", act: actions.onRetry) : nil
     }

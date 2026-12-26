@@ -422,7 +422,7 @@ function ThreadLoaded({
     if (covers) showPanel(null, "replace");
     setFindHit({ id });
   };
-  const work = useWork({ conversation, money, contactLocale, canText, onShowNote: jumpTo });
+  const work = useWork({ conversation, money, contactLocale, canText, wide, onShowNote: jumpTo });
   const files = useAttachmentGallery({ conversationId });
   const waiting = useScheduledMessages(conversationId).data ?? [];
 
@@ -459,8 +459,6 @@ function ThreadLoaded({
       money={money}
       canAddTasks={canWrite}
       hasFiles={hasFiles}
-      leads={wide}
-      onJump={jumpTo}
       onOpenGallery={() => setGalleryOpen(true)}
       onOpenHistory={() => openFromWork("history")}
       onOpenDetails={() => openFromWork("details")}

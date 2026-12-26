@@ -121,7 +121,14 @@ final class ThreadQuotesModel {
         }
     }
 
-    /// Both put a text in the thread, so both end the same way.
+    /// The text that carried it, which never arrived.
+    func sendAgain(_ quoteId: String, messageId: String, locale: String?) async -> Bool {
+        await textCustomer(quoteId, locale: locale) {
+            _ = try await MessagingRepository(api: quotes.api).retry(companyId: companyId, messageId: messageId)
+        }
+    }
+
+    /// Each puts a text in the thread, so they end the same way.
     private func textCustomer(
         _ quoteId: String, locale: String?, _ deliver: @MainActor () async throws -> Void
     ) async -> Bool {
@@ -182,7 +189,9 @@ final class QuoteForm {
     /// The sent quote it writes another version of, and whether the customer can still accept that one.
     private(set) var revising: (id: String, isOpen: Bool)?
 
-    var isOpenedFromRow: Bool { editId != nil || revising != nil }
+    /// The quote it stands in for, so there is one amount and one way to send it.
+    var quoteId: String? { editId ?? revising?.id }
+    var isOpenedFromRow: Bool { quoteId != nil }
     var isOpen: Bool { isNew || isOpenedFromRow }
 
     func edit(_ quote: Quote) {
@@ -348,12 +357,12 @@ struct QuoteFormView: View {
                 TextField(t("quotes.amountLabel"), text: $form.amount)
                     .keyboardType(.decimalPad)
                     .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 120)
-                TextField(t("quotes.descriptionLabel"), text: $form.work)
-                    .textFieldStyle(.roundedBorder)
                 CloseFormButton { form.dismiss() }
                     .disabled(model.busy)
             }
+            TextField(t("quotes.descriptionLabel"), text: $form.work, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .padding(.trailing, 10)
             // The default, said out loud rather than hidden in a field nobody
             // filled in. A price with no expiry binds the business forever.
             Text(
@@ -393,8 +402,7 @@ struct QuoteFormView: View {
         guard let cents = parsePaymentAmountToCents(form.amount, locale: appLocale), cents > 0 else {
             return t("quotes.sendQuote")
         }
-        let openedId = form.editId ?? form.revising?.id
-        let money = model.rows.first { $0.id == openedId }?.billingCurrency ?? currency
+        let money = model.rows.first { $0.id == form.quoteId }?.billingCurrency ?? currency
         return t("quotes.sendFor", ["amount": formatMoneyIn(cents, money, audience: money, locale: appLocale)])
     }
 
@@ -423,7 +431,7 @@ struct QuoteFormView: View {
 
 /// Everything a quote's line can ask for.
 enum QuoteStep {
-    case book(String), send, remind, askForPayment, revise, edit, withdraw, decline, undo, delete
+    case book(String), send, sendAgain(messageId: String), remind, askForPayment, revise, edit, withdraw, decline, undo, delete
 }
 
 /// One quote and what to do next with it, from the day it goes out to the day it is paid (D223).
@@ -451,6 +459,7 @@ func quoteLine(
     let isOpen = status == QuoteStatus.sent || status == QuoteStatus.viewed
     let isAccepted = status == QuoteStatus.accepted
     let isBooked = isAccepted && quote.task?.booked == true
+    let failed = quote.failed_text
     // A quote keeps the currency it was written in.
     let money = quote.amountLabel(locale: locale)
 
@@ -460,8 +469,12 @@ func quoteLine(
         toBook = task.id
         next.append(action("book", t("quotes.bookWork"), .book(task.id)))
     }
-    if allowed("send") { next.append(action("send", t("quotes.sendFor", ["amount": money]), .send)) }
-    if allowed("remind") { next.append(action("remind", t("quotes.remind"), .remind)) }
+    if canAct, let failed, failed.send_again {
+        next.append(action("again", t("thread.sendAgain"), .sendAgain(messageId: failed.message_id)))
+    }
+    // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
+    if allowed("send"), failed == nil { next.append(action("send", t("quotes.sendFor", ["amount": money]), .send)) }
+    if allowed("remind"), failed == nil { next.append(action("remind", t("quotes.remind"), .remind)) }
     if isAccepted, canAct, asksForPayment {
         next.append(action("ask", t(canCharge ? "quotes.askForPayment" : "payments.recordAction"), .askForPayment))
     }
@@ -470,24 +483,33 @@ func quoteLine(
 
     var rest: [LineAction] = []
     if allowed("revise"), isOpen { rest.append(action("revise", t("quotes.change"), .revise)) }
-    if allowed("edit") { rest.append(action("edit", t("quotes.editDraft"), .edit)) }
+    if allowed("edit") { rest.append(action("edit", t("quotes.change"), .edit)) }
     if allowed("withdraw") { rest.append(action("withdraw", t("quotes.withdraw"), .withdraw)) }
     if allowed("decline") { rest.append(action("decline", t("quotes.markDeclined"), .decline)) }
     if canUndo { rest.append(action("undo", t("quotes.undoAcceptance"), .undo)) }
     if allowed("delete") { rest.append(action("delete", t("quotes.deleteDraft"), .delete, isDestructive: true)) }
 
-    var state = QuoteStatus.keys[status] ?? "quotes.statusDraft"
+    let isReminded = isOpen && failed == nil && quote.reminded_at != nil && !allowed("remind")
+    var state = isOpen && failed == nil ? QuoteStatus.keys[status] : nil
     if isBooked { state = "quotes.booked" }
-    let isReminded = isOpen && quote.reminded_at != nil && !allowed("remind")
     if isReminded { state = "quotes.reminded" }
+
+    var rank = toBook != nil ? 1 : quoteRank(status, isOpen: isOpen)
+    var symbol = isReminded ? "paperplane" : (isBooked ? "calendar.badge.checkmark" : quoteSymbol(status))
+    var tone: MoneyLine.Tone = isAccepted ? .good : .plain
+    if failed != nil {
+        rank = 0
+        symbol = "exclamationmark.circle"
+        tone = .failed
+    }
 
     return MoneyLine(
         id: quote.id,
-        rank: toBook != nil ? 1 : quoteRank(status, isOpen: isOpen),
-        symbol: isReminded ? "paperplane" : (isBooked ? "calendar.badge.checkmark" : quoteSymbol(status)),
-        tone: isAccepted ? .good : .plain,
-        title: t(toBook != nil ? "thread.leadSaidYes" : "quotes.lineFor", ["amount": money]),
-        detail: toBook != nil ? quote.description : "\(t(state)), \(quote.description)",
+        rank: rank,
+        symbol: symbol,
+        tone: tone,
+        title: t(failed == nil ? quoteTitle(status) : "thread.leadQuoteFailed", ["amount": money]),
+        detail: [state.map { t($0) }, quote.description].compactMap { $0 }.joined(separator: ", "),
         main: next.first.map { first in
             NextStep(label: isSending ? t("quotes.sending") : first.label, actions: [first], isBusy: isSending)
         },
@@ -501,12 +523,26 @@ private func quoteRank(_ status: String, isOpen: Bool) -> Int {
     return isOpen ? 4 : 5
 }
 
+/// How it ended is said here. While they still have to answer, the line under it says where it stands.
+private func quoteTitle(_ status: String) -> String {
+    switch status {
+    case QuoteStatus.draft: return "thread.leadNotSent"
+    case QuoteStatus.accepted: return "thread.leadSaidYes"
+    case QuoteStatus.declined: return "thread.leadSaidNo"
+    case QuoteStatus.withdrawn: return "thread.leadWithdrawn"
+    case QuoteStatus.expired: return "thread.leadExpired"
+    default: return "quotes.lineFor"
+    }
+}
+
 private func quoteSymbol(_ status: String) -> String {
     switch status {
     case QuoteStatus.draft: return "doc.text"
     case QuoteStatus.sent: return "clock"
     case QuoteStatus.viewed: return "eye"
     case QuoteStatus.accepted: return "checkmark.circle"
+    case QuoteStatus.withdrawn: return "nosign"
+    case QuoteStatus.expired: return "clock.badge.xmark"
     default: return "xmark.circle"
     }
 }

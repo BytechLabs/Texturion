@@ -1,5 +1,6 @@
 package com.loonext.android.core.snooze
 
+import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
@@ -199,28 +200,38 @@ class SnoozeLogicTest {
 
     @Test
     fun `the label names the moment it comes back`() {
-        assertEquals("Snoozed, back at 3:00 PM", label(15, 5, SnoozeLead.BACK, MessageLocale.EN))
-        assertEquals("Chase tomorrow, 8:00 AM", label(8, 6, SnoozeLead.CHASE, MessageLocale.EN))
-        assertEquals("Snoozed, back Saturday, 8:00 AM", label(8, 8, SnoozeLead.SNOOZED_TOAST, MessageLocale.EN))
-        assertEquals("I'll remind you, back Aug 12", label(8, 12, SnoozeLead.REMIND_TOAST, MessageLocale.EN))
+        assertEquals("Reminder at 3:00 PM", label(15, 5, SnoozeLead.BACK, MessageLocale.EN))
+        assertEquals("Reminder tomorrow, 8:00 AM", label(8, 6, SnoozeLead.BACK, MessageLocale.EN))
+        assertEquals("Reminder Saturday, 8:00 AM", label(8, 8, SnoozeLead.BACK, MessageLocale.EN))
+        assertEquals("I'll remind you Aug 12", label(8, 12, SnoozeLead.TOAST, MessageLocale.EN))
     }
 
     @Test
     fun `a French reader gets every part of the label in French`() {
-        assertEquals("Reportée, de retour à 15 h 00", label(15, 5, SnoozeLead.BACK, MessageLocale.FR_CA))
-        assertEquals("Relancer demain, 08 h 00", label(8, 6, SnoozeLead.CHASE, MessageLocale.FR_CA))
-        assertEquals("Reportée, de retour samedi, 08 h 00", label(8, 8, SnoozeLead.SNOOZED_TOAST, MessageLocale.FR_CA))
+        assertEquals("Rappel à 15 h 00", label(15, 5, SnoozeLead.BACK, MessageLocale.FR_CA))
+        assertEquals("Rappel demain, 08 h 00", label(8, 6, SnoozeLead.BACK, MessageLocale.FR_CA))
+        assertEquals("Rappel samedi, 08 h 00", label(8, 8, SnoozeLead.BACK, MessageLocale.FR_CA))
         assertEquals(
-            "Je vous le rappellerai, de retour le 12 août",
-            label(8, 12, SnoozeLead.REMIND_TOAST, MessageLocale.FR_CA),
+            "Je vous le rappellerai le 12 août",
+            label(8, 12, SnoozeLead.TOAST, MessageLocale.FR_CA),
         )
     }
 
     @Test
-    fun `a follow-up is chased, anything else comes back`() {
-        assertEquals(SnoozeLead.CHASE, SnoozeLead.of(DeferralKind.FOLLOW_UP))
-        assertEquals(SnoozeLead.BACK, SnoozeLead.of(DeferralKind.SNOOZE))
-        assertEquals(SnoozeLead.BACK, SnoozeLead.of(null))
+    fun `later is days away when they owe us an answer, and hours when we owe them one`() {
+        assertEquals(DeferralKind.FOLLOW_UP, laterKind(MessageDirection.OUTBOUND))
+        assertEquals(DeferralKind.SNOOZE, laterKind(MessageDirection.INBOUND))
+        assertEquals(DeferralKind.SNOOZE, laterKind(null))
+    }
+
+    @Test
+    fun `later offers the soonest first and no moment twice`() {
+        fun labels(kind: String, day: Int) = laterPresets(kind, instant(9, day = day), zone).map { it.label }
+        assertEquals(listOf("In 3 days", "Next week", "In 2 weeks"), labels(DeferralKind.FOLLOW_UP, 5))
+        assertEquals(listOf("In 3 days", "In 2 weeks"), labels(DeferralKind.FOLLOW_UP, 7))
+        assertEquals(listOf("Next week", "In 3 days", "In 2 weeks"), labels(DeferralKind.FOLLOW_UP, 8))
+        assertEquals(listOf("This afternoon", "This evening", "Tomorrow morning", "Next week"), labels(DeferralKind.SNOOZE, 5))
+        assertEquals(listOf("This afternoon", "This evening", "Tomorrow morning"), labels(DeferralKind.SNOOZE, 9))
     }
 
     @Test
@@ -228,7 +239,7 @@ class SnoozeLogicTest {
         val before = TimestampFormat.readerLocale
         TimestampFormat.readerLocale = MessageLocale.FR_CA
         try {
-            assertEquals("Reportée", snoozeReturnLabel("not a date"))
+            assertEquals("Rappel prévu", snoozeReturnLabel("not a date"))
         } finally {
             TimestampFormat.readerLocale = before
         }

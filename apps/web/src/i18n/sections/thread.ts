@@ -98,7 +98,7 @@ export const threadEn = {
   // --- The attachments gallery (attachments-gallery.tsx) --------------------
   attachments: "Attachments",
   galleryDescription: "Photos and files from {name}.",
-  tabImages: "Images",
+  tabImages: "Photos",
   tabFiles: "Files",
   galleryLoadFailed: "We couldn't load the attachments.",
   loadMore: "Load more",
@@ -182,8 +182,6 @@ export const threadEn = {
     "binding however it is worded.",
 
   // --- The catch-up offer beside the Lou orb (catch-up-hint.tsx) ------------
-  catchUpHint: "Catch up on this conversation?",
-  catchUpRecap: "Recap",
   notNow: "Not now",
 
   // --- "This looks like spam" (spam-suspected-banner.tsx) -------------------
@@ -442,45 +440,19 @@ export const threadEn = {
 
   // --- Snooze and follow-up (snooze-menu.tsx) -------------------------------
   cancelTheReminder: "Cancel the reminder",
-  bringBackNow: "Bring back now",
-  snoozeUntilMenu: "Snooze until…",
-  /** #710: what Snooze does, beside Mute, which sounds like the same thing. */
-  snoozeHint: "Hides it from your inbox until then",
-  remindMeToChaseMenu: "Remind me to chase…",
   pickADate: "Pick a date…",
-  remindMeToChaseTitle: "Remind me to chase",
-  snoozeUntilTitle: "Snooze until",
-  followUpDescription:
-    "It comes back then as something to chase, unless they reply first, in " +
-    "which case there is nothing to chase and the reminder disappears.",
-  snoozeDescription:
-    "It comes back to your inbox then, and immediately if the customer " +
-    "replies before that.",
+  laterDescription: "It leaves your inbox until then, or until they write back.",
   returnDateAria: "Return date and time",
   whyPlaceholder: "Why? (optional)",
-  whySnoozingAria: "Why you are snoozing this",
   remindMe: "Remind me",
-  snooze: "Snooze",
-  /*
-   * The return time, in two halves.
-   *
-   * The WHEN-clause is built first and a whole LEAD sentence wraps it, rather
-   * than one label having its first word swapped out
-   * (`label.replace(/^Back/, "Chase")`). That splice is a rule about English
-   * grammar written in a regex: it does nothing at all once the label is
-   * French, and it fails silently — the chip keeps saying "back" where it means
-   * "chase" and nothing in the type system notices.
-   */
   snoozeWhenAt: "at {time}",
   snoozeWhenTomorrow: "tomorrow, {time}",
   snoozeWhenWeekday: "{weekday}, {time}",
   snoozeWhenDate: "{date}",
-  snoozeLeadBack: "Snoozed, back {when}",
-  snoozeLeadChase: "Chase {when}",
-  snoozeLeadSnoozedToast: "Snoozed, back {when}",
-  snoozeLeadRemindToast: "I'll remind you, back {when}",
+  snoozeLeadBack: "Reminder {when}",
+  snoozeLeadToast: "I'll remind you {when}",
   /** A stored return time this build cannot read. Never a blank chip. */
-  snoozedFallback: "Snoozed",
+  snoozedFallback: "Reminder set",
 
   // --- The thread header and its menus (thread-header.tsx) ------------------
   backToInbox: "Back to inbox",
@@ -505,9 +477,7 @@ export const threadEn = {
   markedAsSpam: "Marked as spam",
   markedAsNotSpam: "Marked as not spam",
   reminderSetFailed: "Couldn't set that reminder.",
-  snoozeFailed: "Couldn't snooze this conversation.",
   muteMenu: "Mute notifications",
-  muteHint: "Keeps it in your inbox, without alerts",
   mute1h: "For 1 hour",
   mute8h: "For 8 hours",
   mute1w: "For 1 week",
@@ -526,9 +496,8 @@ export const threadEn = {
   followedToast: "Following. You will hear about every new message.",
   unfollowedToast: "No longer following",
   followFailed: "Couldn't update following.",
-  bringBackFailed: "Couldn't bring this back.",
+  reminderCancelFailed: "Couldn't cancel that reminder.",
   reminderCancelled: "Reminder cancelled",
-  backInYourInbox: "Back in your inbox",
   pinUpdateFailed: "Couldn't update pin.",
   conversationPinned: "Conversation pinned",
   conversationUnpinned: "Conversation unpinned",
@@ -562,10 +531,15 @@ export const threadEn = {
   /** The customer's own hour, in a message's details, when it isn't ours. */
   sentTheirTime: "{time} their time",
   openTask: "Open task",
-  leadPaid: "Paid {amount}",
+  leadPaid: "{amount} paid",
   leadDisputed: "Disputed {amount}",
   leadSaidYes: "Said yes to {amount}",
-  leadNotSent: "Quote for {amount}, not sent",
+  leadSaidNo: "Said no to {amount}",
+  leadWithdrawn: "Quote for {amount}, withdrawn",
+  leadExpired: "Quote for {amount}, expired",
+  leadNotSent: "Quote for {amount}, not\u00A0sent",
+  leadQuoteFailed: "Quote for {amount}, not\u00A0delivered",
+  leadRequestFailed: "Request for {amount}, not\u00A0delivered",
   leadNoAnswer: "Quote for {amount}, no answer yet",
   leadOwedDay: "{amount} owed for 1 day",
   leadOwedDays: "{amount} owed for {days} days",
@@ -575,7 +549,6 @@ export const threadEn = {
   leadYouOnTheWay: "You're on the way, about {time}",
   leadWasBooked: "Was booked {when}",
   leadWasDue: "Was due {when}",
-  showIt: "Show it",
   openWorkAria: "{line}. Open money, tasks and notes",
   workMoney: "Money",
   workTasks: "Tasks",
@@ -930,7 +903,7 @@ export const threadFr: Translated<typeof threadEn> = {
   attachments: "Pièces jointes",
   galleryDescription:
     "Photos et fichiers de {name}.",
-  tabImages: "Images",
+  tabImages: "Photos",
   tabFiles: "Fichiers",
   galleryLoadFailed: "Impossible de charger les pièces jointes.",
   loadMore: "Afficher plus",
@@ -1010,8 +983,6 @@ export const threadFr: Translated<typeof threadEn> = {
     "Cette demande est contraignante, peu importe la formulation.",
 
   // --- The catch-up offer beside the Lou orb ---------------------------------
-  catchUpHint: "Résumer cette conversation ?",
-  catchUpRecap: "Résumé",
   notNow: "Pas maintenant",
 
   // --- "This looks like spam" ------------------------------------------------
@@ -1278,34 +1249,18 @@ export const threadFr: Translated<typeof threadEn> = {
 
   // --- Snooze and follow-up -------------------------------------------------
   cancelTheReminder: "Annuler le rappel",
-  bringBackNow: "Ramener maintenant",
-  snoozeUntilMenu: "Reporter jusqu'à…",
-  snoozeHint: "Le retire de votre boîte jusque-là",
-  remindMeToChaseMenu: "Me rappeler de relancer…",
   pickADate: "Choisir une date…",
-  remindMeToChaseTitle: "Me rappeler de relancer",
-  snoozeUntilTitle: "Reporter jusqu'à",
-  followUpDescription:
-    "La conversation revient alors comme une relance à faire, sauf si le " +
-    "client répond avant, auquel cas il n'y a plus rien à relancer et le " +
-    "rappel disparaît.",
-  snoozeDescription:
-    "La conversation revient alors dans votre boîte de réception, et " +
-    "immédiatement si le client répond avant.",
+  laterDescription: "Elle quitte votre boîte jusque-là, ou jusqu'à la réponse du client.",
   returnDateAria: "Date et heure de retour",
   whyPlaceholder: "Pourquoi ? (facultatif)",
-  whySnoozingAria: "Pourquoi vous reportez cette conversation",
   remindMe: "Me rappeler",
-  snooze: "Reporter",
   snoozeWhenAt: "à {time}",
   snoozeWhenTomorrow: "demain, {time}",
   snoozeWhenWeekday: "{weekday}, {time}",
   snoozeWhenDate: "le {date}",
-  snoozeLeadBack: "Reportée, de retour {when}",
-  snoozeLeadChase: "Relancer {when}",
-  snoozeLeadSnoozedToast: "Reportée, de retour {when}",
-  snoozeLeadRemindToast: "Je vous le rappellerai, de retour {when}",
-  snoozedFallback: "Reportée",
+  snoozeLeadBack: "Rappel {when}",
+  snoozeLeadToast: "Je vous le rappellerai {when}",
+  snoozedFallback: "Rappel prévu",
 
   // --- The thread header and its menus --------------------------------------
   backToInbox: "Retour à la boîte de réception",
@@ -1330,9 +1285,7 @@ export const threadFr: Translated<typeof threadEn> = {
   markedAsSpam: "Marquée comme pourriel",
   markedAsNotSpam: "N'est plus marquée comme pourriel",
   reminderSetFailed: "Impossible de créer ce rappel.",
-  snoozeFailed: "Impossible de reporter cette conversation.",
   muteMenu: "Mettre les notifications en sourdine",
-  muteHint: "Le garde dans votre boîte, sans alertes",
   mute1h: "Pendant 1 heure",
   mute8h: "Pendant 8 heures",
   mute1w: "Pendant 1 semaine",
@@ -1351,9 +1304,8 @@ export const threadFr: Translated<typeof threadEn> = {
   followedToast: "Vous suivez cette conversation. Vous serez averti de chaque nouveau message.",
   unfollowedToast: "Vous ne suivez plus cette conversation",
   followFailed: "Impossible de modifier le suivi.",
-  bringBackFailed: "Impossible de ramener cette conversation.",
+  reminderCancelFailed: "Impossible d'annuler ce rappel.",
   reminderCancelled: "Rappel annulé",
-  backInYourInbox: "De retour dans votre boîte de réception",
   pinUpdateFailed: "Impossible de mettre à jour l'épinglage.",
   conversationPinned: "Conversation épinglée",
   conversationUnpinned: "Conversation désépinglée",
@@ -1389,7 +1341,12 @@ export const threadFr: Translated<typeof threadEn> = {
   leadPaid: "{amount} payés",
   leadDisputed: "{amount} contestés",
   leadSaidYes: "A dit oui à {amount}",
-  leadNotSent: "Devis de {amount}, pas envoyé",
+  leadSaidNo: "A dit non à {amount}",
+  leadWithdrawn: "Devis de {amount}, retiré",
+  leadExpired: "Devis de {amount}, expiré",
+  leadNotSent: "Devis de {amount}, pas\u00A0envoyé",
+  leadQuoteFailed: "Devis de {amount}, non\u00A0livré",
+  leadRequestFailed: "Demande de {amount}, non\u00A0livrée",
   leadNoAnswer: "Devis de {amount}, sans réponse",
   leadOwedDay: "{amount} dus depuis 1 jour",
   leadOwedDays: "{amount} dus depuis {days} jours",
@@ -1398,7 +1355,6 @@ export const threadFr: Translated<typeof threadEn> = {
   leadYouOnTheWay: "Vous êtes en route, vers {time}",
   leadWasBooked: "Était prévu {when}",
   leadWasDue: "Était à faire {when}",
-  showIt: "Voir",
   openWorkAria: "{line}. Ouvrir l'argent, les tâches et les notes",
   workMoney: "Argent",
   workTasks: "Tâches",

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material3.DropdownMenuItem
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.AppStrings
@@ -71,104 +73,115 @@ internal fun ColumnScope.RecordMenuItems(
     exactTime: String? = null,
 ) {
     val shown = actions.visible()
-    var choosing by remember { mutableStateOf<RecordAction?>(null) }
+    var openedId by remember { mutableStateOf<String?>(null) }
     val locale = LocalAppLocale.current
-    run {
-        val pending = choosing
-        if (pending != null) {
+    val opened = shown.firstOrNull { it.id == openedId }
+    val pick = { actionId: String, subId: String? ->
+        onDismiss()
+        onSelect(actionId, subId)
+    }
+    if (opened != null) {
+        DropdownMenuItem(
+            text = { Text(t(opened.labelKey), fontWeight = FontWeight.SemiBold) },
+            leadingIcon = {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null, modifier = Modifier.size(IconSize.Default))
+            },
+            onClick = { openedId = null },
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        opened.inside.forEach { action -> ActionItem(action) { pick(action.id, null) } }
+        opened.submenu.forEach { choice ->
             DropdownMenuItem(
-                text = { Text(t(pending.labelKey)) },
-                leadingIcon = {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null, modifier = Modifier.size(IconSize.Default))
-                },
-                onClick = { choosing = null },
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            pending.submenu.forEach { choice ->
-                DropdownMenuItem(
-                    text = { Text(choice.label ?: choice.labelKey?.let { AppStrings.translate(locale, it) } ?: choice.id) },
-                    trailingIcon = choice.trailing?.let { trailing ->
-                        {
-                            Text(
-                                trailing,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    onClick = {
-                        onDismiss()
-                        onSelect(pending.id, choice.id)
-                    },
-                )
-            }
-            return
-        }
-
-        if (exactTime != null) {
-            Text(
-                AppStrings.translate(locale, "recordMenu.exactTime", mapOf("time" to exactTime)),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        }
-        shown.forEachIndexed { index, action ->
-            if (index > 0 && shown[index - 1].group != action.group) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            if (action.note) {
-                Text(
-                    t(action.labelKey),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-                return@forEachIndexed
-            }
-            val tint = if (action.destructive) MaterialTheme.colorScheme.error else Color.Unspecified
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        if (action.count == null) t(action.labelKey) else t(action.labelKey, "count" to "${action.count}"),
-                        color = tint,
-                    )
-                },
-                enabled = action.enabled,
-                modifier = if (action.checked != null) {
-                    // A state with no role read "not checked, Done, double-tap to toggle":
-                    // nothing said it was a check box.
-                    Modifier.semantics {
-                        toggleableState = ToggleableState(action.checked)
-                        role = Role.Checkbox
-                    }
-                } else {
-                    Modifier
-                },
-                // #465: a state shows its box in BOTH positions, so an unchecked
-                // "Pinned" never reads like a plain verb.
-                trailingIcon = action.checked?.let { on ->
+                text = { Text(choice.label ?: choice.labelKey?.let { AppStrings.translate(locale, it) } ?: choice.id) },
+                trailingIcon = choice.trailing?.let { trailing ->
                     {
-                        Icon(
-                            if (on) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
-                            contentDescription = null,
-                            tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                            modifier = Modifier.size(IconSize.Default),
+                        Text(
+                            trailing,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
-                onClick = {
-                    if (action.submenu.isNotEmpty()) {
-                        choosing = action
-                    } else {
-                        onDismiss()
-                        onSelect(action.id, null)
-                    }
-                },
+                onClick = { pick(opened.id, choice.id) },
             )
         }
+        return
     }
+
+    if (exactTime != null) {
+        Text(
+            AppStrings.translate(locale, "recordMenu.exactTime", mapOf("time" to exactTime)),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+    shown.forEachIndexed { index, action ->
+        if (index > 0 && shown[index - 1].group != action.group) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        ActionItem(action) { if (action.opens) openedId = action.id else pick(action.id, null) }
+    }
+}
+
+/** One action of the list. A line with more behind it has an arrow, and the menu shows that in its own place. */
+@Composable
+private fun ActionItem(action: RecordAction, onClick: () -> Unit) {
+    if (action.note) {
+        Text(
+            t(action.labelKey),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+        return
+    }
+    DropdownMenuItem(
+        text = {
+            Text(
+                if (action.count == null) t(action.labelKey) else t(action.labelKey, "count" to "${action.count}"),
+                color = if (action.destructive) MaterialTheme.colorScheme.error else Color.Unspecified,
+            )
+        },
+        enabled = action.enabled,
+        modifier = if (action.checked != null) {
+            // A state with no role read "not checked, Done, double-tap to toggle":
+            // nothing said it was a check box.
+            Modifier.semantics {
+                toggleableState = ToggleableState(action.checked)
+                role = Role.Checkbox
+            }
+        } else {
+            Modifier
+        },
+        // #465: a state shows its box in BOTH positions, so an unchecked
+        // "Pinned" never reads like a plain verb.
+        trailingIcon = when {
+            action.opens -> {
+                {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(IconSize.Default),
+                    )
+                }
+            }
+            action.checked != null -> {
+                {
+                    Icon(
+                        if (action.checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
+                        contentDescription = null,
+                        tint = if (action.checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(IconSize.Default),
+                    )
+                }
+            }
+            else -> null
+        },
+        onClick = onClick,
+    )
 }
 
 /** The exact time line a record menu leads with, from the record's own ISO instant. */

@@ -568,6 +568,10 @@ export function useRetryMessage(conversationId: string) {
             { ...message, attachments: message.attachments ?? [] },
           ]),
       );
+      // It may have carried a quote or a payment request.
+      for (const queryKey of [keys.quotes.all(companyId), keys.payments.requests(companyId, conversationId)]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     },
     onError: (error) => {
       // The retry was fully silent before — surface the failure (e.g. a §7 409

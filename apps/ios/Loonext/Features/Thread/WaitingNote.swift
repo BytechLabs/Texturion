@@ -27,7 +27,8 @@ extension QueuedSend {
     var isAddingFiles: Bool { savedNoteId != nil && lastError == nil }
 }
 
-/// One that only waits needs nobody, so it says so and offers nothing. One that was refused asks.
+/// One that only waits needs nobody, so it says so and offers nothing. One that was refused
+/// offers to try again, and holding it offers to delete it.
 struct WaitingNoteText: View {
     let note: WaitingNote
     let onRetry: @MainActor () -> Void
@@ -59,13 +60,15 @@ struct WaitingNoteText: View {
             }
             .foregroundStyle(note.refusal == nil ? BrandColor.muted600 : BrandColor.destructive)
             if note.refusal != nil {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { buttons }
-                    VStack(alignment: .leading, spacing: 8) { buttons }
-                }
-                .controlSize(.small)
-                .padding(.top, 2)
+                button
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+                    .padding(.top, 2)
             }
+        }
+        .contentShape(Rectangle())
+        .recordContextMenu(note.refusal != nil && note.canTryAgain ? Self.delete : []) { _, _ in
+            isDeleting = true
         }
         .confirmDialog(
             text(note.canTryAgain ? "thread.deleteNoteTitle" : "thread.deleteFileTitle"),
@@ -77,14 +80,17 @@ struct WaitingNoteText: View {
         )
     }
 
+    private static var delete: [RecordAction] {
+        [RecordAction(id: "delete", labelKey: "thread.deleteNote", group: .danger, destructive: true)]
+    }
+
     @ViewBuilder
-    private var buttons: some View {
+    private var button: some View {
         if note.canTryAgain {
             Button(text("common.retry"), action: onRetry)
-                .buttonStyle(.secondary)
+        } else {
+            Button(text("common.delete")) { isDeleting = true }
         }
-        Button(text("common.delete")) { isDeleting = true }
-            .buttonStyle(.secondary)
     }
 
     private func text(_ key: String) -> String {

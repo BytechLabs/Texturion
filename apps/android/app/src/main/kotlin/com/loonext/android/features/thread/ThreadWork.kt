@@ -12,6 +12,7 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.compose.OnMyWay
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.FailedText
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.Task
@@ -36,6 +37,9 @@ import java.time.ZonedDateTime
 import java.util.Locale
 import kotlinx.coroutines.delay
 
+/** Two lines of a phone, so the arrow after a long note's words is never cut off. */
+private const val NOTE_WORDS = 76
+
 /** What the line under a customer's name says, with the one button for it (D245). */
 internal class LeadLine(
     val id: String,
@@ -47,6 +51,8 @@ internal class LeadLine(
     val title: String,
     val detail: String,
     val step: NextStep? = null,
+    /** The step is finishing the task, which the circle beside it in the list does too. */
+    val finishes: Boolean = false,
 )
 
 /**
@@ -66,6 +72,8 @@ internal class ThreadWork(
     val tasksFailed: Boolean,
     /** Pinned ones first, finished ones last. */
     val notes: List<Message>,
+    /** To where it was written. From then on it is no news. */
+    val onOpenNote: (noteId: String) -> Unit,
 )
 
 internal class TaskRow(val task: Task, val time: TaskWhen?, val late: Boolean, val line: String)
@@ -127,6 +135,8 @@ internal fun rememberThreadMoney(
         // The ask went out as an ordinary text, so the transcript has a
         // message the timeline does not know about yet.
         onSent = controller::refreshAfterReconnect,
+        onSendAgain = controller::sendAgain,
+        deliveryTick = controller.deliveryTick,
         formOpen = asking,
         onFormOpen = { asking = it },
         prefill = prefill,
@@ -138,7 +148,7 @@ internal fun rememberThreadMoney(
         companyId = controller.companyId,
         conversationId = conversationId,
         // A booked task ends the offer to book it.
-        quoteChangedTick = controller.quoteChangedTick + controller.taskChangedTick,
+        quoteChangedTick = controller.quoteChangedTick + controller.taskChangedTick + controller.deliveryTick,
         canAct = canAct,
         draftOpen = quoting,
         onCloseDraft = { quoting = false },
@@ -148,6 +158,7 @@ internal fun rememberThreadMoney(
         canCharge = canCharge == true,
         onNotice = onNotice,
         onSent = controller::refreshAfterReconnect,
+        onSendAgain = controller::sendAgain,
     )
     val formOpen = payments.formOpen || quotes.formOpen
     val openForm by rememberUpdatedState(onOpenForm)
@@ -155,7 +166,7 @@ internal fun rememberThreadMoney(
     return ThreadMoney(
         payments = payments.rows,
         quotes = quotes.rows,
-        lines = (payments.lines + quotes.lines).sortedBy { it.rank },
+        lines = (payments.lines + quotes.lines).map { if (formOpen) it.withoutButton() else it }.sortedBy { it.rank },
         newQuote = if (canAct) ({
             asking = false
             quoting = true
@@ -214,10 +225,13 @@ internal fun rememberThreadWork(
     val notes = controller.notes.filterNot { it.id in taskNotes }
     val newestNote = notes.firstOrNull { it.sent_by_user_id != meUserId }?.takeIf { it.id != seenNote }
 
+    /** About how many lines of a phone's screen were written after something. */
+    fun linesSince(at: String) = controller.messages.filter { it.created_at > at }.sumOf { linesOf(it.body, it.attachments.isNotEmpty()) }
+
     val facts = LeadFacts(
         now = now.toInstant().toString(),
         seenUntil = controller.seenUntil,
-        payments = money.payments.map { LeadPayment(it.id, it.state.wire, it.paid_at, isLate(it)) },
+        payments = money.payments.map { LeadPayment(it.id, it.state.wire, it.paid_at, isLate(it), undelivered = it.failed_text != null) },
         quotes = money.quotes.map {
             LeadQuote(
                 id = it.id,
@@ -225,14 +239,13 @@ internal fun rememberThreadWork(
                 toBook = it.task?.booked == false,
                 canSend = it.allowed_actions?.contains("send") == true,
                 canRemind = it.allowed_actions?.contains("remind") == true,
+                undelivered = it.failed_text != null,
             )
         },
         tasks = open.map {
             LeadTask(it.task.id, it.task.id in today, today[it.task.id]?.toInstant()?.toString(), it.late)
         },
-        note = newestNote?.let { note ->
-            LeadNote(note.id, note.created_at, controller.messages.count { it.created_at > note.created_at })
-        },
+        note = newestNote?.let { LeadNote(it.id, it.created_at, linesSince(it.created_at)) },
     )
     // Whoever told them so in a text, which everybody here can see.
     val coming = OnMyWay.onTheWay(controller.messages, now.toInstant())
@@ -250,6 +263,7 @@ internal fun rememberThreadWork(
         onMyWay = onMyWayStep(controller, onText).takeIf { canText && coming == null },
         isMine = { task -> task.assigneeIdList.isEmpty() || meUserId in task.assigneeIdList },
         crewOf = ::crewOf,
+        canSee = { id -> controller.messages.any { it.id == id && linesSince(it.created_at) < LINES_IN_SIGHT } },
     )
     val lead = conversationLead(facts)
     val line = when {
@@ -257,14 +271,9 @@ internal fun rememberThreadWork(
         newestNote != null && lead.id == newestNote.id -> LeadLine(
             id = newestNote.id,
             tone = LeadTone.NOTE,
-            title = "${newestNote.sent_by_user_id?.let(names::get) ?: teammate}: ${snippetOf(newestNote)}",
+            title = "${newestNote.sent_by_user_id?.let(names::get) ?: teammate}: ${snippetOf(newestNote)}"
+                .let { if (it.length > NOTE_WORDS) it.take(NOTE_WORDS - 1).trimEnd() + "…" else it },
             detail = "",
-            step = t("thread.showIt").let { show ->
-                NextStep(show, listOf(LineAction(show) {
-                    seenNote = newestNote.id
-                    onShowNote(newestNote.id)
-                }))
-            },
         )
         else -> say.line(lead)
     }
@@ -274,6 +283,10 @@ internal fun rememberThreadWork(
         sold = open.filter { row -> row.time == null && money.lines.any { it.toBook == row.task.id } }.map { it.task.id }.toSet(),
         tasksFailed = controller.conversationTasks is LoadState.Failed,
         notes = notes.sortedBy(::noteRank),
+        onOpenNote = {
+            seenNote = it
+            onShowNote(it)
+        },
     )
 }
 
@@ -294,6 +307,8 @@ private class LeadWords(
     private val onMyWay: NextStep?,
     private val isMine: (Task) -> Boolean,
     private val crewOf: (Task) -> List<String>,
+    /** The text itself says that it failed and offers to send it again, so while it can be seen nothing else does. */
+    private val canSee: (messageId: String) -> Boolean,
 ) {
     @Composable
     fun line(lead: Lead): LeadLine? {
@@ -304,6 +319,14 @@ private class LeadWords(
 
     private fun stepOf(lineId: String): NextStep? = money.lines.firstOrNull { it.id == lineId }?.main
 
+    private fun undelivered(id: String, title: String, detail: String, failed: FailedText?) = LeadLine(
+        id = id,
+        tone = LeadTone.FAILED,
+        title = title,
+        detail = detail,
+        step = if (failed?.send_again == true && !canSee(failed.message_id)) stepOf(id) else null,
+    )
+
     /** An amount stays in one piece where the line has to wrap. */
     @Composable
     private fun amount(cents: Int, currency: BillingCurrency): String =
@@ -312,6 +335,7 @@ private class LeadWords(
     @Composable
     private fun payment(kind: LeadKind, row: PaymentRequest): LeadLine {
         val said = "amount" to amount(row.amount_cents, row.money)
+        if (kind == LeadKind.UNDELIVERED) return undelivered(row.id, t("thread.leadRequestFailed", said), row.description, row.failed_text)
         if (kind == LeadKind.PAID) {
             return LeadLine(row.id, tone = LeadTone.GOOD, title = t("thread.leadPaid", said), detail = row.description)
         }
@@ -322,7 +346,8 @@ private class LeadWords(
         val owed = money.payments.filter { it.state == PaymentState.REQUESTED || it.can("mark_paid") }
         if (owed.size > 1 || kind.quiet) {
             return LeadLine(
-                id = row.id,
+                // None of the amounts stands for all of them.
+                id = if (owed.size > 1) "owed" else row.id,
                 quiet = kind.quiet,
                 tone = if (kind.quiet) LeadTone.PLAIN else LeadTone.LATE,
                 title = t("payments.owes", "amount" to amount(owed.sumOf { it.amount_cents }, row.money)),
@@ -345,6 +370,7 @@ private class LeadWords(
     @Composable
     private fun quote(kind: LeadKind, row: Quote): LeadLine {
         val said = "amount" to amount(row.amount_cents, row.money)
+        if (kind == LeadKind.UNDELIVERED) return undelivered(row.id, t("thread.leadQuoteFailed", said), row.description, row.failed_text)
         if (kind.quiet) {
             return LeadLine(row.id, quiet = true, tone = LeadTone.PLAIN, title = t("quotes.lineFor", said), detail = row.description)
         }
@@ -380,6 +406,7 @@ private class LeadWords(
                 title = t(if (visit) "thread.leadWasBooked" else "thread.leadWasDue", "when" to said),
                 detail = task.title,
                 step = done,
+                finishes = true,
             )
         }
         val day = if (visit) said.replaceFirstChar { it.titlecase() } else t("contactsTasks.dueWhen", "when" to said)
@@ -393,6 +420,7 @@ private class LeadWords(
             title = coming ?: (listOf(day) + listOfNotNull(joinNames(crewOf(task), LocalAppLocale.current))).joinToString(", "),
             detail = task.title,
             step = goes ?: done.takeUnless { ahead },
+            finishes = goes == null,
         )
     }
 }

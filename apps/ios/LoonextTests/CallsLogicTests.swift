@@ -212,6 +212,7 @@ final class CallsLogicTests: XCTestCase {
             )
         }
         XCTAssertEqual("Spam likely", screeningLabel("spam_likely", callerName: nil))
+        XCTAssertEqual("Probablement du pourriel", screeningLabel("spam_likely", callerName: nil, locale: "fr-CA"))
         XCTAssertNil(screeningLabel(#"{"action":"flag_calls","reputation":0}"#, callerName: nil))
     }
 

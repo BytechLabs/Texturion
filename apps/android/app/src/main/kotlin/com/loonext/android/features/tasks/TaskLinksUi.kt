@@ -1,11 +1,12 @@
 package com.loonext.android.features.tasks
 
 import com.loonext.android.ui.common.IconSize
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import com.loonext.android.ui.common.SearchField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -13,9 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -30,8 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -39,8 +44,12 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSheet
+import com.loonext.android.ui.common.RecordAction
+import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -140,6 +149,9 @@ private fun MutedLine(text: String) {
     )
 }
 
+private val REMOVE_LINK = listOf(RecordAction("remove", "taskLinks.removeLink", ActionGroup.DANGER, destructive = true))
+
+/** Pressing it opens the task. Holding it takes the link off, where there is one to take off. */
 @Composable
 private fun TaskLinkRow(
     label: String,
@@ -147,17 +159,11 @@ private fun TaskLinkRow(
     caption: String?,
     onOpen: (() -> Unit)?,
     onRemove: (() -> Unit)?,
-    removeDescription: String = "",
+    /** Off where pressing it picks the task instead. */
+    showsArrow: Boolean = onOpen != null,
 ) {
     val finished = t("taskLinks.chipFinished", "label" to label)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .let { if (onOpen != null) it.clickable(role = Role.Button, onClick = onOpen) else it },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    LinkPress(onOpen, onRemove) {
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Text(
                 label,
@@ -177,24 +183,88 @@ private fun TaskLinkRow(
                 )
             }
         }
-        if (onRemove != null) {
-            IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.Outlined.Close,
-                    contentDescription = removeDescription,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(IconSize.Default),
+        if (showsArrow) OpenArrow()
+    }
+}
+
+@Composable
+private fun OpenArrow(modifier: Modifier = Modifier) {
+    Icon(
+        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.size(IconSize.Default),
+    )
+}
+
+/** One linked task to press or hold. */
+@Composable
+private fun LinkPress(onOpen: (() -> Unit)?, onRemove: (() -> Unit)?, content: @Composable RowScope.() -> Unit) {
+    val haptics = rememberHaptics()
+    var held by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .combinedClickable(
+                enabled = onOpen != null || onRemove != null,
+                role = Role.Button,
+                onLongClickLabel = onRemove?.let { t("taskLinks.removeLink") },
+                onLongClick = onRemove?.let {
+                    {
+                        haptics.tap()
+                        held = true
+                    }
+                },
+                onClick = { onOpen?.invoke() },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        content()
+        RecordMenu(
+            expanded = held,
+            onDismiss = { held = false },
+            actions = REMOVE_LINK,
+            onSelect = { _, _ -> onRemove?.invoke() },
+        )
+    }
+}
+
+/** The tasks this one waits on. One that is done holds nothing up, and is back if somebody opens it again. */
+internal fun blockersOf(links: List<TaskLink>): List<TaskLink> =
+    links.filter { it.relation == TaskRelation.BLOCKED_BY && !it.done }
+
+/** What can't start until another task is done, said right under its name. */
+@Composable
+internal fun TaskBlockers(links: List<TaskLink>, onOpenTask: ((taskId: String) -> Unit)?, onRemove: (TaskLink) -> Unit) {
+    val style = MaterialTheme.typography.bodyLarge
+    blockersOf(links).forEach { link ->
+        LinkPress(onOpen = onOpenTask?.let { open -> { open(link.task_id) } }, onRemove = { onRemove(link) }) {
+            FieldRow(
+                Icons.Outlined.PauseCircle,
+                iconInk = MaterialTheme.colorScheme.onSurface,
+                action = onOpenTask?.let { { OpenArrow(Modifier.padding(top = 14.dp, end = 12.dp)) } },
+            ) {
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                            append(t(TaskRelation.labelKey(TaskRelation.BLOCKED_BY)))
+                        }
+                        append(" ")
+                        append(link.title)
+                    },
+                    style = style,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(vertical = fieldLinePadding(style)),
                 )
             }
         }
     }
 }
 
-/** A task that is done holds nothing up. It is listed again if somebody opens it again. */
-internal fun linksToShow(links: List<TaskLink>): List<TaskLink> =
-    links.filterNot { it.done && it.relation == TaskRelation.BLOCKED_BY }
-
-/** The tasks linked to this one, under how each is linked. */
+/** The other tasks linked to this one, under how each is linked. */
 @Composable
 internal fun TaskLinksSection(
     links: List<TaskLink>,
@@ -202,21 +272,19 @@ internal fun TaskLinksSection(
     onRemove: (TaskLink) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shown = linksToShow(links)
+    val shown = links.filter { it.relation != TaskRelation.BLOCKED_BY }
     if (shown.isEmpty()) return
     Column(modifier) {
         TaskRelation.ALL.forEach { relation ->
             val group = shown.filter { it.relation == relation }
             if (group.isNotEmpty()) TaskSectionHeading(t(TaskRelation.labelKey(relation)))
             group.forEach { link ->
-                val label = taskLinkLabel(link.number, link.title)
                 TaskLinkRow(
                     label = link.title,
                     done = link.done,
                     caption = null,
                     onOpen = onOpenTask?.let { open -> { open(link.task_id) } },
                     onRemove = { onRemove(link) },
-                    removeDescription = t("taskLinks.removeLink", "task" to label),
                 )
             }
         }
@@ -269,6 +337,7 @@ fun TaskPickerSheet(
                             caption = null,
                             onOpen = { onPick(task) },
                             onRemove = null,
+                            showsArrow = false,
                         )
                     }
                 }

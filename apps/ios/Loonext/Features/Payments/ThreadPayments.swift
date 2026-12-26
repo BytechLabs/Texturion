@@ -292,25 +292,44 @@ func paymentLine(_ request: PaymentRequest, changer: PaymentChanger?, locale: St
     let state = request.resolvedState
     let owed = request.can("mark_paid")
     let amount = request.amountLabel(locale: locale)
+    let failed = request.failed_text
+    let title: String
+    if failed != nil {
+        title = t("thread.leadRequestFailed", ["amount": amount])
+    } else if owed || state == .requested {
+        title = owedTitle(request, now: .now, locale: locale)
+    } else if state == .paid {
+        title = t("thread.leadPaid", ["amount": amount])
+    } else {
+        title = t("payments.lineIs", ["state": t(paymentRequestLabel(state)), "amount": amount])
+    }
     var line = MoneyLine(
         id: request.id,
-        rank: state == .disputed ? 0 : (owed || state == .requested ? 2 : 6),
+        rank: state == .disputed || failed != nil ? 0 : (owed || state == .requested ? 2 : 6),
         symbol: wasReminded(request) ? "paperplane" : paymentSymbol(state),
         tone: isLate(request) ? .late : paymentTone(state),
-        title: owed || state == .requested
-            ? owedTitle(request, now: .now, locale: locale)
-            : t("payments.lineIs", ["state": t(paymentRequestLabel(state)), "amount": amount]),
+        title: title,
         detail: paymentNote(request, locale: locale) + request.description
     )
-    guard let changer else { return line }
-    if owed {
-        line.main = NextStep(
-            label: t("payments.markPaid"),
-            actions: paidWays(locale) { changer.settle(request, .paid($0), locale: locale) },
-            isBusy: changer.busyId == request.id
-        )
+    if failed != nil {
+        line.symbol = "exclamationmark.circle"
+        line.tone = .failed
     }
-    if request.can("remind") {
+    guard let changer else { return line }
+    let ways = owed ? paidWays(locale) { changer.settle(request, .paid($0), locale: locale) } : []
+    let isBusy = changer.busyId == request.id
+    if let failed, failed.send_again {
+        let label = t("thread.sendAgain")
+        let again = LineAction(id: "again", label: label) {
+            changer.settle(request, .sendAgain(messageId: failed.message_id), locale: locale)
+        }
+        line.main = NextStep(label: label, actions: [again], isBusy: isBusy)
+        // Paid anyway, while the text that asked for it goes out again.
+        line.more += ways
+    } else if owed {
+        line.main = NextStep(label: t("payments.markPaid"), actions: ways, isBusy: isBusy)
+    }
+    if request.can("remind"), failed == nil {
         line.more.append(LineAction(id: "remind", label: t("quotes.remind")) {
             changer.settle(request, .remind, locale: locale)
         })
@@ -345,12 +364,12 @@ private func paymentTone(_ state: PaymentRequestState) -> MoneyLine.Tone {
     }
 }
 
-/// What the title leaves out: how it was paid, what went back, that they were reminded.
 /// Reminded, and too soon to do it again.
 private func wasReminded(_ request: PaymentRequest) -> Bool {
-    request.can("mark_paid") && request.reminded_at != nil && !request.can("remind")
+    request.can("mark_paid") && request.failed_text == nil && request.reminded_at != nil && !request.can("remind")
 }
 
+/// What the title leaves out: how it was paid, what went back, that they were reminded.
 private func paymentNote(_ request: PaymentRequest, locale: String?) -> String {
     switch request.resolvedState {
     case .paid:

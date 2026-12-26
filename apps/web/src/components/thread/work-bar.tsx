@@ -37,10 +37,11 @@ export function WorkBar({ lead, onOpen }: { lead: LeadLine | null; onOpen: () =>
       {/* Somebody is going there: "Today 9 AM" and "Due today 9 AM" are told apart before they are read. */}
       {lead.visit && <CalendarClock className="pointer-events-none relative size-5 shrink-0" strokeWidth={2} aria-hidden />}
       <span key={lead.id} className="app-motion-message-in pointer-events-none min-w-0 flex-1 basis-52" role="status">
-        <span className={cn("line-clamp-2 break-words tabular-nums leading-snug", lead.quiet ? "text-[14px]" : "text-[15px] font-semibold")}>
+        <span className={cn("line-clamp-2 break-words pr-4.5 tabular-nums leading-snug", lead.quiet ? "text-[14px]" : "text-[15px] font-semibold")}>
           {lead.title}
-          {/* Beside the words, as it is beside the name, so it isn't taken for more of the button. */}
-          <ChevronRight className="ml-0.5 inline size-4 align-[-3px] opacity-70" strokeWidth={1.75} aria-hidden />
+          {/* Beside the words, as it is beside the name, so it isn't taken for more of the button.
+              It takes no room of its own, so it never drops to a line by itself. */}
+          <ChevronRight className="-mr-4.5 ml-0.5 inline size-4 align-[-3px] opacity-70" strokeWidth={1.75} aria-hidden />
         </span>
         {lead.detail && (
           <span className="block truncate text-[13px] opacity-80">{lead.detail}</span>

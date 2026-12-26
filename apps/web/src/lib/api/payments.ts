@@ -67,6 +67,8 @@ export interface PaymentRequest {
   description: string;
   status: "requested" | "paid" | "cancelled" | "expired";
   state: PaymentRequestState;
+  /** The text that asked for it never arrived, and whether sending it again can help. */
+  failed_text?: { message_id: string; send_again: boolean } | null;
   paid_at: string | null;
   /** How the money came. Absent from an older server. */
   paid_by?: PaidBy | null;

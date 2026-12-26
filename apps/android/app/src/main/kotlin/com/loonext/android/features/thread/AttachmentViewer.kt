@@ -79,7 +79,7 @@ import javax.net.ssl.HttpsURLConnection
 
 private val SAVE_FILE = RecordAction("save", "thread.saveAttachment", ActionGroup.ATTACHMENTS)
 private val DELETE_FILE = RecordAction("delete", "thread.deleteFile", ActionGroup.DANGER, destructive = true)
-private val REPORT_FILE = RecordAction("report", "thread.reportThisFile", ActionGroup.DANGER, destructive = true)
+private val REPORT_FILE = RecordAction("report", "thread.reportThisFile", ActionGroup.ATTACHMENTS)
 
 private const val MAX_ZOOM = 4f
 private const val ZOOM_STEP = 0.5f

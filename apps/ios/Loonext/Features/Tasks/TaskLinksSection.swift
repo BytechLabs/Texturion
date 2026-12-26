@@ -57,13 +57,65 @@ private struct DoneMark: View {
     }
 }
 
-/// A task that is done holds nothing up. It is listed again if somebody opens it again.
-func linksToShow(_ links: [TaskLink]) -> [TaskLink] {
-    links.filter { !$0.done || $0.relation != TaskRelation.blockedBy }
+/// The tasks this one waits on. One that is done holds nothing up, and is back if somebody opens it again.
+func blockersOf(_ links: [TaskLink]) -> [TaskLink] {
+    links.filter { $0.relation == TaskRelation.blockedBy && !$0.done }
 }
 
-/// What this task waits on, what waits on it, and the task it belongs to. Links are added
-/// from the task's menu.
+/// Pressing one opens the task. Holding it takes the link off.
+private struct LinkPress<Label: View>: View {
+    let link: TaskLink
+    let spoken: String
+    let onRemove: @MainActor (TaskLink) -> Void
+    @ViewBuilder let label: () -> Label
+
+    @Environment(\.appLocale) private var appLocale
+
+    private static var remove: [RecordAction] {
+        [RecordAction(id: "remove", labelKey: "taskRefs.removeLink", group: .danger, destructive: true)]
+    }
+
+    var body: some View {
+        Button {
+            AppRouter.shared.openTaskId = link.task_id
+        } label: {
+            HStack(spacing: 10) {
+                label()
+                Image(systemName: "chevron.right")
+                    .font(.scaled(IconSize.small, weight: .medium))
+                    .foregroundStyle(BrandColor.muted500)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spoken)
+        // The line through it can't be heard.
+        .accessibilityValue(link.done ? AppStrings.translate(appLocale, "taskRefs.stateDone") : "")
+        .recordContextMenu(Self.remove) { _, _ in onRemove(link) }
+    }
+}
+
+/// What can't start until another task is done, said right under its name.
+struct TaskBlockers: View {
+    let links: [TaskLink]
+    let onRemove: @MainActor (TaskLink) -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        let blockedBy = AppStrings.translate(appLocale, TaskRelation.labelKey(TaskRelation.blockedBy))
+        ForEach(links) { link in
+            LinkPress(link: link, spoken: blockedBy + " " + link.title, onRemove: onRemove) {
+                TaskRow(icon: "pause.circle", iconColor: BrandColor.ink) {
+                    Text(blockedBy).font(.golos(15, weight: .semibold)) + Text(" " + link.title)
+                }
+            }
+        }
+    }
+}
+
+/// What waits on this task, and the task it belongs to. Links are added from the task's menu.
 struct TaskLinksSection: View {
     let links: [TaskLink]
     let onRemove: @MainActor (TaskLink) -> Void
@@ -89,29 +141,13 @@ struct TaskLinksSection: View {
     }
 
     private func linkRow(_ row: TaskLink) -> some View {
-        HStack(spacing: 10) {
-            Button {
-                AppRouter.shared.openTaskId = row.task_id
-            } label: {
-                Text(row.title)
-                    .font(.golos(15))
-                    .foregroundStyle(row.done ? BrandColor.muted600 : BrandColor.ink)
-                    .strikethrough(row.done)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            // The line through it can't be heard.
-            .accessibilityValue(row.done ? AppStrings.translate(appLocale, "taskRefs.stateDone") : "")
-            TaskRowIconButton(
-                title: AppStrings.translate(
-                    appLocale,
-                    "taskRefs.removeLink",
-                    ["task": "\(taskNumberLabel(row.number)) \(row.title)"]
-                ),
-                icon: "xmark"
-            ) { onRemove(row) }
+        LinkPress(link: row, spoken: row.title, onRemove: onRemove) {
+            Text(row.title)
+                .font(.golos(15))
+                .foregroundStyle(row.done ? BrandColor.muted600 : BrandColor.ink)
+                .strikethrough(row.done)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         }
     }
 }

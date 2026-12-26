@@ -27,7 +27,6 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.NotificationAdd
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Report
@@ -60,7 +59,6 @@ import com.loonext.android.core.model.ConversationStatus
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.URGENT_BADGE_LABEL
 import com.loonext.android.core.model.isConversationFlaggedUrgent
-import com.loonext.android.core.snooze.SnoozeLead
 import com.loonext.android.core.snooze.isSnoozed
 import com.loonext.android.core.snooze.snoozeReturnLabel
 import com.loonext.android.core.time.TimestampFormat
@@ -181,6 +179,7 @@ internal fun ThreadHeader(
         ConversationSheet(
             controller = controller,
             detail = detail,
+            meUserId = meUserId,
             hasMembers = members.isNotEmpty(),
             onCatchUp = onCatchUp?.let { ask ->
                 {
@@ -324,15 +323,10 @@ private fun UnderTheName(
             val muted = until?.let { t("thread.mutedUntil", "when" to it) } ?: t("thread.mutedBadge")
             add(HeaderSign(Icons.Outlined.NotificationsOff, muted))
         }
-        if (detail.followed) add(HeaderSign(Icons.Outlined.NotificationAdd, t("thread.following")))
+        // Muting wins over following, and whoever it is assigned to hears about it anyway.
+        if (detail.followed && !detail.muted && detail.assigned_user_id != meUserId) add(HeaderSign(Icons.Outlined.NotificationAdd, t("thread.following")))
         detail.snoozed_until?.takeIf { isSnoozed(it) }?.let { until ->
-            val lead = SnoozeLead.of(detail.snooze_kind)
-            add(
-                HeaderSign(
-                    if (lead == SnoozeLead.CHASE) Icons.Outlined.NotificationsActive else Icons.Outlined.Alarm,
-                    snoozeReturnLabel(until, lead, locale),
-                ),
-            )
+            add(HeaderSign(Icons.Outlined.Alarm, snoozeReturnLabel(until, locale = locale)))
         }
     }
     val whose = detail.assigned_user_id?.let { owner ->

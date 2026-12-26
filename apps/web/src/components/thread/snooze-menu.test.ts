@@ -27,8 +27,8 @@ describe(deferralReturnLabel, () => {
         when: t("thread.snoozeWhenAt", { time: time(TODAY, locale) }),
       }),
     );
-    expect(deferralReturnLabel(TOMORROW.toISOString(), "chase", t, NOW)).toBe(
-      t("thread.snoozeLeadChase", {
+    expect(deferralReturnLabel(TOMORROW.toISOString(), "back", t, NOW)).toBe(
+      t("thread.snoozeLeadBack", {
         when: t("thread.snoozeWhenTomorrow", { time: time(TOMORROW, locale) }),
       }),
     );
@@ -40,8 +40,8 @@ describe(deferralReturnLabel, () => {
         }),
       }),
     );
-    expect(deferralReturnLabel(LATER.toISOString(), "snoozedToast", t, NOW)).toBe(
-      t("thread.snoozeLeadSnoozedToast", {
+    expect(deferralReturnLabel(LATER.toISOString(), "toast", t, NOW)).toBe(
+      t("thread.snoozeLeadToast", {
         when: t("thread.snoozeWhenDate", {
           date: LATER.toLocaleDateString(locale, { day: "numeric", month: "short" }),
         }),
@@ -52,11 +52,11 @@ describe(deferralReturnLabel, () => {
   it("pins the English words", () => {
     const en = makeTranslate("en");
     expect(deferralReturnLabel(THURSDAY.toISOString(), "back", en, NOW)).toBe(
-      "Snoozed, back Thursday, 8:00 AM",
+      "Reminder Thursday, 8:00 AM",
     );
   });
 
   it("never draws a blank chip for an unreadable time (#293)", () => {
-    expect(deferralReturnLabel("not a date")).toBe("Snoozed");
+    expect(deferralReturnLabel("not a date")).toBe("Reminder set");
   });
 });

@@ -30,4 +30,11 @@ final class ConversationLeadTests: XCTestCase {
             XCTAssertEqual(conversationLead(one.facts), one.lead, one.name)
         }
     }
+
+    func testALongTextAndAPhotoCountForMoreThanAShortText() {
+        XCTAssertEqual(linesOf("Ok", hasMedia: false), 3)
+        let long = "The kitchen faucet drips too, by the way. Could you look at that?"
+        XCTAssertEqual(linesOf(long, hasMedia: false), 5)
+        XCTAssertEqual(linesOf("", hasMedia: true), 10)
+    }
 }

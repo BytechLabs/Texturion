@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.features.contacts.samplePhoto
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.common.previewMe
@@ -95,7 +96,14 @@ class ConversationScreenTest {
     private fun quote(status: String = "viewed", task: String = "null", cents: Int = 185_000) =
         """{"id":"q1","conversation_id":"c1","contact_id":"k1","amount_cents":$cents,"currency":"usd","description":"Replace the water heater",
             "status":"$status","effective_status":"$status","expires_at":"${from(200.0)}","sent_at":"${at(3, "11:00")}","created_at":"${at(3, "11:00")}",
-            "allowed_actions":${if (status == "viewed") """["remind","revise","withdraw","decline"]""" else "[]"},"task":$task}"""
+            "allowed_actions":${mapOf("viewed" to """["remind","revise","withdraw","decline"]""", "draft" to """["send","edit","delete"]""", "declined" to """["revise"]""", "withdrawn" to """["revise"]""")[status] ?: "[]"},"task":$task}"""
+
+    /** One whose text never arrived. */
+    private fun lost(textId: String) = quote("draft", cents = 125_000)
+        .replaceFirst("{", """{"failed_text":{"message_id":"$textId","send_again":true},""")
+
+    private fun quoteText(id: String, at: String) = ours(id, at, "Example Plumbing sent you a quote for $1,250: https://app.loonext.com/q/[private link]")
+        .replace("\"delivered\"", "\"failed\",\"error_code\":\"10009\",\"telnyx_message_id\":\"t1\",\"public_link_ids\":[\"l1\"]")
 
     private fun event(id: String, at: String, type: String, payload: String, by: String? = ME) =
         """{"id":"$id","conversation_id":"c1","actor_user_id":${by?.let { "\"$it\"" }},"type":"$type","payload":$payload,"created_at":"$at"}"""
@@ -128,6 +136,7 @@ class ConversationScreenTest {
         val contact: String = "",
         val blocked: Boolean = false,
         val status: String = "open",
+        val photos: Int = 0,
     )
 
     private fun full(detail: String = "", texts: List<String> = firstTexts) = Given(
@@ -159,6 +168,11 @@ class ConversationScreenTest {
         server.answer("$route/tasks", """{"data":[${given.tasks.joinToString(",")}]}""")
         server.answer("$route/payment-requests", """{"payment_requests":[${given.payments.joinToString(",")}]}""")
         server.answer("GET /v1/quotes", page(given.quotes))
+        val pictures = (1..given.photos).map { n ->
+            """{"id":"p$n","source":"message","kind":"image","file_name":"photo-$n.png","content_type":"image/png","size_bytes":48000,
+                "created_at":"${at(n.toLong(), "10:27")}","url":"${samplePhoto(n)}"}"""
+        }
+        server.answer("$route/attachments", page(pictures))
         server.answer("GET /v1/payments/account", """{"connected":true,"readiness":"ready","currency":"usd","charges_enabled":true}""")
         server.answer("GET /v1/contacts/k1", """{"id":"k1","created_at":"${at(3, "10:27")}","updated_at":"${at(3, "10:27")}",$person}""")
         server.answer(
@@ -312,6 +326,39 @@ class ConversationScreenTest {
         assertTrue(server.sent.toString(), server.sent.any { "about 20 minutes" in it })
     }
 
+    @Test fun `what the line leads with keeps its button in the list behind it`() {
+        val soon = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
+        val visit = task("t1", "Swap the water heater", ""","scheduled_at":"$soon"""", who = ME)
+        show(Given(firstTexts, payments = listOf(owed()), tasks = listOf(visit, task("t2", "Order the filters"))))
+        waitFor("Today 11:58")
+        press("Today 11:58")
+        waitFor("Order the filters")
+        shoot("thread-work-today")
+        assertFalse("what they owe can wait, so its button stays in the menu", shows("Mark paid"))
+        press("On my way")
+        press("20")
+        waitUntil { server.sent.any { it.startsWith("POST /v1/messages/send") } }
+    }
+
+    @Test fun `one amount owed is marked paid from the list too`() {
+        show(Given(firstTexts, payments = listOf(owed()), tasks = listOf(task("t1", "Order the filters"))))
+        press("owed for")
+        waitFor("Order the filters")
+        shoot("thread-work-owed")
+        press("Mark paid")
+        press("Cash")
+        waitUntil { server.sent.any { it.startsWith("POST /v1/payment-requests/p1/paid") } }
+    }
+
+    @Test fun `a late task is ticked by its circle, so the list has no button that does the same`() {
+        show(Given(firstTexts, tasks = listOf(task("t1", "Send the tile options", ""","due_at":"${at(2, "16:00")}","due_time_set":true""", who = ME))))
+        press("Was due")
+        waitFor("Notes")
+        assertFalse(shows("Mark done"))
+        press("Send the tile options")
+        assertEquals(listOf("task t1"), opened)
+    }
+
     @Test fun `the crew sees who is on the way, and isn't offered to say it again`() {
         val soon = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
         val coming = ours("m10", from(0.0), "On my way - about 20 minutes.", by = SAM)
@@ -401,6 +448,145 @@ class ConversationScreenTest {
         shoot("thread-work-owes-twice")
     }
 
+    @Test fun `a quote whose text never arrived leads in red, before money that came in`() {
+        val paid = owed(cents = 30_000, about = "Deposit").replace("\"requested\"", "\"paid\",\"paid_at\":\"${at(0, "08:30")}\"")
+            .replace(""""mark_paid","remind","cancel"""", "")
+        show(Given(sinceThen + firstTexts + quoteText("m0", at(4, "09:00")), payments = listOf(paid), quotes = listOf(lost("m0"))))
+        waitFor("Quote for $1,250, not\u00A0delivered")
+        shoot("thread-not-delivered")
+        press("Quote for $1,250")
+        waitFor("What happened")
+        shoot("thread-work-not-delivered")
+        press("Quote for $1,250")
+        waitFor("Delete quote")
+        shoot("thread-work-not-delivered-pressed")
+        press("Change")
+        waitFor("Send for $1,250")
+        shoot("thread-work-not-delivered-changed")
+        compose.onNode(hasText("Send again")).assertDoesNotExist()
+        compose.onNode(hasText("not\u00A0delivered", substring = true)).assertDoesNotExist()
+    }
+
+    @Test fun `what they said no to, and what the crew took back, say so for a week`() {
+        val decided = ""","decided_at":"${at(1, "09:00")}"}"""
+        show(
+            Given(
+                firstTexts,
+                quotes = listOf(quote("declined"), quote("withdrawn", cents = 140_000).replace("\"q1\"", "\"q2\"")).map { it.dropLast(1) + decided },
+                payments = listOf(
+                    owed().replace("\"requested\"", "\"cancelled\"").replace(""""mark_paid","remind","cancel"""", ""),
+                ),
+            ),
+        )
+        waitFor("Sounds good")
+        pressName()
+        waitFor("Said no to $1,850")
+        waitFor("Quote for $1,400, withdrawn")
+        waitFor("No longer owed, $450")
+        shoot("thread-work-decided")
+    }
+
+    @Test fun `their photos and files open from the same list`() {
+        show(Given(firstTexts, happened, photos = 5))
+        waitFor("Sounds good")
+        pressName()
+        waitFor("Photos and files")
+        shoot("thread-work-with-files")
+        press("Photos and files")
+        waitFor("Files")
+        // The photos are read off the main thread.
+        repeat(10) {
+            Thread.sleep(50)
+            compose.waitForIdle()
+        }
+        shoot("thread-files")
+    }
+
+    @Test fun `while a payment is written down its form has the only button`() {
+        show(Given(sinceThen + firstTexts + quoteText("m0", at(4, "09:00")), quotes = listOf(lost("m0"))))
+        press("Quote for $1,250")
+        waitFor("Send again")
+        press("Send a quote or ask for a payment")
+        press("New payment")
+        waitFor("Already paid")
+        compose.onNode(hasText("Amount in USD") and hasSetTextAction()).performTextInput("200")
+        waitFor("Ask for $200")
+        shoot("thread-new-payment")
+        compose.onNode(hasText("Send again")).assertDoesNotExist()
+        press("Quote for $1,250")
+        waitFor("Send again")
+    }
+
+    @Test fun `somebody who paid eight times shows three amounts, and the rest behind one press`() {
+        val paid = (1..8).map { n ->
+            owed("p$n", cents = 10_000 + n * 2_500, about = "Visit $n").replace("\"requested\"", "\"paid\",\"paid_at\":\"${at(1, "0$n:30")}\"")
+                .replace(""""mark_paid","remind","cancel"""", "")
+        }
+        show(Given(firstTexts, payments = paid))
+        waitFor("Sounds good")
+        pressName()
+        waitFor("5 more")
+        shoot("thread-work-paid-often")
+    }
+
+    @Test fun `and it goes again from the line`() {
+        show(Given(sinceThen + firstTexts + quoteText("m0", at(4, "09:00")), quotes = listOf(lost("m0"))))
+        waitFor("Quote for $1,250, not\u00A0delivered")
+        press("Send again")
+        waitUntil { server.sent.any { it.startsWith("POST /v1/messages/m0/retry") } }
+    }
+
+    @Test fun `while the text that never arrived can be seen, only the text offers to send it again`() {
+        show(Given(listOf(quoteText("m10", at(0, "08:31"))) + firstTexts, quotes = listOf(lost("m10"))))
+        waitFor("Quote for $1,250, not\u00A0delivered")
+        shoot("thread-not-delivered-in-sight")
+        compose.onAllNodes(hasText("Send again") and hasClickAction()).assertCountEquals(1)
+        press("Send again")
+        // Its link can't be typed again, so the server writes it, and the box stays empty.
+        waitUntil { server.sent.any { it.startsWith("POST /v1/messages/m10/retry") } }
+        press("Quote for $1,250")
+        waitFor("What happened")
+        press("Quote for $1,250")
+        waitFor("Send again")
+    }
+
+    private val sinceThen by lazy {
+        listOf(
+            said("m15", at(0, "08:37"), "inbound", "Perfect, thank you both."),
+            ours("m14", at(0, "08:36"), "We'll text you when we leave the shop."),
+            ours("m13", at(0, "08:35"), "Yes, Thursday at 9. The haul-away is included.", by = SAM),
+            said("m12", at(0, "08:33"), "inbound", "Is it still Thursday? I can leave the side gate open for you and put the dog inside."),
+            said("m11", at(0, "08:32"), "inbound", "The kitchen faucet drips too, by the way. Could you look at that as well while you're here?"),
+            ours("m10", at(0, "08:31"), "Yes, I'll look at the faucet while I'm there.", by = SAM),
+        )
+    }
+
+    @Test fun `picture of a teammate's note that came in while they were away`() {
+        show(Given(sinceThen + firstTexts, detail = ""","last_read_at":"${at(1, "11:00")}""""))
+        waitFor("Sam Rivera:")
+        shoot("thread-new-note")
+        compose.onNode(hasText("Sam Rivera: Gate code", substring = true) and hasClickAction()).performClick()
+        waitFor("What happened")
+        shoot("thread-work-new-note")
+    }
+
+    @Test fun `an urgent task says so in the list`() {
+        show(
+            Given(
+                firstTexts, payments = listOf(owed()),
+                tasks = listOf(
+                    task("t1", "Replace the back steps", ""","priority":"urgent"""", who = null),
+                    task("t2", "Swap the faucet", ""","priority":"high","due_on":"${LocalDate.now().plusDays(3)}""""),
+                    task("t3", "Paint the railing", ""","priority":"urgent","blocked_by":"Replace the back steps"""", who = null),
+                ),
+            ),
+        )
+        press("owed for")
+        waitFor("Urgent")
+        compose.onNode(hasText("Blocked by Replace the back steps", substring = true)).assertExists()
+        shoot("thread-work-urgent-task")
+    }
+
     @Test fun `picture of a closed conversation with nothing open`() {
         show(Given(firstTexts, happened, detail = ""","closed_at":"${at(0, "08:40")}"""", status = "closed"))
         waitFor("Closed")
@@ -425,10 +611,10 @@ class ConversationScreenTest {
         shoot("thread-spam")
     }
 
-    @Test fun `picture of a reminder to chase`() {
+    @Test fun `picture of one with a reminder set`() {
         show(full(""","snoozed_until":"${from(50.0)}","snooze_kind":"follow_up""""))
-        waitFor("Chase")
-        shoot("thread-chase")
+        waitFor("Reminder")
+        shoot("thread-reminder")
     }
 
     @Test fun `picture of the conversation in the dark`() {
@@ -457,12 +643,21 @@ class ConversationScreenTest {
         shoot("thread-mark-paid")
     }
 
+    @Test fun `picture of a text that is done`() {
+        show(Given(firstTexts.takeLast(3)))
+        waitFor("our water heater is leaking")
+        shoot("thread-text-done")
+    }
+
     @Test fun `picture of a text pressed`() {
         show(full())
         waitFor("owed for")
         press("Sounds good")
         waitFor("Mark done")
         shoot("thread-text-pressed")
+        press("Make a task")
+        waitFor("Create task")
+        shoot("thread-make-a-task")
     }
 
     @Test fun `picture of the menu`() {
@@ -470,6 +665,37 @@ class ConversationScreenTest {
         waitFor("owed for")
         press("More")
         shoot("thread-menu")
+        press("Remind me later")
+        shoot("thread-menu-later")
+        press("Remind me later")
+        press("Stop, block or delete")
+        shoot("thread-menu-away")
+    }
+
+    @Test fun `picture of the menu of somebody urgent and blocked`() {
+        show(Given(firstTexts, happened, detail = ""","emergency_at":"${at(0, "08:00")}"""", blocked = true))
+        waitFor("Blocked")
+        press("More")
+        shoot("thread-menu-urgent")
+    }
+
+    @Test fun `later picks its times by whose turn it is, and can wait for their answer`() {
+        show(Given(listOf(ours("m10", at(0, "09:00"), "Shall we book Tuesday?")) + firstTexts))
+        press("More")
+        press("Remind me later")
+        waitFor("In 2 weeks")
+        assertFalse(shows("This evening"))
+        press("When they write back")
+        waitUntil { server.sent.any { it.startsWith("PATCH /v1/conversations/c1") && "waiting" in it } }
+    }
+
+    @Test fun `later brings theirs back within days`() {
+        show(Given(firstTexts))
+        press("More")
+        press("Remind me later")
+        waitFor("Tomorrow morning")
+        press("Tomorrow morning")
+        waitUntil { server.sent.any { "/snooze" in it && "\"kind\":\"snooze\"" in it } }
     }
 
     @Test fun `picture of the customer's details`() {

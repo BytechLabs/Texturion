@@ -24,7 +24,7 @@
 import type { Translated } from "../translated";
 
 export const quotesEn = {
-  statusDraft: "Draft",
+  statusDraft: "Not sent",
   statusSent: "Not opened yet",
   statusViewed: "Opened, no answer",
   statusAccepted: "Said yes",
@@ -43,8 +43,7 @@ export const quotesEn = {
   declinedTitle: "Quote declined",
   declinedDetail: "{business} can see your decision.",
   declineCustomerFailed: "Could not decline this quote. Contact {business} to let them know.",
-  editDraft: "Edit draft",
-  deleteDraft: "Delete draft",
+  deleteDraft: "Delete quote",
   deleteDraftDetail: "This removes the unsent quote from the conversation.",
   editDraftFailed: "Could not save the quote draft.",
   deleteDraftFailed: "Could not delete the quote draft.",
@@ -107,7 +106,7 @@ export const quotesEn = {
 } as const;
 
 export const quotesFr: Translated<typeof quotesEn> = {
-  statusDraft: "Brouillon",
+  statusDraft: "Pas envoyé",
   statusSent: "Pas encore ouvert",
   statusViewed: "Ouvert, sans réponse",
   statusAccepted: "A dit oui",
@@ -126,8 +125,7 @@ export const quotesFr: Translated<typeof quotesEn> = {
   declinedTitle: "Devis refusé",
   declinedDetail: "{business} peut consulter votre réponse.",
   declineCustomerFailed: "Impossible de refuser ce devis. Communiquez avec {business} pour lui faire part de votre réponse.",
-  editDraft: "Modifier le brouillon",
-  deleteDraft: "Supprimer le brouillon",
+  deleteDraft: "Supprimer le devis",
   deleteDraftDetail: "Le devis non envoyé sera retiré de la conversation.",
   editDraftFailed: "Impossible d’enregistrer le brouillon du devis.",
   deleteDraftFailed: "Impossible de supprimer le brouillon du devis.",

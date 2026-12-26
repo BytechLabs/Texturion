@@ -7,7 +7,7 @@ import com.loonext.android.ui.theme.BrandColor
 import com.loonext.android.ui.theme.isDarkTheme
 
 /** Which kind of thing the line under the name leads with, told by its colour before a word is read (D245). */
-internal enum class LeadTone { GOOD, TODAY, LATE, NOTE, PLAIN }
+internal enum class LeadTone { GOOD, TODAY, FAILED, LATE, NOTE, PLAIN }
 
 internal class ToneColors(val fill: Color, val ink: Color)
 
@@ -18,6 +18,7 @@ internal fun LeadTone.colors(): ToneColors {
     return when (this) {
         LeadTone.GOOD -> ToneColors(bubbleInColor(), scheme.onSurface)
         LeadTone.TODAY -> if (dark) ToneColors(BrandColor.DarkToday, BrandColor.Ink) else ToneColors(BrandColor.Ink, BrandColor.Paper)
+        LeadTone.FAILED -> if (dark) ToneColors(BrandColor.DarkFailed, BrandColor.Ink) else ToneColors(BrandColor.Failed, BrandColor.FailedInk)
         LeadTone.LATE -> if (dark) ToneColors(BrandColor.DarkLate, BrandColor.DarkLateInk) else ToneColors(BrandColor.Late, BrandColor.LateInk)
         LeadTone.NOTE -> ToneColors(NoteYellow.fill(), NoteYellow.ink())
         LeadTone.PLAIN -> ToneColors(scheme.surface, scheme.onSurface)

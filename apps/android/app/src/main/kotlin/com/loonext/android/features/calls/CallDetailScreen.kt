@@ -309,6 +309,7 @@ private fun CallDetailBody(
                             conversationId = call.conversation_id,
                             callerName = who,
                             voicemailDraft = call.voicemail_task,
+                            withWords = true,
                         )
                     }
                 }

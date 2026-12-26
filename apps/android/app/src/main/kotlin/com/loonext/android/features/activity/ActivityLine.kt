@@ -2,14 +2,23 @@ package com.loonext.android.features.activity
 
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.TaskAddressInput
+import com.loonext.android.core.model.TaskRepeat
+import com.loonext.android.core.model.TaskRepeatEnds
 import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.calls.callEndReason
 import com.loonext.android.features.calls.callRoutingReason
 import com.loonext.android.features.calls.formatCallDuration
+import com.loonext.android.features.tasks.RepeatEnd
+import com.loonext.android.features.tasks.RepeatKind
+import com.loonext.android.features.tasks.RepeatUnit
+import com.loonext.android.features.tasks.TaskPriority
 import com.loonext.android.features.tasks.addressLine
+import com.loonext.android.features.tasks.repeatSummary
+import com.loonext.android.features.tasks.taskNumberLabel
 import com.loonext.android.features.thread.messageAutomationName
+import com.loonext.android.features.thread.statusLabel
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -23,6 +32,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 
 /**
  * #714: what one activity row says, and where it points. Pure, so every
@@ -97,8 +107,6 @@ data class ActivityLine(
 
 private const val VALUE_MAX = 80
 
-private val TIME_FIELDS = setOf("due", "confirmation")
-
 /** The field edit keys the server sends, as catalogue keys. */
 private val FIELD_KEYS = mapOf(
     "name" to "activity.fieldName",
@@ -115,14 +123,8 @@ private val FIELD_KEYS = mapOf(
     "status" to "activity.fieldStatus",
     "spam" to "activity.fieldSpam",
     "title" to "activity.fieldTitle",
-    "description" to "activity.fieldDescription",
     "due" to "activity.fieldDue",
-    "reminders" to "activity.fieldReminders",
-    "confirmation" to "activity.fieldConfirmation",
     "priority" to "activity.fieldPriority",
-    "repeat" to "activity.fieldRepeat",
-    "link_added" to "activity.fieldLink",
-    "link_removed" to "activity.fieldLink",
 )
 
 private fun JsonObject.text(key: String): String? =
@@ -156,14 +158,14 @@ fun activityValue(field: String, value: JsonElement?, locale: String? = null): S
     if (!present(value)) return say(locale, "activity.valueNone")
     return when (value) {
         is JsonPrimitive -> when {
-            value.isString ->
-                if (field in TIME_FIELDS) {
-                    // A due date without a time is a plain day.
-                    dayOrNull(value.content)?.let { TimestampFormat.shortDate(it, locale) }
-                        ?: TimestampFormat.label(value.content, TimestampFormat.Style.LONG, locale)
-                } else {
-                    clip(value.content)
-                }
+            value.isString -> when (field) {
+                // A due date without a time is a plain day.
+                "due" -> dayOrNull(value.content)?.let { TimestampFormat.shortDate(it, locale) }
+                    ?: TimestampFormat.label(value.content, TimestampFormat.Style.LONG, locale)
+                "priority" -> say(locale, TaskPriority.labelKey(value.content))
+                "status" -> statusLabel(value.content, locale)
+                else -> clip(value.content)
+            }
             value.booleanOrNull != null ->
                 say(locale, if (value.booleanOrNull == true) "activity.valueYes" else "activity.valueNo")
             else -> value.content
@@ -195,9 +197,62 @@ private fun partsOf(values: Collection<JsonElement>): String =
 private fun fieldLabel(field: String, locale: String?): String =
     FIELD_KEYS[field]?.let { say(locale, it) } ?: field
 
+/**
+ * A change to a task whose before and after are ids, rules or a moment nobody asks for,
+ * so "Changed X from A to B" would read out codes. Null for the rest.
+ */
+private fun taskEditSentence(field: String, from: JsonElement?, to: JsonElement?, locale: String?): String? = when (field) {
+    "customer" -> say(
+        locale,
+        when {
+            !hasCustomer(to) -> "activity.customerRemoved"
+            hasCustomer(from) -> "activity.customerChanged"
+            else -> "activity.customerAdded"
+        },
+    )
+    "confirmation" -> say(locale, if (present(to)) "activity.customerConfirmed" else "activity.confirmationRemoved")
+    "description" -> say(locale, "activity.detailsChanged")
+    "reminders" -> say(
+        locale,
+        if ((to as? JsonPrimitive)?.booleanOrNull == true) "activity.remindersOff" else "activity.remindersOn",
+    )
+    "repeat" -> (to as? JsonObject)?.let { repeatSummary(repeatOf(it), locale) } ?: say(locale, "activity.repeatStopped")
+    "link_added" -> say(locale, "activity.linkAdded", "task" to taskOf(to))
+    "link_removed" -> say(locale, "activity.linkRemoved", "task" to taskOf(from))
+    else -> null
+}
+
+/** Its conversation alone names one too. */
+private fun hasCustomer(value: JsonElement?): Boolean =
+    value is JsonObject && (value.text("contact_id") ?: value.text("conversation_id")) != null
+
+/** "T-12 Order the tile" */
+private fun taskOf(value: JsonElement?): String {
+    val link = value as? JsonObject ?: return ""
+    val number = link.number("number")?.toInt()?.let(::taskNumberLabel).orEmpty()
+    return "$number ${link.text("title").orEmpty()}".trim()
+}
+
+private fun repeatOf(rule: JsonObject) = TaskRepeat(
+    kind = rule.text("kind") ?: RepeatKind.SCHEDULE,
+    unit = rule.text("unit") ?: RepeatUnit.DAY,
+    every = rule.number("every")?.toInt() ?: 1,
+    weekdays = (rule["weekdays"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.intOrNull },
+    month_day = rule.number("month_day")?.toInt(),
+    nth = rule.number("nth")?.toInt(),
+    nth_weekday = rule.number("nth_weekday")?.toInt(),
+    ends = TaskRepeatEnds(
+        kind = rule.text("ends_kind") ?: RepeatEnd.NEVER,
+        on = rule.text("ends_on"),
+        after = rule.number("ends_after")?.toInt(),
+    ),
+    paused = rule.flag("paused") == true,
+)
+
 private fun editSentence(item: ActivityItem, locale: String?): String {
     val payload = item.payload
     val field = payload.text("field").orEmpty()
+    taskEditSentence(field, payload["from"], payload["to"], locale)?.let { return it }
     val label = fieldLabel(field, locale)
     val from = payload["from"]
     val to = payload["to"]

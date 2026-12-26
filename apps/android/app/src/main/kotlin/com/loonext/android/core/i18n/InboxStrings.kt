@@ -139,7 +139,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterUnansweredOnly" to "Unanswered only",
         "inbox.filterUnreadOnly" to "Unread only",
         "inbox.filterSpamOnly" to "Spam only",
-        "inbox.filterSnoozedOnly" to "Snoozed only",
+        "inbox.filterSnoozedOnly" to "Reminders only",
         "inbox.filtersApply" to "Show conversations",
 
         // --- Search -----------------------------------------------------------
@@ -225,7 +225,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.viewNameAssigned" to "Assigned",
         "inbox.viewNameUnread" to "Unread",
         "inbox.viewNameSpam" to "Spam",
-        "inbox.viewNameSnoozed" to "Snoozed",
+        "inbox.viewNameSnoozed" to "Reminders",
         "inbox.viewNameUnanswered" to "Unanswered",
 
         // --- Scheduled (#233) ---------------------------------------------------
@@ -525,7 +525,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterUnansweredOnly" to "Sans réponse seulement",
         "inbox.filterUnreadOnly" to "Non lues seulement",
         "inbox.filterSpamOnly" to "Pourriels seulement",
-        "inbox.filterSnoozedOnly" to "En veille seulement",
+        "inbox.filterSnoozedOnly" to "Rappels seulement",
         "inbox.filtersApply" to "Afficher les conversations",
 
         // --- Search --------------------------------------------------------------
@@ -612,7 +612,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.viewNameAssigned" to "Assignées",
         "inbox.viewNameUnread" to "Non lues",
         "inbox.viewNameSpam" to "Pourriels",
-        "inbox.viewNameSnoozed" to "En veille",
+        "inbox.viewNameSnoozed" to "Rappels",
         "inbox.viewNameUnanswered" to "Sans réponse",
 
         // --- Scheduled -------------------------------------------------------------------

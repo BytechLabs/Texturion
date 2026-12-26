@@ -64,11 +64,13 @@ export function DeliveryState({
       ? sendFailureAction(message.error_reason, message.error_code)
       : null;
     const call = nextAction === "call" && contactName;
+    // A quote's link can't be written again by hand: the server sends that text with a new one.
+    const hasLink = (message.public_link_ids?.length ?? 0) > 0;
     const sendAgain = nextAction === "send_again" && message.error_code !== "send_interrupted"
-      && message.body.trim() !== "";
+      && message.body.trim() !== "" && !hasLink;
     const retryable =
       (message.allowed_actions?.includes("retry") ?? true) &&
-      message.telnyx_message_id === null &&
+      (message.telnyx_message_id === null || (hasLink && nextAction === "send_again")) &&
       !optedOut && !call && !sendAgain;
     return (
       <span
@@ -92,7 +94,7 @@ export function DeliveryState({
         )}
         {retryable && (
           <Button type="button" variant="outline" size="sm" className="ml-1.5 text-app-ink" onClick={() => retry.mutate(message.id)} disabled={retry.isPending}>
-            {retry.isPending ? t("thread.retrying") : t("thread.retry")}
+            {retry.isPending ? t("thread.retrying") : t(hasLink ? "thread.sendAgain" : "thread.retry")}
           </Button>
         )}
       </span>

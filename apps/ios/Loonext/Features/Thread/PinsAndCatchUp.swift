@@ -170,8 +170,8 @@ struct PinnedStack: View {
 // MARK: - Catch-up hint
 
 /// Lou offering a catch-up, as one line above the composer. It asks for nothing
-/// by itself: Recap is the press that spends a call, and Not now is never a
-/// dead end, because the conversation sheet keeps Catch me up.
+/// by itself: pressing it is what spends a call, and putting it away is never a
+/// dead end, because the conversation sheet keeps the same words.
 @MainActor
 struct CatchUpHint: View {
     let onRecap: @MainActor () -> Void
@@ -180,30 +180,32 @@ struct CatchUpHint: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        HStack(spacing: 8) {
-            AiOrb(state: .idle, size: 14)
-            Text(AppStrings.translate(appLocale, "thread.catchUpHint"))
-                .font(.golos(12.5))
-                .foregroundStyle(BrandColor.muted700)
-                .lineLimit(1)
-            Spacer(minLength: 8)
+        HStack(spacing: 0) {
             Button(action: onRecap) {
-                Text(AppStrings.translate(appLocale, "thread.catchUpRecap"))
+                HStack(spacing: 8) {
+                    AiOrb(state: .idle, size: 14)
+                    Text(AppStrings.translate(appLocale, "recordMenu.catchUp"))
+                        .font(.golos(13.5, weight: .medium))
+                        .foregroundStyle(BrandColor.ink)
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 4)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.secondary)
-            .controlSize(.small)
+            .buttonStyle(.plain)
             Button(action: onNotNow) {
-                Text(AppStrings.translate(appLocale, "thread.notNow"))
+                Image(systemName: "xmark")
+                    .font(.scaled(IconSize.small, weight: .medium))
+                    .foregroundStyle(BrandColor.muted600)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.secondary)
-            .controlSize(.small)
+            .buttonStyle(.plain)
+            .accessibilityLabel(AppStrings.translate(appLocale, "thread.notNow"))
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 8)
-        .background(
-            BrandColor.inset,
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-        )
+        .background(BrandColor.paper, in: Capsule())
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 18)
         .padding(.vertical, 3)
     }

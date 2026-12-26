@@ -465,7 +465,7 @@ private fun DeliveryLine(
             t("thread.callThemInstead") to onCall
         failureAction == SendFailureAction.SendAgain && onSendAgain != null &&
             message.error_code != "send_interrupted" && message.body.isNotBlank() ->
-            t("thread.sendAgain") to onSendAgain
+            t("thread.sendAgain") to if (message.resendsByServer) onRetry else onSendAgain
         message.retryable -> t("thread.retry") to onRetry
         else -> null
     }

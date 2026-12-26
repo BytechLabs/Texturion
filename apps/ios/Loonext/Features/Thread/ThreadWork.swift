@@ -1,6 +1,9 @@
 import Foundation
 import Observation
 
+/// Two lines of a phone, so the arrow after a long note's words is never cut off.
+private let noteWords = 76
+
 /// What the line under a customer's name says, with the one button for it (D245).
 struct LeadLine: Identifiable {
     let id: String
@@ -12,6 +15,8 @@ struct LeadLine: Identifiable {
     let title: String
     let detail: String
     var step: NextStep?
+    /// The step is finishing the task, which the circle beside it in the list does too.
+    var isFinishing = false
 }
 
 /// A task of this conversation, and when it is.
@@ -31,7 +36,7 @@ struct WorkTask: Identifiable {
 final class ThreadWorkState {
     /// It changes by itself: a visit gets under way while the screen is open.
     private(set) var now = Date()
-    /// The note they went to from the line, which is not news any more.
+    /// The note they went to, which is not news any more.
     var seenNote: String?
     /// "On my way" went out, so it isn't offered again.
     var saidOnMyWay = false
@@ -59,6 +64,8 @@ struct ThreadWork {
     let tasksFailed: Bool
     /// Pinned ones first, finished ones last.
     let notes: [Message]
+    /// To where it was written. From then on it is no news.
+    let openNote: @MainActor (_ noteId: String) -> Void
 }
 
 /// Who is looking, and what they may do from here.
@@ -116,16 +123,13 @@ extension ThreadWork {
                 LeadNote(
                     id: note.id,
                     created_at: note.created_at,
-                    said_since: controller.messages.filter { $0.created_at > note.created_at }.count
+                    lines_since: linesSince(note.created_at, controller.messages)
                 )
             }
         )
         if let found = conversationLead(facts) {
             if let news, found.id == news.id {
-                lead = words.note(news) {
-                    state.seenNote = news.id
-                    onShowNote(news.id)
-                }
+                lead = words.note(news)
             } else {
                 lead = words.line(found, tasks: open)
             }
@@ -140,6 +144,10 @@ extension ThreadWork {
         notes = kept.enumerated()
             .sorted { (noteRank($0.element), $0.offset) < (noteRank($1.element), $1.offset) }
             .map(\.element)
+        openNote = { noteId in
+            state.seenNote = noteId
+            onShowNote(noteId)
+        }
     }
 
     private static func fact(_ row: PaymentRequest) -> LeadPayment {
@@ -147,7 +155,8 @@ extension ThreadWork {
             id: row.id,
             state: row.resolvedState.rawValue,
             paid_at: row.paid_at,
-            late: isLate(row)
+            late: isLate(row),
+            undelivered: row.failed_text != nil
         )
     }
 
@@ -157,9 +166,16 @@ extension ThreadWork {
             status: quote.shownStatus(),
             to_book: quote.task?.booked == false,
             can_send: quote.allowed_actions?.contains("send") == true,
-            can_remind: quote.allowed_actions?.contains("remind") == true
+            can_remind: quote.allowed_actions?.contains("remind") == true,
+            undelivered: quote.failed_text != nil
         )
     }
+}
+
+/// About how many lines of a phone's screen were written after something.
+private func linesSince(_ at: String, _ messages: [Message]) -> Int {
+    messages.filter { $0.created_at > at }
+        .reduce(0) { $0 + linesOf($1.body, hasMedia: !$1.attachments.isEmpty) }
 }
 
 private func isoTimestamp(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
@@ -212,6 +228,18 @@ private struct LeadWords {
 
     private func step(of id: String) -> NextStep? { money.lines.first { $0.id == id }?.main }
 
+    /// The text itself says that it failed and offers to send it again, so while it can be seen nothing else does.
+    private func canSee(_ messageId: String) -> Bool {
+        guard let text = controller.messages.first(where: { $0.id == messageId }) else { return false }
+        return linesSince(text.created_at, controller.messages) < linesInSight
+    }
+
+    private func undelivered(_ id: String, title: String, detail: String, _ failed: FailedText?) -> LeadLine {
+        var line = LeadLine(id: id, tone: .failed, title: title, detail: detail)
+        if let failed, failed.send_again, !canSee(failed.message_id) { line.step = step(of: id) }
+        return line
+    }
+
     /// "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it.
     func task(_ task: TaskItem, when: TaskWhen?, isLate: Bool) -> WorkTask {
         let booked = isLate ? "thread.leadWasBooked" : "contactsTasks.bookedWhen"
@@ -226,14 +254,11 @@ private struct LeadWords {
         return WorkTask(task: task, when: when, isLate: isLate, line: line.capitalizedFirst)
     }
 
-    func note(_ note: Message, onShow: @escaping @MainActor () -> Void) -> LeadLine {
-        let show = t("thread.showIt")
+    func note(_ note: Message) -> LeadLine {
+        let words = "\(name(note.sent_by_user_id)): \(noteSnippet(note, locale: locale))"
+        let start = words.prefix(noteWords - 1).trimmingCharacters(in: .whitespaces)
         return LeadLine(
-            id: note.id,
-            tone: .note,
-            title: "\(name(note.sent_by_user_id)): \(noteSnippet(note, locale: locale))",
-            detail: "",
-            step: NextStep(label: show, actions: [LineAction(id: "show", label: show, onSelect: onShow)])
+            id: note.id, tone: .note, title: words.count > noteWords ? start + "…" : words, detail: ""
         )
     }
 
@@ -245,6 +270,11 @@ private struct LeadWords {
 
     private func payment(_ kind: LeadKind, _ row: PaymentRequest) -> LeadLine {
         let said = ["amount": whole(row.amountLabel(locale: locale))]
+        if kind == .undelivered {
+            return undelivered(
+                row.id, title: t("thread.leadRequestFailed", said), detail: row.description, row.failed_text
+            )
+        }
         if kind == .paid {
             return LeadLine(id: row.id, tone: .good, title: t("thread.leadPaid", said), detail: row.description)
         }
@@ -259,7 +289,8 @@ private struct LeadWords {
                 owed.reduce(0) { $0 + $1.amount_cents }, currency, audience: currency, locale: locale
             )
             return LeadLine(
-                id: row.id,
+                // None of the amounts stands for all of them.
+                id: owed.count > 1 ? "owed" : row.id,
                 isQuiet: kind.isQuiet,
                 tone: kind.isQuiet ? .plain : .late,
                 title: t("payments.owes", ["amount": whole(sum)]),
@@ -279,6 +310,11 @@ private struct LeadWords {
 
     private func quote(_ kind: LeadKind, _ row: Quote) -> LeadLine {
         let said = ["amount": whole(row.amountLabel(locale: locale))]
+        if kind == .undelivered {
+            return undelivered(
+                row.id, title: t("thread.leadQuoteFailed", said), detail: row.description, row.failed_text
+            )
+        }
         if kind.isQuiet {
             return LeadLine(
                 id: row.id, isQuiet: true, tone: .plain,
@@ -317,7 +353,8 @@ private struct LeadWords {
                 tone: .late,
                 title: t(isVisit ? "thread.leadWasBooked" : "thread.leadWasDue", ["when": said]),
                 detail: row.task.title,
-                step: done(row.task)
+                step: done(row.task),
+                isFinishing: true
             )
         }
         let day = isVisit
@@ -335,7 +372,8 @@ private struct LeadWords {
             tone: .today,
             title: onTheWay(coming) ?? [day, crew(row.task)].compactMap { $0 }.joined(separator: ", "),
             detail: row.task.title,
-            step: goes ?? (isAhead ? nil : done(row.task))
+            step: goes ?? (isAhead ? nil : done(row.task)),
+            isFinishing: goes == nil
         )
     }
 

@@ -251,6 +251,11 @@ struct Message: Codable, Sendable {
     @Default<DefaultFalse> var reaction_removed: Bool = false
     /// When its author last changed a note.
     var edited_at: String? = nil
+    /// A quote, a payment request or photos went with it as a private link.
+    var public_link_ids: [String?]? = nil
+
+    /// Its link can't be written again by hand, so the server sends this text again with a new one.
+    var isResentByServer: Bool { public_link_ids?.isEmpty == false }
 
     /// The one retry affordance rule: API-level failure only (no carrier id),
     /// and never a carrier opt-out block. #722: and the server's list, when the

@@ -47,6 +47,18 @@ func newestFirst(_ items: [ActivityItem]) -> [ActivityItem] {
     .map { $0.item }
 }
 
+/// A task's log says how each thing stands, not every turn it took: ticked, reopened and
+/// ticked again is one line. Takes the newest first and keeps the first about each thing.
+///
+/// Mirrors `latestOfEach` in `apps/web/src/components/activity/task-edit.ts`.
+func latestOfEach(_ items: [ActivityItem]) -> [ActivityItem] {
+    var seen = Set<String>()
+    return items.filter { item in
+        guard let about = activityThingChanged(item) else { return true }
+        return seen.insert(about).inserted
+    }
+}
+
 /// What the timeline holds once a page has loaded.
 private struct ActivityLoaded {
     var items: [ActivityItem]
@@ -251,9 +263,14 @@ struct ActivityTimelineView: View {
 
     private func compactList(_ loaded: ActivityLoaded) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(newestFirst(loaded.items)) { row($0) }
+            ForEach(compactItems(loaded.items)) { row($0) }
             if let cursor = loaded.nextCursor { showEarlier(cursor) }
         }
+    }
+
+    private func compactItems(_ items: [ActivityItem]) -> [ActivityItem] {
+        let sorted = newestFirst(items)
+        return recordType == .task ? latestOfEach(sorted) : sorted
     }
 
     private func showEarlier(_ cursor: String) -> some View {

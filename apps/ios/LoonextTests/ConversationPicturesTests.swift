@@ -128,6 +128,7 @@ final class ConversationPicturesTests: XCTestCase {
         events: [String]? = nil,
         tasks: [String]? = nil,
         owesMoney: Bool = true,
+        quotes: [String]? = nil,
         pinned: [String] = [],
         status: String = "open",
         detail: String = ""
@@ -161,7 +162,7 @@ final class ConversationPicturesTests: XCTestCase {
             "\(route)/tasks": #"{"data":[\#((tasks ?? openTasks).joined(separator: ","))]}"#,
             "\(route)/pinned": page(pinned),
             "\(route)/payment-requests": #"{"payment_requests":[\#(owesMoney ? owed : "")]}"#,
-            "GET /v1/quotes": page(owesMoney ? [quoted] : []),
+            "GET /v1/quotes": page(quotes ?? (owesMoney ? [quoted] : [])),
             "GET /v1/payments/account": #"{"connected":true,"readiness":"ready","currency":"usd","charges_enabled":true}"#,
             "GET /v1/contacts/k1": #"{"id":"k1","created_at":"\#(at(3, 10, 27))","updated_at":"\#(at(3, 10, 27))",\#(person)}"#,
             "GET /v1/members": page(members),
@@ -180,9 +181,10 @@ final class ConversationPicturesTests: XCTestCase {
     }
 
     private func keepBehind<Shown: View>(
-        _ name: String, @ViewBuilder _ shown: @escaping @MainActor (OpenConversation) -> Shown
+        _ name: String, _ answers: [String: String]? = nil,
+        @ViewBuilder _ shown: @escaping @MainActor (OpenConversation) -> Shown
     ) async throws {
-        try await keepPictures(name, height: 844, answers: customer(), until: "GET /v1/quotes") { server in
+        try await keepPictures(name, height: 844, answers: answers ?? customer(), until: "GET /v1/quotes") { server in
             BehindTheConversation(
                 graph: AppGraph(sessionStore: signedInStore(), transport: server), me: me, shown: shown
             )
@@ -198,13 +200,16 @@ final class ConversationPicturesTests: XCTestCase {
         try await keepConversation("conversation note", customer())
     }
 
-    func testAVisitTodayForSomebodyUrgent() async throws {
-        let calendar = Calendar.current
-        let soon = calendar.date(bySettingHour: 23, minute: 58, second: 0, of: Date()) ?? Date()
-        let visit = task(
+    private func visitToday() -> String {
+        let soon = Calendar.current.date(bySettingHour: 23, minute: 58, second: 0, of: Date()) ?? Date()
+        return task(
             "t1", "Swap the water heater",
             #","scheduled_at":"\#(ISO8601DateFormatter().string(from: soon))""#, who: "u1"
         )
+    }
+
+    func testAVisitTodayForSomebodyUrgent() async throws {
+        let visit = visitToday()
         try await keepConversation(
             "conversation today",
             customer(tasks: [visit], owesMoney: false, detail: #","emergency_at":"\#(at(0, 8, 27))""#)
@@ -234,6 +239,32 @@ final class ConversationPicturesTests: XCTestCase {
         )
     }
 
+    private var lostQuote: String {
+        quoted.replacingOccurrences(of: "viewed", with: "draft")
+            .replacingOccurrences(of: #"["remind","revise","withdraw","decline"]"#, with: #"["send","edit","delete"]"#)
+            .replacingOccurrences(of: #""task":null"#, with: #""failed_text":{"message_id":"m0","send_again":true}"#)
+    }
+
+    private func lostText(_ time: String) -> String {
+        said(
+            "m0", time, "outbound", "Lee Plumbing: Quote $1,850 for Replace the water heater. See it here: [private link]",
+            #","sent_by_user_id":"u1","error_reason":"content_blocked","error_code":"10009","public_link_ids":["l1"]"#
+        ).replacingOccurrences(of: "\"delivered\"", with: "\"failed\"")
+    }
+
+    func testAQuoteThatNeverArrived() async throws {
+        let old = customer(texts: texts + [lostText(at(4, 9, 0))], quotes: [lostQuote])
+        try await keepConversation("conversation not delivered", old)
+        try await keepBehind("conversation not delivered behind the line", old) { open in self.behindTheLine(open) }
+    }
+
+    func testAQuoteThatNeverArrivedWhileItsTextIsInSight() async throws {
+        try await keepConversation(
+            "conversation not delivered in sight",
+            customer(texts: [lostText(at(0, 8, 40))] + texts, owesMoney: false, quotes: [lostQuote])
+        )
+    }
+
     func testSomebodyWhoOptedOutWithAPinnedNote() async throws {
         let pinned = texts[1].replacingOccurrences(
             of: #","sent_by_user_id""#, with: #","pinned_at":"\#(at(0, 8, 0))","sent_by_user_id""#
@@ -248,19 +279,29 @@ final class ConversationPicturesTests: XCTestCase {
     }
 
     func testWhatIsBehindTheLine() async throws {
-        try await keepBehind("conversation behind the line") { open in
-            ScrollView {
-                WorkPanel(
-                    who: ["(415) 556-0111", "1214 Cypress Ave, San Rafael, CA"],
-                    tags: open.detail.tags, memo: "Prefers mornings. Two labs in the yard.",
-                    work: open.work, money: open.money, memberNames: open.names, canWrite: true, hasFiles: true,
-                    onRetryMoney: {},
-                    actions: WorkPanelActions(
-                        onRetryTasks: {}, onTaskDone: { _ in }, onNewTask: {}, onOpenTask: { _ in },
-                        onOpenNote: { _ in }, onOpenGallery: {}, onOpenHistory: {}, onOpenDetails: {}
-                    )
-                ) { EmptyView() }
-            }
+        try await keepBehind("conversation behind the line") { open in self.behindTheLine(open) }
+    }
+
+    func testWhatIsBehindTheLineOnTheDayOfAVisit() async throws {
+        let waits = task("t3", "Paint the railing", #","priority":"urgent","blocked_by":"Order the filters""#)
+        try await keepBehind(
+            "conversation behind the line today",
+            customer(tasks: [visitToday(), task("t2", "Order the filters"), waits])
+        ) { open in self.behindTheLine(open) }
+    }
+
+    private func behindTheLine(_ open: OpenConversation) -> some View {
+        ScrollView {
+            WorkPanel(
+                who: ["(415) 556-0111", "1214 Cypress Ave, San Rafael, CA"],
+                tags: open.detail.tags, memo: "Prefers mornings. Two labs in the yard.",
+                work: open.work, money: open.money, memberNames: open.names, canWrite: true, hasFiles: true,
+                onRetryMoney: {},
+                actions: WorkPanelActions(
+                    onRetryTasks: {}, onTaskDone: { _ in }, onNewTask: {}, onOpenTask: { _ in },
+                    onOpenGallery: {}, onOpenHistory: {}, onOpenDetails: {}
+                )
+            ) { EmptyView() }
         }
     }
 
@@ -285,13 +326,19 @@ final class ConversationPicturesTests: XCTestCase {
     }
 
     func testTheMenu() async throws {
-        try await keepBehind("conversation menu") { open in
-            ConversationSheet(
-                controller: open.controller, detail: open.detail, onFind: {}, onAssign: {},
-                onMarkUnread: {}, onCatchUp: {}, onOptOut: {}, onRevokeOptOut: {}, onBlock: {}, onDismiss: {},
-                onDeleteConversation: {}, canWrite: true
-            )
+        try await keepBehind("conversation menu") { open in self.menu(open) }
+        try await keepBehind("conversation menu later") { open in self.menu(open, openedId: ConversationActionId.later) }
+        try await keepBehind("conversation menu serious") { open in
+            self.menu(open, openedId: ConversationActionId.stopBlockDelete)
         }
+    }
+
+    private func menu(_ open: OpenConversation, openedId: String? = nil) -> ConversationSheet {
+        ConversationSheet(
+            controller: open.controller, detail: open.detail, onFind: {}, onAssign: {},
+            onMarkUnread: {}, onCatchUp: {}, onOptOut: {}, onRevokeOptOut: {}, onBlock: {}, onDismiss: {},
+            onDeleteConversation: {}, canWrite: true, openedId: openedId
+        )
     }
 }
 

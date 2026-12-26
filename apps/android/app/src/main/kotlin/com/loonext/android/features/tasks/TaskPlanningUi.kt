@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -91,24 +93,24 @@ internal fun tagFill(hex: String?): Color? = hex?.let {
     runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull()
 }
 
-/**
- * The flag and word for a high or urgent task; nothing at all for the rest, so
- * the common case stays quiet. Urgent takes the error tone, high the olive.
- */
+/** Urgent looks the same on a task as on a conversation. */
+internal fun priorityIcon(priority: String?): ImageVector =
+    if (priority == TaskPriority.URGENT) Icons.Outlined.WarningAmber else Icons.Outlined.Flag
+
 @Composable
-internal fun PriorityMark(priority: String?) {
+internal fun priorityInk(priority: String?): Color =
+    if (priority == TaskPriority.URGENT) MaterialTheme.colorScheme.error else warningInk()
+
+/** The sign and word for a high or urgent task; nothing at all for the rest, so the common case stays quiet. */
+@Composable
+internal fun PriorityMark(priority: String?, tone: Color = priorityInk(priority)) {
     if (!TaskPriority.isFlagged(priority)) return
-    val tone = if (priority == TaskPriority.URGENT) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.secondary
-    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Icon(
-            Icons.Outlined.Flag,
+            priorityIcon(priority),
             contentDescription = null,
             tint = tone,
             modifier = Modifier.size(IconSize.Small),

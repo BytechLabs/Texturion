@@ -191,7 +191,7 @@ function CallPage({ row, fromList }: { row: CallDetailRow; fromList: boolean }) 
           </div>
         )}
         {row.voicemail_task && row.conversation_id && (
-          <MakeCallTask voicemailDraft={row.voicemail_task} conversationId={row.conversation_id} callerName={who} />
+          <MakeCallTask className="mt-3" withWords voicemailDraft={row.voicemail_task} conversationId={row.conversation_id} callerName={who} />
         )}
       </section>}
 

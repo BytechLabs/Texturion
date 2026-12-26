@@ -76,7 +76,7 @@ describe("a customer's files", () => {
     show(Array.from({ length: 8 }, (_, n) => item(`photo-${n}`, "image")));
     expect(screen.getAllByRole("img")).toHaveLength(6);
     fireEvent.click(screen.getByRole("button", { name: "See all photos and files" }));
-    expect(screen.getByRole("dialog", { name: "Attachments" }).isConnected).toBe(true);
+    expect(screen.getByRole("dialog", { name: "Photos and files" }).isConnected).toBe(true);
   });
 
   it("offers the rest when older pages are not loaded yet", () => {

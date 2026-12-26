@@ -38,7 +38,7 @@ export const inboxEn = {
 
   // --- Empty states (empty-states.tsx) --------------------------------------
   emptyEveryoneAnswered: "Everyone has been answered.",
-  emptyNothingSnoozed: "Nothing snoozed.",
+  emptyNothingSnoozed: "No reminders set.",
   emptyNothingWaiting: "Nothing waiting on you.",
   activationCheckoutOwner:
     "One step left: finish checkout to get your business number and start texting.",
@@ -71,7 +71,6 @@ export const inboxEn = {
   rowAriaInternalNote: ", internal note",
   rowAriaAssignedTo: ", assigned to {name}",
   rowAriaSpam: ", spam",
-  rowAriaSnoozed: ", snoozed, {until}",
   rowAriaMuted: ", muted",
   rowAriaTags: ", tagged {tags}",
   rowMutedAria: "Muted",
@@ -83,7 +82,7 @@ export const inboxEn = {
   shortcutMoveUp: "Previous conversation",
   shortcutOpen: "Open the conversation",
   shortcutClose: "Close the conversation",
-  shortcutSnooze: "Snooze",
+  shortcutSnooze: "Remind me later",
   shortcutAssign: "Assign",
   shortcutTag: "Add a tag",
   shortcutReply: "Reply",
@@ -92,7 +91,6 @@ export const inboxEn = {
   shortcutFocusNotifications: "Focus the notifications and Undo actions",
   shortcutHelp: "Show this list",
   shortcutEnter: "Enter",
-  shortcutPickSnooze: "Snooze until",
   shortcutPickAssign: "Assign to",
   shortcutPickTag: "Add a tag",
   shortcutUnassigned: "Unassigned",
@@ -171,7 +169,7 @@ export const inboxEn = {
   chipTag: "Tag",
   chipUnread: "Unread",
   chipSpam: "Spam",
-  chipSnoozed: "Snoozed",
+  chipSnoozed: "Reminders",
   chipUnanswered: "Unanswered",
   clearAll: "Clear all",
   removeFilterAria: "Remove {label} filter",
@@ -528,7 +526,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
 
   // --- Empty states ----------------------------------------------------------
   emptyEveryoneAnswered: "Tout le monde a reçu une réponse.",
-  emptyNothingSnoozed: "Rien en veille.",
+  emptyNothingSnoozed: "Aucun rappel prévu.",
   emptyNothingWaiting: "Rien n'attend après vous.",
   activationCheckoutOwner:
     "Une étape reste : terminez le paiement pour obtenir votre numéro " +
@@ -559,7 +557,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   rowAriaInternalNote: ", note interne",
   rowAriaAssignedTo: ", assignée à {name}",
   rowAriaSpam: ", pourriel",
-  rowAriaSnoozed: ", en veille, {until}",
   rowAriaMuted: ", en sourdine",
   rowAriaTags: ", étiquetée {tags}",
   rowMutedAria: "En sourdine",
@@ -571,7 +568,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutMoveUp: "Conversation précédente",
   shortcutOpen: "Ouvrir la conversation",
   shortcutClose: "Fermer la conversation",
-  shortcutSnooze: "Reporter",
+  shortcutSnooze: "Me le rappeler plus tard",
   shortcutAssign: "Assigner",
   shortcutTag: "Ajouter une étiquette",
   shortcutReply: "Répondre",
@@ -580,7 +577,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutFocusNotifications: "Placer le focus sur les notifications et les actions Annuler",
   shortcutHelp: "Afficher cette liste",
   shortcutEnter: "Entrée",
-  shortcutPickSnooze: "Reporter jusqu'à",
   shortcutPickAssign: "Assigner à",
   shortcutPickTag: "Ajouter une étiquette",
   shortcutUnassigned: "Non assignée",
@@ -649,7 +645,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   chipTag: "Étiquette",
   chipUnread: "Non lues",
   chipSpam: "Pourriels",
-  chipSnoozed: "En veille",
+  chipSnoozed: "Rappels",
   chipUnanswered: "Sans réponse",
   clearAll: "Tout effacer",
   removeFilterAria: "Retirer le filtre {label}",

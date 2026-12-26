@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -29,22 +31,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
@@ -55,6 +61,8 @@ import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.features.inbox.TagChip
+import com.loonext.android.features.tasks.PriorityMark
+import com.loonext.android.features.tasks.priorityInk
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.CountPill
 import com.loonext.android.ui.common.IconSize
@@ -77,8 +85,8 @@ internal fun whoLines(detail: ConversationDetail, contact: Contact?): List<Strin
 /**
  * Everything about a customer that isn't a text (D245): the money and the
  * tasks, under who they are, then the ways to the rest, their notes first. The
- * name and the line under it both open it. The line has already said what needs
- * somebody now, so this is a plain list, with every late row in the line's own amber.
+ * name and the line under it both open it. What the line leads with keeps its colour
+ * and its button here, so it is the same thing in both places.
  *
  * Mirrors apps/web/src/components/thread/work-panel.tsx.
  */
@@ -98,20 +106,21 @@ internal fun WorkPanel(
     onTaskDone: (Task) -> Unit,
     onNewTask: () -> Unit,
     onOpenTask: ((taskId: String) -> Unit)?,
-    onOpenNote: (noteId: String) -> Unit,
     onOpenGallery: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenDetails: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // What can wait is an ordinary row here.
+    val lead = work.lead?.takeUnless { it.quiet }
     Column(modifier.fillMaxWidth()) {
         MoreRow(who.firstOrNull() ?: t("thread.customerDetails"), who.drop(1), t("thread.customerDetails"), tags, onOpen = onOpenDetails)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         if (money.lines.isNotEmpty() || money.actions.isNotEmpty() || money.failed) {
             WorkSection(t("thread.workMoney"), t("thread.addMoneyAria"), money.actions) {
                 if (money.failed) LoadError(onRetry = money.retry, modifier = Modifier.padding(horizontal = 16.dp), variant = LoadErrorVariant.Inline)
-                MoneyLines(money.lines)
                 money.panel()
+                MoneyLines(money.lines, lead)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
@@ -124,6 +133,7 @@ internal fun WorkPanel(
             (if (showsDone) open + done else open).forEach { row ->
                 TaskLine(
                     row = row,
+                    lead = lead?.takeIf { it.id == row.task.id },
                     onDone = if (canWrite && row.task.doneToggleAllowed()) ({ onTaskDone(row.task) }) else null,
                     onOpen = onOpenTask?.let { openTask -> { openTask(row.task.id) } },
                 )
@@ -139,12 +149,18 @@ internal fun WorkPanel(
 
         val noteCount = work.notes.size + (if (memo == null) 0 else 1)
         if (noteCount > 0) {
-            var showsNotes by rememberSaveable { mutableStateOf(false) }
-            FoldRow(t("thread.workNotes"), showsNotes, count = noteCount) { showsNotes = !showsNotes }
+            // Open by themselves when the line is about one of them.
+            var notesFold by rememberSaveable { mutableStateOf<Boolean?>(null) }
+            val showsNotes = notesFold ?: work.notes.any { it.id == lead?.id }
+            FoldRow(t("thread.workNotes"), showsNotes, count = noteCount) { notesFold = !showsNotes }
             if (showsNotes) {
                 memo?.let { MemoLine(it, onOpenDetails) }
                 work.notes.forEach { note ->
-                    NoteLine(note, names[note.sent_by_user_id] ?: t("thread.teammate")) { onOpenNote(note.id) }
+                    NoteLine(
+                        note = note,
+                        author = names[note.sent_by_user_id] ?: t("thread.teammate"),
+                        tone = lead?.takeIf { it.id == note.id }?.tone,
+                    ) { work.onOpenNote(note.id) }
                 }
             }
         }
@@ -189,20 +205,34 @@ private fun AddTo(label: String, actions: List<LineAction>) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskLine(
     row: TaskRow,
+    /** What the line under the name says about it, when it leads with this one. */
+    lead: LeadLine?,
     onDone: (() -> Unit)?,
     onOpen: (() -> Unit)?,
 ) {
     val task = row.task
     val ticks = t(if (task.done) "contactsTasks.markNotDone" else "contactsTasks.markDone")
-    val late = if (row.late) LeadTone.LATE.colors() else null
-    val quiet = late?.ink?.copy(alpha = 0.8f) ?: MaterialTheme.colorScheme.onSurfaceVariant
+    val tone = lead?.tone ?: LeadTone.LATE.takeIf { row.late }
+    val look = tone?.colors()
+    val quiet = look?.ink?.copy(alpha = 0.8f) ?: MaterialTheme.colorScheme.onSurfaceVariant
+    // The circle already finishes it, so only a different step is worth a button.
+    val step = lead?.step?.takeUnless { lead.finishes }
+    val arrow: @Composable (Modifier) -> Unit = {
+        Icon(
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null,
+            tint = quiet,
+            modifier = it.size(IconSize.Default),
+        )
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (late != null) Modifier.background(late.fill) else Modifier)
+            .then(if (look != null) Modifier.background(look.fill) else Modifier)
             .clickable(enabled = onOpen != null, onClickLabel = t("thread.openTaskAria", "title" to task.title), role = Role.Button) { onOpen?.invoke() }
             .padding(start = 4.dp, end = 16.dp),
     ) {
@@ -210,37 +240,71 @@ private fun TaskLine(
             checked = task.done,
             onCheckedChange = onDone?.let { press -> { press() } },
             enabled = onDone != null,
-            colors = CheckboxDefaults.colors(uncheckedColor = late?.ink ?: MaterialTheme.colorScheme.outline),
+            colors = CheckboxDefaults.colors(uncheckedColor = look?.ink ?: MaterialTheme.colorScheme.outline),
             modifier = Modifier.semantics { contentDescription = ticks },
         )
-        Column(Modifier.weight(1f).padding(vertical = 8.dp).heightIn(min = 32.dp), verticalArrangement = Arrangement.Center) {
-            Text(
-                task.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (task.done) FontWeight.Normal else FontWeight.Medium,
-                color = late?.ink ?: MaterialTheme.colorScheme.onSurface,
-                textDecoration = if (task.done) TextDecoration.LineThrough else null,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = if (task.done) Modifier.alpha(FINISHED_ALPHA) else Modifier,
-            )
-            if (row.line.isNotEmpty() && !task.done) {
-                LineUnder(
-                    row.line,
-                    visit = row.time?.booked == true,
-                    color = quiet,
-                    maxLines = 2,
-                )
+        // With large text the button goes under the words rather than squeezing them.
+        FlowRow(
+            Modifier.weight(1f).align(Alignment.CenterVertically),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                Modifier.weight(1f).widthIn(min = WORDS_MIN).padding(vertical = 8.dp).heightIn(min = 32.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        task.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (task.done) FontWeight.Normal else FontWeight.Medium,
+                        color = look?.ink ?: MaterialTheme.colorScheme.onSurface,
+                        textDecoration = if (task.done) TextDecoration.LineThrough else null,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).alpha(if (task.done) FINISHED_ALPHA else 1f),
+                    )
+                    // Beside the words, as on the line, so it isn't taken for more of the button.
+                    if (onOpen != null && step != null) arrow(Modifier)
+                }
+                // It can't start yet, however urgent it is.
+                val blocker = task.blocked_by.takeUnless { task.done }
+                blocker?.let { BlockedLine(it, look?.ink ?: MaterialTheme.colorScheme.onSurface) }
+                if (!task.done) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (blocker == null) PriorityMark(task.priority, look?.ink ?: priorityInk(task.priority))
+                        if (row.line.isNotEmpty()) {
+                            LineUnder(
+                                row.line,
+                                visit = row.time?.booked == true,
+                                color = quiet,
+                                maxLines = 2,
+                            )
+                        }
+                    }
+                }
             }
+            step?.let { NextStepButton(it, lead.tone) }
         }
-        if (onOpen != null) {
-            Icon(
-                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = quiet,
-                modifier = Modifier.align(Alignment.CenterVertically).size(IconSize.Default),
-            )
-        }
+        if (onOpen != null && step == null) arrow(Modifier.align(Alignment.CenterVertically))
+    }
+}
+
+@Composable
+private fun BlockedLine(blocker: String, color: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.PauseCircle, contentDescription = null, tint = color, modifier = Modifier.size(IconSize.Small))
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(t("taskLinks.relBlockedBy")) }
+                append(" ")
+                append(blocker)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -268,12 +332,14 @@ private fun MemoLine(memo: String, onOpen: () -> Unit) {
 
 /** Pressing it goes to the note, where it was written. */
 @Composable
-private fun NoteLine(note: Message, author: String, onOpen: () -> Unit) {
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+private fun NoteLine(note: Message, author: String, tone: LeadTone?, onOpen: () -> Unit) {
+    val look = tone?.colors()
+    val quiet = look?.ink?.copy(alpha = 0.8f) ?: MaterialTheme.colorScheme.onSurfaceVariant
     val done = note.done_at != null
     Column(
         Modifier
             .fillMaxWidth()
+            .then(if (look != null) Modifier.background(look.fill) else Modifier)
             .clickable(role = Role.Button, onClick = onOpen)
             .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -291,6 +357,7 @@ private fun NoteLine(note: Message, author: String, onOpen: () -> Unit) {
             Text(
                 snippetOf(note),
                 style = MaterialTheme.typography.bodyMedium,
+                color = look?.ink ?: MaterialTheme.colorScheme.onSurface,
                 textDecoration = if (done) TextDecoration.LineThrough else null,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,

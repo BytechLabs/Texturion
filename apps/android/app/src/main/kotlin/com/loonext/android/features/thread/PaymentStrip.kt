@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.runtime.Composable
@@ -76,21 +77,30 @@ internal fun paymentLine(
     // In the money of the business's own account, which its plan may not be billed in.
     val amount = formatMoney(row.amount_cents, row.money, locale = locale)
     val owed = row.can("mark_paid")
+    val failed = row.failed_text
     val more = mutableListOf<LineAction>()
     var main: NextStep? = null
     if (changer != null) {
-        if (row.can("remind")) more += LineAction(t("quotes.remind")) { changer.remind(row) }
+        val ways = if (owed) paidWays { changer.markPaid(row, it) } else emptyList()
+        val again = failed?.takeIf { it.send_again }
+        // Paid anyway, while the text that asked for it goes out again.
+        if (again != null) more += ways
+        if (row.can("remind") && failed == null) more += LineAction(t("quotes.remind")) { changer.remind(row) }
         if (row.can("mark_unpaid")) more += LineAction(t("payments.notPaid")) { changer.markUnpaid(row) }
         if (row.allowed_actions?.contains("cancel") ?: Payments.cancellable(state)) {
             more += LineAction(t("payments.cancelRequest"), destructive = true) { changer.cancel(row) }
         }
-        if (owed) {
-            main = NextStep(t("payments.markPaid"), paidWays { changer.markPaid(row, it) }, busy = changer.busyId == row.id)
+        val busy = changer.busyId == row.id
+        val sendAgain = t("thread.sendAgain")
+        main = when {
+            again != null -> NextStep(sendAgain, listOf(LineAction(sendAgain) { changer.sendAgain(row, again.message_id) }), busy)
+            owed -> NextStep(t("payments.markPaid"), ways, busy)
+            else -> null
         }
     }
     val refunded = row.amount_refunded_cents
     // What the title leaves out: how it was paid, what went back, that they were reminded.
-    val reminded = owed && row.reminded_at != null && !row.can("remind")
+    val reminded = owed && failed == null && row.reminded_at != null && !row.can("remind")
     val note = when {
         state == PaymentState.PAID -> paidByKey(row.paid_by)?.let { "${t(it)}, " }
         state == PaymentState.REFUNDED && refunded != null ->
@@ -102,21 +112,30 @@ internal fun paymentLine(
     return MoneyLine(
         id = row.id,
         rank = when {
-            state == PaymentState.DISPUTED -> 0
+            state == PaymentState.DISPUTED || failed != null -> 0
             owed || state == PaymentState.REQUESTED -> 2
             else -> 6
         },
-        icon = if (reminded) Icons.AutoMirrored.Outlined.Send else when (state) {
-            PaymentState.REQUESTED, PaymentState.EXPIRED -> Icons.Outlined.Payments
-            PaymentState.PAID -> Icons.Outlined.CheckCircle
-            PaymentState.CANCELLED -> Icons.Outlined.Block
-            PaymentState.REFUNDED, PaymentState.DISPUTED -> Icons.Outlined.WarningAmber
+        icon = when {
+            failed != null -> Icons.Outlined.ErrorOutline
+            reminded -> Icons.AutoMirrored.Outlined.Send
+            else -> when (state) {
+                PaymentState.REQUESTED, PaymentState.EXPIRED -> Icons.Outlined.Payments
+                PaymentState.PAID -> Icons.Outlined.CheckCircle
+                PaymentState.CANCELLED -> Icons.Outlined.Block
+                PaymentState.REFUNDED, PaymentState.DISPUTED -> Icons.Outlined.WarningAmber
+            }
         },
-        tone = if (isLate(row)) LineTone.LATE else toneFor(state),
-        title = if (owed || state == PaymentState.REQUESTED) {
-            owedTitle(row, Instant.now())
-        } else {
-            t("payments.lineIs", "state" to t(Payments.label(state)), "amount" to amount)
+        tone = when {
+            failed != null -> LineTone.FAILED
+            isLate(row) -> LineTone.LATE
+            else -> toneFor(state)
+        },
+        title = when {
+            failed != null -> t("thread.leadRequestFailed", "amount" to amount)
+            owed || state == PaymentState.REQUESTED -> owedTitle(row, Instant.now())
+            state == PaymentState.PAID -> t("thread.leadPaid", "amount" to amount)
+            else -> t("payments.lineIs", "state" to t(Payments.label(state)), "amount" to amount)
         },
         detail = note.orEmpty() + row.description,
         main = main,

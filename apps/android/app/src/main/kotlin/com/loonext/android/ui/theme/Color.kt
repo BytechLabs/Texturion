@@ -81,6 +81,10 @@ object BrandColor {
     val NoteField = Color(0xFFFFFAEA)
     val NoteInk = Color(0xFF3B2F0A)
 
+    /** The text with a quote or a payment request never arrived. */
+    val Failed = Color(0xFF9C3222)
+    val FailedInk = Color(0xFFFFFAF8)
+
     /** Owed or overdue. */
     val Late = Color(0xFFFDE0CA)
     val LateInk = Color(0xFF742E04)
@@ -90,6 +94,7 @@ object BrandColor {
     val DarkNote = Color(0xFF3D3215)
     val DarkNoteField = Color(0xFF2A220E)
     val DarkNoteInk = Color(0xFFF5E8C0)
+    val DarkFailed = Color(0xFFE08E72)
     val DarkLate = Color(0xFF4C2811)
     val DarkLateInk = Color(0xFFFFD4B8)
 

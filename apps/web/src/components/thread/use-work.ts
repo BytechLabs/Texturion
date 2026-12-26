@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { billingCurrencyOf, conversationLead, formatMoney, onTheWay, QUIET_LEADS, roleHasCapability } from "@loonext/shared";
+import { billingCurrencyOf, conversationLead, formatMoney, LINES_IN_SIGHT, linesOf, onTheWay, QUIET_LEADS, roleHasCapability } from "@loonext/shared";
 import type { Lead } from "@loonext/shared";
 
 import { assigneeNames, isAssignedTo, taskAssigneeIds } from "@/components/tasks/task-assignees";
@@ -24,6 +24,9 @@ import { useConversationTasks, useToggleTaskDone } from "@/lib/api/tasks";
 import type { ChecklistTask, ConversationDetail, Message } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useNow } from "@/lib/use-now";
+
+/** Two lines of a phone, so the arrow after a long note's words is never cut off. */
+const NOTE_WORDS = 76;
 
 /** What the line under a customer's name says, with the one button for it (D245). */
 export interface LeadLine {
@@ -48,6 +51,7 @@ export interface Work {
   tasksFailed: boolean;
   retryTasks: () => void;
   notes: Message[];
+  openNote: (noteId: string) => void;
   setDone: (task: ChecklistTask, done: boolean) => void;
 }
 
@@ -94,6 +98,7 @@ export function useWork({
   money: held,
   contactLocale,
   canText,
+  wide = false,
   onShowNote,
 }: {
   conversation: ConversationDetail;
@@ -101,6 +106,8 @@ export function useWork({
   contactLocale: string | null;
   /** They can be texted from here, so "On my way" can go out. */
   canText: boolean;
+  /** Beside the list there is room for wider texts, and so for about twice as much of the conversation. */
+  wide?: boolean;
   onShowNote: (noteId: string) => void;
 }): Work {
   const t = useT();
@@ -131,16 +138,24 @@ export function useWork({
   const notes = everyNote.filter((note) => !taskNotes.has(note.id));
   const newestNote = notes.find((note) => note.sent_by_user_id !== userId);
 
+  /** About how many lines of a phone's screen were written after something. */
+  const linesSince = (at: string) => newest
+    .filter((row) => Date.parse(row.created_at) > Date.parse(at))
+    .reduce((lines, row) => lines + linesOf(row.body, (row.attachments?.length ?? 0) > 0), 0) / (wide ? 2 : 1);
+  /** The text itself says so and offers to send it again, so while it can be seen nothing else does. */
+  const canSee = (messageId: string) => newest.some((row) => row.id === messageId && linesSince(row.created_at) < LINES_IN_SIGHT);
+
   const lead = conversationLead({
     now: now.toISOString(),
     seen_until: seenUntil,
-    payments: payments.map((row) => ({ id: row.id, state: row.state, paid_at: row.paid_at, late: isLate(row, now.getTime()) })),
+    payments: payments.map((row) => ({ id: row.id, state: row.state, paid_at: row.paid_at, late: isLate(row, now.getTime()), undelivered: Boolean(row.failed_text) })),
     quotes: quotes.map((quote) => ({
       id: quote.id,
       status: quote.effective_status,
       to_book: Boolean(quote.task && !quote.task.booked),
       can_send: quote.allowed_actions?.includes("send") ?? false,
       can_remind: quote.allowed_actions?.includes("remind") ?? false,
+      undelivered: Boolean(quote.failed_text),
     })),
     tasks: open.map((task) => {
       const when = taskWhen(task, now);
@@ -148,11 +163,7 @@ export function useWork({
       return { id: task.id, today: group === "today", today_at: group === "today" ? when?.at ?? null : null, overdue: group === "overdue" };
     }),
     note: newestNote && newestNote.id !== seenNote
-      ? {
-          id: newestNote.id,
-          created_at: newestNote.created_at,
-          said_since: newest.filter((row) => Date.parse(row.created_at) > Date.parse(newestNote.created_at)).length,
-        }
+      ? { id: newestNote.id, created_at: newestNote.created_at, lines_since: linesSince(newestNote.created_at) }
       : null,
   });
 
@@ -168,6 +179,16 @@ export function useWork({
   function say({ kind, id: about, under_way: underWay }: Lead): LeadLine | null {
     const quiet = QUIET_LEADS.has(kind);
     const payment = payments.find((row) => row.id === about);
+    const undelivered = kind === "undelivered" && (payment ?? quotes.find((row) => row.id === about));
+    if (undelivered) {
+      return {
+        id: about,
+        tone: "failed",
+        title: t(payment ? "thread.leadRequestFailed" : "thread.leadQuoteFailed", { amount: money(undelivered, t) }),
+        detail: undelivered.description,
+        action: undelivered.failed_text?.send_again && !canSee(undelivered.failed_text.message_id) ? moneyStep(about) : undefined,
+      };
+    }
     if (payment) {
       const amount = money(payment, t);
       if (kind === "paid") {
@@ -250,16 +271,12 @@ export function useWork({
     const note = notes.find((row) => row.id === about);
     if (!note) return null;
     const author = note.sent_by_user_id ? names.get(note.sent_by_user_id) : undefined;
-    const show = () => {
-      setSeenNote(note.id);
-      onShowNote(note.id);
-    };
+    const words = `${author ?? t("tasks.aTeammate")}: ${pinnedSnippet(note).replaceAll(/\s+/g, " ")}`;
     return {
       id: about,
       tone: "note",
-      title: `${author ?? t("tasks.aTeammate")}: ${pinnedSnippet(note).replaceAll(/\s+/g, " ")}`,
+      title: words.length > NOTE_WORDS ? `${words.slice(0, NOTE_WORDS - 1).trimEnd()}…` : words,
       detail: "",
-      action: { label: t("thread.showIt"), actions: [{ id: "show", label: t("thread.showIt"), onSelect: show }] },
     };
   }
 
@@ -271,6 +288,11 @@ export function useWork({
     retryTasks: () => void checklist.refetch(),
     // Pinned ones first, as they are above the texts on a phone; finished ones last.
     notes: notes.toSorted((a, b) => noteRank(a) - noteRank(b)),
+    /** To where it was written. From then on it is no news. */
+    openNote: (noteId: string) => {
+      setSeenNote(noteId);
+      onShowNote(noteId);
+    },
     setDone,
   };
 }

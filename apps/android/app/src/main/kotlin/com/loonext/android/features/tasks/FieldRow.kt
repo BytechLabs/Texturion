@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
@@ -82,6 +83,7 @@ internal fun FieldRow(
     modifier: Modifier = Modifier,
     /** In the colour of everything late, as in the conversation. */
     late: Boolean = false,
+    iconInk: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     /** A button with words, which goes under the value when the text is large. */
     wideAction: (@Composable () -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
@@ -98,7 +100,7 @@ internal fun FieldRow(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = colors?.ink ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = colors?.ink ?: iconInk,
                 modifier = Modifier.size(IconSize.Large),
             )
         }
@@ -123,12 +125,14 @@ internal fun FieldButton(
     empty: Boolean = false,
     label: String? = null,
     color: Color = MaterialTheme.colorScheme.onSurface,
+    weight: FontWeight? = null,
 ) {
     val style = MaterialTheme.typography.bodyLarge
     val name = label?.let { "$it: $text" }
     Text(
         text,
         style = style,
+        fontWeight = weight,
         color = if (empty) MaterialTheme.colorScheme.onSurfaceVariant else color,
         modifier = modifier
             .fillMaxWidth()

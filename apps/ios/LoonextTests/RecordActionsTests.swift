@@ -16,8 +16,11 @@ final class RecordActionsTests: XCTestCase {
         closed: Bool = false,
         waiting: Bool = false,
         urgent: Bool = false,
-        deferred: Bool = false,
+        hasReminder: Bool = false,
         muted: Bool = false,
+        followed: Bool = false,
+        hears: Bool = true,
+        spam: Bool = false,
         blocked: Bool? = false,
         optOut: OptOutState? = OptOutState(optedOut: false, carrierEnforced: false),
         surface: ConversationSurface = ConversationSurface(
@@ -31,10 +34,11 @@ final class RecordActionsTests: XCTestCase {
                 waiting: waiting,
                 urgent: urgent,
                 pinned: false,
-                deferred: deferred,
+                hasReminder: hasReminder,
                 muted: muted,
-                followed: false,
-                spam: false,
+                followed: followed,
+                hears: hears,
+                spam: spam,
                 blocked: blocked,
                 optOut: optOut,
                 viewer: viewer(role),
@@ -44,15 +48,43 @@ final class RecordActionsTests: XCTestCase {
         )
     }
 
-    func testAnOwnersConversationListIsTheWebOrderDestructiveLast() {
+    /// What one line of the list has behind it.
+    private func behind(_ actions: [RecordAction], _ id: String) -> [String] {
+        guard let line = actions.visible.first(where: { $0.id == id }) else { return [] }
+        return line.inside.map(\.id) + line.submenu.map(\.id)
+    }
+
+    func testAnOwnersConversationListIsTheWebOrderWithTheSeriousOnesBehindTheLastLine() {
+        let list = conversation(MemberRole.owner)
         XCTAssertEqual(
-            conversation(MemberRole.owner).visibleIds,
-            [
-                "mark-unread", "catch-up", "assign", "close", "wait", "pin", "snooze",
-                "follow-up", "mute", "follow",
-                "spam", "block", "delete", "opt-out",
-            ]
+            list.visibleIds,
+            ["mark-unread", "catch-up", "assign", "close", "pin", "later", "mute", "stop-block-delete"]
         )
+        XCTAssertEqual(behind(list, "stop-block-delete"), ["spam", "block", "opt-out", "delete"])
+        XCTAssertEqual(list.visible.last?.inside.filter(\.destructive).map(\.id), ["delete"])
+    }
+
+    func testTakingOneBackIsOnePressAndWhatIsLeftAloneBehindTheLineStandsThereItself() {
+        let optedOut = OptOutState(optedOut: true, carrierEnforced: false)
+        let list = conversation(MemberRole.owner, spam: true, blocked: true, optOut: optedOut)
+        XCTAssertEqual(
+            list.visible.filter { $0.group == .danger }.map(\.id),
+            ["spam", "unblock", "opt-in", "delete"]
+        )
+    }
+
+    func testOneLineAboutAlertsByWhatThisPersonHearsNow() {
+        func alerts(_ list: [RecordAction]) -> [String] {
+            list.visibleIds.filter { ["mute", "unmute", "follow"].contains($0) }
+        }
+        let heard = conversation(MemberRole.member)
+        XCTAssertEqual(alerts(heard), ["mute"])
+        XCTAssertFalse(behind(heard, "mute").contains("unfollow"))
+        let followed = conversation(MemberRole.member, followed: true)
+        XCTAssertEqual(alerts(followed), ["mute"])
+        XCTAssertEqual(behind(followed, "mute").last, "unfollow")
+        XCTAssertEqual(alerts(conversation(MemberRole.member, hears: false)), ["follow"])
+        XCTAssertEqual(alerts(conversation(MemberRole.member, muted: true)), ["unmute"])
     }
 
     func testAnInboxRowNeverOffersACatchUpOrOptOutItCannotKnow() {
@@ -67,40 +99,41 @@ final class RecordActionsTests: XCTestCase {
         XCTAssertEqual(
             ids,
             [
-                "open", "mark-unread", "assign", "close", "wait", "pin", "snooze", "follow-up",
-                "mute", "follow", "spam", "delete",
+                "open", "mark-unread", "assign", "close", "pin", "later", "mute", "stop-block-delete",
             ]
         )
     }
 
     func testAMemberKeepsTheStateActionsButNotDeleteAndReadOnlyLosesTheWrites() {
-        let member = conversation(MemberRole.member).visibleIds
-        XCTAssertFalse(member.contains("delete"))
-        XCTAssertTrue(member.contains("close") && member.contains("spam") && member.contains("block"))
+        let member = conversation(MemberRole.member)
+        XCTAssertEqual(behind(member, "stop-block-delete"), ["spam", "block", "opt-out"])
+        XCTAssertTrue(member.visibleIds.contains("close"))
+        XCTAssertEqual(behind(member, "later"), ["reply"])
 
-        let readOnly = conversation(MemberRole.readOnly).visibleIds
-        for write in ["assign", "close", "wait", "pin", "spam", "block", "delete"] {
+        let readOnlyList = conversation(MemberRole.readOnly)
+        XCTAssertEqual(behind(readOnlyList, "later"), [])
+        let readOnly = readOnlyList.visibleIds
+        for write in ["assign", "close", "pin", "spam", "block", "delete", "stop-block-delete"] {
             XCTAssertFalse(readOnly.contains(write), "\(write) for read-only")
         }
         // What reaches only me stays: nobody else's inbox changes when I snooze.
-        XCTAssertTrue(
-            readOnly.contains("snooze") && readOnly.contains("mute") && readOnly.contains("follow")
-        )
+        XCTAssertTrue(readOnly.contains("later") && readOnly.contains("mute"))
     }
 
     func testStatesSwapTheirVerbAndADeferredThreadOffersOnlyTheWayBack() {
         let ids = conversation(
-            MemberRole.owner, unread: true, closed: true, deferred: true, muted: true
+            MemberRole.owner, unread: true, closed: true, hasReminder: true, muted: true
         ).visibleIds
         XCTAssertTrue(ids.contains("mark-read") && !ids.contains("mark-unread"))
-        XCTAssertTrue(ids.contains("reopen") && !ids.contains("close") && !ids.contains("wait"))
-        let waiting = conversation(MemberRole.owner, waiting: true).visibleIds
-        XCTAssertTrue(waiting.contains("stop-waiting") && waiting.contains("close") && !waiting.contains("wait"))
+        XCTAssertTrue(ids.contains("reopen") && !ids.contains("close"))
+        XCTAssertEqual(behind(conversation(MemberRole.owner, closed: true), "later"), [])
+        let waitingList = conversation(MemberRole.owner, waiting: true)
+        XCTAssertEqual(behind(waitingList, "later"), [])
+        let waiting = waitingList.visibleIds
+        XCTAssertTrue(waiting.contains("stop-waiting") && waiting.contains("close"))
         XCTAssertTrue(conversation(MemberRole.owner, urgent: true).visibleIds.contains("not-urgent"))
         XCTAssertFalse(waiting.contains("not-urgent"))
-        XCTAssertTrue(
-            ids.contains("unsnooze") && !ids.contains("snooze") && !ids.contains("follow-up")
-        )
+        XCTAssertTrue(ids.contains("unsnooze") && !ids.contains("later"))
         XCTAssertTrue(ids.contains("unmute") && !ids.contains("mute"))
     }
 
@@ -121,41 +154,6 @@ final class RecordActionsTests: XCTestCase {
             optOut: OptOutState(optedOut: true, carrierEnforced: false, canOptIn: false)
         ).visibleIds
         XCTAssertFalse(noteOnly.contains("opt-in") || noteOnly.contains("opt-out"))
-    }
-
-    func testTheThreadSheetDrawsEveryActionOfTheListExactlyOnceInTheListsOrder() {
-        for role in roles {
-            let actions = conversation(role)
-            let ids = actions.visibleIds
-            let drawn: [String] = conversationSheetBlocks(actions).flatMap { block -> [String] in
-                switch block {
-                case .rows(let rows): return rows.map(\.id)
-                case .deferral:
-                    return ["snooze", "unsnooze", "follow-up"].filter { ids.contains($0) }
-                }
-            }
-            XCTAssertEqual(ids, drawn, "role \(role)")
-        }
-    }
-
-    func testTheThreadSheetKeepsDestructiveRowsLastInTheirOwnCard() {
-        let blocks = conversationSheetBlocks(conversation(MemberRole.owner))
-        guard case .rows(let last)? = blocks.last else {
-            return XCTFail("the last block is not a card of rows")
-        }
-        XCTAssertEqual(last.map(\.id), ["spam", "block", "delete", "opt-out"])
-        XCTAssertEqual(
-            blocks.map { block -> String in
-                switch block {
-                case .rows(let rows): return rows.map(\.id).joined(separator: ",")
-                case .deferral: return "deferral"
-                }
-            },
-            [
-                "mark-unread,catch-up,assign,close,wait,pin", "deferral",
-                "mute,follow", "spam,block,delete,opt-out",
-            ]
-        )
     }
 
     func testARecordWithNothingAllowedHasNoMenu() {
@@ -469,8 +467,8 @@ final class RecordActionsTests: XCTestCase {
             + scheduledActions()
         let keys = Set(
             everything.map(\.labelKey)
+                + everything.flatMap(\.inside).map(\.labelKey)
                 + everything.flatMap(\.submenu).compactMap(\.labelKey)
-                + recordMuteChoices.compactMap(\.labelKey)
         )
         for locale in [MessageLocale.en, MessageLocale.frCA] {
             for key in keys {

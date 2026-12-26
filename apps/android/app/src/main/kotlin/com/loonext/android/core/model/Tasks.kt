@@ -65,6 +65,8 @@ data class Task(
     val contact: TaskContact? = null,
     /** Present on checklist rows (GET /v1/conversations/:id/tasks). */
     val attachment_count: Int? = null,
+    /** On checklist rows: the open task this one waits for, by its title. */
+    val blocked_by: String? = null,
     /**
      * #214 structured job address + provenance. All null for a task without an
      * address (and every pre-#214 row); `addr_provenance` is one of
@@ -335,6 +337,8 @@ data class TaskDetail(
     val source_call: TaskSourceCall? = null,
     /** #689: null for a standalone task that was not linked to a conversation. */
     val conversation_id: String? = null,
+    /** The customer's newest conversation, for a task that hangs off none. */
+    val customer_conversation_id: String? = null,
     /** #689: the contact a standalone task was linked to. */
     val contact_id: String? = null,
     val contact: TaskContact? = null,

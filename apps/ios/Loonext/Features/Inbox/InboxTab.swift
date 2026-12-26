@@ -934,6 +934,7 @@ final class InboxController {
     /// carry the number's blocked or opted-out state, so those are not offered here
     /// rather than offered on a guess.
     func actions(for row: ConversationListItem, viewer: RecordViewer) -> [RecordAction] {
+        let owner = row.assigned_user_id
         return conversationActions(
             ConversationActionsInput(
                 unread: row.unread,
@@ -941,9 +942,10 @@ final class InboxController {
                 waiting: row.status == ConversationStatus.waiting,
                 urgent: isConversationFlaggedUrgent(emergencyAt: row.emergency_at, closedAt: row.closed_at),
                 pinned: row.pinned_at != nil,
-                deferred: row.snoozed_until.map { isSnoozed($0) } ?? false,
+                hasReminder: isSnoozed(row.snoozed_until),
                 muted: row.muted == true,
                 followed: row.followed == true,
+                hears: row.followed == true || owner == nil || owner == meUserId,
                 spam: row.is_spam,
                 blocked: nil,
                 optOut: nil,
@@ -955,21 +957,7 @@ final class InboxController {
                     hasCatchUp: false
                 ),
                 assignChoices: assignChoices,
-                snoozeChoices: snoozePresets(locale: locale).map {
-                    RecordSubAction(
-                        id: snoozeInstantISO($0.at),
-                        label: $0.label,
-                        trailing: TimestampFormat.clock($0.at)
-                    )
-                },
-                followUpChoices: followUpPresets(locale: locale).map {
-                    RecordSubAction(
-                        id: snoozeInstantISO($0.at),
-                        label: $0.label,
-                        trailing: TimestampFormat.clock($0.at)
-                    )
-                },
-                muteChoices: recordMuteChoices,
+                laterChoices: laterChoices(laterKind(row.last_message?.direction), locale: locale),
                 allowedActions: row.allowed_actions
             )
         )
@@ -999,14 +987,8 @@ final class InboxController {
             toggleRead(row)
         case ConversationActionId.notUrgent:
             call { _ = try await repo.setEmergencyAt(companyId: companyId, conversationId: row.id, at: nil) }
-        case ConversationActionId.wait, ConversationActionId.stopWaiting:
-            let waits = actionId == ConversationActionId.wait
-            setRowStatus(
-                row.id,
-                status: waits ? ConversationStatus.waiting : ConversationStatus.open,
-                from: row.status,
-                announce: false
-            )
+        case ConversationActionId.stopWaiting:
+            setRowStatus(row.id, status: ConversationStatus.open, from: row.status, announce: false)
         case ConversationActionId.close, ConversationActionId.reopen:
             let closed = row.status == ConversationStatus.closed
             setRowStatus(
@@ -1025,9 +1007,13 @@ final class InboxController {
                     pinned: row.pinned_at == nil
                 )
             }
-        case ConversationActionId.snooze, ConversationActionId.followUp:
+        case ConversationActionId.later:
             guard let until = subId else { return }
-            let kind: DeferralKind = actionId == ConversationActionId.followUp ? .followUp : .snooze
+            if until == ConversationChoiceId.whenTheyReply {
+                setRowStatus(row.id, status: ConversationStatus.waiting, from: row.status, announce: false)
+                return
+            }
+            let kind = laterKind(row.last_message?.direction)
             call {
                 try await repo.snooze(
                     companyId: companyId,
@@ -1040,6 +1026,10 @@ final class InboxController {
             call { try await repo.unsnooze(companyId: companyId, conversationId: row.id) }
         case ConversationActionId.mute:
             guard let duration = subId else { return }
+            if duration == ConversationChoiceId.unfollow {
+                call { try await repo.setFollowing(companyId: companyId, conversationId: row.id, follow: false) }
+                return
+            }
             call {
                 _ = try await repo.muteConversation(
                     companyId: companyId,
@@ -1050,13 +1040,7 @@ final class InboxController {
         case ConversationActionId.unmute:
             call { try await repo.unmuteConversation(companyId: companyId, conversationId: row.id) }
         case ConversationActionId.follow:
-            call {
-                try await repo.setFollowing(
-                    companyId: companyId,
-                    conversationId: row.id,
-                    follow: row.followed != true
-                )
-            }
+            call { try await repo.setFollowing(companyId: companyId, conversationId: row.id, follow: true) }
         case ConversationActionId.spam:
             call {
                 _ = try await repo.setSpam(

@@ -189,8 +189,8 @@ export function AskForPayment({
 
   return (
     <div data-payment-form className="pt-2">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="w-32 shrink-0">
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
           <Label htmlFor="payment-amount" className="text-[12px] text-app-muted">
             {t("payments.amountLabel")}
           </Label>
@@ -216,26 +216,26 @@ export function AskForPayment({
             />
           </div>
         </div>
-        <div className="min-w-40 flex-1">
-          <Label
-            htmlFor="payment-description"
-            className="text-[12px] text-app-muted"
-          >
-            {t("payments.descriptionLabel")}
-          </Label>
-          <Input
-            id="payment-description"
-            value={description}
-            maxLength={PAYMENT_DESCRIPTION_MAX}
-            onChange={(event) => {
-              setDescriptionDraft(event.target.value);
-              setIdempotencyKey(crypto.randomUUID());
-            }}
-          />
-        </div>
         <Button type="button" size="icon-sm" variant="ghost" className="mb-1" aria-label={t("common.cancel")} onClick={() => onOpenChange(false)}>
           <X strokeWidth={1.75} aria-hidden />
         </Button>
+      </div>
+      <div className="mt-2">
+        <Label
+          htmlFor="payment-description"
+          className="text-[12px] text-app-muted"
+        >
+          {t("payments.descriptionLabel")}
+        </Label>
+        <Input
+          id="payment-description"
+          value={description}
+          maxLength={PAYMENT_DESCRIPTION_MAX}
+          onChange={(event) => {
+            setDescriptionDraft(event.target.value);
+            setIdempotencyKey(crypto.randomUUID());
+          }}
+        />
       </div>
 
       {problem !== null && (

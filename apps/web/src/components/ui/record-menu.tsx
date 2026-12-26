@@ -1,12 +1,13 @@
 "use client";
 
-import { MoreHorizontal } from "lucide-react";
+import { ArrowLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import { Slot } from "radix-ui";
-import { Fragment, useRef } from "react";
+import { Fragment, useRef, useState } from "react";
 import type { MouseEvent, ReactElement, ReactNode } from "react";
 
 import { ACTION_GROUPS, submenuItems, visibleActions } from '@/lib/record-actions/types';
 import type { RecordAction } from '@/lib/record-actions/types';
+import { useIsBelowMd } from "@/lib/use-is-below-md";
 import { cn } from "@/lib/utils";
 
 import {
@@ -24,7 +25,6 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuHint,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -68,14 +68,33 @@ const ICON_CLASS = "size-4";
 export function RecordMenuItems({
   actions,
   variant,
+  before,
 }: {
   actions: readonly RecordAction[];
   variant: Variant;
+  before?: ReactNode;
 }) {
   const kit = KITS[variant];
   const visible = visibleActions(actions);
+  // A phone has no room beside the menu, so there a line's choices take the menu's place.
+  const inPlace = useIsBelowMd();
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const opened = inPlace ? visible.find((action) => action.id === openedId) : undefined;
+  if (opened) {
+    return (
+      <>
+        <kit.Item onSelect={(event) => { event.preventDefault(); setOpenedId(null); }}>
+          <ArrowLeft className={ICON_CLASS} strokeWidth={1.75} aria-hidden />
+          <span className="font-semibold">{opened.label}</span>
+        </kit.Item>
+        <kit.Separator />
+        <Choices action={opened} variant={variant} />
+      </>
+    );
+  }
   return (
     <>
+      {before}
       {ACTION_GROUPS.map((group, index) => {
         const inGroup = visible.filter((action) => action.group === group);
         if (inGroup.length === 0) return null;
@@ -85,70 +104,9 @@ export function RecordMenuItems({
         return (
           <Fragment key={group}>
             {!first && <kit.Separator />}
-            {inGroup.map((action) => {
-              const Icon = action.icon;
-              const icon = Icon ? (
-                <Icon className={ICON_CLASS} strokeWidth={1.75} aria-hidden />
-              ) : null;
-              if (action.note) {
-                return (
-                  <kit.Label
-                    key={action.id}
-                    data-action={action.id}
-                    className="max-w-64 whitespace-normal text-xs font-normal text-muted-foreground"
-                  >
-                    {action.label}
-                  </kit.Label>
-                );
-              }
-              if (action.submenu) {
-                return (
-                  <kit.Sub key={action.id}>
-                    <kit.SubTrigger data-action={action.id}>
-                      {icon}
-                      {action.label}
-                    </kit.SubTrigger>
-                    <kit.SubContent>
-                      {action.hint && (
-                        <DropdownMenuHint>{action.hint}</DropdownMenuHint>
-                      )}
-                      <SubmenuItems action={action} variant={variant} />
-                    </kit.SubContent>
-                  </kit.Sub>
-                );
-              }
-              if (action.checked !== undefined) {
-                return (
-                  <kit.Toggle
-                    key={action.id}
-                    data-action={action.id}
-                    checked={action.checked}
-                    disabled={action.disabled}
-                    onSelect={
-                      action.keepOpen && variant === "dropdown"
-                        ? (event: Event) => event.preventDefault()
-                        : undefined
-                    }
-                    onCheckedChange={() => { void action.onSelect?.(); }}
-                  >
-                    {icon}
-                    {action.label}
-                  </kit.Toggle>
-                );
-              }
-              return (
-                <kit.Item
-                  key={action.id}
-                  data-action={action.id}
-                  variant={action.destructive ? "destructive" : "default"}
-                  disabled={action.disabled}
-                  onSelect={() => { void action.onSelect?.(); }}
-                >
-                  {icon}
-                  {action.label}
-                </kit.Item>
-              );
-            })}
+            {inGroup.map((action) => (
+              <Item key={action.id} action={action} variant={variant} onOpen={inPlace ? setOpenedId : undefined} />
+            ))}
           </Fragment>
         );
       })}
@@ -156,15 +114,88 @@ export function RecordMenuItems({
   );
 }
 
-/** Rendered inside the sub content, which Radix mounts only while it is open. */
-function SubmenuItems({
-  action,
-  variant,
-}: {
+function Item({ action, variant, onOpen }: {
   action: RecordAction;
   variant: Variant;
+  /** Shows what is behind the line in the menu's own place, instead of beside it. */
+  onOpen?: (id: string) => void;
 }) {
   const kit = KITS[variant];
+  const Icon = action.icon;
+  const icon = Icon ? <Icon className={ICON_CLASS} strokeWidth={1.75} aria-hidden /> : null;
+  if (action.note) {
+    return (
+      <kit.Label
+        data-action={action.id}
+        className="max-w-64 whitespace-normal text-xs font-normal text-muted-foreground"
+      >
+        {action.label}
+      </kit.Label>
+    );
+  }
+  if (action.submenu ?? action.inside) {
+    if (onOpen) {
+      return (
+        <kit.Item
+          data-action={action.id}
+          aria-haspopup="menu"
+          onSelect={(event) => { event.preventDefault(); onOpen(action.id); }}
+        >
+          {icon}
+          {action.label}
+          <ChevronRight className={cn(ICON_CLASS, "ml-auto")} strokeWidth={1.75} aria-hidden />
+        </kit.Item>
+      );
+    }
+    return (
+      <kit.Sub>
+        <kit.SubTrigger data-action={action.id}>
+          {icon}
+          {action.label}
+        </kit.SubTrigger>
+        <kit.SubContent>
+          <Choices action={action} variant={variant} />
+        </kit.SubContent>
+      </kit.Sub>
+    );
+  }
+  if (action.checked !== undefined) {
+    return (
+      <kit.Toggle
+        data-action={action.id}
+        checked={action.checked}
+        disabled={action.disabled}
+        onSelect={
+          action.keepOpen && variant === "dropdown"
+            ? (event: Event) => event.preventDefault()
+            : undefined
+        }
+        onCheckedChange={() => { void action.onSelect?.(); }}
+      >
+        {icon}
+        {action.label}
+      </kit.Toggle>
+    );
+  }
+  return (
+    <kit.Item
+      data-action={action.id}
+      variant={action.destructive ? "destructive" : "default"}
+      disabled={action.disabled}
+      onSelect={() => { void action.onSelect?.(); }}
+    >
+      {icon}
+      {action.label}
+    </kit.Item>
+  );
+}
+
+/** What is behind a line, mounted only while it is open. */
+function Choices({ action, variant }: { action: RecordAction; variant: Variant }) {
+  const kit = KITS[variant];
+  if (action.inside) {
+    return action.inside.map((inner) => <Item key={inner.id} action={inner} variant={variant} />);
+  }
   return submenuItems(action).map((sub) => {
     const SubIcon = sub.icon;
     return (
@@ -232,8 +263,7 @@ export function RecordOverflowMenu({
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className={contentClassName} onCloseAutoFocus={onCloseAutoFocus}>
-        {before}
-        <RecordMenuItems actions={actions} variant="dropdown" />
+        <RecordMenuItems actions={actions} variant="dropdown" before={before} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

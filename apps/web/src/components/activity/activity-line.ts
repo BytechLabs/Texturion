@@ -1,14 +1,19 @@
 import { isCallEndReason, isCallRouting } from '@loonext/shared';
 import type { CallEndReason } from '@loonext/shared';
 
+import { statusLabel } from "@/components/inbox/status-pill";
 import { addressLine } from "@/components/tasks/task-address";
 import type { AddressParts } from "@/components/tasks/task-address";
+import { priorityLabelKey } from "@/components/tasks/task-planning";
 import type { MessageKey, Translate } from "@/i18n/translate";
 import type { ActivityItem } from "@/lib/api/record-activity";
+import type { ConversationStatus } from "@/lib/api/types";
 import { callEndReason, callRoutingReason, formatCallDuration } from "@/lib/format/call";
 import { messageAutomationName } from "@/lib/format/message-automation";
-import { formatTimestamp } from "@/lib/format/time";
+import { formatTimestamp, formatWallDays } from "@/lib/format/time";
 import { threadHref } from "@/lib/inbox/thread-href";
+
+import { taskEditSentence } from "./task-edit";
 
 /**
  * #714: what one activity row says, and where it points. Pure, so every
@@ -55,18 +60,12 @@ const FIELD_KEYS: Record<string, MessageKey> = {
   status: "activity.fieldStatus",
   spam: "activity.fieldSpam",
   title: "activity.fieldTitle",
-  description: "activity.fieldDescription",
   due: "activity.fieldDue",
-  reminders: "activity.fieldReminders",
-  confirmation: "activity.fieldConfirmation",
   priority: "activity.fieldPriority",
-  repeat: "activity.fieldRepeat",
-  link_added: "activity.fieldLink",
-  link_removed: "activity.fieldLink",
 };
 
-const TIME_FIELDS = new Set(["due", "confirmation"]);
 const VALUE_MAX = 80;
+const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 
 const str = (value: unknown): string | null =>
   typeof value === "string" && value.trim() !== "" ? value : null;
@@ -86,7 +85,10 @@ export function activityValue(field: string, value: unknown, t: Translate): stri
     return value ? t("activity.valueYes") : t("activity.valueNo");
   }
   if (typeof value === "string") {
-    if (TIME_FIELDS.has(field)) return formatTimestamp(value, { style: "long", t });
+    // A due date without a time is a plain day.
+    if (field === "due") return DAY.test(value) ? formatWallDays(value, value, t.locale) : formatTimestamp(value, { style: "long", t });
+    if (field === "priority") return t(priorityLabelKey(value));
+    if (field === "status") return statusLabel(value as ConversationStatus, t) || clip(value);
     return clip(value);
   }
   if (typeof value === "number") return String(value);
@@ -108,6 +110,8 @@ function fieldLabel(field: string, t: Translate): string {
 
 function editSentence(item: ActivityItem, t: Translate): string {
   const field = str(item.payload.field) ?? "";
+  const own = taskEditSentence(field, item.payload.from, item.payload.to, t);
+  if (own !== null) return own;
   const label = fieldLabel(field, t);
   const change = str(item.payload.change);
   if (change === "added") {

@@ -258,6 +258,8 @@
   --color-app-note-ink: var(--app-note-ink);
   --color-app-today: var(--app-today);
   --color-app-today-ink: var(--app-today-ink);
+  --color-app-failed: var(--app-failed);
+  --color-app-failed-ink: var(--app-failed-ink);
   --color-app-late: var(--app-late);
   --color-app-late-ink: var(--app-late-ink);
 
@@ -721,10 +723,12 @@
   --app-note-line: #dcbf6a;
   --app-note-field: #fffaea;
   --app-note-ink: #3b2f0a; /* 11.2:1 on the note */
-  /* The line under a customer's name, when it leads with today's work or with
-     something late. */
+  /* The line under a customer's name, when it leads with today's work, with
+     a text that never arrived or with something late. */
   --app-today: #1a1a1a;
   --app-today-ink: #fdfdfd;
+  --app-failed: #9c3222;
+  --app-failed-ink: #fffaf8; /* 7.2:1 on it */
   --app-late: #fde0ca;
   --app-late-ink: #742e04; /* 7.6:1 on it */
 
@@ -855,6 +859,8 @@
   --app-note-ink: #f5e8c0;
   --app-today: #e6e6e3;
   --app-today-ink: #1a1a1a;
+  --app-failed: #e08e72;
+  --app-failed-ink: #1a1a1a;
   --app-late: #4c2811;
   --app-late-ink: #ffd4b8;
 

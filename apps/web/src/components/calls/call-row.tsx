@@ -4,13 +4,13 @@
  * #129/#205 — the ONE call-log row, extracted verbatim from calls-view so the
  * /calls log and the contact detail's call history render the identical row
  * grammar: 38px tinted-initial avatar, 14px name, 11.5px tabular time, a muted
- * direction glyph, the outcome pill (inbound missed = the row's ONE tinted
+ * direction glyph, the outcome in words (inbound missed = the row's ONE tinted
  * element, accent budget #64), inline voicemail playback. #734: the row is quiet. A
  * missed call or a voicemail draws Call back, no other call draws a button, and
  * a tap on the row opens the call's details, never the conversation. Everything
  * else is on that page and in the row's right-click menu.
  */
-import { avatarInitials, hasVoicemailIntake } from "@loonext/shared";
+import { avatarInitials } from "@loonext/shared";
 import {
   Phone,
   PhoneIncoming,
@@ -36,45 +36,31 @@ import { VoicemailTranscript } from "@/components/calls/voicemail-transcript";
 import { avatarColorClass } from "@/components/shell/avatar-color";
 import { useT } from '@/i18n/provider';
 import type { Call } from "@/lib/api/types";
-import { useAiSettings } from "@/lib/api/ai-settings";
-import { useActiveCompany } from "@/lib/company/provider";
 import { callerName, callOutcomeLabel, isStillMissed, knownCaller } from "@/lib/format/call";
 import { RecordContextMenu } from "@/components/ui/record-menu";
 import { Timestamp } from "@/components/ui/timestamp";
 import { cn } from "@/lib/utils";
 
-/** #133: a small muted direction glyph on the meta line — at a glance,
- *  who called whom. Inbound misses get PhoneMissed, every other inbound
- *  call PhoneIncoming, outbound calls PhoneOutgoing. Muted always; the
- *  warning tint stays the OutcomePill's alone (accent budget #64). */
-function DirectionIcon({ call }: { call: Call }) {
+/** #133: a small direction glyph on the meta line, so who called whom reads at a
+ *  glance. It takes the colour of the words beside it. */
+function DirectionIcon({ call, missed }: { call: Call; missed: boolean }) {
   const incoming = call.outcome === "voicemail" ? Voicemail : PhoneIncoming;
   const received = call.outcome === "missed" ? PhoneMissed : incoming;
   const Icon = call.direction === "outbound" ? PhoneOutgoing : received;
   return (
     <Icon
       aria-hidden
-      className="size-3.5 shrink-0 text-app-muted-2"
+      className={cn("size-3.5 shrink-0", missed ? "text-app-clay" : "text-app-muted-2")}
       strokeWidth={1.75}
     />
   );
 }
 
-/** The one tinted element per row (accent budget): a call somebody still has
- *  to return. Nobody calls a blocked number back. */
-function OutcomePill({ call, blocked }: { call: Call; blocked: boolean }) {
+/** What happened. `missed` is the one tinted line in the list: a call somebody
+ *  still has to return, in the same red words as on the call's own page. */
+function OutcomeText({ call, missed }: { call: Call; missed: boolean }) {
   const t = useT();
   const label = callOutcomeLabel(call, t);
-  if (isStillMissed(call) && !blocked) {
-    // "Missed" / "Called, no answer" — fixed and short, so it never yields. `shrink-0`
-    // matters even here: a pill that shrinks breaks its text at the space and
-    // becomes a two-line rounded rect, which is worse than anything it saves.
-    return (
-      <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-app-clay/10 px-2 py-0.5 text-[11px] font-medium text-app-clay dark:bg-app-clay/15">
-        {label}
-      </span>
-    );
-  }
   // #566: THE one flexible element on this line, and the only one that can be
   // long — `callOutcomeLabel` renders "Answered by <display_name> · 4m 32s", and
   // display_name is capped at 80 characters (routes/me.ts), so this string
@@ -83,7 +69,10 @@ function OutcomePill({ call, blocked }: { call: Call; blocked: boolean }) {
   // now that it ellipsizes.
   return (
     <span
-      className="min-w-0 truncate text-[12.5px] text-muted-foreground"
+      className={cn(
+        "min-w-0 truncate text-[12.5px]",
+        missed ? "font-medium text-app-clay" : "text-muted-foreground",
+      )}
       title={label}
     >
       {label}
@@ -98,6 +87,8 @@ export function CallRow({ call }: { call: Call }) {
   // #712: one action list for the ⋯ button and the right-click menu. #734:
   // it holds every action that leaves the row, so the row draws only one.
   const { actions, dialogs, blocked } = useCallActions(call);
+  // Nobody calls a blocked number back, so theirs isn't waiting for anybody.
+  const missed = isStillMissed(call) && !blocked;
   const body = (
     <>
       <span
@@ -132,7 +123,6 @@ export function CallRow({ call }: { call: Call }) {
             rather than scrolling. Exactly one child is allowed to yield, and it
             is the outcome label. */}
         <span className="mt-0.5 flex min-w-0 items-center gap-2">
-          <DirectionIcon call={call} />
           {/* D43: honest carrier-screening label — quiet, never a color
               scream; the verdict itself came from the network.
 
@@ -149,7 +139,8 @@ export function CallRow({ call }: { call: Call }) {
               {screening}
             </span>
           )}
-          <OutcomePill call={call} blocked={blocked} />
+          <DirectionIcon call={call} missed={missed} />
+          <OutcomeText call={blocked ? { ...call, ended_reason: null, routing: null } : call} missed={missed} />
         </span>
         {/* D43: the message itself, playable in place. */}
         {call.outcome === "voicemail" && call.voicemail_seconds ? (
@@ -167,7 +158,6 @@ export function CallRow({ call }: { call: Call }) {
               intake={call.voicemail_intake}
               className="mt-1.5"
             />
-            {!hasVoicemailIntake(call.voicemail_intake) && <VoicemailIntakeSetup />}
             {/* What it says, for the times playing it is not an option: on a
                 roof, in a truck, next to a running compressor. The player
                 stays: the recording is the record, this is the shortcut. */}
@@ -189,22 +179,10 @@ export function CallRow({ call }: { call: Call }) {
 
   return (
     <RecordContextMenu actions={actions}>
-      <div className="relative flex items-start gap-[11px] border-b border-app-line-soft p-[11px] last:border-b-0">
+      <div className="relative flex items-start gap-[11px] border-b border-app-line-soft p-[11px] transition-colors duration-150 last:border-b-0 hover:bg-app-hover data-[state=open]:bg-app-hover">
         {body}
       </div>
     </RecordContextMenu>
-  );
-}
-
-function VoicemailIntakeSetup() {
-  const t = useT();
-  const { role } = useActiveCompany();
-  const settings = useAiSettings(role === "owner");
-  if (role !== "owner" || settings.data?.voicemail_intake !== false) return null;
-  return (
-    <Link href="/settings/ai#ai-intake" className="inline-flex min-h-8 items-center text-xs font-medium text-primary underline">
-      {t("shell.louIntakeName")}
-    </Link>
   );
 }
 

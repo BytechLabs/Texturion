@@ -595,7 +595,7 @@ object DomainStrings : AppStrings.Section {
         "domain.snoozePresetNextWeek" to "Next week",
         "domain.followUpPresetThreeDays" to "In 3 days",
         "domain.followUpPresetTwoWeeks" to "In 2 weeks",
-        "domain.snoozeFallback" to "Snoozed",
+        "domain.snoozeFallback" to "Reminder set",
 
         // ── How long before an appointment a reminder goes (#237) ────────────
         "domain.reminderOffsetDayBefore" to "The day before",
@@ -1174,7 +1174,7 @@ object DomainStrings : AppStrings.Section {
         "domain.snoozePresetNextWeek" to "Semaine prochaine",
         "domain.followUpPresetThreeDays" to "Dans 3 jours",
         "domain.followUpPresetTwoWeeks" to "Dans 2 semaines",
-        "domain.snoozeFallback" to "Reportée",
+        "domain.snoozeFallback" to "Rappel prévu",
 
         // ── How long before an appointment a reminder goes (#237) ────────────
         "domain.reminderOffsetDayBefore" to "La veille",

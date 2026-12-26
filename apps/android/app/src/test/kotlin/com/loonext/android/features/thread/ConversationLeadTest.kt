@@ -19,6 +19,13 @@ class ConversationLeadTest {
         cases.forEach { assertEquals(it.name, it.lead, conversationLead(it.facts)) }
     }
 
+    @Test
+    fun `a long text and a photo count for more than a short text`() {
+        assertEquals(3, linesOf("Ok", hasMedia = false))
+        assertEquals(5, linesOf("The kitchen faucet drips too, by the way. Could you look at that?", hasMedia = false))
+        assertEquals(10, linesOf("", hasMedia = true))
+    }
+
     private fun vectors(): File = generateSequence(File("").absoluteFile) { it.parentFile }
         .map { File(it, "packages/shared/vectors/conversation-lead.json") }
         .first { it.exists() }

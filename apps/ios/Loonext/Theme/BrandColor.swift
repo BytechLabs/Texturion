@@ -147,6 +147,9 @@ enum BrandColor {
     static let note = adaptive(light: 0xFDEBB4, dark: 0x3D3215)
     static let noteField = adaptive(light: 0xFFFAEA, dark: 0x2A220E)
     static let noteInk = adaptive(light: 0x3B2F0A, dark: 0xF5E8C0)
+    /// The text with a quote or a payment request never arrived.
+    static let failed = adaptive(light: 0x9C3222, dark: 0xE08E72)
+    static let failedInk = adaptive(light: 0xFFFAF8, dark: 0x1A1A1A)
     /// Owed or overdue.
     static let late = adaptive(light: 0xFDE0CA, dark: 0x4C2811)
     static let lateInk = adaptive(light: 0x742E04, dark: 0xFFD4B8)

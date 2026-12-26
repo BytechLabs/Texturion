@@ -1,6 +1,6 @@
 "use client";
 
-import { snoozePresets } from "@loonext/shared";
+import { laterKind, laterPresets } from "@loonext/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -199,19 +199,19 @@ export function useInboxShortcuts({
   if (picker) {
     const close = () => setPicker(null);
     if (picker.kind === "snooze") {
-      const presets = snoozePresets();
+      const kind = laterKind(rows.find((row) => row.id === picker.id)?.last_message?.direction);
       overlays = (
         <ShortcutPicker
-          title={t("inbox.shortcutPickSnooze")}
+          title={t("recordMenu.later")}
           empty=""
-          options={presets.map((p) => ({ id: String(p.at), label: p.label }))}
+          options={laterPresets(kind).map((p) => ({ id: String(p.at), label: p.label }))}
           onClose={close}
           onPick={(at) => {
             const until = new Date(Number(at)).toISOString();
             snooze.mutate(
-              { conversationId: picker.id, until, kind: "snooze" },
+              { conversationId: picker.id, until, kind },
               {
-                onSuccess: () => toastSnoozed(until, "snooze", t),
+                onSuccess: () => toastSnoozed(until, t),
                 onError: () => toast.error(t("inbox.shortcutFailed")),
               },
             );

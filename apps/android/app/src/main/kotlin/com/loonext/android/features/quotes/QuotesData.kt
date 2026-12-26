@@ -1,5 +1,6 @@
 package com.loonext.android.features.quotes
 
+import com.loonext.android.core.model.FailedText
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.time.parseServerTime
@@ -120,6 +121,7 @@ data class Quote(
     val created_at: String? = null,
     /** #722: what this member may do to the quote now (send); null from an older API. */
     val allowed_actions: List<String>? = null,
+    val failed_text: FailedText? = null,
     /** D223: when the customer was last texted a reminder. */
     val reminded_at: String? = null,
     /** Who it is for. */

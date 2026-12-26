@@ -39,6 +39,8 @@ export interface Quote {
   viewed_at: string | null;
   decided_at: string | null;
   created_at: string;
+  /** The text with it never arrived, and whether sending it again can help. */
+  failed_text?: { message_id: string; send_again: boolean } | null;
   /** D223: when the customer was last texted a reminder. */
   reminded_at?: string | null;
   /** Who it is for. Only the list answers it. */

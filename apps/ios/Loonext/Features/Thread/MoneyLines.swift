@@ -11,12 +11,12 @@ struct NextStep {
 
 /// One payment or one quote, in one line with its latest state.
 struct MoneyLine: Identifiable {
-    enum Tone { case plain, good, alert, late }
+    enum Tone { case plain, good, alert, late, failed }
 
     let id: String
     /// What needs somebody first: the lowest is the line that comes first.
     let rank: Int
-    let symbol: String
+    var symbol: String
     var tone: Tone = .plain
     let title: String
     let detail: String
@@ -26,6 +26,14 @@ struct MoneyLine: Identifiable {
     var more: [LineAction] = []
     /// The task they said yes to, while nobody has booked it: green, with its button.
     var toBook: String?
+
+    /// While a form is open its button is the only one, and what the others did is in the menu of their line.
+    var withoutButton: MoneyLine {
+        var line = self
+        line.more = (main?.actions ?? []) + more
+        line.main = nil
+        return line
+    }
 }
 
 extension [MoneyLine] {
@@ -46,6 +54,8 @@ private let linesShown = 3
 /// Mirrors `MoneyLines` in `apps/web/src/components/thread/use-money.tsx`.
 struct MoneyLines: View {
     let lines: [MoneyLine]
+    /// What the line under the name says, when it leads with one of these.
+    var lead: LeadLine?
 
     @Environment(\.appLocale) private var appLocale
     @State private var showsAll = false
@@ -54,7 +64,7 @@ struct MoneyLines: View {
         let hidden = lines.count - linesShown
         VStack(alignment: .leading, spacing: 0) {
             ForEach(showsAll ? lines : Array(lines.prefix(linesShown))) { line in
-                MoneyLineRow(line: line)
+                MoneyLineRow(line: line, lead: lead?.id == line.id ? lead : nil)
             }
             if hidden > 0 {
                 FoldButton(
@@ -69,20 +79,30 @@ struct MoneyLines: View {
     }
 }
 
-/// Beside a row of amounts one button gets pressed for the wrong amount, so what can be
-/// done is in the menu. Only work they said yes to has its button.
+/// Beside a row of amounts a button gets pressed for the wrong amount, so an amount keeps
+/// it in the menu unless the conversation leads with it.
 private struct MoneyLineRow: View {
     let line: MoneyLine
+    let lead: LeadLine?
 
     @Environment(\.appLocale) private var appLocale
 
+    private var step: NextStep? { lead?.step != nil || line.toBook != nil ? line.main : nil }
+    private var title: String { lead?.title ?? line.title }
+    private var detail: String { lead?.detail ?? line.detail }
+
     private var more: [LineAction] {
-        line.toBook != nil ? line.more : (line.main?.actions ?? []) + line.more
+        step != nil ? line.more : (line.main?.actions ?? []) + line.more
     }
 
     private var look: LeadTone? {
+        if let lead { return lead.tone }
         if line.toBook != nil { return .good }
-        return line.tone == .late ? .late : nil
+        switch line.tone {
+        case .late: return .late
+        case .failed: return .failed
+        case .plain, .good, .alert: return nil
+        }
     }
 
     private var quiet: Color { look?.ink.opacity(0.8) ?? BrandColor.muted500 }
@@ -92,20 +112,15 @@ private struct MoneyLineRow: View {
         switch line.tone {
         case .good: return BrandColor.olive
         case .alert: return NoteAmber.ink
-        case .plain, .late: return BrandColor.muted500
+        case .plain, .late, .failed: return BrandColor.muted500
         }
     }
 
     var body: some View {
-        if line.toBook != nil, let step = line.main {
-            HStack(spacing: 0) {
-                pressable
-                NextStepButton(step: step, tone: .good).padding(.trailing, 16)
-            }
-            .background(LeadTone.good.fill)
-        } else {
-            pressable.background(look?.fill ?? Color.clear)
-        }
+        WordsAndStep(step: step, tone: look ?? .plain) { pressable }
+            .padding(.horizontal, 16)
+            .padding(.bottom, step == nil ? 0 : 4)
+            .background(look?.fill ?? Color.clear)
     }
 
     @ViewBuilder
@@ -120,9 +135,13 @@ private struct MoneyLineRow: View {
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
-            .accessibilityLabel("\(line.title), \(line.detail)")
-            .accessibilityHint(AppStrings.translate(appLocale, "payments.moreFor", ["what": line.title]))
+            .accessibilityLabel("\(title), \(detail)")
+            .accessibilityHint(AppStrings.translate(appLocale, "payments.moreFor", ["what": title]))
         }
+    }
+
+    private var titled: Text {
+        more.isEmpty ? Text(title) : titleWithArrow(title, "chevron.down", color: quiet)
     }
 
     private var words: some View {
@@ -132,29 +151,20 @@ private struct MoneyLineRow: View {
                 .foregroundStyle(tint)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
-                    Text(line.title)
-                        .font(.golos(15, weight: .medium))
-                        .foregroundStyle(look?.ink ?? BrandColor.ink)
-                        .lineLimit(1)
-                    if !more.isEmpty {
-                        Image(systemName: "chevron.down")
-                            .font(.scaled(IconSize.small, weight: .medium))
-                            .foregroundStyle(quiet)
-                            .accessibilityHidden(true)
-                    }
-                }
-                Text(line.detail)
+                titled
+                    .font(.golos(15, weight: .medium))
+                    .foregroundStyle(look?.ink ?? BrandColor.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Text(detail)
                     .font(.golos(13))
                     .foregroundStyle(quiet)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .frame(minHeight: 48)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
@@ -166,7 +176,7 @@ struct NextStepButton: View {
 
     private var style: CapsuleButtonStyle {
         switch tone {
-        case .today: return CapsuleButtonStyle(fill: LeadTone.today.ink, label: LeadTone.today.fill)
+        case .today, .failed: return CapsuleButtonStyle(fill: tone.ink, label: tone.fill)
         case .good, .late, .note: return .filled
         case .plain: return .secondary
         }

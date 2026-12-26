@@ -24,7 +24,7 @@ object ThreadStrings : AppStrings.Section {
         // #287 — the quote strip. Lifted verbatim from web's catalogue so
         // the clients say one thing; pinned by QuoteCopyParityTest.
         "quotes.statusDraft" to
-            "Draft",
+            "Not sent",
         "quotes.statusSent" to
             "Not opened yet",
         "quotes.statusViewed" to
@@ -42,8 +42,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.markDeclined" to "They said no",
         "quotes.declineReason" to "Why they said no",
         "quotes.declineCrewDetail" to "The customer will no longer be able to accept this quote.",
-        "quotes.editDraft" to "Edit draft",
-        "quotes.deleteDraft" to "Delete draft",
+        "quotes.deleteDraft" to "Delete quote",
         "quotes.deleteDraftDetail" to "This removes the unsent quote from the conversation.",
         "quotes.statusExpired" to
             "Expired",
@@ -210,13 +209,10 @@ object ThreadStrings : AppStrings.Section {
         "thread.conversationDeletedHint" to "It stays in the Trash for 30 days.",
         "thread.restoreFailed" to "Couldn't restore it. Try again, or open Trash from your account.",
         // --- Mute and follow (#694) ------------------------------------------
-        "thread.muteMenu" to "Mute notifications",
-        "thread.muteHint" to "Keeps it in your inbox, without alerts",
         "thread.mute1h" to "For 1 hour",
         "thread.mute8h" to "For 8 hours",
         "thread.mute1w" to "For 1 week",
         "thread.muteForever" to "Until I unmute",
-        "thread.unmute" to "Unmute notifications",
         "thread.mutedBadge" to "Muted",
         "thread.following" to "Following",
         "thread.notUrgentToast" to "Not urgent any more",
@@ -249,14 +245,9 @@ object ThreadStrings : AppStrings.Section {
             "can reply as normal.",
 
         // --- Snooze (#293) ----------------------------------------------------
-        "thread.bringBackNow" to "Bring back now",
         "thread.cancelReminder" to "Cancel the reminder",
-        "thread.snoozeUntil" to "Snooze until",
-        "thread.snoozeHint" to "Hides it from your inbox until then",
-        "thread.remindMeToChase" to "Remind me to chase",
         "thread.pickADate" to "Pick a date…",
         "thread.remindMe" to "Remind me",
-        "thread.snooze" to "Snooze",
         "thread.whyOptional" to "Why? (optional)",
 
         // --- Pinned ------------------------------------------------------------
@@ -323,8 +314,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.summaryRetry" to "Try the catch-up again",
         "thread.summaryOffer" to "Catch me up",
         // #716: the one-line offer above the composer, and the pins' count label.
-        "thread.catchUpHint" to "Catch up on this conversation?",
-        "thread.catchUpRecap" to "Recap",
         "thread.notNow" to "Not now",
         "thread.summaryTruncated" to
             "The conversation is longer than this. Lou read the most recent part.",
@@ -343,7 +332,7 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Photos & files (#165 / #317) ------------------------------------------
         "thread.photosAndFiles" to "Photos and files",
-        "thread.galleryImages" to "Images",
+        "thread.galleryImages" to "Photos",
         "thread.galleryFiles" to "Files",
         "thread.noPhotosLoaded" to "No photos loaded yet.",
         "thread.noPhotosYet" to "No photos yet",
@@ -373,10 +362,15 @@ object ThreadStrings : AppStrings.Section {
         "thread.noteFrom" to "Note from {name}",
         "thread.task" to "Task",
         "thread.openTaskAria" to "Open the task: {title}",
-        "thread.leadPaid" to "Paid {amount}",
+        "thread.leadPaid" to "{amount} paid",
         "thread.leadDisputed" to "Disputed {amount}",
         "thread.leadSaidYes" to "Said yes to {amount}",
-        "thread.leadNotSent" to "Quote for {amount}, not sent",
+        "thread.leadSaidNo" to "Said no to {amount}",
+        "thread.leadWithdrawn" to "Quote for {amount}, withdrawn",
+        "thread.leadExpired" to "Quote for {amount}, expired",
+        "thread.leadNotSent" to "Quote for {amount}, not\u00A0sent",
+        "thread.leadQuoteFailed" to "Quote for {amount}, not\u00A0delivered",
+        "thread.leadRequestFailed" to "Request for {amount}, not\u00A0delivered",
         "thread.leadNoAnswer" to "Quote for {amount}, no answer yet",
         "thread.leadOwedDay" to "{amount} owed for 1 day",
         "thread.leadOwedDays" to "{amount} owed for {days} days",
@@ -385,7 +379,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.leadYouOnTheWay" to "You're on the way, about {time}",
         "thread.leadWasBooked" to "Was booked {when}",
         "thread.leadWasDue" to "Was due {when}",
-        "thread.showIt" to "Show it",
         "thread.openWorkAria" to "{line}. Open money, tasks and notes",
         "thread.workMoney" to "Money",
         "thread.workTasks" to "Tasks",
@@ -719,12 +712,9 @@ object ThreadStrings : AppStrings.Section {
         "thread.snoozeWhenTomorrow" to "tomorrow, {time}",
         "thread.snoozeWhenWeekday" to "{weekday}, {time}",
         "thread.snoozeWhenDate" to "{date}",
-        "thread.snoozeLeadBack" to "Snoozed, back {when}",
-        "thread.snoozeLeadChase" to "Chase {when}",
-        "thread.snoozeLeadSnoozedToast" to "Snoozed, back {when}",
-        "thread.snoozeLeadRemindToast" to "I'll remind you, back {when}",
+        "thread.snoozeLeadBack" to "Reminder {when}",
+        "thread.snoozeLeadToast" to "I'll remind you {when}",
         "thread.reminderCancelled" to "Reminder cancelled.",
-        "thread.backInYourInbox" to "Back in your inbox.",
         "thread.undo" to "Undo",
         "trash.viewTrash" to "View Trash",
 
@@ -857,7 +847,7 @@ object ThreadStrings : AppStrings.Section {
         // #287 — the quote strip. Lifted verbatim from web's catalogue so
         // the clients say one thing; pinned by QuoteCopyParityTest.
         "quotes.statusDraft" to
-            "Brouillon",
+            "Pas envoyé",
         "quotes.statusSent" to
             "Pas encore ouvert",
         "quotes.statusViewed" to
@@ -875,8 +865,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.markDeclined" to "Le client a dit non",
         "quotes.declineReason" to "Raison du non",
         "quotes.declineCrewDetail" to "Le client ne pourra plus accepter ce devis.",
-        "quotes.editDraft" to "Modifier le brouillon",
-        "quotes.deleteDraft" to "Supprimer le brouillon",
+        "quotes.deleteDraft" to "Supprimer le devis",
         "quotes.deleteDraftDetail" to "Le devis non envoyé sera retiré de la conversation.",
         "quotes.statusExpired" to
             "Expiré",
@@ -1044,13 +1033,10 @@ object ThreadStrings : AppStrings.Section {
         "thread.conversationDeleted" to "Conversation supprimée",
         "thread.conversationDeletedHint" to "Elle reste 30 jours dans la corbeille.",
         "thread.restoreFailed" to "Impossible de la restaurer. Réessayez, ou ouvrez la corbeille depuis votre compte.",
-        "thread.muteMenu" to "Mettre les notifications en sourdine",
-        "thread.muteHint" to "Le garde dans votre boîte, sans alertes",
         "thread.mute1h" to "Pendant 1 heure",
         "thread.mute8h" to "Pendant 8 heures",
         "thread.mute1w" to "Pendant 1 semaine",
         "thread.muteForever" to "Jusqu'à ce que je les réactive",
-        "thread.unmute" to "Réactiver les notifications",
         "thread.mutedBadge" to "En sourdine",
         "thread.following" to "Conversation suivie",
         "thread.notUrgentToast" to "Ce n'est plus urgent",
@@ -1083,14 +1069,9 @@ object ThreadStrings : AppStrings.Section {
             "pouvez répondre normalement.",
 
         // --- Snooze (#293) ----------------------------------------------------
-        "thread.bringBackNow" to "Ramener maintenant",
         "thread.cancelReminder" to "Annuler le rappel",
-        "thread.snoozeUntil" to "Reporter jusqu'à",
-        "thread.snoozeHint" to "Le retire de votre boîte jusque-là",
-        "thread.remindMeToChase" to "Me rappeler de relancer",
         "thread.pickADate" to "Choisir une date…",
         "thread.remindMe" to "Me rappeler",
-        "thread.snooze" to "Reporter",
         "thread.whyOptional" to "Pourquoi ? (facultatif)",
 
         // --- Pinned ------------------------------------------------------------
@@ -1155,8 +1136,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.summaryHide" to "Masquer",
         "thread.summaryRetry" to "Réessayer le résumé",
         "thread.summaryOffer" to "Faites-moi un résumé",
-        "thread.catchUpHint" to "Résumer cette conversation ?",
-        "thread.catchUpRecap" to "Résumé",
         "thread.notNow" to "Pas maintenant",
         "thread.summaryTruncated" to
             "La conversation est plus longue que ceci. Lou a lu la partie la " +
@@ -1176,7 +1155,7 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Photos & files (#165 / #317) ------------------------------------------
         "thread.photosAndFiles" to "Photos et fichiers",
-        "thread.galleryImages" to "Images",
+        "thread.galleryImages" to "Photos",
         "thread.galleryFiles" to "Fichiers",
         "thread.noPhotosLoaded" to "Aucune photo chargée pour l'instant.",
         "thread.noPhotosYet" to "Aucune photo pour l'instant",
@@ -1212,7 +1191,12 @@ object ThreadStrings : AppStrings.Section {
         "thread.leadPaid" to "{amount} payés",
         "thread.leadDisputed" to "{amount} contestés",
         "thread.leadSaidYes" to "A dit oui à {amount}",
-        "thread.leadNotSent" to "Devis de {amount}, pas envoyé",
+        "thread.leadSaidNo" to "A dit non à {amount}",
+        "thread.leadWithdrawn" to "Devis de {amount}, retiré",
+        "thread.leadExpired" to "Devis de {amount}, expiré",
+        "thread.leadNotSent" to "Devis de {amount}, pas\u00A0envoyé",
+        "thread.leadQuoteFailed" to "Devis de {amount}, non\u00A0livré",
+        "thread.leadRequestFailed" to "Demande de {amount}, non\u00A0livrée",
         "thread.leadNoAnswer" to "Devis de {amount}, sans réponse",
         "thread.leadOwedDay" to "{amount} dus depuis 1 jour",
         "thread.leadOwedDays" to "{amount} dus depuis {days} jours",
@@ -1221,7 +1205,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.leadYouOnTheWay" to "Vous êtes en route, vers {time}",
         "thread.leadWasBooked" to "Était prévu {when}",
         "thread.leadWasDue" to "Était à faire {when}",
-        "thread.showIt" to "Voir",
         "thread.openWorkAria" to "{line}. Ouvrir l'argent, les tâches et les notes",
         "thread.workMoney" to "Argent",
         "thread.workTasks" to "Tâches",
@@ -1584,12 +1567,9 @@ object ThreadStrings : AppStrings.Section {
         "thread.snoozeWhenTomorrow" to "demain, {time}",
         "thread.snoozeWhenWeekday" to "{weekday}, {time}",
         "thread.snoozeWhenDate" to "le {date}",
-        "thread.snoozeLeadBack" to "Reportée, de retour {when}",
-        "thread.snoozeLeadChase" to "Relancer {when}",
-        "thread.snoozeLeadSnoozedToast" to "Reportée, de retour {when}",
-        "thread.snoozeLeadRemindToast" to "Je vous le rappellerai, de retour {when}",
+        "thread.snoozeLeadBack" to "Rappel {when}",
+        "thread.snoozeLeadToast" to "Je vous le rappellerai {when}",
         "thread.reminderCancelled" to "Rappel annulé.",
-        "thread.backInYourInbox" to "De retour dans votre boîte de réception.",
         "thread.undo" to "Annuler",
         "trash.viewTrash" to "Voir la corbeille",
 

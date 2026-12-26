@@ -73,6 +73,8 @@ struct TaskItem: Codable, Sendable {
     var allowed_actions: [String]? = nil
     /// D236: what there is to do on it, in order.
     var checklist: [ChecklistLine]? = nil
+    /// On checklist rows: the open task this one waits for, by its title.
+    var blocked_by: String? = nil
 
     var checklistLines: [ChecklistLine] { checklist ?? [] }
     var priorityValue: TaskPriority { TaskPriority.from(priority) }
@@ -327,6 +329,8 @@ struct TaskDetail: Codable, Sendable {
     var source_call: TaskSourceCall? = nil
     /// #689: the contact a standalone task was linked to.
     var contact: TaskContact? = nil
+    /// The customer's newest conversation, for a task that hangs off none.
+    var customer_conversation_id: String? = nil
     /// #689 D: whether the caller follows this task. Optional with a default so
     /// the memberwise init stays source-compatible; nil reads as not following.
     var subscribed: Bool? = nil

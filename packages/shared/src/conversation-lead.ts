@@ -11,12 +11,18 @@
 /** How long after today's work was to start the question turns from "on my way" to "is it done". */
 export const WORK_UNDER_WAY_MINUTES = 30;
 
-/** With fewer texts than this after it, a note is still in sight at the bottom. */
-export const NOTE_OUT_OF_SIGHT = 3;
+/** About how many lines of a conversation a phone shows. */
+export const LINES_IN_SIGHT = 26;
+
+/** About how many lines a text or note takes up on a phone, with its photo and the space around it. */
+export function linesOf(body: string, hasMedia: boolean): number {
+  return 2 + Math.ceil(body.length / 32) + (hasMedia ? 8 : 0);
+}
 
 export type LeadKind =
   | "disputed"
   | "today"
+  | "undelivered"
   | "to_book"
   | "owed"
   | "overdue"
@@ -49,6 +55,8 @@ export interface LeadFacts {
     paid_at: string | null;
     /** Still owed, and long enough that a reminder is allowed or was sent. */
     late: boolean;
+    /** The text that asked for it never arrived. */
+    undelivered: boolean;
   }[];
   quotes: readonly {
     id: string;
@@ -57,6 +65,8 @@ export interface LeadFacts {
     to_book: boolean;
     can_send: boolean;
     can_remind: boolean;
+    /** The text with it never arrived. */
+    undelivered: boolean;
   }[];
   /** The open ones, soonest first. */
   tasks: readonly {
@@ -66,8 +76,8 @@ export interface LeadFacts {
     today_at: string | null;
     overdue: boolean;
   }[];
-  /** The newest note somebody else wrote, and how many texts and notes came after it. */
-  note: { id: string; created_at: string; said_since: number } | null;
+  /** The newest note somebody else wrote, and how many lines came after it. */
+  note: { id: string; created_at: string; lines_since: number } | null;
 }
 
 const after = (at: string | null, than: string | null) =>
@@ -78,13 +88,16 @@ export function conversationLead(facts: LeadFacts): Lead | null {
   const now = Date.parse(facts.now);
   const work = facts.tasks.find((task) => task.today);
   const underWay = work?.today_at ? now - Date.parse(work.today_at) >= WORK_UNDER_WAY_MINUTES * 60_000 : false;
-  const news = facts.note && facts.note.said_since >= NOTE_OUT_OF_SIGHT && after(facts.note.created_at, facts.seen_until)
+  // One that can still be read below isn't said again.
+  const news = facts.note && facts.note.lines_since >= LINES_IN_SIGHT && after(facts.note.created_at, facts.seen_until)
     ? facts.note
     : undefined;
 
   const candidates: [LeadKind, { id: string } | undefined][] = [
     ["disputed", facts.payments.find((payment) => payment.state === "disputed")],
     ["today", work],
+    // They were never asked, whatever else the quote or the payment says.
+    ["undelivered", facts.quotes.find((quote) => quote.undelivered) ?? facts.payments.find((payment) => payment.undelivered)],
     ["to_book", facts.quotes.find((quote) => quote.to_book)],
     ["owed", facts.payments.find((payment) => payment.late)],
     ["overdue", facts.tasks.find((task) => task.overdue)],

@@ -42,6 +42,19 @@ it("lists what the crew wrote, and none of what changed", async () => {
   expect(rows[1]).toContain("Done, she's happy");
 });
 
+it("folds the older notes once there are six", async () => {
+  apiFetch.mockResolvedValue({
+    data: [1, 2, 3, 4, 5, 6].map((n) => comment(`c${n}`, `Note ${n}`, `2026-11-10T1${n}:00:00Z`)),
+    next_cursor: null,
+  });
+  show(notes);
+  await expect(screen.findByText("Note 6")).resolves.toBeInstanceOf(Element);
+  expect(screen.queryByText("Note 2")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Show earlier" }));
+  expect(screen.getAllByRole("listitem")).toHaveLength(6);
+  expect(screen.queryByRole("button", { name: "Show earlier" })).toBeNull();
+});
+
 it("says nothing until somebody writes a note", async () => {
   apiFetch.mockResolvedValue({ data: [renamed], next_cursor: null });
   const { container } = show(notes);

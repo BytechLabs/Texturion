@@ -7,16 +7,15 @@ import { buildCallActions } from "@/components/calls/call-actions";
 import { buildContactActions } from "@/components/contacts/contact-record-actions";
 import { buildScheduledActions } from "@/components/scheduled/scheduled-view";
 import { buildTaskActions } from "@/components/tasks/task-actions";
-import {
-  buildConversationActions,
-} from "@/components/thread/conversation-actions";
+import { buildConversationActions } from "@/components/thread/conversation-actions";
+import type { ConversationActionsInput } from "@/components/thread/conversation-actions";
 import { buildMessageActions } from "@/components/thread/message-actions";
 import {
   RecordContextMenu,
   RecordOverflowMenu,
 } from "@/components/ui/record-menu";
 import { makeTranslate } from "@/i18n/translate";
-import { actionIds, submenuItems } from './types';
+import { actionIds, submenuItems, visibleActions } from './types';
 import type { RecordAction } from './types';
 
 // The builders live beside the surfaces that use them. Mocked so importing
@@ -91,8 +90,10 @@ describe("#712 conversation", () => {
       unread: false,
       muted: false,
       followed: false,
+      hears: true,
+      laterKind: "snooze" as const,
       snoozedUntil: null,
-      snoozeKind: null, urgent: false,
+      urgent: false,
       assignedUserId: null,
     },
     members: [{ id: "u-1", name: "Sam", isYou: true }],
@@ -105,15 +106,13 @@ describe("#712 conversation", () => {
     buildConversationActions({ ...base, viewer: { canWrite, canDelete } });
 
   expectOneList("owner on an inbox row", build(true, true), [
-    "open", "open-new-tab", "mark-unread", "assign", "close", "wait", "pin", "snooze",
-    "follow-up", "mute", "follow", "spam", "block", "delete",
+    "open", "open-new-tab", "mark-unread", "assign", "close", "pin", "later", "mute", "stop-block-delete",
   ]);
   expectOneList("member on an inbox row (no records.delete)", build(true, false), [
-    "open", "open-new-tab", "mark-unread", "assign", "close", "wait", "pin", "snooze",
-    "follow-up", "mute", "follow", "spam", "block",
+    "open", "open-new-tab", "mark-unread", "assign", "close", "pin", "later", "mute", "stop-block-delete",
   ]);
   expectOneList("read-only on an inbox row", build(false, false), [
-    "open", "open-new-tab", "mark-unread", "snooze", "follow-up", "mute", "follow",
+    "open", "open-new-tab", "mark-unread", "later", "mute",
   ]);
 
   const header = buildConversationActions({
@@ -123,18 +122,40 @@ describe("#712 conversation", () => {
     optOut: { optedOut: false, carrierEnforced: false },
   });
   expectOneList("owner in the thread header", header, [
-    "mark-unread", "catch-up", "assign", "close", "wait", "pin", "snooze", "follow-up",
-    "mute", "follow", "spam", "block", "delete", "opt-out",
+    "mark-unread", "catch-up", "assign", "close", "pin", "later", "mute", "stop-block-delete",
   ]);
 
-  it("follows the #710 grouping: state, then alerts, and the spam/block/delete group last", () => {
-    const list = actionIds(header);
-    const groupOf = (id: string) => header.find((a) => a.id === id)?.group;
-    expect(groupOf(list[0])).toBe("state");
-    expect(groupOf(list[list.length - 1])).toBe("danger");
-    expect(list.indexOf("mute")).toBeGreaterThan(list.indexOf("snooze"));
-    expect(list.indexOf("spam")).toBeGreaterThan(list.indexOf("follow"));
-    expect(header.find((a) => a.id === "delete")?.destructive).toBe(true);
+  const behind = (over: Partial<ConversationActionsInput>) => {
+    const list = buildConversationActions({ ...base, viewer: { canWrite: true, canDelete: true }, ...over });
+    return visibleActions(list).find((action) => action.id === "stop-block-delete")?.inside ?? [];
+  };
+
+  it("puts spam, block, stopping texts and delete behind one line, with only delete in red", () => {
+    const inside = behind({ optOut: { optedOut: false, carrierEnforced: false } });
+    expect(actionIds(inside)).toEqual(["spam", "block", "opt-out", "delete"]);
+    expect(inside.filter((action) => action.destructive).map((action) => action.id)).toEqual(["delete"]);
+    expect(actionIds(behind({ viewer: { canWrite: true, canDelete: false } }))).toEqual(["spam", "block"]);
+  });
+
+  expectOneList("a blocked spam sender: taking it back is one press, and delete needs no line of its own",
+    buildConversationActions({
+      ...base,
+      surface: { hasCatchUp: false },
+      state: { ...base.state, isSpam: true },
+      blocked: true,
+      viewer: { canWrite: true, canDelete: true },
+    }), ["mark-unread", "assign", "close", "pin", "later", "mute", "spam", "unblock", "delete"]);
+
+  it("offers one line about alerts, by what this person hears now", () => {
+    const alerts = (over: Partial<ConversationActionsInput["state"]>) => {
+      const list = buildConversationActions({ ...base, state: { ...base.state, ...over }, viewer: { canWrite: true, canDelete: true } });
+      return visibleActions(list).filter((action) => ["mute", "unmute", "follow"].includes(action.id))
+        .map((action) => [action.id, submenuItems(action).map((item) => item.id).includes("unfollow")]);
+    };
+    expect(alerts({})).toEqual([["mute", false]]);
+    expect(alerts({ followed: true })).toEqual([["mute", true]]);
+    expect(alerts({ hears: false })).toEqual([["follow", false]]);
+    expect(alerts({ muted: true })).toEqual([["unmute", false]]);
   });
 
   it("offers to take the urgent mark off only while it is on", () => {
@@ -144,7 +165,7 @@ describe("#712 conversation", () => {
     expect(actionIds(header)).not.toContain("not-urgent");
   });
 
-  it("swaps Snooze for Bring back while deferred, and the opt-out for the carrier note after a STOP", () => {
+  it("swaps Remind me later for Bring back while deferred, and the opt-out for the carrier note after a STOP", () => {
     const deferred = buildConversationActions({
       ...base,
       state: { ...base.state, snoozedUntil: "2026-12-01T09:00:00Z" },
@@ -153,8 +174,7 @@ describe("#712 conversation", () => {
     });
     const listed = actionIds(deferred);
     expect(listed).toContain("unsnooze");
-    expect(listed).not.toContain("snooze");
-    expect(listed).not.toContain("follow-up");
+    expect(listed).not.toContain("later");
     expect(listed).toContain("carrier-stop");
     expect(listed).not.toContain("opt-out");
     expect(listed).not.toContain("opt-in");
@@ -188,17 +208,20 @@ describe("#712 conversation", () => {
     expect(withMoves("closed", [])).not.toContain("reopen");
   });
 
-  it("#722: offers Mark as waiting, and Mark as open once it is", () => {
-    const withMoves = (status: "open" | "waiting" | "closed", allowedActions: string[]) =>
-      actionIds(buildConversationActions({
+  it("#722: offers to wait until they write back, and Mark as open once it does", () => {
+    const withMoves = (status: "open" | "waiting" | "closed", allowedActions: string[]) => {
+      const list = visibleActions(buildConversationActions({
         ...base,
         state: { ...base.state, status, allowedActions },
         viewer: { canWrite: true, canDelete: false },
       }));
-    expect(withMoves("open", ["mark_waiting", "close"])).toContain("wait");
+      return [...list.map((action) => action.id), ...list.filter((action) => action.id === "later").flatMap((action) => submenuItems(action).map((item) => item.id))];
+    };
+    expect(withMoves("open", ["mark_waiting", "close"])).toContain("reply");
+    expect(withMoves("open", ["mark_waiting", "close"])).not.toContain("stop-waiting");
     expect(withMoves("waiting", ["mark_open", "close"])).toContain("stop-waiting");
-    expect(withMoves("waiting", ["mark_open", "close"])).not.toContain("wait");
-    expect(withMoves("closed", ["reopen"])).not.toContain("wait");
+    expect(withMoves("waiting", ["mark_open", "close"])).not.toContain("reply");
+    expect(withMoves("closed", ["reopen"])).not.toContain("reply");
   });
 });
 

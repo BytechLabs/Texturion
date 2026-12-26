@@ -49,21 +49,6 @@ class ContactFilesTest {
     @get:Rule(order = 2)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    /** A sample photo on disk: a wall with a panel on it. */
-    private fun photo(n: Int): String {
-        val bitmap = Bitmap.createBitmap(240, 240, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.HSVToColor(floatArrayOf(30f + n * 40f, 0.25f, 0.85f)))
-        val panel = Paint().apply { color = Color.HSVToColor(floatArrayOf(200f + n * 20f, 0.3f, 0.45f)) }
-        canvas.drawRect(60f + n * 6, 40f, 180f, 210f, panel)
-        // Robolectric's pixel buffers have to be first used from this thread, not the loader's.
-        bitmap.copyPixelsToBuffer(IntBuffer.allocate(240 * 240))
-        return File.createTempFile("photo-$n", ".png").apply {
-            deleteOnExit()
-            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }.toURI().toString()
-    }
-
     private fun item(id: String, kind: String, name: String?, url: String) =
         """{"id":"$id","source":"task","kind":"$kind","file_name":${name?.let { "\"$it\"" }},
           "content_type":"${if (kind == "image") "image/png" else "application/pdf"}","size_bytes":48000,
@@ -75,7 +60,7 @@ class ContactFilesTest {
             """{"id":"k1","name":"Dana Whitfield","phone_e164":"+14165550188","opted_out":false,
               "created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z"}""",
         )
-        val items = (0 until photos).map { item("p$it", "image", "panel-$it.png", photo(it)) } +
+        val items = (0 until photos).map { item("p$it", "image", "panel-$it.png", samplePhoto(it)) } +
             item("f1", "file", "permit.pdf", "https://files.example/permit") +
             item("f2", "file", null, "https://files.example/2")
         server.answer(
@@ -168,4 +153,19 @@ class ContactFilesTest {
         show(photos = -1)
         waitFor("Photos and files from their texts, notes and tasks show here.")
     }
+}
+
+/** A sample photo on disk: a wall with a panel on it. */
+internal fun samplePhoto(n: Int): String {
+    val bitmap = Bitmap.createBitmap(240, 240, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(Color.HSVToColor(floatArrayOf(30f + n * 40f, 0.25f, 0.85f)))
+    val panel = Paint().apply { color = Color.HSVToColor(floatArrayOf(200f + n * 20f, 0.3f, 0.45f)) }
+    canvas.drawRect(60f + n * 6, 40f, 180f, 210f, panel)
+    // Robolectric's pixel buffers have to be first used from this thread, not the loader's.
+    bitmap.copyPixelsToBuffer(IntBuffer.allocate(240 * 240))
+    return File.createTempFile("photo-$n", ".png").apply {
+        deleteOnExit()
+        outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }.toURI().toString()
 }

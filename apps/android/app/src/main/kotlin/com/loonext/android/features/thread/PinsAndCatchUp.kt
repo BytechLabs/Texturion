@@ -2,6 +2,7 @@ package com.loonext.android.features.thread
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.PushPin
@@ -18,12 +19,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
@@ -43,9 +45,6 @@ import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.ui.common.AiOrb
 import com.loonext.android.ui.common.AiOrbState
-import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.theme.BrandColor
-import com.loonext.android.ui.theme.isDarkTheme
 
 /*
  * #716: pins as one collapsed row, and Lou's catch-up as one line above the
@@ -188,8 +187,8 @@ internal fun PinnedStack(
 
 /**
  * Lou offering a catch-up, as one line above the composer. It asks for nothing
- * by itself: Recap is the press that spends a call, and Not now is never a
- * dead end, because the conversation menu keeps Catch me up.
+ * by itself: pressing it is what spends a call, and putting it away is never a
+ * dead end, because the conversation menu keeps the same words.
  */
 @Composable
 internal fun CatchUpHint(
@@ -197,39 +196,33 @@ internal fun CatchUpHint(
     onNotNow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                if (isDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHigh
-                else BrandColor.Cream,
-            )
-            .padding(start = 14.dp, end = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = modifier.padding(horizontal = 18.dp, vertical = 3.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        AiOrb(state = AiOrbState.Idle, size = 14.dp)
-        Text(
-            t("thread.catchUpHint"),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        SecondaryButton(onClick = onRecap, compact = true) {
-            Text(
-                t("thread.catchUpRecap"),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            )
-        }
-        SecondaryButton(onClick = onNotNow, compact = true) {
-            Text(
-                t("thread.notNow"),
-                style = MaterialTheme.typography.labelMedium,
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50))
+                    .clickable(onClick = onRecap, role = Role.Button)
+                    .heightIn(min = 44.dp)
+                    .padding(start = 16.dp, end = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AiOrb(state = AiOrbState.Idle, size = 14.dp)
+                Text(t("recordMenu.catchUp"), style = MaterialTheme.typography.labelLarge)
+            }
+            IconButton(onClick = onNotNow, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    Icons.Outlined.Close,
+                    contentDescription = t("thread.notNow"),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(IconSize.Small),
+                )
+            }
         }
     }
 }

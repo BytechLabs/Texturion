@@ -128,7 +128,7 @@ it("lets a business without cards record what was paid and what is owed", () => 
   expect(screen.getByRole("button", { name: "Mark paid" })).toHaveProperty("disabled", true);
   fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "80" } });
   expect(screen.queryByText("They will receive:")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "They still owe it" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save as owed" }));
   expect(fixture.record).toHaveBeenCalledExactlyOnceWith(
     { id: expect.any(String), amountCents: 8000, description: "Work done", paidBy: null },
     expect.anything(),

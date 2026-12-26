@@ -140,7 +140,7 @@ internal class TaskEditor(
 
     fun setCustomer(customer: Contact) = change(
         shown = {
-            it.copy(contact_id = customer.id, contact = TaskContact(customer.id, customer.name), conversation_id = null)
+            it.copy(contact_id = customer.id, contact = TaskContact(customer.id, customer.name), conversation_id = null, customer_conversation_id = null)
         },
     ) { _, _ ->
         val conversationId = findConversation(graph.api, companyId, customer.id, customer.phone_e164)
@@ -149,7 +149,7 @@ internal class TaskEditor(
     }
 
     fun removeCustomer() = change(
-        shown = { it.copy(contact_id = null, contact = null, conversation_id = null) },
+        shown = { it.copy(contact_id = null, contact = null, conversation_id = null, customer_conversation_id = null) },
     ) { before, _ ->
         mutations.setCustomer(companyId, taskId, contactId = null, conversationId = null)
         refresh()

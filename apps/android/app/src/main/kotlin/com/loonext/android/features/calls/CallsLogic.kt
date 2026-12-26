@@ -136,9 +136,10 @@ fun callWhyLine(call: Call, locale: String? = null): String? =
  * outbound call, the answerer of an inbound one — so a crew's log doesn't
  * mis-attribute every member's call to whoever is looking. The bare
  * "You called"/"Answered" is the fallback for legacy rows with no actor.
- * A null outcome is a session still in flight.
+ * A null outcome is a session still in flight. [withReason] is false for a
+ * blocked caller, where why nobody answered is no news.
  */
-fun callOutcomeLabel(call: Call, locale: String? = null): String {
+fun callOutcomeLabel(call: Call, locale: String? = null, withReason: Boolean = true): String {
     val outbound = call.direction == "outbound"
     val duration = if (call.forward_seconds > 0) {
         ", ${formatCallDuration(call.forward_seconds, locale)}"
@@ -146,7 +147,7 @@ fun callOutcomeLabel(call: Call, locale: String? = null): String {
         ""
     }
     val actor = call.answered_by_name?.takeIf { it.isNotBlank() }
-    val why = callWhyLine(call, locale)?.let { ". $it" }.orEmpty()
+    val why = callWhyLine(call, locale)?.takeIf { withReason }?.let { ". $it" }.orEmpty()
     fun say(key: String): String = AppStrings.translate(locale, key)
 
     return when (call.outcome) {
@@ -283,8 +284,8 @@ fun callLooksSpam(result: String?, callerName: String?): Boolean {
 }
 
 /** The carrier's spam verdict as a label (web parity); anything else shows nothing. */
-fun screeningLabel(result: String?, callerName: String?): String? =
-    if (callLooksSpam(result, callerName)) "Spam likely" else null
+fun screeningLabel(result: String?, callerName: String?, locale: String? = null): String? =
+    if (callLooksSpam(result, callerName)) AppStrings.translate(locale, "shell.spamLikely") else null
 
 /** "0:42" / "12:04" / "1:02:33" — the live in-call timer. */
 fun formatTimer(elapsedMs: Long): String {

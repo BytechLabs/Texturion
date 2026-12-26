@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -44,12 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -58,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.loonext.android.AppGraph
-import com.loonext.android.BuildConfig
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.data.RecordDeletionRepository
 import com.loonext.android.core.i18n.AppStrings
@@ -306,6 +304,8 @@ private fun TaskDetailContent(
             }
         }
     }
+    fun unlink(link: TaskLink) =
+        changeLinks { references.repo.removeLink(companyId, task.id, link.task_id, link.relation) }
     val canWrite = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
     suspend fun deleteWords(item: TaskFeedItem) {
         if (item.kind != "note") {
@@ -415,14 +415,14 @@ private fun TaskDetailContent(
     // The first line is being written.
     var startsChecklist by remember { mutableStateOf(false) }
     val hasChecklist = startsChecklist || task.checklist.isNotEmpty()
-    val scroll = rememberScrollState()
+    val newestNote = remember { BringIntoViewRequester() }
     var showNewest by remember { mutableStateOf(false) }
-    LaunchedEffect(notes.items) {
+    LaunchedEffect(notes.items, waitingNotes.size) {
         if (!showNewest) return@LaunchedEffect
         showNewest = false
         // The new note has no height until the next frame.
         withFrameNanos {}
-        scroll.animateScrollTo(scroll.maxValue)
+        newestNote.bringIntoView()
     }
     Column(modifier.fillMaxSize()) {
         DetailTopBar(
@@ -435,7 +435,6 @@ private fun TaskDetailContent(
                 noAccess = noAccess,
                 canDelete = canDeleteRecords(role),
                 editor = editor,
-                onToggleDone = ::toggleDone,
                 onLink = { linking = it },
                 onDelete = { if (needsScopeChoice(task.repeat)) deleteAsk = DeleteAsk.Which else askOrDelete(null) },
             )
@@ -448,7 +447,7 @@ private fun TaskDetailContent(
                 modifier = Modifier.padding(horizontal = TASK_SIDE, vertical = 6.dp).announcesChanges(),
             )
         }
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 12.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             // Giving up on a change puts back what is saved.
             key(editor.undone) {
                 TaskTitle(task, noAccess, me.user_id, editor, onToggleDone = ::toggleDone)
@@ -463,6 +462,7 @@ private fun TaskDetailContent(
                 TaskDetailFields(
                     task = task,
                     noAccess = noAccess,
+                    blockers = { if (!noAccess) TaskBlockers(links, onOpenTask, onRemove = ::unlink) },
                     editor = editor,
                     choices = TaskChoices(
                         people = members?.filter { it.deactivated_at == null },
@@ -483,9 +483,7 @@ private fun TaskDetailContent(
                 TaskLinksSection(
                     links = links,
                     onOpenTask = onOpenTask,
-                    onRemove = { link ->
-                        changeLinks { references.repo.removeLink(companyId, task.id, link.task_id, link.relation) }
-                    },
+                    onRemove = ::unlink,
                     modifier = Modifier.padding(start = TASK_SIDE, end = TASK_SIDE, top = 20.dp),
                 )
             }
@@ -494,6 +492,40 @@ private fun TaskDetailContent(
             }
             if (!noAccess) {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    val taskFileIds = remember(task.attachments) { task.attachments.map { it.id }.toSet() }
+                    TaskNotesSection(
+                        notes = notes,
+                        waiting = waitingNotes,
+                        waitingNote = { row ->
+                            WaitingTaskNote(
+                                nameOf(me.user_id) ?: me.display_name.ifBlank { t("contactsTasks.you") },
+                                me.user_id,
+                                row.asWaitingNote(),
+                                onRetry = { graph.appScope.launch { graph.outbox.retry(row.localId) } },
+                                onDelete = { graph.appScope.launch { graph.outbox.store.remove(row.localId) } },
+                            )
+                        },
+                        newest = newestNote,
+                    ) { note ->
+                        val mine = note.author?.user_id == me.user_id
+                        TaskNote(
+                            item = note,
+                            author = note.author?.display_name?.ifBlank { null }
+                                ?: nameOf(note.author?.user_id)
+                                ?: t("contactsTasks.teammate"),
+                            canEdit = canWrite && mine,
+                            canDelete = canWrite && (mine || MemberRole.atLeast(role, MemberRole.ADMIN)),
+                            mutations = mutations,
+                            saves = graph.appScope,
+                            companyId = companyId,
+                            taskId = task.id,
+                            onDelete = { deleteWords(note) },
+                            onChanged = onChanged,
+                            onError = editor::report,
+                            references = references,
+                            taskFileIds = taskFileIds,
+                        )
+                    }
                     TaskSourceBlock(
                         task,
                         Modifier.padding(horizontal = TASK_SIDE),
@@ -515,39 +547,6 @@ private fun TaskDetailContent(
                         },
                         canDeleteFile = { canDeleteFile(role, me.user_id, it.uploaded_by_user_id) },
                     )
-                    val taskFileIds = remember(task.attachments) { task.attachments.map { it.id }.toSet() }
-                    TaskNotesSection(
-                        notes = notes,
-                        waiting = waitingNotes,
-                        waitingNote = { row ->
-                            WaitingTaskNote(
-                                nameOf(me.user_id) ?: me.display_name.ifBlank { t("contactsTasks.you") },
-                                me.user_id,
-                                row.asWaitingNote(),
-                                onRetry = { graph.appScope.launch { graph.outbox.retry(row.localId) } },
-                                onDelete = { graph.appScope.launch { graph.outbox.store.remove(row.localId) } },
-                            )
-                        },
-                    ) { note ->
-                        val mine = note.author?.user_id == me.user_id
-                        TaskNote(
-                            item = note,
-                            author = note.author?.display_name?.ifBlank { null }
-                                ?: nameOf(note.author?.user_id)
-                                ?: t("contactsTasks.teammate"),
-                            canEdit = canWrite && mine,
-                            canDelete = canWrite && (mine || MemberRole.atLeast(role, MemberRole.ADMIN)),
-                            mutations = mutations,
-                            saves = graph.appScope,
-                            companyId = companyId,
-                            taskId = task.id,
-                            onDelete = { deleteWords(note) },
-                            onChanged = onChanged,
-                            onError = editor::report,
-                            references = references,
-                            taskFileIds = taskFileIds,
-                        )
-                    }
                     TaskLog(
                         graph = graph,
                         companyId = companyId,
@@ -635,12 +634,9 @@ private fun TaskDetailMenu(
     noAccess: Boolean,
     canDelete: Boolean,
     editor: TaskEditor,
-    onToggleDone: () -> Unit,
     onLink: (relation: String) -> Unit,
     onDelete: () -> Unit,
 ) {
-    val haptics = rememberHaptics()
-    val clipboard = LocalClipboardManager.current
     var open by remember { mutableStateOf(false) }
     val hasDate = task.scheduled_at != null || task.due_at != null || task.due_on != null
     val canConfirm = !noAccess && (task.confirmed_at != null || (!task.done && hasDate))
@@ -650,7 +646,7 @@ private fun TaskDetailMenu(
             hasAccess = !noAccess,
             canDelete = canDelete,
             canOpen = false,
-            canCopyLink = true,
+            canCopyLink = false,
             allowedActions = task.allowed_actions,
             canMoveDue = false,
             confirmed = if (canConfirm) task.confirmed_at != null else null,
@@ -658,7 +654,8 @@ private fun TaskDetailMenu(
             canLink = !noAccess,
             canRemoveCustomer = !noAccess && task.contact != null && !task.isFromSource(),
         ),
-    )
+        // Its circle is beside this menu.
+    ).filter { it.id != TaskActionId.DONE }
     Box {
         PaperIconButton(
             icon = Icons.Outlined.MoreHoriz,
@@ -671,11 +668,6 @@ private fun TaskDetailMenu(
             actions = actions,
             onSelect = { action, choice ->
                 when (action) {
-                    TaskActionId.COPY_LINK -> {
-                        haptics.tap()
-                        clipboard.setText(AnnotatedString(taskLink(BuildConfig.APP_ORIGIN, task.id)))
-                    }
-                    TaskActionId.DONE -> onToggleDone()
                     TaskActionId.CONFIRMED -> editor.toggleConfirmed()
                     TaskActionId.LINK -> choice?.let(onLink)
                     TaskActionId.REMOVE_CUSTOMER -> editor.removeCustomer()
@@ -747,6 +739,7 @@ private fun TaskDetail.isFromSource() = message_id != null || source_call != nul
 private fun TaskDetailFields(
     task: TaskDetail,
     noAccess: Boolean,
+    blockers: @Composable () -> Unit,
     editor: TaskEditor,
     choices: TaskChoices,
     references: ReferenceSource,
@@ -810,6 +803,7 @@ private fun TaskDetailFields(
         done = task.done,
         onAddChecklist = onAddChecklist,
         onBook = if (noAccess || task.done || bookedAt != null) null else ({ onPlan(PlannerStart(day = null, bookTask = task.id)) }),
+        blockers = blockers,
         booking = if (noAccess || bookedAt == null) {
             null
         } else {
@@ -830,7 +824,7 @@ private fun TaskDetailFields(
         bookedDay = bookedAt?.atZone(now.zone)?.toLocalDate(),
         dueMarks = marks.takeIf { bookedAt == null },
         onOpenCustomer = task.contact?.let { contact -> onOpenContact?.let { open -> { open(contact.id) } } },
-        onOpenConversation = task.conversation_id?.takeUnless { noAccess }
+        onOpenConversation = (task.conversation_id ?: task.customer_conversation_id)?.takeUnless { noAccess }
             ?.let { id -> onOpenConversation?.let { open -> { open(id, null) } } },
         reminder = { CustomerReminder(task, due, now, onChange = editor::setReminders) },
         references = references.takeUnless { noAccess },

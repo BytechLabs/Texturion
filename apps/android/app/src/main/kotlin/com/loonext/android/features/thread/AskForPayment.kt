@@ -255,7 +255,7 @@ fun AskForPayment(
                 description = it.take(Payments.DESCRIPTION_MAX)
                 idempotencyKey = UUID.randomUUID().toString()
             },
-            modifier = Modifier.fillMaxWidth().padding(end = 48.dp),
+            modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
             singleLine = true,
             label = { Text(t("payments.descriptionLabel")) },
         )

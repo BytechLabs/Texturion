@@ -872,6 +872,8 @@ export interface Message {
   error_reason?: string | null;
   error_detail: string | null;
   telnyx_message_id: string | null;
+  /** A quote, a payment request or photos went with it as a private link. */
+  public_link_ids?: readonly (string | null)[] | null;
   /** D14 done state — set/cleared together by PATCH /v1/messages/:id. */
   done_at: string | null;
   done_by_user_id: string | null;
@@ -1349,6 +1351,8 @@ export interface TaskContactLocation {
  */
 export interface ChecklistTask extends Task {
   attachment_count: number;
+  /** The open task this one waits for, by its title. */
+  blocked_by?: string | null;
 }
 
 /** A resolved profile embedded in the task detail (routes/tasks.ts). */
@@ -1583,6 +1587,8 @@ export interface TaskDetail extends Task {
    * text/reply affordance is hidden at 'note'.
    */
   viewer_level: "text" | "note" | "none";
+  /** The customer's newest conversation, for a task that hangs off none. Optional for older servers. */
+  customer_conversation_id?: string | null;
   /** #689 D: whether the caller follows this task (gets a push when it changes). */
   subscribed: boolean;
 }

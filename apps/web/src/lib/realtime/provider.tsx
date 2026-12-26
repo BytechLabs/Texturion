@@ -646,6 +646,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       // Which conversations hold the message, and whether it was done there.
       const owners = new Set<string>();
       let wasDone: boolean | undefined;
+      let wasFailed: boolean | undefined;
       for (const query of queryClient
         .getQueryCache()
         .findAll({ queryKey: keys.threads(companyId) })) {
@@ -657,6 +658,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         // keys.thread(companyId, id) === [companyId, "messages", id]
         owners.add(query.queryKey[2] as string);
         wasDone ??= cached.done_at != null;
+        wasFailed ??= cached.status === "failed";
       }
       for (const query of queryClient
         .getQueryCache()
@@ -668,6 +670,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         if (!detail || !cached) continue;
         owners.add(detail.id);
         wasDone ??= cached.done_at != null;
+        wasFailed ??= cached.status === "failed";
       }
 
       // Delivery, done and pin state never move the bell; a done change refreshes the queue below.
@@ -717,6 +720,13 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           if (listed !== nowPinned) {
             void queryClient.invalidateQueries({ queryKey: query.queryKey });
           }
+        }
+      }
+      // A quote or a payment request says whether the text with it arrived.
+      if (wasFailed !== undefined && (patch.status === "failed") !== wasFailed) {
+        for (const conversationId of owners) {
+          refreshSoon(keys.quotes.forConversation(companyId, conversationId));
+          refreshSoon(keys.payments.requests(companyId, conversationId));
         }
       }
       // AUDITABLE (§4.2/§4.3): a done toggle writes a message_done /

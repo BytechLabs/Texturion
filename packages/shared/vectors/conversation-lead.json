@@ -21,7 +21,8 @@
           "id": "p1",
           "state": "requested",
           "paid_at": null,
-          "late": false
+          "late": false,
+          "undelivered": false
         }
       ],
       "quotes": [
@@ -30,7 +31,8 @@
           "status": "sent",
           "to_book": false,
           "can_send": false,
-          "can_remind": false
+          "can_remind": false,
+          "undelivered": false
         }
       ],
       "tasks": [
@@ -58,7 +60,8 @@
           "id": "p1",
           "state": "requested",
           "paid_at": null,
-          "late": false
+          "late": false,
+          "undelivered": false
         }
       ],
       "quotes": [
@@ -67,7 +70,8 @@
           "status": "sent",
           "to_book": false,
           "can_send": false,
-          "can_remind": false
+          "can_remind": false,
+          "undelivered": false
         }
       ],
       "tasks": [],
@@ -90,7 +94,8 @@
           "status": "viewed",
           "to_book": false,
           "can_send": false,
-          "can_remind": false
+          "can_remind": false,
+          "undelivered": false
         }
       ],
       "tasks": [],
@@ -111,13 +116,15 @@
           "id": "p1",
           "state": "requested",
           "paid_at": null,
-          "late": true
+          "late": true,
+          "undelivered": false
         },
         {
           "id": "p2",
           "state": "disputed",
           "paid_at": null,
-          "late": false
+          "late": false,
+          "undelivered": false
         }
       ],
       "quotes": [],
@@ -148,7 +155,8 @@
           "status": "accepted",
           "to_book": true,
           "can_send": false,
-          "can_remind": false
+          "can_remind": false,
+          "undelivered": false
         }
       ],
       "tasks": [
@@ -243,6 +251,93 @@
     }
   },
   {
+    "name": "a quote whose text never arrived comes before a payment that came in",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "paid",
+          "paid_at": "2026-11-12T14:00:00Z",
+          "late": false,
+          "undelivered": false
+        }
+      ],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "draft",
+          "to_book": false,
+          "can_send": true,
+          "can_remind": false,
+          "undelivered": true
+        }
+      ],
+      "tasks": [],
+      "note": null
+    },
+    "lead": {
+      "kind": "undelivered",
+      "id": "q1"
+    }
+  },
+  {
+    "name": "a request for money whose text never arrived, before it is late",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "requested",
+          "paid_at": null,
+          "late": true,
+          "undelivered": true
+        }
+      ],
+      "quotes": [],
+      "tasks": [],
+      "note": null
+    },
+    "lead": {
+      "kind": "undelivered",
+      "id": "p1"
+    }
+  },
+  {
+    "name": "today's work comes before a quote whose text never arrived",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "sent",
+          "to_book": false,
+          "can_send": false,
+          "can_remind": false,
+          "undelivered": true
+        }
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": true,
+          "today_at": "2026-11-12T18:00:00Z",
+          "overdue": false
+        }
+      ],
+      "note": null
+    },
+    "lead": {
+      "kind": "today",
+      "id": "t1",
+      "under_way": false
+    }
+  },
+  {
     "name": "a yes with no day comes before money",
     "facts": {
       "now": "2026-11-12T15:00:00Z",
@@ -252,7 +347,8 @@
           "id": "p1",
           "state": "requested",
           "paid_at": null,
-          "late": true
+          "late": true,
+          "undelivered": false
         }
       ],
       "quotes": [
@@ -261,7 +357,8 @@
           "status": "accepted",
           "to_book": true,
           "can_send": false,
-          "can_remind": false
+          "can_remind": false,
+          "undelivered": false
         }
       ],
       "tasks": [],
@@ -282,13 +379,15 @@
           "id": "p1",
           "state": "requested",
           "paid_at": null,
-          "late": false
+          "late": false,
+          "undelivered": false
         },
         {
           "id": "p2",
           "state": "requested",
           "paid_at": null,
-          "late": true
+          "late": true,
+          "undelivered": false
         }
       ],
       "quotes": [],
@@ -331,7 +430,7 @@
       "note": {
         "id": "n1",
         "created_at": "2026-11-12T14:00:00Z",
-        "said_since": 3
+        "lines_since": 26
       }
     },
     "lead": {
@@ -349,7 +448,8 @@
           "id": "p1",
           "state": "paid",
           "paid_at": "2026-11-12T14:30:00Z",
-          "late": false
+          "late": false,
+          "undelivered": false
         }
       ],
       "quotes": [],
@@ -357,7 +457,7 @@
       "note": {
         "id": "n1",
         "created_at": "2026-11-12T14:00:00Z",
-        "said_since": 3
+        "lines_since": 26
       }
     },
     "lead": {
@@ -376,7 +476,7 @@
       "note": {
         "id": "n1",
         "created_at": "2026-11-12T08:00:00Z",
-        "said_since": 3
+        "lines_since": 26
       }
     },
     "lead": null
@@ -392,7 +492,7 @@
       "note": {
         "id": "n1",
         "created_at": "2026-11-12T14:00:00Z",
-        "said_since": 2
+        "lines_since": 25
       }
     },
     "lead": null
@@ -408,7 +508,7 @@
       "note": {
         "id": "n1",
         "created_at": "2026-01-02T08:00:00Z",
-        "said_since": 3
+        "lines_since": 26
       }
     },
     "lead": {
@@ -426,7 +526,8 @@
           "id": "p1",
           "state": "paid",
           "paid_at": "2026-11-12T14:30:00Z",
-          "late": false
+          "late": false,
+          "undelivered": false
         }
       ],
       "quotes": [
@@ -435,7 +536,8 @@
           "status": "draft",
           "to_book": false,
           "can_send": true,
-          "can_remind": false
+          "can_remind": false,
+          "undelivered": false
         }
       ],
       "tasks": [],
@@ -456,7 +558,8 @@
           "id": "p1",
           "state": "paid",
           "paid_at": "2026-11-12T08:30:00Z",
-          "late": false
+          "late": false,
+          "undelivered": false
         }
       ],
       "quotes": [],
@@ -477,14 +580,16 @@
           "status": "sent",
           "to_book": false,
           "can_send": false,
-          "can_remind": true
+          "can_remind": true,
+          "undelivered": false
         },
         {
           "id": "q2",
           "status": "draft",
           "to_book": false,
           "can_send": true,
-          "can_remind": false
+          "can_remind": false,
+          "undelivered": false
         }
       ],
       "tasks": [],
@@ -507,7 +612,8 @@
           "status": "draft",
           "to_book": false,
           "can_send": false,
-          "can_remind": false
+          "can_remind": false,
+          "undelivered": false
         }
       ],
       "tasks": [],
@@ -527,14 +633,16 @@
           "status": "viewed",
           "to_book": false,
           "can_send": false,
-          "can_remind": false
+          "can_remind": false,
+          "undelivered": false
         },
         {
           "id": "q2",
           "status": "sent",
           "to_book": false,
           "can_send": false,
-          "can_remind": true
+          "can_remind": true,
+          "undelivered": false
         }
       ],
       "tasks": [],

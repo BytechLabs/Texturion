@@ -58,18 +58,18 @@ const note = (id: string, hours: number, over: Record<string, unknown> = {}) =>
 
 const onJump = vi.fn();
 
-function Screen({ onToggle }: { onToggle: () => void }) {
+function Screen({ onToggle, wide }: { onToggle: () => void; wide?: boolean }) {
   const money = useMoney({ conversationId: "c1", contactLocale: null, onOpenForm: () => {} });
   const work = useWork({
     conversation: { id: "c1", last_read_at: from(-30) } as ConversationDetail,
-    money, contactLocale: null, canText: true, onShowNote: onJump,
+    money, contactLocale: null, canText: true, wide, onShowNote: onJump,
   });
   return (
     <>
       <div data-testid="bar"><WorkBar lead={work.lead} onOpen={onToggle} /></div>
       <div data-testid="panel">
         <WorkPanel
-          who={["(415) 556-0111", "1214 Cypress Ave"]} tags={[]} memo="Two labs in the yard" conversationId="c1" work={work} money={money} leads canAddTasks hasFiles onJump={onJump}
+          who={["(415) 556-0111", "1214 Cypress Ave"]} tags={[]} memo="Two labs in the yard" conversationId="c1" work={work} money={money} canAddTasks hasFiles
           onOpenGallery={vi.fn()} onOpenHistory={vi.fn()} onOpenDetails={vi.fn()}
         />
       </div>
@@ -77,12 +77,12 @@ function Screen({ onToggle }: { onToggle: () => void }) {
   );
 }
 
-async function show(given: { payments?: unknown[]; quotes?: unknown[]; tasks?: unknown[]; messages?: unknown[] }) {
+async function show({ wide, ...given }: { payments?: unknown[]; quotes?: unknown[]; tasks?: unknown[]; messages?: unknown[]; wide?: boolean }) {
   answers.current = given;
   const onToggle = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <TooltipProvider><Screen onToggle={onToggle} /></TooltipProvider>
+      <TooltipProvider><Screen onToggle={onToggle} wide={wide} /></TooltipProvider>
     </QueryClientProvider>,
   );
   await waitFor(() => expect(apiFetch.mock.calls.length).toBeGreaterThan(4));
@@ -143,6 +143,29 @@ it("offers On my way on the day of a visit, and says what the press will send", 
   await waitFor(() => expect(apiFetch.mock.calls.find(([path]) => path === "/v1/messages/send")?.[1].body.body).toContain("about 20 minutes"));
 });
 
+it("keeps the button of what leads in the list, and no button for ticking a task that has its box", async () => {
+  const mine = { assignee_ids: ["me"], assigned_user_id: "me" };
+  const { panel } = await show({ payments: [owed()], tasks: [task({ scheduled_at: from(1), ...mine }), task({ id: "t2", title: "Order the filters" })] });
+  await expect(panel.findByRole("button", { name: "On my way" })).resolves.toBeInstanceOf(Element);
+  // What they owe can wait while somebody has to be on the road.
+  expect(panel.queryByRole("button", { name: "Mark paid" })).toBeNull();
+  cleanup();
+  const late = await show({ tasks: [task({ scheduled_at: from(-30), ...mine })] });
+  await late.panel.findByText("Swap the water heater");
+  expect(late.panel.queryByRole("button", { name: "Mark done" })).toBeNull();
+});
+
+it.each([
+  ["declined", "Said no to $1,800"],
+  ["withdrawn", "Quote for $1,800, withdrawn"],
+  ["expired", "Quote for $1,800, expired"],
+])("says in the title how a quote ended: %s", async (status, title) => {
+  const ended = quote({ status, effective_status: status, decided_at: from(-2), allowed_actions: ["revise"], task: null });
+  const { panel } = await show({ quotes: [ended] });
+  await expect(panel.findByText(title)).resolves.toBeInstanceOf(Element);
+  expect(panel.getByText("Water heater")).toBeInstanceOf(Element);
+});
+
 it("shows the crew who is on the way, and doesn't offer to say it again", async () => {
   const said20 = said("m1", 0, { direction: "outbound", body: "On my way - about 20 minutes.", status: "delivered", sent_by_user_id: "sam" });
   const visit = task({ scheduled_at: from(1), assignee_ids: ["me"], assigned_user_id: "me" });
@@ -181,10 +204,60 @@ it("says everything they owe when that is more than one amount", async () => {
   expect(screen.getByRole("menuitem", { name: "Paid in cash" })).toBeInstanceOf(Element);
 });
 
+const paid = () => owed({ status: "paid", state: "paid", paid_at: from(-1), allowed_actions: [] });
+const chat = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((ago) => said(`m${ago}`, -ago));
+
+it("leads with a quote whose text never arrived, before a payment that came in, and sends it again", async () => {
+  const lost = quote({ status: "draft", effective_status: "draft", task: null, allowed_actions: ["send"], failed_text: { message_id: "m10", send_again: true } });
+  const { bar, panel } = await show({ quotes: [lost], payments: [paid()], messages: chat });
+  await expect(bar.findByText("Quote for $1,800, not delivered")).resolves.toBeInstanceOf(Element);
+  expect(panel.getByText("Quote for $1,800, not delivered")).toBeInstanceOf(Element);
+  fireEvent.click(bar.getByRole("button", { name: "Send again" }));
+  await waitFor(() => expect(apiFetch.mock.calls.map(([path]) => path)).toContain("/v1/messages/m10/retry"));
+});
+
+it("has one button to press while a new quote is being written", async () => {
+  const lost = quote({ status: "draft", effective_status: "draft", task: null, allowed_actions: ["edit"], failed_text: { message_id: "m10", send_again: true } });
+  const { panel } = await show({ quotes: [lost], messages: chat });
+  await expect(panel.findByRole("button", { name: "Send again" })).resolves.toBeInstanceOf(Element);
+  fireEvent.keyDown(panel.getByRole("button", { name: "Send a quote or ask for a payment" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "New quote" }));
+  await expect(panel.findByLabelText("The work")).resolves.toBeInstanceOf(Element);
+  expect(panel.queryByRole("button", { name: "Send again" })).toBeNull();
+  fireEvent.keyDown(panel.getByRole("button", { name: /^More for Quote for/ }), { key: "Enter" });
+  await expect(screen.findByRole("menuitem", { name: "Send again" })).resolves.toBeInstanceOf(Element);
+});
+
+it("leaves sending it again to the text while that is in sight, and keeps it in the list's menu", async () => {
+  const lost = quote({ status: "sent", effective_status: "sent", task: null, allowed_actions: ["remind", "withdraw"], failed_text: { message_id: "m2", send_again: true } });
+  const { bar, panel } = await show({ quotes: [lost], messages: chat });
+  await expect(bar.findByText("Quote for $1,800, not delivered")).resolves.toBeInstanceOf(Element);
+  expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
+  fireEvent.keyDown(panel.getByRole("button", { name: /^More for Quote for \$1,800, not\sdelivered/ }), { key: "Enter" });
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Send again", "Withdraw"]);
+});
+
+it("says when a request for money never arrived, and still takes that it was paid", async () => {
+  const { bar, panel } = await show({ payments: [owed({ failed_text: { message_id: "m1", send_again: false } })], messages: chat });
+  await expect(bar.findByText("Request for $450, not delivered")).resolves.toBeInstanceOf(Element);
+  fireEvent.keyDown(panel.getByRole("button", { name: /^More for Request for \$450/ }), { key: "Enter" });
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(expect.arrayContaining(["Paid in cash"]));
+  expect(screen.queryByRole("menuitem", { name: "Send again" })).toBeNull();
+});
+
+it("doesn't repeat a note on a computer, where more of the conversation is in sight", async () => {
+  const messages = [...chat, note("n1", -10)];
+  const { panel } = await show({ messages, wide: true });
+  await panel.findByRole("button", { name: /^Notes/ });
+  expect(screen.queryByText("Sam: Gate code is 7730")).toBeNull();
+  expect(panel.queryByText("Gate code is 7730")).toBeNull();
+});
+
 it("shows a teammate's note that has gone out of sight, and takes you to it", async () => {
-  const { bar } = await show({ messages: [said("m3", -1), said("m2", -2), said("m1", -3), note("n1", -4)] });
+  const { panel, bar } = await show({ messages: [...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((ago) => said(`m${ago}`, -ago)), note("n1", -10)] });
   await expect(bar.findByText("Sam: Gate code is 7730")).resolves.toBeInstanceOf(Element);
-  fireEvent.click(bar.getByRole("button", { name: "Show it" }));
+  // The list is open at it, without asking.
+  fireEvent.click(panel.getByRole("button", { name: /Gate code is 7730/ }));
   expect(onJump).toHaveBeenCalledWith("n1");
   // Seen now, so it stops leading.
   await waitFor(() => expect(bar.queryByRole("button")).toBeNull());
@@ -210,6 +283,22 @@ it("lists the money, the tasks and the notes, each thing once", async () => {
   fireEvent.click(panel.getByRole("button", { name: /^Notes/ }));
   fireEvent.click(panel.getByRole("button", { name: /Gate code is 7730/ }));
   expect(onJump).toHaveBeenCalledWith("n1");
+});
+
+it("says which task waits for another, and not that it is urgent", async () => {
+  const { panel } = await show({ tasks: [task({ title: "Fix the steps", priority: "urgent", blocked_by: "Order the lumber" })] });
+  await expect(panel.findByText("Blocked by")).resolves.toBeInstanceOf(Element);
+  expect(panel.getByText("Blocked by").closest("li")?.textContent).toContain("Order the lumber");
+  expect(panel.queryByText("Urgent")).toBeNull();
+});
+
+it("says which task is urgent", async () => {
+  const { panel } = await show({
+    tasks: [task({ title: "Fix the steps", priority: "urgent" }), task({ id: "t2", title: "Swap the faucet", priority: "normal" })],
+  });
+  await expect(panel.findByText("Fix the steps")).resolves.toBeInstanceOf(Element);
+  expect(panel.getAllByText("Urgent")).toHaveLength(1);
+  expect(panel.getByText("Urgent").closest("li")?.textContent).toContain("Fix the steps");
 });
 
 it("keeps the notes folded, with their details first and the finished ones last", async () => {

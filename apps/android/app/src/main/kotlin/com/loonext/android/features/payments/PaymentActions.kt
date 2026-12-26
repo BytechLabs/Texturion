@@ -64,6 +64,8 @@ class PaymentChanger(
     private val locale: String,
     private val onNotice: (String) -> Unit,
     private val onUndoable: (String, () -> Unit) -> Unit,
+    /** Sends the text that asked for it again. */
+    private val textAgain: suspend (messageId: String) -> Unit,
     /** Runs after every try: a refusal means somebody got there first. */
     private val onChanged: () -> Unit,
 ) {
@@ -89,6 +91,8 @@ class PaymentChanger(
         remindingId = row.id
         change(row) { repo.remind(companyId, row.id) }
     }
+
+    fun sendAgain(row: PaymentRequest, messageId: String) = change(row) { textAgain(messageId) }
 
     fun cancel(row: PaymentRequest) = change(
         row,

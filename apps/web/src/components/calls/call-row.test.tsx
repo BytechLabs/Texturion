@@ -95,7 +95,7 @@ describe("#566 the meta line cannot be reflowed by a name", () => {
     );
     const meta = metaLine(html);
     expect(meta).toContain("Spam likely");
-    const chip = meta.slice(meta.indexOf("rounded-full bg-app-inset") - 120);
+    const chip = meta.slice(0, meta.indexOf("Spam likely"));
     expect(chip).toContain("shrink-0");
     expect(chip).toContain("whitespace-nowrap");
   });
@@ -110,15 +110,16 @@ describe("#566 the meta line cannot be reflowed by a name", () => {
     expect(meta.indexOf("Spam likely")).toBeLessThan(meta.indexOf("Answered by"));
   });
 
-  it("keeps a missed pill whole rather than letting it shrink", () => {
-    // "Missed" is fixed and short; a pill that shrinks breaks its own text.
-    const html = renderToStaticMarkup(
+  it("says a missed call in the red words its own page uses, icon and all", () => {
+    const missed = metaLine(renderToStaticMarkup(
       <CallRow call={{ ...base, outcome: "missed", answered_by_name: null }} />,
-    );
-    const meta = metaLine(html);
-    const pill = meta.slice(meta.indexOf("bg-app-clay/10") - 120);
-    expect(pill).toContain("shrink-0");
-    expect(pill).toContain("whitespace-nowrap");
+    ));
+    expect(missed.split("text-app-clay")).toHaveLength(3);
+    expect(missed).not.toContain("bg-app-clay");
+    const returned = metaLine(renderToStaticMarkup(
+      <CallRow call={{ ...base, outcome: "missed", answered_by_name: null, returned: true }} />,
+    ));
+    expect(returned).not.toContain("text-app-clay");
   });
 });
 

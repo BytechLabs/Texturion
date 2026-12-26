@@ -140,6 +140,14 @@ it("reopens a text and its attachment with the original key while its first requ
   request.resolve(REFUSED_MESSAGE);
 });
 
+it("sends a failed quote again as it was, since its link can't be typed", async () => {
+  const quote = { ...REFUSED_MESSAGE, body: "Your quote: https://app.loonext.com/q/[private link]", public_link_ids: ["link-1"] };
+  renderComposer(<DeliveryState message={quote} conversationId={CONVERSATION_ID} allowFailureActions />);
+  fireEvent.click(screen.getByRole("button", { name: "Send again" }));
+  await waitFor(() => expect(apiFetch.mock.calls.map(([path]) => path)).toContain(`/v1/messages/${quote.id}/retry`));
+  expect(loadDraft(CONVERSATION_ID)).toBe("");
+});
+
 it("opens failed text as a draft without sending or overwriting a private note", async () => {
   renderComposer(
     <DeliveryState message={REFUSED_MESSAGE} conversationId={CONVERSATION_ID} allowFailureActions />,

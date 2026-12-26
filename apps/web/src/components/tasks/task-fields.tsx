@@ -34,7 +34,7 @@ import { dueText, dueWhen } from "./task-due";
 import type { TaskDue } from "./task-due";
 import { draftSummary, firstRepeatDay, isFlaggedPriority, PRIORITY_CHOICES, priorityLabelKey } from "./task-planning";
 import type { RepeatDraft } from "./task-planning";
-import { EditableLabelChips, LabelPicker, RepeatField } from "./task-planning-ui";
+import { EditableLabelChips, LabelPicker, PRIORITY_SIGNS, RepeatField } from "./task-planning-ui";
 import { routeHref } from "./task-route";
 import { formatWhen } from "./task-when";
 
@@ -49,6 +49,8 @@ export interface TaskFieldsProps {
   overdue?: boolean;
   /** What else is known about the date: that the customer confirmed, say. */
   dueMarks?: ReactNode;
+  /** The tasks that have to be done first. */
+  blockers?: ReactNode;
   /** When somebody is going, or the way to book it. */
   booking?: ReactNode;
   /** The day somebody is going, which a repeat counts from. */
@@ -90,13 +92,14 @@ export interface TaskFieldsProps {
 type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority" | "label";
 
 /**
- * What a task says about itself. Only what it says is a row. What it doesn't say
+ * What a task says about itself, starting with what is out of the ordinary: that it
+ * is urgent, or waits on another task. Only what it says is a row. What it doesn't say
  * yet is a few buttons for the next thing to do, with the rest behind "More". The
  * New task form and the task panel both draw this, so a task looks the same before
  * and after it exists.
  */
 export function TaskFields({
-  due, onDue, overdue, dueMarks, booking, bookedDay, assigneeIds, onAssignees, customer, onCustomer, threadLink, reminder, address,
+  due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, onAssignees, customer, onCustomer, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
   repeatSaved = false, textingCustomer, bookHref,
 }: TaskFieldsProps) {
@@ -128,6 +131,16 @@ export function TaskFields({
 
   return (
     <div className="space-y-0.5">
+      {isShown("priority", flagged) && (
+        <FieldRow icon={flagged ? PRIORITY_SIGNS[priority].icon : Flag} iconClass={flagged ? PRIORITY_SIGNS[priority].ink : undefined}>
+          <PriorityMenu priority={priority} onPriority={onPriority} defaultOpen={adding === "priority"}>
+            <FieldButton empty={!flagged} className={cn(flagged && PRIORITY_SIGNS[priority].ink, flagged && "font-semibold")}>
+              {t(flagged ? priorityLabelKey(priority) : "tasks.priority")}
+            </FieldButton>
+          </PriorityMenu>
+        </FieldRow>
+      )}
+      {blockers}
       {booking}
       {isShown("due", due !== null) && (
         <FieldRow icon={CalendarDays} action={dueMarks} late={overdue}>
@@ -201,13 +214,6 @@ export function TaskFields({
           ref={adding === "notes" ? focusField : undefined}
         />
       </FieldRow>}
-      {(flagged || adding === "priority") && (
-        <FieldRow icon={Flag}>
-          <PriorityMenu priority={priority} onPriority={onPriority} defaultOpen={adding === "priority"}>
-            <FieldButton empty={!flagged} className={cn(flagged && (priority === "urgent" ? "text-destructive" : "text-warning"))}>{flagged ? t(priorityLabelKey(priority)) : t("tasks.priority")}</FieldButton>
-          </PriorityMenu>
-        </FieldRow>
-      )}
       {repeat && (
         <FieldRow icon={Repeat}>
           <RepeatField {...repeatField}><FieldButton>{draftSummary(repeat, countsFrom, t)}</FieldButton></RepeatField>

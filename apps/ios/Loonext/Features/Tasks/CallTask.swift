@@ -61,11 +61,32 @@ struct CallTaskButton: View {
     /// #734: a menu item sets this true to start the same flow without the button
     /// being drawn; it is set back to false once the flow has started.
     var requested: Binding<Bool>?
+    /// With words where it stands on its own, and only its icon at the end of a line.
+    var withWords = false
 
     @State private var newTask: NewTaskContext?
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
+        VStack(spacing: 0) {
+            if withWords {
+                Button(AppStrings.translate(appLocale, "recordMenu.makeTask"), action: open)
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+            } else {
+                iconButton
+            }
+        }
+        .newTaskSheet($newTask, graph: graph, companyId: companyId)
+        .onChange(of: requested?.wrappedValue ?? false) { _, wanted in
+            if wanted {
+                requested?.wrappedValue = false
+                open()
+            }
+        }
+    }
+
+    private var iconButton: some View {
         Button(action: open) {
             Image(systemName: "text.badge.plus")
                 .font(.scaled(IconSize.standard, weight: .medium))
@@ -75,13 +96,6 @@ struct CallTaskButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(AppStrings.translate(appLocale, "thread.makeTaskFromCall"))
-        .newTaskSheet($newTask, graph: graph, companyId: companyId)
-        .onChange(of: requested?.wrappedValue ?? false) { _, wanted in
-            if wanted {
-                requested?.wrappedValue = false
-                open()
-            }
-        }
     }
 
     private func open() {

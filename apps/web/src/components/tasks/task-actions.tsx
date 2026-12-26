@@ -44,7 +44,8 @@ export interface TaskActionsInput {
   run: {
     open: () => void;
     copyLink: () => void | Promise<void>;
-    toggleDone: () => void;
+    /** Absent where its circle is beside the menu. */
+    toggleDone?: () => void;
     /** Absent where the date itself can be pressed, or a visit is the date. */
     setDue?: (due: TaskDue | null) => void;
     requestDelete: () => void;
@@ -94,9 +95,10 @@ export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
       group: "state",
       allowed:
         input.hasAccess &&
+        run.toggleDone !== undefined &&
         taskActionAllowed(input.task, input.task.done ? "reopen" : "complete"),
       checked: input.task.done,
-      onSelect: run.toggleDone,
+      onSelect: () => run.toggleDone?.(),
     },
     {
       id: "due",

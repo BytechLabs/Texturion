@@ -246,6 +246,7 @@ class CallsLogicTest {
             )
         }
         assertEquals("Spam likely", screeningLabel("spam_likely", null))
+        assertEquals("Probablement du pourriel", screeningLabel("spam_likely", null, "fr-CA"))
         assertNull(screeningLabel("""{"action":"flag_calls","reputation":0}""", null))
     }
 

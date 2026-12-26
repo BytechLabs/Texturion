@@ -2,10 +2,12 @@ package com.loonext.android.features.thread
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.loonext.android.core.model.FailedText
 import com.loonext.android.features.foryou.OutstandingQuoteRow
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteContact
@@ -53,24 +55,25 @@ class QuoteRowTest {
         task = task,
     )
 
-    private fun show(quote: Quote, canAct: Boolean = true, canCharge: Boolean = false) = compose.setContent {
-        LoonextTheme {
-            MoneyLines(listOf(quoteLine(
-                quote = quote,
-                now = now,
-                canAct = canAct,
-                sending = false,
-                onSend = { pressed += "send" },
-                onRemind = { pressed += "remind" },
-                onRevise = { pressed += "revise" },
-                onBook = { pressed += "book $it" },
-                onAskForPayment = if (canCharge) ({ pressed += "pay" }) else null,
-                onDecision = { pressed += it.name },
-                onEdit = {},
-                onDelete = {},
-            )))
-        }
-    }
+    @Composable
+    private fun lineOf(quote: Quote, canAct: Boolean = true, canCharge: Boolean = false) = quoteLine(
+        quote = quote,
+        now = now,
+        canAct = canAct,
+        sending = false,
+        onSend = { pressed += "send" },
+        onSendAgain = { pressed += "again $it" },
+        onRemind = { pressed += "remind" },
+        onRevise = { pressed += "revise" },
+        onBook = { pressed += "book $it" },
+        onAskForPayment = if (canCharge) ({ pressed += "pay" }) else null,
+        onDecision = { pressed += it.name },
+        onEdit = {},
+        onDelete = {},
+    )
+
+    private fun show(quote: Quote, canAct: Boolean = true, canCharge: Boolean = false) =
+        compose.setContent { LoonextTheme { MoneyLines(listOf(lineOf(quote, canAct, canCharge))) } }
 
     private fun more() = compose.onNodeWithText("$480", substring = true).performClick()
 
@@ -117,6 +120,29 @@ class QuoteRowTest {
         compose.onNodeWithText("Ask for payment").performClick()
         compose.onNodeWithText("Book the work").performClick()
         assertEquals(listOf("pay", "book t1"), pressed)
+    }
+
+    @Test
+    fun `how a quote ended is in its title`() {
+        val ended = listOf(QuoteStatus.DECLINED, QuoteStatus.WITHDRAWN, QuoteStatus.EXPIRED)
+        compose.setContent { LoonextTheme { MoneyLines(ended.map { lineOf(quote(it, listOf("revise")).copy(id = it)) }) } }
+        for (title in listOf("Said no to $480", "Quote for $480, withdrawn", "Quote for $480, expired")) {
+            compose.onNodeWithText(title).assertExists()
+        }
+        compose.onNodeWithText("Said no to $480").performClick()
+        compose.onNodeWithText("Quote again").performClick()
+        assertEquals(listOf("revise"), pressed)
+    }
+
+    @Test
+    fun `one whose text never arrived says so, and offers nothing else that sends`() {
+        val lost = quote(QuoteStatus.DRAFT, listOf("send", "revise"))
+        show(lost.copy(failed_text = FailedText("m1", send_again = true)))
+        compose.onNodeWithText("Quote for $480, not\u00A0delivered").assertExists()
+        more()
+        compose.onNodeWithText("Send $480").assertDoesNotExist()
+        compose.onNodeWithText("Send again").performClick()
+        assertEquals(listOf("again m1"), pressed)
     }
 
     @Test

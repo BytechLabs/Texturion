@@ -131,6 +131,7 @@ struct Quote: Codable, Sendable, Identifiable {
     var created_at: String?
     /// #722: What this member may do to the quote now (send). Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil
+    var failed_text: FailedText? = nil
     /// D223: when the customer was last texted a reminder.
     var reminded_at: String? = nil
     /// Who it is for.

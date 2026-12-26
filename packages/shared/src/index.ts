@@ -594,6 +594,8 @@ export {
   daysUntilNextMonday,
   FOLLOW_UP_PRESET_LABELS,
   followUpPresets,
+  laterKind,
+  laterPresets,
   isSnoozeTargetValid,
   SNOOZE_AFTERNOON_HOUR,
   SNOOZE_EVENING_HOUR,
@@ -919,7 +921,7 @@ export {
   type ContactRelationshipKey,
   type SayRelationship,
 } from "./contact-relationship";
-export { conversationLead, NOTE_OUT_OF_SIGHT, QUIET_LEADS, WORK_UNDER_WAY_MINUTES } from "./conversation-lead";
+export { conversationLead, LINES_IN_SIGHT, linesOf, QUIET_LEADS, WORK_UNDER_WAY_MINUTES } from "./conversation-lead";
 export type { Lead, LeadFacts, LeadKind } from "./conversation-lead";
 export { resentTexts, type SentText } from "./resent-texts";
 export {

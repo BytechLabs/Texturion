@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -65,8 +66,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 private const val COMMENT_MAX_LENGTH = 4_000
+/** More than this, and the older ones fold so the photos under them stay in reach. */
+private const val NOTES_SHOWN = 4
 private const val EDIT = "edit"
 private const val DELETE = "delete"
 private val COMMENT_ACTIONS = listOf(
@@ -111,18 +118,25 @@ internal class TaskNotes(
     }
 }
 
-/** What the crew wrote about a task, oldest first, so the newest sits above the note box. Nothing until somebody writes. */
+/**
+ * What the crew wrote about a task, oldest first. They come before the photos, because a gate
+ * code is what somebody at the gate opens the task for. Nothing until somebody writes.
+ */
 @Composable
 internal fun TaskNotesSection(
     notes: TaskNotes,
     waiting: List<QueuedSend>,
     modifier: Modifier = Modifier,
+    /** Where the last one ends, for whoever has just written it. */
+    newest: BringIntoViewRequester = remember { BringIntoViewRequester() },
     waitingNote: @Composable (QueuedSend) -> Unit,
     note: @Composable (TaskFeedItem) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val items = notes.items.orEmpty()
+    var showsEarlier by rememberSaveable { mutableStateOf(false) }
+    val folded = !showsEarlier && items.size > NOTES_SHOWN + 1
     if (items.isEmpty() && waiting.isEmpty() && !notes.failed && !notes.hasEarlier) return
     Column(modifier.fillMaxWidth()) {
         TaskSectionHeading(t("thread.workNotes"), Modifier.padding(horizontal = TASK_SIDE))
@@ -133,20 +147,54 @@ internal fun TaskNotesSection(
                 variant = LoadErrorVariant.Inline,
             )
         }
-        if (notes.hasEarlier) {
+        if (folded || notes.hasEarlier) {
             ShowEarlier(loading = false, onClick = {
                 haptics.tap()
-                scope.launch { notes.loadEarlier() }
+                showsEarlier = true
+                if (!folded) scope.launch { notes.loadEarlier() }
             })
         }
-        items.forEach { key(it.id) { note(it) } }
+        (if (folded) items.takeLast(NOTES_SHOWN) else items).forEach { key(it.id) { note(it) } }
         waiting.forEach { key(it.localId) { waitingNote(it) } }
+        Spacer(Modifier.bringIntoViewRequester(newest))
     }
 }
 
 /** "Created" comes before anything else of the same moment. */
 internal fun newestFirst(changes: List<ActivityItem>): List<ActivityItem> =
     changes.sortedWith(compareByDescending<ActivityItem> { parseInstant(it.occurred_at) }.thenBy { it.kind == "created" })
+
+/**
+ * A task's log says how each thing stands, not every turn it took: ticked, reopened and
+ * ticked again is one line. Takes the newest first and keeps the first about each thing.
+ *
+ * Mirrors `latestOfEach` in apps/web/src/components/activity/task-edit.ts.
+ */
+internal fun latestOfEach(items: List<ActivityItem>): List<ActivityItem> {
+    val seen = mutableSetOf<String>()
+    return items.filter { item -> thingChanged(item)?.let(seen::add) ?: true }
+}
+
+/** What a line is about. Null when it stands for itself, like a text or a mention. */
+private fun thingChanged(item: ActivityItem): String? {
+    fun text(from: JsonElement?): String? = (from as? JsonPrimitive)?.contentOrNull
+    val payload = item.payload
+    return when (item.kind) {
+        "completed", "reopened" -> "done"
+        "deleted", "restored" -> "trash"
+        "tagged", "untagged" -> "tag:${text(payload["name"])}"
+        "assigned" -> text(payload["to_user_id"])?.let { "person:$it" }
+        "unassigned" -> text(payload["from_user_id"])?.let { "person:$it" }
+        "edited" -> when (val field = text(payload["field"])) {
+            "link_added", "link_removed" -> {
+                val link = payload[if (field == "link_added") "to" else "from"] as? JsonObject
+                "link:${text(link?.get("task_id"))}"
+            }
+            else -> "field:$field"
+        }
+        else -> null
+    }
+}
 
 /**
  * What changed on a task, and the texts and calls about it. Few people need it, so it
@@ -186,7 +234,7 @@ internal fun TaskLog(
         } else if (items == null) {
             SkeletonList(rows = 3, avatarSize = TASK_CIRCLE, rowPadding = PaddingValues(horizontal = TASK_SIDE, vertical = 10.dp))
         }
-        remember(items) { newestFirst(items.orEmpty()) }.forEach { item ->
+        remember(items) { latestOfEach(newestFirst(items.orEmpty())) }.forEach { item ->
             key(item.id) {
                 ActivityRow(
                     item = item,
@@ -241,7 +289,7 @@ internal fun TaskNote(
     onChanged: () -> Unit,
     onError: (String) -> Unit,
     references: ReferenceSource?,
-    /** The files the task shows above. Here they are only counted. */
+    /** The files the task shows itself. Here they are only counted. */
     taskFileIds: Set<String>,
 ) {
     val locale = LocalAppLocale.current

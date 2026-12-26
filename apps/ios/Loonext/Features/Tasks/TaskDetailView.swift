@@ -158,14 +158,15 @@ struct TaskDetailView: View {
             .onChange(of: model.notes.last?.id) {
                 guard isAwaitingPosted else { return }
                 isAwaitingPosted = false
-                withAnimation { proxy.scrollTo(taskId, anchor: .bottom) }
+                withAnimation { proxy.scrollTo(Self.notes, anchor: .bottom) }
             }
             .onChange(of: waitingNotes.count) { before, now in
-                if now > before { withAnimation { proxy.scrollTo(taskId, anchor: .bottom) } }
+                if now > before { withAnimation { proxy.scrollTo(Self.notes, anchor: .bottom) } }
             }
         }
     }
 
+    private static let notes = "notes"
     private static let log = "log"
 
     /// Once what it opened has been drawn, which it hasn't been yet when it's asked.
@@ -247,7 +248,8 @@ struct TaskDetailView: View {
                 textingCustomer: task.conversation_id == nil ? nil : (task.contact?.name ?? ""),
                 searchCustomers: customerSearch(graph: graph, companyId: companyId),
                 searchReferences: referenceSearchClosure(graph: graph, companyId: companyId)
-            )
+            ),
+            blockers: task.isHidden ? nil : TaskBlockers(links: blockersOf(model.links), onRemove: unlink)
         )
         .id(model.resets)
     }
@@ -281,7 +283,7 @@ struct TaskDetailView: View {
                 actions.bookAgain = { planner = PlannerOpening(day: nil) }
             }
         }
-        if let conversationId = task.conversation_id, let onOpenConversation {
+        if let conversationId = task.conversation_id ?? task.customer_conversation_id, let onOpenConversation {
             actions.openConversation = { onOpenConversation(conversationId, nil) }
         }
         // Once it has one, the task's menu takes them off.
@@ -310,10 +312,11 @@ struct TaskDetailView: View {
         }
     }
 
-    // MARK: - Where it came from and what happened
+    // MARK: - What the crew wrote, and where it came from
 
     @ViewBuilder
     private func story(_ task: TaskDetail) -> some View {
+        TaskNotesSection(model: model, me: me, waiting: waitingNotes).id(Self.notes)
         if task.source_message != nil || task.source_call != nil {
             TaskSourceBlock(task: task, onOpen: sourceOpener)
         }
@@ -326,14 +329,16 @@ struct TaskDetailView: View {
                 canDelete: mayDeleteFile
             )
         }
-        TaskNotesSection(model: model, me: me, waiting: waitingNotes)
     }
 
     @ViewBuilder
     private var links: some View {
-        if !linksToShow(model.links).isEmpty {
-            TaskLinksSection(links: linksToShow(model.links), onRemove: { model.unlink($0) })
-        }
+        let others = model.links.filter { $0.relation != TaskRelation.blockedBy }
+        if !others.isEmpty { TaskLinksSection(links: others, onRemove: unlink) }
+    }
+
+    private func unlink(_ link: TaskLink) {
+        model.unlink(link)
     }
 
     /// Notes on this task that this phone has kept and the server does not have yet.
@@ -403,6 +408,8 @@ struct TaskDetailView: View {
                 allowedActions: task.allowed_actions
             )
         )
+        // Its circle is beside this menu.
+        .filter { $0.id != TaskActionId.done }
     }
 
     private func menu(_ task: TaskDetail) -> some View {
@@ -418,8 +425,6 @@ struct TaskDetailView: View {
 
     private func perform(_ actionId: String, _ choice: String?) {
         switch actionId {
-        case TaskActionId.done:
-            model.toggleDone()
         case TaskActionId.confirmed:
             model.toggleConfirmed()
         case TaskActionId.removeCustomer:

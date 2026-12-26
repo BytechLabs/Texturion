@@ -27,11 +27,13 @@ type CommentItem = Extract<TaskFeedItem, { kind: "comment" }>;
 type NoteItem = Extract<TaskFeedItem, { kind: "note" }>;
 
 const COMMENT_MAX_LENGTH = 4000;
+/** More than this, and the older ones fold so the photos under them stay in reach. */
+const NOTES_SHOWN = 4;
 
 /**
  * What the crew wrote on a task, oldest first, with the note its text was made
- * from. `TaskCommentComposer` is pinned under it, so nothing is said until
- * somebody writes one. What changed on the task is in `TaskLog`.
+ * from. They come before the photos, because a gate code is what somebody at the
+ * gate opens the task for. Nothing is said until somebody writes one.
  */
 export function TaskNotes({
   taskId,
@@ -46,12 +48,19 @@ export function TaskNotes({
   canModerate: boolean;
   /** What this person just posted, which is scrolled to once it is in the list. */
   postedId: string | null;
-  /** The files shown above the notes. They push them down when one is added, and aren't shown twice. */
+  /** The files the task shows itself, so a note only says that it added them. */
   taskFileIds: readonly string[];
 }) {
   const t = useT();
   const activity = useTaskActivity(taskId);
+  const [showsEarlier, setShowsEarlier] = useState(false);
   const notes = activity.items.filter((item) => item.kind === "comment" || item.kind === "note");
+
+  const isFolded = !showsEarlier && notes.length > NOTES_SHOWN + 1;
+  const showEarlier = () => {
+    setShowsEarlier(true);
+    if (!isFolded) void activity.fetchNextPage();
+  };
 
   if (activity.isLoadingError) {
     return <LoadError variant="inline" onRetry={() => void activity.refetch()} />;
@@ -60,13 +69,13 @@ export function TaskNotes({
   return (
     <section className="space-y-3">
       <h2 className="text-sm font-semibold text-app-ink">{t("thread.workNotes")}</h2>
-      {activity.hasNextPage && (
-        <Button type="button" variant="ghost" size="sm" disabled={activity.isFetchingNextPage} onClick={() => void activity.fetchNextPage()}>
+      {(isFolded || activity.hasNextPage) && (
+        <Button type="button" variant="ghost" size="sm" disabled={activity.isFetchingNextPage} onClick={showEarlier}>
           {t(activity.isFetchingNextPage ? "activity.loadingMore" : "activity.showEarlier")}
         </Button>
       )}
       <ul className="space-y-4">
-        {notes.map((item) => {
+        {(isFolded ? notes.slice(-NOTES_SHOWN) : notes).map((item) => {
           const isOwn = item.author?.user_id === userId;
           const shared = { isJustPosted: item.id === postedId, taskFileIds, canDelete: isOwn || canModerate, canEdit: isOwn };
           return (
@@ -80,7 +89,7 @@ export function TaskNotes({
   );
 }
 
-/** Scrolls to a note its author just posted, and again when its files move it. */
+/** Scrolls to a note its author just posted, and again when its files arrive. */
 function useScrollToPosted(isJustPosted: boolean, fileCount: number, taskFileCount: number) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -90,7 +99,7 @@ function useScrollToPosted(isJustPosted: boolean, fileCount: number, taskFileCou
   return ref;
 }
 
-/** What was added, in words. The task shows the files themselves above. */
+/** What was added, in words. The task shows the files themselves. */
 function Files({ files, taskFileIds }: { files: TaskCommentFile[]; taskFileIds: readonly string[] }) {
   const t = useT();
   const listed = files.filter((file) => taskFileIds.includes(file.id));

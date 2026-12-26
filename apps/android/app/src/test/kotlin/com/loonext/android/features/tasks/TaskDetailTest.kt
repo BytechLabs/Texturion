@@ -376,6 +376,43 @@ class TaskDetailTest {
     }
 
     @Test
+    fun `the notes come before the photos, and older ones fold from six`() {
+        val notes = (1..6).joinToString(",") {
+            """{"kind":"comment","id":"n$it","created_at":"2026-12-21T1$it:00:00Z","body":"Note $it","author":{"user_id":"usr_2","display_name":"Sam Okafor"}}"""
+        }
+        server.answer("GET /v1/tasks/t1/activity", """{"data":[$notes],"next_cursor":null}""")
+        val file = """{"id":"a1","source":"note","kind":"file","content_type":"application/pdf","size_bytes":10,"file_name":"permit.pdf","created_at":"2026-12-21T16:00:00Z"}"""
+        show(""""attachments":[$file]""", waitFor = "Note 6")
+        assertTrue(!shows("Note 2"))
+        fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Note 6") < top("Photos and files"))
+        press("Show earlier")
+        waitForText("Note 1")
+    }
+
+    @Test
+    fun `a linked task opens when pressed, and is unlinked by holding it`() {
+        server.answer(
+            "GET /v1/tasks/t1/links",
+            """{"data":[{"relation":"blocked_by","task_id":"t2","number":139,"title":"Order the part","done":false}]}""",
+        )
+        show(waitFor = "Order the part")
+        val row = compose.onNode(hasText("Order the part", substring = true) and hasClickAction())
+        row.performTouchInput { longClick() }
+        press("Remove link")
+        waitForSent()
+        assertTrue(server.sent.single().startsWith("DELETE /v1/tasks/t1/links/t2"))
+    }
+
+    @Test
+    fun `its menu leaves done to the circle`() {
+        show()
+        compose.onNodeWithContentDescription("Task actions").performClick()
+        waitForText("Delete task")
+        assertTrue(!shows("Done") && !shows("Copy link"))
+    }
+
+    @Test
     fun `following and confirming are in the menu, and the page says so`() {
         show(""""due_on":"${LocalDate.now().plusDays(2)}"""")
         assertTrue(!shows("Muted") && !shows("Confirmed"))

@@ -181,10 +181,10 @@ class MoneyOwedTest {
     @Test
     fun `a business without cards can note what somebody still owes`() {
         thread(ready = false, formOpen = true)
-        waitUntil { shows("They still owe it") }
+        waitUntil { shows("Save as owed") }
         type("Amount in CAD", "80")
         assertFalse(shows("They will receive"))
-        press("They still owe it")
+        press("Save as owed")
         waitUntil { server.sent.isNotEmpty() }
         val sent = server.sent.single()
         assertTrue(sent, """"amount_cents":8000,"description":"Work done"""" in sent)

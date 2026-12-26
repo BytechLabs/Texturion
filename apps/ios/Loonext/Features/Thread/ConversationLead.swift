@@ -9,12 +9,17 @@ import Foundation
 /// How long after today's work was to start the question turns from "on my way" to "is it done".
 private let workUnderWay: TimeInterval = 30 * 60
 
-/// With fewer texts than this after it, a note is still in sight at the bottom.
-private let noteOutOfSight = 3
+/// About how many lines of a conversation a phone shows.
+let linesInSight = 26
+
+/// About how many lines a text or note takes up on a phone, with its photo and the space around it.
+func linesOf(_ body: String, hasMedia: Bool) -> Int {
+    2 + (body.count + 31) / 32 + (hasMedia ? 8 : 0)
+}
 
 /// Most pressing first.
 enum LeadKind: String, Codable, CaseIterable, Sendable {
-    case disputed, today
+    case disputed, today, undelivered
     case toBook = "to_book"
     case owed, overdue, note, paid, draft, unanswered, next, asked, sent
 
@@ -48,6 +53,8 @@ struct LeadPayment: Codable, Sendable {
     let paid_at: String?
     /// Still owed, and long enough that a reminder is allowed or was sent.
     let late: Bool
+    /// The text that asked for it never arrived.
+    let undelivered: Bool
 }
 
 struct LeadQuote: Codable, Sendable {
@@ -57,6 +64,8 @@ struct LeadQuote: Codable, Sendable {
     let to_book: Bool
     let can_send: Bool
     let can_remind: Bool
+    /// The text with it never arrived.
+    let undelivered: Bool
 }
 
 struct LeadTask: Codable, Sendable {
@@ -70,8 +79,8 @@ struct LeadTask: Codable, Sendable {
 struct LeadNote: Codable, Sendable {
     let id: String
     let created_at: String
-    /// How many texts and notes came after it.
-    let said_since: Int
+    /// About how many lines of a phone's screen came after it.
+    let lines_since: Int
 }
 
 /// The most pressing thing, then what comes next. Nil when no money and no task is open.
@@ -89,11 +98,14 @@ private func leadId(_ kind: LeadKind, _ facts: LeadFacts) -> String? {
     switch kind {
     case .disputed: return facts.payments.first { $0.state == "disputed" }?.id
     case .today: return facts.tasks.first { $0.today }?.id
+    // They were never asked, whatever else the quote or the payment says.
+    case .undelivered:
+        return facts.quotes.first { $0.undelivered }?.id ?? facts.payments.first { $0.undelivered }?.id
     case .toBook: return facts.quotes.first { $0.to_book }?.id
     case .owed: return facts.payments.first { $0.late }?.id
     case .overdue: return facts.tasks.first { $0.overdue }?.id
     case .note:
-        guard let note = facts.note, note.said_since >= noteOutOfSight,
+        guard let note = facts.note, note.lines_since >= linesInSight,
               isAfter(note.created_at, facts.seen_until)
         else { return nil }
         return note.id

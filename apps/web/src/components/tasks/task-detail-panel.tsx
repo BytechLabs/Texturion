@@ -58,7 +58,7 @@ import { taskDeleteContent, taskDeleteSummary } from "./task-delete";
 import { dueRequest, dueText, taskDue } from "./task-due";
 import { TaskFields } from "./task-fields";
 import { isOverdue, taskCallerName, taskThreadId } from "./task-format";
-import { TaskLinkPicker, TaskLinksSection } from "./task-links-section";
+import { TaskBlockers, TaskLinkPicker, TaskLinksSection } from "./task-links-section";
 import { TaskLog } from "./task-log";
 import { TaskNotes } from "./task-notes";
 import { draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planning";
@@ -66,7 +66,7 @@ import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
 import { formatWhen, hasVisitAhead, taskGroup, taskWhen } from "./task-when";
-import { useSetTaskReminders, useTaskDone, useTaskFollow } from "./use-task-mutations";
+import { useSetTaskReminders, useTaskFollow } from "./use-task-mutations";
 
 const TITLE_MAX_LENGTH = 500;
 
@@ -177,12 +177,12 @@ function TaskDetailLoaded({
   // #107: the task came from a number this viewer can't see. The server leaves
   // out the message, files and discussion, and refuses a note.
   const noAccess = task.viewer_level === "none";
+  const theirTexts = task.conversation_id ?? task.customer_conversation_id;
   const fromSource = task.message_id !== null || Boolean(task.source_call_id) || Boolean(task.source);
 
   const update = useUpdateTask();
   const confirmation = useTaskConfirmation();
   const del = useDeleteTask(conversationId);
-  const done = useTaskDone();
   const follow = useTaskFollow(task.id);
   const addLabel = useAddTaskLabel();
   const labelPhotos = useLabelJobPhotos(task.id);
@@ -300,11 +300,6 @@ function TaskDetailLoaded({
     run: {
       open: () => {},
       copyLink: () => {},
-      toggleDone: () =>
-        done.mutate(
-          { taskId: task.id, messageId: task.message_id, conversationId, done: !task.done },
-          { onError: failed("tasks.updateFailed") },
-        ),
       requestDelete: () => {
         if (needsScopeChoice(task.repeat)) setAskDeleteScope(true);
         else confirmThenDelete();
@@ -403,6 +398,7 @@ function TaskDetailLoaded({
           {noAccess && <p className="text-sm text-app-muted">{t("tasks.noAccessNotice")}</p>}
           <TaskFields
             key={undone}
+            blockers={!noAccess && <TaskBlockers taskId={task.id} />}
             bookHref={noAccess || booked || task.done ? undefined : `/tasks/planner?book=${task.id}`}
             booking={!noAccess && booked && (
               <FieldRow
@@ -428,7 +424,7 @@ function TaskDetailLoaded({
             onAssignees={(ids) => save({ assignee_ids: ids }, "tasks.reassignFailed")}
             customer={taskCustomer(task, t)}
             onCustomer={noAccess || fromSource || task.contact ? undefined : (contact) => { if (contact) void saveCustomer(contact); }}
-            threadLink={task.conversation_id && !noAccess ? threadHref(task.conversation_id, { taskId: task.id }) : undefined}
+            threadLink={theirTexts && !noAccess ? threadHref(theirTexts, { taskId: task.id }) : undefined}
             reminder={<CustomerReminder task={task} conversationId={conversationId} />}
             address={taskAddressLine(task)}
             onAddress={(line) => {
@@ -470,6 +466,13 @@ function TaskDetailLoaded({
 
         {!noAccess && (
           <>
+            <TaskNotes
+              taskId={task.id}
+              userId={me.data?.user_id}
+              canModerate={role === "owner" || role === "admin"}
+              postedId={postedId}
+              taskFileIds={taskFileIds}
+            />
             <TaskSource task={task} />
             {task.attachments.length > 0 && (
               <section className="space-y-2">
@@ -486,13 +489,6 @@ function TaskDetailLoaded({
                 )}
               </section>
             )}
-            <TaskNotes
-              taskId={task.id}
-              userId={me.data?.user_id}
-              canModerate={role === "owner" || role === "admin"}
-              postedId={postedId}
-              taskFileIds={taskFileIds}
-            />
             <TaskLog taskId={task.id} />
           </>
         )}

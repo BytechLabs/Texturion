@@ -105,6 +105,7 @@ describe("ThreadHeader block / unblock", () => {
   it("offers Block number, and confirms before blocking", () => {
     renderHeader();
     openOverflow();
+    fireEvent.keyDown(screen.getByText("Stop, block or delete"), { key: "ArrowRight" });
     fireEvent.click(screen.getByText("Block number"));
 
     expect(blockMutate).not.toHaveBeenCalled();
@@ -137,5 +138,6 @@ describe("ThreadHeader block / unblock", () => {
     renderHeader();
     openOverflow();
     expect(screen.queryByText("Block number")).toBeNull();
+    expect(screen.queryByText("Stop, block or delete")).toBeNull();
   });
 });

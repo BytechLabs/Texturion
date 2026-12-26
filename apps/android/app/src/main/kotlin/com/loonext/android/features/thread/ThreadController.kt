@@ -28,6 +28,7 @@ import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.model.MessageStatus
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.MessageTaskLink
 import com.loonext.android.core.model.ScheduledMessage
@@ -202,6 +203,10 @@ class ThreadController(
         private set
 
     var quoteChangedTick by mutableStateOf(0)
+        private set
+
+    /** Goes up when a text here failed, or went out after all: a quote or a payment request may have been in it. */
+    var deliveryTick by mutableStateOf(0)
         private set
 
     /** Goes up when a task of this conversation changes, so On my way can look again. */
@@ -906,9 +911,12 @@ class ThreadController(
                 val inPinned = pinnedMessages.any { it.id == id }
                 if (index < 0 && !inPinned) return
                 val deep = index >= 50 || (index < 0 && inPinned)
+                fun failed() = messages.any { it.id == id && it.status == MessageStatus.FAILED }
+                val hadFailed = failed()
                 scope.launch {
                     runCatching {
                         if (deep) refetchLoadedWindow() else refreshMessagesFirstPage()
+                        if (failed() != hadFailed) deliveryTick++
                         // Key PRESENCE routes the extra refetches; values are
                         // never trusted — the API rows are.
                         if (event.payload.containsKey("pinned_at")) refreshPinned()
@@ -1080,12 +1088,18 @@ class ThreadController(
         }
     }
 
+    /** The same text, or a new one when it carried a private link, which the server has to write again. Throws. */
+    suspend fun sendAgain(messageId: String) {
+        val sent = repo.retry(companyId, messageId)
+        if (sent.id == messageId) replaceMessage(sent) else refreshMessagesFirstPage()
+        deliveryTick++
+    }
+
     /** Retry a failed row (server-side rules; retryable gate is in the UI). */
     fun retrySend(messageId: String) {
         scope.launch {
             try {
-                val updated = repo.retry(companyId, messageId)
-                replaceMessage(updated)
+                sendAgain(messageId)
             } catch (cause: Exception) {
                 if ((cause as? ApiException)?.code == ApiErrorCode.CONFLICT) {
                     // #263: SHOW THE SERVER'S SENTENCE, don't replace it. A 409
@@ -1510,9 +1524,7 @@ class ThreadController(
                     snooze_kind = kind,
                 )
                 persistSnapshot()
-                val lead =
-                    if (kind == DeferralKind.FOLLOW_UP) SnoozeLead.REMIND_TOAST else SnoozeLead.SNOOZED_TOAST
-                notify(snoozeReturnLabel(untilIso, lead, locale))
+                notify(snoozeReturnLabel(untilIso, SnoozeLead.TOAST, locale))
             } catch (cause: Exception) {
                 notify(cause.userMessageForReader())
             }
@@ -1524,18 +1536,13 @@ class ThreadController(
         scope.launch {
             try {
                 repo.unsnooze(companyId, conversationId)
-                val wasFollowUp =
-                    conversation?.snooze_kind == DeferralKind.FOLLOW_UP
                 conversation = conversation?.copy(
                     snoozed_until = null,
                     snooze_note = null,
                     snooze_kind = null,
                 )
                 persistSnapshot()
-                notify(
-                    if (wasFollowUp) say("thread.reminderCancelled")
-                    else say("thread.backInYourInbox"),
-                )
+                notify(say("thread.reminderCancelled"))
             } catch (cause: Exception) {
                 notify(cause.userMessageForReader())
             }

@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
@@ -149,8 +150,10 @@ function QuoteCustomerDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="quote-work">{t("quotes.descriptionLabel")}</Label>
-            <Input
+            <Textarea
               id="quote-work"
+              rows={1}
+              className="min-h-9 resize-none py-1.5"
               autoComplete="off"
               maxLength={2000}
               value={work}

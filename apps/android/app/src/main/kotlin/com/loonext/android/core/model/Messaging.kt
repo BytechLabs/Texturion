@@ -248,6 +248,8 @@ data class Message(
     val error_reason: String? = null,
     val error_detail: String? = null,
     val telnyx_message_id: String? = null,
+    /** A quote, a payment request or photos went with it as a private link. */
+    val public_link_ids: List<String?>? = null,
     val done_at: String? = null,
     /** When its author last changed the words of a note. */
     val edited_at: String? = null,
@@ -284,6 +286,10 @@ data class Message(
             // #241: OUR reason, not the vendor's code. This used to compare
             // against a Telnyx constant shipped inside the app.
             isRetryableFailure(failureReasonOf(error_reason, error_code))
+
+    /** Its link can't be written again by hand, so the server sends this text again with a new one. */
+    val resendsByServer: Boolean
+        get() = !public_link_ids.isNullOrEmpty()
 }
 
 /** Contact embed on GET /v1/conversations/:id. */

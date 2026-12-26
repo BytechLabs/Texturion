@@ -7,11 +7,9 @@ import {
   Bell,
   BellOff,
   BellPlus,
-  BellRing,
-  CalendarClock,
   CircleCheck,
+  CircleSlash,
   ExternalLink,
-  Hourglass,
   Mail,
   MailOpen,
   MessageCircle,
@@ -28,7 +26,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { followUpPresets, isFlaggedUrgent, roleHasCapability, snoozePresets } from '@loonext/shared';
+import { isFlaggedUrgent, laterKind, laterPresets, roleHasCapability } from '@loonext/shared';
 import type { DeferralKind } from '@loonext/shared';
 
 import {
@@ -91,9 +89,12 @@ export interface ConversationActionsInput {
     muted: boolean;
     followed: boolean;
     snoozedUntil: string | null;
-    snoozeKind: DeferralKind | null;
     urgent: boolean;
     assignedUserId: string | null;
+    /** New texts reach this person anyway: theirs, nobody's, or one they follow. */
+    hears: boolean;
+    /** Whose turn it is decides when "later" is. */
+    laterKind: DeferralKind;
     /** #722: the server's status, spam and trash actions for this member; absent where the surface holds none. */
     allowedActions?: readonly string[];
   };
@@ -160,16 +161,9 @@ export function buildConversationActions(
 ): RecordAction[] {
   const { t, state, viewer, run, surface } = input;
   const deferred = state.snoozedUntil !== null;
-  const withPresets = (
-    presets: { id: string; label: string; at: number }[],
-    kind: DeferralKind,
-  ) =>
-    presets.map((preset) => ({
-      id: preset.id,
-      label: preset.label,
-      trailing: formatPresetHint(preset.at, t),
-      onSelect: () => run.snooze(new Date(preset.at).toISOString(), kind),
-    }));
+  const canWait = state.status !== "waiting" && state.status !== "closed"
+    && statusMoveAllowed(state.allowedActions, "mark_waiting", viewer.canWrite);
+  const canMarkSpam = statusMoveAllowed(state.allowedActions, state.isSpam ? "unmark_spam" : "mark_spam", viewer.canWrite);
 
   return [
     // ---- primary: where the record lives ---------------------------------
@@ -258,23 +252,14 @@ export function buildConversationActions(
           allowed: statusMoveAllowed(state.allowedActions, "close", viewer.canWrite),
           onSelect: () => run.setStatus("closed"),
         },
-    state.status === "waiting"
-      ? {
-          id: "stop-waiting",
-          label: t("recordMenu.stopWaiting"),
-          icon: MessageCircle,
-          group: "state",
-          allowed: statusMoveAllowed(state.allowedActions, "mark_open", viewer.canWrite),
-          onSelect: () => run.setStatus("open"),
-        }
-      : {
-          id: "wait",
-          label: t("recordMenu.waitForReply"),
-          icon: Hourglass,
-          group: "state",
-          allowed: state.status !== "closed" && statusMoveAllowed(state.allowedActions, "mark_waiting", viewer.canWrite),
-          onSelect: () => run.setStatus("waiting"),
-        },
+    {
+      id: "stop-waiting",
+      label: t("recordMenu.stopWaiting"),
+      icon: MessageCircle,
+      group: "state",
+      allowed: state.status === "waiting" && statusMoveAllowed(state.allowedActions, "mark_open", viewer.canWrite),
+      onSelect: () => run.setStatus("open"),
+    },
     {
       id: "not-urgent",
       label: t("recordMenu.notUrgent"),
@@ -296,123 +281,91 @@ export function buildConversationActions(
     deferred
       ? {
           id: "unsnooze",
-          label:
-            state.snoozeKind === "follow_up"
-              ? t("thread.cancelTheReminder")
-              : t("thread.bringBackNow"),
+          label: t("thread.cancelTheReminder"),
           icon: AlarmClockOff,
           group: "state",
           allowed: true,
           onSelect: run.unsnooze,
         }
       : {
-          id: "snooze",
-          label: t("thread.snoozeUntilMenu"),
+          id: "later",
+          label: t("recordMenu.later"),
           icon: AlarmClock,
           group: "state",
           allowed: true,
-          hint: t("thread.snoozeHint"),
           // Built when the submenu opens, so its times are worked out then.
           submenu: () => [
-            ...withPresets(snoozePresets(), "snooze"),
+            ...(canWait
+              ? [{ id: "reply", label: t("recordMenu.whenTheyReply"), onSelect: () => run.setStatus("waiting") }]
+              : []),
+            ...laterPresets(state.laterKind).map((preset) => ({
+              id: preset.id,
+              label: preset.label,
+              trailing: formatPresetHint(preset.at, t),
+              onSelect: () => run.snooze(new Date(preset.at).toISOString(), state.laterKind),
+            })),
             {
               id: "custom",
               label: t("thread.pickADate"),
-              icon: CalendarClock,
-              onSelect: () => run.pickCustom("snooze"),
+              onSelect: () => run.pickCustom(state.laterKind),
             },
           ],
         },
-    {
-      id: "follow-up",
-      label: t("thread.remindMeToChaseMenu"),
-      icon: BellRing,
-      group: "state",
-      allowed: !deferred,
-      submenu: () => [
-        ...withPresets(followUpPresets(), "follow_up"),
-        {
-          id: "custom",
-          label: t("thread.pickADate"),
-          icon: CalendarClock,
-          onSelect: () => run.pickCustom("follow_up"),
-        },
-      ],
-    },
 
-    // ---- alerts (#710: apart from Snooze, so they read as different) -------
+    // ---- alerts: one line, by what this person hears now ------------------
     state.muted
       ? {
           id: "unmute",
           label: t("thread.unmute"),
           icon: Bell,
-          group: "alerts",
+          group: "state",
           allowed: true,
           onSelect: run.unmute,
         }
-      : {
-          id: "mute",
-          label: t("thread.muteMenu"),
-          icon: BellOff,
-          group: "alerts",
-          allowed: true,
-          hint: t("thread.muteHint"),
-          submenu: MUTE_DURATIONS.map((duration) => ({
-            id: duration.id,
-            label: t(duration.label),
-            onSelect: () => run.mute(duration.id),
-          })),
-        },
-    {
-      id: "follow",
-      label: t(state.followed ? "thread.unfollow" : "thread.follow"),
-      icon: BellPlus,
-      group: "alerts",
-      allowed: true,
-      onSelect: run.toggleFollow,
-    },
+      : (state.hears
+        ? {
+            id: "mute",
+            label: t("thread.muteMenu"),
+            icon: BellOff,
+            group: "state",
+            allowed: true,
+            submenu: [
+              ...MUTE_DURATIONS.map((duration) => ({
+                id: duration.id,
+                label: t(duration.label),
+                onSelect: () => run.mute(duration.id),
+              })),
+              ...(state.followed ? [{ id: "unfollow", label: t("thread.unfollow"), onSelect: run.toggleFollow }] : []),
+            ],
+          }
+        : {
+            id: "follow",
+            label: t("thread.follow"),
+            icon: BellPlus,
+            group: "state",
+            allowed: true,
+            onSelect: run.toggleFollow,
+          }),
 
-    // ---- danger: spam, block, delete, opt-out (always last) ----------------
+    // ---- danger, always last. Taking one back is one press; the rest is behind one line.
     {
       id: "spam",
       label: t("thread.spam"),
       icon: OctagonAlert,
       group: "danger",
-      allowed: statusMoveAllowed(
-        state.allowedActions,
-        state.isSpam ? "unmark_spam" : "mark_spam",
-        viewer.canWrite,
-      ),
-      checked: state.isSpam,
+      allowed: state.isSpam && canMarkSpam,
+      checked: true,
       keepOpen: true,
       onSelect: run.toggleSpam,
     },
-    input.blocked
-      ? {
-          id: "unblock",
-          label: t("blockedNumbers.unblockAction"),
-          icon: Undo2,
-          group: "danger",
-          allowed: viewer.canWrite,
-          disabled: input.unblocking,
-          onSelect: run.unblock,
-        }
-      : {
-          id: "block",
-          label: t("blockedNumbers.blockAction"),
-          icon: Ban,
-          group: "danger",
-          allowed: viewer.canWrite,
-          onSelect: run.askBlock,
-        },
     {
-      id: "delete",
-      label: t("trash.deleteConversation"),
-      icon: Trash2,
+      id: "unblock",
+      label: t("blockedNumbers.unblockAction"),
+      icon: Undo2,
       group: "danger",
-      allowed: statusMoveAllowed(state.allowedActions, "trash", viewer.canDelete),
-      destructive: true,
-      onSelect: run.askDelete,
+      allowed: input.blocked && viewer.canWrite,
+      disabled: input.unblocking,
+      onSelect: run.unblock,
     },
     {
       id: "opt-in",
@@ -433,13 +386,46 @@ export function buildConversationActions(
       note: true,
     },
     {
-      id: "opt-out",
-      label: t("thread.optOutContact"),
-      icon: MessageCircleOff,
+      id: "stop-block-delete",
+      label: t("recordMenu.stopBlockDelete"),
+      icon: CircleSlash,
       group: "danger",
-      allowed: input.optOut !== undefined && !input.optOut.optedOut,
-      destructive: true,
-      onSelect: run.askOptOut,
+      allowed: true,
+      inside: [
+        {
+          id: "spam",
+          label: t("recordMenu.markSpam"),
+          icon: OctagonAlert,
+          group: "danger",
+          allowed: !state.isSpam && canMarkSpam,
+          onSelect: run.toggleSpam,
+        },
+        {
+          id: "block",
+          label: t("blockedNumbers.blockAction"),
+          icon: Ban,
+          group: "danger",
+          allowed: !input.blocked && viewer.canWrite,
+          onSelect: run.askBlock,
+        },
+        {
+          id: "opt-out",
+          label: t("thread.optOutContact"),
+          icon: MessageCircleOff,
+          group: "danger",
+          allowed: input.optOut !== undefined && !input.optOut.optedOut,
+          onSelect: run.askOptOut,
+        },
+        {
+          id: "delete",
+          label: t("trash.deleteConversation"),
+          icon: Trash2,
+          group: "danger",
+          allowed: statusMoveAllowed(state.allowedActions, "trash", viewer.canDelete),
+          destructive: true,
+          onSelect: run.askDelete,
+        },
+      ],
     },
   ];
 }
@@ -465,6 +451,9 @@ export interface ConversationLike {
   emergency_at: string | null;
   closed_at: string | null;
   contact: { name: string | null; phone_e164: string };
+  /** The newest texts of an open conversation, and the newest one of a row. */
+  messages?: { data: readonly { direction: string }[] };
+  last_message?: { direction: string } | null;
 }
 
 /**
@@ -511,8 +500,9 @@ export function useConversationActions({
   const name = contactDisplayName(conversation.contact);
   const pinned = conversation.pinned_at !== null;
   const snoozedUntil = conversation.snoozed_until ?? null;
-  const snoozeKind = conversation.snooze_kind ?? null;
   const followed = conversation.followed === true;
+  const lastText = conversation.messages?.data.find((message) => message.direction !== "note") ?? conversation.last_message;
+  const assignee = conversation.assigned_user_id;
 
   const setStatus = (status: ConversationStatus) => {
     if (status === conversation.status) return;
@@ -598,27 +588,16 @@ export function useConversationActions({
     snooze.mutate(
       { conversationId: conversation.id, until, kind, note },
       {
-        onError: (e) =>
-          onApiError(
-            e,
-            kind === "follow_up"
-              ? t("thread.reminderSetFailed")
-              : t("thread.snoozeFailed"),
-          ),
-        onSuccess: () => toastSnoozed(until, kind, t),
+        onError: (e) => onApiError(e, t("thread.reminderSetFailed")),
+        onSuccess: () => toastSnoozed(until, t),
       },
     );
   };
 
   const bringBack = () => {
     unsnooze.mutate(conversation.id, {
-      onError: (e) => onApiError(e, t("thread.bringBackFailed")),
-      onSuccess: () =>
-        toast.success(
-          snoozeKind === "follow_up"
-            ? t("thread.reminderCancelled")
-            : t("thread.backInYourInbox"),
-        ),
+      onError: (e) => onApiError(e, t("thread.reminderCancelFailed")),
+      onSuccess: () => toast.success(t("thread.reminderCancelled")),
     });
   };
 
@@ -659,9 +638,10 @@ export function useConversationActions({
       muted: conversation.muted === true,
       followed,
       snoozedUntil,
-      snoozeKind,
       urgent: isFlaggedUrgent(conversation),
-      assignedUserId: conversation.assigned_user_id,
+      assignedUserId: assignee,
+      hears: followed || assignee === null || assignee === userId,
+      laterKind: laterKind(lastText?.direction),
       allowedActions: conversation.allowed_actions,
     },
     members: (members.data?.data ?? [])

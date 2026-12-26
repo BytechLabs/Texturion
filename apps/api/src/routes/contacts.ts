@@ -63,7 +63,7 @@ import { csvResponse, csvSafeText, csvUnguardText, CsvUnterminatedQuoteError, pa
 import type { CsvRow } from './core/csv';
 import { insertConversationEvents, latestConversationId } from './core/events';
 import type { ConversationEventRow } from './core/events';
-import { galleryPage } from "./core/gallery";
+import { customerFiles, galleryPage } from "./core/gallery";
 import { contactInTrash, contactNumberConflict, contactNumberOwner, contactNumberOwners, contactNumberTaken } from "./core/contact-number";
 import {
   assertBodyWithinLimit,
@@ -2005,15 +2005,9 @@ contactsRoutes.get(
   },
 );
 
-/** How many of a customer's conversations and unlinked tasks the files list reads. */
-const CONTACT_FILES_CEILING = 200;
-
 /**
  * GET /v1/contacts/:id/attachments: every photo and file this customer has with
- * the business, newest first. A customer who wrote in again after a closed
- * conversation, or to another number, has more than one, and a task made
- * without a conversation keeps its photos on itself. Conversations on a number
- * the caller can't see are left out.
+ * the business, newest first, as `customerFiles` finds them.
  */
 contactsRoutes.get(
   "/contacts/:id/attachments",
@@ -2032,41 +2026,7 @@ contactsRoutes.get(
       });
     }
 
-    const [access, conversations, tasks] = await Promise.all([
-      resolveNumberAccess(db, {
-        companyId,
-        userId: c.get("userId"),
-        role: c.get("role"),
-      }),
-      db
-        .from("conversations")
-        .select("id,phone_number_id")
-        .eq("company_id", companyId)
-        .eq("contact_id", id)
-        .is("deleted_at", null)
-        .order("last_message_at", { ascending: false })
-        .limit(CONTACT_FILES_CEILING),
-      db
-        .from("tasks")
-        .select("id")
-        .eq("company_id", companyId)
-        .eq("contact_id", id)
-        .is("conversation_id", null)
-        .is("deleted_at", null)
-        .order("created_at", { ascending: false })
-        .limit(CONTACT_FILES_CEILING),
-    ]);
-    const conversationIds = unwrap<{ id: string; phone_number_id: string | null }[]>(
-      conversations,
-      "contact files conversations",
-    )
-      .filter((row) => access.levelFor(row.phone_number_id) !== "none")
-      .map((row) => row.id);
-    const taskIds = unwrap<{ id: string }[]>(tasks, "contact files tasks").map((row) => row.id);
-    if (conversationIds.length === 0 && taskIds.length === 0) {
-      return c.json({ data: [], next_cursor: null });
-    }
-    return galleryPage(c, db, { conversationIds, taskIds });
+    return galleryPage(c, db, await customerFiles(c, db, id));
   },
 );
 

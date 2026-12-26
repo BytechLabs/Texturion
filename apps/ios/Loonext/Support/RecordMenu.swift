@@ -66,6 +66,21 @@ struct RecordMenuContent: View {
 
     @ViewBuilder
     private func row(_ action: RecordAction) -> some View {
+        if !action.inside.isEmpty {
+            Menu {
+                ForEach(action.inside) { inner in
+                    plainRow(inner)
+                }
+            } label: {
+                Label(title(action), systemImage: recordActionSymbol(action.id))
+            }
+        } else {
+            plainRow(action)
+        }
+    }
+
+    @ViewBuilder
+    private func plainRow(_ action: RecordAction) -> some View {
         if action.note {
             // Says something rather than doing something: not a control.
             Text(title(action))
@@ -113,24 +128,22 @@ func recordActionSymbol(_ id: String) -> String {
     case "assign": return "person.badge.plus"
     case "close": return "checkmark.circle"
     case "reopen": return "arrow.uturn.backward"
-    case "wait": return "hourglass"
     case "stop-waiting": return "bubble.left"
     case "not-urgent": return "exclamationmark.triangle"
     case "pin": return "pin"
     case "make-task": return "checklist"
     case "open-task": return "arrow.up.right.square"
     case "find": return "magnifyingglass"
-    case "snooze": return "moon.zzz"
+    case "later": return "alarm"
     case "unsnooze": return "alarm.slash"
-    case "follow-up": return "bell.and.waves.left.and.right"
     case "mute": return "bell.slash"
     case "unmute": return "bell"
     case "follow": return "bell.badge"
     case "add-files": return "paperclip"
     case "spam": return "exclamationmark.octagon"
-    case "block": return "hand.raised"
+    case "block", "stop-block-delete": return "nosign"
     case "unblock", "opt-in": return "arrow.uturn.backward"
-    case "opt-out": return "nosign"
+    case "opt-out": return "bubble.left.and.exclamationmark.bubble.right"
     case "copy-text": return "doc.on.doc"
     case "select-text": return "text.cursor"
     case "copy-link", "link": return "link"

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, ChevronDown, ChevronRight, Pin, Plus } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronRight, CirclePause, Pin, Plus } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -8,6 +8,7 @@ import { TagChip } from "@/components/inbox/conversation-row";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { LinkedTasks } from "@/components/tasks/linked-tasks";
 import { openNewTask } from "@/components/tasks/new-task";
+import { PriorityMark } from "@/components/tasks/task-planning-ui";
 import { taskGroup, taskWhen } from "@/components/tasks/task-when";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
 import { LEAD_TONES } from "@/components/thread/lead-tone";
@@ -38,9 +39,9 @@ const ROW = "flex w-full items-center gap-3 px-4 text-left transition-colors hov
 /**
  * Everything about a customer that isn't a text (D245): the money and the
  * tasks, under who they are, then the ways to the rest, their notes first. On a computer
- * it sits beside the conversation, in place of the line under the name, so what
- * that line would lead with carries its colour and its button here. On a phone the
- * line and the name both open it, and it is a plain list. Late is amber on both.
+ * it sits beside the conversation, in place of the line under the name; on a phone the
+ * line and the name both open it. What the line leads with keeps its colour and its
+ * button here, so it is the same thing in both places.
  */
 export function WorkPanel({
   who,
@@ -51,8 +52,6 @@ export function WorkPanel({
   money,
   canAddTasks,
   hasFiles,
-  leads,
-  onJump,
   onOpenGallery,
   onOpenHistory,
   onOpenDetails,
@@ -67,9 +66,6 @@ export function WorkPanel({
   money: Money;
   canAddTasks: boolean;
   hasFiles: boolean;
-  /** Nothing else on the page says what needs somebody now. */
-  leads: boolean;
-  onJump: (noteId: string) => void;
   onOpenGallery: () => void;
   onOpenHistory: () => void;
   onOpenDetails: () => void;
@@ -77,9 +73,11 @@ export function WorkPanel({
   const t = useT();
   const { tasks } = work;
   // What can wait is an ordinary row here.
-  const lead = leads && !work.lead?.quiet ? work.lead : null;
+  const lead = work.lead?.quiet ? null : work.lead;
   const [showsDone, setShowsDone] = useState(false);
-  const [showsNotes, setShowsNotes] = useState(false);
+  /** Open by themselves when the line is about one of them. */
+  const [notesFold, setNotesFold] = useState<boolean | null>(null);
+  const showsNotes = notesFold ?? work.notes.some((note) => note.id === lead?.id);
   const open = tasks.filter((task) => !task.done && !work.sold.has(task.id));
   const done = tasks.filter((task) => task.done);
   const noteCount = work.notes.length + (memo ? 1 : 0);
@@ -92,8 +90,8 @@ export function WorkPanel({
       {hasMoney && (
         <Section title={t("thread.workMoney")} add={money.actions}>
           {money.failed && <LoadError variant="inline" className="px-4 py-1.5" onRetry={() => money.retry()} />}
+          <div className="px-4 pb-3 empty:hidden">{money.panel}</div>
           <MoneyLines lines={money.lines} pressing={lead} />
-          <div className="px-4 empty:hidden">{money.panel}</div>
         </Section>
       )}
 
@@ -129,7 +127,7 @@ export function WorkPanel({
       <div className="pt-1">
         {noteCount > 0 && (
           <>
-            <button type="button" aria-expanded={showsNotes} onClick={() => setShowsNotes(!showsNotes)} className={cn(ROW, "min-h-11 text-[14px] text-app-ink")}>
+            <button type="button" aria-expanded={showsNotes} onClick={() => setNotesFold(!showsNotes)} className={cn(ROW, "min-h-11 text-[14px] text-app-ink")}>
               <span className="min-w-0 flex-1">{t("thread.workNotes")}</span>
               <CountPill>{noteCount}</CountPill>
               <ChevronDown className={cn("size-4 shrink-0 text-app-muted-2 transition-transform duration-150", showsNotes && "rotate-180")} strokeWidth={1.75} aria-hidden />
@@ -145,7 +143,7 @@ export function WorkPanel({
                   </li>
                 )}
                 {work.notes.map((note) => (
-                  <NoteRow key={note.id} note={note} tone={lead?.id === note.id ? lead.tone : undefined} onOpen={() => onJump(note.id)} />
+                  <NoteRow key={note.id} note={note} tone={lead?.id === note.id ? lead.tone : undefined} onOpen={() => work.openNote(note.id)} />
                 ))}
               </ul>
             )}
@@ -251,6 +249,8 @@ function TaskRow({
   const { userId } = useActiveCompany();
   const tone = leadTone ?? (!task.done && taskGroup(task, when, now) === "overdue" ? "late" : undefined);
   const line = taskLine(task, crewLine(task, names, userId, t), now, t);
+  // It can't start yet, however urgent it is.
+  const blocker = task.done ? null : task.blocked_by;
   return (
     <li className={cn("relative flex min-h-12 flex-wrap items-start gap-x-3 gap-y-1.5 px-4 py-2", tone ? LEAD_TONES[tone] : "hover:bg-app-hover")}>
       <button
@@ -266,9 +266,20 @@ function TaskRow({
         className={cn("tap-target relative mt-0.5", tone && "border-current bg-transparent dark:bg-transparent")}
       />
       <span className="pointer-events-none min-w-0 flex-1 basis-36">
-        <span className={cn("line-clamp-2 break-words text-[14px] font-medium", task.done && "font-normal line-through opacity-65")}>{task.title}</span>
-        {line && !task.done && (
+        <span className={cn("line-clamp-2 break-words text-[14px] font-medium", task.done && "font-normal line-through opacity-65")}>
+          {task.title}
+          {/* With a button at the end of the row, the arrow is beside the words, as on the line. */}
+          {step && <ChevronRight className="ml-0.5 inline size-4 align-[-3px] opacity-70" strokeWidth={1.75} aria-hidden />}
+        </span>
+        {blocker && (
+          <span className="block truncate text-[13px]">
+            <CirclePause className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={2} aria-hidden />
+            <span className="font-medium">{t("tasks.relBlockedBy")}</span> {blocker}
+          </span>
+        )}
+        {!task.done && (
           <span className={cn("block text-[13px]", tone ? "opacity-80" : "text-app-muted")}>
+            {!blocker && <PriorityMark priority={task.priority} className={cn("mr-1.5 align-[-1px] text-[13px]", tone && "text-current")} />}
             {when?.booked && <CalendarClock className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={2} aria-hidden />}
             {line}
           </span>

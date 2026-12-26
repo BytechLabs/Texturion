@@ -1,4 +1,4 @@
-import { CalendarCheck, CircleCheck, CircleX, Clock, Eye, FileText, Send, X } from "lucide-react";
+import { Ban, CalendarCheck, CircleAlert, CircleCheck, CircleX, Clock, Eye, FileText, Send, TimerOff, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
@@ -19,9 +19,11 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
+import { useRetryMessage } from "@/lib/api/messages";
 import { usePayoutAccount } from "@/lib/api/payments";
 import {
   useChangeQuoteDraft,
@@ -63,9 +65,20 @@ const ICONS: Record<QuoteStatus, LucideIcon> = {
   viewed: Eye,
   accepted: CircleCheck,
   declined: CircleX,
-  withdrawn: CircleX,
-  expired: CircleX,
+  withdrawn: Ban,
+  expired: TimerOff,
 };
+
+/** How it ended is said in the title. While they still have to answer, the line under it says where it stands. */
+const TITLES = {
+  draft: "thread.leadNotSent",
+  sent: "quotes.lineFor",
+  viewed: "quotes.lineFor",
+  accepted: "thread.leadSaidYes",
+  declined: "thread.leadSaidNo",
+  withdrawn: "thread.leadWithdrawn",
+  expired: "thread.leadExpired",
+} as const satisfies Record<QuoteStatus, string>;
 
 const DECISION_IDS = { withdraw: "withdraw", decline: "decline", undo_acceptance: "undo-acceptance" } as const;
 
@@ -88,7 +101,7 @@ export function useQuoteLines({
   draftOpen: boolean;
   onCloseDraft: () => void;
   onAskForPayment: (prefill: { amountCents: number; description: string }) => void;
-}): { lines: MoneyLine[]; panel: ReactNode; dialog: ReactNode } {
+}): { lines: MoneyLine[]; panel: ReactNode; dialog: ReactNode; writing: boolean } {
   const t = useT();
   const [bookingTask, setBookingTask] = useState<string | null>(null);
   const { locale } = useLocale();
@@ -97,6 +110,7 @@ export function useQuoteLines({
   const company = useCompany();
   const send = useSendQuote();
   const remind = useRemindAboutQuote();
+  const retry = useRetryMessage(conversationId);
   const decision = useQuoteDecision(conversationId);
   const changeDraft = useChangeQuoteDraft(conversationId);
 
@@ -212,15 +226,18 @@ export function useQuoteLines({
     const open = status === "sent" || status === "viewed";
     const toBook = canSend && quote.task && !quote.task.booked ? quote.task.id : null;
     const booked = status === "accepted" && quote.task?.booked === true;
-    const waiting = open && quote.reminded_at && !allows("remind");
+    const failed = quote.failed_text;
+    const waiting = open && !failed && quote.reminded_at && !allows("remind");
 
     // The first of these is the next step, the rest are in the menu.
     const steps: LineAction[] = [];
     const step = (id: string, label: string, onSelect: () => void, destructive = false) =>
       steps.push({ id, label, onSelect, destructive });
     if (toBook) step("book", t("quotes.bookWork"), () => setBookingTask(toBook));
-    if (allows("send")) step("send", t("quotes.sendFor", { amount: price }), () => textCustomer(send, quote.id));
-    if (allows("remind")) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
+    if (failed?.send_again && canSend) step("again", t("thread.sendAgain"), () => retry.mutate(failed.message_id));
+    // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
+    if (allows("send") && !failed) step("send", t("quotes.sendFor", { amount: price }), () => textCustomer(send, quote.id));
+    if (allows("remind") && !failed) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
     if (status === "accepted" && canSend && account.data) {
       step(
         "ask",
@@ -237,7 +254,7 @@ export function useQuoteLines({
       });
     }
     if (allows("edit")) {
-      step("edit", t("quotes.editDraft"), () => {
+      step("edit", t("quotes.change"), () => {
         setRevising(null);
         setEditId(quote.id);
         openForm(quote);
@@ -263,16 +280,15 @@ export function useQuoteLines({
     // Nobody presses "Change" next: only quoting again is a step of its own.
     const hasNext = next > 0 || steps[0]?.id === "revise" && !open;
     const [first, ...rest] = steps;
-    const busy = (send.isPending && send.variables === quote.id) || (remind.isPending && remind.variables === quote.id);
+    const since = [waiting && t("quotes.reminded"), booked && t("quotes.booked"), open && !failed && !waiting && t(QUOTE_STATUS_KEYS[status])];
+    const busy = (failed && retry.isPending && retry.variables === failed.message_id) || (send.isPending && send.variables === quote.id) || (remind.isPending && remind.variables === quote.id);
     return {
       id: quote.id,
-      rank: rankOf(status, toBook !== null),
-      icon: iconOf(status, booked, Boolean(waiting)),
-      tone: status === "accepted" ? "good" : undefined,
-      title: t(toBook ? "thread.leadSaidYes" : "quotes.lineFor", { amount: price }),
-      detail: toBook
-        ? quote.description
-        : `${t(waiting ? "quotes.reminded" : (booked ? "quotes.booked" : QUOTE_STATUS_KEYS[status]))}, ${quote.description}`,
+      rank: failed ? 0 : rankOf(status, toBook !== null),
+      icon: failed ? CircleAlert : iconOf(status, booked, Boolean(waiting)),
+      tone: failed ? "failed" : (status === "accepted" ? "good" : undefined),
+      title: t(failed ? "thread.leadQuoteFailed" : TITLES[status], { amount: price }),
+      detail: [...since, quote.description].filter(Boolean).join(", "),
       toBook: toBook ?? undefined,
       main: hasNext ? { label: busy ? t("quotes.sending") : first.label, busy, actions: [first] } : undefined,
       more: hasNext ? rest : steps,
@@ -347,8 +363,8 @@ export function useQuoteLines({
 
       {showForm && (
         <div data-quote-form className="space-y-2 pt-2">
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="w-32 shrink-0">
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 flex-1">
               <Label htmlFor="quote-line-amount" className="text-[12px] text-app-muted">{t("quotes.amountLabel")}</Label>
               <Input
                 id="quote-line-amount"
@@ -359,10 +375,6 @@ export function useQuoteLines({
                 onChange={(event) => setAmount(event.target.value)}
                 className="tabular-nums"
               />
-            </div>
-            <div className="min-w-40 flex-1">
-              <Label htmlFor="quote-line-work" className="text-[12px] text-app-muted">{t("quotes.descriptionLabel")}</Label>
-              <Input id="quote-line-work" value={description} onChange={(event) => setDescription(event.target.value)} />
             </div>
             <Button type="button" size="icon-sm" variant="ghost" className="mb-1" aria-label={t("common.cancel")} disabled={saving} onClick={() => {
               // A new quote keeps what was typed, in case the press was a slip.
@@ -375,6 +387,16 @@ export function useQuoteLines({
             }}>
               <X strokeWidth={1.75} aria-hidden />
             </Button>
+          </div>
+          <div>
+            <Label htmlFor="quote-line-work" className="text-[12px] text-app-muted">{t("quotes.descriptionLabel")}</Label>
+            <Textarea
+              id="quote-line-work"
+              rows={1}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              className="min-h-9 resize-none py-1.5"
+            />
           </div>
 
           {/* The default, said out loud rather than hidden in a field nobody
@@ -404,8 +426,10 @@ export function useQuoteLines({
   );
 
   return {
-    lines: rows.map(toLine),
+    // The form stands in for the quote it changes, so there is one amount and one way to send it.
+    lines: rows.filter((quote) => !showForm || quote.id !== (editId ?? revising?.id)).map(toLine),
     panel,
+    writing: showForm,
     dialog: bookingTask && <BookTaskDialog taskId={bookingTask} onClose={() => setBookingTask(null)} />,
   };
 }

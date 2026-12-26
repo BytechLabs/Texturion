@@ -1,12 +1,10 @@
 import type { Translate } from "@/i18n/translate";
 import type { GalleryItem } from "@/lib/api/types";
 
-import { dayDividerLabel } from "./clusters";
-
 /**
- * Client-side view logic for the attachments gallery (§5.2): the Images | Files
- * split and the date grouping, kept pure so they're unit-testable and the React
- * component stays about rendering.
+ * Client-side view logic for the attachments gallery (§5.2): the Photos | Files
+ * split and what a file is called, kept pure so they're unit-testable and the
+ * React component stays about rendering.
  */
 
 /** The two category tabs, trimmed to a tradesperson's reality (§5.2). */
@@ -16,43 +14,6 @@ export type GalleryTab = "images" | "files";
 export function itemsForTab(items: GalleryItem[], tab: GalleryTab): GalleryItem[] {
   const kind = tab === "images" ? "image" : "file";
   return items.filter((item) => item.kind === kind);
-}
-
-/**
- * A date-group heading: "Today", "Yesterday", "July 2" (same year), or
- * "July 2, 2025" (older) — the calm date grouping from §5.2. The gallery is
- * already sorted (created_at, id) DESC by the API, so consecutive items with the
- * same heading form one contiguous group.
- */
-export function dateGroupLabel(iso: string, now: Date = new Date(), t?: Translate): string {
-  return dayDividerLabel(new Date(iso), now, t, "long");
-}
-
-export interface GalleryDateGroup {
-  label: string;
-  items: GalleryItem[];
-}
-
-/**
- * Fold a (already DESC-sorted) item list into contiguous date groups. Preserves
- * order; never re-sorts (the API owns the sort, §5.2 / conversations-gallery).
- */
-export function groupByDate(
-  items: GalleryItem[],
-  now: Date = new Date(),
-  t?: Translate,
-): GalleryDateGroup[] {
-  const groups: GalleryDateGroup[] = [];
-  for (const item of items) {
-    const label = dateGroupLabel(item.created_at, now, t);
-    const last = groups[groups.length - 1];
-    if (last?.label === label) {
-      last.items.push(item);
-    } else {
-      groups.push({ label, items: [item] });
-    }
-  }
-  return groups;
 }
 
 /** Human file size ("1.2 MB", "8 KB"). Tabular-friendly. */

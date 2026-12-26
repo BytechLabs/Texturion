@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 
-import { fileLabel, groupByDate, itemsForTab } from './gallery-grouping';
+import { fileLabel, itemsForTab } from './gallery-grouping';
 import type { GalleryTab } from './gallery-grouping';
 import { AttachmentViewer } from "./attachment-viewer";
 
@@ -33,8 +33,8 @@ import { AttachmentViewer } from "./attachment-viewer";
  * tradesperson's reality). One surface, one entry point (the thread-header
  * overflow); the context panel only links here. Consumes the two-arm union
  * the attachments route (message + note + task media, each item arriving
- * pre-signed) of one conversation, or of a customer, with Images | Files category tabs, calm date
- * grouping, blur-up thumbnails, and the signed-URL lightbox / download.
+ * pre-signed) of one conversation, or of a customer: one grid of photos, one list of
+ * files, newest first, with blur-up thumbnails and the signed-URL lightbox / download.
  */
 export function AttachmentsGallery({
   scope,
@@ -62,7 +62,6 @@ export function AttachmentsGallery({
   const fileCount = items.length - imageCount;
 
   const tabItems = useMemo(() => itemsForTab(items, tab), [items, tab]);
-  const groups = useMemo(() => groupByDate(tabItems, undefined, t), [tabItems, t]);
 
   const hasNext = gallery.hasNextPage ?? false;
 
@@ -83,30 +82,23 @@ export function AttachmentsGallery({
   } else {
     panel = (
       <div className="space-y-6">
-        {groups.map((group) => (
-          <section key={group.label} className="space-y-2">
-            <h3 className="text-xs font-medium text-muted-foreground">
-              {group.label}
-            </h3>
-            {tab === "images" ? (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                {group.items.map((item) => (
-                  <GalleryThumb
-                    key={item.id}
-                    item={item}
-                    onOpen={() => setLightbox(item)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <ul className="space-y-1">
-                {group.items.map((item) => (
-                  <GalleryFileRow key={item.id} item={item} onOpen={() => setLightbox(item)} />
-                ))}
-              </ul>
-            )}
-          </section>
-        ))}
+        {tab === "images" ? (
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {tabItems.map((item) => (
+              <GalleryThumb
+                key={item.id}
+                item={item}
+                onOpen={() => setLightbox(item)}
+              />
+            ))}
+          </div>
+        ) : (
+          <ul className="space-y-1">
+            {tabItems.map((item) => (
+              <GalleryFileRow key={item.id} item={item} onOpen={() => setLightbox(item)} />
+            ))}
+          </ul>
+        )}
 
         {hasNext && (
           <div className="flex justify-center pt-1">
@@ -137,7 +129,7 @@ export function AttachmentsGallery({
           >
             <div className="border-b border-border px-5 pt-5 pb-3">
               <DialogTitle className="text-base font-semibold">
-                {t("thread.attachments")}
+                {t("thread.photosAndFiles")}
               </DialogTitle>
               <DialogDescription className="sr-only">
                 {t("thread.galleryDescription", { name: contactName })}

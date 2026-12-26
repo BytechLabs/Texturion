@@ -114,7 +114,7 @@ struct ThreadHeader: View {
             signs.append(HeaderSign(symbol: "bubble.left.and.exclamationmark.bubble.right", label: t("thread.optedOut")))
         }
         if detail.is_spam {
-            signs.append(HeaderSign(symbol: "xmark.bin", label: t("thread.spam")))
+            signs.append(HeaderSign(symbol: "exclamationmark.octagon", label: t("thread.spam")))
         }
         let status = statusLabel(detail.status, locale: appLocale)
         if detail.status == ConversationStatus.closed {
@@ -129,15 +129,12 @@ struct ThreadHeader: View {
             }
             signs.append(HeaderSign(symbol: "bell.slash", label: until ?? t("thread.mutedBadge")))
         }
-        if detail.followed == true {
+        // Muting wins over following, and whoever it is assigned to hears about it anyway.
+        if detail.followed == true, detail.muted != true, detail.assigned_user_id != meUserId {
             signs.append(HeaderSign(symbol: "bell.badge", label: t("thread.following")))
         }
         if let until = detail.snoozed_until, isSnoozed(until) {
-            let lead = SnoozeLead.of(detail.snooze_kind)
-            signs.append(HeaderSign(
-                symbol: lead == .chase ? "bell" : "alarm",
-                label: snoozeReturnLabel(until, lead: lead, locale: appLocale)
-            ))
+            signs.append(HeaderSign(symbol: "alarm", label: snoozeReturnLabel(until, locale: appLocale)))
         }
         return signs
     }

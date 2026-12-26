@@ -129,6 +129,9 @@ final class ThreadController {
     private(set) var paymentChangedTick = 0
     private(set) var quoteChangedTick = 0
 
+    /// Goes up when a text here failed, or went out after all: a quote or a payment request may have been in it.
+    private(set) var deliveryTick = 0
+
     /// Goes up when a task of this conversation changes: a booked one ends its quote's offer to book it.
     private(set) var taskChangedTick = 0
 
@@ -830,6 +833,7 @@ final class ThreadController {
             if index < 0, !inPinned { return }
             let deep = index >= 50 || (index < 0 && inPinned)
             let payloadKeys = event.payload.objectValue?.keys.map { $0 } ?? []
+            let hadFailed = hasFailed(id)
             Task {
                 do {
                     if deep {
@@ -837,6 +841,7 @@ final class ThreadController {
                     } else {
                         try await self.refreshMessagesFirstPage()
                     }
+                    if self.hasFailed(id) != hadFailed { self.deliveryTick += 1 }
                     // Key PRESENCE routes the extra refetches; values are
                     // never trusted — the API rows are.
                     if payloadKeys.contains("pinned_at") { try await self.refreshPinned() }
@@ -1029,8 +1034,10 @@ final class ThreadController {
     func retrySend(_ messageId: String) {
         Task {
             do {
-                let updated = try await repo.retry(companyId: companyId, messageId: messageId)
-                replaceMessage(updated)
+                let sent = try await repo.retry(companyId: companyId, messageId: messageId)
+                // One that carried a private link goes out as a new text, with a new link.
+                if sent.id == messageId { replaceMessage(sent) } else { try await refreshMessagesFirstPage() }
+                deliveryTick += 1
             } catch {
                 if (error as? ApiError)?.code == ApiErrorCode.conflict {
                     // #263: SHOW THE SERVER'S SENTENCE, don't replace it. A 409
@@ -1119,6 +1126,10 @@ final class ThreadController {
     }
 
     // MARK: - Per-message facets
+
+    private func hasFailed(_ messageId: String) -> Bool {
+        messages.contains { $0.id == messageId && $0.status == MessageStatus.failed }
+    }
 
     private func replaceMessage(_ updated: Message) {
         messages = messages.map { $0.id == updated.id ? updated : $0 }
@@ -1565,7 +1576,7 @@ final class ThreadController {
                 notify(
                     snoozeReturnLabel(
                         untilISO,
-                        lead: kind == .followUp ? .remindToast : .snoozedToast,
+                        lead: .toast,
                         locale: locale
                     )
                 )
@@ -1583,16 +1594,10 @@ final class ThreadController {
                     companyId: companyId,
                     conversationId: conversationId
                 )
-                let wasFollowUp =
-                    conversation?.snooze_kind == DeferralKind.followUp.rawValue
                 conversation?.snoozed_until = nil
                 conversation?.snooze_note = nil
                 conversation?.snooze_kind = nil
-                notify(
-                    wasFollowUp
-                        ? t("thread.reminderCancelled")
-                        : t("thread.backInYourInbox")
-                )
+                notify(t("thread.reminderCancelled"))
             } catch {
                 notify(error.userMessage)
             }
@@ -1943,7 +1948,8 @@ extension Message {
             task: task,
             automated: automated,
             automation: automation,
-            edited_at: edited_at
+            edited_at: edited_at,
+            public_link_ids: public_link_ids
         )
     }
 }
@@ -2018,7 +2024,8 @@ extension Message {
             task: task,
             automated: automated,
             automation: automation,
-            edited_at: edited_at
+            edited_at: edited_at,
+            public_link_ids: public_link_ids
         )
     }
 }

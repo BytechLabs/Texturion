@@ -26,8 +26,17 @@ export function openCallTask({ sessionId, voicemailDraft, conversationId, caller
   });
 }
 
-export function MakeCallTask({ className, ...call }: CallToMakeTaskOf & { className?: string }) {
+/** With words where it stands on its own, and only its icon at the end of a line. */
+export function MakeCallTask({ className, withWords = false, ...call }: CallToMakeTaskOf & { className?: string; withWords?: boolean }) {
   const t = useT();
+  if (withWords) {
+    return (
+      <Button type="button" variant="outline" size="sm" className={className} onClick={() => openCallTask(call, t)}>
+        <ListPlus strokeWidth={1.75} aria-hidden />
+        {t("thread.makeATask")}
+      </Button>
+    );
+  }
   return (
     <Button
       type="button"

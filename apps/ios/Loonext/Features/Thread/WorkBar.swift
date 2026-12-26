@@ -22,20 +22,9 @@ struct WorkBar: View {
     }
 
     var body: some View {
-        // With large text the button goes under the words rather than squeezing them.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                calendar
-                words(minWidth: 150)
-                step
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    calendar
-                    words(minWidth: nil)
-                }
-                step
-            }
+        HStack(spacing: 8) {
+            calendar
+            WordsAndStep(step: lead.step, tone: lead.tone) { words }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -61,35 +50,60 @@ struct WorkBar: View {
         }
     }
 
-    private func words(minWidth: CGFloat?) -> some View {
+    private var words: some View {
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
-                    Text(lead.title)
-                        .font(.golos(15, weight: lead.isQuiet ? .regular : .semibold))
-                        .lineLimit(2)
-                    // Beside the words, as it is beside the name, so it isn't taken for
-                    // more of the button.
-                    Image(systemName: "chevron.right")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                        .accessibilityHidden(true)
-                }
-                .foregroundStyle(lead.tone.ink)
+                titleWithArrow(lead.title, "chevron.right", color: lead.tone.ink)
+                    .font(.golos(15, weight: lead.isQuiet ? .regular : .semibold))
+                    .foregroundStyle(lead.tone.ink)
+                    .lineLimit(2)
                 if !lead.detail.isEmpty {
                     LineUnder(text: lead.detail, isVisit: false, color: lead.tone.ink.opacity(underOpacity))
                 }
             }
             .multilineTextAlignment(.leading)
-            .frame(minWidth: minWidth, maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(spoken)
     }
+}
 
-    @ViewBuilder
-    private var step: some View {
-        if let step = lead.step { NextStepButton(step: step, tone: lead.tone) }
+/// The words of a line, and after the last of them the arrow that says what a press does:
+/// beside the words, so it isn't taken for more of the button.
+func titleWithArrow(_ title: String, _ symbol: String, color: Color) -> Text {
+    let arrow = Text(Image(systemName: symbol))
+        .font(.scaled(IconSize.small, weight: .medium))
+        .foregroundStyle(color)
+    return Text(verbatim: title + "\u{00A0}") + arrow
+}
+
+/// Words with their button beside them. With large text the button goes under them rather
+/// than squeezing them.
+struct WordsAndStep<Words: View>: View {
+    let step: NextStep?
+    let tone: LeadTone
+    @ViewBuilder let words: Words
+
+    /// Narrower than this and the words are hard to read.
+    private static var least: CGFloat { 150 }
+
+    var body: some View {
+        if let step {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    words.frame(minWidth: Self.least, idealWidth: Self.least, maxWidth: .infinity)
+                    NextStepButton(step: step, tone: tone)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    words
+                    NextStepButton(step: step, tone: tone)
+                }
+            }
+        } else {
+            words
+        }
     }
 }
 
