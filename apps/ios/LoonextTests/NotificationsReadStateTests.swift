@@ -45,7 +45,7 @@ final class NotificationsReadStateTests: XCTestCase {
     }
 
     func testTapReadDecrementsTheSharedCountImmediately() {
-        // markItemRead's optimistic sequence: one loaded row flips read.
+        // markRead's optimistic sequence: one loaded row flips read.
         let state = NotificationsReadState().forCompany("co-1")
         state.offerServerCount(3)
 

@@ -1,7 +1,10 @@
 package com.loonext.android.features.notifications
 
 import com.loonext.android.core.model.NotificationItem
+import com.loonext.android.core.model.NotificationType
 import com.loonext.android.core.time.parseServerTime
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Pure watermark semantics for the derived feed (D24) — unit-tested on the
@@ -41,4 +44,44 @@ internal fun advanceWatermark(current: String?, candidate: String): String {
     val candidateInstant = parseServerTime(candidate)
         ?: return current
     return if (candidateInstant.isAfter(currentInstant)) candidate else current
+}
+
+/** One row of the list: a notification, or the texts of one conversation on one day. */
+internal data class NotificationGroup(
+    /** The newest of them. */
+    val newest: NotificationItem,
+    val count: Int = 1,
+    /** What pressing the row marks read. */
+    val unread: List<NotificationItem> = listOf(newest).filter { it.unread },
+)
+
+/**
+ * The texts of one conversation on one calendar day are one row, where the newest of them was.
+ * Everything else keeps a row of its own. The website and iPhone group the same way.
+ */
+internal fun groupNotifications(
+    items: List<NotificationItem>,
+    zone: ZoneId = ZoneId.systemDefault(),
+): List<NotificationGroup> {
+    val groups = mutableListOf<NotificationGroup>()
+    val places = mutableMapOf<Pair<String, LocalDate>, Int>()
+    for (item in items) {
+        val at = parseServerTime(item.created_at)
+        val key = item.conversation_id
+            ?.takeIf { item.type == NotificationType.INBOUND_MESSAGE }
+            ?.let { conversation -> at?.let { conversation to it.atZone(zone).toLocalDate() } }
+        val place = key?.let { places[it] }
+        if (place == null) {
+            if (key != null) places[key] = groups.size
+            groups += NotificationGroup(item)
+            continue
+        }
+        val group = groups[place]
+        groups[place] = group.copy(
+            newest = if (at!! > parseServerTime(group.newest.created_at)!!) item else group.newest,
+            count = group.count + 1,
+            unread = if (item.unread) group.unread + item else group.unread,
+        )
+    }
+    return groups
 }

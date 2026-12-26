@@ -46,7 +46,7 @@ function SearchFieldView(
         type="search"
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
-        className={cn("h-9 pl-8 pr-8 [&::-webkit-search-cancel-button]:hidden", className)}
+        className={cn("h-9 text-ellipsis pl-8 pr-8 placeholder-shown:pr-2 [&::-webkit-search-cancel-button]:hidden", className)}
       />
       {value !== "" && (
         <button

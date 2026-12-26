@@ -105,56 +105,55 @@ final class ContactImportConsentTests: XCTestCase {
     // MARK: - Every figure printed comes off the cap
 
     func testTheSizeMessagesAreDerivedFromTheCapsRatherThanTyped() {
-        XCTAssertEqual(
-            ContactImportKind.csv.sizeMessage,
-            "CSV files must be " + ContactImport.megabytes(ContactImport.csvMaxBytes) + " or less."
-        )
-        XCTAssertEqual(
-            ContactImportKind.vcard.sizeMessage,
-            "vCard files must be " + ContactImport.megabytes(ContactImport.vcardMaxBytes)
-                + " or less."
-        )
+        let csv = ContactImport.megabytes(ContactImport.csvMaxBytes)
+        let vcard = ContactImport.megabytes(ContactImport.vcardMaxBytes)
+        XCTAssertEqual(ContactImportKind.csv.sizeMessage(nil), "CSV files must be \(csv) MB or less.")
+        XCTAssertEqual(ContactImportKind.vcard.sizeMessage(nil), "vCard files must be \(vcard) MB or less.")
+        XCTAssertTrue(ContactImportKind.csv.sizeMessage(MessageLocale.frCA).contains("\(csv) Mo"))
     }
 
     func testMegabytesReadsOffAnyCapItIsGiven() {
         // The derivation itself, on values that are not the shipped ones — a
         // helper that only ever sees 2 MB and 5 MB could be returning a
         // constant and nothing would notice.
-        XCTAssertEqual(ContactImport.megabytes(1024 * 1024), "1 MB")
-        XCTAssertEqual(ContactImport.megabytes(7 * 1024 * 1024), "7 MB")
+        XCTAssertEqual(ContactImport.megabytes(1024 * 1024), "1")
+        XCTAssertEqual(ContactImport.megabytes(7 * 1024 * 1024), "7")
         // A cap that is not a whole megabyte keeps its decimal rather than
         // rounding UP to a size a file could pass and the server reject.
-        XCTAssertEqual(ContactImport.megabytes(1536 * 1024), "1.5 MB")
+        XCTAssertEqual(ContactImport.megabytes(1536 * 1024), "1.5")
     }
 
-    func testTheLimitsLineNamesBothBoundsOfTheKindItDescribes() {
-        let csv = ContactImportKind.csv.limitsLine
-        XCTAssertTrue(csv.contains(ContactImport.maxRows.formatted()), "got \(csv)")
+    /// One sentence for both kinds of file, so its number has to hold for both.
+    func testTheLimitsLineNamesACapBothKindsHaveRoomFor() {
+        let cap = min(ContactImport.maxRows, ContactImport.vcardMaxCards)
         XCTAssertTrue(
-            csv.contains(ContactImport.megabytes(ContactImport.csvMaxBytes)),
-            "got \(csv)"
+            ContactImport.limitsLine(nil).contains(groupDigits(cap)),
+            "got \(ContactImport.limitsLine(nil))"
         )
-        let vcard = ContactImportKind.vcard.limitsLine
-        XCTAssertTrue(vcard.contains(ContactImport.vcardMaxCards.formatted()), "got \(vcard)")
-        XCTAssertTrue(
-            vcard.contains(ContactImport.megabytes(ContactImport.vcardMaxBytes)),
-            "got \(vcard)"
-        )
-        // Bounded honestly by kind: a vCard has cards, and calling them rows
-        // sends somebody looking for a row number the file does not have.
-        XCTAssertTrue(csv.contains("rows"), "got \(csv)")
-        XCTAssertTrue(vcard.contains("cards"), "got \(vcard)")
     }
 
-    // MARK: - #248: what the attestation could NOT cover
+    // MARK: - Which kind of file it is
 
-    /// The three fields the answer grew, off the wire names the server sends.
-    ///
-    /// The fixture reasons and note are opaque tokens rather than the shipped
-    /// sentences. What is being held here is that whatever the server said
-    /// arrives intact — and a test that typed the real sentence in would pass
-    /// just as happily against a client that rewrote it into its own words.
-    func testARefusedImportDecodesTheCountTheRowsAndTheNote() throws {
+    func testTheFileSaysWhichKindItIs() {
+        let card = Data("BEGIN:VCARD\r\nVERSION:3.0".utf8)
+        let table = Data("phone,name\n+14155550101,Dana".utf8)
+        XCTAssertEqual(ContactImportKind.of(fileName: "contacts.vcf", bytes: card), .vcard)
+        XCTAssertEqual(ContactImportKind.of(fileName: "contacts.csv", bytes: table), .csv)
+        // Passed on under another name, with a byte order mark and in small letters.
+        XCTAssertEqual(
+            ContactImportKind.of(fileName: "attachment.txt", bytes: Data("\u{FEFF}begin:vcard".utf8)), .vcard
+        )
+        XCTAssertEqual(ContactImportKind.of(fileName: "attachment.txt", bytes: table), .csv)
+        // Nothing to read yet: the name decides.
+        XCTAssertEqual(ContactImportKind.of(fileName: "Contacts.VCF", bytes: Data()), .vcard)
+        XCTAssertEqual(ContactImportKind.of(fileName: "customers", bytes: Data()), .csv)
+    }
+
+    // MARK: - #248: the people who stay opted out
+
+    /// The fields the answer grew, off the wire names the server sends. The reasons are opaque
+    /// tokens, so that this holds whatever the server says.
+    func testAnImportDecodesWhoStaysOptedOut() throws {
         let result = try importResult(
             """
             {
@@ -164,21 +163,17 @@ final class ContactImportConsentTests: XCTestCase {
               "consent_refusals": [
                 {"row": 3, "reason": "OPAQUE-REFUSAL-A"},
                 {"row": 9, "reason": "OPAQUE-REFUSAL-B"}
-              ],
-              "consent_refused_note": "OPAQUE-SERVER-NOTE"
+              ]
             }
             """
         )
         XCTAssertEqual(result.consent_refused, 2)
         XCTAssertEqual(result.consent_refusals.map(\.row), [3, 9])
-        XCTAssertEqual(result.consent_refused_note, "OPAQUE-SERVER-NOTE")
 
-        let outcome = ImportConsentOutcome(result)
-        XCTAssertFalse(outcome.isEmpty)
-        XCTAssertEqual(outcome.refused, 2)
-        XCTAssertEqual(outcome.rows.map(\.reason), ["OPAQUE-REFUSAL-A", "OPAQUE-REFUSAL-B"])
-        // The server's sentence, not ours, whenever it sent one.
-        XCTAssertEqual(outcome.note, "OPAQUE-SERVER-NOTE")
+        let stays = ImportStaysOptedOut(result)
+        XCTAssertFalse(stays.isEmpty)
+        XCTAssertEqual(stays.count, 2)
+        XCTAssertEqual(stays.rows.map(\.reason), ["OPAQUE-REFUSAL-A", "OPAQUE-REFUSAL-B"])
     }
 
     /// The answer this app shipped against before any of this existed still
@@ -196,29 +191,7 @@ final class ContactImportConsentTests: XCTestCase {
         )
         XCTAssertEqual(result.consent_refused, 0)
         XCTAssertTrue(result.consent_refusals.isEmpty)
-        XCTAssertNil(result.consent_refused_note)
-        XCTAssertTrue(ImportConsentOutcome(result).isEmpty)
-    }
-
-    /// The fallback sentence is the shared contract's, read out of it.
-    ///
-    /// This is the only reason a second copy of that sentence is allowed to
-    /// exist in Swift at all — see `ContactImport.consentRefusedNote`.
-    func testTheFallbackRefusalNoteIsTheSharedContractsSentence() throws {
-        XCTAssertEqual(
-            try tsJoinedString("CONTACT_IMPORT_CONSENT_REFUSED_NOTE", in: sharedContractSource()),
-            ContactImport.consentRefusedNote
-        )
-    }
-
-    /// A refusal with no sentence attached still explains itself.
-    ///
-    /// A bare count is a number a reader guesses at, and the guess available is
-    /// "the import quietly dropped people" — the opposite of what happened.
-    func testRefusedRowsWithNoNoteFallBackToTheSharedSentence() throws {
-        let outcome = try consentOutcome(refused: 1)
-        XCTAssertFalse(outcome.isEmpty)
-        XCTAssertEqual(outcome.note, ContactImport.consentRefusedNote)
+        XCTAssertTrue(ImportStaysOptedOut(result).isEmpty)
     }
 
     /// Whichever of the two figures hides nothing wins.
@@ -235,8 +208,8 @@ final class ContactImportConsentTests: XCTestCase {
              "consent_refusals": [{"row": 2, "reason": "OPAQUE-REFUSAL-A"}]}
             """
         )
-        XCTAssertEqual(ImportConsentOutcome(listOnly).refused, 1)
-        XCTAssertFalse(ImportConsentOutcome(listOnly).isEmpty)
+        XCTAssertEqual(ImportStaysOptedOut(listOnly).count, 1)
+        XCTAssertFalse(ImportStaysOptedOut(listOnly).isEmpty)
 
         let countOnly = try importResult(
             """
@@ -244,8 +217,8 @@ final class ContactImportConsentTests: XCTestCase {
              "consent_refused": 40, "consent_refusals": []}
             """
         )
-        XCTAssertEqual(ImportConsentOutcome(countOnly).refused, 40)
-        XCTAssertFalse(ImportConsentOutcome(countOnly).isEmpty)
+        XCTAssertEqual(ImportStaysOptedOut(countOnly).count, 40)
+        XCTAssertFalse(ImportStaysOptedOut(countOnly).isEmpty)
     }
 
     /// A clean import says nothing about consent.
@@ -253,76 +226,53 @@ final class ContactImportConsentTests: XCTestCase {
     /// An empty section headed with a raised hand on every successful import is
     /// how a section stops being read on the one import that has something in
     /// it.
-    func testAnImportThatRefusedNothingDrawsNoConsentSection() throws {
+    func testAnImportWithNobodyOptedOutSaysNothingAboutThem() throws {
         XCTAssertTrue(try consentOutcome(refused: 0).isEmpty)
     }
 
-    /// The heading carries the number, and reads as a person when it is one.
-    func testTheHeadingNamesHowManyPeopleWereRefused() throws {
-        XCTAssertEqual(
-            try consentOutcome(refused: 1).heading,
-            "Consent not recorded for 1 person"
-        )
-        let many = 1200
-        let heading = try consentOutcome(refused: many).heading
-        // Grouped the way the reader's locale groups numbers, like every other
-        // figure this screen prints — compared against the same formatter, so
-        // this holds the number's presence in any locale and its grouping in
-        // the ones that group.
-        XCTAssertTrue(heading.contains(many.formatted()), "got \(heading)")
-        XCTAssertTrue(heading.hasSuffix("people"), "got \(heading)")
+    /// They were added, so the heading never says that they were refused or left out.
+    func testTheHeadingSaysHowManyPeopleStayOptedOut() throws {
+        XCTAssertEqual(try consentOutcome(refused: 1).title(nil), "1 stays opted out")
+        XCTAssertEqual(try consentOutcome(refused: 1200).title(nil), "1,200 stay opted out")
+        XCTAssertEqual(try consentOutcome(refused: 1).title(MessageLocale.frCA), "1 reste désabonné")
+        XCTAssertEqual(try consentOutcome(refused: 2).title(MessageLocale.frCA), "2 restent désabonnés")
     }
 
-    /// A reported row prints the server's reason unchanged, under the word the
-    /// file's own shape earns.
+    /// The result says what the file did and nothing else.
     ///
-    /// Unchanged including the number inside it: prettifying that phone would
-    /// mean picking an E.164 out of the server's sentence and putting a
-    /// reformatted one back, which is a parse of prose — and what it breaks,
-    /// silently, is the answer to "which of them?".
-    func testAReportedRowPrintsTheServersReasonUnderTheRightWord() {
-        let reported = ImportResult.ImportRowError(row: 12, reason: "OPAQUE-SERVER-REASON")
-        XCTAssertEqual(ContactImportKind.csv.rowLine(reported), "Row 12, OPAQUE-SERVER-REASON")
-        XCTAssertEqual(ContactImportKind.vcard.rowLine(reported), "Card 12, OPAQUE-SERVER-REASON")
+    /// The people who stay opted out are among the added ones, so a number for them beside these
+    /// figures would read as a subtraction.
+    func testTheResultLineLeavesEverybodyElseToTheirOwnParts() throws {
+        func line(_ imported: Int, _ updated: Int, _ locale: String? = nil) throws -> String {
+            try importResult(
+                """
+                {"imported": \(imported), "updated": \(updated), "skipped": 9, "errors": [],
+                 "consent_refused": 7, "consent_refusals": []}
+                """
+            ).resultLine(locale)
+        }
+        XCTAssertEqual(try line(41, 3), "41 added, 3 updated")
+        XCTAssertEqual(try line(1, 0), "1 added")
+        XCTAssertEqual(try line(0, 3), "3 updated")
+        XCTAssertEqual(try line(0, 0), "Nobody was added")
+        XCTAssertEqual(try line(41, 3, MessageLocale.frCA), "41 ajoutés, 3 mis à jour")
     }
 
-    /// The summary line counts volume and nothing else.
-    ///
-    /// Refused rows beside "skipped" read as a subtraction from what landed,
-    /// and they landed — the attestation was refused, not the row.
-    func testTheVolumeSummaryLeavesRefusalsOutOfTheCounts() throws {
-        let result = try importResult(
-            """
-            {"imported": 400, "updated": 0, "skipped": 1, "errors": [],
-             "consent_refused": 7, "consent_refusals": []}
-            """
-        )
-        XCTAssertEqual(result.volumeSummary, "400 imported, 0 updated, 1 skipped")
-        // 7 appears in none of the three volume figures, so its absence here is
-        // the refused count's absence and nothing else.
-        XCTAssertFalse(result.volumeSummary.contains("7"), "got \(result.volumeSummary)")
-    }
-
-    /// The report sheet PRINTS the refusal.
-    ///
-    /// This is the deliverable, and nothing else in this file can see it. Every
-    /// assertion above holds a value that is correct in memory, and a sheet
-    /// that built `ImportConsentOutcome` and drew none of it would satisfy all
-    /// of them while the workspace learned nothing — which is #248's exact
-    /// shape, one layer up.
-    func testTheImportReportDrawsWhatTheAttestationCouldNotCover() throws {
+    /// The report sheet draws them. Every assertion above holds a value that is right in memory,
+    /// and a sheet that drew none of it would pass them all while the workspace learned nothing.
+    func testTheImportReportDrawsWhoStaysOptedOut() throws {
         let file = try repoPath("apps/ios/Loonext/Features/Contacts/ContactsTab.swift")
         let code = try codeLines(of: file)
         for drawn in [
-            "ImportConsentOutcome(",
-            "consent.localizedHeading",
-            "consent.localizedNote",
-            "consent.rows",
+            "ImportStaysOptedOut(",
+            "stays.title(appLocale)",
+            "contactsTasks.importAskedToStop",
+            "stays.rows",
         ] {
             XCTAssertTrue(
                 code.contains(where: { $0.contains(drawn) }),
-                "the import report must draw \(drawn) — a refusal the sheet computes and "
-                    + "does not print is the silent refusal #248 exists to end"
+                "the import report must draw \(drawn): somebody who asked to stop and was "
+                    + "in the file is never passed over in silence (#248)"
             )
         }
     }
@@ -423,14 +373,14 @@ final class ContactImportConsentTests: XCTestCase {
         try JSONDecoder().decode(ImportResult.self, from: Data(json.utf8))
     }
 
-    private func consentOutcome(refused: Int) throws -> ImportConsentOutcome {
+    private func consentOutcome(refused: Int) throws -> ImportStaysOptedOut {
         let result = try importResult(
             """
             {"imported": 0, "updated": 0, "skipped": 0, "errors": [],
              "consent_refused": \(refused), "consent_refusals": []}
             """
         )
-        return ImportConsentOutcome(result)
+        return ImportStaysOptedOut(result)
     }
 
     // MARK: - Reading the repo
@@ -485,47 +435,6 @@ final class ContactImportConsentTests: XCTestCase {
             throw MissingSource.at(name)
         }
         return importScanTrim(String(source[captured]))
-    }
-
-    /// A contract value written as adjacent string literals joined by `+`.
-    ///
-    /// `tsString` refuses anything that is not one plain literal, which is
-    /// right for a field name and wrong for a sentence: the refusal note is
-    /// three literals because it is a paragraph wrapped at the line width, and
-    /// reading only the first would leave this test passing while the app
-    /// printed a third of a sentence.
-    ///
-    /// The glue between the literals is checked to be nothing but `+` and
-    /// whitespace. Without that, a value that became a template literal or a
-    /// function call would be silently reduced to whichever quoted fragments it
-    /// happened to contain, and the comparison below would then be against a
-    /// sentence nobody ships.
-    private func tsJoinedString(_ name: String, in source: String) throws -> String {
-        let raw = try tsExpression(name, in: source)
-        let literal = try NSRegularExpression(pattern: "\"((?:[^\"\\\\]|\\\\.)*)\"")
-        let matches = literal.matches(
-            in: raw,
-            range: NSRange(raw.startIndex ..< raw.endIndex, in: raw)
-        )
-        var joined = ""
-        var glue = ""
-        var cursor = raw.startIndex
-        for match in matches {
-            guard
-                let whole = Range(match.range, in: raw),
-                let piece = Range(match.range(at: 1), in: raw)
-            else { continue }
-            glue += String(raw[cursor ..< whole.lowerBound])
-            joined += String(raw[piece])
-            cursor = whole.upperBound
-        }
-        glue += String(raw[cursor...])
-        let leftovers = importScanTrim(glue.replacingOccurrences(of: "+", with: ""))
-        guard !joined.isEmpty, leftovers.isEmpty else {
-            XCTFail("\(name) is not a run of string literals joined by '+': \(raw)")
-            throw MissingSource.at(name)
-        }
-        return joined
     }
 
     private func tsString(_ name: String, in source: String) throws -> String {

@@ -292,7 +292,7 @@ class ImportColumnsTest {
         assertEquals(
             "the person has to SEE what is in it, or the question is unanswerable",
             listOf("DO NOT CALL"),
-            past.samples,
+            past.values,
         )
     }
 
@@ -304,7 +304,7 @@ class ImportColumnsTest {
         // which columns may be skipped is exactly what two rounds lost to.
         val plan = ImportColumns.plan("Phone,Name,,\n+14165550100,Ann,,\n".toByteArray())!!
         assertEquals(4, plan.columns.size)
-        assertEquals(2, plan.columns.count { it.samples.isEmpty() })
+        assertEquals(2, plan.columns.count { it.values.isEmpty() })
         for (index in listOf(2, 3)) {
             assertNull("column $index must still be asked about", plan.columns[index].guess)
         }
@@ -332,10 +332,10 @@ class ImportColumnsTest {
         assertEquals(listOf("1:ignore:—", "2:ignore:★"), declarations.drop(1))
     }
 
-    // ------------------------------------------------------------- samples
+    // ------------------------------------------------------------- the values
 
     @Test
-    fun `the samples are distinct, in file order, and skip blanks`() {
+    fun `the values are distinct, in file order, and skip blanks`() {
         // A MIX: a repeat, a blank, a case-variant of an earlier value, and a new
         // one — four rows taking four different branches of the same loop.
         val rows = listOf(
@@ -347,21 +347,11 @@ class ImportColumnsTest {
         )
         assertEquals(
             listOf("Subscribed", "UNSUBSCRIBED", "Pending"),
-            ImportColumns.samples(rows, 1),
+            ImportColumns.allColumnValues(rows, 2)[1].values,
         )
         // Case folds for DISTINCTNESS but the file's own spelling is what shows —
         // they have to recognise it in their spreadsheet.
-        assertFalse(ImportColumns.samples(rows, 1).contains("Unsubscribed"))
-    }
-
-    @Test
-    fun `the sample stops at the limit and says so in the copy`() {
-        val rows = (1..20).map { listOf("v$it") }
-        assertEquals(ImportColumns.SAMPLE_LIMIT, ImportColumns.samples(rows, 0).size)
-        // The line must not claim to have listed the column. "Holds:" over five
-        // of forty values is a claim nobody checked.
-        val line = ContactImport.Columns.valuesLine(ImportColumns.samples(rows, 0))
-        assertTrue(line, line.startsWith("Values include:"))
+        assertFalse(ImportColumns.allColumnValues(rows, 2)[1].values.contains("Unsubscribed"))
     }
 
     // -------------------------------------------------------- the guess
@@ -392,7 +382,7 @@ class ImportColumnsTest {
         )
         assertEquals(ImportColumns.FIELD_OPTED_OUT, plan.columns[2].guess)
         assertNull(plan.columns[3].guess)
-        assertEquals(listOf("Subscribed", "Unsubscribed"), plan.columns[1].samples)
+        assertEquals(listOf("Subscribed", "Unsubscribed"), plan.columns[1].values)
     }
 
     @Test
@@ -431,21 +421,19 @@ class ImportColumnsTest {
         assertEquals(
             "every column of the file reaches the sheet, recognised or not",
             plan.columns,
-            rows.map { it.column },
+            rows,
         )
-        val notes = rows.single { it.column.header == "Notes" }
+        val notes = rows.single { it.header == "Notes" }
         assertEquals(
-            "the words that make the tap defensible have to be ON the card",
+            "the words that make the tap defensible have to be there to open",
             listOf("DO NOT CALL - asked us to stop", "gate code 4821"),
-            notes.column.samples,
+            notes.values,
         )
-        assertTrue(
-            "and the card says them",
-            ContactImport.Columns.valuesLine(notes.column.samples).contains("DO NOT CALL"),
+        assertEquals(
+            "and the first of them is on the row",
+            "DO NOT CALL - asked us to stop, and 1 more",
+            ContactImport.Columns.exampleLine(notes.values, notes.total, isWhole = false),
         )
-        // One group, so no heading: "Recognised" over the only list on the screen
-        // says nothing the list does not.
-        assertTrue(rows.all { it.heading == null })
     }
 
     @Test
@@ -467,41 +455,17 @@ class ImportColumnsTest {
         assertEquals(
             "no column may be dropped on the way to the screen",
             plan.columns.toSet(),
-            rows.map { it.column }.toSet(),
+            rows.toSet(),
         )
         assertEquals("and none drawn twice", plan.columns.size, rows.size)
         // Unanswered first — that is where the work is. Recognised after, and
         // every bit as much on the screen.
-        val guesses = rows.map { it.column.guess }
+        val guesses = rows.map { it.guess }
         assertEquals(
             "the unrecognised columns must come first, as a block",
             guesses.count { it == null },
             guesses.takeWhile { it == null }.size,
         )
-        // Headings mark the two groups, once each, from the shipped copy.
-        assertEquals(
-            listOf(ContactImport.Columns.NEEDS_ANSWER, ContactImport.Columns.RECOGNISED),
-            rows.mapNotNull { it.heading },
-        )
-        assertEquals(ContactImport.Columns.NEEDS_ANSWER, rows.first().heading)
-        assertEquals(
-            "a heading starts a group, so it lands on the first column that has a guess",
-            ContactImport.Columns.RECOGNISED,
-            rows.first { it.column.guess != null }.heading,
-        )
-    }
-
-    @Test
-    fun `a file nobody recognised gets no heading either`() {
-        // The other single-group file. Both ends of this rule are asserted
-        // because the honest version of it is "label a group only when there is
-        // another group to tell it apart from".
-        val rows = ImportColumns.sheetRows(
-            ImportColumns.plan("Spare,Marketing Status\nx,Subscribed\ny,Unsubscribed\n".toByteArray())!!
-                .columns,
-        )
-        assertEquals(2, rows.size)
-        assertTrue("nothing was recognised, so there is one list", rows.all { it.heading == null })
     }
 
     // ------------------------------------------------- format and parse
@@ -704,36 +668,30 @@ class ImportColumnsTest {
 
     @Test
     fun `the line names how many answers it left out, and offers them`() {
-        // ", and more" was the whole defect: it stood equally for one hidden
-        // answer and four hundred, and the line was the last place that admitted a
-        // hidden one existed. A person deciding whether to dismiss a column reads
-        // the count to know whether they have seen it.
-        val rows = (1..20).map { listOf("v$it") }
-        val plan = ImportColumns.allColumnValues(rows, 1)[0]
-        val samples = plan.values.take(ImportColumns.SAMPLE_LIMIT)
-        val line = ContactImport.Columns.valuesLine(samples, plan.total)
-        assertTrue(line, line.startsWith("Values include:"))
-        assertTrue(line, line.endsWith("and 15 more"))
-        assertEquals("Show all 20 values", ContactImport.Columns.showAllValuesLabel(plan.total))
+        // A person deciding whether to dismiss a column reads the count to know
+        // whether they have seen it.
+        val column = ImportColumns.allColumnValues((1..20).map { listOf("v$it") }, 1)[0]
+        val line = ContactImport.Columns.exampleLine(column.values, column.total, isWhole = false)
+        assertEquals("v1, and 19 more", line)
+        assertEquals("Show all 20 values", ContactImport.Columns.showAllValuesLabel(column.total))
+        val whole = ContactImport.Columns.exampleLine(column.values, column.total, isWhole = true)
+        assertEquals((1..20).joinToString(", ") { "v$it" }, whole)
     }
 
     @Test
     fun `a column with nothing left out says nothing about a remainder`() {
         val rows = listOf(listOf("DNC"), listOf("OK"), listOf("HOLD"))
         val plan = ImportColumns.allColumnValues(rows, 1)[0]
-        val line = ContactImport.Columns.valuesLine(plan.values, plan.total)
-        assertFalse(line, line.contains("more"))
+        val line = ContactImport.Columns.exampleLine(plan.values, plan.total, isWhole = true)
+        assertEquals("DNC, OK, HOLD", line)
+        assertEquals("DNC", ContactImport.Columns.exampleLine(listOf("DNC"), 1, isWhole = false))
     }
 
     @Test
-    fun `a column's fifth answer is on screen without being asked for`() {
-        // The web wizard showed three and this app showed five, so a value at the
-        // fourth was on screen here and behind a control there. Same file, same
-        // decision, different evidence — and this is the side that was right.
-        val rows = listOf("OK", "HOLD", "PENDING", "LEFT MSG", "DO NOT CALL")
-            .map { listOf(it) }
-        val plan = ImportColumns.defaultColumns(listOf("Status"), rows)[0]
-        assertTrue(plan.samples.toString(), plan.samples.contains("DO NOT CALL"))
-        assertEquals(5, plan.total)
+    fun `skipping the rest keeps every answer somebody gave`() {
+        assertEquals(
+            mapOf(0 to "phone", 1 to "opted_out", 2 to "ignore"),
+            ImportColumns.skipTheRest(listOf(0, 1, 2), mapOf(0 to "phone", 1 to "opted_out", 2 to null)),
+        )
     }
 }
