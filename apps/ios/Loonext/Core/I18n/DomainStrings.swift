@@ -334,7 +334,6 @@ enum DomainStrings {
             "domain.categorySendFailures": "Texts that could not be delivered",
             // ── Automatic texts settings (#689) — Settings/AutomaticTextsSection.swift ─────
             "domain.autoTextsTitle": "Automatic texts",
-            "domain.autoTextsBlurb": "Missed calls, away reply, reminders, ratings",
             "domain.autoTextsReadOnly": "Only owners and admins can change these settings.",
             "domain.autoTextsUsOff":
                 "US texting isn't on for this workspace, so customers with US numbers don't get these texts.",
@@ -836,7 +835,6 @@ enum DomainStrings {
             "domain.categorySendFailures": "Textos qui n’ont pas pu être livrés",
             // ── Automatic texts settings (#689) — Settings/AutomaticTextsSection.swift ─────
             "domain.autoTextsTitle": "Textos automatiques",
-            "domain.autoTextsBlurb": "Appels manqués, réponse d'absence, rappels, satisfaction",
             "domain.autoTextsReadOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces réglages.",
             "domain.autoTextsUsOff":
                 "La messagerie vers les États-Unis n'est pas activée pour cet espace de travail : les clients avec un numéro américain ne reçoivent pas ces textos.",

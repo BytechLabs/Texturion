@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Bell, Building2, ChevronRight, Clock, CreditCard, Gauge, HandCoins, KeyRound, LifeBuoy, Megaphone, MessageSquareDashed, MessageSquareText, MonitorSmartphone, Phone, PhoneMissed, Plug, ScrollText, UserRound, Users } from 'lucide-react';
+import { Ban, Bell, Building2, Clock, CreditCard, Gauge, HandCoins, Hash, KeyRound, LifeBuoy, Megaphone, MessageSquareDashed, MessageSquareText, MonitorSmartphone, Phone, Plug, ScrollText, UserRound, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,6 +11,7 @@ import type { SettingsGroupId, SettingsSectionId } from '@loonext/shared';
 
 import { useT } from '@/i18n/provider';
 import type { MessageKey } from '@/i18n/provider';
+import { ItemRow } from "@/components/ui/item-row";
 import { LouIcon } from "@/components/ui/lou-icon";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import { useActiveCompany } from "@/lib/company/provider";
@@ -34,7 +35,6 @@ export interface SettingsSection {
   formerSlugs?: string[];
   /** #228: a catalogue key, resolved at render — see `SettingsNav` below. */
   label: MessageKey;
-  description: MessageKey;
   icon: LucideIcon;
   /** Absolute href override for sections that live outside `/settings/*`
    * (e.g. Templates keeps its top-level `/templates` route). Defaults to
@@ -84,14 +84,12 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "workspace",
     slug: "workspace",
     label: "settingsMore.navWorkspace",
-    description: "settingsMore.navWorkspaceDesc",
     icon: Building2,
   },
   {
     id: "team",
     slug: "team",
     label: "settingsMore.navTeam",
-    description: "settingsMore.navTeamDesc",
     icon: Users,
     // #286: every role can READ this list — it is how a new member finds out
     // who owns the workspace without asking. Landing on it is another matter:
@@ -102,15 +100,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "numbers",
     slug: "numbers",
     label: "settingsMore.navNumbers",
-    description: "settingsMore.navNumbersDesc",
-    icon: Phone,
+    icon: Hash,
   },
   {
     id: "hours",
     slug: "business-hours",
     formerSlugs: ["away-reply"],
     label: "settingsMore.navHours",
-    description: "settingsMore.navHoursDesc",
     icon: Clock,
   },
   {
@@ -119,7 +115,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "hours",
     slug: "automatic-texts",
     label: "settingsMore.navAutoTexts",
-    description: "settingsMore.navAutoTextsDesc",
     icon: MessageSquareDashed,
   },
   {
@@ -128,8 +123,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "calling",
     slug: "missed-calls",
     label: "settingsMore.navCalling",
-    description: "settingsMore.navCallingDesc",
-    icon: PhoneMissed,
+    icon: Phone,
   },
   {
     id: "templates",
@@ -138,7 +132,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     // #298: tags are curated here too. The marketing already pairs them at
     // /features/templates-and-tags, so this is the product's own vocabulary
     // rather than a new one invented for a settings row.
-    description: "settingsMore.navTemplatesDesc",
     icon: MessageSquareText,
   },
   {
@@ -146,7 +139,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "ai",
     slug: "ai",
     label: "settingsMore.navAi",
-    description: "settingsMore.navAiDesc",
     icon: LouIcon,
   },
   {
@@ -155,14 +147,12 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "usage",
     slug: "usage",
     label: "settingsMore.navUsage",
-    description: "settingsMore.navUsageDesc",
     icon: Gauge,
   },
   {
     id: "billing",
     slug: "billing",
     label: "settingsMore.navBilling",
-    description: "settingsMore.navBillingDesc",
     icon: CreditCard,
   },
   {
@@ -173,14 +163,12 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "payments",
     slug: "payments",
     label: "settingsMore.navPayments",
-    description: "settingsMore.navPaymentsDesc",
     icon: HandCoins,
   },
   {
     id: "notifications",
     slug: "notifications",
     label: "settingsMore.navNotifications",
-    description: "settingsMore.navNotificationsDesc",
     icon: Bell,
   },
   {
@@ -188,7 +176,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "account",
     slug: "account",
     label: "account.title",
-    description: "account.blurb",
     icon: UserRound,
   },
   {
@@ -198,7 +185,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "devices",
     slug: "devices",
     label: "settingsMore.navDevices",
-    description: "settingsMore.navDevicesDesc",
     icon: MonitorSmartphone,
   },
   {
@@ -208,7 +194,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     slug: "audit-log",
     formerSlugs: ["history"],
     label: "settingsMore.navHistory",
-    description: "settingsMore.navHistoryDesc",
     icon: ScrollText,
   },
   {
@@ -219,7 +204,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "help",
     slug: "help",
     label: "settingsMore.navHelp",
-    description: "settingsMore.navHelpDesc",
     icon: LifeBuoy,
   },
   {
@@ -232,7 +216,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "whatsNew",
     slug: "whats-new",
     label: "settingsMore.navWhatsNew",
-    description: "settingsMore.navWhatsNewDesc",
     icon: Megaphone,
   },
   {
@@ -244,7 +227,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "webhooks",
     slug: "webhooks",
     label: "webhooks.navWebhooks",
-    description: "webhooks.navWebhooksDesc",
     icon: Plug,
   },
   {
@@ -254,7 +236,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "apiKeys",
     slug: "api-keys",
     label: "apiKeys.navApiKeys",
-    description: "apiKeys.navApiKeysDesc",
     icon: KeyRound,
   },
   {
@@ -263,7 +244,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = inSettingsGroupOrder<Setting
     id: "blockedNumbers",
     slug: "blocked-numbers",
     label: "blockedNumbers.navBlockedNumbers",
-    description: "blockedNumbers.navBlockedNumbersDesc",
     icon: Ban,
     neverLanding: true,
   },
@@ -342,35 +322,24 @@ export function SettingsNav({ asList = false }: { asList?: boolean }) {
               {group.sections.map((section) => {
                 const Icon = section.icon;
                 return (
-                  <Link
+                  <ItemRow
                     key={section.slug}
                     href={section.href ?? `/settings/${section.slug}`}
-                    className="flex min-h-[44px] items-center gap-3 px-4 py-3 transition-colors duration-150 ease-out hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <Icon
-                      className="size-5 shrink-0 text-muted-foreground"
-                      strokeWidth={1.75}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className={cn("block", NAV_LINK_CLASS)}>
-                        {t(section.label)}
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {t(section.description)}
-                      </span>
-                    </span>
-                    {section.id === "whatsNew" && showWhatsNew && (
-                      <span
-                        aria-label={t("settingsMore.navSomethingNew")}
-                        className="size-2 shrink-0 rounded-full bg-primary"
-                      />
-                    )}
-                    <ChevronRight
-                      className="size-4 shrink-0 text-muted-foreground"
-                      strokeWidth={1.75}
-                      aria-hidden
-                    />
-                  </Link>
+                    className="px-4"
+                    leading={
+                      <Icon className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                    }
+                    title={t(section.label)}
+                    state={
+                      section.id === "whatsNew" &&
+                      showWhatsNew && (
+                        <span
+                          aria-label={t("settingsMore.navSomethingNew")}
+                          className="size-2 shrink-0 rounded-full bg-primary"
+                        />
+                      )
+                    }
+                  />
                 );
               })}
             </div>

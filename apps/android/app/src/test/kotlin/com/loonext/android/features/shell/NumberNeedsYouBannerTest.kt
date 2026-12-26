@@ -6,8 +6,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.model.NumberNeed
+import com.loonext.android.ui.common.previewCompany
 import com.loonext.android.ui.theme.LoonextTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +37,22 @@ class NumberNeedsYouBannerTest {
         compose.onNodeWithText("(415) 555-0123 can't move yet").assertExists()
         compose.onNodeWithText("Fix it").performClick()
         assertEquals(listOf(need), opened)
+    }
+
+    @Test
+    fun `a payment that didn't go through is named to somebody who can pay it, before a number`() {
+        val unpaid = previewCompany().copy(subscription_status = "past_due")
+        val need = NumberNeed("transfer_rejected")
+        assertNull(whatNeedsYou(previewCompany(), "owner"))
+        assertEquals(PAYMENT_FAILED, whatNeedsYou(unpaid, "owner")?.kind)
+        assertNull(whatNeedsYou(unpaid, "member"))
+        assertEquals(PAYMENT_FAILED, whatNeedsYou(unpaid.copy(needs_you = need), "owner")?.kind)
+        assertEquals(need, whatNeedsYou(unpaid.copy(needs_you = need), "member"))
+
+        show(whatNeedsYou(unpaid, "owner"))
+        compose.onNodeWithText("Payment failed, texts are paused").assertExists()
+        compose.onNodeWithText("Update card").performClick()
+        assertEquals(PAYMENT_FAILED, opened.single().kind)
     }
 
     @Test

@@ -64,7 +64,6 @@ class SettingsIndexLocalizationTest {
                             role = MemberRole.OWNER,
                             onHandOver = { error("The reader kept their session") },
                             unsentCount = { 1 },
-                            usage = null,
                             onOpen = {},
                         )
                     }

@@ -177,8 +177,7 @@ export const shellEn = {
     "Your workspace setup isn't finished yet. Ask your account owner to complete it.",
   regSubscriptionCanceled:
     "Your subscription is canceled. Outbound texting is off. Resubscribe to turn it back on.",
-  regPaymentIssue:
-    "Payment didn't go through. Outbound texting is paused. Update your card to restore it.",
+  needsYouPaymentFailed: "Payment failed, texts are paused",
   /* The two later tiers of `provisioningWaitCopy`: the under-a-minute promise
      de-escalating as the clock runs, so a slow setup is never a frozen lie. */
   regWaitLonger:
@@ -187,7 +186,7 @@ export const shellEn = {
     "Still setting up your number. This is taking a little longer than usual. Hang tight.",
   /* The honest timeline shown before payment (SPEC §4.1 step 4). */
   /* The strip's own action links. */
-  regBannerUpdateBilling: "Update billing",
+  needsYouUpdateCard: "Update card",
   regBannerChooseNumber: "Choose a number",
   regBannerDetails: "Details",
 
@@ -599,13 +598,12 @@ export const shellFr: Translated<typeof shellEn> = {
     "La configuration de votre espace de travail n'est pas terminée. Demandez au propriétaire du compte de la compléter.",
   regSubscriptionCanceled:
     "Votre abonnement est annulé. L'envoi de textos est désactivé. Réabonnez-vous pour le réactiver.",
-  regPaymentIssue:
-    "Le paiement n'a pas été accepté. L'envoi de textos est suspendu. Mettez votre carte à jour pour le rétablir.",
+  needsYouPaymentFailed: "Paiement refusé, textos en pause",
   regWaitLonger:
     "Votre numéro prend un peu plus de temps que d'habitude. Nous nous en occupons. Vous n'avez pas à attendre ici.",
   regWaitStill:
     "Configuration de votre numéro en cours. Cela prend un peu plus de temps que d'habitude. Patientez un instant.",
-  regBannerUpdateBilling: "Mettre la facturation à jour",
+  needsYouUpdateCard: "Changer de carte",
   regBannerChooseNumber: "Choisir un numéro",
   regBannerDetails: "Détails",
   numberSettingUp: "Configuration de votre numéro…",

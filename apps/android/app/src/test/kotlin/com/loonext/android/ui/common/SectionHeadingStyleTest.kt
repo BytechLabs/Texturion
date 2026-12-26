@@ -2,7 +2,7 @@ package com.loonext.android.ui.common
 
 import androidx.compose.ui.text.font.FontWeight
 import com.loonext.android.core.i18n.AppStrings
-import com.loonext.android.features.settings.SETTINGS_ROW_TITLE_SIZE
+import com.loonext.android.ui.theme.LoonextTypography
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,14 +16,14 @@ import org.junit.Test
 class SectionHeadingStyleTest {
     @Test
     fun `a heading is smaller than a row title`() {
-        assertTrue(SectionHeadingStyle.fontSize.value < SETTINGS_ROW_TITLE_SIZE.value)
+        assertTrue(SectionHeadingStyle.fontSize.value < LoonextTypography.bodyLarge.fontSize.value)
         assertEquals(12.5f, SectionHeadingStyle.fontSize.value, 0.001f)
     }
 
     @Test
     fun `a heading is bolder than a row title`() {
-        // A row's title is the theme's titleSmall, a Medium.
-        assertTrue(SectionHeadingStyle.weight.weight > FontWeight.Medium.weight)
+        val row = LoonextTypography.bodyLarge.fontWeight ?: FontWeight.Normal
+        assertTrue(SectionHeadingStyle.weight.weight > row.weight)
     }
 
     @Test

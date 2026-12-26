@@ -22,7 +22,6 @@ enum WebhooksStrings {
         name: "WebhooksStrings",
         en: [
             "webhooks.navWebhooks": "Connections",
-            "webhooks.navWebhooksDesc": "Send what happens here to your other apps",
             "webhooks.title": "Connections",
             "webhooks.intro":
                 "Send what happens here to your other apps, such as a scheduling or "
@@ -136,7 +135,6 @@ enum WebhooksStrings {
         ],
         frCA: [
             "webhooks.navWebhooks": "Connexions",
-            "webhooks.navWebhooksDesc": "Envoyez ce qui se passe ici à vos autres applications",
             "webhooks.title": "Connexions",
             "webhooks.intro":
                 "Envoyez ce qui se passe ici à vos autres applications, comme un outil de "

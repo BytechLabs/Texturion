@@ -445,8 +445,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approved",
         "settingsMore.regRejected" to "Rejected",
         "settingsMore.regInReview" to "In review",
-        "settingsMore.regSuspended" to "Stopped by the carriers",
-        "settingsMore.regSuspendedDetail" to "We're sorting it out with them, and we'll tell you when your US texts are back. Canadian texts and calls still work.",
+        "settingsMore.regSuspended" to "US texts stopped",
+        "settingsMore.regSuspendedDetail" to "The carriers stopped them. We're sorting it out, and we'll tell you when they're back. Canadian texts and calls still work.",
         "settingsMore.regSuspendedReason" to "What they told us: {reason}",
         "settingsMore.regApprovedOn" to "Approved {date}. You can text US customers.",
         "settingsMore.regLive" to "US texting is live.",
@@ -590,22 +590,12 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- The settings index ----------------------------------------------
         "settingsMore.sectionWorkspace" to "Workspace",
-        "settingsMore.sectionWorkspaceBlurb" to "Name, business identification, time zone",
         "settingsMore.sectionHours" to "Business hours",
-        "settingsMore.sectionHoursBlurb" to "When you're open, days off, who's on call",
         "settingsMore.sectionCalling" to "Calling",
-        "settingsMore.sectionCallingBlurb" to "Voicemail, how phones ring, screening, caller ID",
         "settingsMore.sectionTemplates" to "Templates & tags",
-        "settingsMore.sectionTemplatesBlurb" to
-            "Saved replies, and the tags you file conversations under",
         "settingsMore.sectionTeam" to "Team",
-        "settingsMore.sectionTeamBlurb" to
-            "Who can see and answer your customers' texts",
         "settingsMore.sectionNumbers" to "Numbers",
-        "settingsMore.sectionNumbersBlurb" to
-            "Your numbers, ports, text-enablement, registration",
         "settingsMore.sectionBlockedNumbers" to "Blocked numbers",
-        "settingsMore.sectionBlockedNumbersBlurb" to "Their texts and calls go straight to spam",
         "settingsMore.blockedNumbersIntro" to
             "Texts and calls from these numbers go straight to spam.",
         "settingsMore.blockedNumbersEmpty" to "No blocked numbers",
@@ -618,7 +608,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.blockedNumbersUnblock" to "Unblock",
         "settingsMore.blockedNumbersBlock" to "Block",
         "settingsMore.sectionAuditLog" to "Audit log",
-        "settingsMore.sectionAuditLogBlurb" to "Who changed what in the last 12 months",
         "settingsMore.auditPerson" to "Person",
         "settingsMore.auditChange" to "Change",
         "settingsMore.auditAllChanges" to "All changes",
@@ -638,22 +627,14 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.auditNoMatch" to "No changes match",
         "settingsMore.auditExported" to "Audit log saved",
         "settingsMore.sectionUsage" to "Usage",
-        "settingsMore.sectionUsageBlurb" to "Fair use, your spending cap, and the numbers",
         "settingsMore.sectionBilling" to "Billing",
-        "settingsMore.sectionBillingBlurb" to "Plan, payment, and invoices",
         "settingsMore.sectionPayments" to "Getting paid",
-        "settingsMore.sectionPaymentsBlurb" to
-            "Take a deposit or a final payment straight from a conversation",
         "settingsMore.sectionNotifications" to "Notifications",
-        "settingsMore.sectionNotificationsBlurb" to "Email and push for new conversations",
         // Lou is the assistant's name and Loonext is the product's — neither is
         // translated, on any client.
         "settingsMore.sectionAi" to "Lou",
-        "settingsMore.sectionAiBlurb" to "What Lou drafts and fills in for you",
         "settingsMore.sectionDevices" to "Devices",
-        "settingsMore.sectionDevicesBlurb" to "Every browser and phone with access right now",
         "settingsMore.sectionHelp" to "Help",
-        "settingsMore.sectionHelpBlurb" to "Get in touch when something isn't right",
         "settingsMore.searchPlaceholder" to "Search settings",
         "settingsMore.searchClear" to "Clear search",
         "settingsMore.searchEmpty" to "No setting matches \"{query}\".",
@@ -665,23 +646,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.groupDevelopers" to "Developers",
         "settingsMore.groupSupport" to "Help and what's new",
         "settingsMore.sectionWhatsNew" to "What's new",
-        "settingsMore.sectionWhatsNewBlurb" to "What shipped recently, and where to find it",
-        "settingsMore.captionSpendingCap" to "Spending cap",
-        "settingsMore.captionPacing" to "Pacing ahead",
-        "settingsMore.captionFairUse" to "Fair use",
-        "settingsMore.hubCapReached" to
-            "Spending cap reached. Sending and calling are paused until you raise it.",
-        "settingsMore.hubCapPercent" to
-            "{percent}% of your spending cap used. Sending and calling pause at the cap.",
         "settingsMore.pacingMessages" to "Messages",
         "settingsMore.pacingMinutes" to "Calling minutes",
         "settingsMore.pacingBoth" to "Messages and calling minutes",
-        "settingsMore.hubPacing" to "{subject} are pacing past your plan.",
-        "settingsMore.hubPacingExtra" to " About {amount} extra at this pace.",
-        "settingsMore.hubQuiet" to "Well within fair use this month.",
-        "settingsMore.resetsToday" to "resets today",
-        "settingsMore.resetsTomorrow" to "resets tomorrow",
-        "settingsMore.resetsInDays" to "resets in {days} days",
 
         // -- Tags ------------------------------------------------------------
         "settingsMore.tagsTitle" to "Tags",
@@ -1692,8 +1659,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approuvé",
         "settingsMore.regRejected" to "Refusé",
         "settingsMore.regInReview" to "En révision",
-        "settingsMore.regSuspended" to "Arrêtée par les fournisseurs",
-        "settingsMore.regSuspendedDetail" to "Nous nous en occupons avec eux et vous avertirons du retour de vos textos vers les États-Unis. Les textos canadiens et les appels fonctionnent toujours.",
+        "settingsMore.regSuspended" to "Textos vers les États-Unis arrêtés",
+        "settingsMore.regSuspendedDetail" to "Les fournisseurs les ont arrêtés. Nous nous en occupons et vous avertirons de leur retour. Les textos canadiens et les appels fonctionnent toujours.",
         "settingsMore.regSuspendedReason" to "Leur explication : {reason}",
         "settingsMore.regApprovedOn" to
             "Approuvée le {date}. Vous pouvez texter vos clients américains.",
@@ -1845,23 +1812,12 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- The settings index ----------------------------------------------
         "settingsMore.sectionWorkspace" to "Espace de travail",
-        "settingsMore.sectionWorkspaceBlurb" to
-            "Nom, identification de l'entreprise, fuseau horaire",
         "settingsMore.sectionHours" to "Heures d'ouverture",
-        "settingsMore.sectionHoursBlurb" to "Quand vous êtes ouvert, vos congés, qui est de garde",
         "settingsMore.sectionCalling" to "Appels",
-        "settingsMore.sectionCallingBlurb" to "Boîte vocale, sonnerie, filtrage, afficheur",
         "settingsMore.sectionTemplates" to "Modèles et étiquettes",
-        "settingsMore.sectionTemplatesBlurb" to
-            "Réponses enregistrées, et les étiquettes qui classent vos conversations",
         "settingsMore.sectionTeam" to "Équipe",
-        "settingsMore.sectionTeamBlurb" to
-            "Qui peut voir et répondre aux textos de vos clients",
         "settingsMore.sectionNumbers" to "Numéros",
-        "settingsMore.sectionNumbersBlurb" to
-            "Vos numéros, transferts, activation des textos, inscription",
         "settingsMore.sectionBlockedNumbers" to "Numéros bloqués",
-        "settingsMore.sectionBlockedNumbersBlurb" to "Leurs textos et appels vont aux pourriels",
         "settingsMore.blockedNumbersIntro" to
             "Les textos et appels de ces numéros vont directement aux pourriels.",
         "settingsMore.blockedNumbersEmpty" to "Aucun numéro bloqué",
@@ -1874,7 +1830,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.blockedNumbersUnblock" to "Débloquer",
         "settingsMore.blockedNumbersBlock" to "Bloquer",
         "settingsMore.sectionAuditLog" to "Journal d'audit",
-        "settingsMore.sectionAuditLogBlurb" to "Qui a changé quoi depuis 12 mois",
         "settingsMore.auditPerson" to "Personne",
         "settingsMore.auditChange" to "Changement",
         "settingsMore.auditAllChanges" to "Tous les changements",
@@ -1895,24 +1850,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.auditNoMatch" to "Aucun changement ne correspond",
         "settingsMore.auditExported" to "Journal d'audit enregistré",
         "settingsMore.sectionUsage" to "Utilisation",
-        "settingsMore.sectionUsageBlurb" to
-            "Usage raisonnable, votre plafond de dépenses et les chiffres",
         "settingsMore.sectionBilling" to "Facturation",
-        "settingsMore.sectionBillingBlurb" to "Forfait, paiement et factures",
         "settingsMore.sectionPayments" to "Encaisser les paiements",
-        "settingsMore.sectionPaymentsBlurb" to
-            "Prenez un acompte ou un paiement final directement depuis une conversation",
         "settingsMore.sectionNotifications" to "Notifications",
-        "settingsMore.sectionNotificationsBlurb" to
-            "Courriel et notifications poussées pour les nouvelles conversations",
         "settingsMore.sectionAi" to "Lou",
-        "settingsMore.sectionAiBlurb" to "Ce que Lou rédige et remplit pour vous",
         "settingsMore.sectionDevices" to "Appareils",
-        "settingsMore.sectionDevicesBlurb" to
-            "Chaque navigateur et téléphone qui a accès en ce moment",
         "settingsMore.sectionHelp" to "Aide",
-        "settingsMore.sectionHelpBlurb" to
-            "Écrivez-nous quand quelque chose ne va pas",
         "settingsMore.searchPlaceholder" to "Rechercher dans les paramètres",
         "settingsMore.searchClear" to "Effacer la recherche",
         "settingsMore.searchEmpty" to "Aucun paramètre ne correspond à « {query} ».",
@@ -1924,26 +1867,9 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.groupDevelopers" to "Développeurs",
         "settingsMore.groupSupport" to "Aide et nouveautés",
         "settingsMore.sectionWhatsNew" to "Nouveautés",
-        "settingsMore.sectionWhatsNewBlurb" to
-            "Ce qui a été livré récemment, et où le trouver",
-        "settingsMore.captionSpendingCap" to "Plafond de dépenses",
-        "settingsMore.captionPacing" to "Rythme élevé",
-        "settingsMore.captionFairUse" to "Utilisation équitable",
-        "settingsMore.hubCapReached" to
-            "Plafond de dépenses atteint. Les envois et les appels sont en pause " +
-            "tant que vous ne l'augmentez pas.",
-        "settingsMore.hubCapPercent" to
-            "{percent} % de votre plafond de dépenses est utilisé. Les envois et " +
-            "les appels s'arrêtent au plafond.",
         "settingsMore.pacingMessages" to "Les textos",
         "settingsMore.pacingMinutes" to "Les minutes d'appel",
         "settingsMore.pacingBoth" to "Les textos et les minutes d'appel",
-        "settingsMore.hubPacing" to "{subject} dépassent le rythme de votre forfait.",
-        "settingsMore.hubPacingExtra" to " Environ {amount} de plus à ce rythme.",
-        "settingsMore.hubQuiet" to "Bien à l'intérieur de l'usage raisonnable ce mois-ci.",
-        "settingsMore.resetsToday" to "réinitialisation aujourd'hui",
-        "settingsMore.resetsTomorrow" to "réinitialisation demain",
-        "settingsMore.resetsInDays" to "réinitialisation dans {days} jours",
 
         // -- Tags ------------------------------------------------------------
         "settingsMore.tagsTitle" to "Étiquettes",
