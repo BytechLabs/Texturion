@@ -1,34 +1,17 @@
 /**
- * Trade thread scripts (trades crew), v4 "FIRST RESPONSE".
- *
- * One genuinely specific scripted conversation per trade page, each staging
- * that trade's worst minute from the COPY-DECK v2 dateline:
- *
- *   plumbers     9:04 PM · BASEMENT DRAIN
- *   hvac         6:48 AM · NO HEAT
- *   landscapers  7:15 AM · GATE LOCKED
- *   cleaners     5:56 PM · KEY UNDER MAT?
- *   salons       11:20 AM · RUNNING LATE
- *   contractors  8:02 AM · CHANGE ORDER
- *
- * The scripts are DATA for the trades-owned static <TradeThread> (which
- * renders them with the app's own tokens inside a marketing <PanelFrame>).
- * Every line is real trade dialogue: the jargon, the prices, the objections,
- * and the flow are specific to that trade and appear on no other page. Crew
- * names differ per trade so no page reads like a find-and-replace of another.
- * Contact numbers use the 555-01XX safe fictional range.
- *
- * Law 6: no em-dashes in any string here; ranges read "between 9 and 11".
+ * The conversation on each trade page: that trade's worst minute, in its own
+ * words. Names differ per trade, and numbers are in the safe 555-01XX range.
+ * `trade-thread.tsx` draws them.
  */
 
 import type { MarketingLocale } from "@/i18n/marketing/footer";
-import { fill } from "@/i18n/marketing/home";
 import { cleanersCopy } from "@/i18n/marketing/for-cleaners";
 import { contractorsCopy } from "@/i18n/marketing/for-contractors";
 import { hvacCopy } from "@/i18n/marketing/for-hvac";
 import { landscapersCopy } from "@/i18n/marketing/for-landscapers";
 import { plumbersCopy } from "@/i18n/marketing/for-plumbers";
 import { salonsCopy } from "@/i18n/marketing/for-salons";
+import { keepMarks } from "@/i18n/marketing/public-page";
 import { demoClock } from "@/lib/marketing/demo-clock";
 
 export type TradeScriptStatus = "new" | "open" | "waiting" | "closed";
@@ -38,8 +21,8 @@ export interface TradeInboundBeat {
   kind: "inbound";
   body: string;
   time: string;
-  /** DOM-drawn photo placeholder label (no rasters, Law: live DOM only). */
-  photoLabel?: string;
+  /** A drawn photo, and what it shows. */
+  photo?: { of: "drain" | "thermostat"; label: string };
 }
 
 export interface TradeNoteBeat {
@@ -56,12 +39,6 @@ export interface TradeOutboundBeat {
   kind: "outbound";
   body: string;
   time: string;
-}
-
-export interface TradeEventBeat {
-  id: string;
-  kind: "event";
-  text: string;
 }
 
 /**
@@ -93,30 +70,21 @@ export type TradeBeat =
   | TradeInboundBeat
   | TradeNoteBeat
   | TradeOutboundBeat
-  | TradeEventBeat
   | TradeCallBeat;
 
 export interface TradeScript {
   contact: { name: string; number: string };
   status: TradeScriptStatus;
-  /** Assignee shown in the thread header after the assignment event. */
+  /** Who has the conversation, shown in its header. */
   assignee: string;
   beats: TradeBeat[];
-  /** Beat ids rendered in the app's D14 done state (strike + petrol pill). */
-  doneIds?: readonly string[];
-  /** Per-beat done-badge label ("Done · Name · time"). */
-  doneLabels?: Readonly<Record<string, string>>;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Plumbers: the 9:04 PM basement drain, answered the same evening and booked  */
-/* for 8am. Outbound wording per COPY-DECK v2 §/for/plumbers.                  */
-/* -------------------------------------------------------------------------- */
-
+/** Plumbers: a basement drain at 9:04 PM, answered that evening and booked for 8 AM. */
 export const plumbersScript = (
   locale: MarketingLocale = "en",
 ): TradeScript => {
-  const copy = plumbersCopy(locale);
+  const copy = keepMarks(plumbersCopy(locale));
   return {
   contact: { name: "Marcus T", number: "(647) 555-0121" },
   status: "waiting",
@@ -126,8 +94,7 @@ export const plumbersScript = (
       id: "pl-call-1",
       kind: "call",
       direction: "inbound",
-      outcome: "voicemail",
-      voicemail: { seconds: 27, transcript: copy.scriptVoicemail },
+      outcome: "missed",
       textBack: true,
     },
     {
@@ -140,7 +107,7 @@ export const plumbersScript = (
       id: "pl-in-1",
       kind: "inbound",
       body: copy.scriptInbound,
-      photoLabel: copy.scriptPhotoLabel,
+      photo: { of: "drain", label: copy.scriptPhotoLabel },
       time: demoClock("9:04 PM", locale),
     },
     {
@@ -149,11 +116,6 @@ export const plumbersScript = (
       by: "Priya",
       body: copy.scriptNote,
       time: demoClock("9:09 PM", locale),
-    },
-    {
-      id: "pl-event-1",
-      kind: "event",
-      text: fill(copy.scriptAssigned, { by: "Priya", to: "Dale" }),
     },
     {
       id: "pl-out-1",
@@ -167,11 +129,6 @@ export const plumbersScript = (
       body: copy.scriptBooked,
       time: demoClock("9:17 PM", locale),
     },
-    {
-      id: "pl-event-2",
-      kind: "event",
-      text: fill(copy.scriptTagged, { by: "Dale", tag: copy.scriptTagScheduled }),
-    },
   ],
   };
 };
@@ -179,15 +136,11 @@ export const plumbersScript = (
 /** The English thread, for tests and any English-only surface. */
 export const PLUMBERS_SCRIPT: TradeScript = plumbersScript("en");
 
-/* -------------------------------------------------------------------------- */
-/* HVAC: the 6:48 AM no-heat text with a thermostat error photo; the office    */
-/* reads the code, the "bring the capacitor" note rides the van (v2 script).   */
-/* -------------------------------------------------------------------------- */
-
+/** HVAC: no heat at 6:48 AM, and a photo that says which part to bring. */
 export const hvacScript = (
   locale: MarketingLocale = "en",
 ): TradeScript => {
-  const copy = hvacCopy(locale);
+  const copy = keepMarks(hvacCopy(locale));
   return {
   contact: { name: "Greg P", number: "(613) 555-0143" },
   status: "waiting",
@@ -210,7 +163,7 @@ export const hvacScript = (
       id: "hv-in-1",
       kind: "inbound",
       body: copy.scriptInbound,
-      photoLabel: copy.scriptPhotoLabel,
+      photo: { of: "thermostat", label: copy.scriptPhotoLabel },
       time: demoClock("6:48 AM", locale),
     },
     {
@@ -219,11 +172,6 @@ export const hvacScript = (
       by: "Dana",
       body: copy.scriptNote,
       time: demoClock("6:52 AM", locale),
-    },
-    {
-      id: "hv-event-1",
-      kind: "event",
-      text: fill(copy.scriptAssigned, { by: "Dana", to: "Tariq" }),
     },
     {
       id: "hv-out-1",
@@ -237,11 +185,6 @@ export const hvacScript = (
       body: copy.scriptConfirm,
       time: demoClock("7:01 AM", locale),
     },
-    {
-      id: "hv-event-2",
-      kind: "event",
-      text: fill(copy.scriptTagged, { by: "Tariq", tag: copy.scriptTagScheduled }),
-    },
   ],
   };
 };
@@ -249,15 +192,11 @@ export const hvacScript = (
 /** The English thread, for tests and any English-only surface. */
 export const HVAC_SCRIPT: TradeScript = hvacScript("en");
 
-/* -------------------------------------------------------------------------- */
-/* Landscapers: 7:15 AM, the crew is at a locked gate; the code request turns  */
-/* into a back-beds upsell (v2 script).                                        */
-/* -------------------------------------------------------------------------- */
-
+/** Landscapers: a locked gate at 7:15 AM. Asking for the code brings in another job. */
 export const landscapersScript = (
   locale: MarketingLocale = "en",
 ): TradeScript => {
-  const copy = landscapersCopy(locale);
+  const copy = keepMarks(landscapersCopy(locale));
   return {
   contact: { name: "Diane Alvarez", number: "(905) 555-0164" },
   status: "open",
@@ -289,20 +228,10 @@ export const landscapersScript = (
       time: demoClock("7:22 AM", locale),
     },
     {
-      id: "ls-event-1",
-      kind: "event",
-      text: fill(copy.scriptAssigned, { by: "Marco", to: "Sofia" }),
-    },
-    {
       id: "ls-out-2",
       kind: "outbound",
       body: copy.scriptReply,
       time: demoClock("7:26 AM", locale),
-    },
-    {
-      id: "ls-event-2",
-      kind: "event",
-      text: fill(copy.scriptTagged, { by: "Sofia", tag: copy.scriptTagQuoteSent }),
     },
   ],
   };
@@ -311,15 +240,11 @@ export const landscapersScript = (
 /** The English thread, for tests and any English-only surface. */
 export const LANDSCAPERS_SCRIPT: TradeScript = landscapersScript("en");
 
-/* -------------------------------------------------------------------------- */
-/* Cleaners: 5:56 PM, new access instructions (key under the mat) plus a       */
-/* Friday-to-Monday reschedule (v2 script).                                    */
-/* -------------------------------------------------------------------------- */
-
+/** Cleaners: a new way in at 5:56 PM, and Friday's clean moved to Monday. */
 export const cleanersScript = (
   locale: MarketingLocale = "en",
 ): TradeScript => {
-  const copy = cleanersCopy(locale);
+  const copy = keepMarks(cleanersCopy(locale));
   return {
   contact: { name: "Nadia K", number: "(437) 555-0178" },
   status: "waiting",
@@ -346,11 +271,6 @@ export const cleanersScript = (
       time: demoClock("6:03 PM", locale),
     },
     {
-      id: "cl-event-1",
-      kind: "event",
-      text: fill(copy.scriptAssigned, { by: "Elena", to: "Rosa" }),
-    },
-    {
       id: "cl-out-1",
       kind: "outbound",
       body: copy.scriptReply,
@@ -362,11 +282,6 @@ export const cleanersScript = (
       body: copy.scriptConfirm,
       time: demoClock("6:14 PM", locale),
     },
-    {
-      id: "cl-event-2",
-      kind: "event",
-      text: fill(copy.scriptTagged, { by: "Rosa", tag: copy.scriptTagScheduled }),
-    },
   ],
   };
 };
@@ -374,15 +289,11 @@ export const cleanersScript = (
 /** The English thread, for tests and any English-only surface. */
 export const CLEANERS_SCRIPT: TradeScript = cleanersScript("en");
 
-/* -------------------------------------------------------------------------- */
-/* Salons: 11:20 AM, the running-late text, rescued between stylists           */
-/* (v2 script: the reschedule is handled by whoever is free).                  */
-/* -------------------------------------------------------------------------- */
-
+/** Salons: a client running late at 11:20 AM, taken by whoever is free. */
 export const salonsScript = (
   locale: MarketingLocale = "en",
 ): TradeScript => {
-  const copy = salonsCopy(locale);
+  const copy = keepMarks(salonsCopy(locale));
   return {
   contact: { name: "Bri L", number: "(416) 555-0192" },
   status: "open",
@@ -400,11 +311,6 @@ export const salonsScript = (
       by: "Renee",
       body: copy.scriptNote,
       time: demoClock("11:22 AM", locale),
-    },
-    {
-      id: "sa-event-1",
-      kind: "event",
-      text: fill(copy.scriptAssigned, { by: "Renee", to: "Maya" }),
     },
     {
       id: "sa-out-1",
@@ -425,11 +331,6 @@ export const salonsScript = (
       outcome: "answered",
       seconds: 107,
     },
-    {
-      id: "sa-event-2",
-      kind: "event",
-      text: fill(copy.scriptTagged, { by: "Maya", tag: copy.scriptTagScheduled }),
-    },
   ],
   };
 };
@@ -437,16 +338,11 @@ export const salonsScript = (
 /** The English thread, for tests and any English-only surface. */
 export const SALONS_SCRIPT: TradeScript = salonsScript("en");
 
-/* -------------------------------------------------------------------------- */
-/* Contractors: 8:02 AM, a homeowner change request filed against the job,     */
-/* assigned, priced, and approved in writing (v2 script). The original         */
-/* request carries the app's D14 done state once it's been written up.        */
-/* -------------------------------------------------------------------------- */
-
+/** Contractors: a change at 8:02 AM, priced and approved in writing. */
 export const contractorsScript = (
   locale: MarketingLocale = "en",
 ): TradeScript => {
-  const copy = contractorsCopy(locale);
+  const copy = keepMarks(contractorsCopy(locale));
   return {
   contact: { name: "Karen H", number: "(289) 555-0137" },
   status: "open",
@@ -480,11 +376,6 @@ export const contractorsScript = (
       time: demoClock("8:06 AM", locale),
     },
     {
-      id: "co-event-1",
-      kind: "event",
-      text: fill(copy.scriptAssigned, { by: "Luis", to: "Omar" }),
-    },
-    {
       id: "co-out-1",
       kind: "outbound",
       body: copy.scriptReply,
@@ -496,14 +387,7 @@ export const contractorsScript = (
       body: copy.scriptApproved,
       time: demoClock("8:15 AM", locale),
     },
-    {
-      id: "co-event-2",
-      kind: "event",
-      text: fill(copy.scriptTagged, { by: "Omar", tag: copy.scriptTagWon }),
-    },
   ],
-  doneIds: ["co-in-1"],
-  doneLabels: { "co-in-1": copy.scriptDoneLabel },
   };
 };
 

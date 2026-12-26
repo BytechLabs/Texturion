@@ -11594,3 +11594,12 @@ Both pages explained themselves at length, and what mattered most came last or h
 - Getting started is one line with the next thing to do, which opens to the list. A row that leads somewhere has an arrow.
 - The welcome for a new teammate has no line about notifications, because its button says it.
 - The word is "Sign in" everywhere, and a workspace is called a business while setting one up.
+
+## D258 - feature, trade and country pages are one short shape (amends COPY-V2, D254)
+
+- **These pages share one shape**: a title, one line, one button with the price, a picture of the product, at most two things worth a picture, a few worth a sentence, and questions. `PageWords` holds what a page may say, in both languages.
+- **Each place has a most.** `public-pages.test.tsx` counts the words.
+- **The shape itself says the price, how soon texting starts and the guarantee**, once, for the reader's country. A page never does.
+- A page says what somebody gets, in the words of their trade. What isn't in the product isn't on the page.
+- Gone from these pages: labels above titles, numbered steps, boxes with a coloured edge, text in typewriter letters, notes inside pictures and the card with both plans.
+- A Canadian sees an area code in the pictures, not whole numbers to pick from, the same as when signing up.
