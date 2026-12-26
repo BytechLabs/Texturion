@@ -193,7 +193,9 @@ fun SettingsCard(
             }
         }
         Column(
-            Modifier.spaceAboveUnlessEmpty(if (phoneNumber == null || description != null) 12.dp else 0.dp),
+            Modifier.spaceAboveUnlessEmpty(
+                if (description != null || (title != null && phoneNumber == null)) 12.dp else 0.dp,
+            ),
             content = content,
         )
     }

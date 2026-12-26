@@ -64,9 +64,7 @@ describe(OnCallCard, () => {
     crew.members = [DANA, SAM];
     const card = render(<OnCallCard company={COMPANY} canEdit />);
     const line = () => screen.getByText(/Nobody is on call/).textContent;
-    expect(line()).toBe(
-      "Nobody is on call, so after-hours calls ring everyone who can see the number.",
-    );
+    expect(line()).toBe("Nobody is on call, so after-hours calls ring everyone.");
     card.rerender(
       <OnCallCard company={{ ...COMPANY, after_hours_calls: "voicemail" }} canEdit />,
     );
@@ -87,6 +85,17 @@ describe(OnCallCard, () => {
     const heading = screen.getByRole("heading", { name: "Coming up" });
     expect(now.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(heading.compareDocumentPosition(later)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it.each([
+    ["ring_everyone", /^After-hours calls ring everyone\. If one is missed, the person on call/],
+    ["on_call_only", /^After-hours calls ring only them\./],
+    ["voicemail", /^After-hours calls ring only them\./],
+  ] as const)("says what being on call does under %s", (after_hours_calls, words) => {
+    crew.members = [DANA, SAM];
+    render(<OnCallCard company={{ ...COMPANY, after_hours_calls }} canEdit />);
+    fireEvent.click(screen.getByRole("button", { name: "Put somebody on call" }));
+    expect(screen.queryByText(words)).not.toBeNull();
   });
 
   it("asks for the person and the time once the button is pressed", async () => {
@@ -113,6 +122,19 @@ describe(OnCallCard, () => {
     fireEvent.click(screen.getByRole("button", { name: /^Sam is on call until/ }));
     fireEvent.click(screen.getByRole("button", { name: "End shift" }));
     expect(end.mock.calls[0][0]).toBe("s-1");
+  });
+
+  it("removes a shift that has not started, and keeps it on Keep it", () => {
+    crew.members = [DANA, SAM];
+    crew.shifts = [{ id: "s-2", user_id: "u-1", starts_at: at(48), ends_at: at(60) }];
+    render(<OnCallCard company={COMPANY} canEdit />);
+    fireEvent.click(screen.getByRole("button", { name: /^Dana, / }));
+    expect(screen.queryByText("End shift")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(end).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /^Dana, / }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove shift" }));
+    expect(end.mock.calls[0][0]).toBe("s-2");
   });
 
   it("shows a member who is on call, with nothing to press", () => {

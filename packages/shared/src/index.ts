@@ -772,6 +772,7 @@ export {
   ON_CALL_PRESETS,
   nobodyOnCallKey,
   onCallLine,
+  onCallRingsKey,
   onCallWindow,
 } from "./on-call";
 export type { OnCallPreset, OnCallWindow } from "./on-call";

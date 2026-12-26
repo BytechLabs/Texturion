@@ -59,7 +59,7 @@ export function AutoMessageForm({
           <p
             aria-live="polite"
             className={cn(
-              "min-h-4 shrink-0 transition-opacity duration-150",
+              "min-h-3 shrink-0 transition-opacity duration-150",
               state === "saving" || state === "saved" ? "opacity-100" : "opacity-0",
             )}
           >

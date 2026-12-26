@@ -265,7 +265,7 @@ private struct AutoTextPickerRow: View {
                 options: AutomaticTexts.choices(number, current: current).map { value in
                     SelectOption(
                         value,
-                        title: AutomaticTexts.label(number, value: value, locale: appLocale)
+                        title: AutomaticTexts.duration(value, unit: number.unit, locale: appLocale)
                     )
                 },
                 selected: current,

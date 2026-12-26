@@ -169,7 +169,7 @@ export const settingsEn = {
   afterHoursOnCallOnly: "Ring only whoever's on call",
   afterHoursOnCallOnlyDetail: "If nobody is on call, everyone's phone rings.",
   afterHoursVoicemail: "Send to voicemail",
-  afterHoursVoicemailDetail: "If someone is on call, their phone still rings.",
+  afterHoursVoicemailDetail: "If somebody is on call, their phone still rings.",
 
   /* What Lou has done this month (#431). */
   aiUsageUsedOfCap: "{used} of {cap}",

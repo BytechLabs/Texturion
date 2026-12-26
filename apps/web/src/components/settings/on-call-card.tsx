@@ -9,6 +9,7 @@ import {
   ON_CALL_COPY,
   ON_CALL_PRESETS,
   onCallLine,
+  onCallRingsKey,
   onCallWindow,
 } from "@loonext/shared";
 import type { OnCallPreset } from "@loonext/shared";
@@ -45,7 +46,7 @@ import { formatTimestamp } from "@/lib/format/time";
  *   after-hours setting.
  * - Three presets instead of start and end times. "Dana has tonight" is the
  *   decision, and a form does not get filled in from a van.
- * - What happens when that person sleeps through it is said where they are chosen.
+ * - What being on call does is said where the person is chosen.
  * - A shift is a row, and pressing it ends it. The question only says which one:
  *   ending one fails safe. Shifts that have not started are under "Coming up".
  */
@@ -80,6 +81,8 @@ export function OnCallCard({ company, canEdit }: { company: CompanyView; canEdit
   const nameOf = (id: string) =>
     everyone.find((member) => member.user_id === id)?.display_name ??
     t("settingsMore.someone");
+
+  const hasHours = hasBusinessHours(company.business_hours);
 
   const now = Date.now();
   const isLive = (shift: OnCallShift) =>
@@ -136,7 +139,7 @@ export function OnCallCard({ company, canEdit }: { company: CompanyView; canEdit
             {say(
               nobodyOnCallKey({
                 isAlone: alone,
-                hasHours: hasBusinessHours(company.business_hours),
+                hasHours,
                 afterHoursCalls: company.after_hours_calls,
               }),
             )}
@@ -162,17 +165,28 @@ export function OnCallCard({ company, canEdit }: { company: CompanyView; canEdit
     );
   }
 
+  const endWords = t(
+    ending && !isLive(ending) ? "settingsMore.onCallRemoveShift" : "settingsMore.onCallEndShift",
+  );
+
   return (
     <SettingsCard id="on-call" title={say(ON_CALL_COPY.heading)}>
       {body}
-      {isAdding && <PutOnCallDialog roster={roster} onClose={() => setIsAdding(false)} />}
+      {isAdding && (
+        <PutOnCallDialog
+          roster={roster}
+          rings={say(onCallRingsKey({ hasHours, afterHoursCalls: company.after_hours_calls }))}
+          onClose={() => setIsAdding(false)}
+        />
+      )}
       <ConfirmDialog
         open={ending !== null}
         onOpenChange={(open) => !open && setEnding(null)}
         tone="default"
-        title={t("settingsMore.onCallEndShift")}
+        title={endWords}
         description={ending ? lineOf(ending) : undefined}
-        confirmLabel={t("settingsMore.onCallEndShift")}
+        cancelLabel={t("settingsMore.keepIt")}
+        confirmLabel={endWords}
         pending={endShift.isPending}
         onConfirm={() => ending && finish(ending)}
       />
@@ -181,7 +195,16 @@ export function OnCallCard({ company, canEdit }: { company: CompanyView; canEdit
 }
 
 /** Who, and for how long. */
-function PutOnCallDialog({ roster, onClose }: { roster: Member[]; onClose: () => void }) {
+function PutOnCallDialog({
+  roster,
+  rings,
+  onClose,
+}: {
+  roster: Member[];
+  /** What being on call does under the workspace's own after-hours setting. */
+  rings: string;
+  onClose: () => void;
+}) {
   const t = useT();
   const say = sayWith(t);
   const create = useCreateOnCallShift();
@@ -210,7 +233,7 @@ function PutOnCallDialog({ roster, onClose }: { roster: Member[]; onClose: () =>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("settingsMore.onCallPut")}</DialogTitle>
-          <DialogDescription>{say(ON_CALL_COPY.escalation)}</DialogDescription>
+          <DialogDescription>{rings}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <SearchablePicker

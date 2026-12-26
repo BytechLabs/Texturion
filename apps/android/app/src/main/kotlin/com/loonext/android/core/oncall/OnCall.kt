@@ -77,7 +77,15 @@ object OnCall {
     const val UNTIL_KEY = "domain.onCallUntil"
     val UNTIL: String get() = say(UNTIL_KEY)
 
-    const val ESCALATION_KEY = "domain.onCallEscalation"
+    /**
+     * What being on call changes about a call after hours. Both other settings
+     * ring only the person on call. Mirrors `onCallRingsKey` in shared.
+     */
+    fun ringsKey(hasHours: Boolean, afterHoursCalls: String): String = when {
+        !hasHours -> "domain.onCallNoHours"
+        afterHoursCalls == "ring_everyone" -> "domain.onCallRingsEveryone"
+        else -> "domain.onCallRingsOnlyThem"
+    }
 
     const val READ_ONLY_KEY = "domain.onCallReadOnly"
 

@@ -85,8 +85,12 @@ enum OnCall {
     static let untilKey = "domain.onCallUntil"
     static var until: String { say(untilKey) }
 
-    static let escalationKey = "domain.onCallEscalation"
-    static var escalation: String { say(escalationKey) }
+    /// What being on call changes about a call after hours. Both other settings
+    /// ring only the person on call. Mirrors `onCallRingsKey` in shared.
+    static func ringsKey(hasHours: Bool, afterHoursCalls: String) -> String {
+        if !hasHours { return "domain.onCallNoHours" }
+        return afterHoursCalls == "ring_everyone" ? "domain.onCallRingsEveryone" : "domain.onCallRingsOnlyThem"
+    }
 
     static let readOnlyKey = "domain.onCallReadOnly"
     static var readOnly: String { say(readOnlyKey) }

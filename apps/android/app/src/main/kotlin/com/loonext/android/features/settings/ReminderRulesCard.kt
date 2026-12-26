@@ -6,12 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -36,7 +31,6 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ReminderRule
 import com.loonext.android.core.reminders.AppointmentReminders
 import com.loonext.android.features.compose.MergeFields
-import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.userMessage
@@ -56,8 +50,8 @@ private fun startingRules(saved: List<ReminderRule>, suggested: List<ReminderRul
  * - A switch saves when it is pressed, like every other automatic text. Changed
  *   words or times wait for Save, because saving them moves reminders that are
  *   already planned. A switch pressed in between waits for that same Save.
- * - One that is off is its row and nothing more, and keeps its words. Only then
- *   can it be removed, to make room for another.
+ * - One that is off is its row and nothing more, and keeps its words. At the limit
+ *   its time is changed instead, so there is nothing to remove.
  * - Two at most, at fixed times: the day before, so the customer can still move
  *   it, and a couple of hours out, so somebody is home.
  */
@@ -164,8 +158,6 @@ fun ReminderRulesCard(scope: SettingsScope, businessName: String) {
                     val next = draft.toMutableList().also { it[index] = rule.copy(enabled = isOn) }
                     if (dirty) draft = next else commit(next)
                 },
-                onRemove = { draft = draft - rule }
-                    .takeIf { canEdit && saved.isNotEmpty() && draft.size > 1 && !rule.enabled },
                 modifier = Modifier.padding(top = if (index == 0) 0.dp else 12.dp),
             )
         }
@@ -212,7 +204,6 @@ private fun ReminderRuleRow(
     takenOffsets: List<Int>,
     onChange: (ReminderRule) -> Unit,
     onToggle: (Boolean) -> Unit,
-    onRemove: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalAppLocale.current
@@ -244,16 +235,6 @@ private fun ReminderRuleRow(
                 onSelect = { onChange(rule.copy(offset_minutes = it)) },
             )
             Spacer(Modifier.weight(1f))
-            if (onRemove != null) {
-                IconButton(onClick = onRemove) {
-                    Icon(
-                        Icons.Outlined.Close,
-                        contentDescription = t("settingsMore.remindersRemoveAria", "when" to spokenWhen),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(IconSize.Small),
-                    )
-                }
-            }
             Switch(
                 checked = rule.enabled,
                 onCheckedChange = onToggle,

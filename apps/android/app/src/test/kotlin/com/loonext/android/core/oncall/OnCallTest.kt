@@ -54,6 +54,14 @@ class OnCallTest {
     }
 
     @Test
+    fun `with somebody on call it says who an after-hours call rings`() {
+        assertEquals("domain.onCallRingsEveryone", OnCall.ringsKey(hasHours = true, "ring_everyone"))
+        assertEquals("domain.onCallRingsOnlyThem", OnCall.ringsKey(hasHours = true, "on_call_only"))
+        assertEquals("domain.onCallRingsOnlyThem", OnCall.ringsKey(hasHours = true, "voicemail"))
+        assertEquals("domain.onCallNoHours", OnCall.ringsKey(hasHours = false, "voicemail"))
+    }
+
+    @Test
     fun `tonight is 6pm to 8am in the crew's own clock`() {
         val window = OnCall.window("tonight", wednesdayAfternoon, toronto)
 

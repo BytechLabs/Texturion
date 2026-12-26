@@ -7,6 +7,7 @@ import {
   ON_CALL_COPY,
   ON_CALL_PRESETS,
   onCallLine,
+  onCallRingsKey,
   onCallWindow,
 } from "./on-call";
 
@@ -159,5 +160,17 @@ describe("#228 the on-call copy reads in both languages", () => {
     expect(say(line({ isAlone: true, afterHoursCalls: "voicemail" }))).toMatch(/go to voicemail/);
     // Without hours nothing is after hours, whatever the setting says.
     expect(say(line({ hasHours: false, afterHoursCalls: "voicemail" }))).toBe("Nobody is on call.");
+  });
+
+  it("says who an after-hours call rings while somebody is on call", () => {
+    const key = (afterHoursCalls: "ring_everyone" | "on_call_only" | "voicemail", hasHours = true) =>
+      onCallRingsKey({ hasHours, afterHoursCalls });
+    expect(say(key("ring_everyone"))).toMatch(/calls ring everyone/);
+    expect(say(key("on_call_only"))).toMatch(/ring only them/);
+    expect(key("voicemail")).toBe(key("on_call_only"));
+    expect(say(key("voicemail", false))).toMatch(/until your business hours are set/);
+    for (const name of [key("ring_everyone"), key("voicemail"), key("voicemail", false)]) {
+      expect(sayFr(name)).not.toBe(say(name));
+    }
   });
 });

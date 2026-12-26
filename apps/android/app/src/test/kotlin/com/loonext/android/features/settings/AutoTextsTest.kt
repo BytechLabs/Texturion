@@ -98,13 +98,6 @@ class AutoTextsTest {
     }
 
     @Test
-    fun `the list marks the default and nothing else`() {
-        assertEquals("4 hours (default)", AutoTexts.choiceLabel(AutoTexts.ratingDelay, 4, en))
-        assertEquals("8 hours", AutoTexts.choiceLabel(AutoTexts.ratingDelay, 8, en))
-        assertEquals("3 heures (par défaut)", AutoTexts.choiceLabel(AutoTexts.replyCooldown, 180, fr))
-    }
-
-    @Test
     fun `only a setting behind More options opens it`() {
         assertFalse(AutoTexts.isAnyHoldingSettingChanged(decode(""","rating_ask_enabled":false,"rating_ask_delay_hours":8""")))
         assertTrue(AutoTexts.isAnyHoldingSettingChanged(decode(""","hold_reminders_unverified_calendar":false""")))

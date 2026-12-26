@@ -6,7 +6,7 @@ import SwiftUI
 ///   after-hours setting.
 /// - Three presets instead of start and end times. "Dana has tonight" is the
 ///   decision, and a form does not get filled in from a van.
-/// - What happens when that person sleeps through it is said where they are chosen.
+/// - What being on call does is said where the person is chosen.
 /// - A shift is a row, and pressing it ends it. The question only says which one:
 ///   ending one fails safe. Shifts that have not started are under "Coming up".
 @MainActor
@@ -28,6 +28,7 @@ struct OnCallCard: View {
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
     private var roster: [Member] { members.filter { $0.deactivated_at == nil } }
     private var isAlone: Bool { roster.count == 1 }
+    private var hasHours: Bool { hasBusinessHours(company.business_hours) }
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
@@ -53,15 +54,21 @@ struct OnCallCard: View {
             await reload()
         }
         .sheet(isPresented: $isAdding) {
-            PutOnCallSheet(scope: scope, roster: roster, onPut: reload) { isAdding = false }
+            PutOnCallSheet(
+                scope: scope,
+                roster: roster,
+                rings: t(OnCall.ringsKey(hasHours: hasHours, afterHoursCalls: company.after_hours_calls)),
+                onPut: reload
+            ) { isAdding = false }
         }
         .sheet(item: $ending) { shift in
             ConfirmSheet(
-                title: t("settingsMore.onCallEndShift"),
+                title: endWords(shift),
                 message: line(shift),
-                confirmLabel: t("settingsMore.onCallEndShift"),
+                confirmLabel: endWords(shift),
                 pending: busy,
                 error: endError,
+                dismissLabel: t("settingsMore.keepIt"),
                 onConfirm: { end(shift) },
                 onDismiss: {
                     ending = nil
@@ -78,7 +85,7 @@ struct OnCallCard: View {
         if live.isEmpty {
             ReadOnlyLine(t(OnCall.nobodyKey(
                 isAlone: isAlone,
-                hasHours: hasBusinessHours(company.business_hours),
+                hasHours: hasHours,
                 afterHoursCalls: company.after_hours_calls
             )))
         }
@@ -110,6 +117,11 @@ struct OnCallCard: View {
                 ItemRow(title: line(shift))
             }
         }
+    }
+
+    /// A shift that has not started has nothing to end.
+    private func endWords(_ shift: OnCallShift) -> String {
+        t(isLive(shift) ? "settingsMore.onCallEndShift" : "settingsMore.onCallRemoveShift")
     }
 
     private func isLive(_ shift: OnCallShift) -> Bool {
@@ -159,6 +171,8 @@ struct OnCallCard: View {
 private struct PutOnCallSheet: View {
     let scope: SettingsScope
     let roster: [Member]
+    /// What being on call does under the workspace's own after-hours setting.
+    let rings: String
     let onPut: @MainActor () async -> Void
     let onDismiss: @MainActor () -> Void
 
@@ -178,7 +192,7 @@ private struct PutOnCallSheet: View {
     }
 
     var body: some View {
-        SettingSheet(title: t("settingsMore.onCallPut"), message: t(OnCall.escalationKey)) {
+        SettingSheet(title: t("settingsMore.onCallPut"), message: rings) {
             SelectField(
                 options: roster.map { SelectOption($0.user_id, title: $0.display_name) },
                 selected: person,

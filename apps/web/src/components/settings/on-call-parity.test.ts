@@ -27,13 +27,14 @@ const SOURCES: Record<string, string> = {
 /** The sentences a crew reads. */
 const FRAGMENTS: readonly string[] = [
   "Nobody is on call.",
-  "Nobody is on call, so after-hours calls ring everyone who can see the number.",
+  "Nobody is on call, so after-hours calls ring everyone.",
   "Nobody is on call, so after-hours calls go to voicemail.",
   "It's only you here, so every call comes to you.",
   "It's only you here, and after-hours calls go to voicemail.",
-  "After-hours alerts go to them first. ",
+  "After-hours calls ring only them. If they miss one, everyone else is told a few minutes later.",
+  "After-hours calls ring everyone. If one is missed, the person on call is told first, and everyone else a few minutes later.",
+  "Calls ring everyone until your business hours are set.",
   "on call until",
-  "If they miss one, everyone else is told a few minutes later.",
   "Only an owner or admin can change who is on call.",
   "Tonight",
   "6 PM until 8 AM tomorrow",

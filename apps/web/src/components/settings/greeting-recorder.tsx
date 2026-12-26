@@ -132,7 +132,7 @@ function FullGreetings({
         description={
           deleting?.in_use === false ? undefined : t("settingsMore.greetingDeleteBody")
         }
-        cancelLabel={t("settingsMore.greetingKeepIt")}
+        cancelLabel={t("settingsMore.keepIt")}
         confirmLabel={t("common.delete")}
         pending={remove.isPending}
         onConfirm={() => deleting && void deleteRecording(deleting.id)}
