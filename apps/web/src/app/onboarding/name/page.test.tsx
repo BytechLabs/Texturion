@@ -47,7 +47,7 @@ it("asks one thing", () => {
 
 it("keeps the name and moves on", async () => {
   render(<CompanyNamePage />);
-  fireEvent.change(screen.getByLabelText("Company name"), { target: { value: " Mike's Plumbing " } });
+  fireEvent.change(screen.getByLabelText("Business name"), { target: { value: " Mike's Plumbing " } });
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(push).toHaveBeenCalledWith("/onboarding/number"));
   expect(saveDraft).toHaveBeenCalledWith({ name: "Mike's Plumbing" });
@@ -62,6 +62,6 @@ it("starts from the name already given", () => {
 it("says what is missing instead of moving on", async () => {
   render(<CompanyNamePage />);
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  await expect(screen.findByText("Enter your company name.")).resolves.toBeInstanceOf(HTMLElement);
+  await expect(screen.findByText("Enter your business name.")).resolves.toBeInstanceOf(HTMLElement);
   expect(push).not.toHaveBeenCalled();
 });

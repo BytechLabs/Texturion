@@ -75,6 +75,7 @@ class InboxLineScopeTest {
                             onOpenThread = { _, _, _ -> },
                             onOpenTask = {},
                             onComposeNew = {},
+                            onOpenTeam = {},
                             phoneLineId = line,
                         )
                     }

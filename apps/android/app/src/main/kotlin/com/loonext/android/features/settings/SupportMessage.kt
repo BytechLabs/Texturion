@@ -96,19 +96,27 @@ fun SupportMessageForm(
 
 @Composable
 private fun SmallPrint() {
-    val sentences = listOf(
-        t("settings.helpReplyPromise"),
-        t("settings.helpFixPromise"),
-        t("settings.helpAttached"),
-        t("settings.helpEmailPhoto"),
+    SupportEmailText(
+        listOf(
+            t("settings.helpReplyPromise"),
+            t("settings.helpFixPromise"),
+            t("settings.helpAttached"),
+            t("settings.helpEmailPhoto"),
+        ).joinToString(" "),
     )
+}
+
+/** [words] in small print, ending in our address. */
+@Composable
+internal fun SupportEmailText(words: String, modifier: Modifier = Modifier) {
     val underlined = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
     Text(
         buildAnnotatedString {
-            sentences.forEach { append("$it ") }
+            append("$words ")
             withLink(LinkAnnotation.Url("mailto:$SUPPORT_EMAIL", underlined)) { append(SUPPORT_EMAIL) }
             append(".")
         },
+        modifier = modifier,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

@@ -24,8 +24,9 @@ export function portabilityFailCopy(
   reason: string | null,
   t: Translate,
 ): string {
+  // Some carriers end theirs with a full stop, and the sentence has its own.
   const why = reason?.trim()
-    ? reason.trim()
+    ? reason.trim().replace(/\.+$/, "")
     : t("settingsMore.portabilityFailReasonUnknown");
   return t("settingsMore.portabilityFail", { reason: why });
 }

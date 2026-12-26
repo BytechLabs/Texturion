@@ -81,7 +81,7 @@ struct NumberStep: View {
                 try await onContinue(pick)
                 return nil
             }
-            SetupNote(text("contactsTasks.emergencyCallsUnavailable"))
+            SetupNote(text("setup.emergencyCalls"))
         }
         .task {
             guard startAt == nil else { return }
@@ -112,6 +112,8 @@ struct OwnNumberStep: View {
 
     @State private var saving = false
     @State private var error: String?
+    /// Why the other carrier won't let this number go.
+    @State var refusal: String?
     @FocusState private var isFocused: Bool
 
     @Environment(\.appLocale) private var appLocale
@@ -124,10 +126,23 @@ struct OwnNumberStep: View {
                 .focused($isFocused)
                 .disabled(saving)
                 .fieldBox(text("setup.ownNumber"))
-                .onChange(of: number) { error = nil }
+                .onChange(of: number) {
+                    error = nil
+                    refusal = nil
+                }
                 .onAppear { isFocused = number.isEmpty }
-            SetupNote(text("setup.ownNumberNote"))
-            ContinueButton(saving: $saving, error: $error, action: move)
+            if let refusal {
+                Text(refusal)
+                    .font(.golos(14))
+                    .foregroundStyle(BrandColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12)
+                PrimaryButton(title: text("setup.newNumberInstead"), enabled: true, action: onBack)
+                    .padding(.top, 16)
+            } else {
+                SetupNote(text("setup.ownNumberNote"))
+                ContinueButton(saving: $saving, error: $error, action: move)
+            }
         }
     }
 
@@ -140,7 +155,8 @@ struct OwnNumberStep: View {
             return text("setup.ownNumberTollFree")
         }
         let check = try await onMove(NumberPick(country: place.country, areaCode: areaCode), e164)
-        return check.portable ? nil : check.reason ?? text("settingsMore.notPortable")
+        if !check.portable { refusal = portRefusal(check.reason, appLocale) }
+        return nil
     }
 
     private func text(_ key: String) -> String {
@@ -150,7 +166,7 @@ struct OwnNumberStep: View {
 
 /// Busy while `action` runs. `action` returns what to fix, or nil when it went through.
 @MainActor
-private struct ContinueButton: View {
+struct ContinueButton: View {
     @Binding var saving: Bool
     @Binding var error: String?
     let action: @MainActor () async throws -> String?

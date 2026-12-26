@@ -24,7 +24,6 @@ import {
   PLAN_PRICE_CENTS,
   US_REGISTRATION_FEE_CENTS,
 } from "@loonext/shared";
-import { areaCodeHint } from "@loonext/shared/area-codes";
 
 import { ApiError } from "@/lib/api/error";
 import { keys } from "@/lib/api/keys";
@@ -33,7 +32,7 @@ import {
   useOnboardingCheckoutCurrencies,
   useOnboardingUpdateCompany,
 } from "@/lib/api/onboarding";
-import { usePortRequestsForCompany } from "@/lib/api/porting";
+import { openPort, usePortRequestsForCompany } from "@/lib/api/porting";
 import { PLAN_MODULE_CARDS } from "@/lib/api/types";
 import type { PlanId, PlanModule } from "@/lib/api/types";
 import { formatPhone } from "@/lib/format/phone";
@@ -137,21 +136,19 @@ function PlanStep() {
   const owesFee = owes && company.registration_fee_paid_at === null;
   const soleProp = state.registration?.brand?.sole_proprietor === true;
   const canceledReturn = searchParams.get("checkout") === "canceled";
-  const porting = (ports.data?.data ?? []).some(
-    (p) => p.status !== "cancelled",
-  );
+  const moving = openPort(ports.data?.data);
+  const canChangeNumber = !moving || (moving.allowed_actions?.includes("cancel") ?? false);
   const beforeFirstCheckout =
     company.subscription_status === "incomplete" ||
     company.subscription_status === "incomplete_expired";
   const campaign = state.registration?.campaign ?? company.registration.campaign;
-  const startNote = porting
+  const startNote = moving
     ? t("onboarding.startsWhenMoved")
     : (owes && campaign?.status !== "approved"
       ? t("onboarding.usTextingStarts")
       : null);
-  const areaLabel =
-    areaCodeHint(company.requested_area_code, null, t.locale)?.label ??
-    company.requested_area_code;
+  const businessNumber = moving?.phone_e164 ?? company.chosen_number_e164;
+  const areaLabel = t("onboarding.numberInAreaCode", { code: company.requested_area_code });
 
   async function saveUsTexting(usTexting: boolean) {
     try {
@@ -208,7 +205,7 @@ function PlanStep() {
   return (
     <StepShell
       step="plan"
-      backHref={previousStepHref("plan", state.snapshot) ?? undefined}
+      backHref={canChangeNumber ? (previousStepHref("plan", state.snapshot) ?? undefined) : undefined}
       index={progress.index}
       total={progress.total}
       title={t("onboarding.planTitle")}
@@ -307,19 +304,21 @@ function PlanStep() {
         )}
 
         <div className="space-y-4">
-          {beforeFirstCheckout && !porting ? (
+          {beforeFirstCheckout ? (
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[13px] text-muted-foreground">
                   {t("onboarding.businessNumberLabel")}
                 </p>
                 <p className="font-medium tabular-nums">
-                  {company.chosen_number_e164 ? formatPhone(company.chosen_number_e164) : areaLabel}
+                  {businessNumber ? formatPhone(businessNumber) : areaLabel}
                 </p>
               </div>
-              <Button asChild size="sm" variant="outline">
-                <Link href="/onboarding/number">{t("onboarding.change")}</Link>
-              </Button>
+              {canChangeNumber ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/onboarding/number">{t("onboarding.change")}</Link>
+                </Button>
+              ) : null}
             </div>
           ) : null}
 
@@ -346,20 +345,20 @@ function PlanStep() {
             </label>
           ) : null}
 
-          {owesFee ? (
-            <dl className="space-y-2">
+          <dl className="space-y-2">
+            {owesFee ? (
               <div className="flex justify-between gap-3">
                 <dt>{t("onboarding.registrationFee")}</dt>
                 <dd className="tabular-nums">{money(feeCents)}</dd>
               </div>
-              <div className="flex justify-between gap-3 font-medium">
-                <dt>{t("onboarding.dueToday")}</dt>
-                <dd className="tabular-nums">
-                  {money(PLAN_PRICE_CENTS[currency][selectedPlan] + feeCents)}
-                </dd>
-              </div>
-            </dl>
-          ) : null}
+            ) : null}
+            <div className="flex justify-between gap-3 font-medium">
+              <dt>{t("onboarding.dueToday")}</dt>
+              <dd className="tabular-nums">
+                {money(PLAN_PRICE_CENTS[currency][selectedPlan] + (owesFee ? feeCents : 0))}
+              </dd>
+            </div>
+          </dl>
 
           {startNote ? <p className="text-sm text-muted-foreground">{startNote}</p> : null}
         </div>

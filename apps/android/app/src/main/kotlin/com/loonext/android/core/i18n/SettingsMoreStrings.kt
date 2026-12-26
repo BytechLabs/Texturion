@@ -129,9 +129,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "numberPicker.none" to "No numbers here right now. Try another city or area code.",
         "numberPicker.noneWithDigits" to
             "No numbers with {digits} right now. Try fewer digits.",
-        "numberPicker.others" to "Other numbers",
+        "numberPicker.byDigits" to "Search by digits",
         "numberPicker.useOwn" to "Use the number I already have",
-        "numberPicker.digits" to "Digits you'd like",
         "numberPicker.order" to "Get this number",
         "numberPicker.ordering" to "Ordering…",
 
@@ -374,6 +373,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.uploading" to "Uploading…",
         "settingsMore.numberToTransfer" to "Number to transfer",
         "settingsMore.phoneSample" to "(416) 555-0182",
+        "settingsMore.notPortableReason" to "We can't transfer this number: {reason}.",
         "settingsMore.notPortable" to "That number can't be transferred automatically.",
         "settingsMore.canBeTransferred" to "{number} can be transferred.",
         "settingsMore.wirelessRequires" to
@@ -1326,9 +1326,8 @@ object SettingsMoreStrings : AppStrings.Section {
             "Aucun numéro ici en ce moment. Essayez une autre ville ou un autre indicatif régional.",
         "numberPicker.noneWithDigits" to
             "Aucun numéro avec {digits} en ce moment. Essayez moins de chiffres.",
-        "numberPicker.others" to "Autres numéros",
+        "numberPicker.byDigits" to "Chercher par chiffres",
         "numberPicker.useOwn" to "Utiliser le numéro que j'ai déjà",
-        "numberPicker.digits" to "Chiffres souhaités",
         "numberPicker.order" to "Obtenir ce numéro",
         "numberPicker.ordering" to "Commande en cours…",
 
@@ -1581,6 +1580,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.uploading" to "Téléversement…",
         "settingsMore.numberToTransfer" to "Numéro à transférer",
         "settingsMore.phoneSample" to "(416) 555-0182",
+        "settingsMore.notPortableReason" to "Nous ne pouvons pas transférer ce numéro : {reason}.",
         "settingsMore.notPortable" to
             "Ce numéro ne peut pas être transféré automatiquement.",
         "settingsMore.canBeTransferred" to "{number} peut être transféré.",

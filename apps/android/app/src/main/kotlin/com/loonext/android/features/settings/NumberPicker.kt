@@ -1,7 +1,9 @@
 package com.loonext.android.features.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -24,6 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -82,7 +86,7 @@ fun NumberPicker(
     val locale = LocalAppLocale.current
     var search by rememberSaveable { mutableStateOf(startAt) }
     var digits by rememberSaveable { mutableStateOf("") }
-    var showsOthers by rememberSaveable { mutableStateOf(false) }
+    var searchesDigits by rememberSaveable { mutableStateOf(false) }
     var places by remember { mutableStateOf<LoadState<List<AreaCode>>>(LoadState.Loading) }
     var offer by remember { mutableStateOf<LoadState<NumberOffer>>(LoadState.Loading) }
     var tries by remember { mutableIntStateOf(0) }
@@ -124,7 +128,10 @@ fun NumberPicker(
 
     val currentOffer = (offer as? LoadState.Ready)?.value?.takeIf { it.area == area && it.digits == wantedDigits }
     LaunchedEffect(currentOffer) {
-        if (currentOffer != null && selected == null) onSelect(currentOffer.firstPick())
+        if (currentOffer == null) return@LaunchedEffect
+        // An area code on its own is a pick only where the carrier hides the digits.
+        val isPicked = selected != null && (selected.e164 != null || currentOffer.result.masked)
+        if (!isPicked) onSelect(currentOffer.firstPick())
     }
 
     Column {
@@ -158,8 +165,8 @@ fun NumberPicker(
                         digits = it
                         if (selected != null && searchable(it) != wantedDigits) onSelect(null)
                     },
-                    showsOthers = showsOthers,
-                    onShowOthers = { showsOthers = true },
+                    searchesDigits = searchesDigits,
+                    onSearchDigits = { searchesDigits = true },
                     ownNumber = ownNumber,
                     selected = selected,
                     onSelect = onSelect,
@@ -186,8 +193,8 @@ private fun Numbers(
     offer: LoadState<NumberOffer>,
     digits: String,
     onDigits: (String) -> Unit,
-    showsOthers: Boolean,
-    onShowOthers: () -> Unit,
+    searchesDigits: Boolean,
+    onSearchDigits: () -> Unit,
     ownNumber: @Composable () -> Unit,
     selected: NumberPick?,
     onSelect: (NumberPick) -> Unit,
@@ -214,15 +221,16 @@ private fun Numbers(
                 return
             }
             val numbers = result.withPick(selected)
-            if (showsOthers) {
-                ownNumber()
+            if (searchesDigits) {
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { focus.requestFocus() }
                 OutlinedTextField(
                     value = digits,
                     onValueChange = { typed -> onDigits(typed.filter(Char::isDigit).take(MAX_SEARCH_DIGITS)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).focusRequester(focus),
                     singleLine = true,
                     enabled = enabled,
-                    label = { Text(t("numberPicker.digits")) },
+                    label = { Text(t("numberPicker.byDigits")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
             }
@@ -232,7 +240,7 @@ private fun Numbers(
                 isNearby -> Quiet(t("numberPicker.nearby", "code" to area.code))
             }
             ChoiceCards(
-                choices = (if (showsOthers) numbers else numbers.take(NUMBERS_AT_FIRST)).map { number ->
+                choices = (if (searchesDigits) numbers else numbers.take(NUMBERS_AT_FIRST)).map { number ->
                     Choice(
                         value = number.phone_number,
                         label = formatPhone(number.phone_number),
@@ -244,11 +252,12 @@ private fun Numbers(
                 onSelect = { onSelect(NumberPick(area.country, areaCodeOf(it), it)) },
                 enabled = enabled,
             )
-            when {
-                showsOthers -> Unit
-                numbers.isEmpty() -> ownNumber()
-                else -> SecondaryButton(onClick = onShowOthers, enabled = enabled, compact = true) {
-                    Text(t("numberPicker.others"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ownNumber()
+                if (!searchesDigits && numbers.isNotEmpty()) {
+                    SecondaryButton(onClick = onSearchDigits, enabled = enabled, compact = true) {
+                        Text(t("numberPicker.byDigits"))
+                    }
                 }
             }
         }

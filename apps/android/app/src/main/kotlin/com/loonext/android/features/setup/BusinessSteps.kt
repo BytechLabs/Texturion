@@ -36,6 +36,7 @@ import com.loonext.android.features.settings.PortabilityCheck
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.areaCodeOf
 import com.loonext.android.features.settings.normalizeNanpInput
+import com.loonext.android.features.settings.portRefusal
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
@@ -129,7 +130,7 @@ internal fun NumberStep(
         ContinueButton(step) {
             if (pick == null) AppStrings.translate(locale, "setup.numberMissing") else null.also { onContinue(pick) }
         }
-        Note(t("contactsTasks.emergencyCallsUnavailable"))
+        Note(t("setup.emergencyCalls"))
     }
 }
 
@@ -146,6 +147,8 @@ internal fun OwnNumberStep(
 ) {
     val locale = LocalAppLocale.current
     val step = rememberStepAttempt()
+    /** Why the other carrier won't let this number go. */
+    var refusal by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (number.isEmpty()) focus.requestFocus() }
 
@@ -158,7 +161,8 @@ internal fun OwnNumberStep(
         val place = repo.areaCodes(areaCode, locale = locale).find { it.code == areaCode }
             ?: return text("setup.ownNumberTollFree")
         val check = onMove(NumberPick(place.country, areaCode), e164)
-        return if (check.portable) null else check.reason ?: text("settingsMore.notPortable")
+        if (!check.portable) refusal = portRefusal(check.reason, locale)
+        return null
     }
 
     SetupPage(t("setup.ownNumberTitle"), onSignOut, onBack) {
@@ -167,6 +171,7 @@ internal fun OwnNumberStep(
             onValueChange = {
                 onNumber(it)
                 step.error = null
+                refusal = null
             },
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
             singleLine = true,
@@ -174,13 +179,21 @@ internal fun OwnNumberStep(
             label = { Text(t("setup.ownNumber")) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
         )
-        Note(t("setup.ownNumberNote"))
-        ContinueButton(step) { move() }
+        val reason = refusal
+        if (reason != null) {
+            Text(reason, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
+            Button(onClick = onBack, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+                Text(t("setup.newNumberInstead"))
+            }
+        } else {
+            Note(t("setup.ownNumberNote"))
+            ContinueButton(step) { move() }
+        }
     }
 }
 
 /** One press of Continue: busy while it runs, and what went wrong after. */
-private class StepAttempt(private val scope: CoroutineScope, private val locale: String) {
+internal class StepAttempt(private val scope: CoroutineScope, private val locale: String) {
     var saving by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
@@ -203,7 +216,7 @@ private class StepAttempt(private val scope: CoroutineScope, private val locale:
 }
 
 @Composable
-private fun rememberStepAttempt(): StepAttempt {
+internal fun rememberStepAttempt(): StepAttempt {
     val scope = rememberCoroutineScope()
     val locale = LocalAppLocale.current
     return remember(scope, locale) { StepAttempt(scope, locale) }
@@ -211,7 +224,7 @@ private fun rememberStepAttempt(): StepAttempt {
 
 /** [action] returns what to fix, or null when it went through. */
 @Composable
-private fun ContinueButton(step: StepAttempt, action: suspend () -> String?) {
+internal fun ContinueButton(step: StepAttempt, action: suspend () -> String?) {
     InlineError(step.error)
     Button(
         onClick = { step.run(action) },

@@ -14,7 +14,7 @@ import { useT } from "@/i18n/provider";
  * without any page having to remember it. Somebody locked out of their account
  * is the reader with the fewest other routes to a human.
  */
-export function AuthHelp() {
+export function AuthHelp({ newTab = false }: { newTab?: boolean }) {
   const t = useT();
   const pathname = usePathname();
   // The native apps load /native-captcha in a bare WebView with no way out to
@@ -24,6 +24,7 @@ export function AuthHelp() {
     <p className="mt-6 text-center text-sm">
       <Link
         href="/contact"
+        target={newTab ? "_blank" : undefined}
         className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
         {t("onboarding.authHelpLink")}

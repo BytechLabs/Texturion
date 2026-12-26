@@ -244,17 +244,24 @@ final class GettingStartedLogicTests: XCTestCase {
             email_state: nil,
             company: nil
         )
-        try await keepPictures(
-            "getting started",
-            height: 90,
-            answers: ["GET /v1/me/firsts": #"{"replied":true,"noted":false,"marked_done":false}"#],
-            until: "GET /v1/me/firsts"
-        ) { server in
-            GettingStartedCard(
-                graph: AppGraph(sessionStore: signedInStore(), transport: server), companyId: "c1", me: me
-            )
-            .padding(.horizontal, 16)
-            .background(BrandColor.canvas)
+        for (name, isOpen, height) in [("getting started", false, 90.0), ("getting started open", true, 330.0)] {
+            try await keepPictures(
+                name,
+                height: height,
+                answers: ["GET /v1/me/firsts": #"{"replied":true,"noted":false,"marked_done":false}"#],
+                until: "GET /v1/me/firsts"
+            ) { server in
+                GettingStartedCard(
+                    graph: AppGraph(sessionStore: signedInStore(), transport: server),
+                    companyId: "c1",
+                    me: me,
+                    latestConversationId: "v1",
+                    onOpenConversation: { _ in },
+                    isOpen: isOpen
+                )
+                .padding(.horizontal, 16)
+                .background(BrandColor.canvas)
+            }
         }
     }
 

@@ -7,7 +7,7 @@ object SetupStrings : AppStrings.Section {
         "setup.saving" to "Saving…",
 
         // -- The business and its number ---------------------------------------
-        "setup.nameTitle" to "What's your company called?",
+        "setup.nameTitle" to "What's your business called?",
         "setup.name" to "Business name",
         "setup.nameMissing" to "Enter your business name.",
         "setup.numberTitle" to "Pick your business number",
@@ -18,14 +18,30 @@ object SetupStrings : AppStrings.Section {
         "setup.ownNumberInvalid" to "Enter your 10-digit US or Canadian number.",
         "setup.ownNumberTollFree" to
             "Only US and Canadian local numbers can move here, not toll-free ones.",
+        "setup.newNumberInstead" to "Get a new number instead",
+        "setup.emergencyCalls" to
+            "Loonext can't place emergency calls. Use your phone to dial 911.",
         "setup.joiningTeam" to "Joining a team? Sign in with the email your invite was sent to.",
 
         // -- Moving a number from another carrier ------------------------------
-        "setup.moveTitle" to "Move {number}",
+        "setup.moveCarrierTitle" to "Your current carrier account",
+        "setup.moveBillingPhone" to "Billing phone number (if different)",
+        "setup.moveCarrierMissing" to
+            "Fill in the account holder, authorized person, and account number.",
+        "setup.movePinMissing" to "Enter the transfer PIN from your current carrier.",
+        "setup.moveAddressTitle" to "Service address on file",
+        "setup.moveAddressNote" to
+            "The address your carrier has for this number. Copy it from your latest bill.",
+        "setup.moveSuite" to "Suite / unit (optional)",
+        "setup.moveAddressMissing" to "Fill in the street, city, {region}, and {postal}.",
+        "setup.moveTimingTitle" to "When should the switch happen?",
+        "setup.moveTimingNote" to "Without a date, it moves as soon as your carrier confirms.",
+        "setup.moveDate" to "Preferred switch-over date (optional)",
         "setup.moveNote" to "After you pay, we'll ask for a signed form and a recent bill.",
 
         // -- The plan and payment ----------------------------------------------
         "setup.planTitle" to "Pick your plan",
+        "setup.needHelp" to "Need help? Write to",
         "setup.planFitsOneNumber" to "Up to {seats} people, {numbers} phone number",
         "setup.planFits" to "Up to {seats} people, {numbers} phone numbers",
         "setup.perMonth" to "{price}/month",
@@ -64,14 +80,31 @@ object SetupStrings : AppStrings.Section {
         "setup.ownNumberTollFree" to
             "Seuls les numéros locaux américains et canadiens peuvent être transférés ici, " +
             "pas les numéros sans frais.",
+        "setup.newNumberInstead" to "Obtenir un nouveau numéro à la place",
+        "setup.emergencyCalls" to
+            "Loonext ne peut pas passer d’appels d’urgence. Composez le 911 sur votre téléphone.",
         "setup.joiningTeam" to
             "Vous rejoignez une équipe ? Connectez-vous avec le courriel qui a reçu l'invitation.",
 
-        "setup.moveTitle" to "Transférer le {number}",
+        "setup.moveCarrierTitle" to "Votre compte chez l'opérateur actuel",
+        "setup.moveBillingPhone" to "Numéro de téléphone de facturation (s'il est différent)",
+        "setup.moveCarrierMissing" to
+            "Remplissez le titulaire du compte, la personne autorisée et le numéro de compte.",
+        "setup.movePinMissing" to "Entrez le NIP de transfert fourni par votre opérateur actuel.",
+        "setup.moveAddressTitle" to "Adresse de service au dossier",
+        "setup.moveAddressNote" to
+            "L'adresse que votre opérateur a pour ce numéro. Copiez-la de votre dernière facture.",
+        "setup.moveSuite" to "Bureau / unité (facultatif)",
+        "setup.moveAddressMissing" to "Remplissez ces champs : rue, ville, {region} et {postal}.",
+        "setup.moveTimingTitle" to "Quand le transfert doit-il avoir lieu ?",
+        "setup.moveTimingNote" to
+            "Sans date, le transfert se fait dès que votre opérateur confirme.",
+        "setup.moveDate" to "Date de transfert souhaitée (facultatif)",
         "setup.moveNote" to
             "Après le paiement, nous vous demanderons un formulaire signé et une facture récente.",
 
         "setup.planTitle" to "Choisissez votre forfait",
+        "setup.needHelp" to "Besoin d'aide ? Écrivez à",
         "setup.planFitsOneNumber" to "Jusqu'à {seats} personnes, {numbers} numéro de téléphone",
         "setup.planFits" to "Jusqu'à {seats} personnes, {numbers} numéros de téléphone",
         "setup.perMonth" to "{price}/mois",

@@ -3,7 +3,7 @@
 import { NANP_AREA_CODES } from "@loonext/shared";
 import { areaCodeHint, searchAreaCodes } from "@loonext/shared/area-codes";
 import { Loader2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,8 @@ type Country = "US" | "CA";
 const DIGITS_SETTLE_MS = 400;
 const MIN_SEARCH_DIGITS = 2;
 const NUMBERS_AT_FIRST = 5;
+
+const quietAction = "px-0 font-normal text-muted-foreground underline hover:text-foreground";
 
 /**
  * A NumberPicker pick is either a full E.164 (order that exact number) or a
@@ -75,8 +77,10 @@ export function NumberPicker({
   const t = useT();
   const likely = useMemo(() => likelyCountry(), []);
   const [query, setQuery] = useState(initialAreaCode ?? "");
-  const [showsOthers, setShowsOthers] = useState(false);
+  /** The digits field, and with it every number found. */
+  const [showsDigits, setShowsDigits] = useState(false);
   const [digits, setDigits] = useState("");
+  const digitsField = useRef<HTMLInputElement>(null);
   const settledDigits = useDebouncedValue(digits, DIGITS_SETTLE_MS);
 
   const typed = query.trim();
@@ -110,7 +114,7 @@ export function NumberPicker({
 
   const masked = list.data?.masked === true;
   const found = masked ? [] : (list.data?.data ?? []);
-  const shown = showsOthers ? found : found.slice(0, NUMBERS_AT_FIRST);
+  const shown = showsDigits ? found : found.slice(0, NUMBERS_AT_FIRST);
   const pickIsListed = shown.some((n) => n.phone_number === selected);
   const pickAbove = selected !== null && isFullNumber(selected) && !pickIsListed;
   const firstPick = masked ? areaCode : (found[0]?.phone_number ?? null);
@@ -120,6 +124,10 @@ export function NumberPicker({
       onSelect(firstPick);
     }
   }, [selected, areaCode, firstPick, onSelect]);
+
+  useEffect(() => {
+    if (showsDigits) digitsField.current?.focus();
+  }, [showsDigits]);
 
   function searchFor(next: string) {
     setQuery(next);
@@ -230,12 +238,7 @@ export function NumberPicker({
   }
 
   const browsing = areaCode !== null || typed === "";
-  const hasOthers = browsing && !masked && (showsOthers || found.length > 0);
-  const ownNumber = onUseOwn && (
-    <Button type="button" variant="outline" className="w-full" onClick={onUseOwn}>
-      {t("misc.numbersUseOwn")}
-    </Button>
-  );
+  const canSearchDigits = browsing && !masked && !showsDigits && found.length > 0;
 
   return (
     <div className="space-y-3">
@@ -278,35 +281,41 @@ export function NumberPicker({
         </p>
       ))}
 
-      {hasOthers && showsOthers && (
-        <>
-          {ownNumber}
+      {browsing && !masked && showsDigits && (
+        <div className="space-y-2">
+          <Label htmlFor="np-digits">{t("misc.numbersByDigits")}</Label>
           <Input
+            id="np-digits"
+            ref={digitsField}
             value={digits}
             onChange={(event) =>
               setDigits(event.target.value.replaceAll(/\D/g, "").slice(0, 7))
             }
-            placeholder={t("misc.digitsPlaceholder")}
-            aria-label={t("misc.digitsPlaceholder")}
             inputMode="numeric"
             autoComplete="off"
           />
-        </>
+        </div>
       )}
 
       {browsing && renderNumbers()}
 
-      {hasOthers && !showsOthers && (
-        <Button
-          type="button"
-          variant="ghost"
-          className="w-full"
-          onClick={() => setShowsOthers(true)}
-        >
-          {t("misc.numbersOthers")}
-        </Button>
-      )}
-      {!hasOthers && !list.isLoading && ownNumber}
+      <div className="flex flex-wrap gap-x-6 gap-y-1 empty:hidden">
+        {onUseOwn && (
+          <Button type="button" variant="link" className={quietAction} onClick={onUseOwn}>
+            {t("misc.numbersUseOwn")}
+          </Button>
+        )}
+        {canSearchDigits && (
+          <Button
+            type="button"
+            variant="link"
+            className={quietAction}
+            onClick={() => setShowsDigits(true)}
+          >
+            {t("misc.numbersByDigits")}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

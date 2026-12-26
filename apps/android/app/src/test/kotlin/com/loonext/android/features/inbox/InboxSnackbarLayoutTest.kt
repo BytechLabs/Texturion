@@ -104,6 +104,7 @@ class InboxSnackbarLayoutTest {
                                     onOpenThread = { _, _, _ -> },
                                     onOpenTask = {},
                                     onComposeNew = {},
+                                    onOpenTeam = {},
                                     modifier = modifier,
                                     phoneLineId = "line-a",
                                 )

@@ -5,6 +5,26 @@ private let supportEmail = "support@loonext.com"
 /// What the server takes (SUPPORT_MESSAGE_MAX in packages/shared).
 private let supportMessageMax = 4000
 
+/// Words in small print, ending in our address.
+struct SupportEmailText: View {
+    let words: String
+
+    private var line: AttributedString {
+        var email = AttributedString(supportEmail)
+        email.link = URL(string: "mailto:\(supportEmail)")
+        email.underlineStyle = .single
+        return AttributedString(words + " ") + email + AttributedString(".")
+    }
+
+    var body: some View {
+        Text(line)
+            .font(.golos(12.5))
+            .foregroundStyle(BrandColor.muted600)
+            .tint(BrandColor.muted600)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// Writes to us (D215). `about` names the notice the form was opened from, such as
 /// `usage_cap`, and such a report may be sent without a word.
 struct SupportMessageForm: View {
@@ -21,17 +41,13 @@ struct SupportMessageForm: View {
 
     private var words: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private var smallPrint: AttributedString {
-        let sentences = [
+    private var smallPrint: String {
+        [
             t("settings.helpReplyPromise"),
             t("settings.helpFixPromise"),
             t("settings.helpAttached"),
             t("settings.helpEmailPhoto"),
-        ]
-        var email = AttributedString(supportEmail)
-        email.link = URL(string: "mailto:\(supportEmail)")
-        email.underlineStyle = .single
-        return AttributedString(sentences.joined(separator: " ") + " ") + email + AttributedString(".")
+        ].joined(separator: " ")
     }
 
     var body: some View {
@@ -54,11 +70,7 @@ struct SupportMessageForm: View {
             }
             .buttonStyle(.filled)
             .disabled(isSending || (about == nil && words.isEmpty))
-            Text(smallPrint)
-                .font(.golos(12.5))
-                .foregroundStyle(BrandColor.muted600)
-                .tint(BrandColor.muted600)
-                .fixedSize(horizontal: false, vertical: true)
+            SupportEmailText(words: smallPrint)
         }
     }
 

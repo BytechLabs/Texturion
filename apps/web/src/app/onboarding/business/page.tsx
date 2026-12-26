@@ -1,11 +1,10 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { isLocale, resolveLocale } from "@loonext/shared";
-import type { Locale } from "@loonext/shared";
 import { regionNames } from "@loonext/shared/area-codes";
-import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useForm, useFormContext } from "react-hook-form";
 import { z } from "zod";
 
 import { SimpleSelect } from "@/components/ui/simple-select";
@@ -24,19 +23,21 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { trackOnboardingStepCompleted } from "@/lib/analytics/events";
-import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { useSaveOnboardingRegistration } from "@/lib/api/onboarding";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
 import { normalizeNanpPhone, normalizeWebsite } from "../normalize";
-import { StepError, StepLoading, StepShell } from "../step-shell";
-import { stepProgress } from "../steps";
+import { LaterLink, StepError, StepLoading, StepShell } from "../step-shell";
+import { BUSINESS_PARTS, stepProgress } from "../steps";
+import type { BusinessPart } from "../steps";
 import { useWizardStepGuard } from "../use-onboarding-state";
 import { TCR_VERTICALS, verticalOptions } from "../verticals";
 
 /**
- * Collects the business details needed for carrier registration after checkout.
+ * The business details carriers ask for, on three short screens after checkout.
+ * One form holds all three, so going back and forth keeps what was typed, and
+ * the last screen saves it.
  */
 
 const EIN_RE = /^[0-9A-Za-z][0-9A-Za-z-]{7,14}$/;
@@ -51,7 +52,6 @@ function buildSchema(country: "US" | "CA", t: Translate) {
       ein: z.string().trim(),
       firstName: z.string().trim().max(100),
       lastName: z.string().trim().max(100),
-      mobilePhone: z.string().trim(),
       street: z
         .string()
         .trim()
@@ -79,10 +79,7 @@ function buildSchema(country: "US" | "CA", t: Translate) {
         .max(10, t("onboarding.bizPostalTooLong")),
       website: z.string().trim().max(255, t("onboarding.bizWebsiteTooLong")),
       email: z.email(t("onboarding.bizEmailInvalid")).max(320),
-      phone: z
-        .string()
-        .trim()
-        .regex(CONTACT_PHONE_RE, t("onboarding.bizPhoneInvalid")),
+      phone: z.string().trim(),
       vertical: z.enum(TCR_VERTICALS),
     })
     .superRefine((v, ctx) => {
@@ -99,6 +96,13 @@ function buildSchema(country: "US" | "CA", t: Translate) {
             code: "custom",
             path: ["ein"],
             message: t("onboarding.bizTaxIdRequired", { id: einName }),
+          });
+        }
+        if (!CONTACT_PHONE_RE.test(v.phone)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["phone"],
+            message: t("onboarding.bizPhoneInvalid"),
           });
         }
         // Website is optional on every path (G7). When present it must look
@@ -118,10 +122,10 @@ function buildSchema(country: "US" | "CA", t: Translate) {
             message: t("onboarding.bizLastNameRequired"),
           });
         }
-        if (normalizeNanpPhone(v.mobilePhone) === null) {
+        if (normalizeNanpPhone(v.phone) === null) {
           ctx.addIssue({
             code: "custom",
-            path: ["mobilePhone"],
+            path: ["phone"],
             message: t("onboarding.bizMobileInvalid"),
           });
         }
@@ -141,13 +145,29 @@ function buildSchema(country: "US" | "CA", t: Translate) {
 
 type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 
+const PART_FIELDS: Record<BusinessPart, (keyof FormValues)[]> = {
+  legal: ["hasEin", "companyName", "ein", "firstName", "lastName"],
+  address: ["street", "city", "state", "postalCode", "website"],
+  contact: ["email", "phone", "vertical"],
+};
+
+const PART_TITLES = {
+  legal: "onboarding.businessTitle",
+  address: "onboarding.businessAddressTitle",
+  contact: "onboarding.businessContactTitle",
+} as const;
+
+/** Each part has its own address, so the browser's back button works too. */
+function partHref(part: BusinessPart): string {
+  return part === "legal" ? "/onboarding/business" : `/onboarding/business?part=${part}`;
+}
+
 const EMPTY_VALUES: FormValues = {
   hasEin: "yes",
   companyName: "",
   ein: "",
   firstName: "",
   lastName: "",
-  mobilePhone: "",
   street: "",
   city: "",
   state: "",
@@ -162,14 +182,51 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-export default function BusinessIdentityPage() {
+type InputProps = Omit<React.ComponentProps<typeof Input>, "name" | "className">;
+
+function TextField({
+  name,
+  label,
+  hint,
+  className,
+  autoComplete,
+  ...input
+}: InputProps & {
+  name: keyof FormValues;
+  label: string;
+  hint?: string;
+  className?: string;
+  /** Required, so every field says what a browser may fill in (WCAG 1.3.5). */
+  autoComplete: string;
+}) {
+  const { control } = useFormContext<FormValues>();
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem className={className}>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <Input autoComplete={autoComplete} {...input} {...field} />
+          </FormControl>
+          {hint ? <FormDescription>{hint}</FormDescription> : null}
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+function BusinessIdentity() {
   const t = useT();
+  const router = useRouter();
+  const wanted = useSearchParams().get("part");
+  const part = BUSINESS_PARTS.find((p) => p === wanted) ?? "legal";
   const { state, ready } = useWizardStepGuard("business");
   const saveRegistration = useSaveOnboardingRegistration();
   const [formError, setFormError] = useState<string | null>(null);
   const [seeded, setSeeded] = useState(false);
-  const [customerLocale, setCustomerLocale] = useState<Locale | null>(null);
-  const activeLocale = customerLocale ?? resolveLocale(state.company?.locale, t.locale);
 
   useEffect(() => {
     document.title = `${t("onboarding.tabBusinessDetails")} · Loonext`;
@@ -200,14 +257,13 @@ export default function BusinessIdentityPage() {
       ein: sole ? "" : asString(data.ein),
       firstName: asString(data.firstName),
       lastName: asString(data.lastName),
-      mobilePhone: asString(data.mobilePhone),
       street: asString(data.street),
       city: asString(data.city),
       state: asString(data.state),
       postalCode: asString(data.postalCode),
       website: asString(data.website),
       email,
-      phone: asString(data.phone),
+      phone: (sole && asString(data.mobilePhone)) || asString(data.phone),
       vertical: TCR_VERTICALS.includes(data.vertical as never)
         ? (data.vertical as FormValues["vertical"])
         : "PROFESSIONAL",
@@ -216,7 +272,7 @@ export default function BusinessIdentityPage() {
     void getSupabaseBrowser().auth.getUser().then(({ data: auth }) => {
       const accountEmail = auth.user?.email;
       if (accountEmail && form.getValues("email") === "") {
-        form.setValue("email", accountEmail, { shouldValidate: true });
+        form.setValue("email", accountEmail);
       }
     });
   }, [ready, seeded, brandRow, form]);
@@ -225,51 +281,46 @@ export default function BusinessIdentityPage() {
   if (!ready || !state.snapshot || !state.company || !state.companyId) return <StepLoading />;
 
   const { company, companyId } = state;
-  const progress = stepProgress("business");
-  const hasEin = form.watch("hasEin");
-  const einName =
-    country === "US" ? t("onboarding.einNameUs") : t("onboarding.einNameCa");
-  const regions = regionNames(country, t.locale);
+  const progress = stepProgress("business", part);
+  const at = BUSINESS_PARTS.indexOf(part);
+  const soleProp = form.watch("hasEin") === "no";
+  const inUs = country === "US";
+  const regionLabel = t(inUs ? "onboarding.stateLabel" : "onboarding.provinceLabel");
+  const einQuestion = t("onboarding.hasEinLabel", {
+    idName: t(inUs ? "onboarding.einNameUs" : "onboarding.einQuestionCa"),
+  });
 
   async function onSubmit(values: FormValues) {
     setFormError(null);
-    const soleProp = values.hasEin === "no";
     const website = normalizeWebsite(values.website);
+    const mobile = normalizeNanpPhone(values.phone);
 
     const brand: Record<string, unknown> = {
       displayName: company.name,
       email: values.email,
-      phone: values.phone,
       vertical: values.vertical,
       street: values.street,
       city: values.city,
       state: values.state,
       postalCode: values.postalCode,
       country,
-      ...(soleProp
+      // Left out when blank: the API reads an empty address as a wrong one.
+      ...(website ? { website } : {}),
+      ...(values.hasEin === "no"
         ? {
             firstName: values.firstName,
             lastName: values.lastName,
-            mobilePhone: normalizeNanpPhone(values.mobilePhone),
-            ...(website ? { website } : {}),
+            phone: mobile,
+            mobilePhone: mobile,
           }
         : {
             companyName: values.companyName,
             ein: values.ein,
-            // Website is optional on the EIN path too (G7); omit when blank so
-            // the strict API schema treats it as absent, not empty.
-            ...(website ? { website } : {}),
+            phone: values.phone,
           }),
     };
 
     try {
-      if (customerLocale && customerLocale !== company.locale) {
-        await apiFetch("/v1/company", {
-          method: "PATCH",
-          companyId,
-          body: { locale: customerLocale },
-        });
-      }
       await saveRegistration.mutateAsync({ companyId, brand });
       trackOnboardingStepCompleted("business");
     } catch (error) {
@@ -281,157 +332,149 @@ export default function BusinessIdentityPage() {
     }
   }
 
+  async function onContinue(event: React.FormEvent) {
+    event.preventDefault();
+    if (part !== "contact") {
+      const isFilled = await form.trigger(PART_FIELDS[part], { shouldFocus: true });
+      if (isFilled) router.push(partHref(BUSINESS_PARTS[at + 1]));
+      return;
+    }
+    await form.handleSubmit(onSubmit, (errors) => {
+      // Someone who reloaded on a later part has nothing in the earlier ones.
+      const unfilled = BUSINESS_PARTS.find((p) => PART_FIELDS[p].some((name) => name in errors));
+      if (unfilled && unfilled !== part) router.push(partHref(unfilled));
+    })();
+  }
+
   const saving = form.formState.isSubmitting;
 
   return (
     <StepShell
       step="business"
+      backHref={at > 0 ? partHref(BUSINESS_PARTS[at - 1]) : undefined}
       index={progress.index}
       total={progress.total}
-      title={t("onboarding.businessTitle")}
-      subtitle={t("onboarding.businessSubtitle")}
+      title={t(PART_TITLES[part])}
+      subtitle={part === "legal" ? t("onboarding.businessSubtitle") : undefined}
     >
       <Form {...form}>
         <form
-          onSubmit={(event) => { void form.handleSubmit(onSubmit)(event); }}
+          onSubmit={(event) => { void onContinue(event); }}
           className="space-y-6"
           noValidate
         >
-          <div className="space-y-2">
-            <label htmlFor="customer-language" className="text-sm font-medium">
-              {t("onboarding.customerLanguage")}
-            </label>
-            <SimpleSelect
-              id="customer-language"
-              value={activeLocale}
-              onValueChange={(value) => {
-                if (isLocale(value)) setCustomerLocale(value);
-              }}
-              options={[
-                { value: "fr-CA", label: "Français" },
-                { value: "en", label: "English" },
-              ]}
-            />
-          </div>
-          <FormField
-            control={form.control}
-            name="hasEin"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {t("onboarding.hasEinLabel", {
-                    idName:
-                      country === "US"
-                        ? t("onboarding.einNameUs")
-                        : t("onboarding.einQuestionCa"),
-                  })}
-                </FormLabel>
-                <SegmentedControl
-                  value={field.value}
-                  onChange={(value) => field.onChange(value)}
-                  fill
-                  ariaLabel={t("onboarding.hasEinLabel", {
-                    idName:
-                      country === "US"
-                        ? t("onboarding.einNameUs")
-                        : t("onboarding.einQuestionCa"),
-                  })}
-                  options={[
-                    { value: "yes", label: t("onboarding.yes") },
-                    { value: "no", label: t("onboarding.no") },
-                  ]}
-                />
-                <FormDescription>
-                  {country === "US"
-                    ? t("onboarding.einHintUs")
-                    : t("onboarding.einHintCa")}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          {hasEin === "no" ? (
+          {part === "legal" ? (
             <>
-              <p className="text-sm text-muted-foreground">{t("onboarding.solePropDetail")}</p>
-              <div className="grid grid-cols-2 gap-3">
-                <FormField
-                  control={form.control}
-                  name="firstName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("onboarding.legalFirstName")}</FormLabel>
-                      <FormControl>
-                        <Input autoComplete="given-name" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="lastName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("onboarding.legalLastName")}</FormLabel>
-                      <FormControl>
-                        <Input autoComplete="family-name" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
               <FormField
                 control={form.control}
-                name="mobilePhone"
+                name="hasEin"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("onboarding.mobileLabel")}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="tel"
-                        autoComplete="tel"
-                        placeholder="(416) 555-0182"
-                        {...field}
-                      />
-                    </FormControl>
+                    <FormLabel>{einQuestion}</FormLabel>
+                    <SegmentedControl
+                      value={field.value}
+                      onChange={(value) => field.onChange(value)}
+                      fill
+                      ariaLabel={einQuestion}
+                      options={[
+                        { value: "yes", label: t("onboarding.yes") },
+                        { value: "no", label: t("onboarding.no") },
+                      ]}
+                    />
                     <FormDescription>
-                      {t("onboarding.mobileHint")}
+                      {soleProp
+                        ? t("onboarding.solePropDetail")
+                        : t(inUs ? "onboarding.einHintUs" : "onboarding.einHintCa")}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+              {soleProp ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <TextField name="firstName" label={t("onboarding.legalFirstName")} autoComplete="given-name" />
+                  <TextField name="lastName" label={t("onboarding.legalLastName")} autoComplete="family-name" />
+                </div>
+              ) : (
+                <>
+                  <TextField name="companyName" label={t("onboarding.legalBusinessName")} autoComplete="organization" />
+                  <TextField
+                    name="ein"
+                    label={t(inUs ? "onboarding.einNameUs" : "onboarding.einNameCa")}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder={inUs ? "12-3456789" : "123456789"}
+                  />
+                </>
+              )}
             </>
-          ) : (
+          ) : null}
+
+          {part === "address" ? (
             <>
-              <FormField
-                control={form.control}
-                name="companyName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("onboarding.legalBusinessName")}</FormLabel>
-                    <FormControl>
-                      <Input autoComplete="organization" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+              <TextField name="street" label={t("onboarding.streetLabel")} autoComplete="street-address" />
+              <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3">
+                <TextField name="city" label={t("onboarding.cityLabel")} autoComplete="address-level2" />
+                <FormField
+                  control={form.control}
+                  name="state"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{regionLabel}</FormLabel>
+                      <FormControl>
+                        <SimpleSelect
+                          value={field.value}
+                          onValueChange={(value) => field.onChange(value)}
+                          placeholder={regionLabel}
+                          options={Object.entries(regionNames(country, t.locale)).map(([code, name]) => ({
+                            value: code,
+                            label: name,
+                          }))}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <TextField
+                  name="postalCode"
+                  label={t(inUs ? "onboarding.zipLabel" : "onboarding.postalLabel")}
+                  autoComplete="postal-code"
+                  className="col-span-2 sm:col-span-1"
+                />
+              </div>
+              <TextField
+                name="website"
+                label={t("onboarding.websiteLabel")}
+                type="url"
+                inputMode="url"
+                autoComplete="url"
+              />
+            </>
+          ) : null}
+
+          {part === "contact" ? (
+            <>
+              <TextField name="email" label={t("onboarding.contactEmailLabel")} type="email" autoComplete="email" />
+              <TextField
+                name="phone"
+                label={t(soleProp ? "onboarding.mobileLabel" : "onboarding.contactPhoneLabel")}
+                hint={soleProp ? t("onboarding.mobileHint") : undefined}
+                type="tel"
+                autoComplete="tel"
+                placeholder={inUs ? "(512) 555-0182" : "(416) 555-0182"}
               />
               <FormField
                 control={form.control}
-                name="ein"
+                name="vertical"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{einName}</FormLabel>
+                    <FormLabel>{t("onboarding.verticalLabel")}</FormLabel>
                     <FormControl>
-                      <Input
-                        inputMode="numeric"
-                        autoComplete="off"
-                        placeholder={country === "US" ? "12-3456789" : "123456789"}
-                        className="tabular-nums"
-                        {...field}
+                      <SimpleSelect
+                        value={field.value}
+                        onValueChange={(value) => field.onChange(value)}
+                        options={verticalOptions(t)}
                       />
                     </FormControl>
                     <FormMessage />
@@ -439,153 +482,7 @@ export default function BusinessIdentityPage() {
                 )}
               />
             </>
-          )}
-
-          <FormField
-            control={form.control}
-            name="street"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("onboarding.streetLabel")}</FormLabel>
-                <FormControl>
-                  <Input autoComplete="street-address" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <FormField
-              control={form.control}
-              name="city"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("onboarding.cityLabel")}</FormLabel>
-                  <FormControl>
-                    <Input autoComplete="address-level2" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="state"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {country === "US"
-                      ? t("onboarding.stateLabel")
-                      : t("onboarding.provinceLabel")}
-                  </FormLabel>
-                  <FormControl>
-                    <SimpleSelect
-                      value={field.value}
-                      onValueChange={(value) => field.onChange(value)}
-                      placeholder={
-                        country === "US"
-                          ? t("onboarding.stateLabel")
-                          : t("onboarding.provinceLabel")
-                      }
-                      options={Object.entries(regions).map(([code, name]) => ({
-                        value: code,
-                        label: name,
-                      }))}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="postalCode"
-              render={({ field }) => (
-                <FormItem className="col-span-2 sm:col-span-1">
-                  <FormLabel>
-                    {country === "US"
-                      ? t("onboarding.zipLabel")
-                      : t("onboarding.postalLabel")}
-                  </FormLabel>
-                  <FormControl>
-                    <Input autoComplete="postal-code" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-
-          <FormField
-            control={form.control}
-            name="website"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("onboarding.websiteLabel")}</FormLabel>
-                <FormControl>
-                  <Input
-                    type="url"
-                    inputMode="url"
-                    autoComplete="url"
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("onboarding.contactEmailLabel")}</FormLabel>
-                  <FormControl>
-                    <Input type="email" autoComplete="email" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="phone"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("onboarding.contactPhoneLabel")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="tel"
-                      autoComplete="tel"
-                      placeholder="(416) 555-0182"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-
-          <FormField
-            control={form.control}
-            name="vertical"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("onboarding.verticalLabel")}</FormLabel>
-                <FormControl>
-                  <SimpleSelect
-                    value={field.value}
-                    onValueChange={(value) => field.onChange(value)}
-                    options={verticalOptions(t)}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          ) : null}
 
           {formError ? (
             <p role="alert" className="text-sm text-destructive">
@@ -593,11 +490,23 @@ export default function BusinessIdentityPage() {
             </p>
           ) : null}
 
-          <Button type="submit" size="lg" className="w-full" disabled={saving}>
-            {saving ? t("common.saving") : t("onboarding.continue")}
-          </Button>
+          <div className="space-y-2">
+            <Button type="submit" size="lg" className="w-full" disabled={saving}>
+              {saving ? t("common.saving") : t("onboarding.continue")}
+            </Button>
+            <LaterLink />
+          </div>
         </form>
       </Form>
     </StepShell>
+  );
+}
+
+export default function BusinessIdentityPage() {
+  // useSearchParams requires a Suspense boundary during prerender.
+  return (
+    <Suspense fallback={<StepLoading />}>
+      <BusinessIdentity />
+    </Suspense>
   );
 }

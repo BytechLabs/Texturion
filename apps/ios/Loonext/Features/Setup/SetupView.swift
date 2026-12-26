@@ -32,6 +32,8 @@ struct SetupView: View {
     @State private var ownNumber = ""
     @State private var company: CompanyView?
     @State private var moving: MovingNumber?
+    /// The request to move a number that a new choice replaces.
+    @State private var oldPort: PortRequest?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -62,6 +64,7 @@ struct SetupView: View {
                 company: company,
                 authorizedPerson: setup.me.display_name,
                 onBack: { self.moving = nil },
+                onBeforeSave: withdrawOldPort,
                 onDone: {
                     self.moving = nil
                     changesBusiness = false
@@ -72,14 +75,16 @@ struct SetupView: View {
             PlanStep(
                 repo: repo,
                 companyId: companyId,
-                onLoaded: { loaded in
+                onLoaded: { loaded, port in
                     company = loaded
+                    oldPort = port
                     name = loaded.name
                     pick = NumberPick(
                         country: loaded.country,
                         areaCode: loaded.requested_area_code,
                         e164: loaded.chosen_number_e164
                     )
+                    if let port { ownNumber = formatPhone(port.phone_e164) }
                 },
                 onChangeNumber: {
                     page = .number
@@ -109,6 +114,7 @@ struct SetupView: View {
                 repo: repo,
                 pick: $pick,
                 onContinue: { number in
+                    try await withdrawOldPort()
                     _ = try await save(number)
                     changesBusiness = false
                 },
@@ -130,6 +136,12 @@ struct SetupView: View {
     private var backToInvite: (@MainActor () -> Void)? {
         guard companyId == nil, wantsOwnBusiness else { return nil }
         return { wantsOwnBusiness = false }
+    }
+
+    private func withdrawOldPort() async throws {
+        guard let port = oldPort, let companyId else { return }
+        _ = try await repo.cancelPort(companyId, portId: port.id)
+        oldPort = nil
     }
 
     private func save(_ number: NumberPick) async throws -> CompanyView {
@@ -164,6 +176,7 @@ struct SetupPage<Content: View>: View {
     let title: String
     let onSignOut: @MainActor () -> Void
     var onBack: (@MainActor () -> Void)?
+    var note: String?
     @ViewBuilder let content: Content
 
     @Environment(\.appLocale) private var appLocale
@@ -183,8 +196,17 @@ struct SetupPage<Content: View>: View {
                     .foregroundStyle(BrandColor.ink)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, 12)
-                    .padding(.bottom, 16)
+                if let note {
+                    Text(note)
+                        .font(.golos(14))
+                        .foregroundStyle(BrandColor.muted600)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 8)
+                }
+                Spacer().frame(height: 16)
                 content
+                SupportEmailText(words: AppStrings.translate(appLocale, "setup.needHelp"))
+                    .padding(.top, 24)
             }
             // The cap keeps the column from stretching on iPad.
             .frame(maxWidth: 440, alignment: .leading)

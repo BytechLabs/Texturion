@@ -103,6 +103,7 @@ vi.mock("./app-providers", () => ({
   AppProviders: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/onboarding/name",
   useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock("@tanstack/react-query", () => ({

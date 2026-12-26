@@ -14,6 +14,7 @@ import { keys } from "@/lib/api/keys";
 import { useCreateCompany } from "@/lib/api/companies";
 import { useLocalAreaCode } from "@/lib/api/numbers";
 import { useOnboardingUpdateCompany } from "@/lib/api/onboarding";
+import { openPort, usePortRequestsForCompany, useWithdrawPortForCompany } from "@/lib/api/porting";
 import { writeCompanyCookie } from "@/lib/company/cookie";
 import {
   clearReferralCode,
@@ -43,6 +44,8 @@ export default function NumberStepPage() {
   const queryClient = useQueryClient();
   const createCompany = useCreateCompany();
   const updateCompany = useOnboardingUpdateCompany();
+  const ports = usePortRequestsForCompany(state.companyId);
+  const withdrawPort = useWithdrawPortForCompany();
 
   const [picked, setPicked] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -65,12 +68,9 @@ export default function NumberStepPage() {
   }, [ready, seeded, earlierPick]);
 
   if (state.status === "error") return <StepError onRetry={state.handleRetry} />;
-  if (!ready || !seeded || !state.snapshot || localAreaCode.isLoading) return <StepLoading />;
+  if (!ready || !seeded || !state.snapshot || localAreaCode.isLoading || ports.isLoading) return <StepLoading />;
 
   const progress = stepProgress("number");
-  // Porting creates the company on its own first step, so someone who comes
-  // Back from there can still return to it.
-  const canBringNumber = company === null || draft.mode === "port";
 
   function onError(cause: unknown) {
     setSubmitting(false);
@@ -80,7 +80,8 @@ export default function NumberStepPage() {
   }
 
   function bringNumber() {
-    state.saveDraft({ mode: "port" });
+    // The draft is gone once the workspace exists, and the moving steps read the name from it.
+    state.saveDraft({ mode: "port", ...(company ? { name: company.name } : {}) });
     trackOnboardingStepCompleted("number");
     router.push("/onboarding/port");
   }
@@ -98,6 +99,10 @@ export default function NumberStepPage() {
 
     if (company && state.companyId) {
       try {
+        const replaced = openPort(ports.data?.data);
+        if (replaced) {
+          await withdrawPort.mutateAsync({ companyId: state.companyId, portId: replaced.id });
+        }
         await updateCompany.mutateAsync({
           companyId: state.companyId,
           country,
@@ -165,7 +170,7 @@ export default function NumberStepPage() {
             setPicked(value);
             setFormError(null);
           }}
-          onUseOwn={canBringNumber && !submitting ? bringNumber : undefined}
+          onUseOwn={bringNumber}
         />
 
         {formError ? (

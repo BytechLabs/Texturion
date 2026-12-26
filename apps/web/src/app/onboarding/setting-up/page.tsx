@@ -6,13 +6,12 @@ import {
   SIGNUP_SOURCES,
 } from "@loonext/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, Circle, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { NEEDS_YOU_ANCHOR, REGISTRATION_ANCHOR } from "@/components/registration/needs-you";
 import { RejectionReason } from "@/components/settings/rejection-notice";
 import {
@@ -22,6 +21,7 @@ import {
 import { useNow } from "@/lib/use-now";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { NumberReveal } from "@/components/ui/number-reveal";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
@@ -36,7 +36,6 @@ import {
 } from "@/lib/api/onboarding";
 import { usePortRequestsForCompany } from "@/lib/api/porting";
 import { formatPhone } from "@/lib/format/phone";
-import { cn } from "@/lib/utils";
 
 import { StepError, StepLoading } from "../step-shell";
 import { hasPaid, owesUsRegistration, pendingRegistrationStep } from "../steps";
@@ -61,7 +60,7 @@ import { useProvisioningEvents } from "./use-provisioning-events";
  * window and a link to the Settings → Numbers tracker.
  */
 
-type RowStatus = "done" | "working" | "waiting" | "action" | "stalled";
+type RowStatus = "done" | "working" | "action" | "stalled";
 
 function RowIcon({ status, order = 0 }: { status: RowStatus; order?: number }) {
   if (status === "done") {
@@ -79,13 +78,6 @@ function RowIcon({ status, order = 0 }: { status: RowStatus; order?: number }) {
       </span>
     );
   }
-  if (status === "working") {
-    return (
-      <span className="flex size-6 items-center justify-center text-primary">
-        <Loader2 className="size-5 animate-spin" strokeWidth={1.75} aria-hidden />
-      </span>
-    );
-  }
   if (status === "action" || status === "stalled") {
     // "action" needs the user; "stalled" means provisioning is taking longer
     // than usual (automatic retries are still running / the number just hasn't
@@ -99,8 +91,8 @@ function RowIcon({ status, order = 0 }: { status: RowStatus; order?: number }) {
     );
   }
   return (
-    <span className="flex size-6 items-center justify-center text-tertiary">
-      <Circle className="size-5" strokeWidth={1.75} aria-hidden />
+    <span className="flex size-6 items-center justify-center text-primary">
+      <Loader2 className="size-5 animate-spin" strokeWidth={1.75} aria-hidden />
     </span>
   );
 }
@@ -122,12 +114,7 @@ function ChecklistRow({
     <li className="flex gap-4 py-5 first:pt-0 last:pb-0">
       <RowIcon status={status} order={order} />
       <div className="min-w-0 flex-1 space-y-1.5">
-        <p
-          className={cn(
-            "text-sm font-medium transition-colors duration-200 ease-out",
-            status === "waiting" && "text-muted-foreground",
-          )}
-        >
+        <p className="text-sm font-medium">
           {title}
           <span className="sr-only">
             {status === "done"
@@ -206,20 +193,20 @@ function OtpRow({
     <div className="space-y-2">
       <p className="text-sm text-muted-foreground">
         {REGISTRATION_COPY.otpPending(phone ? formatPhone(phone) : t("onboarding.yourMobileFallback"), t)}
-        {phone && <CopyablePhoneNumber number={phone} iconOnly className="ms-2 align-middle" />}
       </p>
       {canEnter ? (
         <>
-          <div className="flex items-center gap-2">
+          <Label htmlFor="mobile-code" className="pt-2">{t("onboarding.otpCodeLabel")}</Label>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Input
+              id="mobile-code"
               value={code}
               onChange={(e) =>
                 setCode(e.target.value.replaceAll(/\D/g, "").slice(0, 6))
               }
               inputMode="numeric"
               autoComplete="one-time-code"
-              aria-label={t("onboarding.otpAria")}
-              className="w-32 tabular-nums"
+              className="w-24 shrink-0 tabular-nums"
             />
             <Button
               type="button"
@@ -233,8 +220,9 @@ function OtpRow({
             </Button>
             <Button
               type="button"
-              variant="ghost"
+              variant="link"
               size="sm"
+              className="px-0 font-normal text-muted-foreground underline hover:text-foreground"
               onClick={() => { void onResend(); }}
               disabled={cooldown > 0 || resend.isPending}
             >
@@ -546,8 +534,6 @@ function SettingUp() {
     registrationStatus = "done";
   } else if (registrationStep || otpPending || registrationRejected) {
     registrationStatus = "action";
-  } else if (confirming) {
-    registrationStatus = "waiting";
   } else {
     registrationStatus = "working";
   }
@@ -605,7 +591,8 @@ function SettingUp() {
     } else {
       setupAction = (
         <p className="text-sm text-muted-foreground">
-          {t("shell.regPending")}
+          {/* Calling and receiving work only once there is a number to use. */}
+          {t(activeNumber ? "shell.regPending" : "onboarding.usTextingStarts")}
         </p>
       );
     }
@@ -694,7 +681,7 @@ function SettingUp() {
           </ChecklistRow>
         )}
 
-        {owes ? (
+        {owes && !confirming ? (
           <ChecklistRow
             status={registrationStatus}
             order={1}

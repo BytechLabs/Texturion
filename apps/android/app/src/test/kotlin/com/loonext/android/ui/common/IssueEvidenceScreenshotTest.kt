@@ -290,7 +290,7 @@ class IssueEvidenceScreenshotTest {
     }
 
     private fun openGettingStarted() {
-        compose.onNodeWithText("Next: Receive your first text").performClick()
+        compose.onNodeWithText("Next: Send your first reply").performClick()
     }
 
     @Composable
@@ -299,13 +299,14 @@ class IssueEvidenceScreenshotTest {
             title = "Getting started",
             steps = ownerSteps(
                 numbers = previewCompany().numbers,
-                hasConversation = false,
+                hasConversation = true,
                 usedSegments = 0,
                 activeMemberCount = 1,
                 locale = "en",
             ),
             companyId = "co-preview",
             kind = StartedAudience.SETUP,
+            actionFor = { step -> {}.takeIf { step.key == "reply" || step.key == "teammate" } },
             modifier = Modifier.padding(16.dp),
         )
         inbox()

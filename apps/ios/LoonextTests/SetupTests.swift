@@ -18,6 +18,12 @@ final class SetupTests: XCTestCase {
         )
     }
 
+    private func port(actions: String = #""edit","cancel""#) -> String {
+        """
+        {"id":"p1","phone_e164":"+15125550177","country":"US","status":"draft","allowed_actions":[\(actions)]}
+        """
+    }
+
     private func company(country: String = "US", areaCode: String = "512", usTexting: Bool = true) -> String {
         """
         {"id":"c1","name":"Harbour Painting","country":"\(country)","us_texting_enabled":\(usTexting),\
@@ -100,6 +106,38 @@ final class SetupTests: XCTestCase {
         ]))
     }
 
+    func testAMovedNumberSendsItsDetailsAndTheDayAskedFor() {
+        var form = PortForm(entityName: "Harbour Painting", authPersonName: "Jo Painter")
+        XCTAssertFalse(form.hasAccount())
+        form.accountNumber = "778812"
+        XCTAssertTrue(form.hasAccount())
+        XCTAssertFalse(form.hasPin())
+        form.pinPasscode = "4021"
+        XCTAssertFalse(form.hasAddress)
+        form.street = "14 Birch Lane"
+        form.locality = "Austin"
+        form.adminArea = "TX"
+        form.postalCode = "78701"
+        XCTAssertTrue(form.isComplete(asksForPin: true))
+
+        let body = form.createBody(
+            e164: "+15125550177", wireless: true, wantsBridgeNumber: true, day: "2027-01-12"
+        )
+        XCTAssertEqual(body, .object([
+            "entity_name": .string("Harbour Painting"),
+            "auth_person_name": .string("Jo Painter"),
+            "account_number": .string("778812"),
+            "pin_passcode": .string("4021"),
+            "service_street": .string("14 Birch Lane"),
+            "service_locality": .string("Austin"),
+            "service_admin_area": .string("TX"),
+            "service_postal_code": .string("78701"),
+            "phone_e164": .string("+15125550177"),
+            "wants_bridge_number": .bool(true),
+            "foc_datetime_requested": .string("2027-01-12T12:00:00.000Z"),
+        ]))
+    }
+
     func testThePaymentPageLeadsBackToThisApp() async throws {
         let server = AnsweringServer([
             "POST /v1/billing/checkout": #"{"url":"https://pay.example.test/one","session_id":"cs_1"}"#,
@@ -174,6 +212,41 @@ final class SetupTests: XCTestCase {
         try await picture("setup plan", WorkspaceSetup(me: me, companyId: "c1"), until: "GET /v1/port-requests")
     }
 
+    func testThePlanOfACanadianBusinessAndOfANumberOnItsWay() async throws {
+        let setup = WorkspaceSetup(me: me, companyId: "c1")
+        try await picture("setup plan canada", setup, until: "GET /v1/port-requests", answers: [
+            "GET /v1/company": company(country: "CA", areaCode: "416", usTexting: false),
+            "GET /v1/billing/checkout-currencies": #"{"starter":"cad","pro":"cad"}"#,
+        ])
+        try await picture("setup plan moving", setup, until: "GET /v1/port-requests", answers: [
+            "GET /v1/port-requests": #"{"data":[\#(port())]}"#,
+        ])
+    }
+
+    func testTheMovePagesInBothThemes() async throws {
+        let company = try JSONDecoder().decode(CompanyView.self, from: Data(company().utf8))
+        let check = try JSONDecoder().decode(
+            PortabilityCheck.self,
+            from: Data(#"{"portable":true,"country":"US","is_wireless":true,"messaging_capable":true}"#.utf8)
+        )
+        let pages: [(String, MovePage)] = [("carrier", .carrier), ("address", .address), ("timing", .timing)]
+        for (name, page) in pages {
+            try await keepPictures("setup move \(name)", height: 844) { server in
+                MoveNumberStep(
+                    repo: repository(server),
+                    moving: MovingNumber(e164: "+15125550177", check: check),
+                    company: company,
+                    authorizedPerson: "Jo Painter",
+                    startsAt: page,
+                    onBack: {},
+                    onBeforeSave: {},
+                    onDone: {},
+                    onSignOut: {}
+                )
+            }
+        }
+    }
+
     func testTheNumberPagesInBothThemes() async throws {
         try await keepPictures(
             "setup number",
@@ -202,9 +275,21 @@ final class SetupTests: XCTestCase {
                 onSignOut: {}
             )
         }
+        try await keepPictures("setup own number refused", height: 844) { server in
+            OwnNumberStep(
+                repo: repository(server),
+                number: .constant("(512) 555-0177"),
+                onMove: { _, _ in throw URLError(.badServerResponse) },
+                onBack: {},
+                onSignOut: {},
+                refusal: "We can't transfer this number: This number's carrier doesn't release numbers."
+            )
+        }
     }
 
-    private func picture(_ name: String, _ setup: WorkspaceSetup, until lastRequest: String?) async throws {
+    private func picture(
+        _ name: String, _ setup: WorkspaceSetup, until lastRequest: String?, answers: [String: String] = [:]
+    ) async throws {
         try await keepPictures(
             name,
             height: 844,
@@ -214,7 +299,7 @@ final class SetupTests: XCTestCase {
                 "GET /v1/company": company(),
                 "GET /v1/billing/checkout-currencies": #"{"starter":"usd","pro":"usd"}"#,
                 "GET /v1/port-requests": #"{"data":[]}"#,
-            ],
+            ].merging(answers) { $1 },
             until: lastRequest
         ) { server in
             SetupView(

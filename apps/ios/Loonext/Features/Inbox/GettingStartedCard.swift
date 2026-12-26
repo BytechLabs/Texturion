@@ -212,10 +212,13 @@ struct GettingStartedCard: View {
     let graph: AppGraph
     let companyId: String
     let me: Me
+    /// Where a step about answering a customer leads. Nil while nobody has written.
+    let latestConversationId: String?
+    let onOpenConversation: @MainActor (_ conversationId: String) -> Void
 
     @State private var steps: [StartedStep] = []
     @State private var dismissed = false
-    @State private var isOpen = false
+    @State var isOpen = false
 
     @Environment(\.appLocale) private var appLocale
 
@@ -295,35 +298,36 @@ struct GettingStartedCard: View {
     }
 
     private func row(_ step: StartedStep, hint: String?) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: step.done ? "checkmark.circle.fill" : "circle")
-                .font(.scaled(IconSize.standard, weight: .regular))
-                .foregroundStyle(step.done ? BrandColor.olive : BrandColor.muted300)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(step.label)
-                    .font(.golos(13))
-                    .foregroundStyle(step.done ? BrandColor.muted500 : BrandColor.ink)
-                    .strikethrough(step.done, color: BrandColor.muted500)
-                    .accessibilityLabel(
-                        step.label
-                            + AppStrings.translate(
-                                appLocale,
-                                step.done
-                                    ? "inbox.startedStepDone"
-                                    : "inbox.startedStepNotDone"
-                            )
-                    )
-                if let hint {
-                    Text(hint)
-                        .font(.golos(11.5))
-                        .foregroundStyle(BrandColor.muted500)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer(minLength: 0)
+        let done = AppStrings.translate(
+            appLocale, step.done ? "inbox.startedStepDone" : "inbox.startedStepNotDone"
+        )
+        return ItemRow(
+            title: step.label,
+            detail: hint.map { TimedText(visible: $0, spoken: $0) },
+            detailLines: 6,
+            onOpen: step.done ? nil : action(step),
+            leading: {
+                Image(systemName: step.done ? "checkmark.circle.fill" : "circle")
+                    .font(.scaled(IconSize.standard, weight: .regular))
+                    .foregroundStyle(step.done ? BrandColor.olive : BrandColor.muted300)
+            },
+            sign: { EmptyView() }
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(step.label + done + (hint.map { ". \($0)" } ?? ""))
+    }
+
+    /// Where an unfinished step is done, or nil where there is nothing to open.
+    private func action(_ step: StartedStep) -> (@MainActor () -> Void)? {
+        switch step.key {
+        case "teammate":
+            return { AppRouter.shared.openSettingsSection = .team }
+        case "reply", "note", "done":
+            guard let latestConversationId else { return nil }
+            return { onOpenConversation(latestConversationId) }
+        default:
+            return nil
         }
-        .padding(.vertical, 5)
     }
 
     /// Returns an empty list for every "say nothing" case — not this audience,

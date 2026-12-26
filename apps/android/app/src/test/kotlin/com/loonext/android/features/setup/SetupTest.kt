@@ -169,7 +169,7 @@ class SetupTest {
         compose.onNode(hasText(label) and hasSetTextAction()).performTextReplacement(text)
 
     private fun toNumber() {
-        waitForText("What's your company called?")
+        waitForText("What's your business called?")
         type("Business name", "Harbour Painting")
         press("Continue")
         waitForText("Pick your business number")
@@ -178,8 +178,6 @@ class SetupTest {
     private fun toOwnNumber() {
         toNumber()
         waitForText("(512) 555-0101")
-        press("Other numbers")
-        keep("setup-number-other")
         press("Use the number I already have")
         waitForText("Which number do you want to bring?")
         type("Your business number", "512 555 0177")
@@ -199,7 +197,19 @@ class SetupTest {
         toNumber()
         waitForText("(512) 555-0101")
         button("(512) 555-0101").assertIsSelected()
+        button("Use the number I already have").assertExists()
         keep("setup-number")
+        press("Search by digits")
+        val all = answers.getValue("GET /v1/available-numbers")
+        answers["GET /v1/available-numbers"] = numbers("+15125550102")
+        type("Search by digits", "0102")
+        compose.waitUntil(10_000) { !shows("(512) 555-0101") }
+        button("(512) 555-0102").assertIsSelected()
+        keep("setup-number-digits")
+        answers["GET /v1/available-numbers"] = all
+        type("Search by digits", "")
+        waitForText("(512) 555-0101")
+        press("(512) 555-0101")
 
         press("Continue")
         waitForText("Pick your plan")
@@ -226,12 +236,12 @@ class SetupTest {
         answers["GET /v1/area-codes"] = """{"data":[$TORONTO]}"""
         answers["GET /v1/available-numbers"] = numbers(masked = true)
         answers["GET /v1/company"] = company(country = "CA", areaCode = "416", number = null)
+        answers["GET /v1/billing/checkout-currencies"] = """{"starter":"cad","pro":"cad"}"""
         show()
         toNumber()
         waitForText("You'll get a (416) number")
-        // There is no list to open, so their own number is offered right away.
         button("Use the number I already have").assertExists()
-        assertFalse(shows("Other numbers"))
+        assertFalse(shows("Search by digits"))
         keep("setup-number-ca")
         press("Continue")
 
@@ -241,8 +251,11 @@ class SetupTest {
                 """"us_texting_enabled":false,"locale":"en"}""",
             sent.single(),
         )
-        waitForText("Adds a one-time US$29 fee. You can turn it on later.")
-        assertFalse(shows("Due today, before tax"))
+        waitForText("Adds a one-time $39 fee. You can turn it on later.")
+        assertFalse(shows("US registration, one time"))
+        assertTrue(shows("$39/month"))
+        // The plan alone.
+        compose.onNode(hasText("Due today, before tax") and hasText("$39")).assertExists()
         keep("setup-plan-ca")
     }
 
@@ -323,45 +336,115 @@ class SetupTest {
 
     @Test
     fun `a number that can't move says why and keeps what was typed`() {
-        answers["POST /v1/port-requests/check"] = """{"portable":false,"reason":"This number is with a carrier we can't move from."}"""
+        answers["POST /v1/port-requests/check"] = """{"portable":false,"reason":"This number's carrier doesn't release numbers."}"""
+        answers["PATCH /v1/company"] = company(number = null)
         show()
         toOwnNumber()
         press("Continue")
-        waitForText("This number is with a carrier we can't move from.")
+        waitForText("We can't transfer this number: This number's carrier doesn't release numbers.")
         compose.onNode(hasText("Your business number") and hasSetTextAction()).assertTextContains("512 555 0177")
-        keep("setup-own-number")
+        assertFalse(shows("Continue"))
+        keep("setup-own-number-refused")
+
+        type("Your business number", "512 555 0178")
+        waitForText("Continue")
+        assertFalse(shows("Get a new number instead"))
+        press("Continue")
+        waitForText("Get a new number instead")
+        press("Get a new number instead")
+        waitForText("Pick your business number")
     }
 
     @Test
-    fun `their own number is moved with the details already known filled in`() {
-        answers["POST /v1/port-requests/check"] = """{"portable":true,"country":"US","messaging_capable":true}"""
+    fun `their own number is moved one question at a time`() {
+        answers["POST /v1/port-requests/check"] =
+            """{"portable":true,"country":"US","is_wireless":true,"messaging_capable":true}"""
         answers["POST /v1/port-requests"] = port()
         show()
         toOwnNumber()
+        keep("setup-own-number")
         press("Continue")
-        waitForText("Move (512) 555-0177")
-        keep("setup-move")
-
+        waitForText("Your current carrier account")
         compose.onNode(hasText("Harbour Painting") and hasSetTextAction()).assertExists()
         compose.onNode(hasText("Jo Painter") and hasSetTextAction()).assertExists()
+        assertFalse(shows("Street address"))
+        press("Continue")
+        waitForText("Fill in the account holder, authorized person, and account number.")
         type("Account number", "778812")
+        press("Continue")
+        waitForText("Enter the transfer PIN from your current carrier.")
+        type("Transfer PIN", "4021")
+        keep("setup-move-carrier")
+
+        press("Continue")
+        waitForText("Service address on file")
+        press("Continue")
+        waitForText("Fill in the street, city, state, and ZIP code.")
         type("Street address", "14 Birch Lane")
         type("City", "Austin")
         type("State", "TX")
         type("ZIP code", "78701")
+        keep("setup-move-address")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNode(hasText("Account number") and hasSetTextAction()).assertTextContains("778812")
+        press("Continue")
+        press("Continue")
+
+        waitForText("When should the switch happen?")
+        press("Give me a temporary number while it transfers")
+        keep("setup-move-timing")
         answers["GET /v1/port-requests"] = """{"data":[${port()}]}"""
         press("Continue")
         waitForText("Pick your plan")
 
         waitForText("(512) 555-0177")
-        assertFalse("A number on the move can't be swapped here", shows("Change"))
-        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
         keep("setup-plan-moving")
-        assertTrue(sent.last(), """"phone_e164":"+15125550177"""" in sent.last())
+        val request = sent.last()
+        listOf(
+            """"phone_e164":"+15125550177"""",
+            """"account_number":"778812"""",
+            """"pin_passcode":"4021"""",
+            """"service_street":"14 Birch Lane"""",
+            """"wants_bridge_number":true""",
+        ).forEach { assertTrue(request, it in request) }
+        assertFalse(request, "foc_datetime_requested" in request)
         assertTrue(sent.first(), "chosen_number_e164" !in sent.first())
     }
 
-    private fun port() = """{"id":"p1","phone_e164":"+15125550177","country":"US","status":"draft"}"""
+    @Test
+    fun `a number on its way can still be swapped, which withdraws the request`() {
+        state = RootState.NeedsCheckout(me, "c1")
+        answers["GET /v1/company"] = company(number = null)
+        answers["GET /v1/port-requests"] = """{"data":[${port()}]}"""
+        answers["POST /v1/port-requests/p1/cancel"] = port(status = "cancelled")
+        answers["PATCH /v1/company"] = company()
+        show()
+        waitForText("(512) 555-0177")
+        press("Change")
+        waitForText("(512) 555-0101")
+        button("(512) 555-0101").assertIsSelected()
+        assertTrue("Looking around withdraws nothing", sent.isEmpty())
+
+        answers["GET /v1/port-requests"] = """{"data":[]}"""
+        press("Continue")
+        waitForText("Pick your plan")
+        assertEquals("POST /v1/port-requests/p1/cancel {}", sent.first())
+        assertTrue(sent.last(), """"chosen_number_e164":"+15125550101"""" in sent.last())
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun `a number that can no longer be called off stays`() {
+        state = RootState.NeedsCheckout(me, "c1")
+        answers["GET /v1/port-requests"] = """{"data":[${port(actions = "")}]}"""
+        show()
+        waitForText("(512) 555-0177")
+        assertFalse(shows("Change"))
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+    }
+
+    private fun port(status: String = "draft", actions: String = """"edit","cancel"""") =
+        """{"id":"p1","phone_e164":"+15125550177","country":"US","status":"$status","allowed_actions":[$actions]}"""
 
     @Test
     fun `an invited person can set up their own business and go back to the invite`() {
@@ -382,7 +465,7 @@ class SetupTest {
         )
         show()
         press("Set up my own business")
-        waitForText("What's your company called?")
+        waitForText("What's your business called?")
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Join Cove Electric").assertExists()
     }

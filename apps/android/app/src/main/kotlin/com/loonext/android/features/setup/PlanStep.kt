@@ -32,9 +32,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.allows
 import com.loonext.android.features.settings.FAIR_USE_URL
 import com.loonext.android.features.settings.LabeledSwitchRow
 import com.loonext.android.features.settings.PLAN_PRICE_CENTS
+import com.loonext.android.features.settings.PortRequest
 import com.loonext.android.features.settings.PortStatus
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.US_REGISTRATION_FEE_CENTS
@@ -69,15 +71,18 @@ private data class Offer(
     /** What each plan would be charged in. */
     val currencies: Map<String, String>,
     /** Their own number, on its way from another carrier. */
-    val movingNumber: String?,
-)
+    val moving: PortRequest?,
+) {
+    /** A number on the move can be swapped while its request can still be withdrawn. */
+    val canChangeNumber get() = moving == null || moving.allowed_actions.allows("cancel")
+}
 
 /** The plan, what it costs, and Stripe's payment page in the browser. */
 @Composable
 internal fun PlanStep(
     repo: SettingsRepository,
     companyId: String,
-    onLoaded: (CompanyView) -> Unit,
+    onLoaded: (CompanyView, moving: PortRequest?) -> Unit,
     onChangeNumber: () -> Unit,
     /** Looks again whether the workspace is paid for, which ends setup. */
     onRecheck: suspend () -> Unit,
@@ -113,7 +118,7 @@ internal fun PlanStep(
     LaunchedEffect(companyId, tries) {
         offer = LoadState.Loading
         offer = try {
-            LoadState.Ready(loadOffer(repo, companyId).also { onLoaded(it.company) })
+            LoadState.Ready(loadOffer(repo, companyId).also { onLoaded(it.company, it.moving) })
         } catch (cause: CancellationException) {
             throw cause
         } catch (cause: Exception) {
@@ -138,8 +143,7 @@ internal fun PlanStep(
         return
     }
 
-    // A number on the move can't be swapped, so there's nothing to go back to.
-    val canGoBack = !busy && (offer as? LoadState.Ready)?.value?.movingNumber == null && offer is LoadState.Ready
+    val canGoBack = !busy && (offer as? LoadState.Ready)?.value?.canChangeNumber == true
     SetupPage(t("setup.planTitle"), onSignOut, onBack = onChangeNumber.takeIf { canGoBack }) {
         when (val loaded = offer) {
             is LoadState.Loading -> Waiting()
@@ -153,7 +157,7 @@ internal fun PlanStep(
                     attempt {
                         val company = repo.updateCompany(companyId, buildJsonObject { put("us_texting_enabled", wanted) })
                         offer = LoadState.Ready(loaded.value.copy(company = company))
-                        onLoaded(company)
+                        onLoaded(company, loaded.value.moving)
                     }
                 },
                 enabled = !busy,
@@ -224,14 +228,14 @@ private fun ColumnScope.PlanFields(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            val number = offer.movingNumber ?: company.chosen_number_e164
+            val number = offer.moving?.phone_e164 ?: company.chosen_number_e164
             if (number != null) {
                 CopyablePhoneNumber(number, style = MaterialTheme.typography.bodyLarge)
             } else {
                 Text(t("setup.numberInAreaCode", "code" to company.requested_area_code), style = MaterialTheme.typography.bodyLarge)
             }
         }
-        if (offer.movingNumber == null) {
+        if (offer.canChangeNumber) {
             SecondaryButton(onClick = onChangeNumber, enabled = enabled, compact = true) { Text(t("setup.change")) }
         }
     }
@@ -246,13 +250,12 @@ private fun ColumnScope.PlanFields(
             modifier = Modifier.padding(top = 12.dp),
         )
     }
-    if (owesFee) {
-        AmountRow(t("setup.registrationFee"), money(fee), Modifier.padding(top = 12.dp))
-        AmountRow(t("setup.dueToday"), money(priceOf(plan) + fee), Modifier.padding(top = 8.dp), FontWeight.SemiBold)
-    }
+    if (owesFee) AmountRow(t("setup.registrationFee"), money(fee), Modifier.padding(top = 12.dp))
+    val dueToday = priceOf(plan) + if (owesFee) fee else 0
+    AmountRow(t("setup.dueToday"), money(dueToday), Modifier.padding(top = 8.dp), FontWeight.SemiBold)
 
     when {
-        offer.movingNumber != null -> Note(t("setup.startsWhenMoved"))
+        offer.moving != null -> Note(t("setup.startsWhenMoved"))
         textsUs -> Note(t("setup.usTextingStarts"))
     }
 }
@@ -280,6 +283,6 @@ private suspend fun loadOffer(repo: SettingsRepository, companyId: String): Offe
     Offer(
         company = company.await(),
         currencies = currencies.await(),
-        movingNumber = ports.await().data.firstOrNull { it.status != PortStatus.CANCELLED }?.phone_e164,
+        moving = ports.await().data.firstOrNull { it.status != PortStatus.CANCELLED },
     )
 }

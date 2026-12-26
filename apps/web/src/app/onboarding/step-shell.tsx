@@ -72,6 +72,16 @@ export function StepShell({
   );
 }
 
+/** For the steps after payment: the inbox is already open to them (D177). */
+export function LaterLink() {
+  const t = useT();
+  return (
+    <Button asChild variant="ghost" className="w-full text-muted-foreground">
+      <Link href="/inbox">{t("onboarding.later")}</Link>
+    </Button>
+  );
+}
+
 /** Named skeleton while resume state loads (never a bare spinner — G1). */
 export function StepLoading() {
   const t = useT();

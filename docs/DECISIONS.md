@@ -11524,3 +11524,17 @@ Every row of the settings list had a sentence under its name. Most were cut off 
 - **A payment that failed comes first**, for whoever can pay it. It stops every text and takes a minute to fix. After that comes what a number or the US registration waits on.
 - The page the button opens says it in full, so the line isn't there.
 - On a computer the line sits over the page in Settings, so the list of pages never moves.
+
+## D256 - setting up asks one thing per screen (amends D178, D208)
+
+- **One question per screen, with Back.** The phones ask for the name and the number on two screens, as the website does. Business details for US texting are three short screens in place of one with eleven fields, and what is typed stays when going back.
+- **The plan screen always shows "Due today, before tax"**, with the one-time US registration as its own line above it when it is owed.
+- **Bringing your own number is in plain view under the list of new ones**, in the US and in Canada.
+- **A number being moved in can still be changed before paying.** The earlier request is withdrawn only once the new choice is saved.
+- A number that can't be moved leaves one button: getting a new one.
+- The language of the texts isn't asked. It follows the language of the sign-up, and Settings changes it.
+- "Already work" is said only once the number is live.
+- **Every step has a way to reach us.**
+- Getting started is one line with the next thing to do, which opens to the list. A row that leads somewhere has an arrow.
+- The welcome for a new teammate has no line about notifications, because its button says it.
+- The word is "Sign in" everywhere, and a workspace is called a business while setting one up.

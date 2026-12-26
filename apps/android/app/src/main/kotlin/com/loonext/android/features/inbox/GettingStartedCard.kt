@@ -2,7 +2,6 @@ package com.loonext.android.features.inbox
 
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.data.MeRepository
 import com.loonext.android.core.model.Me
@@ -37,6 +35,7 @@ import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.PaperCard
+import com.loonext.android.ui.common.TimedText
 import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.rememberHaptics
 import kotlinx.coroutines.CancellationException
@@ -150,6 +149,8 @@ fun GettingStartedCard(
     steps: List<StartedStep>,
     companyId: String,
     kind: StartedAudience,
+    /** Where an unfinished step is done, or null where there is nothing to open. */
+    actionFor: (StartedStep) -> (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -197,15 +198,18 @@ fun GettingStartedCard(
             }
         }
         if (isOpen) {
-            Column(
-                Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 6.dp)) {
                 steps.forEach { step ->
-                    StepRow(
-                        step = step,
-                        hint = step.hint.takeIf { step == next },
-                        spoken = step.label + if (step.done) stepDone else stepNotDone,
+                    val hint = step.hint.takeIf { step == next }
+                    val spoken = step.label + (if (step.done) stepDone else stepNotDone) +
+                        hint?.let { ". $it" }.orEmpty()
+                    ItemRow(
+                        title = step.label,
+                        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
+                        detail = hint?.let { TimedText(it, it) },
+                        detailLines = Int.MAX_VALUE,
+                        leading = { StepMark(step.done) },
+                        onOpen = if (step.done) null else actionFor(step),
                     )
                 }
             }
@@ -214,42 +218,20 @@ fun GettingStartedCard(
 }
 
 @Composable
-private fun StepRow(step: StartedStep, hint: String?, spoken: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(
-            color = if (step.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-            border = if (step.done) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            shape = CircleShape,
-            modifier = Modifier.padding(top = 2.dp).size(16.dp),
-        ) {
-            if (step.done) {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.padding(3.dp),
-                )
-            }
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                step.label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (step.done) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                textDecoration = if (step.done) TextDecoration.LineThrough else null,
-                modifier = Modifier.semantics { contentDescription = spoken },
+private fun StepMark(isDone: Boolean) {
+    Surface(
+        color = if (isDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        border = if (isDone) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = CircleShape,
+        modifier = Modifier.size(16.dp),
+    ) {
+        if (isDone) {
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.padding(3.dp),
             )
-            if (hint != null) {
-                Text(
-                    hint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
     }
 }

@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/provider";
 import { trackOnboardingStepCompleted } from "@/lib/analytics/events";
 import { useCreateCompany } from "@/lib/api/companies";
+import { useOnboardingUpdateCompany } from "@/lib/api/onboarding";
 import { ApiError } from "@/lib/api/error";
 import { keys } from "@/lib/api/keys";
 import { writeCompanyCookie } from "@/lib/company/cookie";
@@ -47,6 +48,7 @@ export default function PortNumberPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const createCompany = useCreateCompany();
+  const updateCompany = useOnboardingUpdateCompany();
 
   const [raw, setRaw] = useState("");
   const [seeded, setSeeded] = useState(false);
@@ -72,7 +74,7 @@ export default function PortNumberPage() {
   if (!ready || !onboarding.snapshot) return <StepLoading />;
 
   const e164 = toE164(raw);
-  const { companyId } = onboarding;
+  const { company, companyId } = onboarding;
   const progress = stepProgress("number");
 
   async function checkAndContinue() {
@@ -95,7 +97,7 @@ export default function PortNumberPage() {
       // requested_area_code (unused for a port that buys no inventory).
       let activeCompanyId = companyId;
       if (!activeCompanyId) {
-        const company = await createCompany.mutateAsync({
+        const created = await createCompany.mutateAsync({
           locale: t.locale,
           name: (draft.name ?? "").trim(),
           country: area.country,
@@ -106,11 +108,11 @@ export default function PortNumberPage() {
           // #296: which marketing page started this, if we recorded one.
           ...firstTouchForCreate(),
         });
-        writeCompanyCookie(company.id);
+        writeCompanyCookie(created.id);
         clearReferralCode();
         clearFirstTouch();
         await queryClient.invalidateQueries({ queryKey: keys.me });
-        activeCompanyId = company.id;
+        activeCompanyId = created.id;
       }
 
       // Run the portability check now that a company exists (§8.1 step 1).
@@ -118,6 +120,17 @@ export default function PortNumberPage() {
       if (!check.portable) {
         setRefusal(portabilityFailCopy(check.reason, t));
         return;
+      }
+      if (company && (company.country !== area.country || company.chosen_number_e164)) {
+        // They had picked a new number first. The one they bring decides the country now.
+        await updateCompany.mutateAsync({
+          companyId: activeCompanyId,
+          country: area.country,
+          requested_area_code: areaCode,
+          chosen_number_e164: null,
+          us_texting_enabled:
+            area.country === "US" || (company.country === "CA" && company.us_texting_enabled),
+        });
       }
       onboarding.savePortDraft({ phoneE164: e164, isWireless: check.is_wireless });
       trackOnboardingStepCompleted("port_number");
@@ -144,7 +157,7 @@ export default function PortNumberPage() {
       index={progress.index}
       total={progress.total}
       title={t("onboarding.portNumberTitle")}
-      subtitle={t("onboarding.portNumberSubtitle")}
+      subtitle={refusal ? undefined : t("onboarding.portNumberSubtitle")}
     >
       <div className="space-y-6">
         <div className="space-y-2">
@@ -167,14 +180,9 @@ export default function PortNumberPage() {
         </div>
 
         {refusal ? (
-          <div role="alert" className="space-y-3">
-            <p className="text-sm">{refusal}</p>
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/onboarding/number">
-                {t("onboarding.portGetNewInstead")}
-              </Link>
-            </Button>
-          </div>
+          <p role="alert" className="text-sm">
+            {refusal}
+          </p>
         ) : null}
 
         {error ? (
@@ -183,14 +191,20 @@ export default function PortNumberPage() {
           </p>
         ) : null}
 
-        <Button
-          size="lg"
-          className="w-full"
-          onClick={() => void checkAndContinue()}
-          disabled={busy}
-        >
-          {busy ? t("onboarding.portChecking") : t("onboarding.continue")}
-        </Button>
+        {refusal ? (
+          <Button asChild size="lg" className="w-full">
+            <Link href="/onboarding/number">{t("onboarding.portGetNewInstead")}</Link>
+          </Button>
+        ) : (
+          <Button
+            size="lg"
+            className="w-full"
+            onClick={() => void checkAndContinue()}
+            disabled={busy}
+          >
+            {busy ? t("onboarding.portChecking") : t("onboarding.continue")}
+          </Button>
+        )}
       </div>
     </StepShell>
   );

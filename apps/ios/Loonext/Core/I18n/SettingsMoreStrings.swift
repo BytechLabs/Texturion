@@ -315,6 +315,7 @@ private let settingsMorePortEn: [String: String] = [
     "settingsMore.mayNotText":
         "Heads up: this number may not support texting after the transfer. "
         + "Calls will still work.",
+    "settingsMore.notPortableReason": "We can't transfer this number: {reason}.",
     "settingsMore.notPortable": "That number can't be transferred automatically.",
     "settingsMore.numberToTransfer": "Number to transfer",
     "settingsMore.phoneSample": "(416) 555-0182",
@@ -410,6 +411,7 @@ private let settingsMorePortFr: [String: String] = [
     "settingsMore.mayNotText":
         "À noter : ce numéro pourrait ne pas prendre les textos après le "
         + "transfert. Les appels fonctionneront quand même.",
+    "settingsMore.notPortableReason": "Nous ne pouvons pas transférer ce numéro : {reason}.",
     "settingsMore.notPortable": "Ce numéro ne peut pas être transféré automatiquement.",
     "settingsMore.numberToTransfer": "Numéro à transférer",
     "settingsMore.phoneSample": "(416) 555-0182",
@@ -582,9 +584,8 @@ private let settingsMorePickerEn: [String: String] = [
     "numberPicker.nearby": "No ({code}) numbers right now. These are nearby.",
     "numberPicker.none": "No numbers here right now. Try another city or area code.",
     "numberPicker.noneWithDigits": "No numbers with {digits} right now. Try fewer digits.",
-    "numberPicker.others": "Other numbers",
+    "numberPicker.byDigits": "Search by digits",
     "numberPicker.useOwn": "Use the number I already have",
-    "numberPicker.digits": "Digits you'd like",
     "numberPicker.order": "Get this number",
     "numberPicker.ordering": "Ordering…",
 ]
@@ -602,9 +603,8 @@ private let settingsMorePickerFr: [String: String] = [
     "numberPicker.nearby": "Aucun numéro en ({code}) en ce moment. En voici à proximité.",
     "numberPicker.none": "Aucun numéro ici en ce moment. Essayez une autre ville ou un autre indicatif régional.",
     "numberPicker.noneWithDigits": "Aucun numéro avec {digits} en ce moment. Essayez moins de chiffres.",
-    "numberPicker.others": "Autres numéros",
+    "numberPicker.byDigits": "Chercher par chiffres",
     "numberPicker.useOwn": "Utiliser le numéro que j'ai déjà",
-    "numberPicker.digits": "Chiffres souhaités",
     "numberPicker.order": "Obtenir ce numéro",
     "numberPicker.ordering": "Commande en cours…",
 ]

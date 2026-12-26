@@ -17,7 +17,11 @@ const MONEY_BACK = "Not for you? Tell us within 30 days and get your whole first
 
 const { update, wizard } = vi.hoisted(() => ({
   update: vi.fn(),
-  wizard: { company: {}, currency: "usd" } as { company: unknown; currency: string },
+  wizard: { company: {}, currency: "usd", ports: [] } as {
+    company: unknown;
+    currency: string;
+    ports: { status: string; phone_e164: string; allowed_actions?: string[] }[];
+  },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -43,8 +47,9 @@ vi.mock("@/lib/api/onboarding", () => ({
   useOnboardingUpdateCompany: () => ({ mutateAsync: update, isPending: false }),
 }));
 
-vi.mock("@/lib/api/porting", () => ({
-  usePortRequestsForCompany: () => ({ data: { data: [] }, isPending: false }),
+vi.mock("@/lib/api/porting", async (original) => ({
+  ...(await original<typeof import("@/lib/api/porting")>()),
+  usePortRequestsForCompany: () => ({ data: { data: wizard.ports }, isPending: false }),
 }));
 
 vi.mock("../use-onboarding-state", () => ({
@@ -99,6 +104,7 @@ function renderPlan(company: Partial<CompanyView>, currency: BillingCurrency = "
 beforeEach(() => {
   vi.clearAllMocks();
   window.sessionStorage.clear();
+  wizard.ports = [];
   update.mockResolvedValue({});
 });
 afterEach(cleanup);
@@ -157,7 +163,8 @@ describe("the plan step", () => {
     const fee = formatMoney(US_REGISTRATION_FEE_CENTS.cad, "cad", "cad");
     expect(usTexting.getAttribute("aria-checked")).toBe("false");
     expect(usTexting.closest("label")?.textContent).toContain(fee);
-    expect(screen.queryByText("Due today, before tax")).toBeNull();
+    expect(screen.queryByText("US registration, one time")).toBeNull();
+    expect(amount("Due today, before tax")).toBe(formatMoney(PLAN_PRICE_CENTS.cad.starter, "cad", "cad"));
     fireEvent.click(usTexting);
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith({ companyId: "company-1", us_texting_enabled: true }),
@@ -167,6 +174,24 @@ describe("the plan step", () => {
   it("links to the number step for the number that can still change", () => {
     renderPlan(US_COMPANY);
     expect(screen.getByText("(512) 555-0121")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByRole("link", { name: "Change" }).getAttribute("href")).toBe("/onboarding/number");
+  });
+
+  it("offers no change for a moving number whose request can't be withdrawn", () => {
+    wizard.ports = [
+      { status: "cancelled", phone_e164: "+15125550100" },
+      { status: "draft", phone_e164: "+15125550182" },
+    ];
+    renderPlan(US_COMPANY);
+    expect(screen.getByText("Your business number").nextElementSibling?.textContent).toBe("(512) 555-0182");
+    expect(screen.queryByRole("link", { name: "Change" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
+  });
+
+  it("lets a moving number change while its request can be withdrawn", () => {
+    wizard.ports = [{ status: "draft", phone_e164: "+15125550182", allowed_actions: ["cancel"] }];
+    renderPlan(US_COMPANY);
+    expect(screen.getByText("Your business number").nextElementSibling?.textContent).toBe("(512) 555-0182");
     expect(screen.getByRole("link", { name: "Change" }).getAttribute("href")).toBe("/onboarding/number");
   });
 

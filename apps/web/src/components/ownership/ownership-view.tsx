@@ -15,6 +15,7 @@ import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import { ApiError } from "@/lib/api/error";
 import { isGatedOwnershipAction, useOwnership, useOwnershipAction } from '@/lib/api/ownership';
+import { useMembers } from "@/lib/api/team";
 import type { Ownership } from '@/lib/api/ownership';
 
 import { HandoverConfirmDialog } from "@/components/ownership/handover-confirm-dialog";
@@ -27,8 +28,8 @@ import { PageHeader } from "@/components/ui/page-header";
  * ownership email links here. The rest of the time ownership lives on the Team
  * page, so this goes there.
  *
- * The nominee is routinely a plain member, so nothing here loads the roster or
- * needs more than `workspace.access`: the server says who may press what.
+ * The nominee is routinely a plain member, so nothing here needs more than
+ * `workspace.access`: the server says who may press what.
  */
 export function OwnershipView() {
   const t = useT();
@@ -114,7 +115,7 @@ export function OwnershipView() {
       <div>
         <Link
           href="/settings/team"
-          className="mb-2 inline-flex min-h-[44px] items-center gap-1 text-sm text-muted-foreground hover:text-foreground lg:hidden"
+          className="mb-2 inline-flex min-h-[44px] items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ChevronLeft className="size-4" strokeWidth={1.75} aria-hidden />
           {t("appShell.teamTitle")}
@@ -131,7 +132,6 @@ export function OwnershipView() {
           state={ownership.data}
           pending={ownership.data.pending}
           busy={act.isPending}
-          t={t}
           onAccept={() =>
             run({ action: "accept" }, t("misc.ownershipAccepted"))
           }
@@ -162,28 +162,62 @@ export function OwnershipView() {
   );
 }
 
-function Handover({
-  state,
-  pending,
-  busy,
-  t,
-  onAccept,
-  onCancel,
-}: {
+interface HandoverProps {
   state: Ownership;
   pending: NonNullable<Ownership["pending"]>;
   busy: boolean;
-  t: Translate;
   onAccept: () => void;
   onCancel: () => void;
-}) {
-  // Null for everybody it isn't happening to. The owner's veto still has to be here.
-  const kind = viewerHandoverPrompt(state);
-  const headline = kind
-    ? handoverPromptHeadline(kind, t)
-    : t(pending.kind === "offer" ? "misc.ownershipOfferedOut" : "misc.ownershipClaimedByBackup");
-  const cancelLabel = kind ? handoverPromptCancelLabel(kind, t) : t("misc.ownershipStopThis");
+}
 
+function Handover(props: HandoverProps) {
+  const t = useT();
+  const kind = viewerHandoverPrompt(props.state);
+  if (!kind) return <TeammateHandover {...props} />;
+  return (
+    <HandoverDecision
+      {...props}
+      kind={kind}
+      headline={handoverPromptHeadline(kind, t)}
+      cancelLabel={handoverPromptCancelLabel(kind, t)}
+    />
+  );
+}
+
+/** For everybody it isn't happening to. The owner calls it off from here. */
+function TeammateHandover(props: HandoverProps) {
+  const t = useT();
+  const members = useMembers();
+  if (members.isPending) return <Skeleton className="h-32 w-full rounded-lg" />;
+  const isOffer = props.pending.kind === "offer";
+  const name =
+    members.data?.data.find((m) => m.id === props.pending.to_member_id)?.display_name?.trim() ||
+    t("settingsMore.ownershipTeammateFallback");
+  return (
+    <HandoverDecision
+      {...props}
+      kind={null}
+      headline={t(isOffer ? "settingsMore.ownershipOffered" : "settingsMore.ownershipAskedToTakeOver", { name })}
+      cancelLabel={t(isOffer ? "settingsMore.ownershipWithdrawOffer" : "settingsMore.ownershipDecline")}
+    />
+  );
+}
+
+function HandoverDecision({
+  state,
+  pending,
+  busy,
+  onAccept,
+  onCancel,
+  kind,
+  headline,
+  cancelLabel,
+}: HandoverProps & {
+  kind: HandoverPromptKind | null;
+  headline: string;
+  cancelLabel: string | null;
+}) {
+  const t = useT();
   return (
     <div className="space-y-4">
       <div className="space-y-1">

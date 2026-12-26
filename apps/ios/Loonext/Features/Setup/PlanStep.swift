@@ -8,7 +8,10 @@ private struct SetupOffer {
     /// What each plan would be charged in.
     let currencies: [String: String]
     /// Their own number, on its way from another carrier.
-    let movingNumber: String?
+    let moving: PortRequest?
+
+    /// A number on the move can be swapped while its request can still be withdrawn.
+    var canChangeNumber: Bool { moving == nil || moving?.allowed_actions.allows("cancel") == true }
 
     var audience: BillingCurrency { billingCurrencyFor(stored: nil, country: company.country) }
     var textsUs: Bool { company.country == "US" || company.us_texting_enabled }
@@ -24,7 +27,7 @@ private struct SetupOffer {
 struct PlanStep: View {
     let repo: SettingsRepository
     let companyId: String
-    let onLoaded: @MainActor (CompanyView) -> Void
+    let onLoaded: @MainActor (_ company: CompanyView, _ moving: PortRequest?) -> Void
     let onChangeNumber: @MainActor () -> Void
     /// Looks again whether the workspace is paid for, which ends setup.
     let onRecheck: @MainActor () async -> Void
@@ -45,7 +48,7 @@ struct PlanStep: View {
     init(
         repo: SettingsRepository,
         companyId: String,
-        onLoaded: @escaping @MainActor (CompanyView) -> Void,
+        onLoaded: @escaping @MainActor (_ company: CompanyView, _ moving: PortRequest?) -> Void,
         onChangeNumber: @escaping @MainActor () -> Void,
         onRecheck: @escaping @MainActor () async -> Void,
         onSignOut: @escaping @MainActor () -> Void
@@ -84,10 +87,9 @@ struct PlanStep: View {
         }
     }
 
-    /// A number on the move can't be swapped, so there's nothing to go back to.
     private var canGoBack: Bool {
         guard case .ready(let offer) = offer else { return false }
-        return !isPaid && !busy && offer.movingNumber == nil
+        return !isPaid && !busy && offer.canChangeNumber
     }
 
     private var waiting: some View {
@@ -106,7 +108,7 @@ struct PlanStep: View {
             plans(offer)
             businessNumber(offer)
             usTexting(offer)
-            if offer.owesFee { dueToday(offer) }
+            dueToday(offer)
             if let startsKey = startsKey(offer) { SetupNote(text(startsKey)) }
             InlineError(error)
             PrimaryButton(title: text("setup.pay"), enabled: !busy) { pay(offer) }
@@ -146,7 +148,7 @@ struct PlanStep: View {
                 Text(text("setup.yourNumber"))
                     .font(.golos(12))
                     .foregroundStyle(BrandColor.muted600)
-                if let number = offer.movingNumber ?? offer.company.chosen_number_e164 {
+                if let number = offer.moving?.phone_e164 ?? offer.company.chosen_number_e164 {
                     CopyablePhoneNumber(number: number)
                         .font(.golos(16))
                 } else {
@@ -155,7 +157,7 @@ struct PlanStep: View {
                 }
             }
             Spacer()
-            if offer.movingNumber == nil {
+            if offer.canChangeNumber {
                 SetupButton(title: text("setup.change"), action: onChangeNumber)
                     .disabled(busy)
             }
@@ -177,9 +179,9 @@ struct PlanStep: View {
     }
 
     private func dueToday(_ offer: SetupOffer) -> some View {
-        let fee = feeCents(offer)
+        let fee = offer.owesFee ? feeCents(offer) : 0
         return VStack(spacing: 8) {
-            amountRow("setup.registrationFee", money(fee, offer))
+            if offer.owesFee { amountRow("setup.registrationFee", money(fee, offer)) }
             amountRow("setup.dueToday", money(planPriceCents(plan, offer.currency(of: plan)) + fee, offer))
                 .fontWeight(.semibold)
         }
@@ -205,7 +207,7 @@ struct PlanStep: View {
     }
 
     private func startsKey(_ offer: SetupOffer) -> String? {
-        if offer.movingNumber != nil { return "setup.startsWhenMoved" }
+        if offer.moving != nil { return "setup.startsWhenMoved" }
         return offer.textsUs ? "setup.usTextingStarts" : nil
     }
 
@@ -219,10 +221,10 @@ struct PlanStep: View {
             let loaded = try await SetupOffer(
                 company: company,
                 currencies: currencies,
-                movingNumber: ports.data.first { $0.status != PortStatus.cancelled }?.phone_e164
+                moving: ports.data.first { $0.status != PortStatus.cancelled }
             )
             offer = .ready(loaded)
-            onLoaded(loaded.company)
+            onLoaded(loaded.company, loaded.moving)
         } catch {
             if !Task.isCancelled { offer = .failed(error.userMessage) }
         }
@@ -235,7 +237,7 @@ struct PlanStep: View {
                 companyId, patch: .object(["us_texting_enabled": .bool(wanted)])
             )
             self.offer = .ready(changed)
-            onLoaded(changed.company)
+            onLoaded(changed.company, changed.moving)
         }
     }
 

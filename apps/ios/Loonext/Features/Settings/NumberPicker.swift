@@ -56,8 +56,9 @@ struct NumberPicker: View {
     @State private var digits = ""
     @State private var places: LoadState<[AreaCode]> = .loading
     @State private var offer: LoadState<NumberOffer> = .loading
-    @State private var showsOthers = false
+    @State private var searchesDigits = false
     @State private var tries = 0
+    @FocusState private var isSearchingDigits: Bool
 
     @Environment(\.appLocale) private var appLocale
 
@@ -157,10 +158,7 @@ struct NumberPicker: View {
     @ViewBuilder
     private func choices(_ offer: NumberOffer) -> some View {
         let numbers = offer.numbers(with: selection)
-        if showsOthers {
-            ownNumber
-            digitsField
-        }
+        if searchesDigits { digitsField }
         if numbers.isEmpty {
             note(
                 digits.isEmpty
@@ -171,7 +169,7 @@ struct NumberPicker: View {
             note(text("numberPicker.nearby", ["code": offer.area.code]))
         }
         ChoiceCards(
-            options: numbers.prefix(showsOthers ? numbers.count : numbersAtFirst).map { number in
+            options: numbers.prefix(searchesDigits ? numbers.count : numbersAtFirst).map { number in
                 ChoiceOption(
                     number.phone_number,
                     title: formatPhone(number.phone_number),
@@ -182,11 +180,10 @@ struct NumberPicker: View {
             selected: selection?.e164
         ) { selection = offer.pick($0) }
             .padding(.top, 6)
-        if !showsOthers {
-            if numbers.isEmpty {
-                ownNumber
-            } else {
-                smallButton(text("numberPicker.others")) { showsOthers = true }
+        WrappingRows(spacing: 8) {
+            ownNumber
+            if !searchesDigits, !numbers.isEmpty {
+                smallButton(text("numberPicker.byDigits")) { searchesDigits = true }
             }
         }
     }
@@ -197,9 +194,11 @@ struct NumberPicker: View {
     }
 
     private var digitsField: some View {
-        TextField(text("numberPicker.digits"), text: digitsText, prompt: Text(verbatim: ""))
+        TextField(text("numberPicker.byDigits"), text: digitsText, prompt: Text(verbatim: ""))
             .keyboardType(.numberPad)
-            .fieldBox(text("numberPicker.digits"))
+            .focused($isSearchingDigits)
+            .fieldBox(text("numberPicker.byDigits"))
+            .onAppear { isSearchingDigits = true }
             .padding(.vertical, 8)
     }
 
@@ -260,7 +259,8 @@ struct NumberPicker: View {
             let found = try await loadOffer(area, digits: wanted)
             if Task.isCancelled { return }
             offer = .ready(found)
-            if selection == nil { selection = found.firstPick }
+            // An area code on its own is a pick only where the carrier hides the digits.
+            if selection == nil || (selection?.e164 == nil && !found.result.masked) { selection = found.firstPick }
         } catch {
             if !Task.isCancelled { offer = .failed(error.userMessage) }
         }

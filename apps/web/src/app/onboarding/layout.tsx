@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 
+import { AuthHelp } from "@/components/auth/auth-help";
 import { GateHeader } from "@/components/shell/gate-header";
 import { AUTH_LOCALE_HEADER, authLocale } from "@/i18n/auth-locale";
 import { EN } from "@/i18n/catalog";
@@ -53,6 +54,8 @@ export default async function OnboardingLayout({
               {/* #257: a dead session must never present as "still loading". */}
               <OnboardingSessionGate>{children}</OnboardingSessionGate>
             </main>
+            {/* In its own tab: what they typed on this step is not saved yet. */}
+            <AuthHelp newTab />
           </div>
         </div>
       </AppProviders>

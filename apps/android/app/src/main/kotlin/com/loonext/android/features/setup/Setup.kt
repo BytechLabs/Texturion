@@ -4,8 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -30,13 +32,16 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.Invite
 import com.loonext.android.features.settings.NumberPick
+import com.loonext.android.features.settings.PortRequest
 import com.loonext.android.features.settings.PortabilityCheck
 import com.loonext.android.features.settings.SettingsRepository
+import com.loonext.android.features.settings.SupportEmailText
 import com.loonext.android.features.shell.RootState
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.RefreshBox
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.contentMaxWidth
+import com.loonext.android.ui.common.formatPhone
 
 /** A number at another carrier, checked and ready to bring over. */
 internal data class MovingNumber(val e164: String, val check: PortabilityCheck)
@@ -67,6 +72,14 @@ internal fun Setup(
     var ownNumber by rememberSaveable { mutableStateOf("") }
     var company by remember { mutableStateOf<CompanyView?>(null) }
     var moving by remember { mutableStateOf<MovingNumber?>(null) }
+    /** The request to move a number that a new choice replaces. */
+    var oldPort by remember { mutableStateOf<PortRequest?>(null) }
+
+    suspend fun withdrawOldPort() {
+        val port = oldPort ?: return
+        repo.cancelPort(requireNotNull(companyId), port.id)
+        oldPort = null
+    }
 
     suspend fun save(number: NumberPick): CompanyView {
         val before = company ?: companyId?.let { repo.company(it) }
@@ -105,6 +118,7 @@ internal fun Setup(
             company = requireNotNull(company),
             authorizedPerson = state.me.display_name,
             onBack = { moving = null },
+            onBeforeSave = ::withdrawOldPort,
             onDone = {
                 moving = null
                 changesBusiness = false
@@ -127,6 +141,7 @@ internal fun Setup(
                 pick = pick,
                 onPick = { pick = it },
                 onContinue = { number ->
+                    withdrawOldPort()
                     save(number)
                     changesBusiness = false
                 },
@@ -154,10 +169,12 @@ internal fun Setup(
         else -> PlanStep(
             repo = repo,
             companyId = companyId,
-            onLoaded = {
-                company = it
-                name = it.name
-                pick = NumberPick(it.country, it.requested_area_code, it.chosen_number_e164)
+            onLoaded = { loaded, port ->
+                company = loaded
+                oldPort = port
+                name = loaded.name
+                pick = NumberPick(loaded.country, loaded.requested_area_code, loaded.chosen_number_e164)
+                if (port != null) ownNumber = formatPhone(port.phone_e164)
             },
             onChangeNumber = {
                 page = BusinessPage.NUMBER
@@ -176,6 +193,7 @@ internal fun SetupPage(
     onSignOut: () -> Unit,
     onBack: (() -> Unit)? = null,
     onRefresh: (() -> Unit)? = null,
+    note: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BackHandler(enabled = onBack != null) { onBack?.invoke() }
@@ -199,9 +217,19 @@ internal fun SetupPage(
             Text(
                 title,
                 style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(top = 20.dp, bottom = 16.dp).semantics { heading() },
+                modifier = Modifier.padding(top = 20.dp).semantics { heading() },
             )
+            if (note != null) {
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
             content()
+            SupportEmailText(t("setup.needHelp"), Modifier.padding(top = 24.dp))
         }
     }
     if (onRefresh == null) page() else RefreshBox(isRefreshing = false, onRefresh = onRefresh) { page() }

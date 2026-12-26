@@ -34,6 +34,7 @@ export const onboardingEn = {
   signupSourcePrompt: "How did you hear about us?",
   // ── Shared across the wizard ──────────────────────────────────────────────
   continue: "Continue",
+  later: "Later",
   optional: "(optional)",
   change: "Change",
   checking: "Checking…",
@@ -44,9 +45,9 @@ export const onboardingEn = {
   loadProgressFailed:
     "We couldn't load your setup progress. Check your connection and try again.",
 
-  // ── Step: company name ────────────────────────────────────────────────────
-  nameTitle: "What's your company called?",
-  companyNameLabel: "Company name",
+  // ── Step: business name ───────────────────────────────────────────────────
+  nameTitle: "What's your business called?",
+  companyNameLabel: "Business name",
 
   // ── Step: the business number ─────────────────────────────────────────────
   numberTitle: "Pick your business number",
@@ -56,7 +57,8 @@ export const onboardingEn = {
 
   // ── Step: business identity (10DLC brand) ─────────────────────────────────
   businessTitle: "Tell us about your business",
-  customerLanguage: "Your customers will be texted in",
+  businessAddressTitle: "Your business address",
+  businessContactTitle: "Your contact details",
   businessSubtitle:
     "Carriers ask for this before you can text US numbers. Customers never see it.",
   hasEinLabel: "Do you have an {idName}?",
@@ -109,6 +111,7 @@ export const onboardingEn = {
     "Sole proprietor registrations are limited to 1 number by carriers. Pro " +
     "still adds teammates and texts.",
   registrationFee: "US registration, one time",
+  numberInAreaCode: "A ({code}) number",
   dueToday: "Due today, before tax",
   usTextingStarts:
     "Texts to US numbers start once carriers approve you, usually in 3 to 7 business days.",
@@ -132,7 +135,7 @@ export const onboardingEn = {
 
   // ── Port sub-wizard: the number ───────────────────────────────────────────
   portNumberTitle: "Which number do you want to bring?",
-  portCurrentNumberLabel: "Your current business number",
+  portCurrentNumberLabel: "Your business number",
   portTollFreeNote:
     "US or Canadian local numbers only. Toll-free numbers can't be transferred here.",
   portGetNewInstead: "Get a new number instead",
@@ -144,13 +147,13 @@ export const onboardingEn = {
   // ── Port sub-wizard: the losing carrier's account ─────────────────────────
   portCarrierTitle: "Your current carrier account",
   portCarrierSubtitle: "Copy these from your latest bill.",
-  portEntityNameLabel: "Account holder name",
+  portEntityNameLabel: "Account holder",
   portAuthPersonLabel: "Authorized person",
   portAccountNumberLabel: "Account number",
   portBillingPhoneLabel: "Billing phone number",
   ifDifferent: "(if different)",
   portWirelessNote: "Get the transfer PIN for this mobile number from your current carrier.",
-  portPinLabel: "Transfer PIN / passcode",
+  portPinLabel: "Transfer PIN",
   portCarrierMissing:
     "Fill in the account holder, authorized person, and account number.",
   portPinError: "Enter the transfer PIN from your current carrier.",
@@ -194,7 +197,7 @@ export const onboardingEn = {
   switchDateFallback: "your switch-over date",
   otpCodeError: "Enter the 6-digit code from the text.",
   otpResent: "We sent a new code. It's good for 24 hours.",
-  otpAria: "Verification code",
+  otpCodeLabel: "Code",
   otpVerify: "Verify",
   otpResend: "Resend code",
   otpResendIn: "Resend code ({seconds}s)",
@@ -315,8 +318,8 @@ export const onboardingEn = {
   bizMobileInvalid: "Enter a US or Canadian mobile number.",
   bizWebsiteInvalid: "That doesn't look like a web address.",
 
-  // The company-name step (§4.1).
-  companyNameRequired: "Enter your company name.",
+  // The business-name step (§4.1).
+  companyNameRequired: "Enter your business name.",
   companyNameTooLong: "Keep it under 200 characters.",
 
   /*
@@ -522,6 +525,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   signupSourcePrompt: "Comment avez-vous entendu parler de nous ?",
   // ── Shared across the wizard ──────────────────────────────────────────────
   continue: "Continuer",
+  later: "Plus tard",
   optional: "(facultatif)",
   change: "Changer",
   checking: "Vérification…",
@@ -533,7 +537,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   loadProgressFailed:
     "Impossible de charger votre progression. Vérifiez votre connexion et réessayez.",
 
-  // ── Step: company name ────────────────────────────────────────────────────
+  // ── Step: business name ───────────────────────────────────────────────────
   nameTitle: "Quel est le nom de votre entreprise ?",
   companyNameLabel: "Nom de l'entreprise",
 
@@ -546,7 +550,8 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
   // ── Step: business identity ───────────────────────────────────────────────
   businessTitle: "Parlez-nous de votre entreprise",
-  customerLanguage: "Vos clients recevront leurs textos en",
+  businessAddressTitle: "L'adresse de votre entreprise",
+  businessContactTitle: "Vos coordonnées",
   businessSubtitle:
     "Les opérateurs l'exigent avant que vous puissiez texter des numéros américains. Vos clients ne le voient jamais.",
   hasEinLabel: "Avez-vous un {idName} ?",
@@ -602,6 +607,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Les opérateurs limitent les inscriptions de travailleurs autonomes à 1 " +
     "numéro. Pro ajoute quand même des coéquipiers et des textos.",
   registrationFee: "Inscription aux États-Unis, une seule fois",
+  numberInAreaCode: "Un numéro en ({code})",
   dueToday: "À payer aujourd'hui, avant taxes",
   usTextingStarts:
     "Les textos vers les numéros américains commencent dès que les opérateurs vous approuvent, généralement en 3 à 7 jours ouvrables.",
@@ -627,7 +633,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
 
   // ── Port sub-wizard: the number ───────────────────────────────────────────
   portNumberTitle: "Quel numéro voulez-vous transférer ?",
-  portCurrentNumberLabel: "Votre numéro d'affaires actuel",
+  portCurrentNumberLabel: "Votre numéro d'affaires",
   portTollFreeNote:
     "Numéros locaux américains ou canadiens seulement. Les numéros sans frais ne peuvent pas être transférés ici.",
   portGetNewInstead: "Obtenir un nouveau numéro à la place",
@@ -640,13 +646,13 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   // ── Port sub-wizard: the losing carrier's account ─────────────────────────
   portCarrierTitle: "Votre compte chez l'opérateur actuel",
   portCarrierSubtitle: "Copiez ces renseignements de votre dernière facture.",
-  portEntityNameLabel: "Nom du titulaire du compte",
+  portEntityNameLabel: "Titulaire du compte",
   portAuthPersonLabel: "Personne autorisée",
   portAccountNumberLabel: "Numéro de compte",
   portBillingPhoneLabel: "Numéro de téléphone de facturation",
   ifDifferent: "(s'il est différent)",
   portWirelessNote: "Demandez à votre fournisseur actuel le NIP de transfert de ce numéro de cellulaire.",
-  portPinLabel: "NIP / mot de passe de transfert",
+  portPinLabel: "NIP de transfert",
   portCarrierMissing:
     "Remplissez le titulaire du compte, la personne autorisée et le numéro de compte.",
   portPinError: "Entrez le NIP de transfert fourni par votre opérateur actuel.",
@@ -692,7 +698,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   switchDateFallback: "votre date de transfert",
   otpCodeError: "Entrez le code à 6 chiffres reçu par texto.",
   otpResent: "Nous avons envoyé un nouveau code. Il est valide 24 heures.",
-  otpAria: "Code de vérification",
+  otpCodeLabel: "Code",
   otpVerify: "Vérifier",
   otpResend: "Renvoyer le code",
   otpResendIn: "Renvoyer le code ({seconds} s)",

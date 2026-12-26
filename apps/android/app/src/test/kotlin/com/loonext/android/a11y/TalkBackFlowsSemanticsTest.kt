@@ -203,22 +203,27 @@ class TalkBackFlowsSemanticsTest {
     }
 
     @Test fun `the getting started card is one line that opens the list`() {
+        val opened = mutableListOf<String>()
         show {
             GettingStartedCard(
                 title = "Getting started",
                 steps = listOf(
                     StartedStep("a", done = true, label = "Set your workspace up"),
                     StartedStep("b", done = false, label = "Send your first reply"),
+                    StartedStep("c", done = false, label = "Invite a teammate"),
                 ),
                 companyId = "co-test",
                 kind = StartedAudience.SETUP,
+                actionFor = { step -> { opened += step.key }.takeIf { step.key != "b" } },
             )
         }
         compose.onNode(hasContentDescription("Set your workspace up", substring = true)).assertDoesNotExist()
         compose.onNode(hasText("Next: Send your first reply")).assert(hasRole(Role.Button)).performClick()
         compose.onNode(hasText("Getting started")).assert(hasRole(Role.Button))
-        compose.onNode(hasContentDescription("Set your workspace up, done")).assertExists()
-        compose.onNode(hasContentDescription("Send your first reply, not done yet")).assertExists()
+        compose.onNode(hasContentDescription("Set your workspace up, done")).assert(hasClickAction().not())
+        compose.onNode(hasContentDescription("Send your first reply, not done yet")).assert(hasClickAction().not())
+        compose.onNode(hasContentDescription("Invite a teammate, not done yet")).assert(hasRole(Role.Button)).performClick()
+        assertEquals(listOf("c"), opened)
         compose.onNode(hasClickAction() and hasContentDescription("Dismiss", substring = true))
             .assert(hasRole(Role.Button))
             .performClick()

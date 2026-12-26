@@ -10,7 +10,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/provider";
 import { trackOnboardingStepCompleted } from "@/lib/analytics/events";
-import { useCreatePortRequestForCompany } from "@/lib/api/porting";
+import {
+  openPort,
+  useCreatePortRequestForCompany,
+  usePortRequestsForCompany,
+  useWithdrawPortForCompany,
+} from "@/lib/api/porting";
 import { ApiError } from "@/lib/api/error";
 import { keys } from "@/lib/api/keys";
 import type { CreatePortRequestInput } from "@/lib/api/types";
@@ -36,6 +41,8 @@ export default function PortTimingPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const createPort = useCreatePortRequestForCompany();
+  const ports = usePortRequestsForCompany(onboarding.companyId);
+  const withdrawPort = useWithdrawPortForCompany();
   const bridgeId = useId();
 
   const [focDate, setFocDate] = useState("");
@@ -47,6 +54,8 @@ export default function PortTimingPage() {
   // row (§7) instead of creating a duplicate port. A genuinely new attempt is a
   // fresh mount → a fresh key.
   const idempotencyKeyRef = useRef<string | null>(null);
+  /** The request this one replaces, noted on the first try so a retry can't withdraw the new one. */
+  const replacedRef = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
     if (!ready || seeded) return;
@@ -62,7 +71,7 @@ export default function PortTimingPage() {
   if (onboarding.status === "error") {
     return <StepError onRetry={onboarding.handleRetry} />;
   }
-  if (!ready || !onboarding.snapshot) return <StepLoading />;
+  if (!ready || !onboarding.snapshot || ports.isLoading) return <StepLoading />;
 
   const { companyId } = onboarding;
   const progress = stepProgress("number");
@@ -110,7 +119,14 @@ export default function PortTimingPage() {
     if (!idempotencyKeyRef.current) {
       idempotencyKeyRef.current = crypto.randomUUID();
     }
+    if (replacedRef.current === undefined) {
+      replacedRef.current = openPort(ports.data?.data)?.id ?? null;
+    }
     try {
+      if (replacedRef.current) {
+        await withdrawPort.mutateAsync({ companyId, portId: replacedRef.current });
+        replacedRef.current = null;
+      }
       await createPort.mutateAsync({
         companyId,
         body,
@@ -186,7 +202,7 @@ export default function PortTimingPage() {
           size="lg"
           className="w-full"
           onClick={() => void onSubmit()}
-          disabled={createPort.isPending}
+          disabled={createPort.isPending || withdrawPort.isPending}
         >
           {createPort.isPending
             ? t("onboarding.portSavingTransfer")
