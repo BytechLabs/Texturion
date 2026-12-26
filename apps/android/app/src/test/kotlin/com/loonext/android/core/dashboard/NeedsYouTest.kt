@@ -32,7 +32,7 @@ class NeedsYouTest {
     @Test
     fun `every shared example`() {
         val examples = Json.decodeFromString<List<Example>>(sharedFile("packages/shared/vectors/needs-you.json"))
-        assertEquals(9, examples.size)
+        assertEquals(11, examples.size)
         for (example in examples) {
             val needs = example.needs.map { row ->
                 Listed(NeedKind.entries.single { it.wire == row.kind }, row.id, row.at)

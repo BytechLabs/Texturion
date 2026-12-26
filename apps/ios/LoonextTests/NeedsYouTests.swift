@@ -42,7 +42,7 @@ final class NeedsYouTests: XCTestCase {
 
     func testEverySharedExample() throws {
         let all = try examples()
-        XCTAssertEqual(all.count, 9)
+        XCTAssertEqual(all.count, 11)
         for example in all {
             let inOrder = NeedsYou.inOrder(example.needs)
             XCTAssertEqual(inOrder.map(\.id), example.order, example.name)

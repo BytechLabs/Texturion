@@ -51,7 +51,9 @@ export function MoneyOwedSection() {
             {t(days === 1 ? "payments.forDay" : "payments.forDays", { days: String(days) })}
           </span>
         );
-        const said = row.reminded_at && !can("remind") ? <MenuRowSign says="reminded" isLate={isRowLate} /> : since;
+        const reminded = row.reminded_at && !can("remind") ? <MenuRowSign says="reminded" isLate={isRowLate} /> : since;
+        // They never got the request, so a reminder of it says nothing. Sending it again is in the conversation.
+        const said = row.failed_text ? <MenuRowSign says="failed" /> : reminded;
         return (
           <MenuRow
             key={row.id}
@@ -62,7 +64,7 @@ export function MoneyOwedSection() {
             note={actions.remindingId === row.id ? t("quotes.sending") : said}
             busy={actions.busyId === row.id}
             actions={[
-              ...(can("remind") ? [{ id: "remind", label: t("quotes.remind"), onSelect: () => actions.remind(row) }] : []),
+              ...(can("remind") && !row.failed_text ? [{ id: "remind", label: t("quotes.remind"), onSelect: () => actions.remind(row) }] : []),
               ...(can("mark_paid") ? paidWays(t, (way) => actions.markPaid(row, way)) : []),
             ]}
           />

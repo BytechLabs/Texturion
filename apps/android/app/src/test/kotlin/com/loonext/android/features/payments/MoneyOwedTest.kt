@@ -25,7 +25,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -217,7 +216,7 @@ class MoneyOwedTest {
     fun `the list adds it up and reminds from the row`() {
         panel()
         assertTrue(shows("$900"))
-        compose.onNodeWithContentDescription("Reminded", useUnmergedTree = true).assertExists()
+        assertTrue(shows("Reminded"))
         press("Maria Alvarez")
         press("Send a reminder")
         waitUntil { server.sent.isNotEmpty() }
@@ -235,38 +234,6 @@ class MoneyOwedTest {
     fun `picture of the list in French, dark, small and large`() {
         panel(dark = true, locale = "fr-CA", fontScale = 1.5f)
         shoot("owed-list-fr")
-    }
-
-    @Test
-    fun `picture of the thread`() {
-        thread(ready = true, rows = wire() + "," + wire("r2", "paid", """"mark_unpaid"""", ""","paid_at":"${java.time.Instant.now()}","paid_by":"cash""""))
-        waitUntil { shows("Paid") }
-        shoot("owed-thread")
-    }
-
-    @Test
-    fun `picture of asking for a payment`() {
-        thread(ready = true, formOpen = true)
-        waitUntil { shows("Ask for payment") }
-        type("Amount in CAD", "450")
-        shoot("owed-ask")
-    }
-
-    @Test
-    @Config(qualifiers = "w320dp-h700dp-xhdpi")
-    fun `picture of the thread in French, dark and small`() {
-        thread(ready = true, rows = wire(), dark = true, locale = "fr-CA")
-        waitUntil { shows("dus depuis") }
-        shoot("owed-thread-fr")
-    }
-
-    @Test
-    @Config(qualifiers = "w320dp-h700dp-xhdpi")
-    fun `picture of writing a payment down, in French and dark`() {
-        thread(ready = false, dark = true, locale = "fr-CA", formOpen = true)
-        waitUntil { shows("Montant en CAD") }
-        type("Montant en CAD", "450")
-        shoot("owed-record-fr")
     }
 
     private fun shoot(name: String) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Eye, Send } from "lucide-react";
+import { ChevronDown, CircleAlert, Eye, Send } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -87,18 +87,21 @@ export function MenuRow({
   );
 }
 
+const MENU_ROW_SIGNS = { reminded: Send, opened: Eye, failed: CircleAlert } as const;
+
 /**
  * What has happened since it went out, with the same sign wherever a row says
  * it: a reminder they sent is a text on its way, and a bell is only ever theirs
- * to deal with. Something late stays amber.
+ * to deal with. Something late stays amber, and what never arrived is red.
  */
-export function MenuRowSign({ says, isLate = false }: { says: "reminded" | "opened"; isLate?: boolean }) {
+export function MenuRowSign({ says, isLate = false }: { says: "reminded" | "opened" | "failed"; isLate?: boolean }) {
   const t = useT();
-  const Icon = says === "reminded" ? Send : Eye;
+  const Icon = MENU_ROW_SIGNS[says];
+  const failed = says === "failed";
   return (
-    <span className={cn("inline-flex items-center gap-1", isLate && "font-medium text-warning")}>
+    <span className={cn("inline-flex items-center gap-1", isLate && "font-medium text-warning", failed && "font-medium text-app-clay")}>
       <Icon className="size-3" strokeWidth={1.75} aria-hidden />
-      {t(`quotes.${says}`)}
+      {t(failed ? "inbox.rowNotDelivered" : `quotes.${says}`)}
     </span>
   );
 }

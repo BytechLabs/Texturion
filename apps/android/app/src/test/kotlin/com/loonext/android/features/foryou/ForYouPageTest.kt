@@ -227,7 +227,10 @@ class ForYouPageTest {
         press("Send a reminder")
         // Reminded already, so the conversation is all there is to do.
         press("Tom Reyes")
-        assertEquals(listOf("remind q2", "conversation c-q3"), pressed)
+        // It never arrived, so there is nothing to remind them of.
+        assertShown("Not delivered")
+        press("Nina Cole")
+        assertEquals(listOf("remind q2", "conversation c-q3", "conversation c-q4"), pressed)
     }
 
     @Test

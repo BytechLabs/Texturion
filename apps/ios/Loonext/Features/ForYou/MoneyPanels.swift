@@ -49,6 +49,7 @@ struct MoneyOwedPanel: View {
         if changer?.remindingId == request.id {
             return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.sending"))
         }
+        if request.failed_text != nil { return notDelivered(appLocale) }
         let isRequestLate = isLate(request)
         if request.reminded_at != nil, !request.can("remind") {
             return MenuRowNote(
@@ -67,7 +68,8 @@ struct MoneyOwedPanel: View {
     private func actions(_ request: PaymentRequest) -> [LineAction] {
         guard let changer else { return [] }
         var all: [LineAction] = []
-        if request.can("remind") {
+        // They never got the request, so a reminder of it says nothing. Sending it again is in the conversation.
+        if request.can("remind"), request.failed_text == nil {
             all.append(LineAction(id: "remind", label: AppStrings.translate(appLocale, "quotes.remind")) {
                 changer.settle(request, .remind, locale: appLocale)
             })
@@ -77,6 +79,14 @@ struct MoneyOwedPanel: View {
         }
         return all
     }
+}
+
+/// The text that carried it never arrived, said the way the conversation says it.
+private func notDelivered(_ locale: String) -> MenuRowNote {
+    MenuRowNote(
+        text: AppStrings.translate(locale, "inbox.rowNotDelivered"),
+        symbol: "exclamationmark.circle", color: BrandColor.destructive
+    )
 }
 
 /// Quotes nobody has answered yet, oldest first: one sent this morning needs nothing (#287).
@@ -120,7 +130,9 @@ struct OutstandingQuotesPanel: View {
         )
     }
 
-    private func canRemind(_ quote: Quote) -> Bool { quote.allowed_actions?.contains("remind") == true }
+    private func canRemind(_ quote: Quote) -> Bool {
+        quote.failed_text == nil && quote.allowed_actions?.contains("remind") == true
+    }
 
     /// "Send a reminder" texts the customer (D223).
     private func reminder(_ quote: Quote) -> LineAction {
@@ -130,6 +142,7 @@ struct OutstandingQuotesPanel: View {
     /// What decides whether to chase, never the deadline.
     private func note(_ quote: Quote) -> MenuRowNote {
         if reminding == quote.id { return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.sending")) }
+        if quote.failed_text != nil { return notDelivered(appLocale) }
         if quote.reminded_at != nil, !canRemind(quote) {
             return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.reminded"), symbol: "paperplane")
         }

@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.forYouInOneListTitle" to "For you is one short list",
+        "whatsNew.forYouInOneListBody" to "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
         "whatsNew.inviteWithALinkTitle" to "Invite somebody with a link",
         "whatsNew.inviteWithALinkBody" to "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
         "whatsNew.whatTheyNeedFirstTitle" to "See what a customer needs first",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.leadSourcesCardBody" to "In Settings, Numbers, press a number and say whether it's on the truck, in the ad or somewhere else. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
         "whatsNew.setupInTheAppTitle" to "Set up a business from your phone",
         "whatsNew.setupInTheAppBody" to "Set up a business in the Android and iPhone apps: its name, a number, the plan and US registration. If the carriers ever need something from you, your phone says so and opens the page to fix it.",
-        "whatsNew.moreOnThePhoneTitle" to "Do more from your phone",
-        "whatsNew.moreOnThePhoneBody" to "Pick several contacts or conversations, then tag or delete them together. Add files to a note you saved, unblock a number in Settings, and fix a paused text right where you write it.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.forYouInOneListTitle" to "Pour vous tient en une courte liste",
+        "whatsNew.forYouInOneListBody" to "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
         "whatsNew.inviteWithALinkTitle" to "Invitez quelqu’un avec un lien",
         "whatsNew.inviteWithALinkBody" to "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
         "whatsNew.whatTheyNeedFirstTitle" to "Voyez d’abord ce qu’il faut au client",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.leadSourcesCardBody" to "Dans Paramètres, Numéros, choisissez un numéro et dites s’il est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
         "whatsNew.setupInTheAppTitle" to "Configurez une entreprise sur votre téléphone",
         "whatsNew.setupInTheAppBody" to "Configurez une entreprise dans les apps Android et iPhone : nom, numéro, forfait et inscription américaine. Si les opérateurs ont besoin de vous, votre téléphone vous le dit et ouvre la bonne page.",
-        "whatsNew.moreOnThePhoneTitle" to "Faites-en plus sur votre téléphone",
-        "whatsNew.moreOnThePhoneBody" to "Choisissez plusieurs clients ou conversations, puis étiquetez-les ou supprimez-les ensemble. Ajoutez des fichiers à une note, débloquez un numéro et réglez un texto bloqué sur place.",
     )
 }

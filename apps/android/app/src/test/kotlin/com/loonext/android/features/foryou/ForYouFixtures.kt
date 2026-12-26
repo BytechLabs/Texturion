@@ -4,6 +4,7 @@ import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.CallOutcome
 import com.loonext.android.core.model.ContactSummary
 import com.loonext.android.core.model.ConversationSnippet
+import com.loonext.android.core.model.FailedText
 import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.ForYouFollowUp
 import com.loonext.android.core.model.ForYouTask
@@ -94,6 +95,7 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
             quote("q1", "Priya Natarajan", "New deck boards", 280_000, QuoteStatus.VIEWED, 5),
             quote("q2", "Ada Bell", "Paint the hallway", 64_000, QuoteStatus.SENT, 2),
             quote("q3", "Tom Reyes", "Fix the gate", 32_000, QuoteStatus.VIEWED, 6).copy(reminded_at = ago(60), allowed_actions = emptyList()),
+            quote("q4", "Nina Cole", "Stain the fence", 41_000, QuoteStatus.SENT, 1).copy(failed_text = FailedText("m4", send_again = true)),
         ),
         recentCalls = listOf(
             Call(

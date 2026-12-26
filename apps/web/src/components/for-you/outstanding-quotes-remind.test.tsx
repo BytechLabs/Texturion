@@ -73,6 +73,13 @@ it("says a reminder went out, and the row opens the conversation at once", () =>
   expect(screen.getByRole("link", { name: /Maria/ }).getAttribute("href")).toBe("/inbox/conv-42");
 });
 
+it("says a quote never arrived, and offers no reminder of it", () => {
+  world.rows = [quote({ failed_text: { message_id: "m1", send_again: true } })];
+  render(<OutstandingQuotesSection />);
+  expect(screen.getByText("Not delivered")).toBeInstanceOf(Element);
+  expect(screen.getByRole("link", { name: /Maria/ }).getAttribute("href")).toBe("/inbox/conv-42");
+});
+
 it("offers the conversation after what can be done", () => {
   render(<OutstandingQuotesSection />);
   openRow();

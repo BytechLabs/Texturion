@@ -33,7 +33,7 @@ export function OutstandingQuotesSection() {
     <Section label={t("quotes.outstandingTitle")} figure={waiting.length}>
       {rows.map((quote) => {
         const currency = billingCurrencyOf(quote.currency);
-        const canRemind = quote.allowed_actions?.includes("remind") ?? false;
+        const canRemind = !quote.failed_text && (quote.allowed_actions?.includes("remind") ?? false);
         const sending = remind.isPending && remind.variables === quote.id;
         return (
           <MenuRow
@@ -58,9 +58,10 @@ export function OutstandingQuotesSection() {
   );
 }
 
-/** What decides whether to chase: that they were reminded, that they opened it, or that they haven't yet. */
+/** What decides whether to chase: that it never arrived, that they were reminded, that they opened it, or that they haven't yet. */
 function QuoteNote({ quote, canRemind }: { quote: Quote; canRemind: boolean }) {
   const t = useT();
+  if (quote.failed_text) return <MenuRowSign says="failed" />;
   if (quote.reminded_at && !canRemind) return <MenuRowSign says="reminded" />;
   if (quote.effective_status === "viewed") return <MenuRowSign says="opened" />;
   return t("quotes.statusSent");

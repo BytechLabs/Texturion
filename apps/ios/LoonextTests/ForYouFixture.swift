@@ -107,6 +107,8 @@ struct ForYouFixture {
             quote("q2", "Ada Bell", "Paint the hallway", 64_000, "sent", days: 2),
             quote("q3", "Tom Reyes", "Fix the gate", 32_000, "viewed", days: 6)
                 .replacingOccurrences(of: #"["remind"]"#, with: #"[],"reminded_at":"\#(ago(60))""#),
+            quote("q4", "Nina Cole", "Stain the fence", 41_000, "sent", days: 1)
+                .replacingOccurrences(of: #"["remind"]"#, with: #"["remind"],"failed_text":{"message_id":"m4","send_again":true}"#),
         ]
         return try decode("[\(rows.joined(separator: ","))]")
     }

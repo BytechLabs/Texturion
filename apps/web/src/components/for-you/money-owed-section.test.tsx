@@ -109,6 +109,14 @@ it("reminds a customer, and says when that has been done", () => {
   expect(screen.getByText("Reminded")).toBeInstanceOf(Element);
 });
 
+it("says a request never arrived, and offers no reminder of it", () => {
+  world.rows = [owed({ failed_text: { message_id: "m1", send_again: true } })];
+  render(<MoneyOwedSection />);
+  expect(screen.getByText("Not delivered")).toBeInstanceOf(Element);
+  fireEvent.keyDown(screen.getByRole("button", { name: /Maria/ }), { key: "Enter" });
+  expect(screen.queryByRole("menuitem", { name: "Send a reminder" })).toBeNull();
+});
+
 it("opens the conversation from the row", () => {
   render(<MoneyOwedSection />);
   pick(/Maria/, "Open the conversation");

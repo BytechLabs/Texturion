@@ -2,6 +2,7 @@ package com.loonext.android.features.foryou
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -12,6 +13,7 @@ import androidx.compose.runtime.setValue
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.payments.MoneyOwed
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentRequest
@@ -60,23 +62,34 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
     val sending = changer?.remindingId == row.id
     val reminded = row.reminded_at != null && !row.can("remind")
     val since = parseServerTime(row.created_at)?.let { Duration.between(it, Instant.now()).toDays().coerceAtLeast(1) } ?: 1
-    val overdue = !sending && isLate(row)
+    // They never got the request, so a reminder of it says nothing. Sending it again is in the conversation.
+    val failed = !sending && row.failed_text != null
+    val overdue = !sending && !failed && isLate(row)
     MenuRow(
         title = row.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) } ?: row.description,
         detail = row.description.takeIf { row.contact != null },
         amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current),
         note = when {
             sending -> t("quotes.sending")
+            failed -> t("inbox.rowNotDelivered")
             reminded -> t("quotes.reminded")
             overdue -> t(if (since == 1L) "payments.forDay" else "payments.forDays", "days" to since.toString())
             else -> null
         },
-        noteColor = if (overdue) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
-        sign = if (reminded && !sending) Icons.AutoMirrored.Outlined.Send else null,
+        noteColor = when {
+            failed -> missedInk()
+            overdue -> warningInk()
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        sign = when {
+            failed -> Icons.Outlined.ErrorOutline
+            reminded && !sending -> Icons.AutoMirrored.Outlined.Send
+            else -> null
+        },
         busy = changer?.busyId == row.id,
         onOpen = onOpen,
         actions = buildList {
-            if (changer != null && row.can("remind")) add(LineAction(t("quotes.remind")) { changer.remind(row) })
+            if (changer != null && row.can("remind") && row.failed_text == null) add(LineAction(t("quotes.remind")) { changer.remind(row) })
             if (changer != null && row.can("mark_paid")) addAll(paidWays { changer.markPaid(row, it) })
         },
     )
@@ -116,7 +129,8 @@ internal fun OutstandingQuoteRow(
     onOpen: () -> Unit,
     onRemind: () -> Unit,
 ) {
-    val canRemind = quote.allowed_actions?.contains("remind") == true
+    val failed = !sending && quote.failed_text != null
+    val canRemind = quote.failed_text == null && quote.allowed_actions?.contains("remind") == true
     val reminded = quote.reminded_at != null && !canRemind
     val opened = quote.shownStatus(System.currentTimeMillis()) == QuoteStatus.VIEWED
     MenuRow(
@@ -127,13 +141,16 @@ internal fun OutstandingQuoteRow(
         note = t(
             when {
                 sending -> "quotes.sending"
+                failed -> "inbox.rowNotDelivered"
                 reminded -> "quotes.reminded"
                 opened -> "quotes.opened"
                 else -> "quotes.statusSent"
             },
         ),
+        noteColor = if (failed) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
         sign = when {
             sending -> null
+            failed -> Icons.Outlined.ErrorOutline
             reminded -> Icons.AutoMirrored.Outlined.Send
             opened -> Icons.Outlined.Visibility
             else -> null

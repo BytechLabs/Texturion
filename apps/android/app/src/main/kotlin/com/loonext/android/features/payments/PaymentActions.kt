@@ -64,10 +64,10 @@ class PaymentChanger(
     private val locale: String,
     private val onNotice: (String) -> Unit,
     private val onUndoable: (String, () -> Unit) -> Unit,
-    /** Sends the text that asked for it again. */
-    private val textAgain: suspend (messageId: String) -> Unit,
     /** Runs after every try: a refusal means somebody got there first. */
     private val onChanged: () -> Unit,
+    /** Sends the text that asked for it again. Only a conversation offers it. */
+    private val textAgain: suspend (messageId: String) -> Unit = {},
 ) {
     /** The row being changed, so its buttons wait. */
     var busyId by mutableStateOf<String?>(null)
