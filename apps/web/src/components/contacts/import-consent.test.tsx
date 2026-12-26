@@ -40,7 +40,6 @@ import {
 } from "@loonext/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ImportResult } from "@/lib/api/types";
-import { CONSENT_REFUSALS_FILENAME } from "@/lib/contacts/import-summary";
 import { ImportContactsDialog } from "./import-contacts-dialog";
 // #228: the attestation sentence moved into the catalogue, keyed by door.
 import { formatPhone } from "@/lib/format/phone";
@@ -177,12 +176,13 @@ async function importCard() {
   fireEvent.click(screen.getByRole("button", { name: "Import 1 contact" }));
 }
 
-/** What the workspace has to end up reading: why, and who. */
-function expectRefusalReported() {
-  expect(screen.getByText(CONTACT_IMPORT_CONSENT_REFUSED_NOTE)).toBeInstanceOf(Element);
-  expect(
-    screen.getByText(formatPhone(STOPPED)),
-  ).toBeInstanceOf(Element);
+/** What the workspace has to end up reading: that they stay blocked, why, and who. */
+function expectStaysOptedOut(who: string) {
+  expect(screen.getByText("1 stays opted out")).toBeInstanceOf(Element);
+  expect(screen.getByText("They asked you to stop texting them.")).toBeInstanceOf(Element);
+  expect(screen.getByText(who)).toBeInstanceOf(Element);
+  // They were imported, so nothing may read as if they weren't.
+  expect(screen.getByRole("dialog").textContent).not.toMatch(/refused|skipped/i);
 }
 
 describe("#248 the CSV wizard can satisfy the #226 gate", () => {
@@ -329,7 +329,7 @@ describe("#248 the device address book is asked it too", () => {
     fireEvent.click(screen.getByRole("button", { name: "Import 1 contact" }));
 
     await screen.findByText("2 added");
-    expectRefusalReported();
+    expectStaysOptedOut("Sam Okafor");
   });
 });
 
@@ -345,7 +345,7 @@ describe("#248 every door reports what the attestation could not cover", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Import 2 contacts$/ }));
 
     await screen.findByText("2 added");
-    expectRefusalReported();
+    expectStaysOptedOut("Sam Okafor");
   });
 
   it("CR-6: the .vcf summary says it too", async () => {
@@ -364,7 +364,7 @@ describe("#248 every door reports what the attestation could not cover", () => {
     await importCard();
 
     await screen.findByText("2 added");
-    expectRefusalReported();
+    expectStaysOptedOut(formatPhone(STOPPED));
   });
 
   it("CR-10: an import with nothing skipped still reports the refusal", async () => {
@@ -376,7 +376,7 @@ describe("#248 every door reports what the attestation could not cover", () => {
 
     await screen.findByText("2 added");
     expect(screen.queryByText("Left out")).toBeNull();
-    expectRefusalReported();
+    expectStaysOptedOut(formatPhone(STOPPED));
   });
 
   it("CR-8: an import that refused nothing says nothing", async () => {
@@ -393,69 +393,31 @@ describe("#248 every door reports what the attestation could not cover", () => {
     await importCard();
 
     await screen.findByText("2 added");
-    expect(screen.queryByText(CONTACT_IMPORT_CONSENT_REFUSED_NOTE)).toBeNull();
-    // The button, not just the sentence. With nothing refused there is no note
-    // to print, so a block that rendered anyway would still show no note — and
-    // this assertion is the one that notices it standing there empty, offering
-    // a download of nobody.
-    expect(
-      screen.queryByRole("button", { name: "Download the refused rows" }),
-    ).toBeNull();
+    expect(screen.queryByText(/opted out/)).toBeNull();
   });
 
-  it("CR-11: a count with no rows behind it says so, and offers no file", async () => {
-    // The two halves of the answer come from one array on the server today. If
-    // they ever stop agreeing, this block printed "40" over silence — no rows,
-    // no overflow line, because the overflow line lived inside a list that only
-    // rendered when there were rows — and offered a download that would hand
-    // back a header and nothing else.
-    answerWith(
-      vcardMutate,
-      refusedResult({ consent_refused: 40, consent_refusals: [] }),
-    );
+  it("CR-11: a count with no rows behind it still says how many", async () => {
+    answerWith(vcardMutate, refusedResult({ consent_refused: 40, consent_refusals: [] }));
     await importCard();
     await screen.findByText("2 added");
 
+    expect(screen.getByText("40 stay opted out")).toBeInstanceOf(Element);
     expect(screen.getByText("…and 40 more.")).toBeInstanceOf(Element);
-    expect(
-      screen.queryByRole("button", { name: "Download the refused rows" }),
-    ).toBeNull();
   });
 
-  it("CR-9: the download carries every refusal, not the fifty on screen", async () => {
-    // The list is capped and the audit row keeps only a count, so this file is
-    // the only surviving answer to "which of them?". A download that inherited
-    // the cap would lose the rest of them silently.
+  it("CR-9: every one of them can be seen, because this screen is where they are named", async () => {
     const many = Array.from({ length: 60 }, (_, i) => ({
       row: i + 2,
-      reason: contactImportConsentRefusedReason(
-        `+1416555${String(i).padStart(4, "0")}`,
-      ),
+      reason: contactImportConsentRefusedReason(`+1416555${String(i).padStart(4, "0")}`),
     }));
-    answerWith(
-      vcardMutate,
-      refusedResult({ consent_refused: 60, consent_refusals: many }),
-    );
+    answerWith(vcardMutate, refusedResult({ consent_refused: 60, consent_refusals: many }));
     await importCard();
     await screen.findByText("2 added");
+    expect(screen.queryByText("(416) 555-0059")).toBeNull();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Download the refused rows" }),
-    );
-
-    expect(download).toHaveBeenCalledOnce();
-    const [blob, filename] = download.mock.calls[0] as [Blob, string];
-    expect(filename).toBe(CONSENT_REFUSALS_FILENAME);
-    // #587: the byte-order mark, asserted on the BYTES. `blob.text()` decodes as
-    // UTF-8 and consumes the mark, so no text assertion below can see whether it
-    // is there — and its absence is exactly what makes an accented reason arrive
-    // as mojibake in the spreadsheet somebody opens this in.
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    expect(Array.from(bytes.slice(0, 3))).toEqual([0xEF, 0xBB, 0xBF]);
-
-    const csv = await blob.text();
-    expect(csv.split("\r\n")).toHaveLength(61); // header + every refusal
-    expect(csv).toContain(many[59].reason);
+    fireEvent.click(screen.getByRole("button", { name: "Show 55 more" }));
+    expect(screen.getByText("(416) 555-0059")).toBeInstanceOf(Element);
+    expect(screen.queryByRole("button", { name: /^Download/ })).toBeNull();
   });
 });
 
@@ -479,7 +441,9 @@ describe("the result of an import", () => {
     await importCard();
 
     await expect(screen.findByText("41 added, 3 updated")).resolves.toBeInstanceOf(Element);
+    expect(screen.getByText("Sam Okafor")).toBeInstanceOf(Element);
     expect(screen.getByText("415555 isn't a US or Canada number")).toBeInstanceOf(Element);
+    expect(screen.getByText("Card 2")).toBeInstanceOf(Element);
     expect(screen.getAllByText("No phone number")).toHaveLength(4);
 
     fireEvent.click(screen.getByRole("button", { name: "Show 1 more" }));

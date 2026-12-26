@@ -66,6 +66,8 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.NotificationItem
 import com.loonext.android.core.model.NotificationType
 import com.loonext.android.core.model.Page
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.AttentionDot
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
@@ -78,6 +80,9 @@ import com.loonext.android.ui.common.stepsAside
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.theme.BrandColor
+import com.loonext.android.ui.theme.isDarkTheme
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.contentOrNull
@@ -597,33 +602,21 @@ private fun iconFor(type: String): ImageVector = when (type) {
 private fun NotificationPauseNotice(pause: AlertPause?) {
     if (pause == null || !pause.anyPaused) return
 
-    val what = when {
-        pause.email_paused && pause.push_paused -> t("contactsTasks.notifPausedBoth")
-        pause.email_paused -> t("contactsTasks.notifPausedEmail")
-        else -> t("contactsTasks.notifPausedPush")
-    }
-    // When only one channel is spent, saying which is the difference between
-    // "we are broken" and "you are still covered".
-    val still = if (pause.email_paused && !pause.push_paused) {
-        t("contactsTasks.notifPausedStillPush")
-    } else {
-        ""
-    }
-    val body = timedText { time ->
-        val resumes = pause.resets_at
-            ?.let { t("contactsTasks.notifPausedResumes", "when" to time(it)) }
-            ?: ""
-        t(
-            "contactsTasks.notifPausedBody",
-            "what" to what,
-            "still" to still,
-            "resumes" to resumes,
-        )
-    }
+    // Only the emails: this phone still rings, so the sentence says only what stops.
+    val key = if (pause.push_paused) "contactsTasks.notifPaused" else "contactsTasks.notifPausedEmail"
+    val locale = LocalAppLocale.current
+    val tomorrow = t("contactsTasks.onTomorrow")
+    val body = timedText(
+        label = { iso ->
+            parseServerTime(iso)?.let { TimestampFormat.clock(it, ZoneId.systemDefault(), locale) } ?: tomorrow
+        },
+    ) { time -> t(key, "when" to time(pause.resets_at)) }
 
+    // Amber, not red: nothing is wrong.
+    val isDark = isDarkTheme()
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.errorContainer,
+        color = if (isDark) BrandColor.DarkAmberBg else BrandColor.AmberBg,
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp),
@@ -631,7 +624,7 @@ private fun NotificationPauseNotice(pause: AlertPause?) {
         Text(
             body.visible,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onErrorContainer,
+            color = if (isDark) BrandColor.DarkAmber else BrandColor.Amber,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).spokenAs(body),
         )
     }

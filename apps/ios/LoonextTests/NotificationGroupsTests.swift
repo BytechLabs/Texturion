@@ -110,11 +110,29 @@ final class NotificationGroupsTests: XCTestCase {
     }
 
     func testTheListInBothThemes() async throws {
+        try await keepList("notifications")
+    }
+
+    func testTheListWhileAlertsArePausedInBothThemes() async throws {
+        let midnight = ISO8601DateFormatter().string(
+            from: Calendar.current.startOfDay(for: Date(timeIntervalSinceNow: 86_400))
+        )
+        for (name, isPushPaused, locale) in [
+            ("notifications paused", true, MessageLocale.en),
+            ("notifications paused french", true, MessageLocale.frCA),
+            ("notifications emails paused", false, MessageLocale.en),
+        ] {
+            let pause = #","alert_pause":{"email_paused":true,"push_paused":\#(isPushPaused),"resets_at":"\#(midnight)"}"#
+            try await keepList(name, pause: pause, locale: locale)
+        }
+    }
+
+    private func keepList(_ name: String, pause: String = "", locale: String = MessageLocale.en) async throws {
         try await keepPictures(
-            "notifications", height: 620,
+            name, height: 620,
             answers: [
                 "GET /v1/notifications": Self.feed,
-                "GET /v1/notifications/unread-count": #"{"count":3}"#,
+                "GET /v1/notifications/unread-count": #"{"count":3\#(pause)}"#,
             ],
             until: "GET /v1/notifications/unread-count"
         ) { server in
@@ -126,6 +144,7 @@ final class NotificationGroupsTests: XCTestCase {
                 onOpenTask: { _ in },
                 onOpenWebhooks: {}
             )
+            .environment(\.appLocale, locale)
         }
     }
 

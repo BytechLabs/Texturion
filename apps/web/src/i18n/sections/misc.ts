@@ -128,13 +128,9 @@ export const miscEn = {
   pushOfferInFeed: "Get these when Loonext isn’t open.",
 
   /* Notifications — the daily-ceiling notice (#343, pause-notice.tsx) */
-  alertsPausedAll: "Notifications are paused",
-  alertsPausedEmail: "Email alerts are paused",
-  alertsPausedPush: "Push alerts are paused",
-  alertsPausedStillPush: "You're still getting push.",
-  alertsPausedBody:
-    "{what} for today. This workspace hit its daily limit.{still} They resume",
-  alertsPausedBodyEnd: ". Your messages are all still here.",
+  alertsPaused: "You've had a lot of alerts today, so the rest wait here until {when}.",
+  alertsPausedEmail:
+    "You've had a lot of email alerts today, so the emails stop until {when}.",
 
   /* Push on this device, on /settings/notifications */
   pushCheckingAria: "Checking push notifications",
@@ -403,14 +399,10 @@ export const miscFr: Translated<typeof miscEn> = {
   notifShowOlder: "Afficher les plus anciennes",
   pushOfferInFeed: "Recevez-les même quand Loonext n’est pas ouvert.",
 
-  alertsPausedAll: "Les notifications sont en pause",
-  alertsPausedEmail: "Les alertes par courriel sont en pause",
-  alertsPausedPush: "Les alertes push sont en pause",
-  alertsPausedStillPush: "Vous recevez encore les alertes push.",
-  alertsPausedBody:
-    "{what} pour aujourd'hui. Cet espace de travail a atteint sa limite " +
-    "quotidienne.{still} Elles reprennent",
-  alertsPausedBodyEnd: ". Vos messages sont tous encore là.",
+  alertsPaused:
+    "Vous avez reçu beaucoup d’alertes aujourd’hui, les suivantes vous attendent ici jusqu’à {when}.",
+  alertsPausedEmail:
+    "Vous avez reçu beaucoup d’alertes par courriel aujourd’hui, les courriels s’arrêtent jusqu’à {when}.",
 
   pushCheckingAria: "Vérification des notifications poussées",
   pushIosInstall:

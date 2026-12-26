@@ -168,14 +168,18 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.i18n.LocalAppLocale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performScrollToNode
 import com.loonext.android.core.contacts.ContactImportKind
 import com.loonext.android.core.contacts.ImportColumns
+import com.loonext.android.core.contacts.VCardProperties
 import com.loonext.android.core.model.ContactTag
 import com.loonext.android.core.model.ImportResult
 import com.loonext.android.core.model.NotificationItem
 import com.loonext.android.core.model.NotificationType
 import com.loonext.android.features.contacts.ImportColumnsSheet
+import com.loonext.android.features.contacts.ImportPropertiesSheet
 import com.loonext.android.features.contacts.ImportReport
 import com.loonext.android.features.contacts.ImportReportSheet
 import com.loonext.android.features.notifications.NotificationsScreen
@@ -184,6 +188,8 @@ import com.loonext.android.core.model.MessageLocale
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /**
  * Pictures of the phone, for the issues that close on "somebody looked".
@@ -1358,6 +1364,37 @@ class IssueEvidenceScreenshotTest {
         compose.onNodeWithContentDescription("Filter").performClick()
         waitForText("Sort by")
     }) { contacts() }
+    @Test fun `contacts sorted`() = shoot("contacts-sorted", dark = false, afterShow = {
+        extraJson["/v1/contacts"] = page(contactRows().sortedBy { it.phone_e164 })
+        waitForText("Dana Reyes is here twice")
+        compose.onNodeWithContentDescription("Filter").performClick()
+        choose("Recently added")
+    }) { contacts() }
+    @Test fun `contacts filtered`() = shoot("contacts-filtered", dark = false, afterShow = {
+        extraJson["/v1/contacts"] = page(
+            contactRows().filter { it.id in listOf("p3", "p12") }.map { it.copy(tags = listOf(ContactTag("tg2", "Landlord"))) },
+        )
+        waitForText("Dana Reyes is here twice")
+        compose.onNodeWithContentDescription("Filter").performClick()
+        choose("Landlord")
+    }) { contacts() }
+    /** Presses one answer in the Filter sheet and goes back to the list. */
+    private fun choose(answer: String) {
+        waitForText("Sort by")
+        compose.onNode(hasText(answer) and isSelectable()).performClick()
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+        }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.waitForIdle()
+            compose.onAllNodes(hasText("Sort by")).fetchSemanticsNodes().isEmpty()
+        }
+    }
+    @Test fun `contacts from this phone`() = shoot("contacts-from-phone", dark = false, afterShow = {
+        waitForText("Dana Reyes is here twice")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Show contacts from this phone"))
+    }) { contacts() }
     @Test fun `contacts picking`() = shoot("contacts-picking", dark = false, afterShow = {
         compose.onNodeWithText("Priya Nair").performTouchInput { longClick(topCenter + Offset(0f, 8f)) }
         compose.onNodeWithText("Marcus Bell").performClick()
@@ -1385,7 +1422,34 @@ class IssueEvidenceScreenshotTest {
     fun `import columns in French`() = shoot("import-columns-fr", dark = false, heightDp = 800, widthDp = 360) {
         CompositionLocalProvider(LocalAppLocale provides MessageLocale.FR_CA) { importColumns() }
     }
-    @Test fun `import result`() = shoot("import-result", dark = false) {
+    @Test @Config(qualifiers = "w390dp-h1400dp-xhdpi")
+    fun `import cards`() = shoot("import-cards", dark = false, heightDp = 1400) {
+        val file = """
+            BEGIN:VCARD
+            FN:Dana Reyes
+            TEL;TYPE=CELL:+14155550104
+            NOTE:Call after 5
+            URL:danareyes.example
+            BDAY:1984-04-12
+            CATEGORIES:Customer
+            X-SPAM-SCORE:0
+            END:VCARD
+        """.trimIndent()
+        ImportPropertiesSheet(VCardProperties.review(file.toByteArray()), onDismiss = {}, onConfirm = { _, _ -> })
+    }
+    @Test fun `import result`() = shoot("import-result", dark = false) { importResult() }
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h800dp-xhdpi")
+    fun `import result in French`() = shoot("import-result-fr", dark = false, heightDp = 800, widthDp = 360) {
+        CompositionLocalProvider(LocalAppLocale provides MessageLocale.FR_CA) { importResult() }
+    }
+
+    @Composable
+    private fun importResult() {
+        val leftOut = listOf(4 to "no phone number", 9 to "invalid phone: 555-0142", 12 to "invalid phone: 0151 555 0199",
+            17 to "duplicate phone in file: +14155550104", 23 to "no phone number", 31 to "no phone number", 38 to "no phone number")
+        val optedOut = listOf(6, 21).map {
+            ImportResult.ImportRowError(it, "already opted out, consent not recorded: +141555501$it")
+        }
         ImportReportSheet(
             ImportReport(
                 ContactImportKind.CSV,
@@ -1393,10 +1457,11 @@ class IssueEvidenceScreenshotTest {
                     imported = 41,
                     updated = 3,
                     skipped = 7,
-                    errors = listOf(4, 9, 12, 17, 23, 31, 38).map {
-                        ImportResult.ImportRowError(it, "Not a US or Canada phone number.")
-                    },
+                    errors = leftOut.map { (row, reason) -> ImportResult.ImportRowError(row, reason) },
+                    consent_refused = 2,
+                    consent_refusals = optedOut,
                 ),
+                names = mapOf(4 to "Kofi Mensah", 6 to "Sam Okafor", 9 to "Ruth Adler", 12 to "Lena Fischer", 17 to "Dana Reyes"),
             ),
             onDismiss = {},
         )
@@ -1405,18 +1470,17 @@ class IssueEvidenceScreenshotTest {
     @Composable
     private fun importColumns() {
         val file = """
-            Mobile,Full name,Status,Street,Do not text
-            +14155550104,Dana Reyes,Customer,14 Alder Street,
-            +14155550177,Priya Nair,Lead,88 Alder Street,yes
-            +14155550188,Sam Okafor,Past customer,9 Mill Road,
+            Mobile,Full name,Status,Balance,Street,Do not text
+            +14155550104,Dana Reyes,Customer,0,14 Alder Street,
+            +14155550177,Priya Nair,Lead,0,88 Alder Street,yes
+            +14155550188,Sam Okafor,Past customer,240,9 Mill Road,
         """.trimIndent()
         val columns = ImportColumns.plan(file.toByteArray())!!.columns
         // The last one is guessed, so its note shows without a press.
         ImportColumnsSheet(columns, onDismiss = {}, onConfirm = { _, _ -> })
     }
 
-    @Composable
-    private fun contacts() {
+    private fun contactRows(): List<Contact> {
         val now = java.time.Instant.now()
         fun person(
             id: String,
@@ -1433,7 +1497,7 @@ class IssueEvidenceScreenshotTest {
             opted_out = optedOut,
             tags = tags.map { ContactTag(it, it) },
         )
-        val rows = listOf(
+        return listOf(
             person("p1", "Dana Reyes", "0104", 2, "VIP"),
             person("p2", "Priya Nair", "0177", 5),
             person("p3", "Aaron Whitfield", "0118", 26, "Property manager", "Net 30", "Gate code"),
@@ -1449,24 +1513,49 @@ class IssueEvidenceScreenshotTest {
             person("p13", "Kofi Mensah", "0131", 1500),
             person("p14", "Ruth Adler", "0193", 2600),
         )
+    }
+
+    private fun page(rows: List<Contact>) = Json.encodeToString(Page(rows, null))
+
+    @Composable
+    private fun contacts() {
         extraJson["/v1/contacts/duplicates"] = """{"data":[{"contact_a":"p1","name_a":"Dana Reyes",
             "phone_a":"+14155550104","contact_b":"p7","name_b":"Dana Reyes","phone_b":"+14155550105","reason":"same_name"}]}"""
         graph.storeCache.flowOf<ContactsSnapshot>(CacheKeys.contacts("co_1")).value =
-            ContactsSnapshot(rows, null)
+            ContactsSnapshot(contactRows(), null)
         ContactsTab(graph = graph, companyId = "co_1", me = previewMe(), onOpenBlockedNumbers = {})
     }
 
     // --- 14. notifications ----------------------------------------------------------------
 
-    @Test fun `notifications light`() = shoot("notifications", dark = false, settle = true) { notifications() }
-    @Test fun `notifications dark`() = shoot("notifications", dark = true, settle = true) { notifications() }
+    @Test fun `notifications light`() = shoot("notifications", dark = false, settle = true) { notificationList() }
+    @Test fun `notifications dark`() = shoot("notifications", dark = true, settle = true) { notificationList() }
     @Test @Config(qualifiers = "fr-rCA-w360dp-h800dp-xhdpi")
     fun `notifications in French`() = shoot("notifications-fr", dark = false, heightDp = 800, widthDp = 360, settle = true) {
-        CompositionLocalProvider(LocalAppLocale provides MessageLocale.FR_CA) { notifications() }
+        CompositionLocalProvider(LocalAppLocale provides MessageLocale.FR_CA) { notificationList() }
+    }
+
+    @Test fun `notifications paused`() = shoot("notifications-paused", dark = false, settle = true) {
+        notificationList(paused(email = true, push = true))
+    }
+    @Test fun `notifications paused email`() = shoot("notifications-paused-email", dark = false, settle = true) {
+        notificationList(paused(email = true, push = false))
+    }
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h800dp-xhdpi")
+    fun `notifications paused in French`() =
+        shoot("notifications-paused-fr", dark = false, heightDp = 800, widthDp = 360, settle = true) {
+            CompositionLocalProvider(LocalAppLocale provides MessageLocale.FR_CA) {
+                notificationList(paused(email = true, push = true))
+            }
+        }
+
+    private fun paused(email: Boolean, push: Boolean): String {
+        val midnight = ZonedDateTime.now().toLocalDate().plusDays(1).atStartOfDay(ZonedDateTime.now().zone).toInstant()
+        return ""","alert_pause":{"email_paused":$email,"push_paused":$push,"resets_at":"$midnight"}"""
     }
 
     @Composable
-    private fun notifications() {
+    private fun notificationList(pause: String = "") {
         val noon = ZonedDateTime.now().withHour(12)
         fun item(id: String, type: String, name: String?, daysAgo: Long, minute: Int, unread: Boolean = false) =
             NotificationItem(
@@ -1489,7 +1578,7 @@ class IssueEvidenceScreenshotTest {
             item("n7", NotificationType.MENTION, "Sam Okafor", 3, 20),
             item("n8", NotificationType.ASSIGNED, "Marcus Bell", 5, 20),
         )
-        extraJson["/v1/notifications/unread-count"] = """{"count":3}"""
+        extraJson["/v1/notifications/unread-count"] = """{"count":3$pause}"""
         graph.storeCache.flowOf<Page<NotificationItem>>(CacheKeys.notifications("co_1")).value = Page(items, null)
         NotificationsScreen(
             graph, "co_1", "usr_1",

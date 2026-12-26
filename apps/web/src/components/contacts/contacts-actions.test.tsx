@@ -73,12 +73,16 @@ describe(ContactsActions, () => {
     expect(onImport).toHaveBeenCalledOnce();
   });
 
-  it("shows a member only what they can do", () => {
-    expect(openMenu({ onSelect })).toEqual(["Select"]);
+  it("is just the one button for somebody who can only select", () => {
+    onSelect.mockReset();
+    render(<ContactsActions canPick canExport={false} query="" onSelect={onSelect} />);
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    expect(onSelect).toHaveBeenCalledOnce();
   });
 
   it("has nothing to select when there is nobody", () => {
-    openMenu({ onSelect, canPick: false });
+    openMenu({ onSelect, onImport, canPick: false });
     expect(screen.getByRole("menuitem", { name: "Select" }).getAttribute("aria-disabled")).toBe(
       "true",
     );

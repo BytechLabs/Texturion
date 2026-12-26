@@ -341,6 +341,7 @@ describe("picking contacts", () => {
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Select" }));
     expect(screen.getByText("0 selected")).toBeDefined();
+    expect(screen.queryByText("Dana is here twice")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all 2" }));
     expect(screen.getByText("2 selected")).toBeDefined();
   });

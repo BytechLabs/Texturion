@@ -81,16 +81,10 @@ describe(NotificationFeed, () => {
     expect(screen.getByText("Mark all read").className).not.toContain("invisible");
   });
 
-  it("leaves out its title, and an empty line with it, where the page has it already", () => {
-    const { rerender } = render(<NotificationFeed active hasTitle={false} onNavigate={vi.fn()} />);
+  it("leaves the title and Mark all read to the row that opened it", () => {
+    state.count = 1;
+    render(<NotificationFeed active isInline onNavigate={vi.fn()} />);
     expect(screen.queryByText("Notifications")).toBeNull();
     expect(screen.queryByText("Mark all read")).toBeNull();
-
-    state.count = 1;
-    rerender(<NotificationFeed active hasTitle={false} onNavigate={vi.fn()} />);
-    expect(screen.getByText("Mark all read").className).not.toContain("invisible");
-    state.count = 0;
-    rerender(<NotificationFeed active hasTitle={false} onNavigate={vi.fn()} />);
-    expect(screen.getByText("Mark all read").className).toContain("invisible");
   });
 });

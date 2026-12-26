@@ -1,11 +1,13 @@
 import SwiftUI
 import UIKit
 
-/// One finished import, kept with its kind so skipped rows label honestly.
-private struct ImportReport: Identifiable {
+/// One finished import, kept with its kind so a row without a name is called what it is.
+struct ImportReport: Identifiable {
     let id = UUID()
     let kind: ContactImportKind
     let result: ImportResult
+    /// Who the rows the server mentions are, from `ImportNames`.
+    let names: [Int: String]
 }
 
 /// One import the server refused outright: nothing was written.
@@ -35,7 +37,7 @@ private struct NoticeUndo {
 /// CSV export (respecting the live search, handed to the system share sheet
 /// so it can be AirDropped/messaged/mailed or saved to Files), and
 /// owner/admin CSV + vCard imports (fileImporter) with a
-/// per-row skipped-rows report.
+/// report of who was left out.
 ///
 /// A row tap routes `AppRouter.openContactId` up to the shell, which pushes
 /// `ContactDetailView` ABOVE the tab shell (#186 — no pill on the detail); the
@@ -455,6 +457,8 @@ struct ContactsTab: View {
         (fieldFilter == nil ? 0 : 1) + (tagFilter == nil ? 0 : 1)
     }
 
+    private var isFiltered: Bool { contactFilterCount > 0 }
+
     private var contactFilterChips: [ActiveFilterChip] {
         var chips: [ActiveFilterChip] = []
         if let id = tagFilter {
@@ -494,7 +498,7 @@ struct ContactsTab: View {
         if !debouncedQ.isEmpty {
             return t("contactsTasks.noMatchesFor", ["query": debouncedQ])
         }
-        if fieldFilter != nil || tagFilter != nil {
+        if isFiltered {
             return t(contactFilterEmptyTitle)
         }
         return t("contactsTasks.contactsEmpty")
@@ -529,6 +533,7 @@ struct ContactsTab: View {
                             companyId: companyId,
                             contacts: rows,
                             isPicking: isSelecting,
+                            isNarrowed: isFiltered || !debouncedQ.isEmpty,
                             onMerged: offerUnmerge
                         )
                     }
@@ -587,8 +592,11 @@ struct ContactsTab: View {
             : Array(matches.prefix(devicePreviewRows))
 
         VStack(alignment: .leading, spacing: 0) {
-            if !deviceAuthorized {
-                PaperCard { devicePhoneAsk.padding(.horizontal, 15) }
+            if isFiltered {
+                // They carry no tags or answers, so a filter has nothing to find here.
+                EmptyView()
+            } else if !deviceAuthorized {
+                PhoneContactsAsk { deviceAuthorized = await DeviceContactsAccess.request() }
                     .disabled(isSelecting)
             } else if !visible.isEmpty {
                 SectionHeader(label: t("contactsTasks.onThisPhone"))
@@ -612,23 +620,6 @@ struct ContactsTab: View {
         .padding(.horizontal, 18)
         .padding(.top, 10)
         .padding(.bottom, 28 + MainAction.size)
-    }
-
-    /// The system asks once. After a no, the only way is its own Settings app.
-    private var devicePhoneAsk: some View {
-        let canAsk = DeviceContactsAccess.canAsk
-        let detail = t(canAsk ? "contactsTasks.stayOnPhone" : "contactsTasks.contactsNeedSettings")
-        return ItemRow(
-            title: t("contactsTasks.showPhoneContacts"),
-            detail: TimedText(visible: detail, spoken: detail),
-            isExternal: !canAsk
-        ) {
-            if canAsk {
-                Task { deviceAuthorized = await DeviceContactsAccess.request() }
-            } else if let settings = URL(string: UIApplication.openSettingsURLString) {
-                UIApplication.shared.open(settings)
-            }
-        }
     }
 
     /// One row of the phone's own address book.
@@ -953,7 +944,8 @@ struct ContactsTab: View {
                         replaceDetails: candidate.replaceDetails
                     )
                 }
-                importReport = ImportReport(kind: candidate.kind, result: result)
+                let names = await Task.detached { ImportNames.of(candidate, result) }.value
+                importReport = ImportReport(kind: candidate.kind, result: result, names: names)
                 refreshKey += 1
             } catch {
                 // #248: an import the server REFUSED is a terminal answer
@@ -1000,6 +992,35 @@ struct ContactSquareAvatar: View {
             shape: AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)),
             tint: tint
         )
+    }
+}
+
+/// Where the phone's own contacts would show. The system asks once: after a no, the only way is
+/// its own Settings app.
+private struct PhoneContactsAsk: View {
+    let request: @MainActor () async -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        let canAsk = DeviceContactsAccess.canAsk
+        let detail = AppStrings.translate(
+            appLocale, canAsk ? "contactsTasks.stayOnPhone" : "contactsTasks.contactsNeedSettings"
+        )
+        PaperCard {
+            ItemRow(
+                title: AppStrings.translate(appLocale, "contactsTasks.showPhoneContacts"),
+                detail: TimedText(visible: detail, spoken: detail),
+                isExternal: !canAsk
+            ) {
+                if canAsk {
+                    Task { await request() }
+                } else if let settings = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(settings)
+                }
+            }
+            .padding(.horizontal, 15)
+        }
     }
 }
 
@@ -1232,43 +1253,64 @@ struct CreateContactSheet: View {
     }
 }
 
-/// What the file did, in one line, then only what somebody has to look at (#248: a refused
-/// consent is always one of those). It opens once, so what the server reported about a person
-/// is either here or nowhere.
+/// What the file did, in one line, then only what somebody has to look at. It opens once, so what
+/// the server reported about a person is either here or nowhere.
 @MainActor
-private struct ImportReportSheet: View {
+struct ImportReportSheet: View {
     let report: ImportReport
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dismiss) private var dismiss
+
+    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     var body: some View {
-        let consent = ImportConsentOutcome(report.result)
-        SettingSheet(title: report.result.resultLine(appLocale)) {
-            // First: a row that was left out can be fixed in the file, and this can't.
-            if !consent.isEmpty {
-                part(
-                    consent.localizedHeading(locale: appLocale),
-                    note: consent.localizedNote(locale: appLocale)
-                ) {
-                    ImportRowList(
-                        rows: consent.rows,
-                        kind: report.kind,
-                        unlistedLine: consent.localizedUnlistedLine(locale: appLocale)
-                    )
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    // On the page, because a bar would cut the largest numbers short.
+                    Text(report.result.resultLine(appLocale))
+                        .font(.display(24))
+                        .foregroundStyle(BrandColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    parts
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                SheetMainAction {
+                    Button(t("contactsTasks.done")) { dismiss() }
                 }
             }
-            if !report.result.errors.isEmpty {
-                part(AppStrings.translate(
-                    appLocale, "contactsTasks.importLeftOut",
-                    ["count": groupDigits(report.result.skipped, locale: appLocale)]
-                )) {
-                    ImportRowList(rows: report.result.errors, kind: report.kind)
-                }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    @ViewBuilder
+    private var parts: some View {
+        let result = report.result
+        let stays = ImportStaysOptedOut(result)
+        // First: a row that was left out can be fixed in the file, and this can't.
+        if !stays.isEmpty {
+            part(stays.title(appLocale), note: t("contactsTasks.importAskedToStop")) {
+                ImportRowList(
+                    rows: stays.rows, report: report, hasReason: false,
+                    unlistedLine: stays.unlistedLine(appLocale)
+                )
             }
-            if !report.result.detail_warnings.isEmpty {
-                part(AppStrings.translate(appLocale, "contactsTasks.importDetailWarnings")) {
-                    ImportRowList(rows: report.result.detail_warnings, kind: report.kind)
-                }
+        }
+        if !result.errors.isEmpty {
+            part(t("contactsTasks.importLeftOut")) {
+                ImportRowList(rows: result.errors, report: report)
+            }
+        }
+        if !result.detail_warnings.isEmpty {
+            part(t("contactsTasks.importDetailWarnings")) {
+                ImportRowList(rows: result.detail_warnings, report: report)
             }
         }
     }
@@ -1276,7 +1318,7 @@ private struct ImportReportSheet: View {
     private func part(
         _ title: String, note: String? = nil, @ViewBuilder rows: () -> some View
     ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.golos(15, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
@@ -1291,14 +1333,15 @@ private struct ImportReportSheet: View {
             rows()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 20)
     }
 }
 
-/// The server's reason for each row, folded after five.
+/// Who, with the reason under it, folded after five. Somebody without a name is their number, or
+/// "Row 12".
 private struct ImportRowList: View {
     let rows: [ImportResult.ImportRowError]
-    let kind: ContactImportKind
+    let report: ImportReport
+    var hasReason = true
     /// Said when the server counted more than it named.
     var unlistedLine: String?
 
@@ -1311,10 +1354,7 @@ private struct ImportRowList: View {
     var body: some View {
         let shown = isShowingAll ? rows : Array(rows.prefix(Self.shownAtFirst))
         ForEach(shown.indices, id: \.self) { index in
-            Text(kind.rowLine(shown[index], locale: appLocale))
-                .fixedSize(horizontal: false, vertical: true)
-                .font(.golos(13))
-                .foregroundStyle(BrandColor.ink)
+            line(shown[index])
         }
         if rows.count > shown.count {
             Button(AppStrings.translate(
@@ -1327,8 +1367,28 @@ private struct ImportRowList: View {
             Text(unlistedLine)
                 .font(.golos(13))
                 .foregroundStyle(BrandColor.muted600)
-                .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func line(_ row: ImportResult.ImportRowError) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(who(row))
+                .font(.golos(15))
+                .foregroundStyle(BrandColor.ink)
+            if hasReason {
+                Text(ImportNames.reasonLine(row.reason, locale: appLocale))
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted600)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func who(_ row: ImportResult.ImportRowError) -> String {
+        report.names[row.row]
+            ?? ImportNames.number(in: row.reason).map { formatPhone($0) }
+            ?? report.kind.rowName(row.row, locale: appLocale)
     }
 }
 
@@ -1430,8 +1490,8 @@ private struct ContactsSearchRow: View {
 /// audit and the #733 screenshots: the real header, search row and rows, and the New
 /// contact button. No network, no controller.
 @MainActor
-func contactsListFixture(picked: Set<String>? = nil) -> some View {
-    ContactsAuditScreen(picked: picked)
+func contactsListFixture(picked: Set<String>? = nil, tag: String? = nil) -> some View {
+    ContactsAuditScreen(picked: picked, tag: tag)
 }
 
 /// Fourteen people: three with tags, one opted out, one without a name, one here twice.
@@ -1472,27 +1532,25 @@ func contactsForPicturesFixture() -> [Contact] {
 @MainActor
 private struct ContactsAuditScreen: View {
     let picked: Set<String>?
+    /// The tag the list is narrowed to.
+    let tag: String?
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        let contacts = contactsForPicturesFixture()
+        let contacts = contactsForPicturesFixture().filter { contact in
+            tag == nil || contact.tags?.contains { $0.name == tag } == true
+        }
         VStack(spacing: 0) {
             ContactsHeaderBar(
                 isPicking: picked != nil, onSelect: {}, onImport: {}, onExport: {}, onBlockedNumbers: {}
             )
-            ContactsSearchRow(query: .constant(""), filterCount: 0, onFilter: {})
+            ContactsSearchRow(query: .constant(""), filterCount: tag == nil ? 0 : 1, onFilter: {})
+            ActiveFilterChips(
+                chips: tag.map { [ActiveFilterChip(id: "tag", label: $0) {}] } ?? [], onClearAll: {}
+            )
             ScrollView {
-                DuplicatePairRows(
-                    pairs: [
-                        DuplicatePair(
-                            contact_a: "0104", name_a: "Dana Reyes", phone_a: "+14155550104",
-                            contact_b: "0105", name_b: "Dana Reyes", phone_b: "+14155550105",
-                            reason: ""
-                        )
-                    ],
-                    onOpen: { _ in }
-                )
+                if tag == nil { duplicates }
                 PaperCard {
                     VStack(spacing: 0) {
                         ForEach(contacts, id: \.id) { contact in
@@ -1503,6 +1561,11 @@ private struct ContactsAuditScreen: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 6)
+                VStack {
+                    if tag == nil { PhoneContactsAsk {} }
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 22)
                 .padding(.bottom, 28 + MainAction.size)
             }
         }
@@ -1513,6 +1576,20 @@ private struct ContactsAuditScreen: View {
             label: AppStrings.translate(appLocale, "contactsTasks.newContact"),
             isVisible: picked == nil
         ) {}
+    }
+
+    private var duplicates: some View {
+        DuplicatePairRows(
+            pairs: [
+                DuplicatePair(
+                    contact_a: "0104", name_a: "Dana Reyes", phone_a: "+14155550104",
+                    contact_b: "0105", name_b: "Dana Reyes", phone_b: "+14155550105",
+                    reason: ""
+                )
+            ],
+            onOpen: { _ in }
+        )
+        .stepsAside(isPicking: picked != nil)
     }
 
     private func row(_ contact: Contact) -> some View {

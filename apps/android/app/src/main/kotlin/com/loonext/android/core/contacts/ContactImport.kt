@@ -190,26 +190,33 @@ object ContactImport {
         )
 
     /**
-     * #248 — the heading over the rows whose attestation the server refused.
-     *
-     * The server sends its own sentence about what a refusal MEANS, and that
-     * sentence is rendered verbatim beside this one. This says only how BIG it
-     * is, because a count is the one thing a sentence written before the import
-     * cannot know and the first thing anybody asks.
-     *
-     * Derived from the server's number rather than typed, so a report can never
-     * say "3 customers" over four rows.
+     * #248 - people the file brought in who had asked this business to stop. They are in the list
+     * and stay blocked, so this never calls them left out.
      */
-    fun consentRefusedHeadline(count: Int, locale: String? = null): String =
-        AppStrings.translate(
+    fun staysOptedOutTitle(count: Int, locale: String? = null): String = AppStrings.translate(
+        locale,
+        if (count == 1) "contactsTasks.importStaysOptedOutOne" else "contactsTasks.importStaysOptedOutMany",
+        mapOf("count" to grouped(count, locale)),
+    )
+
+    /** The server's reason for leaving a row out, in the reader's words where this app knows it. */
+    fun reasonLine(reason: String, locale: String? = null): String = when {
+        reason == "no phone number" || reason == "invalid phone: (empty)" ->
+            AppStrings.translate(locale, "contactsTasks.reasonNoNumber")
+        reason.startsWith(BAD_NUMBER) -> AppStrings.translate(
             locale,
-            if (count == 1) {
-                "contactsTasks.importOptedOutOne"
-            } else {
-                "contactsTasks.importOptedOutMany"
-            },
-            mapOf("count" to count.toString()),
+            "contactsTasks.reasonBadNumber",
+            mapOf("number" to reason.removePrefix(BAD_NUMBER)),
         )
+        reason.startsWith("duplicate phone in file") ->
+            AppStrings.translate(locale, "contactsTasks.reasonRepeated")
+        else -> reason
+    }
+
+    /** The number at the end of a reason, for a row without a name. */
+    fun numberIn(reason: String): String? = Regex("""\+\d+$""").find(reason)?.value
+
+    private const val BAD_NUMBER = "invalid phone: "
 
     private fun grouped(count: Int, locale: String?): String =
         String.format(if (locale == MessageLocale.FR_CA) Locale.CANADA_FRENCH else Locale.US, "%,d", count)
@@ -305,6 +312,9 @@ object ContactImport {
 
         /** Shown while anything is unanswered, so the disabled button has a reason. */
         const val UNANSWERED_HINT = "contactsTasks.importUnansweredColumns"
+
+        /** Answers what nobody answered yet with "ignore". Under the last one, never above. */
+        const val SKIP_THE_REST = "contactsTasks.importSkipTheRest"
 
         /** On a column the detector didn't recognise, until somebody answers for it. */
         const val NEEDS_ANSWER = "contactsTasks.importNotRecognised"
@@ -434,25 +444,47 @@ object ContactImport {
 
         const val CHOOSE = ContactImport.Columns.CHOOSE
 
+        /** What vCard calls a thing, and what a person does. */
+        private val NAMES = mapOf(
+            "ADR" to "contactsTasks.address",
+            "ANNIVERSARY" to "contactsTasks.vcardAnniversary",
+            "BDAY" to "contactsTasks.vcardBirthday",
+            "CATEGORIES" to "contactsTasks.vcardCategory",
+            "EMAIL" to "contactsTasks.importActionEmail",
+            "GENDER" to "contactsTasks.vcardGender",
+            "GEO" to "contactsTasks.vcardLocation",
+            "IMPP" to "contactsTasks.vcardChat",
+            "LANG" to "contactsTasks.vcardLanguage",
+            "LOGO" to "contactsTasks.vcardLogo",
+            "NICKNAME" to "contactsTasks.vcardNickname",
+            "NOTE" to "contactsTasks.vcardNote",
+            "ORG" to "contactsTasks.importActionBusinessName",
+            "PHOTO" to "contactsTasks.vcardPhoto",
+            "PRODID" to "contactsTasks.vcardMadeBy",
+            "RELATED" to "contactsTasks.vcardRelated",
+            "REV" to "contactsTasks.vcardLastChanged",
+            "ROLE" to "contactsTasks.vcardRole",
+            "TEL" to "contactsTasks.importActionPhone",
+            "TITLE" to "contactsTasks.vcardPosition",
+            "TZ" to "contactsTasks.vcardTimeZone",
+            "UID" to "contactsTasks.vcardCardId",
+            "URL" to "contactsTasks.vcardWebsite",
+            "X-ABLABEL" to "contactsTasks.vcardHeading",
+            "X-ABRELATEDNAMES" to "contactsTasks.vcardRelated",
+            "X-SOCIALPROFILE" to "contactsTasks.vcardSocial",
+        )
+
         /**
          * The property in words, where there are any. `TEL;TYPE` is what the phone wrote beside a
          * number. A name only one app uses is shown as the file has it.
          */
         fun nameLabel(property: String, locale: String? = null): String {
-            val name = property.substringBefore(';')
-            val words = when (name) {
-                "TEL" -> "contactsTasks.importActionPhone"
-                "EMAIL" -> "contactsTasks.importActionEmail"
-                "ADR" -> "contactsTasks.address"
-                "NOTE" -> "contactsTasks.notesField"
-                "ORG" -> "contactsTasks.importActionBusinessName"
-                "CATEGORIES" -> "contactsTasks.importActionTags"
-                else -> return property
-            }.let { AppStrings.translate(locale, it) }
-            return when (val parameter = property.substringAfter(';', "")) {
-                "" -> words
-                "TYPE" -> AppStrings.translate(locale, "contactsTasks.importTypeOf", mapOf("name" to words))
-                else -> "$words ($parameter)"
+            fun words(name: String) = NAMES[name]?.let { AppStrings.translate(locale, it) }
+            val name = words(property.substringBefore(';')) ?: return property
+            return when (val part = property.substringAfter(';', "")) {
+                "" -> name
+                "TYPE" -> AppStrings.translate(locale, "contactsTasks.importTypeOf", mapOf("name" to name))
+                else -> "$name (${words(part) ?: part})"
             }
         }
 

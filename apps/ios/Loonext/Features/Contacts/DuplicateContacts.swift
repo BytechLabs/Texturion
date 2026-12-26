@@ -8,8 +8,10 @@ struct DuplicateContactsRow: View {
     let companyId: String
     /// What the list has read, for what tells the two apart.
     let contacts: [Contact]
-    /// Stays where it is while rows are picked, so the list doesn't move.
+    /// Keeps its space while rows are picked, so the list doesn't move.
     let isPicking: Bool
+    /// Away while a search or a filter shows only some of the list.
+    let isNarrowed: Bool
     /// #695: with the id of the record that was folded in, which is what Undo acts on.
     let onMerged: @MainActor (ContactMergeResult, String) -> Void
 
@@ -20,9 +22,9 @@ struct DuplicateContactsRow: View {
     var body: some View {
         // Not a Group: the read below hangs off this view, which has to exist with nothing in it.
         VStack(spacing: 0) {
-            if !pairs.isEmpty {
+            if !pairs.isEmpty, !isNarrowed {
                 DuplicatePairRows(pairs: pairs) { merging = $0 }
-                    .disabled(isPicking)
+                    .stepsAside(isPicking: isPicking)
             }
         }
         .task(id: "\(companyId)|\(refreshKey)") {
@@ -109,20 +111,22 @@ func describeContact(_ name: String?, _ phone: String) -> String {
 }
 
 /// One of the two in a merge: the name, the number under it, and when they last wrote or called.
-/// A contact without a name goes by its number, which is then not said twice.
+/// A contact without a name goes by its number, which is then not said twice. `contact` is nil
+/// until it is read, and the empty line keeps its place.
 func mergeChoice(
-    id: String, name: String?, phone: String, lastActivityAt: String?, locale: String
+    id: String, name: String?, phone: String, contact: Contact?, locale: String
 ) -> ChoiceOption<String> {
     let number = formatPhone(phone)
     let name = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    let lastActive = lastActivityAt.map { at in
+    let activity: String = if let at = contact?.last_activity_at {
         AppStrings.translate(locale, "contactsTasks.lastActiveWhen", ["when": momentInWords(at, locale: locale)])
+    } else {
+        contact == nil ? "\u{00A0}" : AppStrings.translate(locale, "contactsTasks.noTextingActivity")
     }
-    let detail = [name.isEmpty ? nil : number, lastActive].compactMap { $0 }.joined(separator: "\n")
     return ChoiceOption(
         id,
         title: name.isEmpty ? number : name,
-        detail: detail.isEmpty ? nil : detail,
+        detail: name.isEmpty ? activity : "\(number)\n\(activity)",
         phoneNumber: name.isEmpty ? phone : nil
     )
 }
@@ -138,6 +142,8 @@ struct MergeContactsSheet: View {
     let onMerged: @MainActor (ContactMergeResult, String) -> Void
 
     @State private var survivorId: String
+    /// The ones the list has not read yet.
+    @State private var found: [String: Contact] = [:]
     @State private var isSaving = false
     @State private var error: String?
 
@@ -168,10 +174,21 @@ struct MergeContactsSheet: View {
             (pair.contact_a, pair.name_a, pair.phone_a),
             (pair.contact_b, pair.name_b, pair.phone_b),
         ].map { id, name, phone in
-            mergeChoice(
-                id: id, name: name, phone: phone,
-                lastActivityAt: contacts.first { $0.id == id }?.last_activity_at, locale: appLocale
-            )
+            mergeChoice(id: id, name: name, phone: phone, contact: contact(id), locale: appLocale)
+        }
+    }
+
+    private func contact(_ id: String) -> Contact? {
+        contacts.first { $0.id == id } ?? found[id]
+    }
+
+    private func readTheMissing() async {
+        for (id, phone) in [(pair.contact_a, pair.phone_a), (pair.contact_b, pair.phone_b)]
+        where contact(id) == nil {
+            let digits = phone.hasPrefix("+1") ? String(phone.dropFirst(2)) : phone
+            // Choosing works without it.
+            let page = try? await ContactsApi(api: mutations.api).contacts(companyId: companyId, q: digits)
+            found[id] = page?.data.first { $0.id == id }
         }
     }
 
@@ -193,6 +210,7 @@ struct MergeContactsSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
         }
+        .task { await readTheMissing() }
     }
 
     private func merge() {

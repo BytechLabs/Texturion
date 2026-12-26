@@ -2292,7 +2292,6 @@
    "visible": "all",
    "ids": [
     "workspace:language",
-    "ai:ai-catchup",
     "account:your-language",
     "usage:usage-counting"
    ]

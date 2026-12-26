@@ -290,6 +290,33 @@ describe("#248: a column nobody has answered stops the wizard", () => {
   });
 });
 
+describe("what the answers mean", () => {
+  it("explains Do not text under its own row, in words the reader accepts", async () => {
+    await openWith([
+      ["Phone", "Do Not Call", "Name"],
+      ["416-555-0199", "yes", "Ada"],
+    ]);
+    const note = screen.getByText(
+      "Rows marked yes or x are never texted. No or a blank changes nothing.",
+    );
+    expect(note.closest("li")?.contains(columnSelect("Do Not Call"))).toBe(true);
+    expect([readContactFlag("yes"), readContactFlag("x")]).toEqual([true, true]);
+    expect([readContactFlag("no"), readContactFlag("")]).toEqual([false, false]);
+  });
+
+  it("offers to skip the rest only while two or more have no answer", async () => {
+    await openWith([
+      ["Phone", "Job #", "Crew"],
+      ["416-555-0199", "J-1", "North"],
+    ]);
+    expect(screen.getByRole("button", { name: "Skip the rest" })).toBeInstanceOf(Element);
+    answer("Crew", CONTACT_IMPORT_IGNORE);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Skip the rest" })).toBeNull(),
+    );
+  });
+});
+
 describe("the columns we couldn't work out", () => {
   const MIXED = [
     ["Phone", "Name", "Job #"],
@@ -400,10 +427,10 @@ describe("#248 H1: a guess is not an answer, so a guessed column is on screen to
     // heard of. They are rendered by different branches, and the branch for the
     // claimed one is the branch that did not exist.
     await openWith([
-      ["Phone", "Notes", "Job #"],
-      ["416-555-0199", DO_NOT_CALL, "J-1"],
-      ["416-555-0198", "gate code 4432", "J-2"],
-      ["212-555-0100", "", "J-3"],
+      ["Phone", "Notes", "Job #", "Crew"],
+      ["416-555-0199", DO_NOT_CALL, "J-1", "North"],
+      ["416-555-0198", "gate code 4432", "J-2", "South"],
+      ["212-555-0100", "", "J-3", "North"],
     ]);
 
     expect(screen.getByText(new RegExp(DO_NOT_CALL))).toBeInstanceOf(Element);
@@ -414,7 +441,7 @@ describe("#248 H1: a guess is not an answer, so a guessed column is on screen to
     // the guessed column's values are still there to be read afterwards.
     fireEvent.click(
       screen.getByRole("button", {
-        name: /None of this says who can be texted/,
+        name: "Skip the rest",
       }),
     );
 
@@ -519,7 +546,7 @@ describe("#248: the answer travels with the file", () => {
       ["212-555-0100", "INV-3", "Unsubscribed"],
     ]);
     const bulk = screen.getByRole("button", {
-      name: /None of these say who can be texted/,
+      name: "Skip the rest",
     });
     expect(screen.getByText(/^INV-1/)).toBeInstanceOf(Element);
     expect(screen.getByText(/^Unsubscribed/)).toBeInstanceOf(Element);
@@ -547,14 +574,14 @@ describe("#248: the answer travels with the file", () => {
 
   it("CL-13: the bulk answer never overwrites one somebody gave", async () => {
     await openWith([
-      ["Phone", "Invoice #", "Marketing Status"],
-      ["416-555-0199", "INV-1", "Unsubscribed"],
-      ["416-555-0198", "INV-2", ""],
-      ["212-555-0100", "INV-3", "Unsubscribed"],
+      ["Phone", "Invoice #", "Crew", "Marketing Status"],
+      ["416-555-0199", "INV-1", "North", "yes"],
+      ["416-555-0198", "INV-2", "South", ""],
+      ["212-555-0100", "INV-3", "North", "yes"],
     ]);
     answer("Marketing Status", "opted_out");
     fireEvent.click(
-      screen.getByRole("button", { name: /None of this says who can be texted/ }),
+      screen.getByRole("button", { name: "Skip the rest" }),
     );
 
     await waitFor(() =>
@@ -658,7 +685,7 @@ describe("#248: the do-not-text column's own values have to be readable", () => 
     await openWith(UNREADABLE_FLAG);
 
     expect(
-      screen.queryByRole("button", { name: /say.? who can be texted/ }),
+      screen.queryByRole("button", { name: "Skip the rest" }),
     ).toBeNull();
     expect(previewButton().disabled).toBe(true);
   });
@@ -681,15 +708,11 @@ describe("#248: the do-not-text column's own values have to be readable", () => 
   });
 
   it("CL-20: promises only spellings the shared reader accepts", async () => {
-    // The note under the column step listed "true, yes, y, or 1" for months
-    // after the reader learned `x`. Printing a list filtered through
-    // `readContactFlag` is what keeps the screen and the server from saying
-    // different things about who gets blocked.
-    await openWith([
-      ["Phone", "Do Not Call"],
-      ["416-555-0199", "yes"],
-    ]);
-    const note = screen.getByText(/are never texted/).textContent ?? "";
+    // The full list is where somebody has to fix the file: when the column says
+    // something we can't read. It listed "true, yes, y, or 1" for months after
+    // the reader learned `x`.
+    await openWith(UNREADABLE_FLAG);
+    const note = screen.getByRole("alert").textContent ?? "";
 
     /*
      * THE PRINTED TOKENS, not a substring of the sentence around them.
@@ -698,7 +721,7 @@ describe("#248: the do-not-text column's own values have to be readable", () => 
      * list is split into exact tokens.
      */
     const listed = note
-      .slice(note.indexOf("marked ") + "marked ".length, note.indexOf(" are never"))
+      .slice(note.indexOf("Write ") + "Write ".length, note.indexOf(" for the people"))
       .split(/,\s*|\s+or\s+/)
       .map((token) => token.trim())
       .filter(Boolean);
@@ -834,11 +857,15 @@ describe("#248 D2: the preview tells the truth about duplicates", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Import 1 contact/ }));
     await screen.findByText("1 added");
     fireEvent.click(
-      screen.getByRole("button", { name: "Download skipped rows" }),
+      screen.getByRole("button", { name: "Download the ones left out" }),
     );
 
     expect(download).toHaveBeenCalledOnce();
-    const csv = await (download.mock.calls[0][0] as Blob).text();
+    const blob = download.mock.calls[0][0] as Blob;
+    // #587: read as bytes, because `text()` drops the byte-order mark.
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    expect(Array.from(bytes.slice(0, 3))).toEqual([0xEF, 0xBB, 0xBF]);
+    const csv = await blob.text();
     // The person's own row, handed back with the reason beside it. Renumber the
     // rows and this line is blank except for the reason.
     expect(csv.split("\r\n")[1]).toBe("nope,Pat,,,,,,,,,,,invalid phone: nope");

@@ -41,26 +41,6 @@ enum ContactImport {
     /// Bytes of vCard text one import may carry. Bigger: a card is verbose.
     static let vcardMaxBytes = 5 * 1024 * 1024
 
-    /// What a refused attestation MEANS, for the case the server sends the
-    /// count without the sentence.
-    ///
-    /// Every refusal normally arrives with `consent_refused_note` and that is
-    /// what gets printed — a sentence about somebody's legal standing belongs
-    /// to whoever wrote the record, not to whichever client happens to be
-    /// drawing it. This is the fallback for a response that reports rows and no
-    /// note, where the alternative is a number with no explanation attached and
-    /// a reader left to guess; the guess available is "the import quietly
-    /// dropped people", which is the opposite of what happened.
-    ///
-    /// A second copy of product copy is normally exactly how copy drifts. It
-    /// cannot drift here: `ContactImportConsentTests` reads the sentence out of
-    /// `packages/shared/src/contact-import.ts` and fails on any difference,
-    /// which is the same treatment the four values above get.
-    static let consentRefusedNote = AppStrings.translate(
-        MessageLocale.en,
-        "contactsTasks.importConsentRefusedNote"
-    )
-
     // MARK: - #248 round 3: the declaration
 
     /// The multipart field a caller repeats, ONCE PER COLUMN, to say what that
@@ -358,37 +338,19 @@ enum ContactImportKind {
         )
     }
 
-    /// One reported row, labeled by what the file actually contains.
-    ///
-    /// The reason is printed EXACTLY as the server sent it, including the
-    /// number it names. Prettifying that phone would mean picking the E.164 out
-    /// of the server's sentence and putting a reformatted one back — a parse of
-    /// prose, which breaks silently the first time the sentence is reworded,
-    /// and the thing it breaks is the answer to "which of them?".
-    ///
-    /// Shared by the skipped rows and the refused rows because the server
-    /// reports both in the same shape; reading them two different ways on one
-    /// sheet would make the second look like a different kind of fact.
-    ///
-    /// A .vcf has cards, and calling one a row sends somebody looking for a row
-    /// number the file does not have.
-    func rowLine(_ reported: ImportResult.ImportRowError, locale: String? = nil) -> String {
-        AppStrings.translate(locale, "contactsTasks.importRowLine", [
-            "word": AppStrings.translate(
-                locale,
-                self == .csv ? "contactsTasks.importRowWordRow" : "contactsTasks.importRowWordCard"
-            ),
-            "row": String(reported.row),
-            "reason": reported.reason,
-        ])
+    /// "Row 12", or "Card 12": a .vcf has no rows to look for.
+    func rowName(_ row: Int, locale: String?) -> String {
+        AppStrings.translate(
+            locale, self == .csv ? "contactsTasks.importRowWordRow" : "contactsTasks.importRowWordCard"
+        ) + " \(row)"
     }
 }
 
 extension ImportResult {
     /// "41 added, 3 updated".
     ///
-    /// The refused consents are deliberately absent: those rows did land, and a number beside
-    /// these reads as if they hadn't. They have a part of their own.
+    /// The people who stay opted out are deliberately absent: they were added like the others,
+    /// and a number beside these reads as if they weren't. They have a part of their own.
     func resultLine(_ locale: String? = nil) -> String {
         var parts: [String] = []
         if imported > 0 {
@@ -409,95 +371,38 @@ extension ImportResult {
     }
 }
 
-/// What one finished import has to say about consent.
-///
-/// # Why this is a type and not three lines inside the sheet
-///
-/// #248 found three ways the server manufactured consent over a standing STOP,
-/// and all three are fixed there — but the repair only reaches a workspace if
-/// the app says so. A client that received the correction and drew nothing
-/// would be the fourth way: the uploader still believes the file did what its
-/// attestation said, and nobody finds out until a carrier complaint arrives.
-///
-/// So the one property that matters — a refusal is never silent — is decided
-/// here, in something that can be asserted without standing up a SwiftUI host.
-struct ImportConsentOutcome {
-    /// Rows the file's attestation was NOT written to.
-    let refused: Int
-
-    /// Those rows, exactly as the server named them.
+/// The people a file brought in who had asked this business to stop (#248). They are in the list
+/// and stay blocked, so nothing here calls them left out. Decided outside the sheet, so that a
+/// test can hold that they are never passed over in silence.
+struct ImportStaysOptedOut {
+    let count: Int
     let rows: [ImportResult.ImportRowError]
 
-    /// The sentence explaining what a refusal means.
-    let note: String
-
     init(_ result: ImportResult) {
-        // The LARGER of the two figures the server sent. They can only
-        // disagree by the list being shorter than the count — a cap, a
-        // truncation, a field a proxy dropped — and every one of those
-        // directions hides refusals, which is the failure this whole section
-        // exists to prevent. Taking the list's length alone would let a
-        // stripped `consent_refusals` silence a refusal that was reported.
-        refused = max(result.consent_refused, result.consent_refusals.count)
+        // The two can only disagree by one being cut short, so the larger one hides nobody.
+        count = max(result.consent_refused, result.consent_refusals.count)
         rows = result.consent_refusals
-        note = result.consent_refused_note ?? ContactImport.consentRefusedNote
     }
 
-    /// Nothing refused, nothing to say.
-    ///
-    /// An empty consent section on every clean import is how a section stops
-    /// being read on the one import that has something in it.
-    var isEmpty: Bool { refused == 0 }
+    var isEmpty: Bool { count == 0 }
 
-    /// Refusals the answer COUNTED and did not NAME.
-    ///
-    /// Zero in every response we ship today — the server builds the count from
-    /// the list it sends, precisely so the two cannot disagree. It is not zero
-    /// for a response a proxy trimmed, or for a future server that caps the
-    /// list, and the failure it prevents is the one #248 B8 found on the way
-    /// past: a heading reading "40 people" over five rows, with nothing on
-    /// screen saying the other thirty-five exist. A reader counts the rows.
-    var unlisted: Int { max(0, refused - rows.count) }
+    /// Counted by the server and not named by it.
+    var unlisted: Int { max(0, count - rows.count) }
 
-    /// Said out loud, because the alternative is a number nobody can reconcile
-    /// with what is under it.
-    var unlistedLine: String? {
-        localizedUnlistedLine(locale: MessageLocale.en)
-    }
-
-    func localizedUnlistedLine(locale: String) -> String? {
-        guard unlisted > 0 else { return nil }
-        return AppStrings.translate(
-            locale,
-            "contactsTasks.importConsentUnlisted",
-            ["count": unlisted.formatted()]
-        )
-    }
-
-    /// The outcome in this app's voice, carrying the number.
-    ///
-    /// Not a paraphrase of `note`: this says what happened and to how many, and
-    /// the note says what it means for the people it happened to. The count is
-    /// the half the sentence cannot carry, because the server writes one
-    /// sentence for every import.
-    var heading: String {
-        localizedHeading(locale: MessageLocale.en)
-    }
-
-    func localizedHeading(locale: String) -> String {
+    func title(_ locale: String?) -> String {
         AppStrings.translate(
             locale,
-            refused == 1
-                ? "contactsTasks.importConsentMissingOne"
-                : "contactsTasks.importConsentMissingMany",
-            ["count": refused.formatted()]
+            count == 1 ? "contactsTasks.importStaysOptedOutOne" : "contactsTasks.importStaysOptedOutMany",
+            ["count": groupDigits(count, locale: locale)]
         )
     }
 
-    func localizedNote(locale: String) -> String {
-        locale == MessageLocale.en
-            ? note
-            : AppStrings.translate(locale, "contactsTasks.importConsentRefusedNote")
+    /// Nil when everybody is named. A heading with a larger number than its list reads as wrong.
+    func unlistedLine(_ locale: String?) -> String? {
+        guard unlisted > 0 else { return nil }
+        return AppStrings.translate(
+            locale, "contactsTasks.importAndMore", ["count": groupDigits(unlisted, locale: locale)]
+        )
     }
 }
 
@@ -849,7 +754,7 @@ struct ContactImportConsentSheet: View {
                 }
                 .padding(.horizontal, 15)
             }
-            if unansweredColumns > 0 { ignoreRestButton }
+            if unansweredColumns > 1 { skipTheRestButton(skipColumnsLeft) }
         }
     }
 
@@ -874,25 +779,26 @@ struct ContactImportConsentSheet: View {
         ) { columnAnswers[column.index] = $0 }
     }
 
-    /// The bulk answer, and the ONLY one this app offers.
-    ///
-    /// It sits at the bottom of the list on purpose — reaching it means having
-    /// scrolled past every remaining column and the values under it, which is
-    /// this screen's version of "the columns are on screen when it is pressed".
-    /// The same button at the top of the card would be a way to skip the
-    /// screen, which is the screen's exact opposite.
-    private var ignoreRestButton: some View {
-        Button(ContactColumns.ignoreRestLabel(unansweredColumns, locale: appLocale)) {
-            for column in candidate.columns where columnAnswers[column.index] == nil {
-                // Spelled out rather than `.ignore`: the destination is an
-                // OPTIONAL action, and implicit member lookup through an
-                // Optional is not worth a CI round trip on a client that has no
-                // compiler here.
-                columnAnswers[column.index] = ContactImportColumnAction.ignore
-            }
+    /// One press for the last few, for somebody who has just gone past each of them: it sits under
+    /// the list, where every column and its values have been on screen. Above the list it would be
+    /// a way to skip the screen.
+    private func skipTheRestButton(_ skip: @escaping @MainActor () -> Void) -> some View {
+        Button(t("contactsTasks.importSkipTheRest"), action: skip)
+            .buttonStyle(.secondary)
+            .controlSize(.small)
+    }
+
+    private func skipColumnsLeft() {
+        for column in candidate.columns where columnAnswers[column.index] == nil {
+            // Spelled out: implicit member lookup through an Optional is easy to get wrong.
+            columnAnswers[column.index] = ContactImportColumnAction.ignore
         }
-        .buttonStyle(.secondary)
-        .controlSize(.small)
+    }
+
+    private func skipPropertiesLeft() {
+        for property in candidate.properties where propertyAnswers[property.name] == nil {
+            propertyAnswers[property.name] = VCardPropertyAction.ignore
+        }
     }
 
     // MARK: - #248 round 3: the vCard door's twin
@@ -909,7 +815,7 @@ struct ContactImportConsentSheet: View {
                 }
                 .padding(.horizontal, 15)
             }
-            if unansweredProperties > 0 { ignoreRestPropertiesButton }
+            if unansweredProperties > 1 { skipTheRestButton(skipPropertiesLeft) }
         }
     }
 
@@ -934,16 +840,6 @@ struct ContactImportConsentSheet: View {
                 .map { ($0, $0.localizedLabel(appLocale)) },
             label: t("contactsTasks.importPropertyAccessibility", ["title": property.localizedTitle(appLocale)])
         ) { propertyAnswers[property.name] = $0 }
-    }
-
-    private var ignoreRestPropertiesButton: some View {
-        Button(VCardProperties.ignoreRestLabel(unansweredProperties, locale: appLocale)) {
-            for property in candidate.properties where propertyAnswers[property.name] == nil {
-                propertyAnswers[property.name] = VCardPropertyAction.ignore
-            }
-        }
-        .buttonStyle(.secondary)
-        .controlSize(.small)
     }
 
     // MARK: - Shared pieces

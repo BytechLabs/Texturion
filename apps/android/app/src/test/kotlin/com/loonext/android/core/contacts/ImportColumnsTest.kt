@@ -686,4 +686,12 @@ class ImportColumnsTest {
         assertEquals("DNC, OK, HOLD", line)
         assertEquals("DNC", ContactImport.Columns.exampleLine(listOf("DNC"), 1, isWhole = false))
     }
+
+    @Test
+    fun `skipping the rest keeps every answer somebody gave`() {
+        assertEquals(
+            mapOf(0 to "phone", 1 to "opted_out", 2 to "ignore"),
+            ImportColumns.skipTheRest(listOf(0, 1, 2), mapOf(0 to "phone", 1 to "opted_out", 2 to null)),
+        )
+    }
 }

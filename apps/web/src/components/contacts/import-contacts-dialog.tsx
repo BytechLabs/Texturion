@@ -39,12 +39,19 @@ import { ImportCsvSteps } from "./import-csv-steps";
 import { ImportCardsStep, ImportPickedStep } from "./import-people-steps";
 import { ImportResultStep } from "./import-result";
 
+/** What the result step needs from the file: who a row is, and the rows themselves. */
+interface ReadFile {
+  nameOf: (row: number) => string | undefined;
+  rowWord: "contacts.importRow" | "contacts.importCard";
+  preview?: PreviewRow[];
+}
+
 type Step =
   | { at: "choose" }
   | { at: "csv"; file: File; rows: CsvRow[]; columns: ImportColumn[] }
   | { at: "cards"; file: File; cards: VCardFile }
   | { at: "picked"; people: PickedRow[] }
-  | { at: "done"; result: ImportResult; nameOf: (row: number) => string; preview?: PreviewRow[] };
+  | { at: "done"; result: ImportResult; file: ReadFile };
 
 const CHOOSE: Step = { at: "choose" };
 const megabytes = (bytes: number) => bytes / (1024 * 1024);
@@ -141,10 +148,10 @@ export function ImportContactsDialog({
   }
 
   /** What to do once the server answers, the same for all three. */
-  function whenDone(nameOf: (row: number) => string, preview?: PreviewRow[]) {
+  function whenDone(file: ReadFile) {
     setError(null);
     return {
-      onSuccess: (result: ImportResult) => setStep({ at: "done", result, nameOf, preview }),
+      onSuccess: (result: ImportResult) => setStep({ at: "done", result, file }),
       onError: (cause: unknown) =>
         setError(cause instanceof ApiError ? cause.message : t("contacts.importFailed")),
     };
@@ -177,7 +184,11 @@ export function ImportContactsDialog({
               );
               csvImport.mutate(
                 { file: step.file, columns, ...choices },
-                whenDone((row) => names.get(row) || t("contacts.importRow", { row }), preview),
+                whenDone({
+                  nameOf: (row) => names.get(row),
+                  rowWord: "contacts.importRow",
+                  preview,
+                }),
               );
             }}
             {...shared}
@@ -189,7 +200,10 @@ export function ImportContactsDialog({
             onImport={(properties, choices) =>
               cardImport.mutate(
                 { file: step.file, properties, ...choices },
-                whenDone((row) => t("contacts.importCard", { row })),
+                whenDone({
+                  nameOf: (row) => step.cards.names[row - 1],
+                  rowWord: "contacts.importCard",
+                }),
               )
             }
             {...shared}
@@ -204,9 +218,9 @@ export function ImportContactsDialog({
               csvImport.mutate(
                 { file, columns, consentAttested },
                 // The first line of the file is its header.
-                whenDone((row) => {
-                  const person = step.people[row - 2];
-                  return person?.name || person?.phone || t("contacts.importRow", { row });
+                whenDone({
+                  nameOf: (row) => step.people[row - 2]?.name || step.people[row - 2]?.phone,
+                  rowWord: "contacts.importRow",
                 }),
               );
             }}
@@ -216,8 +230,7 @@ export function ImportContactsDialog({
         {step.at === "done" && (
           <ImportResultStep
             result={step.result}
-            nameOf={step.nameOf}
-            preview={step.preview}
+            {...step.file}
             onDone={() => close(false)}
           />
         )}

@@ -93,21 +93,44 @@ struct VCardProperty: Identifiable, Hashable, Sendable {
     func localizedTitle(_ locale: String?) -> String {
         if name.isEmpty { return AppStrings.translate(locale, "contactsTasks.importVCardNoName") }
         let parts = name.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
-        guard let key = Self.words[parts[0]] else { return name }
-        let words = AppStrings.translate(locale, key)
+        func inWords(_ part: String) -> String? {
+            Self.words[part].map { AppStrings.translate(locale, $0) }
+        }
+        guard let words = inWords(parts[0]) else { return name }
         guard parts.count > 1 else { return words }
         return parts[1] == "TYPE"
             ? AppStrings.translate(locale, "contactsTasks.importTypeOf", ["name": words])
-            : "\(words) (\(parts[1]))"
+            : "\(words) (\(inWords(parts[1]) ?? parts[1]))"
     }
 
-    private static let words = [
-        "TEL": "contactsTasks.phoneField",
-        "EMAIL": "contactsTasks.importActionEmail",
+    /// What vCard calls a thing, and what a person does.
+    private static let words: [String: String] = [
         "ADR": "contactsTasks.address",
-        "NOTE": "contactsTasks.notesField",
+        "ANNIVERSARY": "contactsTasks.vcardAnniversary",
+        "BDAY": "contactsTasks.vcardBirthday",
+        "CATEGORIES": "contactsTasks.vcardCategory",
+        "EMAIL": "contactsTasks.importActionEmail",
+        "GENDER": "contactsTasks.vcardGender",
+        "GEO": "contactsTasks.vcardLocation",
+        "IMPP": "contactsTasks.vcardChat",
+        "LANG": "contactsTasks.vcardLanguage",
+        "LOGO": "contactsTasks.vcardLogo",
+        "NICKNAME": "contactsTasks.vcardNickname",
+        "NOTE": "contactsTasks.vcardNote",
         "ORG": "contactsTasks.importActionBusinessName",
-        "CATEGORIES": "contactsTasks.importActionTags",
+        "PHOTO": "contactsTasks.vcardPhoto",
+        "PRODID": "contactsTasks.vcardMadeBy",
+        "RELATED": "contactsTasks.vcardRelated",
+        "REV": "contactsTasks.vcardLastChanged",
+        "ROLE": "contactsTasks.vcardRole",
+        "TEL": "contactsTasks.phoneField",
+        "TITLE": "contactsTasks.vcardPosition",
+        "TZ": "contactsTasks.vcardTimeZone",
+        "UID": "contactsTasks.vcardCardId",
+        "URL": "contactsTasks.vcardWebsite",
+        "X-ABLABEL": "contactsTasks.vcardHeading",
+        "X-ABRELATEDNAMES": "contactsTasks.vcardRelated",
+        "X-SOCIALPROFILE": "contactsTasks.vcardSocial",
     ]
 
     var cardLine: String { localizedCardLine(nil) }
@@ -297,7 +320,7 @@ enum VCardProperties {
     /// `BEGIN:VCARD` / `END:VCARD`, case-insensitively and nothing else on the
     /// line — the server anchors both, and a line merely starting with them is
     /// an ordinary property.
-    private static func isBoundary(_ line: String, _ word: String) -> Bool {
+    static func isBoundary(_ line: String, _ word: String) -> Bool {
         line.caseInsensitiveCompare(word + ":VCARD") == .orderedSame
     }
 
@@ -307,7 +330,7 @@ enum VCardProperties {
     /// Folding is not decoration — Google exports a long `NOTE` wrapped across
     /// four lines, and a reader that did not join them would see three property
     /// lines with no colon and drop the note that says they asked us to stop.
-    private static func unfold(_ text: String) -> [String] {
+    static func unfold(_ text: String) -> [String] {
         let normalized = text
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
@@ -332,13 +355,13 @@ enum VCardProperties {
     /// port that skipped any one of them would report a property name the
     /// server never asks about while missing the one it does.
     /// One parameter on a content line: its name, and the free text after the `=`.
-    private struct ContentParameter {
+    struct ContentParameter {
         let name: String
         let value: String
     }
 
     /// A content line split the way the server splits it.
-    private struct ContentLine {
+    struct ContentLine {
         let name: String
         let params: [ContentParameter]
         /// `nil` when the line carried no colon — nothing to read, only something
@@ -346,7 +369,7 @@ enum VCardProperties {
         let value: String?
     }
 
-    private static func contentLine(_ line: String) -> ContentLine? {
+    static func contentLine(_ line: String) -> ContentLine? {
         var inQuotes = false
         var found: String.Index? = nil
         var cursor = line.startIndex
@@ -409,18 +432,6 @@ enum VCardProperties {
             count == 1
                 ? "contactsTasks.importUnansweredPropertyOne"
                 : "contactsTasks.importUnansweredPropertiesMany",
-            ["count": ContactColumns.formattedCount(count, locale: locale)]
-        )
-    }
-
-    /// The bulk answer, at the bottom of the list for the same reason the CSV's
-    /// is — see `ContactColumns.ignoreRestLabel`.
-    static func ignoreRestLabel(_ count: Int, locale: String? = nil) -> String {
-        AppStrings.translate(
-            locale,
-            count == 1
-                ? "contactsTasks.importIgnorePropertyOne"
-                : "contactsTasks.importIgnorePropertiesMany",
             ["count": ContactColumns.formattedCount(count, locale: locale)]
         )
     }

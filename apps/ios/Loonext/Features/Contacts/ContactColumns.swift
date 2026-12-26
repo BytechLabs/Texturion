@@ -717,6 +717,18 @@ enum ContactColumns {
     /// field, turning a spreadsheet export into one enormous row. Every CSV a
     /// crew exports from Excel is that file.
     static func parse(_ text: String) -> (headers: [String], rows: [[String]]) {
+        let kept = parseLines(text).filter { cells in
+            cells.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        }
+        guard let header = kept.first else { return (headers: [], rows: []) }
+        return (
+            headers: header.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) },
+            rows: Array(kept.dropFirst())
+        )
+    }
+
+    /// Every row, the blank ones too, so a row's place is the number the server knows it by.
+    static func parseLines(_ text: String) -> [[String]] {
         var scalars = Array(text.unicodeScalars)
         if scalars.first?.value == 0xFEFF { scalars.removeFirst() }
 
@@ -771,15 +783,7 @@ enum ContactColumns {
             }
         }
         if !field.isEmpty || !row.isEmpty { endRow() }
-
-        let kept = parsed.filter { cells in
-            cells.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        }
-        guard let header = kept.first else { return (headers: [], rows: []) }
-        return (
-            headers: header.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) },
-            rows: Array(kept.dropFirst())
-        )
+        return parsed
     }
 
     // MARK: - The whole answer
@@ -886,23 +890,6 @@ enum ContactColumns {
 
     static func localizedEmptyColumnNote(_ locale: String?) -> String {
         AppStrings.translate(locale, "contactsTasks.importEmptyColumn")
-    }
-
-    /// The bulk answer, and the only one this app offers.
-    ///
-    /// Allowed ONLY because it sits at the BOTTOM of the list: reaching it
-    /// means scrolling past every remaining column and its values, which is the
-    /// phone's version of "the columns are on screen when it is pressed". A
-    /// button at the top of the card would be a way to skip the screen, which
-    /// is the screen's whole opposite.
-    static func ignoreRestLabel(_ count: Int, locale: String? = nil) -> String {
-        AppStrings.translate(
-            locale,
-            count == 1
-                ? "contactsTasks.importIgnoreColumnOne"
-                : "contactsTasks.importIgnoreColumnsMany",
-            ["count": formattedCount(count, locale: locale)]
-        )
     }
 
     /// Why the Import button is grey, when it is grey for this reason.

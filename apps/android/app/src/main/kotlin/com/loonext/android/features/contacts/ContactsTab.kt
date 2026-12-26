@@ -138,6 +138,8 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.rememberModalBottomSheetState
+import com.loonext.android.core.contacts.ImportNames
 import com.loonext.android.features.settings.PillTone
 import com.loonext.android.features.settings.StatusPill
 import com.loonext.android.features.settings.plain
@@ -160,7 +162,12 @@ private val IMPORT_FILE_TYPES =
     arrayOf("text/*", "text/vcard", "text/x-vcard", "application/csv", "application/vnd.ms-excel")
 
 /** One finished import, kept with its kind so skipped rows label honestly. */
-internal data class ImportReport(val kind: ContactImportKind, val result: ImportResult)
+internal data class ImportReport(
+    val kind: ContactImportKind,
+    val result: ImportResult,
+    /** Who the rows the server mentions are, from [ImportNames]. */
+    val names: Map<Int, String> = emptyMap(),
+)
 
 /**
  * #248 round 3 — a picked CSV waiting for somebody to say what its columns are.
@@ -603,7 +610,10 @@ private fun ContactListScreen(
                 )
             }
             progress.cancel()
-            importReport = ImportReport(kind, result)
+            val names = withContext(Dispatchers.Default) {
+                ImportNames.of(kind, bytes, declarations, result)
+            }
+            importReport = ImportReport(kind, result, names)
             haptics.confirm()
             onRefresh()
         } catch (cause: Exception) {
@@ -747,7 +757,7 @@ private fun ContactListScreen(
                     SearchField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = t("contactsTasks.searchNameOrNumberHint"),
+                        placeholder = t("contactsTasks.searchNameOrNumber"),
                         fieldLabel = t("contactsTasks.searchNameOrNumber"),
                         modifier = Modifier.weight(1f),
                     )
@@ -835,9 +845,13 @@ private fun ContactListScreen(
                                 // Room for the round button, so it never sits on the last row.
                                 contentPadding = PaddingValues(bottom = maxOf(96.dp, barHeight)),
                             ) {
-                                if (duplicates.isNotEmpty()) {
+                                if (duplicates.isNotEmpty() && !narrowed && debouncedQ.isEmpty()) {
                                     item(key = "duplicates") {
-                                        DuplicateContacts(duplicates, isPicking = selecting, onOpen = { merging = it })
+                                        DuplicateContacts(
+                                            duplicates,
+                                            onOpen = { merging = it },
+                                            modifier = Modifier.stepsAside(selecting),
+                                        )
                                     }
                                 }
                                 itemsIndexed(rows, key = { _, contact -> contact.id }) { index, contact ->
@@ -922,14 +936,16 @@ private fun ContactListScreen(
                                 // #547: every match, not the first fifty. The
                                 // preview cap below is this layout's decision
                                 // and applies only while the group is collapsed.
-                                val deviceMatches = filterDeviceContacts(deviceRows, debouncedQ)
+                                // They carry no tags or answers, so a filter has nothing to find there.
+                                val deviceMatches =
+                                    if (narrowed) emptyList() else filterDeviceContacts(deviceRows, debouncedQ)
                                 val deviceVisible =
                                     if (deviceExpanded || debouncedQ.isNotEmpty()) {
                                         deviceMatches
                                     } else {
                                         deviceMatches.take(DEVICE_PREVIEW_ROWS)
                                     }
-                                if (!deviceGranted) {
+                                if (!deviceGranted && !narrowed) {
                                     item(key = "device-header") {
                                         ShowPhoneContactsRow(
                                             enabled = !selecting,
@@ -1117,7 +1133,10 @@ private fun ContactListScreen(
             repo = mutations,
             companyId = companyId,
             pair = pair,
-            shown = rows,
+            find = { id, phone ->
+                rows.find { it.id == id }
+                    ?: graph.contactsRepo.contacts(companyId, q = phone.removePrefix("+1")).data.find { it.id == id }
+            },
             onDismiss = { merging = null },
             onMerged = { result, foldedId ->
                 merging = null
@@ -1157,7 +1176,7 @@ private fun ContactListScreen(
 
     propertyStep?.let { step ->
         ImportPropertiesSheet(
-            step = step,
+            properties = step.properties,
             onDismiss = { propertyStep = null },
             onConfirm = { declarations, replaceDetails ->
                 propertyStep = null
@@ -1587,17 +1606,29 @@ private fun ImportConsentSheet(onDismiss: () -> Unit, onAttested: () -> Unit) {
 
 /** The frame every step of an import has. It scrolls, so the buttons stay in reach on a small screen. */
 @Composable
-private fun ImportSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    AppSheet(onDismissRequest = onDismiss) {
+private fun ImportSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    /** Stays in view under what scrolls. */
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    AppSheet(
+        onDismissRequest = onDismiss,
+        // Half open, the footer would be under the edge of the screen.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = footer != null),
+    ) {
         Column(
             Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+                .padding(start = 18.dp, end = 18.dp, bottom = if (footer == null) 24.dp else 0.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.asHeading())
             content()
         }
+        footer?.invoke(this)
     }
 }
 
@@ -1662,8 +1693,8 @@ private fun ImportRefusedSheet(
  *
  * Each one is drawn, recognised or not, with what it holds: a header such as "Status" says nothing
  * until somebody sees "unsubscribed" under it. A guess is filled in and can be changed. A column
- * nobody recognised stays empty, because only a person may say that it doesn't matter, and there is
- * no way to dismiss several at once. The button is under the list, so the list is seen first.
+ * nobody recognised stays empty, because only a person may say that it doesn't matter. "Skip the
+ * rest" and the button are under the list, so every column is seen before either can be pressed.
  */
 @Composable
 internal fun ImportColumnsSheet(
@@ -1704,6 +1735,9 @@ internal fun ImportColumnsSheet(
                 onSelect = { answers = answers + (column.index to it) },
             )
             RowDivider()
+        }
+        SkipTheRest(columns.size - answered) {
+            answers = ImportColumns.skipTheRest(columns.map { it.index }, answers)
         }
         CheckRow(t("contactsTasks.replaceExistingDetails"), replaceDetails, onCheck = { replaceDetails = it })
         if (!complete) {
@@ -1837,6 +1871,15 @@ private fun ImportFieldRow(
     }
 }
 
+/** One press for the last few, for somebody who has just gone past each of them. */
+@Composable
+private fun SkipTheRest(unanswered: Int, onSkip: () -> Unit) {
+    if (unanswered < 2) return
+    SecondaryButton(onClick = onSkip, compact = true, modifier = Modifier.padding(top = 4.dp)) {
+        Text(t(ContactImport.Columns.SKIP_THE_REST))
+    }
+}
+
 @Composable
 private fun ImportProblem(text: String) = Text(
     text,
@@ -1851,21 +1894,21 @@ private fun ImportProblem(text: String) = Text(
  * Cards with nothing to ask about still come here, to choose whether they replace what is on file.
  */
 @Composable
-private fun ImportPropertiesSheet(
-    step: PropertyStep,
+internal fun ImportPropertiesSheet(
+    properties: List<VCardProperties.Property>,
     onDismiss: () -> Unit,
     onConfirm: (declarations: List<String>, replaceDetails: Boolean) -> Unit,
 ) {
-    var answers by remember(step) { mutableStateOf(emptyMap<String, String>()) }
-    var replaceDetails by remember(step) { mutableStateOf(false) }
-    val complete = answers.size == step.properties.size
+    var answers by remember(properties) { mutableStateOf(emptyMap<String, String>()) }
+    var replaceDetails by remember(properties) { mutableStateOf(false) }
+    val complete = answers.size == properties.size
     val locale = LocalAppLocale.current
 
     ImportSheet(
-        t(if (step.properties.isEmpty()) "contactsTasks.importContacts" else ContactImport.Properties.TITLE),
+        t(if (properties.isEmpty()) "contactsTasks.importContacts" else ContactImport.Properties.TITLE),
         onDismiss,
     ) {
-        step.properties.forEach { property ->
+        properties.forEach { property ->
             val action = answers[property.name]
             ImportFieldRow(
                 name = ContactImport.Properties.nameLabel(property.name, locale),
@@ -1882,6 +1925,9 @@ private fun ImportPropertiesSheet(
             )
             RowDivider()
         }
+        SkipTheRest(properties.size - answers.size) {
+            answers = ImportColumns.skipTheRest(properties.map { it.name }, answers)
+        }
         CheckRow(t("contactsTasks.replaceExistingDetails"), replaceDetails, onCheck = { replaceDetails = it })
         if (!complete) ImportProblem(t(ContactImport.Properties.UNANSWERED_HINT))
         SheetButtons(onDismiss) {
@@ -1890,7 +1936,7 @@ private fun ImportPropertiesSheet(
                 onClick = {
                     onConfirm(
                         // Left out when unanswered, for the same reason as a column.
-                        step.properties.mapNotNull { property ->
+                        properties.mapNotNull { property ->
                             answers[property.name]?.let { VCardProperties.format(property.name, it) }
                         },
                         replaceDetails,
@@ -1911,36 +1957,45 @@ private fun ImportPropertiesSheet(
 internal fun ImportReportSheet(report: ImportReport, onDismiss: () -> Unit) {
     val result = report.result
     val locale = LocalAppLocale.current
-    ImportSheet(ContactImport.resultLine(result.imported, result.updated, locale), onDismiss) {
+    ImportSheet(
+        ContactImport.resultLine(result.imported, result.updated, locale),
+        onDismiss,
+        footer = {
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.align(Alignment.End).padding(horizontal = 18.dp, vertical = 12.dp),
+            ) {
+                Text(t("contactsTasks.done"))
+            }
+        },
+    ) {
         // #248 - these people did arrive, and stay blocked: they had asked this business to stop.
         // First, because a row that was left out can be fixed in the file and this can't.
         if (result.consent_refused > 0) {
-            ImportReportPart(ContactImport.consentRefusedHeadline(result.consent_refused, locale)) {
+            ImportReportPart(ContactImport.staysOptedOutTitle(result.consent_refused, locale)) {
                 Text(
-                    t("contactsTasks.importConsentRefusedNote"),
+                    t("contactsTasks.importAskedToStop"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
                 ImportRowList(
                     rows = result.consent_refusals,
-                    rowWord = report.kind.rowWord,
+                    report = report,
+                    hasReason = false,
                     total = result.consent_refused,
                 )
             }
         }
         if (result.errors.isNotEmpty()) {
             ImportReportPart(t("contactsTasks.importLeftOut")) {
-                ImportRowList(rows = result.errors, rowWord = report.kind.rowWord)
+                ImportRowList(rows = result.errors, report = report)
             }
         }
         if (result.detail_warnings.isNotEmpty()) {
             ImportReportPart(t("contactsTasks.importDetailWarnings")) {
-                ImportRowList(rows = result.detail_warnings, rowWord = report.kind.rowWord)
+                ImportRowList(rows = result.detail_warnings, report = report)
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End) {
-            SecondaryButton(onClick = onDismiss) { Text(t("contactsTasks.done")) }
         }
     }
 }
@@ -1958,30 +2013,34 @@ private fun ImportReportPart(title: String, content: @Composable ColumnScope.() 
 }
 
 /**
- * The server's reason for each row, called "Row 12" or, for a vCard, "Card 12". Folded after
- * [IMPORT_ROWS_SHOWN]. [total] is the server's own count, which can be more than it listed; the
- * difference is always said.
+ * Who, with the reason under it. Somebody without a name is their number, or "Row 12" or "Card 12".
+ * Folded after [IMPORT_ROWS_SHOWN]. [total] is the server's own count, which can be more than it
+ * listed; the difference is always said.
  */
 @Composable
 private fun ImportRowList(
     rows: List<ImportResult.ImportRowError>,
-    rowWord: String,
+    report: ImportReport,
+    hasReason: Boolean = true,
     total: Int = rows.size,
 ) {
     val locale = LocalAppLocale.current
     var showAll by remember(rows) { mutableStateOf(false) }
     val shown = if (showAll) rows else rows.take(IMPORT_ROWS_SHOWN)
-    shown.forEach { rowError ->
-        Text(
-            t(
-                "contactsTasks.importRowLine",
-                "word" to t(rowWord),
-                "row" to "${rowError.row}",
-                "reason" to rowError.reason,
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(vertical = 2.dp),
-        )
+    shown.forEach { row ->
+        val who = report.names[row.row]
+            ?: ContactImport.numberIn(row.reason)?.let(::formatPhone)
+            ?: "${t(report.kind.rowWord)} ${row.row}"
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Text(who, style = MaterialTheme.typography.bodyMedium)
+            if (hasReason) {
+                Text(
+                    ContactImport.reasonLine(row.reason, locale),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
     if (rows.size > shown.size) {
         SecondaryButton(onClick = { showAll = true }, compact = true) {

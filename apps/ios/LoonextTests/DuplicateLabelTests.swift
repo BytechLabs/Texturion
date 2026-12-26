@@ -26,16 +26,26 @@ final class DuplicateLabelTests: XCTestCase {
         }
     }
 
-    func testAChoiceSaysTheNumberOnceAndWithoutBrackets() {
-        func choice(_ name: String?, _ at: String?) -> ChoiceOption<String> {
-            mergeChoice(id: "1", name: name, phone: "+14155550104", lastActivityAt: at, locale: MessageLocale.en)
+    func testAChoiceSaysTheNumberOnceAndWhenTheyWereLastActive() throws {
+        func contact(_ at: String) throws -> Contact {
+            let json = """
+            {"id":"1","phone_e164":"+14155550104","created_at":"2026-07-01T00:00:00Z",\
+            "updated_at":"2026-07-01T00:00:00Z","last_activity_at":\(at)}
+            """
+            return try JSONDecoder().decode(Contact.self, from: Data(json.utf8))
         }
-        XCTAssertEqual(choice("Dana Reyes", nil).title, "Dana Reyes")
-        XCTAssertEqual(choice("Dana Reyes", nil).detail, "(415) 555-0104")
-        XCTAssertEqual(choice(" ", nil).title, "(415) 555-0104")
-        XCTAssertNil(choice(" ", nil).detail)
-        let active = choice("Dana Reyes", "2026-07-01T12:00:00Z").detail
-        XCTAssertEqual(active?.hasPrefix("(415) 555-0104\nLast active "), true, "got \(active ?? "nothing")")
+        func choice(_ name: String?, _ contact: Contact?) -> ChoiceOption<String> {
+            mergeChoice(id: "1", name: name, phone: "+14155550104", contact: contact, locale: MessageLocale.en)
+        }
+        let quiet = try contact("null")
+        XCTAssertEqual(choice("Dana Reyes", quiet).title, "Dana Reyes")
+        XCTAssertEqual(choice("Dana Reyes", quiet).detail, "(415) 555-0104\nNo texting activity yet")
+        XCTAssertEqual(choice(" ", quiet).title, "(415) 555-0104")
+        XCTAssertEqual(choice(" ", quiet).detail, "No texting activity yet")
+        let active = try choice("Dana Reyes", contact(#""2026-07-01T12:00:00Z""#)).detail ?? ""
+        XCTAssertTrue(active.hasPrefix("(415) 555-0104\nLast active "), "got \(active)")
+        // Until it is read, nothing is claimed about it.
+        XCTAssertEqual(choice("Dana Reyes", nil).detail, "(415) 555-0104\n\u{00A0}")
     }
 
     func testNamesThePersonAndTheNumberTogether() {

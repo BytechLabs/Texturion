@@ -313,60 +313,35 @@ private struct NotificationPauseNotice: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private var headline: String {
-        guard let pause else { return "" }
-        let key: String = {
-            if pause.email_paused && pause.push_paused { return "inbox.notifPausedBoth" }
-            return pause.email_paused
-                ? "inbox.notifPausedEmail"
-                : "inbox.notifPausedPush"
-        }()
-        return AppStrings.translate(appLocale, key)
-    }
-
-    /// When only one channel is spent, saying which is the difference between
-    /// "we are broken" and "you are still covered".
-    private var stillCovered: String {
-        guard let pause, pause.email_paused, !pause.push_paused else { return "" }
-        return AppStrings.translate(appLocale, "inbox.notifPausedStillPush")
-    }
-
-    private var pausedLine: TimedText {
-        timedText(locale: appLocale) { time in
-            let resumes: String
-            if let at = pause?.resets_at {
-                resumes = AppStrings.translate(
-                    appLocale,
-                    "inbox.notifPausedResumes",
-                    ["when": time(at)]
-                )
-            } else {
-                resumes = ""
-            }
-            return AppStrings.translate(
+    /// Only the emails: this phone still rings, so the sentence says only what stops. The pause
+    /// ends at the company's next midnight, so the time alone says which day.
+    private func line(_ pause: AlertPause) -> TimedText {
+        timedText(locale: appLocale, drawTime: { iso in
+            parseWireTimestamp(iso).map { TimestampFormat.clock($0, locale: appLocale) }
+                ?? AppStrings.translate(appLocale, "contactsTasks.onTomorrow")
+        }) { time in
+            AppStrings.translate(
                 appLocale,
-                "inbox.notifPausedBody",
-                [
-                    "what": headline,
-                    "still": stillCovered,
-                    "resumes": resumes,
-                ]
+                pause.push_paused ? "inbox.notifPaused" : "inbox.notifPausedEmail",
+                ["when": time(pause.resets_at)]
             )
         }
     }
 
     var body: some View {
         if let pause, pause.anyPaused {
-            Text(pausedLine.visible)
-            .spokenAs(pausedLine)
-            .font(.golos(11.5))
-            .foregroundStyle(BrandColor.coral)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(BrandColor.cream, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .padding(.horizontal, 18)
-            .padding(.bottom, 10)
+            let line = line(pause)
+            Text(line.visible)
+                .spokenAs(line)
+                .font(.golos(13))
+                .foregroundStyle(BrandColor.overdueAmber)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(BrandColor.amberBg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.horizontal, 18)
+                .padding(.bottom, 10)
         }
     }
 }

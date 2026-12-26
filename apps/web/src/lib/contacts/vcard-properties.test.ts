@@ -294,6 +294,7 @@ describe("readVCardProperties: what the cards carry that we do not read", () => 
     // one must not invent properties out of the loose lines on the way there.
     expect(readVCardProperties("FN:Ann\r\nTEL:+12065550100")).toEqual({
       cards: 0,
+      names: [],
       properties: [],
     });
   });
@@ -370,5 +371,20 @@ describe(isVCard, () => {
     expect(isVCard("contacts", "BEGIN:VCARD\r\nVERSION:3.0")).toBe(true);
     expect(isVCard("contacts.txt", "\uFEFFbegin:vcard\nVERSION:3.0")).toBe(true);
     expect(isVCard("contacts", "Phone,Note\n4165550199,BEGIN:VCARD")).toBe(false);
+  });
+});
+
+describe("the names on the cards", () => {
+  const names = (...lines: string[]) => readVCardProperties(lines.join("\r\n")).names;
+
+  it("has one for each card, blank where there is none to show", () => {
+    expect(
+      names(
+        "BEGIN:VCARD", String.raw`FN:Rivera\, Ann`, "END:VCARD",
+        "BEGIN:VCARD", "TEL:+12065550100", "END:VCARD",
+        "BEGIN:VCARD", "FN;ENCODING=QUOTED-PRINTABLE:=C3=89lise", "END:VCARD",
+        "BEGIN:VCARD", "FN:Bo Tran", "END:VCARD",
+      ),
+    ).toEqual(["Rivera, Ann", "", "", "Bo Tran"]);
   });
 });

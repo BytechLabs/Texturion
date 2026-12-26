@@ -361,7 +361,7 @@ enum ContactsTasksStrings {
             "contactsTasks.emailPlaceholder": "For quotes and receipts",
             "contactsTasks.notesPlaceholder":
                 "Gate code, dog's name, preferred arrival window…",
-            "contactsTasks.searchNameOrNumber": "Search name, number or address",
+            "contactsTasks.searchNameOrNumber": "Name, number or address",
             "contactsTasks.sortName": "Name",
             "contactsTasks.sortRecent": "Recent activity",
             "contactsTasks.sortAdded": "Recently added",
@@ -500,9 +500,6 @@ enum ContactsTasksStrings {
                 + "textable. Use {vocabulary} in the file, then import again.",
             "contactsTasks.importBlockerWayOut":
                 "Fix the do-not-text column in the file, then import it again.",
-            "contactsTasks.importIgnoreColumnOne": "Ignore the 1 column left",
-            "contactsTasks.importIgnoreColumnsMany":
-                "Ignore the {count} columns left",
             "contactsTasks.importUnansweredColumnOne":
                 "1 column still needs an answer.",
             "contactsTasks.importUnansweredColumnsMany":
@@ -516,9 +513,6 @@ enum ContactsTasksStrings {
                 "1 property still needs an answer.",
             "contactsTasks.importUnansweredPropertiesMany":
                 "{count} properties still need an answer.",
-            "contactsTasks.importIgnorePropertyOne": "Ignore the 1 property left",
-            "contactsTasks.importIgnorePropertiesMany":
-                "Ignore the {count} properties left",
             "contactsTasks.importConfirmed": "Confirmed",
             "contactsTasks.importNotConfirmed": "Not confirmed",
             "contactsTasks.importChoose": "Choose",
@@ -544,18 +538,47 @@ enum ContactsTasksStrings {
             "contactsTasks.importColumnsTitle": "What's in your columns?",
             "contactsTasks.importPropertiesTitle": "What's on these cards?",
             "contactsTasks.importNotRecognised": "Not recognised",
+            "contactsTasks.importSkipTheRest": "Skip the rest",
             "contactsTasks.importDoNotTextNote": "Rows marked yes or x are never texted. No or a blank changes nothing.",
             "contactsTasks.importDoNotTextCards": "Everyone whose card has this is never texted, whatever it says.",
             "contactsTasks.importPropertyOptedOut": "Do not text",
             "contactsTasks.importTypeOf": "{name} type",
+            "contactsTasks.vcardAnniversary": "Anniversary",
+            "contactsTasks.vcardBirthday": "Birthday",
+            "contactsTasks.vcardCategory": "Category",
+            "contactsTasks.vcardGender": "Gender",
+            "contactsTasks.vcardLocation": "Location",
+            "contactsTasks.vcardChat": "Chat account",
+            "contactsTasks.vcardLanguage": "Language",
+            "contactsTasks.vcardLogo": "Logo",
+            "contactsTasks.vcardNickname": "Nickname",
+            "contactsTasks.vcardNote": "Note",
+            "contactsTasks.vcardPhoto": "Photo",
+            "contactsTasks.vcardMadeBy": "Made by",
+            "contactsTasks.vcardRelated": "Related person",
+            "contactsTasks.vcardLastChanged": "Last changed",
+            "contactsTasks.vcardRole": "Role",
+            "contactsTasks.vcardPosition": "Position",
+            "contactsTasks.vcardTimeZone": "Time zone",
+            "contactsTasks.vcardCardId": "Card ID",
+            "contactsTasks.vcardWebsite": "Website",
+            "contactsTasks.vcardHeading": "Heading",
+            "contactsTasks.vcardSocial": "Social profile",
             "contactsTasks.importAddedOne": "1 added",
             "contactsTasks.importAddedMany": "{count} added",
             "contactsTasks.importUpdated": "{count} updated",
             "contactsTasks.importNobody": "Nobody was added",
             "contactsTasks.importLeftOut": "Left out",
+            "contactsTasks.reasonNoNumber": "No phone number",
+            "contactsTasks.reasonBadNumber": "{number} isn't a US or Canada number",
+            "contactsTasks.reasonRepeated": "Same number as another one in the file",
+            "contactsTasks.importStaysOptedOutOne": "1 stays opted out",
+            "contactsTasks.importStaysOptedOutMany": "{count} stay opted out",
+            "contactsTasks.importAskedToStop": "They asked you to stop texting them.",
+            "contactsTasks.importAndMore": "…and {count} more.",
+            "contactsTasks.done": "Done",
             "contactsTasks.importRowWordRow": "Row",
             "contactsTasks.importRowWordCard": "Card",
-            "contactsTasks.importRowLine": "{word} {row}: {reason}",
             "contactsTasks.importAction": "Import",
             "contactsTasks.replaceExistingDetails": "Replace existing details",
             "contactsTasks.vcardImportDetail": "Import this detail",
@@ -594,16 +617,6 @@ enum ContactsTasksStrings {
                 "Everyone in this file agreed to be texted by this business.",
             "contactsTasks.importConfirmStatement":
                 "Confirm the statement above to import.",
-            "contactsTasks.importConsentMissingOne":
-                "Consent not recorded for 1 person",
-            "contactsTasks.importConsentMissingMany":
-                "Consent not recorded for {count} people",
-            "contactsTasks.importConsentUnlisted":
-                "{count} more were refused and this answer did not name them.",
-            "contactsTasks.importConsentRefusedNote":
-                "Some of these customers have already asked this business to stop texting "
-                + "them. They were imported and their opt-out still stands. Your consent "
-                + "statement was not recorded against them.",
 
             // Duplicates and merging (#246)
             "contactsTasks.merge": "Merge",
@@ -614,6 +627,7 @@ enum ContactsTasksStrings {
             "contactsTasks.mergeKeepWhich": "Which one do you want to keep?",
             "contactsTasks.mergeEverythingMoves": "Everything moves to the one you keep. Both numbers keep working.",
             "contactsTasks.lastActiveWhen": "Last active {when}",
+            "contactsTasks.noTextingActivity": "No texting activity yet",
             "contactsTasks.merged": "Merged.",
             "contactsTasks.mergedOptedOut":
                 "Merged. This customer is opted out, so nothing sends to either number.",
@@ -1180,7 +1194,7 @@ enum ContactsTasksStrings {
             "contactsTasks.emailPlaceholder": "Pour les devis et les reçus",
             "contactsTasks.notesPlaceholder":
                 "Code de portail, nom du chien, plage d'arrivée préférée…",
-            "contactsTasks.searchNameOrNumber": "Rechercher un nom, un numéro ou une adresse",
+            "contactsTasks.searchNameOrNumber": "Nom, numéro ou adresse",
             "contactsTasks.sortName": "Nom",
             "contactsTasks.sortRecent": "Activité récente",
             "contactsTasks.sortAdded": "Ajouts récents",
@@ -1315,10 +1329,6 @@ enum ContactsTasksStrings {
             "contactsTasks.importBlockerWayOut":
                 "Corrigez la colonne « ne pas texter » dans le fichier, puis "
                 + "recommencez l'importation.",
-            "contactsTasks.importIgnoreColumnOne":
-                "Ignorer la colonne restante",
-            "contactsTasks.importIgnoreColumnsMany":
-                "Ignorer les {count} colonnes restantes",
             "contactsTasks.importUnansweredColumnOne":
                 "1 colonne doit encore avoir une réponse.",
             "contactsTasks.importUnansweredColumnsMany":
@@ -1332,10 +1342,6 @@ enum ContactsTasksStrings {
                 "1 élément doit encore avoir une réponse.",
             "contactsTasks.importUnansweredPropertiesMany":
                 "{count} éléments doivent encore avoir une réponse.",
-            "contactsTasks.importIgnorePropertyOne":
-                "Ignorer l'élément restant",
-            "contactsTasks.importIgnorePropertiesMany":
-                "Ignorer les {count} éléments restants",
             "contactsTasks.importConfirmed": "Confirmé",
             "contactsTasks.importNotConfirmed": "Non confirmé",
             "contactsTasks.importChoose": "Choisir",
@@ -1352,7 +1358,7 @@ enum ContactsTasksStrings {
             "contactsTasks.exporting": "Exportation…",
             "contactsTasks.exportCsv": "Exporter en CSV",
             "contactsTasks.exportAction": "Exporter",
-            "contactsTasks.importContacts": "Importer des contacts",
+            "contactsTasks.importContacts": "Importer des clients",
             "contactsTasks.importLimit": "Un fichier CSV ou vCard, jusqu'à {count} personnes.",
             "contactsTasks.importChooseFile": "Choisir un fichier",
             "contactsTasks.importTooLargeCsv": "Les fichiers CSV doivent faire {size} Mo ou moins.",
@@ -1361,18 +1367,47 @@ enum ContactsTasksStrings {
             "contactsTasks.importColumnsTitle": "Qu'y a-t-il dans vos colonnes ?",
             "contactsTasks.importPropertiesTitle": "Qu'y a-t-il sur ces fiches ?",
             "contactsTasks.importNotRecognised": "Non reconnue",
+            "contactsTasks.importSkipTheRest": "Ignorer le reste",
             "contactsTasks.importDoNotTextNote": "Les lignes marquées « yes » ou « x » ne reçoivent jamais de texto. « no » ou une case vide ne change rien.",
             "contactsTasks.importDoNotTextCards": "Toute personne dont la fiche contient ceci ne reçoit jamais de texto, quelle que soit la valeur.",
             "contactsTasks.importPropertyOptedOut": "Ne pas texter",
             "contactsTasks.importTypeOf": "Type ({name})",
+            "contactsTasks.vcardAnniversary": "Anniversaire de mariage",
+            "contactsTasks.vcardBirthday": "Anniversaire",
+            "contactsTasks.vcardCategory": "Catégorie",
+            "contactsTasks.vcardGender": "Genre",
+            "contactsTasks.vcardLocation": "Emplacement",
+            "contactsTasks.vcardChat": "Compte de clavardage",
+            "contactsTasks.vcardLanguage": "Langue",
+            "contactsTasks.vcardLogo": "Logo",
+            "contactsTasks.vcardNickname": "Surnom",
+            "contactsTasks.vcardNote": "Note",
+            "contactsTasks.vcardPhoto": "Photo",
+            "contactsTasks.vcardMadeBy": "Créée par",
+            "contactsTasks.vcardRelated": "Personne liée",
+            "contactsTasks.vcardLastChanged": "Dernière modification",
+            "contactsTasks.vcardRole": "Rôle",
+            "contactsTasks.vcardPosition": "Poste",
+            "contactsTasks.vcardTimeZone": "Fuseau horaire",
+            "contactsTasks.vcardCardId": "Identifiant de la fiche",
+            "contactsTasks.vcardWebsite": "Site Web",
+            "contactsTasks.vcardHeading": "Intitulé",
+            "contactsTasks.vcardSocial": "Profil social",
             "contactsTasks.importAddedOne": "1 ajouté",
             "contactsTasks.importAddedMany": "{count} ajoutés",
             "contactsTasks.importUpdated": "{count} mis à jour",
             "contactsTasks.importNobody": "Personne n'a été ajouté",
-            "contactsTasks.importLeftOut": "Laissés de côté",
+            "contactsTasks.importLeftOut": "Non importés",
+            "contactsTasks.reasonNoNumber": "Aucun numéro de téléphone",
+            "contactsTasks.reasonBadNumber": "{number} n'est pas un numéro des États-Unis ou du Canada",
+            "contactsTasks.reasonRepeated": "Même numéro qu'un autre dans le fichier",
+            "contactsTasks.importStaysOptedOutOne": "1 reste désabonné",
+            "contactsTasks.importStaysOptedOutMany": "{count} restent désabonnés",
+            "contactsTasks.importAskedToStop": "Ces personnes vous ont demandé de ne plus leur écrire.",
+            "contactsTasks.importAndMore": "…et {count} de plus.",
+            "contactsTasks.done": "Terminé",
             "contactsTasks.importRowWordRow": "Ligne",
             "contactsTasks.importRowWordCard": "Fiche",
-            "contactsTasks.importRowLine": "{word} {row} : {reason}",
             "contactsTasks.importAction": "Importer",
             "contactsTasks.replaceExistingDetails": "Remplacer les renseignements existants",
             "contactsTasks.vcardImportDetail": "Importer ce renseignement",
@@ -1410,27 +1445,17 @@ enum ContactsTasksStrings {
                 + "de cette entreprise.",
             "contactsTasks.importConfirmStatement":
                 "Confirmez la déclaration ci-dessus pour importer.",
-            "contactsTasks.importConsentMissingOne":
-                "Consentement non enregistré pour 1 personne",
-            "contactsTasks.importConsentMissingMany":
-                "Consentement non enregistré pour {count} personnes",
-            "contactsTasks.importConsentUnlisted":
-                "{count} autres refus n'étaient pas nommés dans cette réponse.",
-            "contactsTasks.importConsentRefusedNote":
-                "Certains de ces clients ont déjà demandé à cette entreprise de cesser "
-                + "de leur envoyer des textos. Ils ont été importés et leur désabonnement "
-                + "demeure en vigueur. Votre déclaration de consentement n'a pas été "
-                + "enregistrée pour eux.",
 
             // Doublons et fusion (#246)
             "contactsTasks.merge": "Fusionner",
             "contactsTasks.isHereTwice": "{name} est là deux fois",
-            "contactsTasks.twoLookLikeOne": "Deux contacts semblent être la même personne",
+            "contactsTasks.twoLookLikeOne": "Deux clients semblent être la même personne",
             "contactsTasks.twoNumbers": "{first} et {second}",
             "contactsTasks.showMorePairs": "Afficher {count} de plus",
             "contactsTasks.mergeKeepWhich": "Lequel voulez-vous garder ?",
             "contactsTasks.mergeEverythingMoves": "Tout passe à celui que vous gardez. Les deux numéros continuent de fonctionner.",
             "contactsTasks.lastActiveWhen": "Dernière activité : {when}",
+            "contactsTasks.noTextingActivity": "Aucun échange de textos pour l'instant",
             "contactsTasks.merged": "Fusionné.",
             "contactsTasks.mergedOptedOut":
                 "Fusionné. Ce client s'est désabonné, alors rien n'est envoyé à l'un "

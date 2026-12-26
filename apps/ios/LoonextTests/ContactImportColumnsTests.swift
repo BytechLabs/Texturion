@@ -968,14 +968,6 @@ final class ContactImportColumnsTests: XCTestCase {
         )
     }
 
-    /// The bulk answer under the list says how many it answers for.
-    func testTheBulkAnswerCountsWhatIsLeft() {
-        XCTAssertTrue(ContactColumns.ignoreRestLabel(1).contains("1 column"))
-        XCTAssertTrue(ContactColumns.ignoreRestLabel(4).contains("4 columns"))
-        XCTAssertTrue(VCardProperties.ignoreRestLabel(1).contains("1 property"))
-        XCTAssertTrue(VCardProperties.ignoreRestLabel(3).contains("3 properties"))
-    }
-
     /// The columns nobody recognised come first, and none is left out.
     func testEveryColumnIsDrawnWithTheUnknownOnesFirst() {
         let candidate = staged(columns: [
@@ -991,10 +983,13 @@ final class ContactImportColumnsTests: XCTestCase {
         func title(_ name: String, _ locale: String? = nil) -> String {
             VCardProperty(name: name, cards: 1, samples: []).localizedTitle(locale)
         }
-        XCTAssertEqual(title("CATEGORIES"), "Tags")
+        XCTAssertEqual(title("CATEGORIES"), "Category")
+        XCTAssertEqual(title("NOTE"), "Note")
+        XCTAssertEqual(title("BDAY", MessageLocale.frCA), "Anniversaire")
         XCTAssertEqual(title("TEL;TYPE"), "Phone type")
         XCTAssertEqual(title("TEL;TYPE", MessageLocale.frCA), "Type (Téléphone)")
         XCTAssertEqual(title("ADR;LABEL"), "Address (LABEL)")
+        XCTAssertEqual(title("TEL;X-ABLABEL"), "Phone (Heading)")
         XCTAssertEqual(title("X-STATUS"), "X-STATUS")
     }
 
@@ -1016,11 +1011,6 @@ final class ContactImportColumnsTests: XCTestCase {
         XCTAssertEqual(
             column.line(showingAll: false, locale: fr),
             "chaque ligne laisse cette colonne vide"
-        )
-        XCTAssertEqual(ContactColumns.ignoreRestLabel(4), "Ignore the 4 columns left")
-        XCTAssertEqual(
-            ContactColumns.ignoreRestLabel(4, locale: fr),
-            "Ignorer les 4 colonnes restantes"
         )
 
         let property = VCardProperty(name: "", cards: 2, samples: [])
@@ -1250,8 +1240,8 @@ final class ContactImportColumnsTests: XCTestCase {
             "contactsTasks.importColumnsTitle",
             "contactsTasks.importNotRecognised",
             "contactsTasks.importDoNotTextNote",
-            "ignoreRestButton",
-            "ContactColumns.ignoreRestLabel(unansweredColumns, locale: appLocale)",
+            "skipTheRestButton(skipColumnsLeft)",
+            "contactsTasks.importSkipTheRest",
             "$0.localizedLabel(appLocale)",
             "ContactImport.guessedAnswers(",
             "blocker.localizedTitle(appLocale)",
@@ -1297,8 +1287,7 @@ final class ContactImportColumnsTests: XCTestCase {
             "VCardPropertyAction.allCases",
             "contactsTasks.importPropertiesTitle",
             "contactsTasks.importDoNotTextCards",
-            "VCardProperties.ignoreRestLabel(unansweredProperties, locale: appLocale)",
-            "ignoreRestPropertiesButton",
+            "skipTheRestButton(skipPropertiesLeft)",
         ] {
             XCTAssertTrue(
                 code.contains(where: { $0.contains(drawn) }),
@@ -1339,12 +1328,12 @@ final class ContactImportColumnsTests: XCTestCase {
     func testTheBulkAnswerSitsBelowTheListItAnswersFor() throws {
         let code = try consentSheetCode()
         assertDrawnBelow(
-            "ignoreRestButton",
+            "skipTheRestButton(skipColumnsLeft)",
             list: "ForEach(candidate.columnsUnknownFirst",
             in: code
         )
         assertDrawnBelow(
-            "ignoreRestPropertiesButton",
+            "skipTheRestButton(skipPropertiesLeft)",
             list: "ForEach(candidate.properties",
             in: code
         )
@@ -1428,13 +1417,13 @@ final class ContactImportColumnsTests: XCTestCase {
         )
     }
 
-    /// And the report sheet says how many refusals it was not given.
-    func testTheImportReportPrintsTheRefusalsItWasNotHanded() throws {
+    /// And the report sheet says how many people the server counted and did not name.
+    func testTheImportReportSaysHowManyWereNotNamed() throws {
         let file = try repoPath("apps/ios/Loonext/Features/Contacts/ContactsTab.swift")
         let code = try codeLines(of: file)
         XCTAssertTrue(
             code.contains(where: {
-                $0.contains("consent.localizedUnlistedLine(locale: appLocale)")
+                $0.contains("stays.unlistedLine(appLocale)")
             }),
             "a count larger than its list must be said out loud, or the heading reads as wrong"
         )
@@ -1443,7 +1432,7 @@ final class ContactImportColumnsTests: XCTestCase {
     // MARK: - #248 B8: a count larger than its list
 
     /// A heading reading "40 people" over five rows.
-    func testARefusalCountLargerThanItsListSaysSoOutLoud() throws {
+    func testACountLargerThanItsListSaysSoOutLoud() throws {
         let result = try importResult(
             """
             {"imported": 1, "updated": 0, "skipped": 0, "errors": [],
@@ -1451,14 +1440,13 @@ final class ContactImportColumnsTests: XCTestCase {
              "consent_refusals": [{"row": 2, "reason": "OPAQUE-REFUSAL-A"}]}
             """
         )
-        let outcome = ImportConsentOutcome(result)
-        XCTAssertEqual(outcome.refused, 40)
-        XCTAssertEqual(outcome.unlisted, 39)
-        let line = try XCTUnwrap(outcome.unlistedLine)
-        XCTAssertTrue(line.contains(outcome.unlisted.formatted()), "got \(line)")
+        let stays = ImportStaysOptedOut(result)
+        XCTAssertEqual(stays.count, 40)
+        XCTAssertEqual(stays.unlisted, 39)
+        XCTAssertEqual(stays.unlistedLine(nil), "…and 39 more.")
     }
 
-    func testAnAnswerThatNamedEveryRefusalSaysNothingExtra() throws {
+    func testAnAnswerThatNamedEverybodySaysNothingExtra() throws {
         let result = try importResult(
             """
             {"imported": 1, "updated": 0, "skipped": 0, "errors": [],
@@ -1466,9 +1454,9 @@ final class ContactImportColumnsTests: XCTestCase {
              "consent_refusals": [{"row": 2, "reason": "A"}, {"row": 3, "reason": "B"}]}
             """
         )
-        let outcome = ImportConsentOutcome(result)
-        XCTAssertEqual(outcome.unlisted, 0)
-        XCTAssertNil(outcome.unlistedLine)
+        let stays = ImportStaysOptedOut(result)
+        XCTAssertEqual(stays.unlisted, 0)
+        XCTAssertNil(stays.unlistedLine(nil))
     }
 
     // MARK: - Fixtures

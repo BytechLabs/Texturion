@@ -446,7 +446,7 @@ export function ContactsTable({
         tag={tagFilter}
         onTag={writeTag}
       />
-      {!narrowed && duplicates}
+      {!narrowed && !picking && duplicates}
 
       <ResultsStatus
         query={query}

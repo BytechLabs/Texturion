@@ -57,7 +57,7 @@ const ANSWER_LABEL_KEYS: Record<ImportField | "ignore", MessageKey> = {
   tags: "contacts.answerTags",
   custom_fields: "contacts.answerCustomFields",
   opted_out: "contacts.answerOptedOut",
-  ignore: "contacts.answerIgnore",
+  ignore: "contacts.vcardSkipIt",
 };
 
 /** Skipping comes last: it can end in a text to somebody who asked not to get one. */
@@ -118,10 +118,6 @@ export function ImportCsvSteps({
     () => (flag === undefined ? [] : unreadableFlagValues(rows.map((row) => row.cells), flag)),
     [flag, rows],
   );
-  const spellings = {
-    trueValues: FLAG_TRUE_SPELLINGS.join(", "),
-    falseValues: FLAG_FALSE_SPELLINGS.join(", "),
-  };
 
   if (checking && decision.declarations !== null) {
     const { declarations } = decision;
@@ -167,7 +163,23 @@ export function ImportCsvSteps({
             onAnswer={(answer) =>
               setColumns((current) => answerColumn(current, column.index, answer as ColumnAnswer))
             }
-          />
+          >
+            {column.index === flag &&
+              (unreadable.length > 0 ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {t("contacts.columnUnreadable", {
+                    column: columnLabel(column, t),
+                    values:
+                      quoted(unreadable.slice(0, CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT)) +
+                      (unreadable.length > CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT ? "…" : ""),
+                    trueValues: FLAG_TRUE_SPELLINGS.join(", "),
+                    falseValues: FLAG_FALSE_SPELLINGS.join(", "),
+                  })}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">{t("contacts.doNotTextNote")}</p>
+              ))}
+          </ImportAnswerRow>
         ))}
       </ul>
       <SkipRestButton
@@ -184,23 +196,6 @@ export function ImportCsvSteps({
           })}
         </p>
       ))}
-      {flag !== undefined && unreadable.length > 0 && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("contacts.columnUnreadable", {
-            column: columnLabel(
-              { header: columns.find(({ index }) => index === flag)?.header ?? "", index: flag },
-              t,
-            ),
-            values:
-              quoted(unreadable.slice(0, CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT)) +
-              (unreadable.length > CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT ? "…" : ""),
-            ...spellings,
-          })}
-        </p>
-      )}
-      {flag !== undefined && unreadable.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("contacts.doNotTextNote", spellings)}</p>
-      )}
       {(!isAnswered || (!hasPhone && decision.conflicts.length === 0)) && (
         <p className="text-sm text-muted-foreground">
           {t(isAnswered ? "contacts.gatePhone" : "contacts.gateAnswerEvery")}
@@ -216,6 +211,11 @@ export function ImportCsvSteps({
       </DialogFooter>
     </>
   );
+}
+
+function countsKey(skipped: number): MessageKey {
+  if (skipped === 0) return "contacts.previewCounts";
+  return skipped === 1 ? "contacts.previewCountsSkippedOne" : "contacts.previewCountsSkipped";
 }
 
 function PreviewStep({
@@ -238,7 +238,7 @@ function PreviewStep({
       <DialogHeader>
         <DialogTitle>{t("contacts.previewTitle")}</DialogTitle>
         <DialogDescription>
-          {t(skipped > 0 ? "contacts.previewCountsSkipped" : "contacts.previewCounts", {
+          {t(countsKey(skipped), {
             count: ready.toLocaleString(t.locale),
             skipped: skipped.toLocaleString(t.locale),
           })}

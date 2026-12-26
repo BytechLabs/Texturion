@@ -464,7 +464,7 @@ enum InboxStrings {
             // --- The notifications feed (Features/Notifications) -----------------------------------------
             "inbox.notificationsHeading": "Notifications",
             "inbox.notifCardTitle": "How we reach you",
-            "inbox.notifReadAll": "Read all",
+            "inbox.notifReadAll": "Mark all read",
             "inbox.notifCaughtUp": "You're all caught up.",
             "inbox.notifLoadingOlder": "Loading older…",
             "inbox.notifShowOlder": "Show older",
@@ -487,14 +487,10 @@ enum InboxStrings {
             "inbox.notifMentionFrom": "You were mentioned about {who}",
             "inbox.notifUpdate": "Update",
             "inbox.notifUpdateFrom": "Update about {who}",
-            "inbox.notifPausedBoth": "Notifications are paused",
-            "inbox.notifPausedEmail": "Email alerts are paused",
-            "inbox.notifPausedPush": "Push alerts are paused",
-            "inbox.notifPausedStillPush": " You're still getting push.",
-            "inbox.notifPausedResumes": " They resume {when}.",
-            "inbox.notifPausedBody":
-                "{what} for today. This workspace hit its daily limit."
-                + "{still}{resumes} Your messages are all still here.",
+            "inbox.notifPaused":
+                "You've had a lot of alerts today, so the rest wait here until {when}.",
+            "inbox.notifPausedEmail":
+                "You've had a lot of email alerts today, so the emails stop until {when}.",
 
             // --- Notification settings (NotificationPrefsCards / PushTimingRows) ------------------------
             "inbox.notifEmailTitle": "Email",
@@ -936,16 +932,10 @@ enum InboxStrings {
             "inbox.notifMentionFrom": "Vous avez été mentionné au sujet de {who}",
             "inbox.notifUpdate": "Mise à jour",
             "inbox.notifUpdateFrom": "Nouveauté au sujet de {who}",
-            "inbox.notifPausedBoth": "Les notifications sont en pause",
-            "inbox.notifPausedEmail": "Les alertes par courriel sont en pause",
-            "inbox.notifPausedPush": "Les alertes poussées sont en pause",
-            "inbox.notifPausedStillPush":
-                " Vous recevez toujours les notifications poussées.",
-            "inbox.notifPausedResumes": " Elles reprennent {when}.",
-            "inbox.notifPausedBody":
-                "{what} pour aujourd'hui. Cet espace de travail a atteint sa "
-                + "limite quotidienne.{still}{resumes} Vos messages sont tous "
-                + "encore là.",
+            "inbox.notifPaused":
+                "Vous avez reçu beaucoup d'alertes aujourd'hui, les suivantes vous attendent ici jusqu'à {when}.",
+            "inbox.notifPausedEmail":
+                "Vous avez reçu beaucoup d'alertes par courriel aujourd'hui, les courriels s'arrêtent jusqu'à {when}.",
 
             // --- Notification settings (NotificationPrefsCards / PushTimingRows) ------------------------
             "inbox.notifEmailTitle": "Courriel",

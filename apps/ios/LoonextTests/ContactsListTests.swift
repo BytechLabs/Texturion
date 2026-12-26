@@ -39,6 +39,12 @@ final class ContactsListTests: XCTestCase {
 
     func testTheListInBothThemes() async throws {
         try await keepPictures("contacts", height: 1300) { _ in contactsListFixture() }
+        try await keepPictures("contacts french", height: 844) { _ in
+            contactsListFixture().environment(\.appLocale, MessageLocale.frCA)
+        }
+        try await keepPictures("contacts with a tag", height: 500) { _ in
+            contactsListFixture(tag: "Repeat customer")
+        }
     }
 
     func testPickingInBothThemes() async throws {
@@ -122,6 +128,48 @@ final class ContactsListTests: XCTestCase {
                 ),
                 onConfirm: { _ in }
             )
+        }
+        let cards = VCardProperties.scan(
+            """
+            BEGIN:VCARD
+            FN:Aaron Whitfield
+            TEL;TYPE=CELL:+14155550101
+            NOTE:Ask for the side door
+            CATEGORIES:Condo board
+            BDAY:1980-04-02
+            URL:https://example.com
+            X-STATUS:active
+            END:VCARD
+            """
+        )
+        try await keepPictures("contacts import cards", height: 844) { _ in
+            ContactImportConsentSheet(
+                candidate: ContactImportCandidate(
+                    kind: .vcard, fileName: "contacts.vcf", bytes: Data(), properties: cards
+                ),
+                onConfirm: { _ in }
+            )
+        }
+    }
+
+    func testTheResultInBothThemes() async throws {
+        let json = """
+        {"imported":41,"updated":3,"skipped":3,"errors":[{"row":7,"reason":"no phone number"},\
+        {"row":12,"reason":"invalid phone: 555-01"},{"row":20,"reason":"duplicate phone in file: +14155550101"}],\
+        "consent_refused":2,"consent_refusals":[{"row":3,"reason":"already opted out: +14155550109"},\
+        {"row":9,"reason":"already opted out: +14155550114"}]}
+        """
+        let report = ImportReport(
+            kind: .csv,
+            result: try JSONDecoder().decode(ImportResult.self, from: Data(json.utf8)),
+            names: [3: "Hugo Marchand", 7: "Priya Nair", 12: "Theo Lambert"]
+        )
+        for (name, locale) in [
+            ("contacts import result", MessageLocale.en), ("contacts import result french", MessageLocale.frCA),
+        ] {
+            try await keepPictures(name, height: 620) { _ in
+                ImportReportSheet(report: report).environment(\.appLocale, locale)
+            }
         }
     }
 }

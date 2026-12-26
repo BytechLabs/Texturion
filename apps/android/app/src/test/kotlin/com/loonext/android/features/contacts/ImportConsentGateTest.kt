@@ -116,14 +116,14 @@ class ImportConsentGateTest {
         // and the call now wraps, so the needle is a regex that stops at the
         // FIGURE — which is the half this assertion has always been about.
         assertTrue(
-            "the refused COUNT must be shown, derived from the server's number",
-            Regex("""ContactImport\.consentRefusedHeadline\(\s*result\.consent_refused""")
+            "the COUNT must be shown, derived from the server's number",
+            Regex("""ContactImport\.staysOptedOutTitle\(\s*result\.consent_refused""")
                 .containsMatchIn(tab),
         )
         assertTrue(
             "the localized compliance sentence must reach the screen — it is " +
                 "the only place the consequence is spelled out",
-            tab.contains("contactsTasks.importConsentRefusedNote"),
+            tab.contains("contactsTasks.importAskedToStop"),
         )
         assertTrue(
             "and WHICH rows: 'how many' without 'which of them' is a number " +
@@ -133,7 +133,7 @@ class ImportConsentGateTest {
     }
 
     @Test
-    fun `refused rows are never reported as skipped`() {
+    fun `people who stay opted out are never reported as left out`() {
         // These rows were IMPORTED. The server named the field separately for
         // exactly this reason, and either of the two easy mistakes here tells
         // the workspace those people never arrived.
@@ -157,20 +157,18 @@ class ImportConsentGateTest {
     }
 
     @Test
-    fun `both row lists label rows the way their door labels them`() {
-        // A .vcf reports CARD numbers. A refusal list that said "Row 12" over a
-        // vCard import would point at a line that does not exist in the file —
-        // and the vCard door is the one that produces the most refusals, because
-        // a phone book cannot declare an opt-out at all.
+    fun `every row list labels rows the way their door labels them`() {
+        // A .vcf reports CARD numbers. A list that said "Row 12" over a vCard
+        // import would point at a line that does not exist in the file. Every list
+        // is one composable that takes the report, and it takes the word from it.
         val lists = Regex("""ImportRowList\(\s*rows = """).findAll(tab).count()
-        val labelled = Regex("""rowWord = report\.kind\.rowWord""").findAll(tab).count()
-        assertTrue("no per-row reason list is rendered at all", lists >= 2)
-        assertEquals(
-            "every row list must take its label from the KIND, never a " +
-                "hardcoded word",
-            lists,
-            labelled,
+        assertEquals("a list for each of the three kinds of row", 3, lists)
+        val rowList = composable("ImportRowList")
+        assertTrue(
+            "the label must come from the KIND, never a hardcoded word",
+            rowList.contains("t(report.kind.rowWord)"),
         )
+        assertTrue("and a person's name goes before it", rowList.contains("report.names[row.row]"))
     }
 
     // ------------------------------------- #248 round 3: the declaration step
@@ -307,7 +305,7 @@ class ImportConsentGateTest {
         val sheet = composable("ImportPropertiesSheet")
         assertTrue(
             "every property the cards carry must be answered",
-            sheet.contains("answers.size == step.properties.size"),
+            sheet.contains("answers.size == properties.size"),
         )
         assertTrue("and the confirm gated on it", sheet.contains("enabled = complete,"))
     }
@@ -335,32 +333,39 @@ class ImportConsentGateTest {
     }
 
     @Test
-    fun `nothing may answer a column except a person choosing one`() {
-        // The round-2 defect rebuilt would look exactly like a second writer
-        // here: a bulk "ignore the rest", or a retry that re-sends what the last
-        // attempt said. There is ONE writer, and it takes one column's choice.
-        val writes = Regex("""[^.\w]answers = """).findAll(tab).map { it.value }.toList()
+    fun `nothing may answer a column except a person choosing`() {
+        // The round-2 defect rebuilt would look exactly like another writer here,
+        // such as a retry that re-sends what the last attempt said.
+        val writes = Regex("""[^.\w]answers = (.*)""").findAll(tab).map { it.groupValues[1] }.toList()
         assertEquals(
-            "exactly two writers — one per sheet — each setting ONE key from a " +
-                "person's tap. A third is a select-all however it is labelled",
-            2,
-            writes.size,
+            "two writers per sheet: one column's choice, keyed by that column's own " +
+                "index and never by its place in the sheet, and \"Skip the rest\"",
+            listOf(
+                "answers + (column.index to it) },",
+                "ImportColumns.skipTheRest(columns.map { it.index }, answers)",
+                "answers + (property.name to it) },",
+                "ImportColumns.skipTheRest(properties.map { it.name }, answers)",
+            ),
+            writes,
         )
-        assertTrue(
-            "the column sheet's writer must set exactly one column, keyed by that " +
-                "column's own index — never by its position in the sheet's order",
-            tab.contains("answers = answers + (column.index to it)"),
-        )
-        assertTrue(
-            "and the vCard sheet's exactly one property",
-            tab.contains("answers = answers + (property.name to it)"),
-        )
-        // No bulk dismissal on this surface. The shared design allows one only
-        // when every column and its values are on screen as it is pressed, and a
-        // phone cannot put twelve columns and their values on one screen.
-        for (bulk in listOf("ignoreAll", "selectAll", "answerAll", "ignoreRest")) {
-            assertFalse("a bulk dismissal appeared: $bulk", tab.contains(bulk))
+    }
+
+    @Test
+    fun `the rest can be skipped only from under the last column`() {
+        // D123 asks that a column's values are seen before somebody dismisses it.
+        // A phone can't show twelve columns at once, so the button is where a
+        // person gets to by going past every one, and it is gone when a single
+        // column is left.
+        for (sheet in listOf("ImportColumnsSheet", "ImportPropertiesSheet")) {
+            val body = composable(sheet)
+            assertEquals("$sheet offers it once", 1, Regex("""SkipTheRest\(""").findAll(body).count())
+            assertTrue(
+                "$sheet must offer it under the list, never above it",
+                body.indexOf("SkipTheRest(") > body.indexOf("RowDivider()"),
+            )
+            assertFalse("and never pinned in view", body.contains("footer"))
         }
+        assertTrue(composable("SkipTheRest").contains("if (unanswered < 2) return"))
     }
 
     @Test

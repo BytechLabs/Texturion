@@ -13,7 +13,6 @@ export interface FoldedRow {
 }
 
 const FOLD_AFTER = 5;
-const MOST_ROWS = 50;
 
 /** Plain rows that show five until somebody asks for the rest. */
 export function FoldedRows({
@@ -26,7 +25,7 @@ export function FoldedRows({
 }) {
   const t = useT();
   const [showAll, setShowAll] = useState(false);
-  const shown = rows.slice(0, showAll ? MOST_ROWS : FOLD_AFTER);
+  const shown = showAll ? rows : rows.slice(0, FOLD_AFTER);
   const canUnfold = !showAll && rows.length > FOLD_AFTER;
   const more = (total - shown.length).toLocaleString(t.locale);
   return (

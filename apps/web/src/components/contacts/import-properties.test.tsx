@@ -31,6 +31,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ImportContactsDialog } from "./import-contacts-dialog";
 import { chooseOption, selectedValue } from "@/test/simple-select-driver";
 // #228: the attestation sentence moved into the catalogue, keyed by door.
+import { makeTranslate } from "@/i18n/translate";
+import { vcardPropertyName } from "@/lib/contacts/vcard-names";
 import { contactsEn } from "@/i18n/sections/contacts";
 
 const { vcardMutate } = vi.hoisted(() => ({ vcardMutate: vi.fn() }));
@@ -47,6 +49,7 @@ vi.mock("@/lib/api/contacts-vcard", () => ({
 }));
 
 
+const en = makeTranslate("en");
 const IMPORT_CONSENT_LABEL = { file: contactsEn.consentLabelFile } as const;
 
 beforeEach(() => {
@@ -90,7 +93,7 @@ function chooseFile(contents: string, name: string) {
 }
 
 function propertySelect(property: string): HTMLElement {
-  return screen.getByLabelText(`What is ${property}?`);
+  return screen.getByLabelText(`What is ${vcardPropertyName(property, en)}?`);
 }
 
 function importButton() {
@@ -104,8 +107,8 @@ describe("#248: a .vcf cannot import past a property nobody has answered", () =>
     await choose(BOOK);
 
     await screen.findByText(/on these cards/);
-    expect(screen.getByText("CATEGORIES")).toBeInstanceOf(Element);
-    expect(screen.getByText("NOTE")).toBeInstanceOf(Element);
+    expect(screen.getByText("Category")).toBeInstanceOf(Element);
+    expect(screen.getByText("Note")).toBeInstanceOf(Element);
     expect(vcardMutate).not.toHaveBeenCalled();
     expect(importButton().disabled).toBe(true);
   });
@@ -139,8 +142,8 @@ describe("#248: a .vcf cannot import past a property nobody has answered", () =>
     await choose(BOOK);
     await screen.findByText(/on these cards/);
 
-    expect(screen.queryByLabelText("What is TEL?")).toBeNull();
-    expect(screen.queryByLabelText("What is FN?")).toBeNull();
+    expect(screen.queryByLabelText("What is Phone number?")).toBeNull();
+    expect(screen.queryByLabelText("What is Full name?")).toBeNull();
     expect(screen.queryByLabelText("What is VERSION?")).toBeNull();
   });
 
@@ -150,6 +153,9 @@ describe("#248: a .vcf cannot import past a property nobody has answered", () =>
 
     chooseOption(propertySelect("CATEGORIES"), "opted_out");
     chooseOption(propertySelect("NOTE"), "opted_out");
+    expect(
+      screen.getAllByText("Everyone whose card has this is never texted, whatever it says."),
+    ).toHaveLength(2);
     chooseOption(propertySelect("ORG"), CONTACT_IMPORT_IGNORE);
     // The parameter on the TEL lines is a question too, and it is the one this
     // client used to skip: TEL is mapped, so the line was read for its number
@@ -201,7 +207,7 @@ describe("#248: a .vcf cannot import past a property nobody has answered", () =>
 
     const label = vcardParameterProperty("TEL", "X-ABLABEL");
     // On screen with its own text, not the phone number beside it.
-    expect(screen.getByText(label)).toBeInstanceOf(Element);
+    expect(screen.getByText(vcardPropertyName(label, en))).toBeInstanceOf(Element);
     expect(screen.getByText("DO NOT CALL")).toBeInstanceOf(Element);
 
     chooseOption(propertySelect(label), "opted_out");
@@ -224,7 +230,7 @@ describe("#248: a .vcf cannot import past a property nobody has answered", () =>
     await choose(BOOK);
     await screen.findByText(/on these cards/);
     const bulk = screen.getByRole("button", {
-      name: /None of these say who can be texted/,
+      name: "Skip the rest",
     });
     expect(screen.getByText("DNC")).toBeInstanceOf(Element);
 
@@ -241,7 +247,7 @@ describe("#248: a .vcf cannot import past a property nobody has answered", () =>
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: /None of these say who can be texted/,
+        name: "Skip the rest",
       }),
     );
 
@@ -278,7 +284,7 @@ describe("#248: a .vcf cannot import past a property nobody has answered", () =>
     await screen.findByText(/on these cards/);
     fireEvent.click(
       screen.getByRole("button", {
-        name: /None of these say who can be texted/,
+        name: "Skip the rest",
       }),
     );
     await waitFor(() => expect(importButton().disabled).toBe(false));

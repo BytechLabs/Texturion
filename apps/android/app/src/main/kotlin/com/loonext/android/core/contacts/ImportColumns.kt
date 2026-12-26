@@ -393,13 +393,21 @@ object ImportColumns {
         return Plan(rowCount = dataRows.size, columns = defaultColumns(rows[0], dataRows))
     }
 
+    /** Every one of [all] answered: those somebody answered as they were, and the rest ignored. */
+    fun <K> skipTheRest(all: List<K>, answers: Map<K, String?>): Map<K, String> =
+        all.associateWith { answers[it] ?: ACTION_IGNORE }
+
     /**
      * Minimal RFC 4180 parse — the port of `parseCsvRows`. Quoted fields,
      * embedded commas and newlines, doubled quotes, CRLF or LF, and a UTF-8 BOM.
      * Entirely blank rows are dropped, exactly as the server drops them, so the
      * first row here is the header the server will read.
      */
-    fun parseRows(text: String): List<List<String>> {
+    fun parseRows(text: String): List<List<String>> =
+        parseLines(text).filter { cells -> cells.any { it.trim() != "" } }
+
+    /** Every row, the blank ones too, so a row's place is the number the server knows it by. */
+    internal fun parseLines(text: String): List<List<String>> {
         val input = if (text.startsWith("﻿")) text.substring(1) else text
         val rows = mutableListOf<List<String>>()
         var row = mutableListOf<String>()
@@ -460,6 +468,6 @@ object ImportColumns {
         }
         if (field.isNotEmpty() || row.isNotEmpty()) endRow()
 
-        return rows.filter { cells -> cells.any { it.trim() != "" } }
+        return rows
     }
 }

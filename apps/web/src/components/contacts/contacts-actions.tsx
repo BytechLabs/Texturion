@@ -4,6 +4,7 @@ import { Ban, Download, ListChecks, Upload, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -55,7 +56,9 @@ export function ContactsActions({
     );
   }
 
-  if (!onSelect && !onImport && !canExport) return null;
+  if (!onImport && !canExport) {
+    return onSelect ? <SelectButton onSelect={onSelect} disabled={!canPick} /> : null;
+  }
 
   return (
     <div className="flex flex-col items-end gap-1">
@@ -94,6 +97,28 @@ export function ContactsActions({
         </p>
       )}
     </div>
+  );
+}
+
+/** Select on its own, for somebody whose menu would have nothing else. */
+function SelectButton({ onSelect, disabled }: { onSelect: () => void; disabled: boolean }) {
+  const t = useT();
+  const label = t("contacts.select");
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={disabled}
+      title={label}
+      onClick={(event) => {
+        // The bar has to be there before it can take the focus from this button.
+        flushSync(onSelect);
+        focusSelectionBar(event.nativeEvent);
+      }}
+    >
+      <ListChecks strokeWidth={1.75} aria-hidden />
+      <span className="sr-only sm:not-sr-only">{label}</span>
+    </Button>
   );
 }
 

@@ -151,7 +151,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifMarkAllFailed" to "Couldn't mark all read.",
         "contactsTasks.notifRefreshFailed" to "Couldn't refresh.",
         "contactsTasks.notifLoadOlderFailed" to "Couldn't load older notifications.",
-        "contactsTasks.notifReadAll" to "Read all",
+        "contactsTasks.notifReadAll" to "Mark all read",
         "contactsTasks.notifCaughtUp" to "You're all caught up.",
         "contactsTasks.notifLoadingOlder" to "Loading older…",
         "contactsTasks.notifShowOlder" to "Show older",
@@ -172,14 +172,8 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifMentionFrom" to "You were mentioned about {who}",
         "contactsTasks.notifUpdate" to "Update",
         "contactsTasks.notifUpdateFrom" to "Update about {who}",
-        "contactsTasks.notifPausedBoth" to "Notifications are paused",
-        "contactsTasks.notifPausedEmail" to "Email alerts are paused",
-        "contactsTasks.notifPausedPush" to "Push alerts are paused",
-        "contactsTasks.notifPausedStillPush" to " You're still getting push.",
-        "contactsTasks.notifPausedResumes" to " They resume {when}.",
-        "contactsTasks.notifPausedBody" to
-            "{what} for today. This workspace hit its daily limit.{still}{resumes} " +
-            "Your messages are all still here.",
+        "contactsTasks.notifPaused" to "You've had a lot of alerts today, so the rest wait here until {when}.",
+        "contactsTasks.notifPausedEmail" to "You've had a lot of email alerts today, so the emails stop until {when}.",
 
         // ── Tasks ────────────────────────────────────────────────────────
         "contactsTasks.tasksTitle" to "Tasks",
@@ -394,8 +388,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.emailPlaceholder" to "For quotes and receipts",
         "contactsTasks.notesPlaceholder" to
             "Gate code, dog's name, preferred arrival window…",
-        "contactsTasks.searchNameOrNumber" to "Search name, number or address",
-        "contactsTasks.searchNameOrNumberHint" to "Search name, number or address…",
+        "contactsTasks.searchNameOrNumber" to "Name, number or address",
         "contactsTasks.sortName" to "Name",
         "contactsTasks.sortRecent" to "Recent activity",
         "contactsTasks.sortAdded" to "Recently added",
@@ -489,6 +482,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.contactsEmpty" to "Everyone who texts your number is added here.",
         "contactsTasks.contactUpdated" to "Updated {name}",
         "contactsTasks.lastActiveWhen" to "Last active {when}",
+        "contactsTasks.noTextingActivity" to "No texting activity yet",
         "contactsTasks.showPhoneContacts" to "Show contacts from this phone",
         "contactsTasks.stayOnPhone" to "They stay on your phone.",
         "contactsTasks.isHereTwice" to "{name} is here twice",
@@ -515,7 +509,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importAddedMany" to "{count} added",
         "contactsTasks.importNobody" to "Nobody was added",
         "contactsTasks.importLeftOut" to "Left out",
-        "contactsTasks.importRowLine" to "{word} {row}: {reason}",
 
         // Duplicates and merging (#246)
         "contactsTasks.merge" to "Merge",
@@ -720,12 +713,9 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importRefusedTitle" to "This file was not imported",
         "contactsTasks.importRefusedEdit" to "Change columns",
         "contactsTasks.importAndMore" to "…and {count} more.",
-        "contactsTasks.importOptedOutOne" to
-            "{count} customer in this file had already opted out",
-        "contactsTasks.importOptedOutMany" to
-            "{count} customers in this file had already opted out",
-        "contactsTasks.importConsentRefusedNote" to
-            "Some of these customers have already asked this business to stop texting them. They were imported and their opt-out still stands. Your consent statement was not recorded against them.",
+        "contactsTasks.importStaysOptedOutOne" to "1 stays opted out",
+        "contactsTasks.importStaysOptedOutMany" to "{count} stay opted out",
+        "contactsTasks.importAskedToStop" to "They asked you to stop texting them.",
 
         // ── Bulk import: the per-column step (#248 round 3) ──────────────
         // Every column of the file is asked about, including the recognised
@@ -738,9 +728,33 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importDoNotTextCards" to
             "Everyone whose card has this is never texted, whatever it says.",
         "contactsTasks.importTypeOf" to "{name} type",
+        "contactsTasks.vcardAnniversary" to "Anniversary",
+        "contactsTasks.vcardBirthday" to "Birthday",
+        "contactsTasks.vcardCategory" to "Category",
+        "contactsTasks.vcardGender" to "Gender",
+        "contactsTasks.vcardLocation" to "Location",
+        "contactsTasks.vcardChat" to "Chat account",
+        "contactsTasks.vcardLanguage" to "Language",
+        "contactsTasks.vcardLogo" to "Logo",
+        "contactsTasks.vcardNickname" to "Nickname",
+        "contactsTasks.vcardNote" to "Note",
+        "contactsTasks.vcardPhoto" to "Photo",
+        "contactsTasks.vcardMadeBy" to "Made by",
+        "contactsTasks.vcardRelated" to "Related person",
+        "contactsTasks.vcardLastChanged" to "Last changed",
+        "contactsTasks.vcardRole" to "Role",
+        "contactsTasks.vcardPosition" to "Position",
+        "contactsTasks.vcardTimeZone" to "Time zone",
+        "contactsTasks.vcardCardId" to "Card ID",
+        "contactsTasks.vcardWebsite" to "Website",
+        "contactsTasks.vcardHeading" to "Heading",
+        "contactsTasks.vcardSocial" to "Social profile",
+        "contactsTasks.reasonNoNumber" to "No phone number",
+        "contactsTasks.reasonBadNumber" to "{number} isn't a US or Canada number",
+        "contactsTasks.reasonRepeated" to "Same number as another one in the file",
         "contactsTasks.importConfirm" to "Import",
-        "contactsTasks.importUnansweredColumns" to
-            "Every column needs an answer before this file can import.",
+        "contactsTasks.importUnansweredColumns" to "Every column needs an answer before this file can import.",
+        "contactsTasks.importSkipTheRest" to "Skip the rest",
         "contactsTasks.importNotRecognised" to "Not recognised",
         "contactsTasks.importDuplicateHint" to
             "Two columns are both marked “{answer}”. A contact has one.",
@@ -1009,15 +1023,10 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifMentionFrom" to "Vous avez été mentionné au sujet de {who}",
         "contactsTasks.notifUpdate" to "Mise à jour",
         "contactsTasks.notifUpdateFrom" to "Nouveauté au sujet de {who}",
-        "contactsTasks.notifPausedBoth" to "Les notifications sont en pause",
-        "contactsTasks.notifPausedEmail" to "Les alertes par courriel sont en pause",
-        "contactsTasks.notifPausedPush" to "Les alertes poussées sont en pause",
-        "contactsTasks.notifPausedStillPush" to
-            " Vous recevez toujours les notifications poussées.",
-        "contactsTasks.notifPausedResumes" to " Elles reprennent {when}.",
-        "contactsTasks.notifPausedBody" to
-            "{what} pour aujourd'hui. Cet espace de travail a atteint sa limite " +
-            "quotidienne.{still}{resumes} Vos messages sont tous encore là.",
+        "contactsTasks.notifPaused" to
+            "Vous avez reçu beaucoup d'alertes aujourd'hui, les suivantes vous attendent ici jusqu'à {when}.",
+        "contactsTasks.notifPausedEmail" to
+            "Vous avez reçu beaucoup d'alertes par courriel aujourd'hui, les courriels s'arrêtent jusqu'à {when}.",
 
         // ── Tâches ───────────────────────────────────────────────────────
         "contactsTasks.tasksTitle" to "Tâches",
@@ -1234,8 +1243,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.emailPlaceholder" to "Pour les devis et les reçus",
         "contactsTasks.notesPlaceholder" to
             "Code de portail, nom du chien, plage d'arrivée préférée…",
-        "contactsTasks.searchNameOrNumber" to "Rechercher un nom, un numéro ou une adresse",
-        "contactsTasks.searchNameOrNumberHint" to "Rechercher un nom, un numéro ou une adresse…",
+        "contactsTasks.searchNameOrNumber" to "Nom, numéro ou adresse",
         "contactsTasks.sortName" to "Nom",
         "contactsTasks.sortRecent" to "Activité récente",
         "contactsTasks.sortAdded" to "Ajouts récents",
@@ -1318,16 +1326,17 @@ object ContactsTasksStrings : AppStrings.Section {
 
         // Plusieurs clients à la fois
         "contactsTasks.selectContact" to "Sélectionner",
-        "contactsTasks.importContacts" to "Importer des contacts",
+        "contactsTasks.importContacts" to "Importer des clients",
         "contactsTasks.exportAction" to "Exporter",
         "contactsTasks.sortBy" to "Trier par",
         "contactsTasks.contactsEmpty" to "Toute personne qui texte votre numéro est ajoutée ici.",
         "contactsTasks.contactUpdated" to "Fiche mise à jour : {name}",
         "contactsTasks.lastActiveWhen" to "Dernière activité : {when}",
+        "contactsTasks.noTextingActivity" to "Aucun échange de textos pour l'instant",
         "contactsTasks.showPhoneContacts" to "Afficher les contacts de ce téléphone",
         "contactsTasks.stayOnPhone" to "Ils restent sur votre téléphone.",
         "contactsTasks.isHereTwice" to "{name} est là deux fois",
-        "contactsTasks.twoLookLikeOne" to "Deux contacts semblent être la même personne",
+        "contactsTasks.twoLookLikeOne" to "Deux clients semblent être la même personne",
         "contactsTasks.twoNumbers" to "{first} et {second}",
         "contactsTasks.showMorePairs" to "Afficher {count} de plus",
         "contactsTasks.mergeKeepWhich" to "Lequel voulez-vous garder ?",
@@ -1350,8 +1359,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importAddedOne" to "1 ajouté",
         "contactsTasks.importAddedMany" to "{count} ajoutés",
         "contactsTasks.importNobody" to "Personne n'a été ajouté",
-        "contactsTasks.importLeftOut" to "Laissés de côté",
-        "contactsTasks.importRowLine" to "{word} {row} : {reason}",
+        "contactsTasks.importLeftOut" to "Non importés",
 
         // Doublons et fusion (#246)
         "contactsTasks.merge" to "Fusionner",
@@ -1554,12 +1562,9 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importRefusedEdit" to "Modifier les colonnes",
         // Copié de `andMore` sur le web.
         "contactsTasks.importAndMore" to "…et {count} de plus.",
-        "contactsTasks.importOptedOutOne" to
-            "{count} client de ce fichier s'était déjà désabonné",
-        "contactsTasks.importOptedOutMany" to
-            "{count} clients de ce fichier s'étaient déjà désabonnés",
-        "contactsTasks.importConsentRefusedNote" to
-            "Certains de ces clients ont déjà demandé à cette entreprise de cesser de leur envoyer des textos. Ils ont été importés et leur désabonnement demeure en vigueur. Votre déclaration de consentement n'a pas été enregistrée pour eux.",
+        "contactsTasks.importStaysOptedOutOne" to "1 reste désabonné",
+        "contactsTasks.importStaysOptedOutMany" to "{count} restent désabonnés",
+        "contactsTasks.importAskedToStop" to "Ces personnes vous ont demandé de ne plus leur écrire.",
 
         // ── Importation en lot : l'étape par colonne (#248, ronde 3) ─────
         "contactsTasks.importColumnsTitle" to "Qu'y a-t-il dans vos colonnes ?",
@@ -1570,10 +1575,34 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importDoNotTextCards" to
             "Toute personne dont la fiche contient ceci ne reçoit jamais de texto, quelle que soit la valeur.",
         "contactsTasks.importTypeOf" to "Type ({name})",
+        "contactsTasks.vcardAnniversary" to "Anniversaire de mariage",
+        "contactsTasks.vcardBirthday" to "Anniversaire",
+        "contactsTasks.vcardCategory" to "Catégorie",
+        "contactsTasks.vcardGender" to "Genre",
+        "contactsTasks.vcardLocation" to "Emplacement",
+        "contactsTasks.vcardChat" to "Compte de clavardage",
+        "contactsTasks.vcardLanguage" to "Langue",
+        "contactsTasks.vcardLogo" to "Logo",
+        "contactsTasks.vcardNickname" to "Surnom",
+        "contactsTasks.vcardNote" to "Note",
+        "contactsTasks.vcardPhoto" to "Photo",
+        "contactsTasks.vcardMadeBy" to "Créée par",
+        "contactsTasks.vcardRelated" to "Personne liée",
+        "contactsTasks.vcardLastChanged" to "Dernière modification",
+        "contactsTasks.vcardRole" to "Rôle",
+        "contactsTasks.vcardPosition" to "Poste",
+        "contactsTasks.vcardTimeZone" to "Fuseau horaire",
+        "contactsTasks.vcardCardId" to "Identifiant de la fiche",
+        "contactsTasks.vcardWebsite" to "Site Web",
+        "contactsTasks.vcardHeading" to "Intitulé",
+        "contactsTasks.vcardSocial" to "Profil social",
+        "contactsTasks.reasonNoNumber" to "Aucun numéro de téléphone",
+        "contactsTasks.reasonBadNumber" to "{number} n'est pas un numéro des États-Unis ou du Canada",
+        "contactsTasks.reasonRepeated" to "Même numéro qu'un autre dans le fichier",
         "contactsTasks.importConfirm" to "Importer",
         "contactsTasks.importUnansweredColumns" to
-            "Chaque colonne doit avoir une réponse avant que ce fichier puisse " +
-            "être importé.",
+            "Chaque colonne doit avoir une réponse avant que ce fichier puisse être importé.",
+        "contactsTasks.importSkipTheRest" to "Ignorer le reste",
         "contactsTasks.importNotRecognised" to "Non reconnue",
         "contactsTasks.importDuplicateHint" to
             "Deux colonnes sont toutes deux marquées « {answer} ». Un client " +

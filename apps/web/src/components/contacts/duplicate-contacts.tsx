@@ -19,9 +19,11 @@ import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
-import { useDuplicateContacts, useMergeContacts, useUnmergeContact } from "@/lib/api/contacts";
+import { useContacts, useDuplicateContacts, useMergeContacts, useUnmergeContact } from "@/lib/api/contacts";
 import type { DuplicatePair } from "@/lib/api/contacts";
+import { flattenPages } from "@/lib/api/pagination";
 import { formatPhone } from "@/lib/format/phone";
+import { formatTimestamp } from "@/lib/format/time";
 
 /**
  * #246: two contacts that look like one person, as one row above the list. It
@@ -75,13 +77,26 @@ function pairTitle(pair: DuplicatePair, t: Translate): string {
   return isShared ? t("contacts.isHereTwice", { name: first }) : t("contacts.twoLookLikeOne");
 }
 
-/** One of the two to choose: its name with its number under it, or just the number. */
-function choice(id: string, name: string | null, phone: string) {
+/** One of the two to choose: its name, its number and when they last wrote or called. */
+function useChoice(id: string, name: string | null, phone: string) {
+  const t = useT();
+  // The pair doesn't say when, and the list does.
+  const { data } = useContacts(phone.replace(/^\+1/, ""));
+  const contact = flattenPages(data).find((row) => row.id === id);
+  let active = "\u00A0"; // Holds the line while it loads.
+  if (contact?.last_activity_at) {
+    active = t("contacts.lastActiveWhen", {
+      when: formatTimestamp(contact.last_activity_at, { t }),
+    });
+  } else if (contact) {
+    active = t("contacts.noTextingActivity");
+  }
+  const number = formatPhone(phone);
   const trimmed = name?.trim();
   return {
     value: id,
-    label: trimmed || formatPhone(phone),
-    description: trimmed ? formatPhone(phone) : undefined,
+    label: trimmed || number,
+    description: trimmed ? `${number}\n${active}` : active,
   };
 }
 
@@ -96,16 +111,21 @@ export function MergeDialog({
   pair: DuplicatePair | null;
   onClose: () => void;
 }) {
+  // The key keeps a choice made for one pair from being the choice for the next.
+  return (
+    pair && <OpenMergeDialog key={pair.contact_a + pair.contact_b} pair={pair} onClose={onClose} />
+  );
+}
+
+function OpenMergeDialog({ pair, onClose }: { pair: DuplicatePair; onClose: () => void }) {
   const t = useT();
+  const first = useChoice(pair.contact_a, pair.name_a, pair.phone_a);
+  const second = useChoice(pair.contact_b, pair.name_b, pair.phone_b);
   const merge = useMergeContacts();
   const unmerge = useUnmergeContact();
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [keep, setKeep] = useState(pair.contact_a);
   const [error, setError] = useState<string | null>(null);
 
-  if (pair === null) return null;
-
-  // A choice made for an earlier pair is not one for this pair.
-  const keep = chosen === pair.contact_b ? pair.contact_b : pair.contact_a;
   const folded = keep === pair.contact_a ? pair.contact_b : pair.contact_a;
 
   return (
@@ -119,11 +139,8 @@ export function MergeDialog({
         <ChoiceCards
           ariaLabel={t("contacts.mergeKeepWhich")}
           value={keep}
-          onChange={setChosen}
-          options={[
-            choice(pair.contact_a, pair.name_a, pair.phone_a),
-            choice(pair.contact_b, pair.name_b, pair.phone_b),
-          ]}
+          onChange={setKeep}
+          options={[first, second]}
         />
 
         {error !== null && (

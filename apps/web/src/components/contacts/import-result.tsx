@@ -10,21 +10,22 @@ import type { PreviewRow } from "@/lib/contacts/csv-import";
 import { importHeadline, importReason } from "@/lib/contacts/import-summary";
 
 import { FoldedRows } from "./folded-rows";
-import { ImportConsentRefused } from "./import-consent-refused";
+import { ImportStaysOptedOut } from "./import-stays-opted-out";
 
 /**
- * What an import did, in one line, then only what somebody has to look at. The
- * people whose consent couldn't be recorded come first: nobody expects those.
+ * What an import did, in one line, then only what somebody has to look at.
  */
 export function ImportResultStep({
   result,
   nameOf,
+  rowWord,
   preview,
   onDone,
 }: {
   result: ImportResult;
-  /** What a row of the file is called here. */
-  nameOf: (row: number) => string;
+  /** What a row of the file is called here, when it says. */
+  nameOf: (row: number) => string | undefined;
+  rowWord: "contacts.importRow" | "contacts.importCard";
   /** The CSV's own rows, so the ones left out can be handed back. */
   preview?: PreviewRow[];
   onDone: () => void;
@@ -33,7 +34,7 @@ export function ImportResultStep({
   const rowsOf = (list: ImportResult["errors"]) =>
     list.map(({ row, reason }, index) => ({
       key: `${index}`,
-      title: nameOf(row),
+      title: nameOf(row) || t(rowWord, { row }),
       detail: importReason(reason, t),
     }));
   const warnings = result.detail_warnings ?? [];
@@ -42,7 +43,7 @@ export function ImportResultStep({
       <DialogHeader>
         <DialogTitle>{importHeadline(result, t)}</DialogTitle>
       </DialogHeader>
-      <ImportConsentRefused result={result} />
+      <ImportStaysOptedOut result={result} nameOf={nameOf} />
       {result.errors.length > 0 && (
         <section>
           <h3 className="text-sm font-medium">{t("contacts.importLeftOut")}</h3>
@@ -56,11 +57,11 @@ export function ImportResultStep({
                 triggerBlobDownload(
                   // #587: with the byte-order mark, so a spreadsheet reads the accents.
                   csvDownloadBlob(skippedRowsCsv(result.errors, preview)),
-                  "skipped-rows.csv",
+                  "left-out.csv",
                 )
               }
             >
-              {t("contacts.downloadSkippedRows")}
+              {t("contacts.downloadLeftOut")}
             </Button>
           )}
         </section>
@@ -71,7 +72,7 @@ export function ImportResultStep({
           <FoldedRows rows={rowsOf(warnings)} />
         </section>
       )}
-      <DialogFooter>
+      <DialogFooter isPinned>
         <Button onClick={onDone}>{t("contacts.done")}</Button>
       </DialogFooter>
     </>

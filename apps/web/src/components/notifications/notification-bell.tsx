@@ -38,7 +38,7 @@ import type { NotificationRow } from "@/lib/notifications/group-messages";
 import { usePushSubscription } from "@/lib/push/use-push-subscription";
 import type { NotificationItem, NotificationType } from "@/lib/api/types";
 import { contactDisplayName } from "@/lib/format/phone";
-import { NotificationPauseNotice } from "./pause-notice";
+import { isAlertsPaused, NotificationPauseNotice } from "./pause-notice";
 import { Timestamp } from "@/components/ui/timestamp";
 import { useForYouNotificationsRealtime } from "@/lib/realtime/for-you-notifications";
 import { cn } from "@/lib/utils";
@@ -181,31 +181,45 @@ function PushOffer() {
   );
 }
 
+/** Reads everything. It keeps its space when nothing is unread, so nothing beside it moves. */
+export function MarkAllRead({ className }: { className?: string }) {
+  const t = useT();
+  const count = useNotificationsUnreadCount().data?.count ?? 0;
+  const markAllRead = useMarkAllNotificationsRead();
+  return (
+    <Button
+      variant="ghost"
+      size="xs"
+      disabled={markAllRead.isPending}
+      onClick={() => markAllRead.mutate()}
+      className={cn("text-muted-foreground", count === 0 && "invisible", className)}
+    >
+      {t("misc.markAllRead")}
+    </Button>
+  );
+}
+
 /**
  * The list itself, shared by the bell (desktop) and the account sheet on a phone
  * (#100). `active` holds the read back while the host is closed.
  */
 export function NotificationFeed({
   active,
-  hasTitle = true,
+  isInline = false,
   onNavigate,
 }: {
   active: boolean;
-  /** Off where the row that opened the list already says what it is. */
-  hasTitle?: boolean;
+  /** Inside a page that scrolls and whose own row has the title and "Mark all read". */
+  isInline?: boolean;
   onNavigate: () => void;
 }) {
   const t = useT();
   const router = useRouter();
   const unread = useNotificationsUnreadCount();
   const feed = useNotificationsFeed(active);
-  const markAllRead = useMarkAllNotificationsRead();
   const markRead = useMarkNotificationsRead();
 
-  const count = unread.data?.count ?? 0;
-  // "Mark all read" keeps its space once shown, so nothing moves when the last one is read.
-  const [hadUnread, setHadUnread] = useState(count > 0);
-  if (count > 0 && !hadUnread) setHadUnread(true);
+  const pause = unread.data?.alert_pause;
   const rows = useMemo(
     () => groupNotifications(flattenPages(feed.data), browserTimezone() ?? "UTC"),
     [feed.data],
@@ -244,7 +258,7 @@ export function NotificationFeed({
     );
   } else {
     notifications = (
-      <ScrollArea className="max-h-[min(24rem,60vh)]">
+      <>
         <ul className="divide-y divide-border-subtle">
           {rows.map((row) => (
             <li key={row.item.id}>
@@ -267,32 +281,25 @@ export function NotificationFeed({
             </Button>
           </div>
         )}
-      </ScrollArea>
+      </>
     );
+    if (!isInline) {
+      notifications = (
+        <ScrollArea className="max-h-[min(24rem,60vh)]">{notifications}</ScrollArea>
+      );
+    }
   }
 
   return (
     <>
-      {(hasTitle || hadUnread) && (
+      {!isInline && (
         <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-          {hasTitle && (
-            <span className="text-sm font-medium text-foreground">{t("misc.notifications")}</span>
-          )}
-          <Button
-            variant="ghost"
-            size="xs"
-            disabled={markAllRead.isPending}
-            onClick={() => markAllRead.mutate()}
-            className={cn("ml-auto text-muted-foreground", count === 0 && "invisible")}
-          >
-            {t("misc.markAllRead")}
-          </Button>
+          <span className="text-sm font-medium text-foreground">{t("misc.notifications")}</span>
+          <MarkAllRead />
         </div>
       )}
 
-      <NotificationPauseNotice pause={unread.data?.alert_pause} />
-
-      <PushOffer />
+      {isAlertsPaused(pause) ? <NotificationPauseNotice pause={pause} /> : <PushOffer />}
 
       {notifications}
     </>

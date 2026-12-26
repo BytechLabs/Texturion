@@ -7,9 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DuplicatePair } from "@/lib/api/contacts";
 import { DuplicateContacts } from "./duplicate-contacts";
 
-const state = vi.hoisted(() => ({ pairs: [] as unknown[], merge: vi.fn() }));
+const state = vi.hoisted(() => ({
+  pairs: [] as unknown[],
+  contacts: [] as unknown[],
+  merge: vi.fn() }));
 
 vi.mock("@/lib/api/contacts", () => ({
+  useContacts: () => ({ data: { pages: [{ data: state.contacts, next_cursor: null }] } }),
   useDuplicateContacts: () => ({ data: { data: state.pairs } }),
   useMergeContacts: () => ({ mutate: state.merge, isPending: false }),
   useUnmergeContact: () => ({ mutate: vi.fn(), isPending: false }),
@@ -35,6 +39,10 @@ function show(pairs: DuplicatePair[], canMerge = true) {
 
 beforeEach(() => {
   state.merge.mockReset();
+  state.contacts = [
+    { id: "a", last_activity_at: "2024-03-10T15:00:00Z" },
+    { id: "b", last_activity_at: null },
+  ];
 });
 afterEach(cleanup);
 
@@ -77,7 +85,8 @@ describe("choosing which one to keep", () => {
 
     const [first, second] = screen.getAllByRole("radio");
     expect(first.getAttribute("aria-checked")).toBe("true");
-    expect(second.textContent).toBe("Dana Reyes(415) 555-0105");
+    expect(first.textContent).toBe("Dana Reyes(415) 555-0104\nLast active Mar 10, 2024");
+    expect(second.textContent).toBe("Dana Reyes(415) 555-0105\nNo texting activity yet");
     fireEvent.click(second);
     expect(first.getAttribute("aria-checked")).toBe("false");
 
@@ -91,6 +100,8 @@ describe("choosing which one to keep", () => {
   it("says a number once for a contact without a name", () => {
     show([pair({ name_a: null })]);
     fireEvent.click(screen.getByRole("button", { name: /look like one person/ }));
-    expect(screen.getAllByRole("radio")[0].textContent).toBe("(415) 555-0104");
+    expect(screen.getAllByRole("radio")[0].textContent).toBe(
+      "(415) 555-0104Last active Mar 10, 2024",
+    );
   });
 });

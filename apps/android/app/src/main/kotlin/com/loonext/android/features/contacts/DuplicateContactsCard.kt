@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -44,7 +46,6 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DuplicateContacts(
     pairs: List<DuplicatePair>,
-    isPicking: Boolean,
     onOpen: (DuplicatePair) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -65,13 +66,12 @@ internal fun DuplicateContacts(
                             "second" to formatPhone(pair.phone_b),
                         ),
                     ),
-                    enabled = !isPicking,
                     onOpen = { onOpen(pair) },
                 )
             }
         }
         if (!showAll && pairs.size > 1) {
-            SecondaryButton(onClick = { showAll = true }, compact = true, enabled = !isPicking) {
+            SecondaryButton(onClick = { showAll = true }, compact = true) {
                 Text(t("contactsTasks.showMorePairs", "count" to "${pairs.size - 1}"))
             }
         }
@@ -97,7 +97,8 @@ internal fun MergeContactsDialog(
     repo: ContactMutations,
     companyId: String,
     pair: DuplicatePair,
-    shown: List<Contact>,
+    /** One of the two as the list has it, which knows when they were last active. */
+    find: suspend (id: String, phone: String) -> Contact?,
     onDismiss: () -> Unit,
     onMerged: (ContactMergeResult, String) -> Unit,
 ) {
@@ -107,19 +108,35 @@ internal fun MergeContactsDialog(
     val coroutines = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
+    var found by remember(pair) { mutableStateOf(emptyMap<String, Contact?>()) }
+    LaunchedEffect(pair) {
+        for ((id, phone) in listOf(pair.contact_a to pair.phone_a, pair.contact_b to pair.phone_b)) {
+            try {
+                found = found + (id to find(id, phone))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Choosing works without it.
+            }
+        }
+    }
 
     @Composable
     fun choice(id: String, name: String?, phone: String): Choice<String> {
         val number = formatPhone(phone)
         val title = name?.trim()?.ifEmpty { null }
-        val lastActive = shown.find { it.id == id }?.last_activity_at?.let { at ->
-            timedText { time -> t("contactsTasks.lastActiveWhen", "when" to time(at)) }.visible
+        val contact = found[id]
+        val lastActive = when {
+            contact == null -> "\u00A0" // Holds the line while it loads.
+            contact.last_activity_at == null -> t("contactsTasks.noTextingActivity")
+            else -> timedText { time ->
+                t("contactsTasks.lastActiveWhen", "when" to time(contact.last_activity_at))
+            }.visible
         }
         return Choice(
             value = id,
             label = title ?: number,
-            description = listOfNotNull(number.takeIf { title != null }, lastActive)
-                .joinToString("\n").ifEmpty { null },
+            description = listOfNotNull(number.takeIf { title != null }, lastActive).joinToString("\n"),
             phoneNumber = phone.takeIf { title == null },
         )
     }

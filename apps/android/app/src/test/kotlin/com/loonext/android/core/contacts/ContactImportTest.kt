@@ -1,6 +1,8 @@
 package com.loonext.android.core.contacts
 
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.ImportResult
+import com.loonext.android.core.model.MessageLocale
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -366,8 +368,11 @@ class ContactImportTest {
 
     @Test
     fun `a card's property is called what a person calls it`() {
-        assertEquals("Notes", ContactImport.Properties.nameLabel("NOTE"))
-        assertEquals("Tags", ContactImport.Properties.nameLabel("CATEGORIES"))
+        assertEquals("Note", ContactImport.Properties.nameLabel("NOTE"))
+        assertEquals("Birthday", ContactImport.Properties.nameLabel("BDAY"))
+        assertEquals("Site Web", ContactImport.Properties.nameLabel("URL", MessageLocale.FR_CA))
+        assertEquals("Phone number (Heading)", ContactImport.Properties.nameLabel("TEL;X-ABLABEL"))
+        assertEquals("Category", ContactImport.Properties.nameLabel("CATEGORIES"))
         assertEquals("Phone number type", ContactImport.Properties.nameLabel("TEL;TYPE"))
         assertEquals("Phone number (X-LABEL)", ContactImport.Properties.nameLabel("TEL;X-LABEL"))
         // One only its own app knows is shown as the file has it.
@@ -375,32 +380,64 @@ class ContactImportTest {
     }
 
     @Test
-    fun `the refusal heading counts the rows it is about`() {
-        // The server sends the number; the heading exists to say it. "Some
-        // customers" over a list of forty is the count nobody can act on, and
-        // this figure is the one a carrier audit actually asks for.
-        assertTrue(ContactImport.consentRefusedHeadline(40).contains("40"))
-        assertTrue(ContactImport.consentRefusedHeadline(1).contains("1"))
-        // And it says what the count is OF — a bare number over a red panel
-        // reads as a failure, which this is not.
-        for (count in listOf(1, 2, 40)) {
-            assertTrue(
-                count.toString(),
-                ContactImport.consentRefusedHeadline(count).contains("opted out"),
-            )
-        }
+    fun `people who had asked to stop are counted, and never called refused`() {
+        // They were imported. The file's own word for the row was the only thing refused.
+        assertEquals("1 stays opted out", ContactImport.staysOptedOutTitle(1))
+        assertEquals("40 stay opted out", ContactImport.staysOptedOutTitle(40))
+        assertEquals("1 reste désabonné", ContactImport.staysOptedOutTitle(1, MessageLocale.FR_CA))
+        assertEquals("2 restent désabonnés", ContactImport.staysOptedOutTitle(2, MessageLocale.FR_CA))
     }
 
     @Test
-    fun `the refusal heading reads correctly for a single customer`() {
-        // One refused row is the common case — a crew importing a book they
-        // have texted before hits exactly one old STOP — so "1 customers" is
-        // the version most people would see.
-        assertFalse(
-            ContactImport.consentRefusedHeadline(1),
-            ContactImport.consentRefusedHeadline(1).contains("customers"),
+    fun `the reasons this app knows are said in the reader's words`() {
+        assertEquals("No phone number", ContactImport.reasonLine("no phone number"))
+        assertEquals("No phone number", ContactImport.reasonLine("invalid phone: (empty)"))
+        assertEquals("12 isn't a US or Canada number", ContactImport.reasonLine("invalid phone: 12"))
+        assertEquals(
+            "Même numéro qu'un autre dans le fichier",
+            ContactImport.reasonLine("duplicate phone in file: +14165550100", MessageLocale.FR_CA),
         )
-        assertTrue(ContactImport.consentRefusedHeadline(1).contains("customer"))
-        assertTrue(ContactImport.consentRefusedHeadline(2).contains("customers"))
+        assertEquals("something new", ContactImport.reasonLine("something new"))
+        assertEquals("+14165550100", ContactImport.numberIn("already opted out: +14165550100"))
+        assertNull(ContactImport.numberIn("no phone number"))
+    }
+
+    private fun result(vararg rows: Int) = ImportResult(
+        imported = 0,
+        updated = 0,
+        skipped = rows.size,
+        errors = rows.map { ImportResult.ImportRowError(it, "no phone number") },
+    )
+
+    @Test
+    fun `a row is found by the number the server gives it`() {
+        // The server counts the header as 1 and a blank line like any other.
+        val csv = "Mobile,Last,First\n+14165550100,Reyes,Dana\n\n,Nair,Priya\n12,,\n,,"
+        val names = ImportNames.of(
+            ContactImportKind.CSV,
+            csv.toByteArray(),
+            listOf("0:phone:Mobile", "1:last_name:Last", "2:first_name:First"),
+            result(4, 5, 6),
+        )
+        assertEquals(mapOf(4 to "Priya Nair", 5 to "12"), names)
+    }
+
+    @Test
+    fun `a card goes by its own name, unless that is written in codes`() {
+        val vcf = """
+            BEGIN:VCARD
+            FN:Reyes\, Dana
+            END:VCARD
+            BEGIN:VCARD
+            FN;ENCODING=QUOTED-PRINTABLE:Ren=C3=A9
+            END:VCARD
+            BEGIN:VCARD
+            TEL:12
+            END:VCARD
+        """.trimIndent()
+        assertEquals(
+            mapOf(1 to "Reyes, Dana"),
+            ImportNames.of(ContactImportKind.VCARD, vcf.toByteArray(), emptyList(), result(1, 2, 3)),
+        )
     }
 }

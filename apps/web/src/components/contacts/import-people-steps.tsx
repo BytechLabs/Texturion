@@ -13,6 +13,7 @@ import {
   propertyDeclarations,
 } from "@/lib/contacts/vcard-properties";
 import type { VCardFile } from "@/lib/contacts/vcard-properties";
+import { vcardPropertyName } from "@/lib/contacts/vcard-names";
 
 import { FoldedRows } from "./folded-rows";
 import { ImportAnswerRow, SkipRestButton } from "./import-answer-row";
@@ -58,11 +59,12 @@ export function ImportCardsStep({
           {properties.map((row) => (
             <ImportAnswerRow
               key={row.property}
-              name={row.property}
-              isCode
+              name={vcardPropertyName(row.property, t)}
               values={row.values}
               total={row.total}
-              question={t("contacts.vcardPropertyQuestion", { property: row.property })}
+              question={t("contacts.vcardPropertyQuestion", {
+                property: vcardPropertyName(row.property, t),
+              })}
               answer={row.answer}
               options={[
                 ...(canImportVCardProperty(row.property)
@@ -76,7 +78,11 @@ export function ImportCardsStep({
                   answerProperty(current, row.property, answer as VCardPropertyAction),
                 )
               }
-            />
+            >
+              {row.answer === "opted_out" && (
+                <p className="text-sm text-muted-foreground">{t("contacts.doNotTextCards")}</p>
+              )}
+            </ImportAnswerRow>
           ))}
         </ul>
       )}

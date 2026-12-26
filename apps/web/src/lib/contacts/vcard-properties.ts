@@ -166,6 +166,8 @@ export interface VCardProperty {
 export interface VCardFile {
   /** BEGIN:VCARD blocks found — what the import button counts. */
   cards: number;
+  /** Each card's own name, in file order. Blank when it has none we can show. */
+  names: string[];
   /** Unread properties, most-carried first, needing an answer each. */
   properties: VCardProperty[];
 }
@@ -189,6 +191,7 @@ export function readVCardProperties(text: string): VCardFile {
   const values = new Map<string, Map<string, string>>();
   const cardsWith = new Map<string, number>();
   let seenOnThisCard = new Set<string>();
+  const names: string[] = [];
   let cards = 0;
   let inCard = false;
 
@@ -230,6 +233,7 @@ export function readVCardProperties(text: string): VCardFile {
       if (inCard) closeCard();
       inCard = true;
       cards += 1;
+      names.push("");
       continue;
     }
     if (/^END:VCARD$/i.test(trimmed)) {
@@ -240,6 +244,11 @@ export function readVCardProperties(text: string): VCardFile {
 
     const parsed = parseContentLine(line);
     if (!parsed) continue;
+    // An encoded name would show as its codes, so those cards go by their number.
+    const isPlain = !parsed.params.some(({ name }) => name === "ENCODING");
+    if (parsed.name === "FN" && isPlain && names[cards - 1] === "") {
+      names[cards - 1] = (parsed.value ?? "").replaceAll(/\\([,;\\])/g, "$1").trim();
+    }
     // The property itself, unless the importer reads it — `TEL` is a number we
     // store, and asking about it would be the gate firing on every file.
     if (!mapped.has(parsed.name)) record(parsed.name, parsed.value);
@@ -281,7 +290,7 @@ export function readVCardProperties(text: string): VCardFile {
   //
   // Ties keep document order, so the list is stable between renders.
   properties.sort((a, b) => a.cards - b.cards);
-  return { cards, properties };
+  return { cards, names, properties };
 }
 
 /** Answer one property, and only that one. */
