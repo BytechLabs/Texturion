@@ -1,6 +1,8 @@
 package com.loonext.android.features.contacts
 
+import com.loonext.android.core.model.DuplicatePair
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -32,5 +34,18 @@ class DuplicateLabelTest {
         // An unparseable number is still the only thing distinguishing the two
         // records. Dropping it would leave the pair unidentifiable.
         assertEquals("+442071838750", describeContact(null, "+442071838750"))
+    }
+
+    private fun pair(first: String?, second: String?) = DuplicatePair(
+        contact_a = "ct_1", name_a = first, phone_a = "+14155550104",
+        contact_b = "ct_2", name_b = second, phone_b = "+14155550105", reason = "same_name",
+    )
+
+    @Test
+    fun `somebody is here twice only when both have the same name`() {
+        assertEquals("Dana Reyes", sharedName(pair("Dana Reyes", "dana reyes ")))
+        assertNull(sharedName(pair("Dana Reyes", "D. Reyes")))
+        assertNull(sharedName(pair(null, null)))
+        assertNull(sharedName(pair("", "Dana Reyes")))
     }
 }

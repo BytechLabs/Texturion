@@ -6,7 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
@@ -64,13 +64,13 @@ class LouSectionTest {
         usage()
     }
 
-    private fun show(role: String = "owner") {
+    private fun show(role: String = "owner", waitFor: String = INTAKE) {
         compose.setContent {
             LoonextTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) { LouSection(server.graph, "co_1", role) }
             }
         }
-        waitFor(INTAKE)
+        waitFor(waitFor)
     }
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) {
@@ -88,7 +88,7 @@ class LouSectionTest {
     @Test
     fun `a switch says how to use the skill and turns it off`() {
         show()
-        compose.onNodeWithText("press “Draft with Lou”", substring = true).assertExists()
+        compose.onNodeWithText("Press “Draft with Lou” in a conversation.", substring = true).assertExists()
         switch("Draft a reply").assertIsOn().performClick()
         val sent = waitForSave()
         assertTrue(sent, "\"suggest_replies\":false" in sent)
@@ -133,11 +133,22 @@ class LouSectionTest {
     }
 
     @Test
-    fun `a member sees who can change it and no empty box`() {
-        show(role = "member")
-        switch("Draft a reply").assertIsNotEnabled()
+    fun `a member sees what is on, without a switch`() {
+        server.answer("GET $ROUTE", settings(transcribe = false))
+        show(role = "member", waitFor = "Draft a reply")
+        compose.onAllNodes(isToggleable()).assertCountEquals(0)
+        compose.onNodeWithText(TRANSCRIPT).assertDoesNotExist()
+        compose.onNodeWithText(INTAKE).assertDoesNotExist()
         compose.onNodeWithText("Only owners and admins can change these.").assertExists()
         compose.onNodeWithText("What your business does").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a member reads what the business does as text`() {
+        server.answer("GET $ROUTE", settings(business = "We paint houses."))
+        show(role = "member")
+        compose.onNodeWithText("We paint houses.").assertExists()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
     }
 
     @Test

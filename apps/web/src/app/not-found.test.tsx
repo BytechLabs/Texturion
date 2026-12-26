@@ -17,15 +17,15 @@ describe("root not-found page", () => {
     expect(metadata.title).toBe("Page not found");
   });
 
-  it("carries the Loonext wordmark and the plain 404 line", () => {
+  it("carries the Loonext wordmark and one plain line", () => {
     expect(html).toContain("Loonext");
-    expect(html).toContain("404");
+    expect(html).not.toContain("404");
     expect(html).toContain("That page doesn");
   });
 
-  it("links back to the home page and to /pricing", () => {
+  it("offers one way on: the home page", () => {
     expect(html).toContain('href="/"');
-    expect(html).toContain('href="/pricing"');
+    expect(html).not.toContain('href="/pricing"');
   });
 
   it("inlines the v4 palette instead of leaning on scoped classes", () => {

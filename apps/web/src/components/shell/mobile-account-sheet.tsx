@@ -21,7 +21,7 @@ import { useTheme } from "next-themes";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { NotificationFeed } from "@/components/notifications/notification-bell";
+import { MarkAllRead, NotificationFeed } from "@/components/notifications/notification-bell";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import {
   Sheet,
@@ -239,36 +239,45 @@ export function MobileAccountSheetBody({
           </section>
 
           <section aria-label={t("shell.notifications")}>
-            <button
-              type="button"
-              className={rowClass}
-              aria-expanded={feedOpen}
-              onClick={toggleFeed}
-            >
-              <Bell
-                className="size-4 shrink-0 text-app-muted-2"
-                strokeWidth={1.75}
-                aria-hidden
-              />
-              <span className="min-w-0 flex-1">{t("shell.notifications")}</span>
-              {count > 0 && (
-                <CountPill aria-label={t("shell.unreadCount", { count })}>
-                  {cap(count)}
-                </CountPill>
-              )}
+            <div className="relative flex items-center transition-colors duration-150 ease-out hover:bg-app-line-soft">
+              <button
+                type="button"
+                // The whole line opens the list, except the one button that lies over it.
+                className={cn(
+                  rowClass,
+                  "w-auto min-w-0 flex-1 after:absolute after:inset-0 hover:bg-transparent",
+                )}
+                aria-expanded={feedOpen}
+                onClick={toggleFeed}
+              >
+                <Bell
+                  className="size-4 shrink-0 text-app-muted-2"
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
+                <span className="min-w-0 flex-1">{t("shell.notifications")}</span>
+                {/* Open, every unread line has its own dot. */}
+                {count > 0 && !feedOpen && (
+                  <CountPill aria-label={t("shell.unreadCount", { count })}>
+                    {cap(count)}
+                  </CountPill>
+                )}
+              </button>
+              {feedOpen && <MarkAllRead className="relative" />}
               <ChevronDown
                 className={cn(
-                  "size-4 shrink-0 text-app-muted-2 transition-transform duration-150",
+                  "mr-4 ml-1 size-4 shrink-0 text-app-muted-2 transition-transform duration-150",
                   feedOpen && "rotate-180",
                 )}
                 strokeWidth={1.75}
                 aria-hidden
               />
-            </button>
+            </div>
             {feedOpen && (
               <div className="border-t border-app-line-soft">
                 <NotificationFeed
                   active={feedOpen}
+                  isInline
                   onNavigate={onNavigateClose}
                 />
               </div>

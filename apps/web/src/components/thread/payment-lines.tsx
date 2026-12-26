@@ -36,7 +36,7 @@ export function paidWays(t: Translate, onPick: (way: PaidByHand) => void): LineA
 
 /**
  * Live, or settled within the last week: after that somebody has stopped
- * talking about it. What is still owed stays, however old it is (D257).
+ * talking about it. What is still owed stays, however old it is (D259).
  */
 export function isWorthShowing(
   row: Pick<PaymentRequest, "state" | "created_at" | "paid_at" | "allowed_actions">,

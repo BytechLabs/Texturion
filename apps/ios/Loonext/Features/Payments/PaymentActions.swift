@@ -15,7 +15,7 @@ func paidByKey(_ way: String?) -> String? {
     }
 }
 
-/// What can be done about money a customer owes, the same in a thread and on For you (D257).
+/// What can be done about money a customer owes, the same in a thread and on For you (D259).
 @MainActor
 @Observable
 final class PaymentChanger {

@@ -285,6 +285,8 @@ struct ActiveFilterChip: Identifiable {
     let id: String
     let label: String
     var memberId: String? = nil
+    /// What VoiceOver calls it, for a chip that isn't a filter.
+    var removeLabel: String? = nil
     let onRemove: @MainActor () -> Void
 }
 
@@ -321,7 +323,7 @@ struct ActiveFilterChips: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(
-                            AppStrings.translate(
+                            chip.removeLabel ?? AppStrings.translate(
                                 appLocale, "inbox.removeFilterAria", ["label": chip.label]
                             )
                         )

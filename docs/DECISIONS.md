@@ -11595,6 +11595,15 @@ Both pages explained themselves at length, and what mattered most came last or h
 - The welcome for a new teammate has no line about notifications, because its button says it.
 - The word is "Sign in" everywhere, and a workspace is called a business while setting one up.
 
+## D257 - contacts, importing, notifications and Lou are plain lists (amends D20, D24, D123, D214)
+
+- **The list of contacts has one menu and one Filter button.** Select, Import contacts, Export and Blocked numbers are in the menu. Sorting is inside the filter and isn't counted as one. Any order but the name shows as a chip that puts it back. Rows have no buttons, and boxes to pick with only show while picking, or under the mouse on a computer. Members, who can only select, have that as a button in place of the menu.
+- **Two contacts that look like one person are one row** above the list. Pressing it asks which one to keep.
+- **One way to import.** The file says whether it is a CSV or a vCard. Each column is a row with one example, and pressing it shows the rest. Columns nobody recognised come first with a warning. Every column still needs an answer, and the consent question keeps its words.
+- The result says what was added and updated, then only who was left out and why.
+- **One customer's texts on one day are one notification**, with how many. Pressing it marks them all read.
+- **Lou's skills have one short line each.** People who can't change them see the skills that are on, without switches.
+
 ## D223 - a quote is followed through to booked and paid (amends D75)
 
 A sent quote could only be withdrawn. Nobody could remind the customer or send a new price, a "no" told nobody, and a "yes" led nowhere. The list of open quotes showed six amounts without names, and "Chase" only hid the row.
@@ -11665,7 +11674,7 @@ Opening a call showed what happened and stopped there. Ringing back meant going 
 - **Call back rings at once on Android**, as on the iPhone. It used to open the dialer with the number typed in, one press short of a call.
 - Deleting the call closes its page and offers Undo.
 
-## D257 - see who owes money, and write down money that didn't come by card
+## D259 - see who owes money, and write down money that didn't come by card
 
 A payment request was only ever a card link. With cash in hand, somebody called it off or let it run out, and a business that hadn't set up Stripe couldn't record a payment at all. Nobody could see who still owed what without opening every conversation.
 
@@ -11739,7 +11748,7 @@ Who can use a number was only set on the number. To keep a new hire off the emer
 
 ## D243 - money is one line with one next step
 
-Payments (D257) and quotes (D223) each grew a row of buttons, on For you and above the message box, and each change added a line to the conversation. One $450 payment could fill half a phone.
+Payments (D259) and quotes (D223) each grew a row of buttons, on For you and above the message box, and each change added a line to the conversation. One $450 payment could fill half a phone.
 
 - **In a conversation each payment and each quote is one line behind the line under the name** (D245), with one button on the first for its next step: book the work, mark it paid, send the draft, send a reminder. Pressing a line offers the rest.
 - **On For you a row is who, what for and how much.** Pressing it offers what can be done. Three of each show, oldest first. With nothing to do but look, it opens the conversation.

@@ -50,7 +50,8 @@ function inviteErrorCopy(
         next: "openApp",
       };
     }
-    if (error.code === "not_found") {
+    // A link cut short on the way isn't an invite either, and trying again won't help.
+    if (error.code === "not_found" || error.code === "validation_failed") {
       return {
         title: t("onboarding.inviteNotFoundTitle"),
         body: t("onboarding.inviteNotFoundBody"),

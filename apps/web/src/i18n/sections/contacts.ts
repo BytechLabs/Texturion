@@ -23,13 +23,6 @@
  * `readContactFlag` matches in somebody's spreadsheet, and a translated `oui`
  * would be a promise the reader cannot keep.
  *
- * ## The one place a sentence is split
- *
- * `consentNotRecordedLead` / `consentNotRecordedTail` wrap a count that carries
- * its own `tabular-nums` span, so the sentence cannot be a single key without
- * deleting the element. It is safe here only because the count sits in the same
- * position in both languages; anywhere the order would move, the whole sentence
- * is one key with a `{token}` and the translator places it.
  */
 import type { Translated } from "../translated";
 
@@ -122,7 +115,6 @@ export const contactsEn = {
   fieldPhone: "Phone",
   fieldAddress: "Address",
   fieldNotes: "Notes",
-  fieldResult: "Result",
   add: "Add",
   done: "Done",
   loading: "Loading…",
@@ -157,27 +149,21 @@ export const contactsEn = {
   customFieldSaveFailed: "Couldn't save {label}.",
 
   // ── Narrowing the list to one answer ────────────────────────────────────
-  filterNarrowBy: "Narrow by",
   filterEveryone: "Everyone",
-  filterShowEveryone: "Show everyone again",
 
   // ── The contacts table ──────────────────────────────────────────────────
   searchPlaceholder: "Name, number or address",
-  sort: "Sort contacts",
+  select: "Select",
+  sortBy: "Sort by",
   sortName: "Name",
   sortRecent: "Recent activity",
   sortAdded: "Recently added",
+  sortRemoveAria: "Stop sorting by {label}",
   searchLabel: "Search contacts",
   loadingContacts: "Loading contacts",
   noMatchesFor: "No matches for \"{query}\"",
-  noMatchesDetail: "Try a name or the last few digits of a number.",
   filteredEmptyTitle: "Nobody matches that yet",
-  filteredEmptyDetail:
-    "No customer has that answer on file. Clear the filter to see everyone.",
-  emptyTitle: "Your customers show up here on their own",
-  emptyDetail:
-    "Every person who texts your business number is added automatically, or " +
-    "bring your list over in one go.",
+  emptyTitle: "Everyone who texts your number is added here.",
   fieldLastActivity: "Last activity",
   noTextingActivity: "No texting activity yet",
   loadMore: "Load more",
@@ -186,36 +172,28 @@ export const contactsEn = {
   newContact: "New contact",
   exporting: "Exporting…",
   exportAction: "Export",
-  importAction: "Import",
-  importCsv: "CSV file",
-  importVcard: "vCard file (.vcf)",
-  importFromPhone: "Pick from phone",
+  importContacts: "Import contacts",
+  importFromPhone: "Choose from this phone",
   exportFailed: "The export didn't go through. Try again.",
 
   // ── Adding one contact by hand ──────────────────────────────────────────
-  newContactBlurb:
-    "A number already on file updates that contact instead of adding a second one.",
   optional: "Optional",
   adding: "Adding…",
   addContact: "Add contact",
   contactAdded: "Contact added",
+  contactUpdated: "Updated {name}",
   phoneInvalid: "Enter a 10-digit US or Canada number.",
   addContactFailed: "Couldn't add that contact. Try again.",
 
   // ── Duplicates, and merging them ────────────────────────────────────────
-  duplicatesOnePair: "These two look like the same customer",
-  duplicatesManyPairs: "{count} pairs look like the same customer",
-  duplicatesBlurb:
-    "Merging keeps every message, task and photo from both, under one record.",
-  duplicateAnd: " and ",
   merge: "Merge",
-  mergeTitle: "Merge these two customers",
-  mergeBlurb:
-    "Everything from both (messages, tasks, photos, notes) ends up under the " +
-    "record you keep. Both phone numbers keep working.",
-  mergeWhichToKeep: "Which one to keep",
-  mergeDirection:
-    "{folded} stops being a separate customer. Its history moves to {survivor}.",
+  isHereTwice: "{name} may be here twice",
+  twoLookLikeOne: "Two contacts may be one person",
+  twoNumbers: "{first} and {second}",
+  showMorePairs: "Show {count} more",
+  mergeKeepWhich: "Which one do you want to keep?",
+  lastActiveWhen: "Last active {when}",
+  mergeEverythingMoves: "Everything moves to the one you keep. Both numbers keep working.",
   merging: "Merging…",
   mergedOptedOut:
     "Merged. This customer is opted out, so nothing sends to either number.",
@@ -240,13 +218,9 @@ export const contactsEn = {
   // ── Tags on a customer ──────────────────────────────────────────────────
   contactTagsCard: "Tags",
   tagFilterLabel: "Filter by tag",
-  tagFilterAll: "All tags",
-  tagFilterClear: "Show every customer",
   tagFilteredEmptyTitle: "No customers carry that tag",
-  tagFilteredEmptyDetail: "Tag a few from their page, or select rows here and tag them together.",
 
   // ── Acting on several customers ─────────────────────────────────────────
-  selectAllOnPage: "Select every customer on this page",
   selectContact: "Select {name}",
   bulkTags: "Tags",
   bulkNoTags: "No tags yet. Add one from a customer's page first.",
@@ -312,78 +286,68 @@ export const contactsEn = {
   // ── The question every bulk-import door has to ask ──────────────────────
   consentLabelFile: "Everyone in this file agreed to be texted by this business.",
   consentLabelPicked: "Everyone I pick agreed to be texted by this business.",
-  consentFactNoTexts: "Importing texts nobody.",
-  consentFactStop: "Anyone who has replied STOP stays blocked.",
-  consentFactExisting:
-    "Contacts who already have a consent record keep the one they have.",
 
   // ── The rows an import brought in but could not attest for ──────────────
-  consentNotRecordedLead: "Consent not recorded for",
-  consentNotRecordedTail: "of these contacts",
-  consentRefusedNote:
-    "Some of these customers have already asked this business to stop texting them. They were imported and their opt-out still stands. Your consent statement was not recorded against them.",
-  downloadRefusedRows: "Download the refused rows",
+  staysOptedOutOne: "1 stays opted out",
+  staysOptedOutMany: "{count} stay opted out",
+  askedToStop: "They asked you to stop texting them.",
   andMore: "…and {count} more.",
+  importAddedOne: "1 added",
+  importAddedMany: "{count} added",
+  importUpdated: "{count} updated",
+  importNobody: "Nobody was added",
+  importLeftOut: "Left out",
+  importLeftOutOne: "Left out",
+  importRow: "Row {row}",
+  importCard: "Card {row}",
+  reasonNoNumber: "No phone number",
+  reasonBadNumber: "{number} isn't a US or Canada number",
+  reasonRepeated: "Same number as another one in the file",
+  importLimit: "A CSV or vCard file, up to {count} people.",
+  importChooseFile: "Choose a file",
+  importTooBig: "That file is over {size} MB. Split it and import in parts.",
+  importTooMany: "That's over {count} people. Split the file and import in parts.",
+  importUnreadable: "Couldn't read that file. Choose a CSV or a vCard (.vcf).",
+  notRecognised: "Not recognised",
 
   // ── The shared import summary ───────────────────────────────────────────
-  importFinished: "Import finished",
   replaceExistingDetails: "Replace existing details",
   vcardImportDetail: "Import this detail",
-  importKept: "Existing details kept for {count} contacts",
   importDetailWarnings: "Details that could not be imported",
   importFailed: "The import didn't go through. Try again.",
-  importAnother: "Import another",
 
   // ── Importing from the phone's own address book ─────────────────────────
-  pickerTitle: "Import from your phone",
-  pickerBlurb:
-    "Choose contacts from your device. We'll import the ones with a valid US or " +
-    "Canada number. Existing numbers are updated, not duplicated.",
-  pickerErrorsHeading:
-    "These couldn't be imported (usually a number that isn't a US or Canada mobile):",
-  pickMore: "Pick more",
   pickerUnavailable: "Picking from your phone isn't available on this device.",
-  pickerNoNumbers: "None of the contacts you picked had a phone number to import.",
-  pickerOpening: "Opening your contacts…",
+  pickerNoNumbers: "Nobody you picked has a phone number.",
   importing: "Importing…",
-  chooseContacts: "Choose contacts",
 
   // ── Importing a vCard ───────────────────────────────────────────────────
-  vcardTitle: "Import from a vCard",
-  vcardBlurb:
-    "Upload a .vcf file exported from your phone, Google Contacts, or Apple " +
-    "Contacts. We'll add each contact with a valid US or Canada number. " +
-    "Existing numbers are updated, not duplicated.",
-  vcardErrorsHeading: "These rows couldn't be imported:",
-  vcardCardRow: "Card {row}:",
   vcardCardsTitle: "What's on these cards?",
-  vcardCardsCount: "{file}, {cards} cards.",
-  vcardUnreadOne: "One thing on them isn't a name or a number.",
-  vcardUnreadMany: "{count} things on them aren't names or numbers.",
-  vcardNoGuess:
-    "A card can carry a note saying somebody asked you to stop, so we won't " +
-    "guess what these are.",
-  vcardParameterNote:
-    "A name with a semicolon in it, like TEL;TYPE, is a label written on a line " +
-    "rather than a line of its own. Phones write notes in those too, so they get " +
-    "the same question.",
-  vcardPropertyEmpty: "On {cards} cards, with nothing in it.",
-  vcardPropertyOn: "On {cards} of {total} cards. Says",
   vcardPropertyQuestion: "What is {property}?",
   vcardSkipIt: "Skip it",
-  vcardNeverText: "Never text these cards",
-  vcardUnansweredOne: "One of these still needs an answer.",
-  vcardUnansweredMany: "{count} of these still need an answer.",
-  vcardUnansweredTail:
-    "Skipping something that says do not text means this import texts somebody " +
-    "who asked you to stop.",
-  vcardIgnoreOne: "It doesn't say who can be texted",
-  vcardImportCards: "Import {count} cards",
-  vcardChooseFile: "Choose a .vcf file",
-  vcardImportingFile: "Importing {file}…",
-  vcardUpTo: "Up to {size}",
-  vcardFileInput: "vCard file",
-  vcardTooBig: "That file is over {size}. Export a smaller batch and retry.",
+  vcardTypeOf: "{name} type",
+  vcardPartOf: "{name} ({part})",
+  vcardNote: "Note",
+  vcardCategory: "Category",
+  vcardBirthday: "Birthday",
+  vcardAnniversary: "Anniversary",
+  vcardWebsite: "Website",
+  vcardPhoto: "Photo",
+  vcardLogo: "Logo",
+  vcardNickname: "Nickname",
+  vcardPosition: "Position",
+  vcardRole: "Role",
+  vcardGender: "Gender",
+  vcardLanguage: "Language",
+  vcardTimeZone: "Time zone",
+  vcardLocation: "Location",
+  vcardHeading: "Heading",
+  vcardRelated: "Related person",
+  vcardSocial: "Social profile",
+  vcardChat: "Chat account",
+  vcardMadeBy: "Made by",
+  vcardLastChanged: "Last changed",
+  vcardCardId: "Card ID",
 
   // ── Importing a CSV ─────────────────────────────────────────────────────
   answerPhone: "Phone number",
@@ -397,90 +361,31 @@ export const contactsEn = {
   answerBusinessName: "Business name",
   answerTags: "Tags",
   answerCustomFields: "Custom fields",
-  answerOptedOut: "Do not text (opted out)",
-  answerIgnore: "Skip this column",
-  chooseWhatThisIs: "Choose what this is",
+  answerOptedOut: "Do not text",
+  chooseWhatThisIs: "Choose",
   columnNoHeader: "Column {number} (no header)",
   columnQuoted: "“{header}”",
-  columnAllBlank: "Every row leaves this blank.",
-  columnSays: "Says",
+  columnAllBlank: "Blank on every row",
   columnQuestion: "What is {column}?",
-  csvTitle: "Import contacts",
-  csvBlurb:
-    "Upload a CSV with a header row. You'll say what every column is and see " +
-    "exactly what happens before anything is imported.",
-  csvChooseFile: "Choose a CSV file",
-  csvUpTo: "Up to {rows} rows / {size}",
-  csvFileInput: "CSV file",
-  csvTooBig: "That file is over {size}. Split it and import in parts.",
-  csvNeedsHeader: "That file needs a header row and at least one contact row.",
-  csvTooManyRows: "That's over {rows} rows. Split the file and import in parts.",
-  csvUnreadable: "Couldn't read that file. Save it as a CSV and retry.",
+  csvNeedsHeader: "That file needs a header row and at least one contact.",
   csvColumnsTitle: "What's in your columns?",
-  csvColumnsBlurb:
-    "{file}, {rows} rows, {answered} of {columns} columns answered. Nothing " +
-    "gets skipped unless you say so: a do-not-text column we drop by mistake " +
-    "texts somebody who asked you to stop.",
-  unrecognisedOne: "One column we don't recognise",
-  unrecognisedMany: "{count} columns we don't recognise",
-  unrecognisedBlurb:
-    "We won't guess what these mean. Read what each one says below, then tell " +
-    "us. If one of them is a do-not-text column and we skip it, this import " +
-    "texts somebody who asked you to stop.",
-  ignoreAllOne: "None of this says who can be texted",
-  ignoreAllMany: "None of these say who can be texted",
-  answeredSome: "Answered. Read what these say, and change anything that's wrong.",
-  answeredAll:
-    "Every column in your file, and what it says. Read them before you " +
-    "continue, and change anything that's wrong.",
-  conflictTitle: "Two columns can't be the same thing",
-  conflictSetTo: "{columns} are both set to",
-  conflictOnePerContact:
-    ". A contact has one. Pick a different answer for one of them.",
+  columnsConflict: "{columns} are both set to {answer}. Change one of them.",
+  columnUnreadable:
+    "{column} says {values}. Write {trueValues} for the people to block and {falseValues} or nothing for the rest, or choose something else for it.",
+  skipTheRest: "Skip the rest",
   joinAnd: " and ",
-  splitNameNote:
-    "First name and Last name are saved as one name. When a file has those and " +
-    "a Full name column, the first and last win: a \"Full name\" column is " +
-    "usually the business, not the person.",
-  unreadableTitle: "We can't read {column}",
-  unreadableLead:
-    "You set it to \"Do not text\", and it carries values that aren't yes or no:",
-  unreadableOverflow: ", and {count} more",
-  unreadableTail:
-    ". Reading those as blank would text somebody who asked you to stop. Put " +
-    "{trueValues} on the rows to block and {falseValues} or nothing on the " +
-    "rest, or set a different column to \"Do not text\".",
-  doNotTextNote:
-    "About \"Do not text\": rows marked {trueValues} in that column are blocked " +
-    "from texting the moment they're imported. Use it for customers who already " +
-    "asked not to be texted. {falseValues} or a blank cell leaves texting on, " +
-    "and anything else stops the import rather than being guessed at.",
+  doNotTextNote: "Rows marked yes or x are never texted. No or a blank changes nothing.",
+  doNotTextCards: "Everyone whose card has this is never texted, whatever it says.",
   previewAction: "Preview import",
-  gateAnswerEvery: "Answer every column to continue.",
-  gateConflict: "Two columns are set to the same thing. Change one to continue.",
-  gateUnreadable: "Fix the do-not-text column to continue.",
-  gatePhone:
-    "Set one column to Phone number to continue. It's the one field every " +
-    "contact needs.",
+  gateAnswerEvery: "Choose something for every row to continue.",
+  gatePhone: "Set one column to Phone number to continue.",
   previewTitle: "Check before importing",
-  previewWillImport: "{count} will import",
-  previewOptedOut: " ({count} marked opted out)",
-  previewSkipped: ", {count} will be skipped",
-  previewDedupeNote:
-    ". Existing contacts with the same number are updated, not duplicated.",
-  resultImportsOptedOut: "Imports, opted out",
-  resultImports: "Imports",
-  resultSkipped: "Skipped: {reason}",
-  previewShowingFirst: "Showing the first {shown} of {total} rows.",
+  previewCounts: "{count} to import",
+  previewCountsSkippedOne: "{count} to import, 1 left out",
+  previewCountsSkipped: "{count} to import, {skipped} left out",
   importCount: "Import {count} contacts",
-  importingNow:
-    "Importing your contacts. This window stays open until it finishes so the " +
-    "summary and skipped rows aren't lost.",
-  doneSummary: "{imported} new, {updated} updated, {skipped} skipped.",
-  skippedRowsBlurb:
-    "Skipped rows kept their reasons. Download them, fix the numbers, and " +
-    "import just that file again.",
-  downloadSkippedRows: "Download skipped rows",
+  importCountOne: "Import 1 contact",
+  downloadLeftOut: "Download the ones left out",
 } as const;
 
 /**
@@ -579,7 +484,6 @@ export const contactsFr: Translated<typeof contactsEn> = {
   fieldPhone: "Téléphone",
   fieldAddress: "Adresse",
   fieldNotes: "Notes",
-  fieldResult: "Résultat",
   add: "Ajouter",
   done: "Terminé",
   loading: "Chargement…",
@@ -614,28 +518,21 @@ export const contactsFr: Translated<typeof contactsEn> = {
   customFieldSaveFailed: "Impossible d'enregistrer {label}.",
 
   // ── Restreindre la liste à une seule réponse ────────────────────────────
-  filterNarrowBy: "Filtrer par",
   filterEveryone: "Tout le monde",
-  filterShowEveryone: "Afficher tout le monde",
 
   // ── Le tableau des clients ──────────────────────────────────────────────
   searchPlaceholder: "Nom, numéro ou adresse",
-  sort: "Trier les contacts",
+  select: "Sélectionner",
+  sortBy: "Trier par",
   sortName: "Nom",
   sortRecent: "Activité récente",
   sortAdded: "Ajouts récents",
+  sortRemoveAria: "Ne plus trier par {label}",
   searchLabel: "Chercher des clients",
   loadingContacts: "Chargement des clients",
   noMatchesFor: "Aucun résultat pour « {query} »",
-  noMatchesDetail: "Essayez un nom ou les derniers chiffres d'un numéro.",
   filteredEmptyTitle: "Personne ne correspond pour l'instant",
-  filteredEmptyDetail:
-    "Aucun client n'a cette réponse au dossier. Retirez le filtre pour voir " +
-    "tout le monde.",
-  emptyTitle: "Vos clients apparaissent ici d'eux-mêmes",
-  emptyDetail:
-    "Chaque personne qui texte le numéro de votre entreprise est ajoutée " +
-    "automatiquement, ou importez votre liste d'un coup.",
+  emptyTitle: "Toute personne qui texte votre numéro est ajoutée ici.",
   fieldLastActivity: "Dernière activité",
   noTextingActivity: "Aucun échange de textos pour l'instant",
   loadMore: "Afficher plus",
@@ -644,38 +541,29 @@ export const contactsFr: Translated<typeof contactsEn> = {
   newContact: "Nouveau client",
   exporting: "Exportation…",
   exportAction: "Exporter",
-  importAction: "Importer",
-  importCsv: "Fichier CSV",
-  importVcard: "Fichier vCard (.vcf)",
-  importFromPhone: "Depuis le téléphone",
+  importContacts: "Importer des clients",
+  importFromPhone: "Choisir sur ce téléphone",
   exportFailed: "L'exportation a échoué. Réessayez.",
 
   // ── Ajouter un client à la main ─────────────────────────────────────────
-  newContactBlurb:
-    "Un numéro déjà au dossier met ce client à jour au lieu d'en créer un second.",
   optional: "Facultatif",
   adding: "Ajout…",
   addContact: "Ajouter le client",
   contactAdded: "Client ajouté",
+  contactUpdated: "Fiche mise à jour : {name}",
   phoneInvalid: "Entrez un numéro à 10 chiffres des États-Unis ou du Canada.",
   addContactFailed: "Impossible d'ajouter ce client. Réessayez.",
 
   // ── Les doublons, et leur fusion ────────────────────────────────────────
-  duplicatesOnePair: "Ces deux fiches semblent être le même client",
-  duplicatesManyPairs: "{count} paires semblent être le même client",
-  duplicatesBlurb:
-    "La fusion conserve chaque message, tâche et photo des deux fiches, sous " +
-    "un seul dossier.",
-  duplicateAnd: " et ",
   merge: "Fusionner",
-  mergeTitle: "Fusionner ces deux clients",
-  mergeBlurb:
-    "Tout ce que contiennent les deux fiches (messages, tâches, photos, " +
-    "notes) se retrouve sous celle que vous gardez. Les deux numéros " +
-    "continuent de fonctionner.",
-  mergeWhichToKeep: "Laquelle garder",
-  mergeDirection:
-    "{folded} ne sera plus un client distinct. Son historique passe à {survivor}.",
+  isHereTwice: "{name} est peut-être là deux fois",
+  twoLookLikeOne: "Deux clients sont peut-être la même personne",
+  twoNumbers: "{first} et {second}",
+  showMorePairs: "Afficher {count} de plus",
+  mergeKeepWhich: "Lequel voulez-vous garder ?",
+  lastActiveWhen: "Dernière activité : {when}",
+  mergeEverythingMoves:
+    "Tout passe à celui que vous gardez. Les deux numéros continuent de fonctionner.",
   merging: "Fusion…",
   mergedOptedOut:
     "Fusionné. Ce client est désabonné : rien ne sera envoyé à l'un ou l'autre " +
@@ -701,14 +589,9 @@ export const contactsFr: Translated<typeof contactsEn> = {
   // ── Étiquettes sur un client ────────────────────────────────────────────
   contactTagsCard: "Étiquettes",
   tagFilterLabel: "Filtrer par étiquette",
-  tagFilterAll: "Toutes les étiquettes",
-  tagFilterClear: "Afficher tous les clients",
   tagFilteredEmptyTitle: "Aucun client n'a cette étiquette",
-  tagFilteredEmptyDetail:
-    "Étiquetez-en depuis leur fiche, ou sélectionnez des lignes ici pour les étiqueter ensemble.",
 
   // ── Agir sur plusieurs clients ──────────────────────────────────────────
-  selectAllOnPage: "Sélectionner tous les clients de cette page",
   selectContact: "Sélectionner {name}",
   bulkTags: "Étiquettes",
   bulkNoTags:
@@ -781,84 +664,69 @@ export const contactsFr: Translated<typeof contactsEn> = {
   consentLabelPicked:
     "Toutes les personnes que je choisis ont accepté de recevoir des textos de " +
     "cette entreprise.",
-  consentFactNoTexts: "L'importation n'envoie aucun texto.",
-  consentFactStop: "Toute personne ayant répondu STOP reste bloquée.",
-  consentFactExisting:
-    "Les clients qui ont déjà un consentement au dossier conservent celui-ci.",
 
   // ── Les lignes importées sans consentement enregistré ───────────────────
-  consentNotRecordedLead: "Consentement non enregistré pour",
-  consentNotRecordedTail: "de ces clients",
-  consentRefusedNote:
-    "Certains de ces clients ont déjà demandé à cette entreprise de cesser de leur envoyer des textos. Ils ont été importés et leur désabonnement demeure en vigueur. Votre déclaration de consentement n'a pas été enregistrée pour eux.",
-  downloadRefusedRows: "Télécharger les lignes refusées",
+  staysOptedOutOne: "1 reste désabonné",
+  staysOptedOutMany: "{count} restent désabonnés",
+  askedToStop: "Ces personnes vous ont demandé de ne plus leur écrire.",
   andMore: "…et {count} de plus.",
+  importAddedOne: "1 ajouté",
+  importAddedMany: "{count} ajoutés",
+  importUpdated: "{count} mis à jour",
+  importNobody: "Personne n'a été ajouté",
+  importLeftOut: "Non importés",
+  importLeftOutOne: "Non importé",
+  importRow: "Ligne {row}",
+  importCard: "Fiche {row}",
+  reasonNoNumber: "Aucun numéro de téléphone",
+  reasonBadNumber: "{number} n'est pas un numéro des États-Unis ou du Canada",
+  reasonRepeated: "Même numéro qu'un autre dans le fichier",
+  importLimit: "Un fichier CSV ou vCard, jusqu'à {count} personnes.",
+  importChooseFile: "Choisir un fichier",
+  importTooBig: "Ce fichier dépasse {size} Mo. Divisez-le et importez-le en parties.",
+  importTooMany: "Cela dépasse {count} personnes. Divisez le fichier et importez-le en parties.",
+  importUnreadable: "Impossible de lire ce fichier. Choisissez un CSV ou une vCard (.vcf).",
+  notRecognised: "Non reconnue",
 
   // ── Le sommaire d'importation partagé ───────────────────────────────────
-  importFinished: "Importation terminée",
   replaceExistingDetails: "Remplacer les renseignements existants",
   vcardImportDetail: "Importer ce renseignement",
-  importKept: "Renseignements existants conservés pour {count} contacts",
   importDetailWarnings: "Renseignements qui n’ont pas pu être importés",
   importFailed: "L'importation a échoué. Réessayez.",
-  importAnother: "Importer un autre fichier",
 
   // ── Importer depuis le carnet d'adresses du téléphone ───────────────────
-  pickerTitle: "Importer depuis votre téléphone",
-  pickerBlurb:
-    "Choisissez des contacts sur votre appareil. Nous importerons ceux qui ont " +
-    "un numéro valide des États-Unis ou du Canada. Les numéros existants sont " +
-    "mis à jour, pas dupliqués.",
-  pickerErrorsHeading:
-    "Ces lignes n'ont pas pu être importées (habituellement un numéro qui n'est " +
-    "pas un mobile des États-Unis ou du Canada) :",
-  pickMore: "Choisir d'autres contacts",
   pickerUnavailable:
     "La sélection depuis votre téléphone n'est pas offerte sur cet appareil.",
-  pickerNoNumbers:
-    "Aucun des contacts choisis n'avait de numéro de téléphone à importer.",
-  pickerOpening: "Ouverture de vos contacts…",
+  pickerNoNumbers: "Aucune des personnes choisies n'a de numéro de téléphone.",
   importing: "Importation…",
-  chooseContacts: "Choisir des contacts",
 
   // ── Importer une vCard ──────────────────────────────────────────────────
-  vcardTitle: "Importer depuis une vCard",
-  vcardBlurb:
-    "Téléversez un fichier .vcf exporté depuis votre téléphone, Google Contacts " +
-    "ou Apple Contacts. Nous ajouterons chaque client ayant un numéro valide " +
-    "des États-Unis ou du Canada. Les numéros existants sont mis à jour, pas " +
-    "dupliqués.",
-  vcardErrorsHeading: "Ces lignes n'ont pas pu être importées :",
-  vcardCardRow: "Fiche {row} :",
   vcardCardsTitle: "Qu'y a-t-il sur ces fiches ?",
-  vcardCardsCount: "{file}, {cards} fiches.",
-  vcardUnreadOne: "Un élément n'est ni un nom ni un numéro.",
-  vcardUnreadMany: "{count} éléments ne sont ni des noms ni des numéros.",
-  vcardNoGuess:
-    "Une fiche peut contenir une note indiquant qu'une personne a demandé " +
-    "d'arrêter : nous ne devinerons donc pas ce que ces éléments signifient.",
-  vcardParameterNote:
-    "Un nom contenant un point-virgule, comme TEL;TYPE, est un libellé écrit " +
-    "sur une ligne plutôt qu'une ligne à part. Les téléphones y écrivent aussi " +
-    "des notes, d'où la même question.",
-  vcardPropertyEmpty: "Sur {cards} fiches, sans contenu.",
-  vcardPropertyOn: "Sur {cards} fiches sur {total}. Contient",
   vcardPropertyQuestion: "Qu'est-ce que {property} ?",
   vcardSkipIt: "Ignorer",
-  vcardNeverText: "Ne jamais texter ces fiches",
-  vcardUnansweredOne: "Un de ces éléments attend encore une réponse.",
-  vcardUnansweredMany: "{count} de ces éléments attendent encore une réponse.",
-  vcardUnansweredTail:
-    "Ignorer un élément qui dit de ne pas texter, c'est texter quelqu'un qui " +
-    "vous a demandé d'arrêter.",
-  vcardIgnoreOne: "Cet élément n'indique pas qui peut être texté",
-  vcardImportCards: "Importer {count} fiches",
-  vcardChooseFile: "Choisir un fichier .vcf",
-  vcardImportingFile: "Importation de {file}…",
-  vcardUpTo: "Jusqu'à {size}",
-  vcardFileInput: "Fichier vCard",
-  vcardTooBig:
-    "Ce fichier dépasse {size}. Exportez un lot plus petit et réessayez.",
+  vcardTypeOf: "Type ({name})",
+  vcardPartOf: "{name} ({part})",
+  vcardNote: "Note",
+  vcardCategory: "Catégorie",
+  vcardBirthday: "Anniversaire",
+  vcardAnniversary: "Anniversaire de mariage",
+  vcardWebsite: "Site Web",
+  vcardPhoto: "Photo",
+  vcardLogo: "Logo",
+  vcardNickname: "Surnom",
+  vcardPosition: "Poste",
+  vcardRole: "Rôle",
+  vcardGender: "Genre",
+  vcardLanguage: "Langue",
+  vcardTimeZone: "Fuseau horaire",
+  vcardLocation: "Emplacement",
+  vcardHeading: "Intitulé",
+  vcardRelated: "Personne liée",
+  vcardSocial: "Profil social",
+  vcardChat: "Compte de clavardage",
+  vcardMadeBy: "Créée par",
+  vcardLastChanged: "Dernière modification",
+  vcardCardId: "Identifiant de la fiche",
 
   // ── Importer un CSV ─────────────────────────────────────────────────────
   answerPhone: "Numéro de téléphone",
@@ -872,100 +740,31 @@ export const contactsFr: Translated<typeof contactsEn> = {
   answerBusinessName: "Nom de l'entreprise",
   answerTags: "Étiquettes",
   answerCustomFields: "Champs personnalisés",
-  answerOptedOut: "Ne pas texter (désabonné)",
-  answerIgnore: "Ignorer cette colonne",
-  chooseWhatThisIs: "Choisissez ce que c'est",
+  answerOptedOut: "Ne pas texter",
+  chooseWhatThisIs: "Choisir",
   columnNoHeader: "Colonne {number} (sans en-tête)",
   columnQuoted: "« {header} »",
-  columnAllBlank: "Toutes les lignes la laissent vide.",
-  columnSays: "Contient",
+  columnAllBlank: "Vide sur chaque ligne",
   columnQuestion: "Qu'est-ce que {column} ?",
-  csvTitle: "Importer des clients",
-  csvBlurb:
-    "Téléversez un CSV avec une ligne d'en-tête. Vous indiquerez ce qu'est " +
-    "chaque colonne et verrez exactement ce qui se passera avant toute " +
-    "importation.",
-  csvChooseFile: "Choisir un fichier CSV",
-  csvUpTo: "Jusqu'à {rows} lignes / {size}",
-  csvFileInput: "Fichier CSV",
-  csvTooBig: "Ce fichier dépasse {size}. Divisez-le et importez-le en parties.",
-  csvNeedsHeader:
-    "Ce fichier a besoin d'une ligne d'en-tête et d'au moins une ligne de client.",
-  csvTooManyRows:
-    "Cela dépasse {rows} lignes. Divisez le fichier et importez-le en parties.",
-  csvUnreadable:
-    "Impossible de lire ce fichier. Enregistrez-le en CSV et réessayez.",
+  csvNeedsHeader: "Ce fichier a besoin d'une ligne d'en-tête et d'au moins un client.",
   csvColumnsTitle: "Qu'y a-t-il dans vos colonnes ?",
-  csvColumnsBlurb:
-    "{file}, {rows} lignes, {answered} colonnes sur {columns} répondues. Rien " +
-    "n'est ignoré sans que vous le disiez : une colonne « ne pas texter » que " +
-    "nous écartons par erreur, c'est un texto à quelqu'un qui vous a demandé " +
-    "d'arrêter.",
-  unrecognisedOne: "Une colonne que nous ne reconnaissons pas",
-  unrecognisedMany: "{count} colonnes que nous ne reconnaissons pas",
-  unrecognisedBlurb:
-    "Nous ne devinerons pas ce qu'elles signifient. Lisez ce que chacune " +
-    "contient ci-dessous, puis dites-le-nous. Si l'une d'elles est une colonne " +
-    "« ne pas texter » et que nous l'écartons, cette importation textera " +
-    "quelqu'un qui vous a demandé d'arrêter.",
-  ignoreAllOne: "Celle-ci n'indique pas qui peut être texté",
-  ignoreAllMany: "Aucune de celles-ci n'indique qui peut être texté",
-  answeredSome:
-    "Répondues. Lisez ce qu'elles contiennent et corrigez ce qui cloche.",
-  answeredAll:
-    "Toutes les colonnes de votre fichier, et ce qu'elles contiennent. Lisez-les " +
-    "avant de continuer et corrigez ce qui cloche.",
-  conflictTitle: "Deux colonnes ne peuvent pas être la même chose",
-  conflictSetTo: "{columns} sont toutes deux réglées sur",
-  conflictOnePerContact:
-    ". Un client n'en a qu'un. Choisissez une autre réponse pour l'une des deux.",
+  columnsConflict: "{columns} sont toutes deux réglées sur {answer}. Changez-en une.",
+  columnUnreadable:
+    "{column} contient {values}. Écrivez {trueValues} pour les personnes à bloquer et {falseValues} ou rien pour les autres, ou faites un autre choix.",
+  skipTheRest: "Ignorer le reste",
   joinAnd: " et ",
-  splitNameNote:
-    "Le prénom et le nom de famille sont enregistrés comme un seul nom. Quand " +
-    "un fichier contient ces deux colonnes et une colonne « nom complet », le " +
-    "prénom et le nom l'emportent : une colonne « nom complet » désigne " +
-    "habituellement l'entreprise, pas la personne.",
-  unreadableTitle: "Nous ne pouvons pas lire {column}",
-  unreadableLead:
-    "Vous l'avez réglée sur « ne pas texter », et elle contient des valeurs qui " +
-    "ne sont ni oui ni non :",
-  unreadableOverflow: ", et {count} de plus",
-  unreadableTail:
-    ". Les lire comme vides, c'est texter quelqu'un qui vous a demandé " +
-    "d'arrêter. Inscrivez {trueValues} sur les lignes à bloquer et " +
-    "{falseValues} ou rien sur les autres, ou réglez une autre colonne sur " +
-    "« ne pas texter ».",
   doNotTextNote:
-    "À propos de « ne pas texter » : les lignes marquées {trueValues} dans " +
-    "cette colonne sont bloquées dès leur importation. Utilisez-la pour les " +
-    "clients qui ont déjà demandé de ne plus être textés. {falseValues} ou une " +
-    "cellule vide laisse les textos actifs, et toute autre valeur arrête " +
-    "l'importation au lieu d'être devinée.",
+    "Les lignes marquées « yes » ou « x » ne reçoivent jamais de texto. « no » ou une case vide ne change rien.",
+  doNotTextCards:
+    "Toute personne dont la fiche contient ceci ne reçoit jamais de texto, quelle que soit la valeur.",
   previewAction: "Aperçu de l'importation",
-  gateAnswerEvery: "Répondez pour chaque colonne pour continuer.",
-  gateConflict:
-    "Deux colonnes sont réglées sur la même chose. Changez-en une pour continuer.",
-  gateUnreadable: "Corrigez la colonne « ne pas texter » pour continuer.",
-  gatePhone:
-    "Réglez une colonne sur Numéro de téléphone pour continuer. C'est le seul " +
-    "champ dont chaque client a besoin.",
+  gateAnswerEvery: "Faites un choix à chaque ligne pour continuer.",
+  gatePhone: "Réglez une colonne sur Numéro de téléphone pour continuer.",
   previewTitle: "Vérifiez avant d'importer",
-  previewWillImport: "{count} seront importés",
-  previewOptedOut: " ({count} marqués désabonnés)",
-  previewSkipped: ", {count} seront ignorés",
-  previewDedupeNote:
-    ". Les clients existants ayant le même numéro sont mis à jour, pas dupliqués.",
-  resultImportsOptedOut: "Importé, désabonné",
-  resultImports: "Importé",
-  resultSkipped: "Ignoré : {reason}",
-  previewShowingFirst: "Affichage des {shown} premières lignes sur {total}.",
+  previewCounts: "{count} à importer",
+  previewCountsSkippedOne: "{count} à importer, 1 non importé",
+  previewCountsSkipped: "{count} à importer, {skipped} non importés",
   importCount: "Importer {count} clients",
-  importingNow:
-    "Importation de vos clients. Cette fenêtre reste ouverte jusqu'à la fin " +
-    "pour ne pas perdre le sommaire ni les lignes ignorées.",
-  doneSummary: "{imported} nouveaux, {updated} mis à jour, {skipped} ignorés.",
-  skippedRowsBlurb:
-    "Les lignes ignorées ont conservé leurs raisons. Téléchargez-les, corrigez " +
-    "les numéros, et réimportez seulement ce fichier.",
-  downloadSkippedRows: "Télécharger les lignes ignorées",
+  importCountOne: "Importer 1 client",
+  downloadLeftOut: "Télécharger les non importés",
 };

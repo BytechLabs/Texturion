@@ -18,7 +18,7 @@ class ConfirmDialogGuardTest {
             GuardException("features/compose/PhotoMarkupSheet.kt", rule, 1, "Photo markup: a tool and colour picker."),
             GuardException("features/compose/SendLater.kt", rule, 1, "Schedule a send: date and time pickers with a clock switch."),
             GuardException("features/contacts/ContactTags.kt", rule, 1, "A tag name field."),
-            GuardException("features/contacts/DuplicateContactsCard.kt", rule, 1, "Merge: a radio choice of which record to keep."),
+            GuardException("features/contacts/DuplicateContactsCard.kt", rule, 1, "Merge: a choice of which contact to keep."),
             GuardException("features/inbox/InboxTab.kt", rule, 1, "Save a view: a name field and a share checkbox."),
             GuardException("features/onboarding/MemberOrientation.kt", rule, 1, "The welcome for a new teammate, which asks for nothing back."),
             GuardException("features/onboarding/NotificationPrimer.kt", rule, 1, "The notification permission primer: carries an icon and asks for a permission, not a yes/no."),
