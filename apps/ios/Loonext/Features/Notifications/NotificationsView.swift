@@ -199,7 +199,7 @@ struct NotificationsView: View {
                 .font(.golos(14))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                .glassEffect()
+                .floatingNotice()
                 .padding(.bottom, 16)
                 .transition(.opacity)
         }

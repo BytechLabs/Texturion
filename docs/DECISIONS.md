@@ -11594,3 +11594,11 @@ Both pages explained themselves at length, and what mattered most came last or h
 - Getting started is one line with the next thing to do, which opens to the list. A row that leads somewhere has an arrow.
 - The welcome for a new teammate has no line about notifications, because its button says it.
 - The word is "Sign in" everywhere, and a workspace is called a business while setting one up.
+
+## D261 - the iPhone app runs on iOS 17 and later (amends D44)
+
+- **iOS 17 is the oldest iOS we support, not iOS 26.** D44 asked for iOS 26 so that Apple's glass was there everywhere. Only three places used something from iOS 26, and the price was every phone that can't have it.
+- **Glass stays on iOS 26.** Before it, a floating notice sits on the blurred background our other notices have. Whatever only a newer iOS has goes behind `if #available`, and has an answer for iOS 17.
+- **Nothing is missing on iOS 17.** A feature that needs a newer iOS isn't built until there is a way to do it on 17.
+- The compiler checks this on every pull request. The tests also run on an iPhone with iOS 17 when the app changes on main, and before each release.
+- We move the oldest iOS up when a dependency needs it or almost nobody is left on it, not for looks.

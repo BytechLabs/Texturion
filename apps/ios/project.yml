@@ -1,6 +1,6 @@
 # XcodeGen project — run `xcodegen generate` (brew install xcodegen) on macOS,
-# then open Loonext.xcodeproj in Xcode 26+. Deployment target is iOS 26 so the
-# whole app adopts Liquid Glass natively.
+# then open Loonext.xcodeproj in Xcode 26+. The app runs on iOS 17 and later; what only
+# iOS 26 has, such as Liquid Glass, sits behind an availability check (D261).
 name: Loonext
 configs:
   Debug: debug
@@ -10,7 +10,7 @@ options:
   bundleIdPrefix: com.loonext
   useBaseInternationalization: false
   deploymentTarget:
-    iOS: "26.0"
+    iOS: "17.0"
   xcodeVersion: "26.0"
 packages:
   TelnyxRTC:
