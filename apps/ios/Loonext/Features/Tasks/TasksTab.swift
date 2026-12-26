@@ -57,6 +57,13 @@ struct TasksTab: View {
         page
             .modifier(TaskMenuInstaller(controller: menu))
             .onAppear(perform: installMenu)
+            .onReceive(AppRouter.shared.$openTasksFor) { who in
+                guard let who else { return }
+                search = ""
+                narrowing = TaskNarrowing(who: who)
+                // It is still being set while this runs.
+                Task { @MainActor in AppRouter.shared.openTasksFor = nil }
+            }
             .fullScreenCover(isPresented: $plannerOpen) {
                 Planner(graph: graph, companyId: companyId, me: me) { AppRouter.shared.openTaskId = $0 }
             }

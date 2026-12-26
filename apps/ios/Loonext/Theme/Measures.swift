@@ -152,55 +152,6 @@ struct ShareBar: View {
     }
 }
 
-/// The small heading above a measure card.
-///
-/// #540: two of the four measures put their title INSIDE the card and two put it
-/// above, so the four read as two different species of panel in one list. On web
-/// the same split showed up as card tops thirty pixels apart in a row, which is a
-/// large part of what "looks amateur" meant on that screen.
-///
-/// One heading, so there is one answer. `trailing` is for the 7/30/90 window the
-/// two windowed cards carry; the others pass a quiet note or nothing.
-struct MeasureHeader<Trailing: View>: View {
-    private let label: String
-    private let trailing: () -> Trailing
-
-    @Environment(\.dynamicTypeSize) private var textSize
-
-    /// Unlabelled, because `MeasureHeader("Quotes")` reads like the heading it is.
-    ///
-    /// Spelled out rather than left to the memberwise init: the memberwise one
-    /// requires `label:` at every call site, and the convenience overload below
-    /// only covers the no-trailing case — so a call WITH a trailing closure failed
-    /// to compile while the one without it was fine. iOS compiles in CI only, so
-    /// that asymmetry cost a red build to find.
-    init(_ label: String, @ViewBuilder trailing: @escaping () -> Trailing) {
-        self.label = label
-        self.trailing = trailing
-    }
-
-    var body: some View {
-        let layout = textSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
-        layout {
-            SectionLabel(label)
-            if !textSize.isAccessibilitySize {
-                Spacer(minLength: 8)
-            }
-            trailing()
-        }
-        .padding(.horizontal, 6)
-        .padding(.bottom, 7)
-    }
-}
-
-extension MeasureHeader where Trailing == EmptyView {
-    init(_ label: String) {
-        self.init(label, trailing: { EmptyView() })
-    }
-}
-
 /// #556 — how wide content is allowed to get, in ONE place.
 ///
 /// ## Why this exists

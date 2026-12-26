@@ -468,7 +468,7 @@ enum DomainStrings {
             "domain.referralAskHeadlineMany": "You replied to {count} customers this month.",
             // ── The measures on the For You tab (#268) — DashboardPanels.swift ──────
             "domain.panelResponseTime": "Response time",
-            "domain.panelPipeline": "Quotes",
+            "domain.panelPipeline": "Quotes won",
             "domain.panelSatisfaction": "Satisfaction",
             "domain.panelLeadSources": "Where your customers come from",
             "domain.panelRecentCalls": "Recent calls",
@@ -979,7 +979,7 @@ enum DomainStrings {
             "domain.referralAskHeadlineMany": "Vous avez répondu à {count} clients ce mois-ci.",
             // ── The measures on the For You tab (#268) — DashboardPanels.swift ──────
             "domain.panelResponseTime": "Temps de réponse",
-            "domain.panelPipeline": "Devis",
+            "domain.panelPipeline": "Devis acceptés",
             "domain.panelSatisfaction": "Satisfaction",
             "domain.panelLeadSources": "D'où viennent vos clients",
             "domain.panelRecentCalls": "Appels récents",

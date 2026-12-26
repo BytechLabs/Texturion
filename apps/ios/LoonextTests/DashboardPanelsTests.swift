@@ -57,15 +57,6 @@ final class DashboardPanelsTests: XCTestCase {
         }
     }
 
-    func testNoQueueSectionIsOfferedAsHideable() {
-        // THE LINE. Hiding unclaimed work is not a preference — it is a way to stop
-        // seeing leads nobody has answered.
-        let panelIds = DashboardPanels.Panel.allCases.map(\.rawValue)
-        for queue in DashboardLayouts.queueIds {
-            XCTAssertFalse(panelIds.contains(queue), "\(queue) must never be hideable")
-        }
-    }
-
     /// A membership that predates the column still decodes, and reads as nothing
     /// hidden.
     func testAMembershipWithoutThePreferenceDecodes() throws {

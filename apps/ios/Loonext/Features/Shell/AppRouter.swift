@@ -75,6 +75,8 @@ struct InboxDestination: Equatable, Sendable {
     // switch — a @Published republishes its current value to a late subscriber.
     @Published var openInbox: Bool = false
     @Published var inboxDestination: InboxDestination?
+    /// Shows the Tasks tab with only these. The shell switches, the tab narrows and clears it.
+    @Published var openTasksFor: TaskWho?
     // #459 command: compose to a raw number (the dialer's Text action). A
     // number rather than a contact id, because the point of dialing a stranger
     // is that we have never met them.

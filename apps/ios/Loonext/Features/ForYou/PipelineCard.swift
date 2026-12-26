@@ -77,7 +77,7 @@ struct PipelineReportResponse: Codable, Sendable {
 ///
 /// # Absent rather than empty
 ///
-/// The card renders NOTHING when nothing has been quoted. A zero state would
+/// The page leaves the card out when nothing has been quoted. A zero state would
 /// tell a crew who have not sent a quote that they have a 0% win rate, which is
 /// untrue and discouraging in the same breath. The server is silent below five
 /// decided jobs for the same reason: a 100% rate off two quotes is noise
@@ -90,15 +90,13 @@ struct PipelineReportResponse: Codable, Sendable {
 /// the whole body. iOS compiles only in CI here, so a body that cannot be
 /// type-checked costs a full round trip to discover.
 struct PipelineCard: View {
-    /// Nil while it loads. The card says nothing rather than showing zeroes.
-    let report: PipelineReportResponse?
+    let report: PipelineReportResponse
     let onOpenConversation: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var textSize
 
     private var headline: String {
-        guard let report else { return "" }
         // #228: the KEY first, the sentence second. `insight` is English the
         // server composed and is still sent for builds that cannot translate;
         // this one can, so it falls back to the sentence only against an older
@@ -122,7 +120,7 @@ struct PipelineCard: View {
     /// Nil rather than zero when a side is missing: "unchanged" and "we do not
     /// know yet" are different facts and only one of them is reassuring.
     private var delta: Int? {
-        guard let rate = report?.win_rate, let before = report?.previous_win_rate else {
+        guard let rate = report.win_rate, let before = report.previous_win_rate else {
             return nil
         }
         let moved: Int = rate - before
@@ -139,102 +137,104 @@ struct PipelineCard: View {
         )
     }
 
+    /// Below five decided quotes a rate is noise, and `insight` is the server's
+    /// own answer to whether it can be called one.
+    private var callableRate: Int? {
+        report.insight != nil || report.insight_key != nil ? report.win_rate : nil
+    }
+
+    private var glance: String {
+        guard let rate = callableRate else { return "\(report.current.won)/\(report.current.quoted)" }
+        return "\(rate)%"
+    }
+
     var body: some View {
-        if let report, report.current.quoted > 0 {
-            // #540: the same heading treatment as the other three measures — see
-            // Theme/Measures.swift for why the four have to agree.
-            VStack(alignment: .leading, spacing: 0) {
-            MeasureHeader(AppStrings.translate(appLocale, "inbox.pipelineTitle")) {
+        PanelSection(
+            AppStrings.translate(appLocale, "inbox.pipelineTitle"),
+            glance: glance,
+            action: {
                 Text(AppStrings.translate(appLocale, "inbox.pipelineWindow"))
                     .font(.golos(10.5))
                     .foregroundStyle(BrandColor.muted500)
             }
-            PaperCard {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .top, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(headline)
-                                .font(.golos(15, weight: .medium))
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(headline)
+                            .font(.golos(15, weight: .medium))
+                            .foregroundStyle(BrandColor.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    if let rate = callableRate {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("\(rate)%")
+                                .font(.golos(24, weight: .semibold))
                                 .foregroundStyle(BrandColor.ink)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 0)
-                        // #540: the figure rides with its SENTENCE. The
-                        // shared rule withholds an insight below five decided
-                        // jobs because a rate off two quotes is noise presented
-                        // as an achievement — and this card printed that rate at
-                        // 24pt beside the words saying it was too early to call.
-                        if let rate = report.win_rate,
-                           report.insight != nil || report.insight_key != nil {
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text("\(rate)%")
-                                    .font(.golos(24, weight: .semibold))
-                                    .foregroundStyle(BrandColor.ink)
-                                if delta != nil {
-                                    Text(deltaLabel)
-                                        .font(.golos(11, weight: .medium))
-                                        .foregroundStyle(BrandColor.muted700)
-                                }
+                            if delta != nil {
+                                Text(deltaLabel)
+                                    .font(.golos(11, weight: .medium))
+                                    .foregroundStyle(BrandColor.muted700)
                             }
                         }
                     }
-                    let figuresLayout = textSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                        : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
-                    figuresLayout {
-                        pipelineFigure(
-                            AppStrings.translate(appLocale, "inbox.pipelineQuoted"),
-                            report.current.quoted
-                        )
-                        pipelineFigure(
-                            AppStrings.translate(appLocale, "inbox.pipelineWon"),
-                            report.current.won
-                        )
-                        pipelineFigure(
-                            AppStrings.translate(appLocale, "inbox.pipelineStillOut"),
-                            report.current.open
-                        )
-                    }
-                    // #540: what the month is MADE of, under the three figures it
-                    // describes. A ring was the wrong shape — it would force won,
-                    // still-out and gone-quiet into one arc and lose the middle
-                    // one, the only one anybody can still act on. The remainder is
-                    // left as bare track on purpose: 5 won and 3 out of 10 quoted
-                    // means 2 went quiet, and stretching the parts to fill the bar
-                    // would hide the number worth chasing.
-                    ShareBar(
-                        segments: [
-                            ShareSegment(
-                                label: AppStrings.translate(
-                                    appLocale, "inbox.pipelineWon"
-                                ),
-                                value: Double(report.current.won),
-                                color: BrandColor.accentMark
-                            ),
-                            ShareSegment(
-                                label: AppStrings.translate(
-                                    appLocale, "inbox.pipelineStillOut"
-                                ),
-                                value: Double(report.current.open),
-                                color: BrandColor.accentMark.opacity(0.45)
-                            ),
-                        ],
-                        total: Double(report.current.quoted),
-                        label: AppStrings.translate(
-                            appLocale,
-                            "inbox.pipelineShareAria",
-                            [
-                                "quoted": String(report.current.quoted),
-                                "won": String(report.current.won),
-                                "open": String(report.current.open),
-                            ]
-                        )
-                    )
-                    openItems(report.current)
                 }
-                .padding(16)
+                let figuresLayout = textSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+                figuresLayout {
+                    pipelineFigure(
+                        AppStrings.translate(appLocale, "inbox.pipelineQuoted"),
+                        report.current.quoted
+                    )
+                    pipelineFigure(
+                        AppStrings.translate(appLocale, "inbox.pipelineWon"),
+                        report.current.won
+                    )
+                    pipelineFigure(
+                        AppStrings.translate(appLocale, "inbox.pipelineStillOut"),
+                        report.current.open
+                    )
+                }
+                // #540: what the month is MADE of, under the three figures it
+                // describes. A ring was the wrong shape — it would force won,
+                // still-out and gone-quiet into one arc and lose the middle
+                // one, the only one anybody can still act on. The remainder is
+                // left as bare track on purpose: 5 won and 3 out of 10 quoted
+                // means 2 went quiet, and stretching the parts to fill the bar
+                // would hide the number worth chasing.
+                ShareBar(
+                    segments: [
+                        ShareSegment(
+                            label: AppStrings.translate(
+                                appLocale, "inbox.pipelineWon"
+                            ),
+                            value: Double(report.current.won),
+                            color: BrandColor.accentMark
+                        ),
+                        ShareSegment(
+                            label: AppStrings.translate(
+                                appLocale, "inbox.pipelineStillOut"
+                            ),
+                            value: Double(report.current.open),
+                            color: BrandColor.accentMark.opacity(0.45)
+                        ),
+                    ],
+                    total: Double(report.current.quoted),
+                    label: AppStrings.translate(
+                        appLocale,
+                        "inbox.pipelineShareAria",
+                        [
+                            "quoted": String(report.current.quoted),
+                            "won": String(report.current.won),
+                            "open": String(report.current.open),
+                        ]
+                    )
+                )
+                openItems(report.current)
             }
-            }
+            .padding(16)
         }
     }
 

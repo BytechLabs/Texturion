@@ -100,8 +100,38 @@ final class DashboardScreenshotTests: XCTestCase {
         }
     }
 
+    private func fullDay() throws -> some View {
+        let fixture = ForYouFixture()
+        return fixture.page(try fixture.content(), askingForReferral: true)
+    }
+
+    func testTheRestOfForYou() async throws {
+        let fixture = ForYouFixture()
+        let day = try fixture.content()
+        try await keepPictures("for you in French", height: 844, locale: "fr-CA") { _ in
+            fixture.page(day, locale: "fr-CA")
+        }
+        try await keepPictures("for you with panels kept open", height: 1900) { _ in
+            fixture.page(day, layout: self.keptOpen("unassigned", "money_owed", "response_time"))
+        }
+        try await keepPictures("for you being arranged", height: 1000) { _ in
+            fixture.page(day, layout: self.keptOpen("money_owed"), editing: true)
+        }
+        let nothing = ForYouContent(forYou: try JSONDecoder().decode(ForYou.self, from: Data("{}".utf8)))
+        try await keepPictures("for you with nothing to do", height: 844) { _ in
+            fixture.page(nothing, lines: false)
+        }
+    }
+
+    /// The usual page, less its last two, with these open where they stand.
+    private func keptOpen(_ ids: String...) -> DashboardLayout {
+        ids.reduce(DashboardLayout(panels: Array(DashboardLayouts.standard.panels.dropLast(2)))) { layout, id in
+            DashboardLayouts.resize(layout, id: id, size: DashboardLayouts.open)
+        }
+    }
+
     private func render(_ variant: Variant, callControls: Bool = false) throws -> RenderResult {
-        let content = callControls ? AnyView(inCallControlsFixture()) : AnyView(try dashboardFixture())
+        let content = callControls ? AnyView(inCallControlsFixture()) : AnyView(try fullDay())
         let root = AnyView(
             content
                 .appFont()
@@ -164,7 +194,7 @@ final class DashboardScreenshotTests: XCTestCase {
         let scrollView = try XCTUnwrap(
             descendants(of: UIScrollView.self, in: host.view)
                 .max(by: { $0.contentSize.height < $1.contentSize.height }),
-            "ForYouList no longer exposes a rendered ScrollView"
+            "ForYouPage no longer exposes a rendered ScrollView"
         )
         XCTAssertGreaterThan(scrollView.bounds.height, 0, "the dashboard viewport has no height")
         XCTAssertGreaterThan(
@@ -301,236 +331,5 @@ final class DashboardScreenshotTests: XCTestCase {
             }
             return false
         }
-    }
-
-    // MARK: - A full, credential-free dashboard
-
-    private func dashboardFixture() throws -> ForYouList {
-        let now = Date()
-        func wireDate(secondsAgo: TimeInterval) -> String {
-            ISO8601DateFormatter().string(from: now.addingTimeInterval(-secondsAgo))
-        }
-
-        // Relative timestamps keep the priority order and the words on the rows
-        // stable next month and next year. Fixed 2026 dates would eventually turn
-        // every queue into the same “months ago” state and stop exercising #540.
-        let forYou: ForYou = try decode(
-            """
-            {
-              "follow_ups":[{
-                "conversation_id":"conv-follow-up","status":"waiting",
-                "contact":{"id":"contact-priya","name":"Priya Natarajan","phone_e164":"+14155560144"},
-                "last_message_at":"\(wireDate(secondsAgo: 72 * 60 * 60))",
-                "unread":false,"due_at":"\(wireDate(secondsAgo: 60 * 60))",
-                "note":"Check whether the repipe estimate needs anything else"
-              }],
-              "waiting_on_you":[{
-                "conversation_id":"conv-jake","status":"open",
-                "contact":{"id":"contact-jake","name":"Jake Thompson","phone_e164":"+14155560122"},
-                "assigned_user_id":"user-dana",
-                "last_message_at":"\(wireDate(secondsAgo: 20 * 60 * 60))",
-                "last_message":{
-                  "id":"message-jake","direction":"inbound","body":"Is Thursday still good for the water heater?",
-                  "created_at":"\(wireDate(secondsAgo: 20 * 60 * 60))","has_attachments":false
-                },
-                "unread":true,"has_overdue_task":false,"urgency":1
-              }],
-              "my_tasks":[{
-                "task_id":"task-overdue","title":"Confirm the expansion tank is in stock",
-                "conversation_id":"conv-maria","message_id":"message-maria",
-                "assigned_user_id":"user-dana",
-                "due_at":"\(wireDate(secondsAgo: 2 * 60 * 60))","overdue":true,
-                "customer":"Maria Alvarez","address":"14 Birch Lane"
-              },{
-                "task_id":"task-visit","title":"Fit the new kitchen faucet",
-                "conversation_id":"conv-maria","message_id":null,"assigned_user_id":"user-dana",
-                "due_at":null,"overdue":false,"customer":"Priya Natarajan","address":"88 Alder St",
-                "teammate_visit":{"name":"Sam","starts_at":"\(wireDate(secondsAgo: -24 * 60 * 60))"}
-              }],
-              "triage":{
-                "conversations":[{
-                  "conversation_id":"conv-unassigned","status":"new",
-                  "contact":{"id":"contact-leo","name":"Leo Martin","phone_e164":"+14155560155"},
-                  "last_message_at":"\(wireDate(secondsAgo: 6 * 60 * 60))",
-                  "last_message":{
-                    "id":"message-leo","direction":"inbound","body":"Do you do gas lines?",
-                    "created_at":"\(wireDate(secondsAgo: 6 * 60 * 60))","has_attachments":false
-                  },
-                  "unread":true
-                }],
-                "tasks":[{
-                  "task_id":"task-unassigned","title":"Price the main-line repair",
-                  "conversation_id":"conv-unassigned-task","message_id":"message-unassigned-task",
-                  "due_at":"\(wireDate(secondsAgo: -24 * 60 * 60))","overdue":false,
-                  "customer":null,"address":"9 Mill Rd"
-                }]
-              },
-              "totals":{
-                "waiting_on_you":1,"my_tasks":2,
-                "triage_conversations":1,"triage_tasks":1,"follow_ups":1,
-                "distinct_work":6
-              }
-            }
-            """
-        )
-
-        let responseTime: ResponseTimeReport = try decode(
-            #"""
-            {
-              "window":{"days":30},"leads":12,"answered":9,"unanswered":3,
-              "median_seconds":372,"p90_seconds":1840,
-              "business_hours":{"leads":8,"answered":7,"median_seconds":240},
-              "after_hours":{"leads":4,"answered":2,"median_seconds":780},
-              "by_member":null,"by_number":[],"per_member_enabled":false,
-              "baseline":{"leads":10,"answered":8,"median_seconds":900},
-              "baseline_unavailable":null,"improved_by_seconds":528,
-              "split_truncated":false,"split_row_limit":0
-            }
-            """#
-        )
-        let satisfaction: SatisfactionReport = try decode(
-            #"""
-            {
-              "window":{"days":30},"asked":8,"answered":5,"average":4.6,
-              "sample_too_small":false,"minimum_sample":3,
-              "distribution":{"5":3,"4":2},"poor":0,
-              "by_member":null,"per_member_enabled":false,"baseline":null,
-              "improved_by":null,"truncated":false,"row_limit":0
-            }
-            """#
-        )
-        let pipeline: PipelineReportResponse = try decode(
-            #"""
-            {
-              "days":30,
-              "current":{"quoted":12,"won":4,"lost":2,"open":6,"median_days_to_win":3},
-              "previous":{"quoted":8,"won":2,"lost":2,"open":4,"median_days_to_win":4},
-              "win_rate":67,"previous_win_rate":50,
-              "insight":"You win 67% of the quotes that get an answer. 6 quotes are still waiting on one."
-            }
-            """#
-        )
-        let leadSources: LeadSourceReport = try decode(
-            #"""
-            {
-              "days":30,"widget":14,"unknown":3,"total":30,"coverage":0.9,
-              "sources":[
-                {"lead_source_id":"source-google","name":"Google","by_number":6,"by_person":2,"total":8},
-                {"lead_source_id":"source-word","name":"Word of mouth","by_number":0,"by_person":5,"total":5}
-              ]
-            }
-            """#
-        )
-
-        let calls: [Call] = try decode(
-            """
-            [{
-              "id":"call-missed","call_session_id":"session-missed",
-              "caller_e164":"+14155560144","contact_id":"contact-priya",
-              "contact_name":"Priya Natarajan","caller_name":null,
-              "phone_number_id":"number-main","conversation_id":"conv-follow-up",
-              "outcome":"missed","direction":"inbound","forward_seconds":0,
-              "screening_result":null,"stir_attestation":"A","voicemail_seconds":34,
-              "answered_by_user_id":null,"answered_by_name":null,
-              "started_at":"\(wireDate(secondsAgo: 75 * 60))"
-            },{
-              "id":"call-answered","call_session_id":"session-answered",
-              "caller_e164":"+14155560111","contact_id":"contact-maria",
-              "contact_name":"Maria Alvarez","caller_name":null,
-              "phone_number_id":"number-main","conversation_id":"conv-maria",
-              "outcome":"answered","direction":"inbound","forward_seconds":272,
-              "screening_result":null,"stir_attestation":"A","voicemail_seconds":null,
-              "answered_by_user_id":"user-dana","answered_by_name":"Dana Brightside",
-              "started_at":"\(wireDate(secondsAgo: 3 * 60 * 60))"
-            }]
-            """
-        )
-        let moneyOwed: MoneyOwed = try decode(
-            """
-            {"data":[{
-              "id":"owed-drain","conversation_id":"conv-maria","contact_id":"contact-maria",
-              "contact":{"name":"Maria Alvarez","phone_e164":"+14155560111"},
-              "amount_cents":45000,"currency":"usd","description":"Water heater, second half",
-              "status":"requested","allowed_actions":["mark_paid","remind","cancel"],
-              "created_at":"\(wireDate(secondsAgo: 9 * 24 * 60 * 60))"
-            }],"total":1,"totals":[{"currency":"usd","amount_cents":45000}]}
-            """
-        )
-        let outstandingQuotes: [Quote] = try decode(
-            """
-            [{
-              "id":"quote-water-heater","conversation_id":"conv-maria",
-              "contact_id":"contact-maria","amount_cents":185000,"currency":"usd",
-              "description":"50-gallon water heater replacement","status":"sent",
-              "sent_at":"\(wireDate(secondsAgo: 4 * 24 * 60 * 60))",
-              "created_at":"\(wireDate(secondsAgo: 5 * 24 * 60 * 60))"
-            }]
-            """
-        )
-
-        let readState = CompanyReadState()
-        readState.offerServerCount(3)
-        var referral = ReferralMoment()
-        referral.ask = true
-        referral.customers = 12
-
-        return ForYouList(
-            forYou: forYou,
-            spamReview: [
-                SpamReviewItem(
-                    conversation_id: "conv-spam-review",
-                    contact: ContactSummary(
-                        id: "contact-spam-review",
-                        name: "Morgan Chen",
-                        phone_e164: "+14155560166"
-                    ),
-                    marked_at: wireDate(secondsAgo: 2 * 24 * 60 * 60),
-                    marked_by_user_id: "user-dana",
-                    inbound_since: 4,
-                    last_inbound_at: wireDate(secondsAgo: 35 * 60),
-                    we_texted_them: true,
-                    sustained: false,
-                    high_volume: false
-                )
-            ],
-            onAnswerSpamReview: { _, _ in },
-            recentCalls: .ready(calls),
-            moneyOwed: moneyOwed,
-            outstandingQuotes: outstandingQuotes,
-            remindingQuote: nil,
-            onRemindQuote: { _ in },
-            responseTime: responseTime,
-            responseDays: 30,
-            onResponseWindow: { _ in },
-            satisfaction: satisfaction,
-            referralMoment: referral,
-            referrals: ReferralsView(code: "ABCD2345", link: "https://loonext.com/?ref=ABCD2345"),
-            onReferralAnswered: {},
-            pipeline: pipeline,
-            leadSources: leadSources,
-            onOpenConversation: { _ in },
-            onTaskDone: { _ in },
-            readState: readState,
-            onOpenNotifications: {},
-            onOpenCalls: {},
-            onRefresh: {},
-            company: nil,
-            onOpenContacts: {},
-            onOpenSettings: { _ in },
-            onOpenLeadSources: {},
-            onOpenUnanswered: {},
-            hidden: [],
-            layout: nil,
-            editing: false,
-            layoutFailed: false,
-            onToggleEditing: {},
-            onSaveLayout: { _, _ in },
-            onSaveHidden: { _ in },
-            onAnnounce: { _ in }
-        )
-    }
-
-    private func decode<T: Decodable>(_ json: String) throws -> T {
-        try JSONDecoder().decode(T.self, from: Data(json.utf8))
     }
 }

@@ -20,13 +20,13 @@ import SwiftUI
 
  # Absent rather than empty
 
- A quiet month renders NOTHING — not a zero, not an encouraging placeholder. A
+ The page leaves out a quiet month: not a zero, not an encouraging placeholder. A
  workspace that has named no sources gets one sentence about the cheapest way
  to start, because a table whose only row reads "Don't know: 40" is a scolding
  rather than a finding.
  */
 struct LeadSourcesCard: View {
-    let report: LeadSourceReport?
+    let report: LeadSourceReport
     /// #540: where "put a source on the numbers you advertise" happens.
     ///
     /// Not optional. A default of nil turns "nobody wired this" into a
@@ -37,63 +37,56 @@ struct LeadSourcesCard: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        // Loading, or a month in which nothing happened. Silence, not a zero.
-        if let report, report.total + (report.returning ?? 0) + (report.outreach ?? 0) > 0 {
-            // #540: the same heading treatment as the other three measures. Two of
-            // the four carried their title inside the card and two above it, which
-            // read as two different species of panel in one list.
+        PanelSection(
+            AppStrings.translate(appLocale, "inbox.leadSourcesTitle"),
+            glance: leadSourceRows(report, locale: appLocale).first?.name
+        ) {
             VStack(alignment: .leading, spacing: 0) {
-            MeasureHeader(AppStrings.translate(appLocale, "inbox.leadSourcesTitle"))
-            PaperCard {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let count = report.new_customer {
-                        Text(AppStrings.translate(appLocale, "inbox.leadSourcesBreakdown", [
-                            "new": String(count),
-                            "returning": String(report.returning ?? 0),
-                            "outreach": String(report.outreach ?? 0),
-                        ]))
-                        .font(.golos(13))
-                        .foregroundStyle(.secondary)
-                    }
-
-                    // #232: unless the website is answering, in which case
-                    // there IS something true to show and "you haven't set any
-                    // sources up" would be a reproach aimed at somebody whose
-                    // attribution is already working.
-                    if report.total > 0 && report.sources.isEmpty && report.widget == 0 {
-                        // Sources exist as a feature and this workspace has
-                        // set none up, so every conversation is unknown.
-                        Text(AppStrings.translate(appLocale, "inbox.leadSourcesNoneSetUp"))
-                        .font(.golos(13))
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 6)
-                        // #540: the paragraph tells a new crew what to do and
-                        // web has always offered the door to do it. Both phones
-                        // printed the instruction and stopped.
-                        Button {
-                            Haptics.tap()
-                            onSetUpSources()
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(
-                                    AppStrings.translate(
-                                        appLocale, "inbox.leadSourcesSetOneUp"
-                                    )
-                                )
-                                Image(systemName: "arrow.right")
-                            }
-                        }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .padding(.top, 8)
-                    } else if report.total > 0 {
-                        body(for: report)
-                    }
+                if let count = report.new_customer {
+                    Text(AppStrings.translate(appLocale, "inbox.leadSourcesBreakdown", [
+                        "new": String(count),
+                        "returning": String(report.returning ?? 0),
+                        "outreach": String(report.outreach ?? 0),
+                    ]))
+                    .font(.golos(13))
+                    .foregroundStyle(.secondary)
                 }
-                .padding(16)
+
+                // #232: unless the website is answering, in which case
+                // there IS something true to show and "you haven't set any
+                // sources up" would be a reproach aimed at somebody whose
+                // attribution is already working.
+                if report.total > 0 && report.sources.isEmpty && report.widget == 0 {
+                    // Sources exist as a feature and this workspace has
+                    // set none up, so every conversation is unknown.
+                    Text(AppStrings.translate(appLocale, "inbox.leadSourcesNoneSetUp"))
+                    .font(.golos(13))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 6)
+                    // #540: the paragraph tells a new crew what to do and
+                    // web has always offered the door to do it. Both phones
+                    // printed the instruction and stopped.
+                    Button {
+                        Haptics.tap()
+                        onSetUpSources()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(
+                                AppStrings.translate(
+                                    appLocale, "inbox.leadSourcesSetOneUp"
+                                )
+                            )
+                            Image(systemName: "arrow.right")
+                        }
+                    }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+                    .padding(.top, 8)
+                } else if report.total > 0 {
+                    body(for: report)
+                }
             }
-            }
-            .padding(.top, 12)
+            .padding(16)
         }
     }
 
@@ -207,6 +200,11 @@ struct LeadSourceRowValue: Identifiable {
     let name: String
     let total: Int
     var id: String { name }
+}
+
+extension LeadSourceReport {
+    /// Nobody got in touch this month: nothing to say, so no panel.
+    var hasCustomers: Bool { total + (returning ?? 0) + (outreach ?? 0) > 0 }
 }
 
 /** How many sources get their own row before the rest are folded together. */

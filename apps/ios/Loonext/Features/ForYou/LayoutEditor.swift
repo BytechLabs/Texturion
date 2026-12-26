@@ -1,211 +1,226 @@
 import SwiftUI
 
-/// #736: arranging the For you page, on the phone.
-///
-/// ## What binds it
-///
-/// *Direct manipulation* — every tap saves and the screen changes under the
-/// member's thumb; there is no Save step to forget. The change is announced to
-/// VoiceOver without moving focus.
-///
-/// *Zen of Clarity* — none of this is on screen until "Edit layout" is pressed.
-/// The page is one column on a phone, so "move earlier / later" replaces
-/// dragging (a drag cannot be done with VoiceOver, and a long list scrolls under
-/// the finger), and the stored width — a third, two thirds or full — is the one
-/// the laptop draws, cycled by one button.
-///
-/// *Chunking* — four controls per panel in two short rows, each a 44pt target.
-///
-/// Mirrors `apps/android/.../features/foryou/LayoutEditor.kt` and
-/// `apps/web/src/components/for-you/for-you-view.tsx`.
-
-/// The four controls above one panel while the page is being arranged.
+/// #736: the panels this member has on the page, and every way to change that. Each change saves at once.
 @MainActor
-struct PanelEditBar: View {
-    let label: String
-    let sizeLabel: String
-    let onEarlier: @MainActor () -> Void
-    let onLater: @MainActor () -> Void
-    let onResize: @MainActor () -> Void
-    let onRemove: @MainActor () -> Void
-    /// A panel with content shows its own heading; only an empty one needs
-    /// naming here. The controls' spoken names carry it either way.
-    var showsName: Bool = true
+struct PageArrangement {
+    let shown: [DashboardLayoutEntry]
 
-    @Environment(\.appLocale) private var appLocale
+    private let layout: DashboardLayout
+    /// What #540's set puts away. The website and both phones keep the two in step.
+    private let hidden: [String]
+    private let locale: String?
+    /// The string is what VoiceOver hears.
+    private let saveLayout: @MainActor (DashboardLayout?, String) -> Void
+    private let saveHidden: @MainActor ([String]) -> Void
+    private let announce: @MainActor (String) -> Void
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                if showsName {
-                    Text(label)
-                        .font(.golos(14, weight: .semibold))
-                        .foregroundStyle(BrandColor.muted700)
-                        .lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    Spacer(minLength: 0)
-                }
-                iconButton("xmark", name: removeName, action: onRemove)
-            }
-            HStack(spacing: 4) {
-                iconButton("chevron.up", name: earlierName, action: onEarlier)
-                iconButton("chevron.down", name: laterName, action: onLater)
-                Spacer(minLength: 0)
-                resizeButton
-            }
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, 4)
-        .padding(.vertical, 2)
-        .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 14))
+    /// - Parameter stored: Nil for the default.
+    init(
+        stored: DashboardLayout?,
+        hidden: [String],
+        locale: String?,
+        saveLayout: @escaping @MainActor (DashboardLayout?, String) -> Void,
+        saveHidden: @escaping @MainActor ([String]) -> Void,
+        announce: @escaping @MainActor (String) -> Void
+    ) {
+        let layout = stored ?? DashboardLayouts.standard
+        self.layout = layout
+        self.hidden = hidden
+        self.locale = locale
+        self.saveLayout = saveLayout
+        self.saveHidden = saveHidden
+        self.announce = announce
+        shown = layout.panels.filter { !DashboardLayouts.isHidden(hidden, $0.id) }
     }
 
-    private var earlierName: String {
-        AppStrings.translate(appLocale, "inbox.forYouMoveEarlier", ["panel": label])
+    var addable: [String] {
+        DashboardLayouts.panelIds.filter { id in !shown.contains { $0.id == id } }
     }
 
-    private var laterName: String {
-        AppStrings.translate(appLocale, "inbox.forYouMoveLater", ["panel": label])
+    func move(_ id: String, by delta: Int) {
+        // Past its neighbour on the page, which a panel that is put away may stand before.
+        guard let place = shown.firstIndex(where: { $0.id == id }), shown.indices.contains(place + delta),
+              let from = position(id, in: layout), let to = position(shown[place + delta].id, in: layout)
+        else { return }
+        let next = DashboardLayouts.move(layout, id: id, delta: to - from)
+        saveLayout(next, say("inbox.forYouPanelMoved", id, [
+            "position": String(to + 1),
+            "count": String(next.panels.count),
+        ]))
     }
 
-    private var removeName: String {
-        AppStrings.translate(appLocale, "inbox.forYouRemovePanel", ["panel": label])
-    }
-
-    private var resizeName: String {
-        AppStrings.translate(
-            appLocale,
-            "inbox.forYouResizePanel",
-            ["panel": label, "size": sizeLabel]
+    func keepOpen(_ id: String, _ open: Bool) {
+        saveLayout(
+            DashboardLayouts.resize(layout, id: id, size: open ? DashboardLayouts.open : DashboardLayouts.line),
+            open ? say("inbox.forYouPanelStaysOpen", id) : say("inbox.forYouPanelIsLine", id)
         )
     }
 
-    private func iconButton(
-        _ symbol: String,
-        name: String,
-        action: @escaping @MainActor () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.scaled(IconSize.standard, weight: .semibold))
-                .foregroundStyle(BrandColor.muted700)
-                .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(name)
+    func takeOff(_ id: String) {
+        saveLayout(DashboardLayouts.remove(layout, id: id), say("inbox.forYouPanelRemoved", id))
+        if DashboardLayouts.isHideable(id), !hidden.contains(id) { saveHidden(hidden + [id]) }
     }
 
-    private var resizeButton: some View {
-        Button(action: onResize) {
-            Text(sizeLabel)
+    func putBack(_ id: String) {
+        let said = say("inbox.forYouPanelAdded", id)
+        if position(id, in: layout) == nil {
+            saveLayout(DashboardLayouts.add(layout, id: id), said)
+        } else {
+            announce(said)
         }
-        .buttonStyle(.secondary)
-        .controlSize(.small)
-        .accessibilityLabel(resizeName)
+        if DashboardLayouts.isHidden(hidden, id) { saveHidden(hidden.filter { $0 != id }) }
     }
-}
 
-/// "Waiting on you: 4 waiting, not on your page" and the way to bring it back.
-@MainActor
-struct OffPageLine: View {
-    let text: String
-    let action: @MainActor () -> Void
+    func reset() {
+        saveLayout(nil, "")
+        if !hidden.isEmpty { saveHidden([]) }
+    }
 
-    @Environment(\.appLocale) private var appLocale
+    private func position(_ id: String, in layout: DashboardLayout) -> Int? {
+        layout.panels.firstIndex(where: { $0.id == id })
+    }
 
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(text)
-                .font(.golos(12))
-                .foregroundStyle(BrandColor.muted600)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: action) {
-                Text(AppStrings.translate(appLocale, "inbox.forYouShowPanel"))
-            }
-            .buttonStyle(.secondary)
-            .controlSize(.small)
-        }
-        .padding(.leading, 6)
+    private func say(_ key: String, _ id: String, _ vars: [String: String] = [:]) -> String {
+        var said = vars
+        said["panel"] = DashboardLayouts.label(id, locale: locale)
+        return AppStrings.translate(locale, key, said)
     }
 }
 
-/// The hint, the panels that can be added, and the way back to the default.
-@MainActor
-struct LayoutToolbar: View {
-    let addable: [String]
+/// Arranging the page: its panels by name and nothing else, so a long one never
+/// has to be scrolled past. Arrows rather than dragging, which VoiceOver can't do
+/// and a list this long scrolls away from.
+struct ArrangePanels: View {
+    let page: PageArrangement
     let failed: Bool
-    let onAdd: @MainActor (String) -> Void
-    let onReset: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(AppStrings.translate(appLocale, "inbox.forYouEditingHintPhone"))
-                .font(.golos(12))
+                .font(.golos(13.5))
                 .foregroundStyle(BrandColor.muted600)
-                .padding(.horizontal, 6)
             if failed {
                 Text(AppStrings.translate(appLocale, "inbox.forYouLayoutSaveFailed"))
-                    .font(.golos(12))
+                    .font(.golos(13.5))
                     .foregroundStyle(BrandColor.destructive)
-                    .padding(.horizontal, 6)
             }
-            VStack(alignment: .leading, spacing: 0) {
-                SectionHeader(label: AppStrings.translate(appLocale, "inbox.forYouAddPanel"))
-                PaperCard {
-                    if addable.isEmpty {
-                        Text(AppStrings.translate(appLocale, "inbox.forYouAddPanelNone"))
-                            .font(.golos(12))
-                            .foregroundStyle(BrandColor.muted500)
-                            .padding(12)
-                    }
-                    ForEach(Array(addable.enumerated()), id: \.element) { index, id in
-                        if index > 0 { RowDivider() }
-                        addRow(id)
-                    }
+            if !page.shown.isEmpty { panels }
+            if !page.addable.isEmpty { offers }
+            Button(AppStrings.translate(appLocale, "inbox.forYouResetLayout")) { page.reset() }
+                .buttonStyle(.secondary)
+        }
+    }
+
+    private var panels: some View {
+        PaperCard {
+            ForEach(Array(page.shown.enumerated()), id: \.element.id) { index, entry in
+                if index > 0 { RowDivider() }
+                ArrangeRow(
+                    entry: entry,
+                    page: page,
+                    isFirst: index == 0,
+                    isLast: index == page.shown.count - 1
+                )
+            }
+        }
+    }
+
+    private var offers: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(label: AppStrings.translate(appLocale, "inbox.forYouAddPanel"))
+            PaperCard {
+                ForEach(Array(page.addable.enumerated()), id: \.element) { index, id in
+                    if index > 0 { RowDivider() }
+                    addRow(id)
                 }
             }
-            Button(action: onReset) {
-                Text(AppStrings.translate(appLocale, "inbox.forYouResetLayout"))
-                    .font(.golos(13, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted700)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .background(BrandColor.paper, in: Capsule())
-            }
-            .buttonStyle(.plain)
         }
     }
 
     private func addRow(_ id: String) -> some View {
-        let label = DashboardLayouts.label(id, locale: appLocale)
-        let note = DashboardLayouts.note(id, locale: appLocale)
-        return Button(action: { onAdd(id) }) {
+        Button { page.putBack(id) } label: {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(label)
+                    Text(DashboardLayouts.label(id, locale: appLocale))
                         .font(.golos(13.5, weight: .medium))
-                        .foregroundStyle(BrandColor.muted700)
-                    Text(note)
+                        .foregroundStyle(BrandColor.ink)
+                    Text(DashboardLayouts.note(id, locale: appLocale))
                         .font(.golos(12))
-                        .foregroundStyle(BrandColor.muted500)
-                        .multilineTextAlignment(.leading)
+                        .foregroundStyle(BrandColor.muted600)
                 }
+                .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "plus")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                    .foregroundStyle(BrandColor.olive)
+                    .font(.scaled(IconSize.standard, weight: .medium))
+                    .foregroundStyle(BrandColor.ink)
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(minHeight: 56)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label). \(note)")
-        .accessibilityAddTraits(.isButton)
+    }
+}
+
+private struct ArrangeRow: View {
+    let entry: DashboardLayoutEntry
+    let page: PageArrangement
+    let isFirst: Bool
+    let isLast: Bool
+
+    @Environment(\.appLocale) private var appLocale
+
+    private var label: String { DashboardLayouts.label(entry.id, locale: appLocale) }
+    private var staysOpen: Bool { entry.size != DashboardLayouts.line }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label)
+                    .font(.golos(13.5, weight: .medium))
+                    .foregroundStyle(BrandColor.ink)
+                if staysOpen {
+                    Text(AppStrings.translate(appLocale, "inbox.forYouStaysOpen"))
+                        .font(.golos(12))
+                        .foregroundStyle(BrandColor.muted600)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button { page.move(entry.id, by: -1) } label: { icon("chevron.up") }
+                .accessibilityLabel(AppStrings.translate(appLocale, "inbox.forYouMoveEarlier", ["panel": label]))
+                .disabled(isFirst)
+                .opacity(isFirst ? 0.4 : 1)
+            Button { page.move(entry.id, by: 1) } label: { icon("chevron.down") }
+                .accessibilityLabel(AppStrings.translate(appLocale, "inbox.forYouMoveLater", ["panel": label]))
+                .disabled(isLast)
+                .opacity(isLast ? 0.4 : 1)
+            Menu {
+                if staysOpen {
+                    Button(AppStrings.translate(appLocale, "inbox.forYouShowAsLine")) { page.keepOpen(entry.id, false) }
+                } else {
+                    Button(AppStrings.translate(appLocale, "inbox.forYouKeepOpen")) { page.keepOpen(entry.id, true) }
+                }
+                Button(AppStrings.translate(appLocale, "inbox.forYouTakeOff")) { page.takeOff(entry.id) }
+            } label: {
+                icon("ellipsis")
+            }
+            .accessibilityLabel(AppStrings.translate(appLocale, "inbox.forYouPanelOptions", ["panel": label]))
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 16)
+        .padding(.trailing, 4)
+        .padding(.vertical, 4)
+    }
+
+    private func icon(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.scaled(IconSize.standard, weight: .medium))
+            .foregroundStyle(BrandColor.ink)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 }

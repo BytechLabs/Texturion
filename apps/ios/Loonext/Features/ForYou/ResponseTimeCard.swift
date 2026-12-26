@@ -67,6 +67,11 @@ func responseUnansweredLine(_ count: Int, _ locale: String? = nil) -> String {
         )
 }
 
+extension ResponseTimeReport {
+    /// Nobody new got in touch: nothing to say, so no panel.
+    var hasLeads: Bool { leads > 0 || (missed_callers?.total ?? 0) > 0 }
+}
+
 struct ReportWindowControl: View {
     let days: Int
     let onSelect: (Int) -> Void
@@ -112,30 +117,24 @@ struct ResponseTimeCard: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // #540: the SHARED heading, not a second copy of it. Two of the
-            // four measures inlined their own, which is how one screen ends up
-            // with two species of panel and a list nobody can put a finger on.
-            MeasureHeader(AppStrings.translate(appLocale, "inbox.responseTimeTitle")) {
-                ReportWindowControl(days: days, onSelect: onWindow)
-            }
-
-            PaperCard {
-                if let report {
-                    if report.leads == 0 && (report.missed_callers?.total ?? 0) == 0 {
-                        noLeadHeadline(report)
-                    } else {
-                        content(for: report)
-                    }
+        PanelSection(
+            AppStrings.translate(appLocale, "inbox.responseTimeTitle"),
+            glance: report?.median_seconds.map { ResponseTimeFormat.format($0) },
+            action: { ReportWindowControl(days: days, onSelect: onWindow) }
+        ) {
+            if let report {
+                if report.hasLeads {
+                    content(for: report)
                 } else {
-                    Text(AppStrings.translate(appLocale, "inbox.responseLoading"))
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted600)
-                        .padding(14)
+                    noLeadHeadline(report)
                 }
+            } else {
+                Text(AppStrings.translate(appLocale, "inbox.responseLoading"))
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted600)
+                    .padding(14)
             }
         }
-        .padding(.top, 14)
     }
 
     private func noLeadHeadline(_ report: ResponseTimeReport) -> some View {

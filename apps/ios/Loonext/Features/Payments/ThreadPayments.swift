@@ -262,13 +262,17 @@ func isLate(_ row: PaymentRequest) -> Bool {
     row.can("mark_paid") && (row.can("remind") || row.reminded_at != nil)
 }
 
+/// Never "for 0 days".
+func daysOwed(_ row: PaymentRequest, now: Date) -> Int {
+    max(1, parseWireTimestamp(row.created_at).map { Int(now.timeIntervalSince($0) / 86_400) } ?? 1)
+}
+
 /// "$450 owed", with for how long once it is late.
 func owedTitle(_ row: PaymentRequest, now: Date, locale: String?) -> String {
     // An amount stays in one piece where the line has to wrap.
     var said = ["amount": row.amountLabel(locale: locale).replacingOccurrences(of: " ", with: "\u{00A0}")]
     guard isLate(row) else { return AppStrings.translate(locale, "payments.owes", said) }
-    let since = parseWireTimestamp(row.created_at).map { Int(now.timeIntervalSince($0) / 86_400) } ?? 0
-    let days = max(since, 1)
+    let days = daysOwed(row, now: now)
     said["days"] = String(days)
     return AppStrings.translate(locale, days == 1 ? "thread.leadOwedDay" : "thread.leadOwedDays", said)
 }

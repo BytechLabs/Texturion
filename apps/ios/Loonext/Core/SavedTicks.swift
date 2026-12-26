@@ -95,9 +95,7 @@ private struct TickedJson {
         guard gone > 0 else { return }
         fields["my_tasks"] = left
         guard var totals = fields["totals"] as? [String: Any] else { return }
-        for name in ["my_tasks", "distinct_work"] {
-            if let count = totals[name] as? Int { totals[name] = max(0, count - gone) }
-        }
+        if let count = totals["my_tasks"] as? Int { totals["my_tasks"] = max(0, count - gone) }
         fields["totals"] = totals
     }
 }

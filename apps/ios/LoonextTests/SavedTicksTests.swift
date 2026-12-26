@@ -49,10 +49,10 @@ final class SavedTicksTests: XCTestCase {
     func testMyDayLeavesItOutAndCountsOneLess() throws {
         XCTAssertEqual(
             try shown(
-                #"{"my_tasks":[{"task_id":"t1"},{"task_id":"t2"}],"totals":{"my_tasks":2,"distinct_work":5}}"#,
+                #"{"my_tasks":[{"task_id":"t1"},{"task_id":"t2"}],"totals":{"my_tasks":2}}"#,
                 done
             ),
-            try value(#"{"my_tasks":[{"task_id":"t2"}],"totals":{"my_tasks":1,"distinct_work":4}}"#)
+            try value(#"{"my_tasks":[{"task_id":"t2"}],"totals":{"my_tasks":1}}"#)
         )
     }
 

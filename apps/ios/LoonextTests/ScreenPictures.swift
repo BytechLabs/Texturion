@@ -65,6 +65,7 @@ extension XCTestCase {
     func keepPictures<Screen: View>(
         _ name: String,
         height: CGFloat,
+        locale: String = "en",
         answers: [String: String] = [:],
         until lastRequest: String? = nil,
         @ViewBuilder screen: (AnsweringServer) -> Screen
@@ -78,7 +79,7 @@ extension XCTestCase {
             let page = screen(server)
                 .appFont()
                 .tint(BrandColor.olive)
-                .environment(\.appLocale, "en")
+                .environment(\.appLocale, locale)
                 .environment(\.colorScheme, scheme)
 
             let bounds = CGRect(x: 0, y: 0, width: 390, height: height)

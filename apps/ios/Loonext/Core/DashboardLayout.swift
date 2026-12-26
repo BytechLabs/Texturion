@@ -1,11 +1,12 @@
 import Foundation
 
-/// #736: the For you page as panels a member arranges: which ones, in what
-/// order, and how wide.
+/// #736: what follows the list of needs on the For you page, as panels a member
+/// arranges: which ones, in what order, and whether each is one line that opens
+/// where it stands or stays open (D247).
 ///
 /// The hand-port of `packages/shared/src/dashboard-layout.ts`, minus
-/// `placePanels`: a phone is one column, so the stored width is kept and sent
-/// back but does not change what is drawn.
+/// `placePanels`: a phone is one column, so every width of an open panel is
+/// drawn the same here, and is kept and sent back.
 ///
 /// The ids and sizes are STORED and sent to the Worker, so a drift is a phone
 /// writing a layout the Worker drops, or dropping one the laptop saved.
@@ -22,9 +23,7 @@ enum DashboardLayouts {
 
     /// Stable ids, in catalogue order: what "Add a panel" offers.
     static let panelIds: [String] = [
-        "follow_ups",
         "unassigned",
-        "waiting",
         "tasks",
         "money_owed",
         "outstanding_quotes",
@@ -35,35 +34,15 @@ enum DashboardLayouts {
         "lead_sources",
     ]
 
-    /// Work owed to a customer. Off the page, it still leaves a line saying
-    /// what waits.
-    static let queueIds: [String] = ["follow_ups", "unassigned", "waiting", "tasks"]
+    static let line = "line"
 
-    static let sizes: [String] = ["third", "two_thirds", "full"]
+    /// Kept open. A phone has one width; the website draws it a third wide.
+    static let open = "third"
 
-    private static let measures: [String] = [
-        "response_time", "pipeline", "satisfaction", "lead_sources",
-    ]
+    static let sizes: [String] = [line, open, "two_thirds", "full"]
 
-    /// The page nobody has arranged: "Chase these", then the queues in urgency
-    /// order with the first one wide, then quotes and calls. The measures come
-    /// last, so the first waiting customer is not pushed below the fold.
-    static func defaultLayout(queueOrder: [QueueOrder.Queue]) -> DashboardLayout {
-        var panels = [DashboardLayoutEntry(id: "follow_ups", size: "two_thirds")]
-        for (index, queue) in queueOrder.enumerated() {
-            panels.append(
-                DashboardLayoutEntry(
-                    id: queue.rawValue,
-                    size: index == 0 ? "two_thirds" : "third"
-                )
-            )
-        }
-        panels.append(DashboardLayoutEntry(id: "money_owed", size: "two_thirds"))
-        panels.append(DashboardLayoutEntry(id: "outstanding_quotes", size: "two_thirds"))
-        panels.append(DashboardLayoutEntry(id: "recent_calls", size: "third"))
-        panels += measures.map { DashboardLayoutEntry(id: $0, size: "third") }
-        return DashboardLayout(panels: panels)
-    }
+    /// The page nobody has arranged: one line for each.
+    static let standard = DashboardLayout(panels: panelIds.map { DashboardLayoutEntry(id: $0, size: line) })
 
     /// A stored layout made safe to render. Unknown panels, repeats and bad
     /// sizes are dropped rather than refused, so a layout from a newer client
@@ -78,23 +57,11 @@ enum DashboardLayouts {
             clean.append(
                 DashboardLayoutEntry(
                     id: entry.id,
-                    size: sizes.contains(entry.size) ? entry.size : "third"
+                    size: sizes.contains(entry.size) ? entry.size : open
                 )
             )
         }
         return DashboardLayout(panels: clean)
-    }
-
-    /// The panels a layout leaves off, in catalogue order.
-    static func notInLayout(_ layout: DashboardLayout) -> [String] {
-        let on = Set(layout.panels.map(\.id))
-        return panelIds.filter { !on.contains($0) }
-    }
-
-    /// Third, then two thirds, then full, then back.
-    static func nextSize(_ size: String) -> String {
-        let index = sizes.firstIndex(of: size) ?? -1
-        return sizes[(index + 1) % sizes.count]
     }
 
     /// Moves a panel `delta` places, stopping at either end.
@@ -106,14 +73,6 @@ enum DashboardLayouts {
         let entry = panels.remove(at: from)
         panels.insert(entry, at: to)
         return DashboardLayout(panels: panels)
-    }
-
-    /// Puts a panel where the target stood.
-    static func moveTo(_ layout: DashboardLayout, id: String, target: String) -> DashboardLayout {
-        guard let to = layout.panels.firstIndex(where: { $0.id == target }),
-              let from = layout.panels.firstIndex(where: { $0.id == id })
-        else { return layout }
-        return move(layout, id: id, delta: to - from)
     }
 
     static func resize(_ layout: DashboardLayout, id: String, size: String) -> DashboardLayout {
@@ -128,11 +87,10 @@ enum DashboardLayouts {
         DashboardLayout(panels: layout.panels.filter { $0.id != id })
     }
 
-    /// Adds at the end, a third wide; a panel already on the page stays where
-    /// it is.
+    /// Adds one line at the end; a panel already on the page stays where it is.
     static func add(_ layout: DashboardLayout, id: String) -> DashboardLayout {
         if layout.panels.contains(where: { $0.id == id }) { return layout }
-        return DashboardLayout(panels: layout.panels + [DashboardLayoutEntry(id: id, size: "third")])
+        return DashboardLayout(panels: layout.panels + [DashboardLayoutEntry(id: id, size: line)])
     }
 
     /// The five panels the #540 hidden set can name. A hideable panel in that
@@ -153,20 +111,8 @@ enum DashboardLayouts {
         AppStrings.translate(locale, noteKeys[id] ?? "inbox.forYouTitle")
     }
 
-    static func sizeLabel(_ size: String, locale: String? = nil) -> String {
-        let key: String
-        switch size {
-        case "full": key = "inbox.forYouSizeFull"
-        case "two_thirds": key = "inbox.forYouSizeTwoThirds"
-        default: key = "inbox.forYouSizeThird"
-        }
-        return AppStrings.translate(locale, key)
-    }
-
     static let labelKeys: [String: String] = [
-        "follow_ups": "inbox.forYouSectionChaseThese",
         "unassigned": "inbox.forYouSectionUnassigned",
-        "waiting": "inbox.forYouSectionWaiting",
         "tasks": "inbox.forYouSectionTasks",
         "money_owed": "payments.owedTitle",
         "outstanding_quotes": "quotes.outstandingTitle",
@@ -178,9 +124,7 @@ enum DashboardLayouts {
     ]
 
     static let noteKeys: [String: String] = [
-        "follow_ups": "inbox.forYouPanelNoteFollowUps",
         "unassigned": "inbox.forYouPanelNoteUnassigned",
-        "waiting": "inbox.forYouPanelNoteWaiting",
         "tasks": "inbox.forYouPanelNoteTasks",
         "money_owed": "inbox.forYouPanelNoteOwed",
         "outstanding_quotes": "inbox.forYouPanelNoteQuotes",

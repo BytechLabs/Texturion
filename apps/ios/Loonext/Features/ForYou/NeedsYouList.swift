@@ -1,0 +1,112 @@
+import SwiftUI
+
+/// D247: what needs this member today, as one list. A few show, so what the rest
+/// of the page says is in view without scrolling.
+struct NeedsYouList: View {
+    let needs: [NeedRow]
+    /// Customers waiting beyond the ones the server sent.
+    let notSent: Int
+    let emptyTitle: String
+    let actions: ForYouActions
+
+    @Environment(\.appLocale) private var appLocale
+    @State private var showsAll = false
+
+    private var shown: [NeedRow] { showsAll ? needs : NeedsYou.first(needs) }
+
+    var body: some View {
+        PaperCard {
+            if needs.isEmpty {
+                EmptyState(
+                    title: emptyTitle,
+                    description: text("inbox.forYouNewLeadsHere"),
+                    systemImage: "checkmark.circle",
+                    size: .panel
+                )
+            } else {
+                ForEach(Array(shown.enumerated()), id: \.element.key) { index, need in
+                    if index > 0 { RowDivider() }
+                    row(need)
+                }
+                if shown.count < needs.count {
+                    ShowAllRow(count: needs.count + notSent) { showsAll = true }
+                } else if notSent > 0 {
+                    SeeAllRow(label: text("inbox.forYouMoreInInbox", ["count": String(notSent)]), onPress: actions.openUnanswered)
+                }
+            }
+        }
+    }
+
+    private func text(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    @ViewBuilder
+    private func row(_ need: NeedRow) -> some View {
+        switch need {
+        case .textAlert(let alert): textAlertRow(alert)
+        case .work(let task):
+            TaskQueueRow(
+                task: task,
+                onDone: { actions.completeTask(task) },
+                onOpen: { actions.openTask(task.task_id) }
+            )
+        case .reminder(let reminder): reminderRow(reminder)
+        case .waiting(let customer): waitingRow(customer)
+        }
+    }
+
+    private func textAlertRow(_ alert: ForYouTextAlert) -> some View {
+        let isOptOut = alert.kind == "opt_out_hint"
+        let color = isOptOut ? BrandColor.overdueAmber : BrandColor.destructive
+        return PersonRow(
+            name: alert.contact.name,
+            phone: alert.contact.phone_e164,
+            detail: plain(text(isOptOut ? "inbox.forYouOptOutHint" : "inbox.rowNotDelivered")),
+            detailColor: color,
+            sign: RowSign(symbol: isOptOut ? "text.bubble" : "exclamationmark.triangle", color: color),
+            onOpen: { actions.openConversation(alert.conversation_id) }
+        )
+    }
+
+    private func reminderRow(_ reminder: ForYouFollowUp) -> some View {
+        PersonRow(
+            name: reminder.contact?.name,
+            phone: reminder.contact?.phone_e164,
+            detail: reason(reminder),
+            sign: RowSign(symbol: "bell.badge"),
+            onOpen: { actions.openConversation(reminder.conversation_id) }
+        )
+    }
+
+    /// What they wrote down, which three days later is the only thing that says what to do.
+    private func reason(_ reminder: ForYouFollowUp) -> TimedText {
+        if let note = reminder.note, !note.isBlank { return plain(note) }
+        return timedText(locale: appLocale) { time in
+            text("inbox.forYouWhyNoReply", ["when": time(reminder.last_message_at)])
+        }
+    }
+
+    private func waitingRow(_ customer: WaitingCustomer) -> some View {
+        PersonRow(
+            name: customer.contact?.name,
+            phone: customer.contact?.phone_e164,
+            detail: plain(
+                customer.late
+                    ? text("inbox.forYouWhyOverdueTask")
+                    : messagePreview(customer.said, locale: appLocale)
+            ),
+            detailColor: customer.late ? BrandColor.overdueAmber : BrandColor.muted600,
+            at: customer.at,
+            chip: customer.isNew ? text("inbox.forYouNewLead") : nil,
+            onOpen: { actions.openConversation(customer.conversationId) }
+        )
+    }
+
+    private func plain(_ said: String) -> TimedText { TimedText(visible: said, spoken: said) }
+}
+
+private extension NeedRow {
+    /// A task and a conversation can share an id.
+    var key: String { "\(kind.rawValue) \(id)" }
+}

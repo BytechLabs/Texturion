@@ -74,30 +74,24 @@ struct SatisfactionCard: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // #540: the SHARED heading. "The same control in the same place as
-            // the card above it" was the comment below, and the way to guarantee
-            // that is to use the same component rather than copy its styling.
-            MeasureHeader(AppStrings.translate(appLocale, "inbox.satisfactionTitle")) {
-                ReportWindowControl(days: days, onSelect: onWindow)
-            }
-
-            PaperCard {
-                if let report {
-                    if report.average == nil {
-                        gap(for: report)
-                    } else {
-                        content(for: report)
-                    }
+        PanelSection(
+            AppStrings.translate(appLocale, "inbox.satisfactionTitle"),
+            glance: report?.average.map { "\(SatisfactionFormat.format($0))/5" },
+            action: { ReportWindowControl(days: days, onSelect: onWindow) }
+        ) {
+            if let report {
+                if report.average == nil {
+                    gap(for: report)
                 } else {
-                    Text(AppStrings.translate(appLocale, "inbox.satisfactionLoading"))
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted600)
-                        .padding(14)
+                    content(for: report)
                 }
+            } else {
+                Text(AppStrings.translate(appLocale, "inbox.satisfactionLoading"))
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted600)
+                    .padding(14)
             }
         }
-        .padding(.top, 14)
     }
 
     /// No average, and why.

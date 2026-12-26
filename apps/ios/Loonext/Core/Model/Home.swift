@@ -152,13 +152,7 @@ func spamReviewReason(_ item: SpamReviewItem, locale: String? = nil) -> String {
     )
 }
 
-/// #306 — what each section ACTUALLY holds, independent of the 20 rows returned.
-///
-/// Counting the rows was counting the PAGE: a member with 60 conversations
-/// waiting on them was told "20 things need you" and the queue looked finished.
-/// `distinct_work` is the only one to render as that headline: a conversation
-/// can be both waiting and due a reminder, and a client cannot tell because it
-/// only ever holds 20 of the N ids.
+/// #306: what each list holds in all. The server sends the first twenty of each.
 struct ForYouTotals: Codable, Sendable {
     @Default<DefaultZero> var waiting_on_you: Int
     @Default<DefaultZero> var my_tasks: Int
@@ -166,7 +160,6 @@ struct ForYouTotals: Codable, Sendable {
     @Default<DefaultZero> var triage_tasks: Int
     /// #293: follow-up reminders that have come due.
     @Default<DefaultZero> var follow_ups: Int
-    @Default<DefaultZero> var distinct_work: Int
 }
 
 /// GET /v1/reports/response-time (#239) — how fast this workspace answers a NEW
@@ -366,30 +359,6 @@ struct ForYou: Codable, Sendable {
     /// memberwise initializer and every preview that builds a `ForYou` stops
     /// compiling. That exact trap broke the iOS build earlier today.
     var totals: ForYouTotals? = nil
-}
-
-/// #306: the headline number — honest when the server sends totals, and the
-/// old row-derived count when it does not.
-///
-/// The fallback deduplicates the way the web helper does: a conversation can be
-/// both waiting and due a reminder, and that is one thing to do, not two.
-func forYouHeadlineWork(_ forYou: ForYou) -> Int {
-    if let totals = forYou.totals { return totals.distinct_work }
-    var conversations = Set<String>()
-    for row in forYou.waiting_on_you { conversations.insert(row.conversation_id) }
-    for row in forYou.text_alerts { conversations.insert(row.conversation_id) }
-    // #293: a due reminder is work. Leaving it out made the header say "all
-    // caught up" while a section below listed a quote to chase — the count
-    // lying in exactly the direction #293 is about. The Set keeps it honest
-    // when the same thread is also waiting.
-    for row in forYou.follow_ups { conversations.insert(row.conversation_id) }
-    for row in forYou.triage?.conversations ?? [] {
-        conversations.insert(row.conversation_id)
-    }
-    var tasks = Set<String>()
-    for row in forYou.my_tasks { tasks.insert(row.task_id) }
-    for row in forYou.triage?.tasks ?? [] { tasks.insert(row.task_id) }
-    return conversations.count + tasks.count
 }
 
 // MARK: - Notifications (D24 derived feed)

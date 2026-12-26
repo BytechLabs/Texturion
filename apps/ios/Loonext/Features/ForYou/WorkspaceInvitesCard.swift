@@ -12,20 +12,17 @@ struct WorkspaceInvitesCard: View {
 
     var body: some View {
         if !invites.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                SectionHeader(label: AppStrings.translate(appLocale, "shell.invitedTitle"))
-                PaperCard {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(invites, id: \.id) { invite in
-                            Button(label(for: invite)) { join(invite) }
-                                .buttonStyle(.secondary)
-                                .disabled(joining != nil)
-                        }
-                        InlineError(failure)
+            PanelSection(AppStrings.translate(appLocale, "shell.invitedTitle")) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(invites, id: \.id) { invite in
+                        Button(label(for: invite)) { join(invite) }
+                            .buttonStyle(.secondary)
+                            .disabled(joining != nil)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
+                    InlineError(failure)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
             }
         }
     }
