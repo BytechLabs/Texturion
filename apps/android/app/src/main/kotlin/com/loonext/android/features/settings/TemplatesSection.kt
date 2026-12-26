@@ -123,6 +123,15 @@ fun TemplatesSection(
             is LoadState.Ready -> {
                 val templates = current.value
                 val words = rememberMessageWords(MESSAGE_TOKENS, company.name)
+                if (canCurate) {
+                    Button(
+                        onClick = {
+                            editing = null
+                            editorOpen = true
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    ) { Text(t("settingsMore.newTemplate")) }
+                }
                 if (templates.isEmpty()) {
                     SettingsCard(anchor = "templates-list") {
                         ReadOnlyLine(t("settingsMore.noTemplatesYet"), Modifier.padding(vertical = 10.dp))
@@ -152,15 +161,6 @@ fun TemplatesSection(
                             )
                         }
                     }
-                }
-                if (canCurate) {
-                    Button(
-                        onClick = {
-                            editing = null
-                            editorOpen = true
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    ) { Text(t("settingsMore.newTemplate")) }
                 }
             }
         }

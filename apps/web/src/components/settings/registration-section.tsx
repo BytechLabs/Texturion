@@ -128,7 +128,7 @@ function CodeForm({ brand }: { brand: RegistrationRow }) {
     >
       <Label htmlFor="otp-code" className="leading-normal">
         {typeof phone === "string"
-          ? t("settingsMore.regOtpLead", { phone: formatPhone(phone) })
+          ? t("settingsMore.regOtpLead", { phone: formatPhone(phone).replace(" ", "\u00A0") })
           : t("settingsMore.regOtpCodeInvalid")}
       </Label>
       <div className="flex flex-wrap items-center gap-2">

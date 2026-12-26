@@ -730,8 +730,7 @@ object SettingsMoreStrings : AppStrings.Section {
         // -- Saved replies ---------------------------------------------------
         // The merge-field chips are `MergeFields.VARIABLES`', in the composer.
         "settingsMore.noTemplatesYet" to
-            "No templates yet. Save a reply you send often, then insert " +
-            "it from Templates in the composer.",
+            "No templates yet. Save a reply you type all the time.",
         "settingsMore.newTemplate" to "New template",
         "settingsMore.editTemplate" to "Edit template",
         "settingsMore.createTemplate" to "Create template",
@@ -1868,8 +1867,8 @@ object SettingsMoreStrings : AppStrings.Section {
 
         // -- Saved replies ---------------------------------------------------
         "settingsMore.noTemplatesYet" to
-            "Aucun modèle pour l'instant. Enregistrez une réponse que vous envoyez " +
-            "souvent, puis insérez-la depuis Modèles dans le composeur.",
+            "Aucun modèle pour l'instant. Enregistrez une réponse que vous écrivez " +
+            "tout le temps.",
         "settingsMore.newTemplate" to "Nouveau modèle",
         "settingsMore.editTemplate" to "Modifier le modèle",
         "settingsMore.createTemplate" to "Créer le modèle",

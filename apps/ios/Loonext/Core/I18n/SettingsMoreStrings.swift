@@ -1623,8 +1623,7 @@ private let settingsMoreIosTemplatesEn: [String: String] = [
     "settingsMore.keepIt": "Keep it",
     "settingsMore.newTemplate": "New template",
     "settingsMore.noTemplatesYet":
-        "No templates yet. Save a reply you send often, then insert it from "
-        + "Templates in the composer.",
+        "No templates yet. Save a reply you type all the time.",
     "settingsMore.previewFor": "Preview for {name}",
     "settingsMore.templateCategory": "Category (optional)",
     "settingsMore.templateCreated": "Template created.",
@@ -1647,7 +1646,7 @@ private let settingsMoreIosTemplatesFr: [String: String] = [
     "settingsMore.newTemplate": "Nouveau modèle",
     "settingsMore.noTemplatesYet":
         "Aucun modèle pour l'instant. Enregistrez une réponse que vous "
-        + "envoyez souvent, puis insérez-la depuis Modèles dans le composeur.",
+        + "écrivez tout le temps.",
     "settingsMore.previewFor": "Aperçu pour {name}",
     "settingsMore.templateCategory": "Catégorie (facultatif)",
     "settingsMore.templateCreated": "Modèle créé.",

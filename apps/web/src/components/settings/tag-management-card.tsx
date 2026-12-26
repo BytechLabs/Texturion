@@ -23,7 +23,7 @@ import { useCompany, useUpdateCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import { useMergeTags, useTagUsage, useUpdateTag } from '@/lib/api/tags';
 import type { TagUsage } from '@/lib/api/tags';
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 /**
  * #298 — the tag list, with how much each one is actually used, and a way to
@@ -170,7 +170,7 @@ function TagDialog({
         >
           <div className="space-y-2">
             <Label htmlFor="tag-description">{t("settingsMore.tagDescriptionLabel")}</Label>
-            <Input
+            <Textarea
               id="tag-description"
               value={draft}
               maxLength={200}

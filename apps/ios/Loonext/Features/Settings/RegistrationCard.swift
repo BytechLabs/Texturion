@@ -293,7 +293,7 @@ private struct CodeForm: View {
 
     private var lead: String {
         guard let phone, !phone.isEmpty else { return t("settingsMore.regOtpCodeInvalid") }
-        return AppStrings.translate(appLocale, "settingsMore.regOtpLead", ["phone": formatPhone(phone)])
+        return AppStrings.translate(appLocale, "settingsMore.regOtpLead", ["phone": formatPhone(phone).replacingOccurrences(of: " ", with: "\u{00a0}")])
     }
 
     var body: some View {

@@ -500,7 +500,7 @@ private fun CodeForm(scope: SettingsScope, phone: String?, onChanged: () -> Unit
     val lead = if (phone.isNullOrBlank()) {
         t("settingsMore.regOtpCodeInvalid")
     } else {
-        t("settingsMore.regOtpLead", "phone" to formatPhone(phone))
+        t("settingsMore.regOtpLead", "phone" to formatPhone(phone).replace(" ", "\u00a0"))
     }
 
     fun send(setBusy: (Boolean) -> Unit, doneKey: String, ask: suspend () -> Unit) {

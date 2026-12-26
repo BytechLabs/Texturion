@@ -425,9 +425,7 @@ export const appShellEn = {
   templatesReadOnlyNote:
     "Anyone can send these. Type / in the composer. Only an owner or admin " +
     "can add or change them.",
-  templatesEmpty:
-    "No templates yet. Save a reply you type all the time, then insert it " +
-    "with / in the composer.",
+  templatesEmpty: "No templates yet. Save a reply you type all the time.",
   templateNew: "New template",
   templateDeleteTitle: "Delete \"{name}\"?",
   templateDeleteBody:
@@ -928,7 +926,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "un propriétaire ou un administrateur peut en ajouter ou en modifier.",
   templatesEmpty:
     "Aucun modèle pour l'instant. Enregistrez une réponse que vous écrivez " +
-    "tout le temps, puis insérez-la avec / dans la zone de rédaction.",
+    "tout le temps.",
   templateNew: "Nouveau modèle",
   templateDeleteTitle: "Supprimer « {name} » ?",
   templateDeleteBody:

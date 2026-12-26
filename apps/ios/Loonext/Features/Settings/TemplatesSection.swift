@@ -81,6 +81,12 @@ struct TemplatesSectionView: View {
     @ViewBuilder
     private func content(_ templates: [Template]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
+            if canCurate {
+                Button(t("settingsMore.newTemplate")) { creating = true }
+                    .buttonStyle(.filled)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
+            }
             if templates.isEmpty {
                 SettingsCard(anchor: "templates-list") {
                     ReadOnlyLine(t("settingsMore.noTemplatesYet")).padding(.vertical, 10)
@@ -115,12 +121,6 @@ struct TemplatesSectionView: View {
                         .padding(.vertical, 6)
                     }
                 }
-            }
-            if canCurate {
-                Button(t("settingsMore.newTemplate")) { creating = true }
-                    .buttonStyle(.filled)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
             }
 
             // #298: tags live here rather than in a fifteenth settings section.

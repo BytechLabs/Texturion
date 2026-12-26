@@ -226,7 +226,7 @@ class RegistrationTest {
     fun `while the code is awaited there is nothing else to read or press`() {
         waitingForTheCode()
         show()
-        waitForText("Enter the code we texted to (512) 555-0100.")
+        waitForText("Enter the code we texted to (512)\u00a0555-0100.")
         for (words in listOf("Edit your texts", "In review", "Your business")) assertFalse(words, shows(words))
 
         compose.onNode(hasSetTextAction()).performTextReplacement("123456")
