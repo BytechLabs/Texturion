@@ -218,6 +218,8 @@ data class AttachmentSummary(
     val size_bytes: Long? = null,
     /** Set on a note's files. A customer's photo or file arrives without one. */
     val file_name: String? = null,
+    /** Who added a note's file: they may delete it. */
+    val uploaded_by_user_id: String? = null,
 )
 
 /** The linked-task chip a promoted message / task-linked note carries. */
@@ -652,6 +654,7 @@ data class Attachment(
     val content_type: String? = null,
     val size_bytes: Long? = null,
     val created_at: String,
+    val uploaded_by_user_id: String? = null,
 )
 
 /** One item from GET /v1/conversations/:id/attachments (gallery). */

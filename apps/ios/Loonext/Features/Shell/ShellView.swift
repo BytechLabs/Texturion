@@ -169,6 +169,7 @@ struct ShellView: View {
                             VStack(spacing: 0) {
                                 twoFactorDeadlineBanner
                                 registrationSetupBanner
+                                numberNeedsYouBanner
                             }
                         }
                         .navigationBarBackButtonHidden(true)
@@ -345,7 +346,7 @@ struct ShellView: View {
                 }
                 let myRead = event.event.hasPrefix("read.") &&
                     event.payload["user_id"]?.stringValue == hydratedMe.user_id
-                if myRead || ["message.", "conversation.", "task.", "call."].contains(where: {
+                if myRead || ["message.", "conversation.", "task.", "call.", "registration.", "port."].contains(where: {
                     event.event.hasPrefix($0)
                 }) {
                     countsKey &+= 1
@@ -524,6 +525,21 @@ struct ShellView: View {
     }
 
     @ViewBuilder
+    private var numberNeedsYouBanner: some View {
+        if let need = hydratedMe.company?.needs_you,
+           hydratedMe.company?.registration.completion_step == nil {
+            NumberNeedsYouBanner(need: need) {
+                if need.kind.hasPrefix("registration_") {
+                    path.append(.registration)
+                } else {
+                    pendingSettingsSection = .numbers
+                    activeSheet = .settings
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
     private var twoFactorDeadlineBanner: some View {
         if let company = hydratedMe.company, let setup = company.mfa_setup,
            let graceUntil = setup.grace_until, !setup.enrolled {
@@ -534,7 +550,7 @@ struct ShellView: View {
                 Text(AppStrings.translate(appLocale, "shell.mfaSetupDeadline", ["when": deadline]))
                     .font(.golos(13))
                 Button(AppStrings.translate(appLocale, "shell.mfaSetupAction")) {
-                    pendingSettingsSection = .profile
+                    pendingSettingsSection = .account
                     activeSheet = .settings
                 }
                 .buttonStyle(.secondary)
@@ -772,21 +788,25 @@ struct ShellView: View {
     }
 
     /// Canvas gradient that fades content out behind the pill
-    /// (spec: 130pt tall, opaque from 72%).
+    /// (spec: 130pt tall, opaque from 72%). It starts where a tab's `selectionBar` ends,
+    /// which on a phone with a home button is lower down.
     private var bottomFade: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            LinearGradient(
-                stops: [
-                    .init(color: BrandColor.canvas.opacity(0), location: 0),
-                    .init(color: BrandColor.canvas, location: 0.72),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 130)
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LinearGradient(
+                    stops: [
+                        .init(color: BrandColor.canvas.opacity(0), location: 0),
+                        .init(color: BrandColor.canvas, location: 0.72),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 96 + proxy.safeAreaInsets.bottom)
+            }
+            .ignoresSafeArea(edges: .bottom)
         }
-        .ignoresSafeArea(edges: .bottom)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .allowsHitTesting(false)
     }
 
@@ -1126,7 +1146,7 @@ struct PhoneLineMenu: View {
         }
         for line in lines {
             let number = formatPhone(line.number_e164)
-            let title = line.label.flatMap { $0.isBlank ? nil : "\($0) · \(number)" } ?? number
+            let title = line.label.flatMap { $0.isBlank ? nil : "\($0), \(number)" } ?? number
             choices.append(SelectOption(line.id, title: title, copyValue: allowCopy ? line.number_e164 : nil))
         }
         return choices
@@ -1136,7 +1156,7 @@ struct PhoneLineMenu: View {
         if !lines.isEmpty {
             SelectField(
                 options: options, selected: selected?.id,
-                label: AppStrings.translate(appLocale, labelKey), usesMenu: true, onSelect: onSelect
+                label: AppStrings.translate(appLocale, labelKey), onSelect: onSelect
             )
         }
     }

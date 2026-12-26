@@ -1072,7 +1072,8 @@ final class ThreadController {
                 id: file.id,
                 content_type: file.content_type ?? "application/octet-stream",
                 size_bytes: file.size_bytes,
-                file_name: file.file_name
+                file_name: file.file_name,
+                uploaded_by_user_id: file.uploaded_by_user_id
             )
         )
         replaceMessage(note)

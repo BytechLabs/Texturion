@@ -11,8 +11,8 @@
  *   1. HONEYPOT. A `website` field humans never see. A bot that fills it gets
  *      the same answer as everybody else and nothing happens — it never learns
  *      it was dropped.
- *   2. PER-IP RATE. `VERIFY_RATE_LIMITER`, the SPEC §10 idiom, keyed on the
- *      CF-Connecting-IP the edge stamps. The only thing between a script and
+ *   2. PER-CONNECTION RATE. `VERIFY_RATE_LIMITER`, the SPEC §10 idiom, keyed on
+ *      the network of the CF-Connecting-IP the edge stamps. The only thing between a script and
  *      unlimited attempts, because there is no account to key on.
  *   3. TURNSTILE, when configured. Server-side siteverify, failing closed.
  *   4. THE SEND GATES. `runPreSendGates` — kill switch, AUP ladder,
@@ -45,12 +45,15 @@ import { z } from "zod";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
-import { ApiError, errorResponse } from "../http/errors";
-import { verifyTurnstile } from "../http/turnstile";
+import { errorResponse } from "../http/errors";
+import { afterResponse } from "../http/after-response";
+import { verifyTurnstile, widgetCaptchaKeys } from "../http/turnstile";
 import { finishThreadedInbound, INBOUND_COMPANY_COLUMNS, inboundNotificationLimits } from "../messaging/inbound";
 import type { InboundCompany, InboundThreadResult } from "../messaging/inbound";
 import { runPreSendGates, sendSystemText } from "../messaging/send";
+import { sendWidgetBudgetNotice } from "../notifications/widget-budget";
 import { reportHandledFailure } from "../observability/capture";
+import { callerIp, callerNetwork } from "../public-links/guard";
 import { resolveWidgetNumber } from "./widget-number";
 
 /**
@@ -78,6 +81,9 @@ export const WIDGET_CODES_PER_COMPANY_PER_DAY = 50;
  */
 export const WIDGET_CODES_PER_NUMBER_PER_DAY = 5;
 
+/** One connection's share of a workspace's day. */
+export const WIDGET_CODES_PER_NETWORK_PER_DAY = 5;
+
 /** The ordinary "I didn't get it" press, bounded. */
 export const WIDGET_RESEND_SECONDS = 60;
 
@@ -100,6 +106,8 @@ const startSchema = z.object({
   /** Honeypot — rendered invisibly by the widget; humans never fill it. */
   website: z.string().max(400).optional(),
   turnstileToken: z.string().min(1).max(4096).optional(),
+  /** The button's language. A copy loaded before it sent one reads English. */
+  lang: z.string().max(20).optional(),
 });
 
 export type WidgetStartBody = z.infer<typeof startSchema>;
@@ -151,31 +159,20 @@ export async function hashWidgetCode(id: string, code: string): Promise<string> 
 }
 
 /** What the visitor is told, whatever went wrong. */
-/**
- * #581 — which send-gate refusals a STRANGER may be told.
- *
- * Exactly one. `recipient_opted_out` is the honest answer and the one the
- * carrier rules require: somebody who sent STOP and later types their number
- * into a form is owed the reason, and only they can lift it.
- *
- * Everything else is a fact about the BUSINESS — suspended for abuse, behind
- * on the bill, still waiting on carrier approval, rate limited. This endpoint
- * is reachable by anyone who can read an embed key out of a public web page,
- * so passing those through let a stranger ask a plumber's own website whether
- * that plumber is in trouble, and get a machine-readable answer for free.
- *
- * A NAMED PREDICATE rather than an inline condition, because it is a security
- * policy: it belongs somewhere a test can point at it, and somewhere the next
- * person adding a gate has to decide about.
- */
-export function widgetMayDiscloseGateError(code: string): boolean {
-  return code === "recipient_opted_out";
-}
-function widgetUnavailable(c: Context<AppEnv>) {
+function widgetUnavailable(c: Context<AppEnv>, lang?: string) {
+  if (lang === "fr-CA") {
+    return errorResponse(
+      c,
+      "forbidden",
+      "Nous n'avons pas pu texter ce numéro. Si vous avez déjà envoyé STOP à cette entreprise, " +
+        "textez-lui d'abord START. Sinon, réessayez plus tard ou appelez.",
+    );
+  }
   return errorResponse(
     c,
     "forbidden",
-    "We could not text that number right now. Try again later, or call.",
+    "We could not text that number right now. If you once sent STOP to this business, " +
+      "text them START first. Otherwise try again later, or call.",
   );
 }
 
@@ -196,7 +193,15 @@ export const widgetRoutes = new Hono<AppEnv>();
  * can cause is a text message to a number the caller must then prove they
  * hold — behind five layers, every one of which is server-side.
  */
-widgetRoutes.use("/widget/*", cors({ origin: "*", allowMethods: ["POST", "OPTIONS"] }));
+widgetRoutes.use("/widget/*", cors({ origin: "*", allowMethods: ["GET", "POST", "OPTIONS"] }));
+
+/**
+ * The site key the challenge page renders with, or null to share the sign-in
+ * captcha. Served beside the secret so the pair always changes together.
+ */
+widgetRoutes.get("/widget/challenge-key", (c) =>
+  c.json({ site_key: widgetCaptchaKeys(getEnv(c.env))?.siteKey ?? null }),
+);
 
 widgetRoutes.post("/widget/start", async (c) => {
   const env = getEnv(c.env);
@@ -220,11 +225,12 @@ widgetRoutes.post("/widget/start", async (c) => {
     );
   }
 
-  // 2. PER-IP RATE. Absent binding (local dev, tests) → skipped, exactly like
+  // 2. PER-CONNECTION RATE. Absent binding (local dev, tests) → skipped, exactly like
   // every other use of this limiter.
-  const ip = c.req.header("CF-Connecting-IP") ?? "unknown";
+  const ip = callerIp(c);
+  const network = callerNetwork(c);
   if (env.VERIFY_RATE_LIMITER) {
-    const { success } = await env.VERIFY_RATE_LIMITER.limit({ key: `widget:${ip}` });
+    const { success } = await env.VERIFY_RATE_LIMITER.limit({ key: `widget:${network}` });
     if (!success) {
       return errorResponse(
         c,
@@ -235,11 +241,19 @@ widgetRoutes.post("/widget/start", async (c) => {
   }
 
   // 3. TURNSTILE, when configured.
-  if (env.TURNSTILE_SECRET_KEY !== undefined) {
+  const secret = widgetCaptchaKeys(env)?.secret ?? env.TURNSTILE_SECRET_KEY;
+  if (secret !== undefined) {
     if (body.turnstileToken === undefined) {
       return errorResponse(c, "validation_failed", "Captcha token is required.");
     }
-    if (!(await verifyTurnstile(env.TURNSTILE_SECRET_KEY, body.turnstileToken, ip))) {
+    const human = await verifyTurnstile({
+      secret,
+      token: body.turnstileToken,
+      ip,
+      action: "widget",
+      origins: [env.APP_ORIGIN],
+    });
+    if (!human) {
       return errorResponse(c, "forbidden", "Captcha verification failed.");
     }
   }
@@ -258,54 +272,23 @@ widgetRoutes.post("/widget/start", async (c) => {
     throw new Error(`widget key lookup failed: ${resolveError.message}`);
   }
   const companyId = resolved as string | null;
-  if (companyId === null) return widgetUnavailable(c);
+  if (companyId === null) return widgetUnavailable(c, body.lang);
 
   // The number the code is sent FROM. Chosen server-side from the workspace's
   // own numbers — a client-supplied `from` would let anybody send from any
   // number we own. #232 phase 3: the SAME resolver the verify path uses, so
   // the code and the conversation can never arrive on two different lines.
   const line = await resolveWidgetNumber(db, companyId);
-  if (line === null) return widgetUnavailable(c);
+  if (line === null) return widgetUnavailable(c, body.lang);
   const from = line.number_e164;
 
+  // 4. THE SEND GATES, including opt-out. Every refusal reads the same, so a
+  // stranger learns nothing about the business or about the number they typed.
   let clearance: Awaited<ReturnType<typeof runPreSendGates>>;
-  /*
-   * 4. THE SEND GATES, including opt-out.
-   *
-   * ONE refusal is passed through and the rest are flattened, and the split
-   * is the whole point.
-   *
-   * `recipient_opted_out` is told plainly, because that is the honest answer
-   * and the one the carrier rules require: a person who sent STOP and then
-   * types their number into a form is owed the reason we will not text them,
-   * and only they can lift it. That was always the argument for not
-   * flattening here.
-   *
-   * #581: it was the argument for ONE code, and every other one rode along.
-   * `sending_suspended`, `workspace_paused`, `registration_pending`,
-   * `rate_limited` and `service_unavailable` are all facts about the
-   * BUSINESS, and this endpoint is reachable by anyone who can read an embed
-   * key out of a public web page. That let a stranger — a competitor, or
-   * anyone at all — ask a plumber's own website whether that plumber is
-   * suspended for abuse, behind on their bill, or still waiting on carrier
-   * approval, and get a machine-readable answer.
-   *
-   * Free, and invisible: the throw happens before the budget claim below, so
-   * probing costs nothing and leaves no row.
-   */
   try {
     clearance = await runPreSendGates(env, companyId, phone);
-  } catch (error) {
-    if (error instanceof ApiError && widgetMayDiscloseGateError(error.code)) {
-      throw error;
-    }
-    /*
-     * Everything else becomes the same sentence a resolver failure gives, so
-     * a stranger cannot tell a suspended workspace from a paused one from a
-     * workspace that simply has no active number. The owner still learns the
-     * real reason — from their own screens, where they are authenticated.
-     */
-    return widgetUnavailable(c);
+  } catch {
+    return widgetUnavailable(c, body.lang);
   }
 
   // 5. THE BUDGETS. Nothing above this line has cost anything.
@@ -317,18 +300,28 @@ widgetRoutes.post("/widget/start", async (c) => {
       p_company_id: companyId,
       p_phone: phone,
       p_code_hash: await hashWidgetCode(id, code),
-      p_ip: ip === "unknown" ? null : ip,
+      p_ip: network === "unknown" ? null : network,
       p_ttl_seconds: WIDGET_CODE_TTL_SECONDS,
       p_company_cap: WIDGET_CODES_PER_COMPANY_PER_DAY,
       p_number_cap: WIDGET_CODES_PER_NUMBER_PER_DAY,
       p_resend_seconds: WIDGET_RESEND_SECONDS,
+      p_ip_cap: WIDGET_CODES_PER_NETWORK_PER_DAY,
     },
   );
   if (claimError) throw new Error(`widget claim failed: ${claimError.message}`);
-  const claimed = claim as { allowed?: boolean; id?: string; reason?: string };
+  const claimed = claim as {
+    allowed?: boolean;
+    id?: string;
+    reason?: string;
+    spent_unverified?: boolean;
+  };
   if (claimed.allowed !== true || claimed.id === undefined) {
     // Every reason, one answer. See the header.
-    return widgetUnavailable(c);
+    return widgetUnavailable(c, body.lang);
+  }
+
+  if (claimed.spent_unverified === true) {
+    afterResponse(c, sendWidgetBudgetNotice(env, db, companyId, WIDGET_CODES_PER_COMPANY_PER_DAY));
   }
 
   // The hash was computed against a client-side id and the row has its own, so
@@ -360,7 +353,7 @@ widgetRoutes.post("/widget/start", async (c) => {
     console.error(
       `widget code send failed for ${claimed.id}: ${sent.errorCode ?? "unknown"}`,
     );
-    return widgetUnavailable(c);
+    return widgetUnavailable(c, body.lang);
   }
 
   const { error: carrierIdError } = await db.from("widget_verifications")
@@ -407,10 +400,9 @@ widgetRoutes.post("/widget/verify", async (c) => {
   }
   const body = parsed.data;
 
-  const ip = c.req.header("CF-Connecting-IP") ?? "unknown";
   if (env.VERIFY_RATE_LIMITER) {
     const { success } = await env.VERIFY_RATE_LIMITER.limit({
-      key: `widget-verify:${ip}`,
+      key: `widget-verify:${callerNetwork(c)}`,
     });
     if (!success) {
       return errorResponse(

@@ -7,7 +7,7 @@ test("iOS reuses previously uploaded dSYM UUIDs", () => {
   const commands = readFileSync(ship, "utf8").replaceAll(/\\\r?\n[ \t]*/g, "");
   assert.match(
     commands,
-    /^ +npx --yes @posthog\/cli@\S+ dsym upload [^\r\n]* --skip-on-conflict(?:[ \t]|$)/m,
+    /^ +posthog-cli dsym upload [^\r\n]* --skip-on-conflict(?:[ \t]|$)/m,
   );
 });
 
@@ -39,4 +39,50 @@ test("ship.yml and build.gradle.kts wire Android signing and Play upload", () =>
   assert.match(script, /androidpublisher\.googleapis\.com/);
   assert.match(handoff, /ANDROID_UPLOADED/);
   assert.match(gradle, /ANDROID_KEYSTORE_PATH/);
+});
+
+/** Each step of one job, as its text. */
+function stepsOf(workflow, job) {
+  const [, body] = new RegExp(`\\n {2}${job}:\\n([\\s\\S]*?)(?=\\n {2}(?:# -|[a-z-]+:\\n)|$)`).exec(workflow);
+  const [header, ...steps] = body.split(/\n {6}(?=- )/);
+  return { header, steps };
+}
+
+test("only the steps that deploy, purge or read Cloudflare hold its token", () => {
+  const ship = readFileSync(new URL("../../../.github/workflows/ship.yml", import.meta.url), "utf8");
+  const { header, steps } = stepsOf(ship, "backend");
+  assert.doesNotMatch(header, /secrets\.CLOUDFLARE_/);
+  const holding = steps.filter((step) => step.includes("secrets.CLOUDFLARE_API_TOKEN"));
+  assert.deepEqual(
+    holding.map((step) => /name: (.*)/.exec(step)[1]),
+    ["Deploy api Worker", "Deploy web Worker", "Purge Cloudflare cache", "Verify the TLS floor has not been lowered"],
+  );
+  for (const step of steps) assert.doesNotMatch(step, /posthog-cli /);
+  assert.equal(ship.split("secrets.CLOUDFLARE_API_TOKEN").length - 1, holding.length);
+});
+
+test("every job that ships names the production environment", () => {
+  const ship = readFileSync(new URL("../../../.github/workflows/ship.yml", import.meta.url), "utf8");
+  for (const job of ["backend", "symbols", "android", "ios"]) {
+    assert.match(stepsOf(ship, job).header, /^ {4}environment: production$/m, job);
+  }
+});
+
+test("production ships from main, after the gate, whether pushed or started by hand", () => {
+  const main = readFileSync(new URL("../../../.github/workflows/main.yml", import.meta.url), "utf8");
+  const ship = main.slice(main.indexOf("\n  ship:\n"));
+  assert.match(ship, /needs: \[gate, swift-lockfile, release\]/);
+  assert.match(ship, /github\.ref == 'refs\/heads\/main' &&/);
+  assert.match(ship, /needs\.gate\.result == 'success' &&/);
+  assert.match(ship, /needs\.swift-lockfile\.result == 'success' &&/);
+  const gate = main.slice(main.indexOf("\n  gate:\n"), main.indexOf("\n  release:\n"));
+  assert.doesNotMatch(gate, /^ {4}if:/m);
+  assert.doesNotMatch(gate, /secrets: inherit/);
+});
+
+test("the store to-do only reads issues this workflow filed", () => {
+  const handoff = readFileSync(new URL("../../../.github/scripts/store-handoff.sh", import.meta.url), "utf8");
+  const lists = handoff.match(/gh issue list[^\n]*/g);
+  assert.equal(lists.length, 2);
+  for (const list of lists) assert.match(list, /--app github-actions --label P1/);
 });

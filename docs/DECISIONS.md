@@ -988,6 +988,10 @@ deliberately *parallel to but separate from* the existing `message_attachments` 
   (Worker-mediated, `sb_secret_` key, membership check, RLS defense-in-depth); D17/D19 shared by tasks.
   No metering (D5 meters outbound SMS only). Deleting a note/task soft-deletes its attachment rows and
   best-effort removes the objects on a sweep cron (never blocks the user action).
+- **Deleting one file:** the member who uploaded it, or anybody with `records.delete`. The file waits
+  in the Trash for 30 days, where it can be restored or deleted forever, and the deletion is in the
+  audit log. `GET /v1/trash` lists files only for `include=files`, so an older app never sees a kind
+  it cannot show.
 
 ## D20. Contacts — CSV export, vCard import, Web Contacts Picker progressive enhancement
 
@@ -999,7 +1003,7 @@ already exist, UNIQUE(company_id, phone_e164), D7).
 - **CSV export — `GET /v1/contacts/export`.** Streams a UTF-8 CSV (BOM for Excel) of the company's contacts
   with name, phone, tags, consent source and date, creation date, email, business name, address,
   notes, other phone numbers, primary phone opt-out, and custom fields. It respects the *current filter/search*
-  so "export what I'm looking at" works. Owner/admin or any member (read-only, same visibility as the list).
+  so "export what I'm looking at" works. It needs `contacts.bulk` (owner/admin), like import, and is rate limited.
   Round-trips with the import columns so export→edit→import is lossless. Excludes soft-deleted contacts.
   Exports page through contacts in creation order, up to 50,000 rows. A final notice identifies a capped export.
   CSV imports preserve stored details by default and report how many contacts kept existing values.
@@ -1160,6 +1164,9 @@ after-hours reply, merge fields, auto-send guard, and review link (Steps 0a/0b/1
   hosted-messaging order lifecycle (`pending → action-required → in-progress → completed`, plus local
   `failed`/`cancelled`); the `phone_numbers` row is `source='hosted'`, `status='provisioning'` until the
   carrier completes — the product copy is honest about the multi-day carrier review (LOA + recent bill).
+  Until then the row's `number_e164` is empty and `requested_number_e164` holds what was asked for, as an
+  open port does, so two workspaces may ask for one number and the one the carrier confirms gets it. An
+  order whose number nobody confirmed with a code ends after 7 days, or 30 once both papers are in.
   Slot accounting is identical to provision/port (`claim_text_enablement_slot`: company lock,
   count-vs-plan, §4.2 sole-prop cap, Idempotency-Key replay). Releasing a hosted number cleans up the
   Telnyx hosted side and closes the order row.
@@ -1395,16 +1402,18 @@ cost-protection mandate (cap-and-drop, alert BEFORE the cap, fail closed) govern
 
 Founder ruling (supersedes D30's enforcement posture and the #12 extra_storage module):
 
-- **Storage is free.** No storage caps, no storage meter, no extra-storage add-on. Uploads never
-  409, inbound MMS media is never dropped for space, and the usage page has no storage card. The
-  `claim_attachment_storage` RPC keeps its atomic row-insert/accounting role (the Worker passes an
-  unbounded budget); a later migration may drop its gate parameter.
-- **The backstop is alerting, not blocking.** The hourly usage-alerts cron's `storage_abuse` arm
+- **Storage is free.** No storage meter, no extra-storage add-on. Inbound MMS media is never dropped
+  for space, and the usage page has no storage card.
+- **A crew's own uploads have a ceiling by plan** (`PLAN_FILE_STORAGE_GB`): 100 GB on Starter and
+  400 GB on Pro, with files in the Trash included and one stored file counted once. It is far above
+  what an ordinary workspace keeps. `claim_attachment_storage` checks it as it inserts the row, and an
+  upload past it is refused with 402 `usage_cap_reached` and what to do about it.
+- **Below the ceiling, the backstop is alerting, not blocking.** The hourly usage-alerts cron's `storage_abuse` arm
   emails the customer (friendly, explicitly non-blocking copy) and alerts ops (Sentry, plus
   `OPS_ALERT_EMAIL` where one is configured — D139) when a company's total stored bytes crosses
   absolute tiers
   (25/50/100/200/400 GB), once per tier per period via the existing ledger. Human follow-up under
-  the fair-use policy replaces the old 409/cap-and-drop.
+  the fair-use policy comes well before the ceiling.
 - **`extra_storage` retired exactly like `mms` (D-#103 recipe):** removed from the catalog and
   every sales surface; its Stripe price joins `retiredModulePrices()` so the daily reconcile strips
   live line items with a prorated credit (KEEP `STRIPE_MODULE_EXTRA_STORAGE_PRICE_ID` set in prod);
@@ -3365,6 +3374,18 @@ means a token minted before GoTrue emitted the claim. That is why an absent
 claim is admitted rather than rejected: failing those closed would sign out
 every existing customer to defend against something nobody can do.
 
+**A session Supabase Auth no longer has is over too.** Changing or resetting a
+password ends a person's other sessions inside Supabase Auth, which never writes to
+our table. The same round trip now looks the session up there, by its key, and a
+session that is gone gets the same `401`. A job that runs every five minutes closes
+its device row, its alerts registration and its phone line (D130). No client has to
+do anything for this to happen.
+
+**Alerts ask the same question when they are sent.** A phone or browser gets a
+workspace's alerts only while its own sign-in could open that workspace, second step
+included. A device that registered before finishing the second step gets them as soon
+as it finishes.
+
 **Push dies with the device, not with the person.** `device_push_tokens` and
 `push_subscriptions` gained a `session_id`. Before this, the only available
 granularity was "delete every registration this person has" — so "sign my old
@@ -3382,9 +3403,11 @@ part that matters.
 **An owner sees the workspace, and sees less of it.** Self-service alone would
 leave the only person who can act — the owner, who knows the tech quit —
 depending on the person who left. So `GET /v1/members/sessions` exists, and it
-returns which app, roughly where, and when last active: enough to recognise a
+returns which app, which region, and when last active: enough to recognise a
 phone that has not been near the business in three weeks, and not enough to
-read the crew's browsing setup. An admin cannot sign the **owner** out; that is
+read the crew's browsing setup. It reaches no further than the workspace: signing
+out somebody who also works elsewhere closes this workspace to their current
+sign-ins and leaves the other one alone. They are told by email. An admin cannot sign the **owner** out; that is
 not a security control, it is a hostage situation.
 
 ---
@@ -4445,12 +4468,12 @@ delete an unsubscribed row without any risk of resurrecting them. Bounces and
 complaints still stop commercial mail for free, because every send goes through the
 same transport that already filters the global list.
 
-The two lists meet at exactly one point: **a complaint blocks a new capture.**
-Somebody who reported us as spam has not asked to hear from us again because a
-checkbox got ticked. A hard bounce does not block — that is usually a typo, and the
-person retyping their address is the fix. Same principle as an SMS opt-out only the
-customer can lift, applied where the customer's act is unambiguous and withheld
-where it is not.
+The two lists meet at exactly one point: **an address on the global list blocks a
+new capture**, whether it got there by a complaint or a hard bounce. Whoever fills
+in the form has not shown that the address is theirs, so the form lifts neither,
+and it does not lift an unsubscribe. Same principle as an SMS opt-out only the
+customer can lift. The answer is the one every other address gets, and somebody who
+wants the emails back writes to us. (Changed 2026-12-25.)
 
 ### Three smaller decisions worth keeping
 
@@ -7626,12 +7649,14 @@ does not need. Nothing about the widget ships before all five are in place:
 
 1. **Honeypot** — a field humans never see. A bot that fills it gets the ordinary
    success response and nothing happens, so it never learns it was dropped.
-2. **Per-IP rate limit** on the `CF-Connecting-IP` the edge stamps, absent-binding
-   → skipped exactly as the existing limiter uses do.
-3. **Turnstile**, verified server-side against siteverify. Already configured.
+2. **Per-connection rate limit** (one IPv4 address, or one IPv6 /64) on the
+   `CF-Connecting-IP` the edge stamps, absent-binding → skipped exactly as the
+   existing limiter uses do.
+3. **Turnstile**, verified server-side against siteverify, for the page and form
+   the token was made on. The button has its own keys once they are set.
 4. **A guarded-claim daily cap** — advisory-lock re-count plus insert in one RPC,
    the `api_claim_contact_message` idiom, because a read-check-insert in the
-   Worker races and a raced cap is not a cap.
+   Worker races and a raced cap is not a cap. One connection gets a share of it.
 5. **Phone verification before anything is created.** New, and the reason this
    decision exists.
 
@@ -7786,6 +7811,15 @@ nothing of most of the people it exists to protect. So there is a second path �
 the order is fixed and not negotiable: somebody who HOLDS a factor is asked for it
 and is never offered the email. A fallback available to everybody makes the weaker
 mechanism the effective one for everybody, including whoever stole the session.
+
+An authenticator added during the current sign-in does not count as holding one yet,
+because it says nothing about who signed in. Somebody whose only authenticator is
+that new gets the emailed code. Somebody who also has an older one uses that, or the
+new one and the emailed code. The account holder is emailed whenever one is added.
+
+Deleting an account belongs to no workspace, so there is no emailed code to ask for.
+It asks for a sign-in within the last ten minutes, or an authenticator from before
+this sign-in proved within the last five.
 
 **Codes are scoped to one action, and the database enforces it.** A code minted to
 hand the business over must not close it instead; those are opposite decisions, and
@@ -10445,7 +10479,7 @@ probe `messages`.
 
 **Filters, sort, views.** The task list takes `contact_id` (the task's own link or any of the customer's conversations), `created_by` (`me` or a user), `source=text|call|none`, `has_attachments` (the D28 union as a column) and `has_references` (referenced from somewhere the caller may see), on top of the due range, and sorts by due, created, updated or priority. The bulk route takes the same filter names through the same code, so "select all matching" still means what the list showed. Saved task views hold them on the existing `saved_views` schema (surface `tasks`), plus `group`, a view-only key for how the board groups its columns (status, assignee or priority) that no list request carries. "Mine" is stored as the saver's own id because the tasks allow-list has no assigned-to-me key; Today and This week chips are not stored because they mean another window tomorrow. The current filters are already in the web URL, so sharing a view is sharing the link. Grouped by assignee or priority, the board is sections of cards: a card is not dragged between people, since that would be a reassignment.
 
-**Quick add.** One line (`Fix furnace @rehman tomorrow 9am #urgent`) is parsed by `packages/shared/src/quick-add.ts` and ported to Kotlin and Swift against shared vectors. It takes one teammate, a date and time in the typing member's zone, a priority word and workspace labels; anything it is not sure of stays in the title, and a preview shows what was understood before anything is saved. Dates and times are read in English.
+**Quick add.** One line (`Fix furnace @rehman tomorrow 9am #urgent`) is parsed by `packages/shared/src/quick-add.ts` and ported to Kotlin and Swift against shared vectors. It takes one teammate, a date and time in the typing member's zone, a priority word and workspace labels; anything it is not sure of stays in the title, and a preview shows what was understood before anything is saved. Dates and times are read in English and French (D217).
 
 **Not built.** No reference chip inside a task's address or title. Bulk actions do not edit links. Today and This week are not saved in a view. The board does not drag between assignee or priority columns.
 
@@ -11122,7 +11156,7 @@ Closing the business's account existed only on the website, so an owner who runs
 
 Signing up and resetting a password both ended in a link, and a link opens the website. Somebody who started on a phone was left on the website's front page with the app still waiting. A reset link did that even on the website when it was opened in another browser. Nobody with two-factor turned on could reset their password at all, and signing up with an email that already had an account promised an email that was never sent.
 
-- **The email carries a six-digit code**, large, first in the sign-up email's subject, and the screen that asked for it takes it. The sixth digit sends it. The link stays below it, small, for whoever would rather press it, and it works in any browser.
+- **The email carries an eight-digit code that works for 10 minutes**, large, first in the sign-up email's subject, and the screen that asked for it takes it. The last digit sends it. The link stays below it, small, for whoever would rather press it, and it works in any browser.
 - **The person never has to know which step they were on.** Signing in with an email that was never confirmed sends a new code and asks for it. The email typed on one screen is already there on the next.
 - **A reset code signs them in, then asks for the new password once.** "Not now" is fine, because they are in. The password they already had counts as an answer. Two-factor is asked for first when it is on.
 - **An email that has an account is told so at sign-up.** Supabase only hides this in an answer our screens ignored, and waiting for an email that isn't coming is worse for the person than what hiding it protects.
@@ -11288,6 +11322,13 @@ Lou does six things, and they were described in four places under different name
 - **A member sees the same list with the switches locked** and one line that says who can change them.
 - **Lou's mark is a ring of dots** in every menu and button.
 
+## D230 - each workspace has a daily budget for calling out (amends D42)
+
+The carrier allows us a fixed amount of outbound calling a day, and every workspace shares it.
+
+- **Each workspace has a daily budget for outbound calls, at most half the carrier's shared daily limit** (`DAILY_CALL_BUDGET_CENTS`). It is far above what a busy crew dials in a day.
+- **It is checked before dialing and never ends a call.** If the count itself fails, the call goes through. People can still call in.
+
 ## D215 - writing to us happens inside the app (amends #253, #382)
 
 Help opened the person's mail app with a block of workspace details already in it. A phone or a shared tablet without a mail account got a box of ids to copy instead, and "Report this" beside a stuck conversation did nothing there at all. The page also had one card for problems, one for ideas and one about what to expect.
@@ -11300,3 +11341,87 @@ Help opened the person's mail app with a block of workspace details already in i
 - **We reply by email, and write again when something broken is fixed.** The app never says how soon: a time we miss is worse than none.
 - **One workspace can send 20 messages in 24 hours**, on top of three a minute for each person. Each send is a line in the activity log, without what was written, and those lines are the count. Past it, the app gives the email address.
 - **Common questions are folded**, so all five fit on one screen.
+
+## D216 - your account is one page, with your own language (amends D125, #245)
+
+Settings had a Profile page and an Account page, and nothing in either name said which one held the password, the theme or the calendar. Only Android let a person pick their own language.
+
+- **One page, Account, in four parts**: profile, signing in, calendar, and leaving. Links to the old Profile page open it.
+- **Your language is yours, on all three apps.** It changes what you see and nothing a customer gets, and it follows you to your other devices. Until you choose, the app follows the phone or the browser.
+- **Signing in is one row each for email, password and two-factor.** A form opens when its button is pressed, and only one at a time.
+- **A new calendar link asks first**, because it stops the one a calendar is already using.
+- **"Your calendar last checked" is only ever the person's calendar.** The apps open a new link once themselves to see that it works, and that look is left out.
+- **Deleting an account asks for a word in the language the person reads.**
+- **The theme is a list instead of three buttons in large text on Android**, where three words don't fit side by side.
+
+## D217 - moving a visit moves it, with its whole crew (amends D180, D182)
+
+Opening a booked visit and pressing another day booked both days, and pressing another person sent both people. The old day had to be pressed off as well. A visit with two people was two bookings, moved one at a time. A visit that ended with the work unfinished never came back to the list to book, and nothing could be booked more than two weeks ahead.
+
+- **On a visit already booked, another day takes the place of the one chosen.** So does another person, when one person is going. With a crew, everybody going is shown and pressing a name adds or removes them.
+- **Everybody booked on a task at the same time is one visit.** Opening it from anybody's row shows them all, and moving, changing or removing it does so for all of them. On a large screen, dragging one card still moves one person.
+- **"Add a day or person" is how a visit grows.** A new booking still takes several days at once.
+- **The form goes as far ahead as it needs to**, two weeks at a time, with the same free times and warnings.
+- **A task goes back to the list to book the day after its last visit**, unless it is done. The task itself offers "Book again".
+- **"Customer confirmed" is offered for a booked visit on the phones too**, as on the website.
+
+## D218 - a whole day moves in one go, and shows where everything lands (amends D182, D217)
+
+Rain, or somebody ill, used to mean opening every visit of the day. "Move day" beside the day moves all of them: to the next working day unless another is pressed, or to another person when one person's visits are chosen.
+
+- The server works out where each visit lands and the apps show it before anything is saved. A visit keeps its time and its crew. When the time is taken it goes in the next gap that day, then on the next working day with room. The day somebody pressed counts as a working day.
+- A visit isn't put on a day its task is already on for the same person, so a job of several days grows at its end.
+- Giving somebody's day away keeps the day and the times, and leaves the rest of a crew where it is.
+- It is saved as an ordinary change to bookings, so one Undo puts all of it back.
+- Each person gets one alert, however many of their visits changed.
+- Customers who get texts about a task are told, and one switch leaves all of them alone.
+
+## D219 - crews hear before a visit, and once if it ends unfinished (amends D152)
+
+Alerts only looked at due dates, so a visit booked in the Planner reminded nobody.
+
+- Everybody booked on a visit hears up to 30 minutes before it starts, with the time and the address. Somebody booked less than 45 minutes ahead has just been told, so they don't hear again.
+- When the last visit of a task is over and the task is still open 15 minutes later, its crew is asked once whether it is done. The alert opens the task, where it can be marked done or booked again. A task with another visit to come isn't asked about, and neither is one the overdue alert already covered.
+- Moving a visit or changing who goes starts this over.
+- Both follow the person's notification choices, quiet hours, and the setting that keeps content off lock screens.
+
+## D220 - a number that waits on somebody says so on their phone (amends D16)
+
+A rejected US registration, a stopped one, a missing code or a stuck transfer was an English email. Nothing in the phone apps said so, and texting could stay off for days.
+
+- Each of those emails now goes with a push, in the reader's language, to the people who manage numbers. So does a transfer's date, texting that arrives late after a transfer, and somebody asking to take a number away.
+- `GET /v1/company` and `/v1/me` answer `needs_you` for those people: the one thing to do first, and the number it is about. A registration comes before a single number, because it stops every US text.
+- All three apps show it at the top of every page with one button to the place it is fixed. The rest of the crew isn't asked to do what they can't.
+- A stopped registration reads as stopped, not as in review. We take it up with the carriers, so nobody is told to send it again.
+- The waiting card steps aside while something waits on the reader.
+
+## D221 - a booked visit is an event in Google and Outlook too (amends D137, D183)
+
+A connected calendar showed a task's due date and nothing of the days somebody was booked, so the person it belonged to saw the wrong hour or nothing at all. The subscribed feed has shown bookings since D183.
+
+- **Each booking is its own event**, for the hours booked, with the address as its location and a link to the task. It goes to the person booked.
+- **The booking takes the due date's place** in that person's calendar, as in the feed. Take the last one off the schedule and the due date comes back.
+- **Visits only go out.** Moving one can text the customer (D210), and a slipped finger in a calendar app is not a reason to. An event dragged to another time goes back to the booked one within minutes.
+- **An event its person deletes stays deleted** until the visit itself changes, and an event they add guests to is left alone.
+- **Finishing a task clears the visits still to come.** The ones already done stay, so last week still reads as it happened.
+
+## D222 - a task's title is read in French too, and nothing in it is cut in half (amends D156)
+
+**Decision.** The New task title is read in English and French at once, whatever language the app is in, because a crew in Quebec types both. The rules are at the top of `packages/shared/src/quick-add.ts`, with ports in Kotlin and Swift and the same vectors for all three.
+
+**A task has one date.** "Tuesday to Thursday" is due on the last day, since that is when it is late, and the words stay in the title, since the field cannot hold them. "9am to 11am" is due at the first time and stays too. Booking the days in Planner was not chosen: a booking can text the customer (D210), and a title is too thin to send a text on.
+
+**People.** Everybody named with `@` gets the task. "Send Mike and Jose to ..." gives it to them without the `@`, when both are teammates and the words after them say they are going somewhere. "Send Mike the invoice" does not. A name anywhere else stays a word, since it is often the customer's.
+
+**What it will not guess.** "2h" on its own is how long something takes, so it is a time only after "à" or beside a date. "At 12 Oak St" is an address. A shortened French weekday is left alone: "sam" is a person and "mar" is March. "12/11" is two different days depending on who wrote it.
+
+## D238 - a screen is judged whole and full before it merges (extends D207)
+
+Each new feature was drawn well by itself and pictured with one or two items. Put together, with a normal week in them, screens had the same buttons on every row, the same thing in two places and a line for every step of its history. Checks on parts could not see that, because every part passed.
+
+- **The nine rules in docs/DESIGN.md, G1.1, are what "not cluttered" means**, on all three apps.
+- **Whoever built a screen doesn't judge it.** A reviewer who has only the pictures and one sentence about the change answers ten questions, and a "no" is fixed before the merge.
+- **Pictures are whole screens with full data**, from the first press to the result, on the website, Android and iPhone.
+- **The answers go in the pull request under "Design review".** A check fails when screen files changed and they are missing or one is "no". It can see that a review was written down, not that it was a good one.
+- **The review is ours and in the repository (`.claude/skills/design-review`).** Its last question is about deslop-ui, a public skill with rules for sparse, literal screens. Ours win where the two differ.
+- **deslop-ui is fetched, never committed.** It has no licence and this repository is public. `scripts/fetch-deslop-ui.mjs` gets the one version that was read, when a session starts or by hand.

@@ -4124,7 +4124,7 @@ function vcardForm(
 
 describe("GET /v1/contacts/export (D20 §3.1)", () => {
   it("streams a BOM-prefixed CSV with the round-trip columns and joined tags", async () => {
-    const sb = stubWithRole("member");
+    const sb = stubWithRole("admin");
     sb.on("GET", "/rest/v1/opt_outs", () => [{ phone_e164: "+14165550199" }]);
     sb.on("GET", "/rest/v1/contacts", () => [
       {
@@ -4178,7 +4178,7 @@ describe("GET /v1/contacts/export (D20 §3.1)", () => {
   });
 
   it("chunks the tag lookup so a large export never builds an over-long .in() URL", async () => {
-    const sb = stubWithRole("member");
+    const sb = stubWithRole("admin");
     noStandingOptOuts(sb);
     const contacts = Array.from({ length: 250 }, (_, i) => ({
       id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
@@ -4213,7 +4213,7 @@ describe("GET /v1/contacts/export (D20 §3.1)", () => {
   });
 
   it("exports 3,000 contacts across pages even when their timestamps match", async () => {
-    const sb = stubWithRole("member");
+    const sb = stubWithRole("admin");
     noStandingOptOuts(sb);
     const contacts = Array.from({ length: 3000 }, (_, index) => {
       const number = 3000 - index;
@@ -4246,7 +4246,7 @@ describe("GET /v1/contacts/export (D20 §3.1)", () => {
   });
 
   it("neutralizes CSV/formula injection in every column including the phone (OWASP)", async () => {
-    const sb = stubWithRole("member");
+    const sb = stubWithRole("admin");
     noStandingOptOuts(sb);
     sb.on("GET", "/rest/v1/contacts", () => [
       {
@@ -4396,7 +4396,7 @@ describe("GET /v1/contacts/export (D20 §3.1)", () => {
   });
 
   it("respects the current q filter (export what I'm looking at) and is not shadowed by /:id", async () => {
-    const sb = stubWithRole("member");
+    const sb = stubWithRole("admin");
     sb.on("GET", "/rest/v1/contacts", () => []);
     sb.on("GET", "/rest/v1/conversations", () => []);
     stubFetch(jwksRoute(auth), sb.route);

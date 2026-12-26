@@ -202,7 +202,7 @@ export const inboxEn = {
     "Open a conversation and reply. It goes out from the business number, and the whole crew can see it.",
   startedMemberNoteLabel: "Leave a note for the crew",
   startedMemberNoteHint:
-    "Switch the composer to Note. Notes stay inside the app — the customer never sees them.",
+    "Switch the composer to Note. Notes stay inside the app. The customer never sees them.",
   startedMemberDoneLabel: "Mark something done",
   startedMemberDoneHint:
     "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",
@@ -327,7 +327,7 @@ export const inboxEn = {
   forYouSearchAria: "Search",
   forYouWhyOverdueTask: "Overdue task",
   forYouWhyOverdueSince: "Overdue since {when}",
-  forYouWhyFollowUpNote: "{note} · asked {when}",
+  forYouWhyFollowUpNote: "{note}, asked {when}",
   forYouWhyNoReply: "No reply since {when}",
   forYouTeammateVisit: "{name} is booked {when}",
   forYouCompleteTaskAria: "Complete task: {title}",
@@ -339,7 +339,7 @@ export const inboxEn = {
   forYouRecentCalls: "Recent calls",
   forYouViewAllCalls: "View all calls",
   forYouOverflowShowing: "Showing {shown} of ",
-  forYouOverflowLabel: " · {label}",
+  forYouOverflowLabel: ", {label}",
   forYouOverflowUnassignedConversations:
     "unassigned conversations in the inbox",
   forYouOverflowAllTasks: "all tasks",
@@ -397,9 +397,9 @@ export const inboxEn = {
 
   // --- Where the customers came from (lead-sources-card.tsx) ----------------
   leadSourcesTitle: "Where your customers come from",
-  leadSourcesBreakdown: "New customers {new} · Returning customers {returning} · Your outreach {outreach}",
+  leadSourcesBreakdown: "New customers: {new}. Returning customers: {returning}. Your outreach: {outreach}.",
   leadSourcesLeading:
-    "Most of the work you can account for came from {name} — {count} of {total}.",
+    "Most of the work you can account for came from {name}, {count} of {total}.",
   leadSourcesMore: "{count} more",
   leadSourcesNoneSetUp:
     "Add the places you advertise to see how many customers each one brings.",
@@ -409,8 +409,8 @@ export const inboxEn = {
   /** The same channel INSIDE the headline sentence, where a capital reads wrong. */
   leadSourcesWebsiteInline: "your website",
   leadSourcesUnknown: "Don't know",
-  leadSourcesFooterOne: "Last 30 days · {count} conversation",
-  leadSourcesFooterMany: "Last 30 days · {count} conversations",
+  leadSourcesFooterOne: "Last 30 days, {count} conversation",
+  leadSourcesFooterMany: "Last 30 days, {count} conversations",
 
   // --- The quote pipeline (pipeline-card.tsx) -------------------------------
   pipelineTitle: "Quotes",
@@ -447,7 +447,7 @@ export const inboxEn = {
   responseArcDown: "Down from {previous} when you started",
   responseArcUp: "Up from {previous} when you started",
   responseBaselineCollecting: "Gathering a baseline. {answered} of {required} leads answered.",
-  responseMissedCallers: "Missed callers {total} · Reached {reached} · Waiting for a reply {unreached}",
+  responseMissedCallers: "Missed callers: {total}. Reached: {reached}. Waiting for a reply: {unreached}.",
   responseNoArcTooNew:
     "Your starting point lands once you have been here a fortnight",
   responseNoArcNoLeads:
@@ -460,8 +460,8 @@ export const inboxEn = {
   responseSlowest: "Slowest 10% of answers",
   responseDuringHours: "During hours ({count})",
   responseAfterHours: "After hours ({count})",
-  responseByNumber: "{number} · {count} unanswered",
-  responseByMember: "{name} · {count} answered",
+  responseByNumber: "{number}, {count} unanswered",
+  responseByMember: "{name}, {count} answered",
   responseMemberFallback: "Member",
   responseSplitTruncated:
     "The hours split covers your most recent {limit} leads; the numbers above " +
@@ -476,14 +476,14 @@ export const inboxEn = {
   satisfactionGapNoneAnswered: "Nobody has answered yet. Most people do not, which is why one answer is worth reading rather than counting.",
   satisfactionMemberTooFew: "Too few answers to average yet",
   satisfactionGapNoneAsked: "No finished tasks have been asked about in this window. The question goes out a few hours after a task is marked done.",
-  satisfactionByMemberOff: "Per-person scores are off. In a small crew a bad week is noise, so this stays a coaching signal rather than a scoreboard — turn it on in Settings.",
+  satisfactionByMemberOff: "Per-person scores are off. In a small crew a bad week is noise, so this stays a coaching signal rather than a scoreboard. Turn it on in Settings.",
   satisfactionPoorOne: "1 task needed a call back",
   satisfactionPoorMany: "{count} tasks needed a call back",
   satisfactionOpenJob: "Open task",
   satisfactionLoadFailed: "Could not load your ratings.",
   satisfactionArcUp: "Up from {previous} in the prior {days} days",
   satisfactionArcDown: "Down from {previous} in the prior {days} days",
-  satisfactionGapTooFew: "{copy} — {answered} of {minimum}",
+  satisfactionGapTooFew: "{copy}, {answered} of {minimum}",
   satisfactionNoBaseline: "No comparison data for the prior {days} days",
   satisfactionSame: "About the same as the prior {days} days",
   satisfactionRingAria: "{score} out of 5, from {count} answers",
@@ -493,7 +493,7 @@ export const inboxEn = {
   satisfactionAsked: "Asked",
   satisfactionAskedValue: "{count} in {days} days",
   satisfactionMemberFallback: "Member",
-  satisfactionByMember: "{name} · {count} answered",
+  satisfactionByMember: "{name}, {count} answered",
   satisfactionTruncated: "Showing the most recent {count} ratings.",
 
   // --- The waiting room (while-you-wait.tsx) --------------------------------
@@ -545,7 +545,7 @@ export const inboxEn = {
  *
  * Two vocabulary decisions worth writing down, because they recur:
  *
- * - **Indésirable**, not "spam", for a thread the crew has marked. It is the
+ * - **Pourriel**, not "spam", for a thread the crew has marked. It is the
  *   word every French mailbox on this continent uses for the same action, and
  *   it is a word rather than a borrowing the reader has to recognise.
  * - **Mise en veille** for a snoozed conversation: it is deferred, not
@@ -597,7 +597,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   rowAriaPinned: ", épinglée",
   rowAriaInternalNote: ", note interne",
   rowAriaAssignedTo: ", assignée à {name}",
-  rowAriaSpam: ", indésirable",
+  rowAriaSpam: ", pourriel",
   rowAriaSnoozed: ", en veille, {until}",
   rowAriaMuted: ", en sourdine",
   rowAriaTags: ", étiquetée {tags}",
@@ -611,7 +611,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutOpen: "Ouvrir la conversation",
   shortcutClose: "Fermer la conversation",
   shortcutSnooze: "Reporter",
-  shortcutAssign: "Affecter",
+  shortcutAssign: "Assigner",
   shortcutTag: "Ajouter une étiquette",
   shortcutReply: "Répondre",
   shortcutToggleUnread: "Marquer comme lue ou non lue",
@@ -620,9 +620,9 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutHelp: "Afficher cette liste",
   shortcutEnter: "Entrée",
   shortcutPickSnooze: "Reporter jusqu'à",
-  shortcutPickAssign: "Affecter à",
+  shortcutPickAssign: "Assigner à",
   shortcutPickTag: "Ajouter une étiquette",
-  shortcutUnassigned: "Non affectée",
+  shortcutUnassigned: "Non assignée",
   shortcutNoTags: "Aucune étiquette pour le moment.",
   shortcutFailed: "Impossible de le faire.",
   rowAriaWithAttachment: ", avec {label}",
@@ -631,7 +631,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   rowPinnedAria: "Épinglée",
   rowNoteAria: "Note",
   rowAssignedToTitle: "Assignée à {name}",
-  spamLabel: "Indésirable",
+  spamLabel: "Pourriel",
 
   // --- The status pill -------------------------------------------------------
   pillNew: "Nouvelle",
@@ -658,7 +658,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   bulkSelectAllMatching: "Sélectionner tout ce qui correspond à ce filtre",
   bulkMarkRead: "Marquer comme lues",
   bulkClose: "Fermer",
-  bulkSpam: "Indésirable",
+  bulkSpam: "Pourriel",
   bulkMore: "Plus",
   bulkAssignTo: "Assigner à",
   bulkNobody: "Personne",
@@ -687,7 +687,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   chipAssignee: "Responsable",
   chipTag: "Étiquette",
   chipUnread: "Non lues",
-  chipSpam: "Indésirables",
+  chipSpam: "Pourriels",
   chipSnoozed: "En veille",
   chipUnanswered: "Sans réponse",
   clearAll: "Tout effacer",
@@ -713,7 +713,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   startedMemberNoteLabel: "Laisser une note à l'équipe",
   startedMemberNoteHint:
     "Basculez le champ de rédaction en mode Note. Les notes restent dans " +
-    "l'application — le client ne les voit jamais.",
+    "l'application. Le client ne les voit jamais.",
   startedMemberDoneLabel: "Marquer quelque chose comme fait",
   startedMemberDoneHint:
     "Cochez un message une fois qu'il est réglé, pour que le reste de " +
@@ -845,7 +845,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouSearchAria: "Rechercher",
   forYouWhyOverdueTask: "Tâche en retard",
   forYouWhyOverdueSince: "En retard, échéance {when}",
-  forYouWhyFollowUpNote: "{note} · demandé {when}",
+  forYouWhyFollowUpNote: "{note}, demandé {when}",
   forYouWhyNoReply: "Aucune réponse depuis {when}",
   forYouTeammateVisit: "{name} y va {when}",
   forYouCompleteTaskAria: "Terminer la tâche : {title}",
@@ -857,7 +857,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouRecentCalls: "Appels récents",
   forYouViewAllCalls: "Voir tous les appels",
   forYouOverflowShowing: "Affichage de {shown} sur ",
-  forYouOverflowLabel: " · {label}",
+  forYouOverflowLabel: ", {label}",
   forYouOverflowUnassignedConversations:
     "conversations non assignées dans la boîte de réception",
   forYouOverflowAllTasks: "toutes les tâches",
@@ -871,7 +871,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouTextAlerts: "Alertes de textos",
   forYouOptOutHint: "Vérifier la demande d'arrêt",
   forYouTextFailed: "Échec d'envoi",
-  forYouSectionSpamReview: "Marquées indésirables, textent encore",
+  forYouSectionSpamReview: "Marquées comme pourriel, textent encore",
   forYouEditLayout: "Modifier la disposition",
   forYouDoneEditing: "Terminé",
   forYouEditingHint: "Glissez un panneau, changez sa largeur ou retirez-le. Tout est enregistré au fur et à mesure.",
@@ -901,11 +901,11 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouSpamWhyTexted: "Vous leur avez texté avant ce marquage",
   forYouSpamWhySustained: "Textent encore {when}, sur plusieurs jours",
   forYouSpamWhyCount: "{count} messages depuis le marquage",
-  forYouNotSpam: "Pas indésirable",
-  forYouStillSpam: "Toujours indésirable",
+  forYouNotSpam: "Pas un pourriel",
+  forYouStillSpam: "Toujours un pourriel",
   forYouBackInInbox: "De retour dans la boîte de réception.",
   forYouUndoMarkFailed: "Impossible d'annuler le marquage.",
-  forYouLeftAsSpam: "Laissée comme indésirable.",
+  forYouLeftAsSpam: "Laissée comme pourriel.",
   forYouSaveFailed: "Impossible d'enregistrer.",
   forYouNewLeadsHere: "Les nouveaux clients potentiels apparaîtront ici.",
   forYouOpenInbox: "Ouvrir la boîte de réception",
@@ -916,9 +916,9 @@ export const inboxFr: Translated<typeof inboxEn> = {
 
   // --- Where the customers came from -----------------------------------------
   leadSourcesTitle: "D'où viennent vos clients",
-  leadSourcesBreakdown: "Nouveaux clients {new} · Clients de retour {returning} · Vos prises de contact {outreach}",
+  leadSourcesBreakdown: "Nouveaux clients : {new}. Clients de retour : {returning}. Vos prises de contact : {outreach}.",
   leadSourcesLeading:
-    "La majorité du travail que vous pouvez attribuer vient de {name} — " +
+    "La majorité du travail que vous pouvez attribuer vient de {name}, " +
     "{count} sur {total}.",
   leadSourcesMore: "{count} de plus",
   leadSourcesNoneSetUp:
@@ -927,8 +927,8 @@ export const inboxFr: Translated<typeof inboxEn> = {
   leadSourcesWebsite: "Votre site web",
   leadSourcesWebsiteInline: "votre site web",
   leadSourcesUnknown: "Inconnue",
-  leadSourcesFooterOne: "30 derniers jours · {count} conversation",
-  leadSourcesFooterMany: "30 derniers jours · {count} conversations",
+  leadSourcesFooterOne: "30 derniers jours, {count} conversation",
+  leadSourcesFooterMany: "30 derniers jours, {count} conversations",
 
   // --- The quote pipeline ----------------------------------------------------
   pipelineTitle: "Devis",
@@ -963,7 +963,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   responseArcDown: "En baisse depuis {previous} à vos débuts",
   responseArcUp: "En hausse depuis {previous} à vos débuts",
   responseBaselineCollecting: "Collecte des données de référence. {answered} demandes sur {required} ont reçu une réponse.",
-  responseMissedCallers: "Appels manqués de {total} personnes · {reached} jointes · {unreached} sans réponse",
+  responseMissedCallers: "Appels manqués de {total} personnes, {reached} jointes, {unreached} sans réponse",
   responseNoArcTooNew:
     "Votre point de départ sera établi après deux semaines ici",
   responseNoArcNoLeads:
@@ -977,8 +977,8 @@ export const inboxFr: Translated<typeof inboxEn> = {
   responseSlowest: "Les 10 % de réponses les plus lentes",
   responseDuringHours: "Pendant les heures ({count})",
   responseAfterHours: "Hors des heures ({count})",
-  responseByNumber: "{number} · {count} sans réponse",
-  responseByMember: "{name} · {count} avec réponse",
+  responseByNumber: "{number}, {count} sans réponse",
+  responseByMember: "{name}, {count} avec réponse",
   responseMemberFallback: "Membre",
   responseSplitTruncated:
     "La répartition par heures couvre vos {limit} clients potentiels les plus " +
@@ -989,14 +989,14 @@ export const inboxFr: Translated<typeof inboxEn> = {
   satisfactionGapNoneAnswered: "Personne n'a répondu encore. La plupart des gens ne répondent pas, c'est pourquoi une seule réponse vaut la peine d'être lue plutôt que comptée.",
   satisfactionMemberTooFew: "Trop peu de réponses pour faire une moyenne",
   satisfactionGapNoneAsked: "Aucune tâche terminée n'a fait l'objet d'une question durant cette période. La question part quelques heures après qu'une tâche est marquée comme faite.",
-  satisfactionByMemberOff: "Les scores par personne sont désactivés. Dans une petite équipe, une mauvaise semaine n'est que du bruit ; cela reste donc un signal d'accompagnement plutôt qu'un tableau de classement — activez-les dans les paramètres.",
+  satisfactionByMemberOff: "Les scores par personne sont désactivés. Dans une petite équipe, une mauvaise semaine n'est que du bruit ; cela reste donc un signal d'accompagnement plutôt qu'un tableau de classement. Activez-les dans les paramètres.",
   satisfactionPoorOne: "1 tâche a nécessité un rappel",
   satisfactionPoorMany: "{count} tâches ont nécessité un rappel",
   satisfactionOpenJob: "Ouvrir la tâche",
   satisfactionLoadFailed: "Impossible de charger vos évaluations.",
   satisfactionArcUp: "En hausse par rapport à {previous} au cours des {days} jours précédents",
   satisfactionArcDown: "En baisse par rapport à {previous} au cours des {days} jours précédents",
-  satisfactionGapTooFew: "{copy} — {answered} sur {minimum}",
+  satisfactionGapTooFew: "{copy}, {answered} sur {minimum}",
   satisfactionNoBaseline: "Aucune donnée de comparaison pour les {days} jours précédents",
   satisfactionSame: "À peu près comme les {days} jours précédents",
   satisfactionRingAria: "{score} sur 5, à partir de {count} réponses",
@@ -1006,7 +1006,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   satisfactionAsked: "Demandées",
   satisfactionAskedValue: "{count} en {days} jours",
   satisfactionMemberFallback: "Membre",
-  satisfactionByMember: "{name} · {count} avec réponse",
+  satisfactionByMember: "{name}, {count} avec réponse",
   satisfactionTruncated: "Affichage des {count} évaluations les plus récentes.",
 
   // --- The waiting room ------------------------------------------------------
@@ -1027,8 +1027,8 @@ export const inboxFr: Translated<typeof inboxEn> = {
   bulkMarkedReadMany: "{count} conversations marquées comme lues",
   bulkClosedOne: "{count} conversation fermée",
   bulkClosedMany: "{count} conversations fermées",
-  bulkMarkedSpamOne: "{count} conversation marquée comme indésirable",
-  bulkMarkedSpamMany: "{count} conversations marquées comme indésirables",
+  bulkMarkedSpamOne: "{count} conversation marquée comme pourriel",
+  bulkMarkedSpamMany: "{count} conversations marquées comme pourriel",
   bulkAssignedOne: "{count} conversation assignée",
   bulkAssignedMany: "{count} conversations assignées",
   bulkUnassignedOne: "{count} conversation désassignée",

@@ -2,8 +2,11 @@
 
 import { useRef, useState } from "react";
 
+import { CaptchaCheck } from "@/components/captcha/captcha-check";
+import type { TurnstileHandle } from "@/components/captcha/captcha-check";
 import { Checkbox } from "@/components/ui/checkbox";
 import { clientEnv } from "@/public-env";
+import { captchaCopy } from "@/i18n/marketing/captcha";
 import { compareUiCopy } from "@/i18n/marketing/compare-ui";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { trackComparisonRequested } from "@/lib/analytics/events";
@@ -69,6 +72,9 @@ export function ComparisonEmailForm({
   const [website, setWebsite] = useState("");
   const confirmationRef = useRef<HTMLParagraphElement>(null);
 
+  const siteKey = clientEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  const captchaRef = useRef<TurnstileHandle>(null);
+
   const submitting = status === "submitting";
   const done = status === "sent" || status === "recorded";
 
@@ -93,6 +99,12 @@ export function ComparisonEmailForm({
 
     setError(null);
     setStatus("submitting");
+    const turnstileToken = await captchaRef.current?.takeToken();
+    if (turnstileToken === null) {
+      // The check says on its own what went wrong.
+      setStatus("idle");
+      return;
+    }
     try {
       const response = await fetch(
         `${clientEnv.NEXT_PUBLIC_API_URL}/marketing/comparison`,
@@ -102,10 +114,11 @@ export function ComparisonEmailForm({
           // The server owns the consent wording, but it needs the route's
           // language to choose the exact wording this checkbox displayed and
           // to send the requested comparison in that same language.
-          body: JSON.stringify({ email: trimmed, source, website, locale }),
+          body: JSON.stringify({ email: trimmed, source, website, locale, turnstileToken }),
         },
       );
       if (!response.ok) {
+        captchaRef.current?.reset();
         setStatus("idle");
         setError(
           response.status === 429
@@ -125,6 +138,7 @@ export function ComparisonEmailForm({
       // rather than being left on a button that has disappeared.
       requestAnimationFrame(() => confirmationRef.current?.focus());
     } catch {
+      captchaRef.current?.reset();
       setStatus("idle");
       setError(copy.formError);
     }
@@ -195,6 +209,16 @@ export function ComparisonEmailForm({
         />
         <span>{locale === "fr-CA" ? CONSENT_LABEL_FR : CONSENT_LABEL}</span>
       </label>
+
+      {/* Nothing loads from Cloudflare until somebody starts typing. */}
+      {siteKey && email !== "" && (
+        <CaptchaCheck
+          ref={captchaRef}
+          siteKey={siteKey}
+          action="comparison"
+          labels={captchaCopy(locale)}
+        />
+      )}
 
       {error !== null && (
         <p

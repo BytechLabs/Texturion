@@ -18,6 +18,8 @@ import {
   calendarProviderIsConfigured,
   getCalendarProviderConfiguration,
 } from "../calendar/config";
+import { finishCalendarConnection } from "../calendar/finish-connection";
+import { PULL_PAUSED } from "../calendar/liveness";
 import {
   createCalendarOauthProof,
   sealCalendarCredential,
@@ -158,6 +160,13 @@ const attentionResolutionSchema = z
       "not_sure",
     ]),
     new_due_at: z.iso.datetime({ offset: true }).optional(),
+  })
+  .strict();
+
+const finishSchema = z
+  .object({
+    state: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    code: z.string().min(1).max(4096),
   })
   .strict();
 
@@ -564,7 +573,9 @@ calendarConnectionRoutes.get(
           connection.selected_calendar_name ?? connection.selected_calendar_id,
         last_verified_at: connection.last_verified_at,
         last_sync_at: connection.last_sync_completed_at,
-        last_error_key: connection.last_error_code,
+        // Still reading a large calendar is not a failure.
+        last_error_key:
+          connection.last_error_code === PULL_PAUSED ? null : connection.last_error_code,
         conflict_count: conflictCounts.get(connection.id) ?? 0,
         // #722: what this member may do to the connection now.
         allowed_actions: stateMachines.allowedActions(
@@ -858,9 +869,9 @@ calendarConnectionRoutes.post(
         p_verifier_key_version: sealedVerifier.keyVersion,
         p_redirect_uri: configuration.oauth.redirectUri,
         // Persisted for an operator to diagnose an abandoned flow, but never
-        // trusted by the callback. The callback builds its redirect from the
-        // validated APP_ORIGIN every time.
-        p_return_to: `${env.APP_ORIGIN}/settings/profile`,
+        // trusted. The callback builds its redirect from the validated
+        // APP_ORIGIN every time.
+        p_return_to: `${env.APP_ORIGIN}/settings/account`,
         p_expires_at: expiresAt,
       }),
       "calendar OAuth state create",
@@ -882,6 +893,35 @@ calendarConnectionRoutes.post(
         });
 
     return c.json({ url });
+  },
+);
+
+/**
+ * The second half of connecting: the app calls this when the provider sends the
+ * browser back. Being signed in is what ties the calendar to the person who
+ * approved it, so the state only counts for the member who started.
+ */
+calendarConnectionRoutes.post(
+  "/calendar/connections/:provider/finish",
+  requireCapability("conversations.note"),
+  async (c) => {
+    const provider = providerFromPath(c.req.param("provider"));
+    const { state, code } = await parseJsonBody(c, finishSchema);
+    const outcome = await finishCalendarConnection({
+      env: getEnv(c.env),
+      companyId: c.get("companyId"),
+      userId: c.get("userId"),
+      provider,
+      state,
+      code,
+    });
+    if (outcome === "failed") {
+      throw new ApiError(
+        "conflict",
+        "The calendar could not be connected. Start again from your settings.",
+      );
+    }
+    return c.json({ outcome });
   },
 );
 

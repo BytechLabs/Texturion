@@ -45,6 +45,6 @@ final class PinsAndCatchUpTests: XCTestCase {
                 XCTAssertFalse(text.isEmpty || text == key, "\(locale) \(key)")
             }
         }
-        XCTAssertEqual(AppStrings.translate("fr-CA", "thread.catchUpHint"), "Rattraper cette conversation ?")
+        XCTAssertEqual(AppStrings.translate("fr-CA", "thread.catchUpHint"), "Résumer cette conversation ?")
     }
 }

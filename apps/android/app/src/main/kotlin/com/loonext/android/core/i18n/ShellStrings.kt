@@ -158,24 +158,23 @@ object ShellStrings : AppStrings.Section {
             "We can notify you about new texts, missed calls and tasks assigned to " +
             "you. You can change this in Settings.",
 
-        // ── Settings › Profile: the language THIS person reads (#228) ─────────
-        "shell.languageTitle" to "Your language",
-        "shell.languageDescription" to
-            "The language this app is drawn in for you. Everyone on the crew " +
-            "picks their own, so changing it here changes nothing for anybody else.",
-        "shell.languageSameAsPhone" to "Same as my phone",
-        "shell.languageFollowingDevice" to "Right now that is {language}.",
-        "shell.languageNotCustomers" to
-            "This is not the language your customers are texted in. That one " +
-            "belongs to the workspace, under Workspace.",
-        "shell.languageSaved" to "Language updated.",
-
         // ── The FAB and the one route header that is ours ─────────────────────
         "shell.newConversation" to "New conversation",
 
         "shell.regBusinessDetailsNeeded" to "Enter your business details for US texting",
         "shell.regTextingDetailsNeeded" to "Finish your US texting setup",
         "shell.regFinishRegistration" to "Continue setup",
+        "shell.needsYouRegistrationRejected" to "The carriers need a change before your US texts can go out",
+        "shell.needsYouRegistrationSuspended" to "The carriers stopped your US texts. We're sorting it out",
+        "shell.needsYouRegistrationCode" to "Enter the code we texted you to start texting the US",
+        "shell.needsYouTransferRejected" to "{number} can't move yet. Your old provider needs a change",
+        "shell.needsYouTransferDocuments" to "{number} can't move until you add two documents",
+        "shell.needsYouTransferCampaign" to "{number} can't text yet. Your old provider still has its texting",
+        "shell.needsYouTextingFailed" to "We couldn't turn on texting for {number}",
+        "shell.needsYouFix" to "Fix it",
+        "shell.needsYouEnterCode" to "Enter code",
+        "shell.needsYouAddDocuments" to "Add them",
+        "shell.needsYouSeeMore" to "See more",
 
         "shell.invitedTitle" to "You're invited",
         "shell.joinCompany" to "Join {company}",
@@ -218,7 +217,7 @@ object ShellStrings : AppStrings.Section {
         // Support's first question is "what are you running", and the person
         // reading this cannot reach the settings screen that would say.
         "shell.updateVersion" to "You are on {version}",
-        "shell.updateMinimum" to " · {version} or newer is required",
+        "shell.updateMinimum" to ", {version} or newer is required",
 
         /*
          * ── Handing the phone over (#330) ─────────────────────────────────────
@@ -453,23 +452,22 @@ object ShellStrings : AppStrings.Section {
             "tâches qui vous sont assignées. Vous pouvez changer cela dans les " +
             "paramètres.",
 
-        "shell.languageTitle" to "Votre langue",
-        "shell.languageDescription" to
-            "La langue dans laquelle cette application vous est présentée. Chaque " +
-            "membre de l'équipe choisit la sienne, alors la changer ici ne change " +
-            "rien pour les autres.",
-        "shell.languageSameAsPhone" to "Comme mon téléphone",
-        "shell.languageFollowingDevice" to "En ce moment, c'est {language}.",
-        "shell.languageNotCustomers" to
-            "Ce n'est pas la langue des textos envoyés à vos clients. Celle-là " +
-            "appartient à l'espace de travail, sous Espace de travail.",
-        "shell.languageSaved" to "Langue mise à jour.",
-
         "shell.newConversation" to "Nouvelle conversation",
 
         "shell.regBusinessDetailsNeeded" to "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
         "shell.regTextingDetailsNeeded" to "Terminez la configuration des textos vers les États-Unis",
         "shell.regFinishRegistration" to "Continuer la configuration",
+        "shell.needsYouRegistrationRejected" to "Les fournisseurs demandent une correction avant vos textos vers les États-Unis",
+        "shell.needsYouRegistrationSuspended" to "Les fournisseurs ont arrêté vos textos vers les États-Unis. Nous nous en occupons",
+        "shell.needsYouRegistrationCode" to "Entrez le code reçu par texto pour texter aux États-Unis",
+        "shell.needsYouTransferRejected" to "{number} est bloqué en route. Votre ancien fournisseur demande une correction",
+        "shell.needsYouTransferDocuments" to "Il manque deux documents pour transférer {number}",
+        "shell.needsYouTransferCampaign" to "{number} ne peut pas encore texter. Votre ancien fournisseur retient ses textos",
+        "shell.needsYouTextingFailed" to "Les textos n'ont pas pu être activés pour {number}",
+        "shell.needsYouFix" to "Corriger",
+        "shell.needsYouEnterCode" to "Entrer le code",
+        "shell.needsYouAddDocuments" to "Les ajouter",
+        "shell.needsYouSeeMore" to "En savoir plus",
 
         "shell.invitedTitle" to "Vous êtes invité",
         "shell.joinCompany" to "Rejoindre {company}",
@@ -503,7 +501,7 @@ object ShellStrings : AppStrings.Section {
             "Mettez à jour pour continuer.",
         "shell.updateBlockAction" to "Mettre à jour Loonext",
         "shell.updateVersion" to "Vous utilisez {version}",
-        "shell.updateMinimum" to " · {version} ou plus récente est requise",
+        "shell.updateMinimum" to ", {version} ou plus récente est requise",
 
         // ── Handing the phone over (#330) ─────────────────────────────────────
         "shell.handOverAction" to "Confier ce téléphone à quelqu'un d'autre",

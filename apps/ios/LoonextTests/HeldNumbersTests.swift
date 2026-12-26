@@ -346,7 +346,7 @@ final class HeldNumbersTests: XCTestCase {
             copy.kept,
             "A number on hold hasn't been given up. We're still holding it, texts "
                 + "and calls still reach it, and nothing in its history has been "
-                + "touched — you just can't send or answer from it while it's on hold."
+                + "touched. You just can't send or answer from it while it's on hold."
         )
         XCTAssertFalse(copy.kept.contains("released"))
         // The paid route is the button on the row and is NOT restated in prose:
@@ -384,7 +384,7 @@ final class HeldNumbersTests: XCTestCase {
         )
         XCTAssertEqual(
             message,
-            "Your plan covers (415) 555-0102 now, and the charge went through — "
+            "Your plan covers (415) 555-0102 now, and the charge went through, "
                 + "but it hasn't come back yet. Get in touch and we'll finish it; "
                 + "you won't be charged again."
         )
@@ -548,7 +548,7 @@ final class HeldNumbersTests: XCTestCase {
         XCTAssertTrue(lines.joined(separator: "\n").contains("struct HeldNumbersCard"))
         // And the walk still fires on money when money is there.
         XCTAssertTrue(typesAPrice("Text(\"An extra number is $5/mo\")"))
-        XCTAssertFalse(typesAPrice("Button(\"Bring it back · \\(price)\") { }"))
+        XCTAssertFalse(typesAPrice("Button(\"Bring it back, \\(price)\") { }"))
     }
 
     private func cardSource() throws -> [String] {

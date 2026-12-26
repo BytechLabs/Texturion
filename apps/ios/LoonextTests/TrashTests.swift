@@ -58,6 +58,14 @@ final class TrashTests: XCTestCase {
           }
         },
         {
+          "kind": "file",
+          "id": "55555555-5555-5555-5555-555555555555",
+          "deleted_at": "2026-11-09T15:00:00Z",
+          "deleted_by_user_id": null,
+          "purge_after": "2026-12-09T15:00:00Z",
+          "file": { "contact_name": "Dana Whitcomb", "contact_phone": null, "file_name": "quote.pdf" }
+        },
+        {
           "kind": "task",
           "id": "44444444-4444-4444-4444-444444444444",
           "deleted_at": "2026-11-09T15:00:00Z",
@@ -75,7 +83,7 @@ final class TrashTests: XCTestCase {
 
     func testTheListDecodesEveryKindAndTheCursor() throws {
         let page = try decode()
-        XCTAssertEqual(page.data.count, 5)
+        XCTAssertEqual(page.data.count, 6)
         XCTAssertEqual(page.next_cursor, "abc")
         XCTAssertEqual(page.data[0].kind, "conversation")
         XCTAssertEqual(page.data[0].details?.message_count, 12)
@@ -95,7 +103,7 @@ final class TrashTests: XCTestCase {
     func testAKindThisBuildCannotRestoreIsHidden() throws {
         let page = try decode()
         let kept = TrashText.usable(page.data)
-        XCTAssertEqual(kept.count, 4)
+        XCTAssertEqual(kept.count, 5)
         XCTAssertFalse(kept.contains { $0.kind == "task" })
     }
 
@@ -128,22 +136,26 @@ final class TrashTests: XCTestCase {
     func testARowNamesTheCustomerThenWhatIsInside() throws {
         let rows = try decode().data
         let en = MessageLocale.en
-        XCTAssertEqual(TrashText.subject(rows[0], locale: en), "Conversation · Dana Whitcomb")
+        XCTAssertEqual(TrashText.subject(rows[0], locale: en), "Conversation, Dana Whitcomb")
         XCTAssertEqual(TrashText.detailLabel(rows[0], locale: en), "12 messages")
         // No name: the number; a note with no text says so.
-        XCTAssertEqual(TrashText.subject(rows[1], locale: en), "Note · (415) 555-0188")
+        XCTAssertEqual(TrashText.subject(rows[1], locale: en), "Note, (415) 555-0188")
         XCTAssertEqual(TrashText.detailLabel(rows[1], locale: en), "No text")
-        XCTAssertEqual(TrashText.detailLabel(rows[2], locale: en), "Missed · Includes a voicemail")
+        XCTAssertEqual(TrashText.detailLabel(rows[2], locale: en), "Missed. Includes a voicemail")
         // No name and no number.
-        XCTAssertEqual(TrashText.subject(rows[3], locale: en), "Voicemail · Unknown contact")
+        XCTAssertEqual(TrashText.subject(rows[3], locale: en), "Voicemail, Unknown contact")
         XCTAssertEqual(TrashText.detailLabel(rows[3], locale: en), "42s voicemail")
+        // A file is its own name, then the customer it belongs to.
+        XCTAssertEqual(TrashText.whoLabel(rows[4], locale: en), "quote.pdf")
+        XCTAssertEqual(TrashText.kindLabel(rows[4], locale: en), "File")
+        XCTAssertEqual(TrashText.detailLabel(rows[4], locale: en), "Dana Whitcomb")
     }
 
     func testDeleteForeverNamesWhatWillBeErased() throws {
         let row = try decode().data[0]
         XCTAssertTrue(
             TrashText.deleteForeverBody(row, locale: MessageLocale.en)
-                .hasPrefix("Conversation · Dana Whitcomb will be erased now")
+                .hasPrefix("Conversation, Dana Whitcomb will be erased now")
         )
     }
 

@@ -117,7 +117,12 @@ object ConversationActionId {
     const val OPT_OUT = "opt-out"
 }
 
-data class OptOutState(val optedOut: Boolean, val carrierEnforced: Boolean)
+data class OptOutState(
+    val optedOut: Boolean,
+    val carrierEnforced: Boolean,
+    /** False for a member who may not text from this number. */
+    val canOptIn: Boolean = true,
+)
 
 /** What this surface can offer at all: an inbox row has no gallery, the thread has no "open". */
 data class ConversationSurface(
@@ -252,7 +257,7 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
         ),
         RecordAction(
             ConversationActionId.OPT_IN, "recordMenu.optIn", ActionGroup.DANGER,
-            allowed = input.optOut?.let { it.optedOut && !it.carrierEnforced } == true,
+            allowed = input.optOut?.let { it.optedOut && !it.carrierEnforced && it.canOptIn } == true,
         ),
         RecordAction(
             ConversationActionId.CARRIER_STOP, "recordMenu.carrierStop", ActionGroup.DANGER,
@@ -500,6 +505,8 @@ data class ContactActionsInput(
     val canDelete: Boolean,
     /** Take a copy of the texts and calls. Only on the contact's own screen. */
     val canExport: Boolean,
+    /** False when the server says this member may not allow texts again. */
+    val canOptIn: Boolean = true,
 )
 
 fun contactActions(input: ContactActionsInput): List<RecordAction> = listOf(
@@ -520,7 +527,7 @@ fun contactActions(input: ContactActionsInput): List<RecordAction> = listOf(
     },
     RecordAction(
         ContactActionId.OPT_IN, "recordMenu.optIn", ActionGroup.DANGER,
-        allowed = input.optedOut && !input.carrierEnforced,
+        allowed = input.optedOut && !input.carrierEnforced && input.canOptIn,
     ),
     RecordAction(
         ContactActionId.CARRIER_STOP, "recordMenu.carrierStop", ActionGroup.DANGER,

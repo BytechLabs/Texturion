@@ -25,19 +25,7 @@ import type { Translated } from "../translated";
  */
 export const calendarFeedEn = {
   sectionTitle: "Calendar",
-  sectionDescription:
-    "See your scheduled tasks in the calendar you already use. Pick one of the two ways below.",
-  twoWayOptionTitle: "Connect Google or Microsoft (two-way)",
-  twoWayOptionPitch:
-    "A change in Loonext or in your calendar shows up in both. Pick this if you use Google Calendar or Microsoft 365.",
-  subscribeOptionTitle: "Subscribe from any calendar app (read-only)",
-  subscribeOptionPitch:
-    "Your tasks appear in your calendar, but changes made there do not come back. Pick this for Apple Calendar or any other app, or if you would rather not connect an account.",
-  subscribeAlternative: "Or subscribe read-only",
-  twoWayOnPhone:
-    "Two-way sync with Google or Microsoft is set up in Loonext on the web, not in this app.",
-  linkChecking: "Checking that the link works…",
-  linkWorking: "Working",
+  sectionDescription: "See your tasks in the calendar you already use.",
   linkBroken: "This link did not work (error {status}). Get a new link and try again.",
   linkUnreachable:
     "Could not reach this link to check it. Check your connection, then try again.",
@@ -47,41 +35,40 @@ export const calendarFeedEn = {
   rotate: "Get a new link",
   revoke: "Turn it off",
   /** The second press. Says what breaks, rather than asking "are you sure". */
-  revokeConfirm: "Turn it off — my calendar stops updating",
 
-  shownOnceTitle: "Copy this link now",
-  shownOnceDetail:
-    "This is the only time you will see it. Paste it into your calendar app to subscribe. Anyone with this link can see your scheduled tasks, so keep it to yourself — if it gets out, get a new link and the old one stops working.",
   copy: "Copy link",
   copied: "Copied",
-  done: "Done",
 
   /** The fact that answers "did I finish setting this up?". */
   lastRead: "Your calendar last checked {when}",
-  neverRead:
-    "Your calendar has not checked yet. It usually takes a few minutes after you subscribe.",
+  neverRead: "Your calendar hasn't picked it up yet. That can take a few minutes.",
 
+  useLink: "Use a calendar link instead",
+  addToGoogle: "Add to Google Calendar",
+  addToApple: "Add to Apple Calendar",
+  linkLabel: "Link for other calendar apps",
+  linkPrivate: "Anyone with this link can see your tasks. We can't show it again later.",
+  rotateTitle: "Get a new link?",
+  rotateBody:
+    "The calendar you added with the old link stops updating. Add the new link the same way.",
+  revokeTitle: "Turn off your calendar?",
+  revokeBody: "Your calendar stops getting your tasks. You can set it up again at any time.",
   failed: "That didn't go through. Try again.",
 
   twoWayDisclosure:
-    "Loonext creates calendar events for scheduled tasks assigned to you and checks those linked events for schedule changes. It never imports unrelated events or invites customers. Connecting revokes your existing read-only calendar feed so each task appears once.",
+    "Change a task's due date in either place, and move booked visits in Planner. Loonext never imports other events or invites customers. Connecting turns off your read-only link, so nothing shows twice.",
 
   googleProvider: "Google Calendar",
   microsoftProvider: "Microsoft 365",
   connectGoogle: "Connect Google Calendar",
   connectMicrosoft: "Connect Microsoft 365",
   connecting: "Opening calendar sign-in…",
-  providerUnavailable: "{provider} is not available in this workspace.",
+  finishing: "Connecting your calendar…",
 
-  connected: "Connected",
   reauthRequired: "Reconnect required",
   disconnected: "Disconnected",
   needsAttention: "Needs attention",
   calendarNamed: "Calendar: {calendar}",
-  verificationLabel: "Verification",
-  synchronizationLabel: "Synchronization",
-  lastVerified: "Last verified {when}",
-  neverVerified: "Not verified yet",
   lastSynced: "Last synced {when}",
   neverSynced: "Not synced yet",
   connectionError:
@@ -177,7 +164,7 @@ export const calendarFeedEn = {
 
   reauthorize: "Reconnect",
   disconnect: "Disconnect",
-  disconnectConfirm: "Disconnect and stop syncing",
+  disconnectTitle: "Disconnect this calendar?",
   connectedToast: "Calendar connected.",
   replacementRequiresDisconnect:
     "A different calendar is already connected. Disconnect it before connecting this one.",
@@ -188,24 +175,11 @@ export const calendarFeedEn = {
   disconnectFailed: "That calendar could not be disconnected. Try again.",
   connectionsLoading: "Loading calendar connections…",
   connectionsLoadFailed: "Your calendar connections could not be loaded.",
-  retryConnections: "Try again",
 } as const;
 
 export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   sectionTitle: "Calendrier",
-  sectionDescription:
-    "Voyez vos tâches planifiées dans le calendrier que vous utilisez déjà. Choisissez l'une des deux façons ci-dessous.",
-  twoWayOptionTitle: "Connecter Google ou Microsoft (bidirectionnel)",
-  twoWayOptionPitch:
-    "Un changement dans Loonext ou dans votre calendrier apparaît des deux côtés. Choisissez cette option si vous utilisez Google Agenda ou Microsoft 365.",
-  subscribeOptionTitle: "S'abonner depuis n'importe quelle application de calendrier (lecture seule)",
-  subscribeOptionPitch:
-    "Vos tâches apparaissent dans votre calendrier, mais les changements qui y sont faits ne reviennent pas. Choisissez cette option pour Calendrier Apple ou toute autre application, ou si vous préférez ne pas connecter de compte.",
-  subscribeAlternative: "Ou s'abonner en lecture seule",
-  twoWayOnPhone:
-    "La synchronisation bidirectionnelle avec Google ou Microsoft se configure dans Loonext sur le web, et non dans cette application.",
-  linkChecking: "Vérification du lien…",
-  linkWorking: "Fonctionne",
+  sectionDescription: "Voyez vos tâches dans le calendrier que vous utilisez déjà.",
   linkBroken: "Ce lien ne fonctionne pas (erreur {status}). Obtenez un nouveau lien et réessayez.",
   linkUnreachable:
     "Impossible de joindre ce lien pour le vérifier. Vérifiez votre connexion, puis réessayez.",
@@ -216,40 +190,41 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   revoke: "Désactiver",
   // The same "say what breaks" rule as the English, kept short enough to fit a
   // button: the consequence, not a confirmation question.
-  revokeConfirm: "Désactiver — mon calendrier cesse de se mettre à jour",
 
-  shownOnceTitle: "Copiez ce lien maintenant",
-  shownOnceDetail:
-    "C'est la seule fois que vous le verrez. Collez-le dans votre application de calendrier pour vous abonner. Toute personne ayant ce lien peut voir vos tâches planifiées, alors gardez-le pour vous — s'il circule, obtenez un nouveau lien et l'ancien cessera de fonctionner.",
   copy: "Copier le lien",
   copied: "Copié",
-  done: "Terminé",
 
   lastRead: "Votre calendrier a vérifié pour la dernière fois {when}",
-  neverRead:
-    "Votre calendrier n'a pas encore vérifié. Cela prend habituellement quelques minutes après l'abonnement.",
+  neverRead: "Votre calendrier ne l'a pas encore lu. Cela peut prendre quelques minutes.",
 
+  useLink: "Utiliser plutôt un lien de calendrier",
+  addToGoogle: "Ajouter à Google Agenda",
+  addToApple: "Ajouter au calendrier Apple",
+  linkLabel: "Lien pour les autres applications de calendrier",
+  linkPrivate:
+    "Toute personne qui a ce lien peut voir vos tâches. Nous ne pourrons plus l'afficher plus tard.",
+  rotateTitle: "Obtenir un nouveau lien ?",
+  rotateBody:
+    "Le calendrier ajouté avec l'ancien lien cesse de se mettre à jour. Ajoutez le nouveau lien de la même façon.",
+  revokeTitle: "Désactiver votre calendrier ?",
+  revokeBody:
+    "Votre calendrier ne reçoit plus vos tâches. Vous pouvez le configurer de nouveau à tout moment.",
   failed: "Ça n'a pas fonctionné. Réessayez.",
 
   twoWayDisclosure:
-    "Loonext crée des événements de calendrier pour les tâches planifiées qui vous sont attribuées et vérifie les changements d'horaire de ces événements liés. Il n'importe jamais les événements sans lien et n'invite jamais de clients. La connexion révoque votre flux de calendrier existant en lecture seule afin que chaque tâche n'apparaisse qu'une fois.",
+    "Changez l'échéance d'une tâche d'un côté ou de l'autre, et déplacez les visites réservées dans le Planificateur. Loonext n'importe jamais d'autres événements et n'invite jamais de clients. La connexion désactive votre lien en lecture seule, pour que rien n'apparaisse deux fois.",
 
   googleProvider: "Google Agenda",
   microsoftProvider: "Microsoft 365",
   connectGoogle: "Connecter Google Agenda",
   connectMicrosoft: "Connecter Microsoft 365",
   connecting: "Ouverture de la connexion au calendrier…",
-  providerUnavailable: "{provider} n'est pas disponible dans cet espace de travail.",
+  finishing: "Connexion de votre calendrier…",
 
-  connected: "Connecté",
   reauthRequired: "Reconnexion requise",
   disconnected: "Déconnecté",
   needsAttention: "Nécessite votre attention",
   calendarNamed: "Calendrier : {calendar}",
-  verificationLabel: "Vérification",
-  synchronizationLabel: "Synchronisation",
-  lastVerified: "Dernière vérification : {when}",
-  neverVerified: "Pas encore vérifié",
   lastSynced: "Dernière synchronisation : {when}",
   neverSynced: "Pas encore synchronisé",
   connectionError:
@@ -351,7 +326,7 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
 
   reauthorize: "Reconnecter",
   disconnect: "Déconnecter",
-  disconnectConfirm: "Déconnecter et arrêter la synchronisation",
+  disconnectTitle: "Déconnecter ce calendrier ?",
   connectedToast: "Calendrier connecté.",
   replacementRequiresDisconnect:
     "Un autre calendrier est déjà connecté. Déconnectez-le avant de connecter celui-ci.",
@@ -364,5 +339,4 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   connectionsLoading: "Chargement des connexions de calendrier…",
   connectionsLoadFailed:
     "Vos connexions de calendrier n'ont pas pu être chargées.",
-  retryConnections: "Réessayer",
 };

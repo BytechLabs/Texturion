@@ -105,7 +105,7 @@ final class OnCallSilenceTests: XCTestCase {
         // Says what is actually lost — the pages reach nothing — and that nobody else
         // finds out, which is the part that makes it a customer problem.
         XCTAssertTrue(warning.contains("go nowhere"), warning)
-        XCTAssertTrue(warning.contains("no one else is told"), warning)
+        XCTAssertTrue(warning.contains("No one else is told"), warning)
         // And offers the way out rather than only the objection.
         XCTAssertTrue(warning.contains("Hand the shift over"), warning)
     }

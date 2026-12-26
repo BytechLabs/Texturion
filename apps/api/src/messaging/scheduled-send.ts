@@ -586,6 +586,30 @@ async function expireStale(
   return expired.length;
 }
 
+/**
+ * Hold every waiting text whose author left the team or may no longer text from that
+ * line, and say so. Holding them here, and not only when each comes due, means the team
+ * hears about it the same minute, with time to take the text over.
+ */
+async function holdTextsWithoutAuthor(env: Env, db: SupabaseClient): Promise<number> {
+  const held = unwrap<ScheduledRow[]>(
+    await db.rpc("api_hold_scheduled_texts_without_author", { p_limit: SCAN_LIMIT }),
+    "hold scheduled texts without their author",
+  );
+  for (const row of held) {
+    // The row is already held and will not come back, so a failed notice must not stop
+    // the run.
+    try {
+      await disclose(env, db, row, "author_lost_access");
+    } catch (error) {
+      void reportHandledFailure(env, "scheduled-send-author-notification", error, {
+        ids: { scheduledMessageId: row.id },
+      });
+    }
+  }
+  return held.length;
+}
+
 export async function runScheduledSendJob(
   env: Env,
   now: Date = new Date(),
@@ -593,7 +617,7 @@ export async function runScheduledSendJob(
 ): Promise<ScheduledSendSummary> {
   const summary: ScheduledSendSummary = {
     sent: 0,
-    held: 0,
+    held: await holdTextsWithoutAuthor(env, db),
     failed: 0,
     expired: await expireStale(env, db, now),
   };

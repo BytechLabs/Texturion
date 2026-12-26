@@ -53,7 +53,7 @@ Team invitations use Supabase Auth to create the verification link and Resend
 to deliver the message. As verified on November 19, 2026, production Supabase
 Auth allows 30 emails per hour project-wide through custom SMTP for messages it
 sends directly, such as signup confirmation and password reset. The production
-email token expiry is one hour. The local SMTP allowance is two emails per hour
+email token expiry is 10 minutes, set in `supabase/config.toml`. The local SMTP allowance is two emails per hour
 when enabled. [Supabase Auth rate limits](https://supabase.com/docs/guides/auth/rate-limits)
 
 The Worker limits bursts to six attempts per minute per workspace and inviter.
@@ -81,11 +81,11 @@ date, so every occurrence of one problem is one PostHog issue. Ids go in
 properties. Ordinary errors set no fingerprint and PostHog groups them by stack. Source
 maps are uploaded for the web app, the API Worker and both mobile apps, so
 their frames read as source. The API Worker is deployed as built, with the
-chunk ids `posthog-cli sourcemap inject` adds, and its maps are uploaded under
+chunk ids `scripts/ci/chunk-ids.mjs` adds, and its maps are uploaded under
 release `loonext-api` at `GIT_SHA`. Every upload needs `POSTHOG_CLI_TOKEN`;
 without it the step warns and the frames are the bundle's. A token that is set
-but revoked or wrong fails the step without failing the deploy, so look for the
-step's annotation on a release run.
+but revoked or wrong fails the `source maps to PostHog` job after the deploy has
+gone out, so that job is red on a release run that shipped.
 
 A notice is sent once, when the condition starts: the request that reaches a
 cap, the transition into a bad state. Requests refused after that send nothing.
@@ -588,7 +588,10 @@ its own dashboard.
   sends no alert for them, so the PostHog rule above does.
 - **GitHub.** Actions emails the user who last changed a scheduled workflow
   when its run fails, and the person who triggered any other run (**Settings →
-  Notifications → Actions**, "only notify for failed workflows"). Dependabot
+  Notifications → Actions**, "only notify for failed workflows"). `ops.yml`
+  runs `scripts/ops/verify-backup-posture.mjs --newest` every morning, so that
+  email also comes when production's newest database backup failed, is missing,
+  is over 30 hours old or could not be read. Dependabot
   alerts and security updates are on, and dependency review fails a pull
   request that adds a high-severity advisory.
 - **Crashes.** PostHog error tracking on every client, plus Google Play
@@ -630,9 +633,8 @@ What that leaves uncovered, plainly:
 - **Call capacity.** Telnyx offers no API or alert for concurrent call legs;
   a refused leg shows as an exception from the call path. The Operations
   dashboard counts our own open calls, not the legs Telnyx allows.
-- **Backups and the Postgres image.** No alert when Supabase backups stop and
-  no notice when it changes its Postgres image: the Backups page is read by
-  hand, and `scripts/pin-postgres-image.mjs` re-pins when Supabase
+- **The Postgres image.** No notice when Supabase changes its Postgres image:
+  `scripts/pin-postgres-image.mjs` re-pins when Supabase
   announces an upgrade.
 - **Deployments.** Cloudflare has no notification for a Worker deployed
   outside `ship.yml`, so the rig's guard is attested only when the rig runs.

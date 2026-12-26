@@ -1,8 +1,10 @@
 name: Rig cloud
 
 # D142: deploys `loonext-rig-edge`, the rig's public door, from main once its
-# own tests pass. Its token, `rig-deploy`, is scoped to the edge Worker alone
-# (docs/RIG.md FA4), so this file can reach neither the guard nor production.
+# own tests pass. It deploys with CF_RIG_EDGE_DEPLOY_TOKEN, a token for the edge
+# Worker alone (docs/RIG.md FA4). Until that secret exists it uses CF_API_TOKEN,
+# the account's shared Workers token, which can deploy any Worker: then only the
+# `main`-only environment and this file's own steps keep it to the edge.
 #
 # UNTIL THE TOKEN EXISTS, IT SKIPS, IT DOES NOT FAIL. The code lands before
 # the token does, and a job that is red on every push for a reason everybody
@@ -63,13 +65,17 @@ jobs:
       - name: Is the deploy token provisioned?
         id: token
         env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          TOKEN: ${{ secrets.CF_RIG_EDGE_DEPLOY_TOKEN || secrets.CF_API_TOKEN }}
+          SCOPED: ${{ secrets.CF_RIG_EDGE_DEPLOY_TOKEN != '' }}
         run: |
-          if [ -n "$CF_API_TOKEN" ]; then
+          if [ -n "$TOKEN" ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
+            if [ "$SCOPED" != "true" ]; then
+              echo "::notice title=Shared Cloudflare token::CF_RIG_EDGE_DEPLOY_TOKEN is not set, so this uses CF_API_TOKEN, which is not limited to the edge Worker (docs/RIG.md FA4)."
+            fi
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Edge not deployed::The rig-cloud environment has no CF_API_TOKEN yet (docs/RIG.md FA4), so nothing was deployed. The tests above still ran."
+            echo "::notice title=Edge not deployed::The rig-cloud environment has no CF_RIG_EDGE_DEPLOY_TOKEN yet (docs/RIG.md FA4), so nothing was deployed. The tests above still ran."
           fi
 
       - if: steps.token.outputs.present == 'true'
@@ -94,7 +100,7 @@ jobs:
       - name: Deploy the edge
         if: steps.token.outputs.present == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_RIG_EDGE_DEPLOY_TOKEN || secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           TELNYX_PUBLIC_KEY: ${{ vars.TELNYX_PUBLIC_KEY }}
           ROBOT_MAIL_ADDRESS: ${{ vars.ROBOT_MAIL_ADDRESS }}
@@ -107,7 +113,7 @@ jobs:
       - name: Sync the edge's secrets
         if: steps.token.outputs.present == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_RIG_EDGE_DEPLOY_TOKEN || secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           TOKEN_SHA256_RIG_API: ${{ secrets.TOKEN_SHA256_RIG_API }}
           TOKEN_SHA256_ROBOT: ${{ secrets.TOKEN_SHA256_ROBOT }}

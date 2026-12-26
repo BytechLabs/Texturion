@@ -164,7 +164,7 @@ struct WeekdayRow: View {
             HStack(spacing: 10) {
                 Toggle(dayName, isOn: $day.enabled)
                     .labelsHidden()
-                    .tint(BrandColor.olive)
+                    .tint(BrandColor.accentMark)
                     .disabled(!enabled)
                 Text(dayName).font(.golos(15))
                 Spacer()

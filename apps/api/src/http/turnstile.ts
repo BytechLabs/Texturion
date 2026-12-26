@@ -1,41 +1,43 @@
-/**
- * The captcha check, once.
- *
- * Two copies of this existed before #232 needed a third — `routes/contact.ts`
- * and `routes/marketing.ts` — and they had already drifted in two ways that
- * make the case better than tidiness does:
- *
- *   * one posted `application/x-www-form-urlencoded` and the other JSON;
- *   * one refused a non-200 from Cloudflare explicitly, the other relied on
- *     the JSON parse to fail and reach the same verdict by accident.
- *
- * Both happen to fail CLOSED today, which is the only reason the drift was
- * harmless — and "harmless because both accidents landed the same way" is not
- * a property anybody checked or would notice changing.
- *
- * The form encoding is Cloudflare's documented shape and is what stays.
- */
+/** The captcha check, shared by every public form that verifies its own token. */
+import type { Env } from "../env";
 
 const TURNSTILE_VERIFY_URL =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
 /**
- * Is this token a real one?
- *
- * FAILS CLOSED on every uncertainty — a non-200, an unparseable body, a
- * network error. A captcha that passes when the verifier is unreachable is a
- * captcha an attacker can disable by making it unreachable, and every caller
- * of this is a public endpoint that spends money or stores a stranger's data.
- *
- * `remoteip` is sent only when the edge actually stamped one. Cloudflare treats
- * a bad remoteip as a failure, so passing the literal string "unknown" would
- * refuse every request from a caller we could not locate.
+ * Cloudflare's published test secrets. Their answers name a placeholder page
+ * and action, so only `success` means anything (the rig uses one).
  */
-export async function verifyTurnstile(
-  secret: string,
-  token: string,
-  ip: string,
-): Promise<boolean> {
+const TEST_SECRET = /^[123]x0+AA$/;
+
+/** What each page passes to Turnstile, so a token works only where it was made. */
+export type TurnstileAction = "contact" | "comparison" | "widget";
+
+export interface TurnstileCheck {
+  secret: string;
+  token: string;
+  /** Sent only when known: Cloudflare refuses a malformed address. */
+  ip: string;
+  action: TurnstileAction;
+  /** The origins that serve the page. Unset ones are skipped. */
+  origins: readonly (string | undefined)[];
+}
+
+/**
+ * The website widget's own captcha keys, or null when they are not both set
+ * and the widget shares the sign-in captcha.
+ */
+export function widgetCaptchaKeys(env: Env): { siteKey: string; secret: string } | null {
+  const { TURNSTILE_WIDGET_SITE_KEY: siteKey, TURNSTILE_WIDGET_SECRET_KEY: secret } = env;
+  return siteKey && secret ? { siteKey, secret } : null;
+}
+
+/**
+ * False on every uncertainty: a non-200, an unparseable body, a network error.
+ * Each caller is a public endpoint that spends money or stores a stranger's data.
+ */
+export async function verifyTurnstile(check: TurnstileCheck): Promise<boolean> {
+  const { secret, token, ip, action, origins } = check;
   try {
     const response = await fetch(TURNSTILE_VERIFY_URL, {
       method: "POST",
@@ -47,8 +49,13 @@ export async function verifyTurnstile(
       }),
     });
     if (!response.ok) return false;
-    const payload = await response.json<{ success?: unknown }>();
-    return payload.success === true;
+    const answer = await response.json<{ success?: unknown; action?: unknown; hostname?: unknown }>();
+    if (answer.success !== true) return false;
+    if (TEST_SECRET.test(secret)) return true;
+    return (
+      answer.action === action &&
+      origins.some((origin) => origin !== undefined && new URL(origin).hostname === answer.hostname)
+    );
   } catch {
     return false;
   }

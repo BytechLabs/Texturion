@@ -91,7 +91,7 @@ describe("row labels", () => {
         },
         t,
       ),
-    ).toBe("Answered · Includes a voicemail");
+    ).toBe("Answered. Includes a voicemail");
     expect(
       detailLabel(
         {
@@ -107,5 +107,26 @@ describe("row labels", () => {
         t,
       ),
     ).toBe("42s voicemail");
+  });
+
+  it("shows a file by its name, then the customer it belongs to", () => {
+    const file = (over: object): TrashRow => ({
+      ...base,
+      kind: "file",
+      file: {
+        contact_name: "Dana Rivera",
+        contact_phone: "+12125550123",
+        file_name: "quote.pdf",
+        content_type: "application/pdf",
+        size_bytes: 2048,
+        ...over,
+      },
+    });
+    expect(kindLabel(file({}), t)).toBe(t("trash.kindFile"));
+    expect(whoLabel(file({}), t)).toBe("quote.pdf");
+    expect(detailLabel(file({}), t)).toBe("Dana Rivera");
+    expect(whoLabel(file({ file_name: null }), t)).toBe(t("trash.kindFile"));
+    expect(detailLabel(file({ contact_name: null }), t)).toBe("(212) 555-0123");
+    expect(detailLabel(file({ contact_name: null, contact_phone: null }), t)).toBe("");
   });
 });

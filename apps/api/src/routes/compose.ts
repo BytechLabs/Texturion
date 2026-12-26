@@ -30,6 +30,7 @@ import {
   formatNanpNumber,
   isTollFreeDestination,
   resolveLocale,
+  roleHasCapability,
   shouldIdentify,
 } from "@loonext/shared";
 import { Hono } from "hono";
@@ -66,7 +67,7 @@ import type { AttachmentSummary, MessageRow } from "../messaging/types";
 import { insertConversationEvents } from './core/events';
 import type { ConversationEventRow } from './core/events';
 import { normalizeNanpPhone } from "./core/phone";
-import { contactNumberOwner, selectedContactNumber } from "./core/contact-number";
+import { contactInTrash, contactNumberOwner, selectedContactNumber } from "./core/contact-number";
 import {
   assertBodyWithinLimit,
   isUniqueViolation,
@@ -136,13 +137,16 @@ interface ContactRow {
   /** #274: the contact's zone, so {job_day}/{job_time} read in THEIR day. */
   timezone: string | null;
   locale: string | null;
+  deleted_at: string | null;
+  /** Set when the contact was deleted forever and only its number is left. */
+  purged_at: string | null;
 }
 
 type Db = ReturnType<typeof getDb>;
 
 /**
- * Resolve the target contact (§5): existing contacts are resurrected
- * (deleted_at cleared — the user explicitly composed to them); missing ones
+ * Resolve the target contact (§5): a contact in the Trash is restored when the
+ * sender may restore records, and refused when they may not; missing ones
  * are created bare (no consent columns — the same posture as a CSV import).
  * Consent is deliberately NOT stamped here (#48): attestation — the contact
  * columns AND the consent_attested audit event, together — is recorded by
@@ -157,6 +161,7 @@ async function resolveComposeContact(
     contactId?: string;
     destination: string;
     origin: "app" | "api";
+    mayRestore: boolean;
   },
 ): Promise<ContactRow> {
   // #274: address + timezone ride along on a query already running, so
@@ -164,7 +169,7 @@ async function resolveComposeContact(
   // literal, not a concatenation — PostgREST infers the row shape from the
   // literal type, and joining two pieces widens it to `string` and loses it.
   const columns =
-    "id,name,consent_source,first_identification_sent_at,address,timezone,locale";
+    "id,name,consent_source,first_identification_sent_at,address,timezone,locale,deleted_at,purged_at";
 
   const contactId = args.contactId ?? (await contactNumberOwner(db, args.companyId, args.destination))?.id;
   if (contactId) {
@@ -180,6 +185,7 @@ async function resolveComposeContact(
     );
     const [contact] = rows;
     if (!contact) throw new ApiError("not_found", "No such contact.");
+    if (contact.deleted_at && !contact.purged_at && !args.mayRestore) throw contactInTrash();
     const [updated] = unwrap<ContactRow[]>(
       await db
         .from("contacts")
@@ -577,6 +583,8 @@ export async function composeConversation(
     contactId: body.contact_id,
     destination,
     origin,
+    // Only an owner or admin can make an API key.
+    mayRestore: origin === "api" || roleHasCapability(c.get("role"), "records.delete"),
   });
   const { conversation, created } = await createOrReuseConversation(db, {
     companyId,

@@ -333,7 +333,7 @@ enum ContactImportKind {
     /// allowed to be, said before it is sent rather than after it is refused.
     var limitsLine: String {
         let unit = self == .csv ? "rows" : "cards"
-        return label + " · up to \(maxRecords.formatted()) " + unit
+        return label + ", up to \(maxRecords.formatted()) " + unit
             + ", " + ContactImport.megabytes(maxBytes)
     }
 
@@ -366,7 +366,7 @@ enum ContactImportKind {
     /// reports both in the same shape; reading them two different ways on one
     /// sheet would make the second look like a different kind of fact.
     func rowLine(_ reported: ImportResult.ImportRowError) -> String {
-        "\(rowWord) \(reported.row) — \(reported.reason)"
+        "\(rowWord) \(reported.row), \(reported.reason)"
     }
 }
 
@@ -384,7 +384,7 @@ extension ImportResult {
             "\(imported) imported",
             "\(updated) updated",
             "\(skipped) skipped",
-        ].joined(separator: " · ")
+        ].joined(separator: ", ")
     }
 }
 
@@ -692,6 +692,7 @@ struct ContactImportConsentSheet: View {
                     Toggle(isOn: $replaceDetails) {
                         Text(AppStrings.translate(appLocale, "contactsTasks.replaceExistingDetails"))
                     }
+                    .tint(BrandColor.accentMark)
                     consequences
                     if let reason = gateReason { gateLine(reason) }
                 }

@@ -29,7 +29,21 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planTaskPlaceholder" to "Choose or add a task",
         "contactsTasks.planTaskSearch" to "Search or type a new task",
         "contactsTasks.planWho" to "Who",
-        "contactsTasks.planDays" to "Days",
+        "contactsTasks.planEarlier" to "Earlier days",
+        "contactsTasks.planLater" to "Later days",
+        "contactsTasks.planAddDay" to "Add a day",
+        "contactsTasks.planAddDayOrPerson" to "Add a day or person",
+        "contactsTasks.planMove" to "Move",
+        "contactsTasks.planMoveDay" to "Move day",
+        "contactsTasks.planMoveDayTitle" to "Move {day}",
+        "contactsTasks.planWhose" to "Whose visits",
+        "contactsTasks.planEverybody" to "Everybody",
+        "contactsTasks.planWhoGoes" to "Who goes",
+        "contactsTasks.planGiveTo" to "Give to {name}",
+        "contactsTasks.planMoveNone" to "Nothing left to move on this day.",
+        "contactsTasks.planTextCustomers" to "Text the customers about the change",
+        "contactsTasks.planMoved" to "Moved to {when}.",
+        "contactsTasks.planGiven" to "{name} has these visits now.",
         "contactsTasks.planFrom" to "From",
         "contactsTasks.planTo" to "To",
         "contactsTasks.planOpenTask" to "Open task",
@@ -119,7 +133,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifLoadingOlder" to "Loading older…",
         "contactsTasks.notifShowOlder" to "Show older",
         "contactsTasks.notifMirrorHint" to
-            "Push and email mirror these · Settings › Notifications",
+            "You can get these by push and email too. Choose in Settings, Notifications.",
         "contactsTasks.notifStateUnread" to "Unread",
         "contactsTasks.notifStateRead" to "Read",
         "contactsTasks.notifNewMessage" to "New message",
@@ -127,21 +141,21 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifAssigned" to "Conversation assigned to you",
         "contactsTasks.notifAssignedFrom" to "{who} assigned to you",
         "contactsTasks.notifTaskAssigned" to "Task assigned to you",
-        "contactsTasks.notifTaskAssignedFrom" to "Task assigned · {who}",
+        "contactsTasks.notifTaskAssignedFrom" to "Task assigned for {who}",
         "contactsTasks.notifMissedCall" to "Missed call",
         "contactsTasks.notifMissedCallFrom" to "Missed call from {who}",
         "contactsTasks.notifMention" to "You were mentioned",
         "contactsTasks.notifWebhookDisabled" to "Loonext paused a webhook",
-        "contactsTasks.notifMentionFrom" to "You were mentioned · {who}",
+        "contactsTasks.notifMentionFrom" to "You were mentioned about {who}",
         "contactsTasks.notifUpdate" to "Update",
-        "contactsTasks.notifUpdateFrom" to "Update · {who}",
+        "contactsTasks.notifUpdateFrom" to "Update about {who}",
         "contactsTasks.notifPausedBoth" to "Notifications are paused",
         "contactsTasks.notifPausedEmail" to "Email alerts are paused",
         "contactsTasks.notifPausedPush" to "Push alerts are paused",
         "contactsTasks.notifPausedStillPush" to " You're still getting push.",
         "contactsTasks.notifPausedResumes" to " They resume {when}.",
         "contactsTasks.notifPausedBody" to
-            "{what} for today — this workspace hit its daily limit.{still}{resumes} " +
+            "{what} for today. This workspace hit its daily limit.{still}{resumes} " +
             "Your messages are all still here.",
 
         // ── Tasks ────────────────────────────────────────────────────────
@@ -239,6 +253,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.onTomorrow" to "tomorrow",
         "contactsTasks.bookTime" to "Book a time",
         "contactsTasks.bookedWhen" to "Booked {when}",
+        "contactsTasks.bookAgain" to "Book again",
         "contactsTasks.dueDate" to "Due date",
         "contactsTasks.addDueDate" to "Add a due date",
         "contactsTasks.addTime" to "Add a time",
@@ -480,7 +495,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importUpdated" to "{count} updated",
         "contactsTasks.importSkipped" to "{count} skipped",
         "contactsTasks.importSkippedRows" to "Skipped rows:",
-        "contactsTasks.importRowLine" to "{word} {row} · {reason}",
+        "contactsTasks.importRowLine" to "{word} {row}, {reason}",
 
         // Duplicates and merging (#246)
         "contactsTasks.duplicatesOnePair" to "These two look like the same customer",
@@ -496,7 +511,7 @@ object ContactsTasksStrings : AppStrings.Section {
             "Merged. This customer is opted out, so nothing sends to either number.",
         "contactsTasks.mergeDialogTitle" to "Merge these two customers",
         "contactsTasks.mergeDialogBody" to
-            "Everything from both — messages, tasks, photos, notes — ends up under " +
+            "Everything from both (messages, tasks, photos, notes) ends up under " +
             "the record you keep. Both phone numbers keep working.",
         "contactsTasks.mergeWhichToKeep" to "Which one to keep",
         "contactsTasks.mergeDirection" to
@@ -564,7 +579,7 @@ object ContactsTasksStrings : AppStrings.Section {
             "Missed calls text the customer back automatically",
         "contactsTasks.dialANumber" to "Dial a number",
         "contactsTasks.readyToRing" to "Ready to ring",
-        "contactsTasks.offlineRetry" to "Offline · retry",
+        "contactsTasks.offlineRetry" to "Offline. Tap to retry.",
         "contactsTasks.ongoing" to "Ongoing",
         "contactsTasks.earlier" to "Earlier",
         "contactsTasks.yesterday" to "Yesterday",
@@ -578,13 +593,13 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.phaseIncoming" to "Incoming call",
         "contactsTasks.phaseCalling" to "Calling…",
         "contactsTasks.phaseActive" to "On a call",
-        "contactsTasks.timerOnHold" to "{timer} · {count} on hold",
+        "contactsTasks.timerOnHold" to "{timer}, {count} on hold",
         "contactsTasks.phaseOnHold" to "On hold",
         "contactsTasks.phaseEnded" to "Call ended",
 
         // The keypad
         "contactsTasks.fromNumber" to "From {number}",
-        "contactsTasks.lineReady" to "Number ready · {number}",
+        "contactsTasks.lineReady" to "Number ready: {number}",
         "contactsTasks.enterANumber" to "Enter a number",
         "contactsTasks.matchNamesFromContacts" to "Match names from your contacts",
         "contactsTasks.sendMessageInstead" to "Send a message instead",
@@ -719,7 +734,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importOptedOutMany" to
             "{count} customers in this file had already opted out",
         "contactsTasks.importConsentRefusedNote" to
-            "Some of these customers have already asked this business to stop texting them. They were imported and their opt-out still stands — your consent statement was not recorded against them.",
+            "Some of these customers have already asked this business to stop texting them. They were imported and their opt-out still stands. Your consent statement was not recorded against them.",
 
         // ── Bulk import: the per-column step (#248 round 3) ──────────────
         // Every column of the file is asked about, including the recognised
@@ -728,17 +743,17 @@ object ContactsTasksStrings : AppStrings.Section {
         // through {answer} rather than retyping it.
         "contactsTasks.importColumnsTitle" to "What is in this file?",
         "contactsTasks.importColumnsLead" to
-            "This import does not guess what a column means — a do-not-contact " +
+            "This import does not guess what a column means. A do-not-contact " +
             "column read as nothing texts somebody who asked this business " +
             "to stop. Say what each column is, or ignore it on purpose.",
         "contactsTasks.importWrongColumn" to
             "If a column marks who must not be texted, choose " +
-            "“{answer}” — ignoring it would text everyone it was protecting.",
+            "“{answer}”. Ignoring it would text everyone it was protecting.",
         "contactsTasks.importConfirm" to "Import",
         "contactsTasks.importUnansweredColumns" to
             "Every column needs an answer before this file can import.",
         "contactsTasks.importNotRecognised" to "Not recognised",
-        "contactsTasks.importRecognisedHeading" to "Recognised — change any that are wrong",
+        "contactsTasks.importRecognisedHeading" to "Recognised. Change any that are wrong",
         "contactsTasks.importDuplicateHint" to
             "Two columns are both marked “{answer}”. A contact has one.",
         "contactsTasks.importChoose" to "Choose…",
@@ -775,12 +790,12 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importPropertiesLead" to
             "These cards carry information this import does not read. A card's " +
             "categories, a note saying they asked us to stop, or a label " +
-            "typed beside a number are where a .vcf says do-not-text — so a " +
+            "typed beside a number are where a .vcf says do-not-text, so a " +
             "property read as nothing texts somebody who asked this business " +
             "to stop.",
         "contactsTasks.importParameterNote" to
             "A name with a “;” in it is a label attached to the property before " +
-            "it, and the label carries free text of its own — “DO NOT CALL” " +
+            "it, and the label carries free text of its own: “DO NOT CALL” " +
             "is one of the things people type there.",
         "contactsTasks.importPropertiesCoarse" to
             "“{answer}” blocks every card carrying that property, whatever it " +
@@ -880,7 +895,21 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planTaskPlaceholder" to "Choisir ou ajouter une tâche",
         "contactsTasks.planTaskSearch" to "Rechercher ou saisir une nouvelle tâche",
         "contactsTasks.planWho" to "Qui",
-        "contactsTasks.planDays" to "Jours",
+        "contactsTasks.planEarlier" to "Jours précédents",
+        "contactsTasks.planLater" to "Jours suivants",
+        "contactsTasks.planAddDay" to "Ajouter un jour",
+        "contactsTasks.planAddDayOrPerson" to "Autre jour ou personne",
+        "contactsTasks.planMove" to "Déplacer",
+        "contactsTasks.planMoveDay" to "Déplacer",
+        "contactsTasks.planMoveDayTitle" to "Déplacer le {day}",
+        "contactsTasks.planWhose" to "Visites de qui",
+        "contactsTasks.planEverybody" to "Tout le monde",
+        "contactsTasks.planWhoGoes" to "Qui y va",
+        "contactsTasks.planGiveTo" to "Donner à {name}",
+        "contactsTasks.planMoveNone" to "Il ne reste rien à déplacer ce jour-là.",
+        "contactsTasks.planTextCustomers" to "Aviser les clients du changement par texto",
+        "contactsTasks.planMoved" to "Déplacé : {when}.",
+        "contactsTasks.planGiven" to "{name} a maintenant ces visites.",
         "contactsTasks.planFrom" to "De",
         "contactsTasks.planTo" to "À",
         "contactsTasks.planOpenTask" to "Ouvrir la tâche",
@@ -974,8 +1003,8 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifLoadingOlder" to "Chargement des précédentes…",
         "contactsTasks.notifShowOlder" to "Voir les précédentes",
         "contactsTasks.notifMirrorHint" to
-            "Les notifications poussées et les courriels reprennent ceci · " +
-            "Paramètres › Notifications",
+            "Vous pouvez aussi les recevoir par notification et par courriel. " +
+            "Choisissez dans Paramètres, Notifications.",
         "contactsTasks.notifStateUnread" to "Non lu",
         "contactsTasks.notifStateRead" to "Lu",
         "contactsTasks.notifNewMessage" to "Nouveau texto",
@@ -983,14 +1012,14 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifAssigned" to "Conversation qui vous est assignée",
         "contactsTasks.notifAssignedFrom" to "{who} vous est assigné",
         "contactsTasks.notifTaskAssigned" to "Tâche qui vous est assignée",
-        "contactsTasks.notifTaskAssignedFrom" to "Tâche assignée · {who}",
+        "contactsTasks.notifTaskAssignedFrom" to "Tâche assignée pour {who}",
         "contactsTasks.notifMissedCall" to "Appel manqué",
         "contactsTasks.notifMissedCallFrom" to "Appel manqué de {who}",
         "contactsTasks.notifMention" to "Vous avez été mentionné",
         "contactsTasks.notifWebhookDisabled" to "Loonext a mis un webhook en pause",
-        "contactsTasks.notifMentionFrom" to "Vous avez été mentionné · {who}",
+        "contactsTasks.notifMentionFrom" to "Vous avez été mentionné au sujet de {who}",
         "contactsTasks.notifUpdate" to "Mise à jour",
-        "contactsTasks.notifUpdateFrom" to "Mise à jour · {who}",
+        "contactsTasks.notifUpdateFrom" to "Nouveauté au sujet de {who}",
         "contactsTasks.notifPausedBoth" to "Les notifications sont en pause",
         "contactsTasks.notifPausedEmail" to "Les alertes par courriel sont en pause",
         "contactsTasks.notifPausedPush" to "Les alertes poussées sont en pause",
@@ -998,7 +1027,7 @@ object ContactsTasksStrings : AppStrings.Section {
             " Vous recevez toujours les notifications poussées.",
         "contactsTasks.notifPausedResumes" to " Elles reprennent {when}.",
         "contactsTasks.notifPausedBody" to
-            "{what} pour aujourd'hui — cet espace de travail a atteint sa limite " +
+            "{what} pour aujourd'hui. Cet espace de travail a atteint sa limite " +
             "quotidienne.{still}{resumes} Vos messages sont tous encore là.",
 
         // ── Tâches ───────────────────────────────────────────────────────
@@ -1033,7 +1062,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.bulkMarkDone" to "Terminer",
         "contactsTasks.tabOpen" to "Ouvertes",
         "contactsTasks.tabDone" to "Terminées",
-        "contactsTasks.assignee" to "Assignée à",
+        "contactsTasks.assignee" to "Responsable",
         "contactsTasks.unassigned" to "Non assignée",
         "contactsTasks.unassign" to "Désassigner",
         "contactsTasks.assignPeople" to "Assigner des personnes…",
@@ -1097,6 +1126,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.onTomorrow" to "demain",
         "contactsTasks.bookTime" to "Planifier une visite",
         "contactsTasks.bookedWhen" to "Planifiée : {when}",
+        "contactsTasks.bookAgain" to "Planifier de nouveau",
         "contactsTasks.dueDate" to "Échéance",
         "contactsTasks.addDueDate" to "Ajouter une échéance",
         "contactsTasks.addTime" to "Ajouter une heure",
@@ -1115,7 +1145,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.labelAddFailed" to "Impossible d'ajouter cette étiquette. Réessayez.",
         "contactsTasks.taskDeleted" to "Tâche supprimée.",
         "contactsTasks.newTaskTitleLabel" to "Que faut-il faire ?",
-        "contactsTasks.newTaskTitlePlaceholder" to "Réparer l'évier de Maria",
+        "contactsTasks.newTaskTitlePlaceholder" to "Réparer l'évier de Maria demain à 9h",
         "contactsTasks.newTaskTitleRequired" to "Donnez un titre à la tâche.",
         "contactsTasks.newTaskCreate" to "Créer la tâche",
         "contactsTasks.newTaskCreating" to "Création…",
@@ -1337,7 +1367,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importUpdated" to "{count} mis à jour",
         "contactsTasks.importSkipped" to "{count} ignorés",
         "contactsTasks.importSkippedRows" to "Lignes ignorées :",
-        "contactsTasks.importRowLine" to "{word} {row} · {reason}",
+        "contactsTasks.importRowLine" to "{word} {row}, {reason}",
 
         // Doublons et fusion (#246)
         "contactsTasks.duplicatesOnePair" to
@@ -1356,7 +1386,7 @@ object ContactsTasksStrings : AppStrings.Section {
             "ou l'autre numéro.",
         "contactsTasks.mergeDialogTitle" to "Fusionner ces deux clients",
         "contactsTasks.mergeDialogBody" to
-            "Tout des deux — textos, tâches, photos, notes — se retrouve sous la " +
+            "Tout des deux (textos, tâches, photos, notes) se retrouve sous la " +
             "fiche que vous gardez. Les deux numéros continuent de fonctionner.",
         "contactsTasks.mergeWhichToKeep" to "Laquelle garder",
         "contactsTasks.mergeDirection" to
@@ -1427,7 +1457,7 @@ object ContactsTasksStrings : AppStrings.Section {
             "Les appels manqués renvoient un texto au client automatiquement",
         "contactsTasks.dialANumber" to "Composer un numéro",
         "contactsTasks.readyToRing" to "Prêt à sonner",
-        "contactsTasks.offlineRetry" to "Hors ligne · réessayer",
+        "contactsTasks.offlineRetry" to "Hors ligne. Touchez pour réessayer.",
         "contactsTasks.ongoing" to "En cours",
         "contactsTasks.earlier" to "Plus tôt",
         "contactsTasks.yesterday" to "Hier",
@@ -1441,13 +1471,13 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.phaseIncoming" to "Appel entrant",
         "contactsTasks.phaseCalling" to "Appel en cours…",
         "contactsTasks.phaseActive" to "En appel",
-        "contactsTasks.timerOnHold" to "{timer} · {count} en attente",
+        "contactsTasks.timerOnHold" to "{timer}, {count} en attente",
         "contactsTasks.phaseOnHold" to "En attente",
         "contactsTasks.phaseEnded" to "Appel terminé",
 
         // Le clavier
         "contactsTasks.fromNumber" to "Depuis {number}",
-        "contactsTasks.lineReady" to "Ligne prête · {number}",
+        "contactsTasks.lineReady" to "Ligne prête : {number}",
         "contactsTasks.enterANumber" to "Entrez un numéro",
         "contactsTasks.matchNamesFromContacts" to "Associer les noms de vos contacts",
         "contactsTasks.sendMessageInstead" to "Envoyer un texto à la place",
@@ -1577,7 +1607,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.importOptedOutMany" to
             "{count} clients de ce fichier s'étaient déjà désabonnés",
         "contactsTasks.importConsentRefusedNote" to
-            "Certains de ces clients ont déjà demandé à cette entreprise de cesser de leur envoyer des textos. Ils ont été importés et leur désabonnement demeure en vigueur — votre déclaration de consentement n'a pas été enregistrée pour eux.",
+            "Certains de ces clients ont déjà demandé à cette entreprise de cesser de leur envoyer des textos. Ils ont été importés et leur désabonnement demeure en vigueur. Votre déclaration de consentement n'a pas été enregistrée pour eux.",
 
         // ── Importation en lot : l'étape par colonne (#248, ronde 3) ─────
         "contactsTasks.importColumnsTitle" to "Qu'y a-t-il dans ce fichier ?",
@@ -1596,7 +1626,7 @@ object ContactsTasksStrings : AppStrings.Section {
             "être importé.",
         "contactsTasks.importNotRecognised" to "Non reconnues",
         "contactsTasks.importRecognisedHeading" to
-            "Reconnues — corrigez celles qui clochent",
+            "Reconnues. Corrigez celles qui clochent",
         "contactsTasks.importDuplicateHint" to
             "Deux colonnes sont toutes deux marquées « {answer} ». Un client " +
             "n'en a qu'un.",

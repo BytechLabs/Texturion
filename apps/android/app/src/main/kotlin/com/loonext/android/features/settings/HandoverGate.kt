@@ -181,6 +181,12 @@ private suspend fun proveFactorThenRetry(
     } catch (cause: Exception) {
         val again = (cause as? ApiException)?.let { HandoverConfirmation.kindOf(it.code) }
             ?: return HandoverOutcome.Failed(cause.userMessage(locale))
+        // An authenticator set up during this sign-in is followed by the emailed code.
+        // Nothing was refused, and the email has not been sent yet.
+        if (again == HandoverConfirmation.Kind.EMAIL) {
+            runCatching { scope.repo.requestHandoverCode(scope.companyId, proof.action) }
+            return HandoverOutcome.NeedsCode(again, refused = false)
+        }
         // Still refused with a proof this fresh — a clock a long way out, or a factor
         // that is not the one this workspace is asking about. Say so once and stop:
         // proving again from here would be this same paragraph forever.

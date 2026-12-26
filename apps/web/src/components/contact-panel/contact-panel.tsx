@@ -253,7 +253,7 @@ export function ContactPanel({
                 <p className="basis-full text-xs text-muted-foreground">
                   {t("contacts.carrierOptOutNote")}
                 </p>
-              ) : (
+              ) : (contact.can_opt_in !== false && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -272,7 +272,7 @@ export function ContactPanel({
                     ? t("contacts.working")
                     : t("contacts.markOptedIn")}
                 </Button>
-              )}
+              ))}
             </div>
           )}
         </RecordSection>
@@ -404,7 +404,7 @@ function Preferences({
         (row) => row.id === conversation.lead_source_id,
       )?.name
     : undefined;
-  const summary = [language, source].filter(Boolean).join(" · ");
+  const summary = [language, source].filter(Boolean).join(", ");
 
   return (
     <section aria-label={t("contacts.preferencesGroup")} className="space-y-1.5">

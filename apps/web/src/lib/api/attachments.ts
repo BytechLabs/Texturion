@@ -322,9 +322,8 @@ export function useUploadNoteFiles() {
 }
 
 /**
- * DELETE /v1/attachments/:id — soft-delete one live GENERIC (note/legacy-task)
- * attachment (D19; the D19 sweep hard-deletes later). D30: deleting files is
- * how an owner frees plan storage, so this affordance matters. MMS media is
+ * DELETE /v1/attachments/:id — move one live GENERIC (note/legacy-task)
+ * attachment to the Trash, where it waits 30 days (D19). MMS media is
  * NOT deletable — the route only touches the generic table (a conversation's
  * carrier record stays intact); callers gate the control by source.
  *
@@ -346,6 +345,7 @@ export function useDeleteAttachment() {
       forgetDeletedAttachment(queryClient, companyId, attachmentId);
       hideFileFromThread(queryClient, companyId, attachmentId);
       void queryClient.invalidateQueries({ queryKey: [companyId, "tasks"] });
+      void queryClient.invalidateQueries({ queryKey: [companyId, "trash"] });
       void queryClient.invalidateQueries({
         queryKey: [companyId, "conversations", "attachments"],
       });

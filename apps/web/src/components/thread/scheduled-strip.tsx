@@ -140,7 +140,7 @@ function ScheduledRow({
           <span className="font-medium text-foreground">
             {held ? t("tasks.scheduledWaiting") : sendAtLabel(row, t)}
           </span>
-          {" — "}
+          {". "}
           {row.body}
         </button>
         {/* The reason, in ONE sentence chosen by the shared module. Not

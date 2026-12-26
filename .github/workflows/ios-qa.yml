@@ -59,6 +59,8 @@ jobs:
       QA_IOS_RUNTIME: ${{ inputs.runtime }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Select Xcode 26 and an installed iPhone runtime
         run: |
@@ -93,12 +95,13 @@ jobs:
           xcrun simctl list devices available | grep "$UDID"
           echo "QA_SIMULATOR=$UDID" >> "$GITHUB_ENV"
 
-      - name: Generate project and install fixture dependency
+      - name: Install XcodeGen and the fixture's WebSocket library
         run: |
-          brew install xcodegen
-          xcodegen generate
-          npm install --prefix "$RUNNER_TEMP/ios-qa-node" --no-audit --no-fund --ignore-scripts ws@8.21.0
-          echo "NODE_PATH=$RUNNER_TEMP/ios-qa-node/node_modules" >> "$GITHUB_ENV"
+          bash ../../.github/scripts/install-tool.sh xcodegen
+          bash ../../.github/scripts/install-tool.sh ws
+
+      - name: Generate project
+        run: xcodegen generate
 
       - name: Verify Release endpoints
         run: |

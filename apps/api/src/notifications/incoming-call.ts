@@ -210,6 +210,7 @@ async function deliverIncomingCallPush(
     .from("push_subscriptions")
     .select("id,user_id,endpoint,p256dh,auth,locale")
     .in("user_id", pushUserIds)
+    .contains("push_workspaces", [input.companyId])
     // #30 defensive bound, PER RECIPIENT (#267): each user is capped at 10
     // live subscriptions, and bounding the whole fan-out at 50 instead meant a
     // big enough crew stopped ringing its longest-tenured members entirely —
@@ -306,6 +307,7 @@ async function deliverIncomingCallPush(
     .from("device_push_tokens")
     .select("id,user_id,platform,token,locale")
     .in("user_id", pushUserIds)
+    .contains("push_workspaces", [input.companyId])
     // #30-style defensive bound, ten devices PER recipient (#267).
     .order("created_at", { ascending: false })
     .limit(pushUserIds.length * MAX_TARGETS_PER_USER);

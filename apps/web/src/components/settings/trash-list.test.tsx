@@ -142,4 +142,25 @@ describe(TrashList, () => {
       id: "c-1",
     });
   });
+
+  it("restores a deleted file by its name", () => {
+    state.rows = [{
+      kind: "file",
+      id: "f-1",
+      deleted_at: new Date().toISOString(),
+      deleted_by_user_id: "u-2",
+      purge_after: inDays(29),
+      file: {
+        contact_name: null,
+        contact_phone: "+12125550123",
+        file_name: "quote.pdf",
+        content_type: "application/pdf",
+        size_bytes: 2048,
+      },
+    }];
+    render(<TrashList />);
+    expect(screen.getByText("quote.pdf")).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: /restore/i }));
+    expect(restoreMutate.mock.calls[0][0]).toEqual([{ kind: "file", id: "f-1" }]);
+  });
 });

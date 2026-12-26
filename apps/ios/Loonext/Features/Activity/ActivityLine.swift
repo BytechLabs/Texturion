@@ -272,15 +272,16 @@ private func activityCallSentence(_ item: ActivityItem, _ locale: String?) -> St
     if talked > 0 {
         parts.append(activitySay(locale, "activity.callTalked", ["duration": formatCallDuration(talked, locale: locale)]))
     }
-    if let why = callEndReason(activityText(payload, "ended_reason"), locale) {
-        parts.append(why)
-    }
-    return parts.joined(separator: " · ")
+    return activityWithWhy(
+        parts.joined(separator: ", "),
+        callEndReason(activityText(payload, "ended_reason"), locale)
+    )
 }
 
+/// The reason is a sentence of its own, so it follows a full stop.
 private func activityWithWhy(_ text: String, _ why: String?) -> String {
     guard let why else { return text }
-    return "\(text) · \(why)"
+    return "\(text). \(why)"
 }
 
 /// #725: a step on a call's own timeline, or nil when the kind is not one.
@@ -320,10 +321,10 @@ private func activityCallStepSentence(
         if seconds > 0 {
             parts.append(activitySay(locale, "activity.stepLasted", ["duration": formatCallDuration(seconds, locale: locale)]))
         }
-        if let why = callEndReason(activityText(payload, "reason"), locale) {
-            parts.append(why)
-        }
-        return parts.joined(separator: " · ")
+        return activityWithWhy(
+            parts.joined(separator: ", "),
+            callEndReason(activityText(payload, "reason"), locale)
+        )
     default:
         return nil
     }
@@ -495,10 +496,7 @@ private func activityTextOutSentence(_ payload: [String: JSONValue], _ locale: S
         return activitySay(locale, "activity.textOut")
     }
     let sent = activitySay(locale, "activity.textOutAutomated")
-    guard let which = messageAutomationName(activityText(payload, "automation"), locale) else {
-        return sent
-    }
-    return "\(sent) · \(which)"
+    return activityWithWhy(sent, messageAutomationName(activityText(payload, "automation"), locale))
 }
 
 /// Who did it: a member by name, or the customer, an automation, or Loonext itself.

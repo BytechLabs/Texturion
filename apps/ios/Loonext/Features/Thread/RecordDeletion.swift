@@ -8,6 +8,7 @@ enum TrashKind: String, Sendable {
     case call
     case voicemail
     case contact
+    case file
 }
 
 struct TrashLinkedTask: Codable, Identifiable, Sendable {
@@ -116,6 +117,13 @@ enum RecordDeletion {
         MemberRole.has(role, Capability.recordsDelete)
     }
 
+    /// A file may be deleted by whoever added it, or whoever may delete records.
+    /// The server checks the same.
+    static func canDeleteFile(role: String?, meUserId: String, uploadedBy: String?) -> Bool {
+        canDelete(role: role)
+            || (uploadedBy == meUserId && MemberRole.has(role, Capability.conversationsNote))
+    }
+
     /// A text the carrier has taken. Deleting it removes it from Loonext only,
     /// so it is the one message that gets a confirmation saying the customer
     /// still has it. A failed or queued send never reached them.
@@ -144,7 +152,7 @@ enum RecordDeletion {
         case .conversation: return "thread.conversationRestored"
         case .call: return "thread.callRestored"
         case .voicemail: return "thread.voicemailRestored"
-        case .contact: return "trash.restored"
+        case .contact, .file: return "trash.restored"
         }
     }
 

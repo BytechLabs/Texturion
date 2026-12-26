@@ -302,7 +302,7 @@ final class MessagingTimelineTests: XCTestCase {
                 "outcome": .string("answered"),
                 "forward_seconds": .number(272),
             ]),
-            "You called · 4m 32s"
+            "You called, 4m 32s"
         )
         XCTAssertEqual(
             callLine(["direction": .string("outbound"), "outcome": .string("answered")]),
@@ -339,7 +339,7 @@ final class MessagingTimelineTests: XCTestCase {
                 "outcome": .string("answered"),
                 "forward_seconds": .number(272),
             ]),
-            "Call answered · 4m 32s"
+            "Call answered, 4m 32s"
         )
         XCTAssertEqual(
             callLine(["direction": .string("inbound"), "outcome": .string("answered")]),
@@ -365,7 +365,7 @@ final class MessagingTimelineTests: XCTestCase {
                 "outcome": .string("voicemail"),
                 "voicemail_seconds": .number(45),
             ]),
-            "Left a voicemail · 45s"
+            "Left a voicemail, 45s"
         )
         XCTAssertEqual(
             callLine(["kind": .string("voicemail"), "outcome": .string("voicemail")]),

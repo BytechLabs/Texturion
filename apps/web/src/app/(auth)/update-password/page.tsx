@@ -24,6 +24,7 @@ import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { authErrorMessage } from "@/lib/auth/messages";
 import { needsStepUp } from "@/lib/auth/mfa-step-up";
+import { safeNextPath } from "@/lib/auth/redirects";
 import { useSessionState } from "@/lib/auth/use-session-ready";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
@@ -100,7 +101,7 @@ export default function UpdatePasswordPage() {
       return;
     }
     toast(t("onboarding.passwordUpdated"));
-    router.replace("/for-you");
+    router.replace(safeNextPath(new URLSearchParams(window.location.search).get("next")));
     router.refresh();
   }
 

@@ -32,13 +32,13 @@ object TrashStrings : AppStrings.Section {
         "trash.deleteCallOnly" to "Delete call only",
         "trash.deleteCallAndJob" to "Delete call and task",
         "trash.description" to
-            "Deleted conversations, messages, calls and voicemails wait here for 30 days, then they're erased for good.",
+            "Deleted contacts, conversations, messages, calls, voicemails and files wait here for 30 days, then they're erased for good.",
         "trash.loadFailed" to
             "Couldn't load the Trash.",
         "trash.emptyTitle" to
             "The Trash is empty",
         "trash.emptyBody" to
-            "When someone deletes a conversation, message, call or voicemail, it waits here for 30 days.",
+            "When someone deletes a contact, conversation, message, call, voicemail or file, it waits here for 30 days.",
         "trash.kindConversation" to
             "Conversation",
         "trash.kindMessage" to
@@ -48,6 +48,7 @@ object TrashStrings : AppStrings.Section {
         "trash.kindCall" to
             "Call",
         "trash.kindContact" to "Contact",
+        "trash.kindFile" to "File",
         "trash.contactDeleted" to "Contact moved to Trash",
         "trash.kindVoicemail" to
             "Voicemail",
@@ -129,13 +130,13 @@ object TrashStrings : AppStrings.Section {
         "trash.deleteCallOnly" to "Supprimer l’appel seulement",
         "trash.deleteCallAndJob" to "Supprimer l’appel et la tâche",
         "trash.description" to
-            "Les conversations, messages, appels et messages vocaux supprimés attendent ici pendant 30 jours, puis ils sont effacés définitivement.",
+            "Les contacts, conversations, messages, appels, messages vocaux et fichiers supprimés attendent ici pendant 30 jours, puis ils sont effacés définitivement.",
         "trash.loadFailed" to
             "Impossible de charger la corbeille.",
         "trash.emptyTitle" to
             "La corbeille est vide",
         "trash.emptyBody" to
-            "Quand quelqu'un supprime une conversation, un message, un appel ou un message vocal, il attend ici pendant 30 jours.",
+            "Quand quelqu'un supprime un contact, une conversation, un message, un appel, un message vocal ou un fichier, il attend ici pendant 30 jours.",
         "trash.kindConversation" to
             "Conversation",
         "trash.kindMessage" to
@@ -145,6 +146,7 @@ object TrashStrings : AppStrings.Section {
         "trash.kindCall" to
             "Appel",
         "trash.kindContact" to "Contact",
+        "trash.kindFile" to "Fichier",
         "trash.contactDeleted" to "Contact déplacé dans la corbeille",
         "trash.kindVoicemail" to
             "Message vocal",

@@ -20,7 +20,7 @@ import {
   telnyxError,
   TelnyxMock,
 } from "./test-support";
-import { cancelTextEnablement, mapHostedStatus, MAX_ENABLEMENT_ATTEMPTS, resumeTextEnablement } from './text-enablement';
+import { cancelTextEnablement, mapHostedStatus, MAX_ENABLEMENT_ATTEMPTS, reconcileTextEnablement, resumeTextEnablement } from './text-enablement';
 import type { TextEnablementOrderRow } from './text-enablement';
 import { completeEnv, stubFetch } from "../test/support";
 
@@ -415,6 +415,57 @@ describe("resumeTextEnablement — S2b document attach", () => {
     expect(result.telnyx_hosted_number_id).toBe("hn-1");
     const phoneRow = rest.rows("phone_numbers").find((n) => n.id === phone.id);
     expect(phoneRow?.status).toBe("active");
+  });
+});
+
+describe("when an order ends", () => {
+  it("records a failure when the number is already live on another row", async () => {
+    const { env, rest, telnyx } = setup();
+    const { order, phone } = seedHosted(rest, { telnyx_hosted_order_id: "ho-1" });
+    telnyx.on("GET", /^\/v2\/messaging_hosted_number_orders\/ho-1$/, () => ({
+      data: { id: "ho-1", status: "successful" },
+    }));
+    stubFetch(
+      (url, request) =>
+        request.method === "PATCH" && url.pathname === "/rest/v1/phone_numbers"
+          ? Response.json(
+              { code: "23505", message: "duplicate key", details: null, hint: null },
+              { status: 409 },
+            )
+          : undefined,
+      rest.route(),
+      telnyx.route(),
+    );
+
+    const result = await resumeTextEnablement(env, order);
+    expect(result.status).toBe("failed");
+    expect(result.last_error).toContain("already in service");
+    expect(result.completed_at).toBeNull();
+    expect(rest.rows("phone_numbers").find((n) => n.id === phone.id)?.status).toBe(
+      "provisioning",
+    );
+  });
+
+  it("cancels an overdue order after polling, and keeps one the carrier accepted", async () => {
+    const { env, rest, telnyx } = setup();
+    const past = new Date(Date.now() - 1000).toISOString();
+    seedHosted(rest, { telnyx_hosted_order_id: "ho-idle", expires_at: past });
+    seedHosted(
+      rest,
+      { telnyx_hosted_order_id: "ho-accepted", expires_at: past, phone_e164: "+13035550001" },
+    );
+    telnyx.on("GET", /ho-idle$/, () => ({ data: { id: "ho-idle", status: "pending" } }));
+    telnyx.on("GET", /ho-accepted$/, () => ({
+      data: { id: "ho-accepted", status: "loa_file_successful" },
+    }));
+    telnyx.on("DELETE", /ho-idle$/, () => ({ data: {} }));
+
+    const summary = await reconcileTextEnablement(env);
+    expect(summary.expired).toBe(1);
+    const status = (id: string) =>
+      rest.rows("text_enablement_orders").find((o) => o.telnyx_hosted_order_id === id)?.status;
+    expect(status("ho-idle")).toBe("cancelled");
+    expect(status("ho-accepted")).toBe("in-progress");
   });
 });
 

@@ -76,11 +76,11 @@ class ContactCallsLogicTest {
         assertEquals("Voicemail", contactCallOutcomeLabel(call(outcome = "voicemail")))
         assertEquals("Answered", contactCallOutcomeLabel(call(outcome = "answered")))
         assertEquals(
-            "Answered · 4m 32s",
+            "Answered, 4m 32s",
             contactCallOutcomeLabel(call(outcome = "answered", forwardSeconds = 272)),
         )
         assertEquals(
-            "You called · 58s",
+            "You called, 58s",
             contactCallOutcomeLabel(
                 call(outcome = "answered", direction = "outbound", forwardSeconds = 58),
             ),
@@ -101,7 +101,7 @@ class ContactCallsLogicTest {
     @Test
     fun `#191 an answered call names the acting placer or answerer`() {
         assertEquals(
-            "Sam called · 3m 12s",
+            "Sam called, 3m 12s",
             contactCallOutcomeLabel(
                 call(
                     outcome = "answered",
@@ -112,7 +112,7 @@ class ContactCallsLogicTest {
             ),
         )
         assertEquals(
-            "Answered by Sam · 4m 32s",
+            "Answered by Sam, 4m 32s",
             contactCallOutcomeLabel(
                 call(
                     outcome = "answered",
@@ -207,8 +207,8 @@ class ContactCallsLogicTest {
         val locale = MessageLocale.FR_CA
         val missed = call(outcome = "missed").copy(ended_reason = "caller_hung_up")
         val answered = call(outcome = "answered", forwardSeconds = 66, answeredByName = "Sam")
-        assertEquals("Manqué · L'appelant a raccroché", contactCallOutcomeLabel(missed, locale))
-        assertEquals("Répondu par Sam · 1 min 6 s", contactCallOutcomeLabel(answered, locale))
+        assertEquals("Manqué. L'appelant a raccroché", contactCallOutcomeLabel(missed, locale))
+        assertEquals("Répondu par Sam, 1 min 6 s", contactCallOutcomeLabel(answered, locale))
         assertEquals("1 min 6 s", contactCallDuration(66, locale))
     }
 }

@@ -71,7 +71,7 @@ enum ThreadStrings {
             "quotes.chasing":
                 "Chasing",
             "quotes.chaseNote":
-                "Chase the {amount} quote — {description}",
+                "Chase the {amount} quote: {description}",
             "quotes.newQuote":
                 "New quote",
             "quotes.sendFor":
@@ -175,7 +175,7 @@ enum ThreadStrings {
             "thread.add": "Add",
             "thread.didYouMean": "Did you mean “{name}”?",
             "thread.tagsLocked":
-                "No tag by that name. Ask an admin to add it — this workspace keeps "
+                "No tag by that name. Ask an admin to add it. This workspace keeps "
                 + "a set list.",
             "thread.noTagsCreate": "No tags yet. Create the first one above.",
             "thread.noTagsAdmin": "No tags yet. An admin adds the first one.",
@@ -245,16 +245,16 @@ enum ThreadStrings {
             "thread.whyOptional": "Why? (optional)",
             "thread.returnDateTime": "Return date and time",
             "thread.snoozeExplainer":
-                "It comes back to your inbox then — and immediately if the customer "
+                "It comes back to your inbox then, and immediately if the customer "
                 + "replies before that.",
             "thread.followUpExplainer":
-                "It comes back then as something to chase — unless they reply first, "
+                "It comes back then as something to chase, unless they reply first, "
                 + "in which case there is nothing to chase and the reminder "
                 + "disappears.",
 
             // --- Pinned ----------------------------------------------------------
             "thread.pinned": "Pinned",
-            "thread.pinnedCount": "Pinned · {count}",
+            "thread.pinnedCount": "Pinned ({count})",
             "thread.pinnedJump": "Jump to pinned message",
             "thread.collapsePinned": "Collapse pinned",
             "thread.expandPinned": "Expand pinned",
@@ -271,7 +271,7 @@ enum ThreadStrings {
             "thread.messageSenderContact": "Contact",
             // #725: what stands where a teammate's name would on an automated text.
             "thread.sentAutomatically": "Sent automatically",
-            "thread.sentAutomaticallyBy": "Sent automatically · {automation}",
+            "thread.sentAutomaticallyBy": "Sent automatically: {automation}",
             "thread.automationAwayReply": "Away reply",
             "thread.automationHelpReply": "Help reply",
             "thread.automationOffRamp": "Moved-number reply",
@@ -287,9 +287,10 @@ enum ThreadStrings {
             "thread.hasTask": "Has a task",
             "thread.openTheTask": "Open the task",
             "thread.goToMessage": "Go to that message",
-            "thread.photoUnavailable": "Photo unavailable · tap to retry",
+            "thread.photoUnavailable": "Photo unavailable. Tap to retry.",
             "thread.copyText": "Copy text",
             "thread.done": "Done",
+            "thread.doneBy": "Done by {name}",
             "thread.retrySend": "Retry send",
             "thread.makeTask": "Make a task",
 
@@ -315,8 +316,8 @@ enum ThreadStrings {
             "thread.notesPlaceholder":
                 "Gate code, dog's name, preferred arrival window…",
             "thread.saveFailed": "Couldn't save. Check your connection.",
-            "thread.leadFromLine": "{name} · the number they called",
-            "thread.leadSaidSo": "{name} · somebody said so",
+            "thread.leadFromLine": "{name}, the number they called",
+            "thread.leadSaidSo": "{name}, somebody said so",
             "thread.leadAsk": "Not asked yet. Ask them how they heard about you.",
             "thread.addLeadSource": "Add a source",
             "thread.dontKnow": "Don't know",
@@ -362,8 +363,8 @@ enum ThreadStrings {
             "thread.addingFiles": "Adding files…",
             "thread.deleteFile": "Delete file",
             "thread.deleteFileTitle": "Delete this file?",
-            "thread.deleteFileNamedBody": "\"{name}\" is removed for everyone on the crew. This can't be undone.",
-            "thread.deleteFileBody": "This file is removed for everyone on the crew. This can't be undone.",
+            "thread.deleteFileNamedBody": "\"{name}\" is removed for everyone on the crew. An owner or admin can restore it from the Trash for 30 days.",
+            "thread.deleteFileBody": "This file is removed for everyone on the crew. An owner or admin can restore it from the Trash for 30 days.",
             "thread.reportFileTitle": "Report this file?",
             "thread.reportFileBody":
                 "Nobody on your team will be able to open {name} until an owner or "
@@ -431,10 +432,10 @@ enum ThreadStrings {
                 "Say what was agreed after the call. Lou writes your words down for "
                 + "you to check before you post the note.",
             "thread.wrapUpTranscribing": "Writing down what you said…",
-            "thread.wrapUpGoAhead": "Go ahead — let go when you're done",
-            "thread.wrapUpGoAheadLeft": "Go ahead — {seconds}s left",
+            "thread.wrapUpGoAhead": "Go ahead. Let go when you're done",
+            "thread.wrapUpGoAheadLeft": "Go ahead, {seconds}s left",
             "thread.wrapUpTooShort":
-                "Hold the mic while you talk — that was too short to write down.",
+                "Hold the mic while you talk. That was too short to write down.",
 
             // --- Mentions ---------------------------------------------------------------
             "thread.mentionTeammate": "Mention a teammate",
@@ -455,7 +456,7 @@ enum ThreadStrings {
             "thread.noTemplates": "No saved replies yet. Add them in Settings.",
             "thread.nothingMatches": "Nothing matches.",
             "thread.templateHint":
-                "Type / in the composer to open these inline · shared with the crew",
+                "Type / in the composer to open these inline. They are shared with the crew.",
             "thread.searchTemplates": "Search templates…",
             "thread.insert": "Insert",
 
@@ -554,7 +555,7 @@ enum ThreadStrings {
             "thread.mergeBusinessName": "Your business name",
             "thread.mergeOurNumber": "The number they reply to",
             "thread.serverOnlyTokensNote": "The day and time fill in when you send.",
-            "thread.mmsSegments": "MMS · sent in {count} parts",
+            "thread.mmsSegments": "MMS, sent in {count} parts",
             "thread.sentInOnePart": "Sent in 1 part",
             "thread.sentInParts": "Sent in {count} parts",
             "thread.scheduledConfirm": "Sending {when}.",
@@ -650,7 +651,7 @@ enum ThreadStrings {
             "thread.signedOut": "You're signed out.",
             "thread.cantReachLoonext": "Can't reach Loonext. Check your connection.",
             "thread.outboxStale":
-                "Queued for over a day. The conversation may have moved on — send "
+                "Queued for over a day. The conversation may have moved on. Send "
                 + "it now, or delete it.",
             "thread.outboxCannotSave": "Could not save this message to send. Try again.",
             "thread.outboxMediaLost":
@@ -673,12 +674,12 @@ enum ThreadStrings {
             "thread.snoozeWhenDate": "{date}",
             "thread.snoozeLeadBack": "Back {when}",
             "thread.snoozeLeadChase": "Chase {when}",
-            "thread.snoozeLeadSnoozedToast": "Snoozed — back {when}",
-            "thread.snoozeLeadRemindToast": "I'll remind you — back {when}",
+            "thread.snoozeLeadSnoozedToast": "Snoozed, back {when}",
+            "thread.snoozeLeadRemindToast": "I'll remind you, back {when}",
             "thread.reminderCancelled": "Reminder cancelled.",
             "thread.backInYourInbox": "Back in your inbox.",
             "thread.audioMessage": "Audio message",
-            "thread.audioUnavailable": "Audio unavailable · tap to retry",
+            "thread.audioUnavailable": "Audio unavailable. Tap to retry.",
             "thread.louPausedForBilling":
                 "Lou is paused while the subscription is sorted out. An owner can "
                 + "fix that in Billing.",
@@ -723,30 +724,30 @@ enum ThreadStrings {
             "thread.sysPaymentRefundedGeneric": "The money went back to them",
             "thread.sysPaymentDisputed": "Their bank pulled back {amount}",
             "thread.sysPaymentDisputedGeneric": "Their bank pulled this payment back",
-            "thread.sysPaymentWithDescription": "{line} — {description}",
+            "thread.sysPaymentWithDescription": "{line}: {description}",
             "thread.sysMediaDownloadFailed": "An attachment could not be downloaded. Ask the sender to resend it.",
             "thread.sysMediaTooLarge":
-                "A file this customer sent was too big to save — ask them to send a "
+                "A file this customer sent was too big to save. Ask them to send a "
                 + "smaller one",
             "thread.sysMediaEmpty":
-                "A file this customer sent arrived empty — ask them to send it "
+                "A file this customer sent arrived empty. Ask them to send it "
                 + "again",
             "thread.sysMediaTypeMismatch":
                 "A file this customer sent wasn't the kind of file it claimed to "
                 + "be, so it wasn't saved",
             "thread.sysMediaUnsafe":
                 "A file this customer sent had something unsafe inside it, so it "
-                + "wasn't saved — ask them for a photo or a plain PDF",
+                + "wasn't saved. Ask them for a photo or a plain PDF",
             "thread.sysMediaUnreadable":
-                "A file this customer sent couldn't be checked, so it wasn't saved "
-                + "— ask them to send it again",
+                "A file this customer sent couldn't be checked, so it wasn't saved. "
+                + "Ask them to send it again",
             "thread.sysMediaTooManyKept":
-                "This message came with more files than we can save — the first "
+                "This message came with more files than we can save. The first "
                 + "{kept} were kept",
             "thread.sysMediaTooMany":
                 "This message came with more files than we can save",
             "thread.sysMediaUnsupported":
-                "A file this customer sent can't be shown here — ask them to send a "
+                "A file this customer sent can't be shown here. Ask them to send a "
                 + "photo or a PDF",
             "thread.sysCalledNoAnswer": "Called, no answer",
             "thread.sysYouCalled": "You called",
@@ -758,7 +759,7 @@ enum ThreadStrings {
             "thread.sysMissedCall": "Missed call",
             "thread.sysAnsweredBy": "Call answered by {name}",
             "thread.sysAnswered": "Call answered",
-            "thread.sysWithDuration": "{line} · {duration}",
+            "thread.sysWithDuration": "{line}, {duration}",
             "domain.catchUpSectionAsked": "What they asked",
             "domain.catchUpSectionWeSaid": "What we said",
             "domain.catchUpSectionOpen": "Still open",
@@ -778,7 +779,7 @@ enum ThreadStrings {
                 "This conversation is marked as spam, so Lou skips it. Unmark it to ask "
                 + "for a catch-up.",
             "thread.summaryTooShort":
-                "There isn't much here yet — reading the conversation is quicker than a "
+                "There isn't much here yet. Reading the conversation is quicker than a "
                 + "catch-up.",
             "thread.summaryOverCap":
                 "This month's catch-ups are used up. They start again next month. "
@@ -789,7 +790,7 @@ enum ThreadStrings {
                 "Nothing Lou wrote checked out against the conversation, so it said "
                 + "nothing. Read the conversation.",
             "thread.summaryForbidden":
-                "Your role can't ask for catch-ups — they spend the workspace's "
+                "Your role can't ask for catch-ups. They spend the workspace's "
                 + "shared AI budget. An owner or admin can change that, and the "
                 + "conversation is all here.",
             "thread.summaryNotFound":
@@ -819,8 +820,8 @@ enum ThreadStrings {
                 "Wrap-up dictation is turned off for this workspace. Settings, AI "
                 + "turns it back on.",
             "thread.wrapUpFailOverCap":
-                "This month's dictation is used up. It starts again next month — "
-                + "type the note in the meantime.",
+                "This month's dictation is used up. It starts again next month. "
+                + "Type the note in the meantime.",
             "thread.wrapUpFailUnreachable":
                 "Couldn't reach Lou just now. Try again, or type the note.",
             "thread.wrapUpFailUnusable":
@@ -874,7 +875,7 @@ enum ThreadStrings {
             "quotes.chasing":
                 "Relance prévue",
             "quotes.chaseNote":
-                "Relancer le devis de {amount} — {description}",
+                "Relancer le devis de {amount} : {description}",
             "quotes.newQuote":
                 "Faire un devis",
             "quotes.sendFor":
@@ -977,7 +978,7 @@ enum ThreadStrings {
             "thread.didYouMean": "Vouliez-vous dire « {name} » ?",
             "thread.tagsLocked":
                 "Aucune étiquette de ce nom. Demandez à un administrateur de "
-                + "l'ajouter — cet espace de travail garde une liste fixe.",
+                + "l'ajouter. Cet espace de travail garde une liste fixe.",
             "thread.noTagsCreate":
                 "Aucune étiquette pour l'instant. Créez la première ci-dessus.",
             "thread.noTagsAdmin":
@@ -1005,7 +1006,7 @@ enum ThreadStrings {
             "thread.muteForever": "Jusqu'à ce que je les réactive",
             "thread.unmute": "Réactiver les notifications",
             "thread.mutedBadge": "En sourdine",
-            "thread.mutedToast": "En sourdine. Les @mentions et les affectations vous parviennent toujours.",
+            "thread.mutedToast": "En sourdine. Les @mentions et les assignations vous parviennent toujours.",
             "thread.unmutedToast": "Notifications réactivées pour cette conversation",
             "thread.follow": "Suivre la conversation",
             "thread.followedToast": "Vous suivez cette conversation. Vous serez averti de chaque nouveau message.",
@@ -1048,16 +1049,16 @@ enum ThreadStrings {
             "thread.whyOptional": "Pourquoi ? (facultatif)",
             "thread.returnDateTime": "Date et heure du retour",
             "thread.snoozeExplainer":
-                "Elle revient dans votre boîte de réception à ce moment-là — et "
+                "Elle revient dans votre boîte de réception à ce moment-là, et "
                 + "immédiatement si le client répond avant.",
             "thread.followUpExplainer":
-                "Elle revient à ce moment-là comme une relance à faire — sauf si le "
+                "Elle revient à ce moment-là comme une relance à faire, sauf si le "
                 + "client répond avant, auquel cas il n'y a rien à relancer et le "
                 + "rappel disparaît.",
 
             // --- Pinned ----------------------------------------------------------
             "thread.pinned": "Épinglé",
-            "thread.pinnedCount": "Épinglés · {count}",
+            "thread.pinnedCount": "Épinglés ({count})",
             "thread.pinnedJump": "Aller au message épinglé",
             "thread.collapsePinned": "Réduire les épinglés",
             "thread.expandPinned": "Développer les épinglés",
@@ -1073,7 +1074,7 @@ enum ThreadStrings {
             "thread.messageAuthorPrefix": "{name} :",
             "thread.messageSenderContact": "Contact",
             "thread.sentAutomatically": "Envoyé automatiquement",
-            "thread.sentAutomaticallyBy": "Envoyé automatiquement · {automation}",
+            "thread.sentAutomaticallyBy": "Envoyé automatiquement : {automation}",
             "thread.automationAwayReply": "Réponse d’absence",
             "thread.automationHelpReply": "Réponse d’aide",
             "thread.automationOffRamp": "Réponse de numéro changé",
@@ -1089,9 +1090,10 @@ enum ThreadStrings {
             "thread.hasTask": "A une tâche",
             "thread.openTheTask": "Ouvrir la tâche",
             "thread.goToMessage": "Aller à ce message",
-            "thread.photoUnavailable": "Photo indisponible · touchez pour réessayer",
+            "thread.photoUnavailable": "Photo indisponible. Touchez pour réessayer.",
             "thread.copyText": "Copier le texte",
             "thread.done": "Fait",
+            "thread.doneBy": "Fait par {name}",
             "thread.retrySend": "Renvoyer",
             "thread.makeTask": "Créer une tâche",
 
@@ -1118,8 +1120,8 @@ enum ThreadStrings {
                 "Code de barrière, nom du chien, heure d'arrivée préférée…",
             "thread.saveFailed":
                 "Impossible d'enregistrer. Vérifiez votre connexion.",
-            "thread.leadFromLine": "{name} · la ligne qu'il a appelée",
-            "thread.leadSaidSo": "{name} · quelqu'un l'a indiqué",
+            "thread.leadFromLine": "{name}, la ligne qu'il a appelée",
+            "thread.leadSaidSo": "{name}, quelqu'un l'a indiqué",
             "thread.leadAsk": "Pas encore demandé. Demandez-lui comment il vous a connu.",
             "thread.addLeadSource": "Ajouter une source",
             "thread.dontKnow": "Je ne sais pas",
@@ -1135,7 +1137,7 @@ enum ThreadStrings {
             "thread.summaryReading": "Lecture de la conversation…",
             "thread.summaryReady": "Le résumé de Lou",
             "thread.summaryOffer": "Faites-moi un résumé",
-            "thread.catchUpHint": "Rattraper cette conversation ?",
+            "thread.catchUpHint": "Résumer cette conversation ?",
             "thread.catchUpRecap": "Résumé",
             "thread.notNow": "Pas maintenant",
             "thread.summaryOfferAria": "Faites-moi un résumé de cette conversation",
@@ -1167,8 +1169,8 @@ enum ThreadStrings {
             "thread.addingFiles": "Ajout des fichiers…",
             "thread.deleteFile": "Supprimer le fichier",
             "thread.deleteFileTitle": "Supprimer ce fichier ?",
-            "thread.deleteFileNamedBody": "« {name} » est retiré pour toute l'équipe. Cette action est irréversible.",
-            "thread.deleteFileBody": "Ce fichier est retiré pour toute l'équipe. Cette action est irréversible.",
+            "thread.deleteFileNamedBody": "« {name} » est retiré pour toute l'équipe. Un propriétaire ou un administrateur peut le restaurer depuis la corbeille pendant 30 jours.",
+            "thread.deleteFileBody": "Ce fichier est retiré pour toute l'équipe. Un propriétaire ou un administrateur peut le restaurer depuis la corbeille pendant 30 jours.",
             "thread.reportFileTitle": "Signaler ce fichier ?",
             "thread.reportFileBody":
                 "Personne dans votre équipe ne pourra ouvrir {name} tant qu'un "
@@ -1238,10 +1240,10 @@ enum ThreadStrings {
                 "Dites ce qui a été convenu après l'appel. Lou transcrit vos mots "
                 + "pour que vous les vérifiiez avant de publier la note.",
             "thread.wrapUpTranscribing": "Transcription de ce que vous avez dit…",
-            "thread.wrapUpGoAhead": "Allez-y — relâchez quand vous avez terminé",
-            "thread.wrapUpGoAheadLeft": "Allez-y — {seconds} s restantes",
+            "thread.wrapUpGoAhead": "Allez-y. Relâchez quand vous avez terminé",
+            "thread.wrapUpGoAheadLeft": "Allez-y, {seconds} s restantes",
             "thread.wrapUpTooShort":
-                "Maintenez le micro pendant que vous parlez — c'était trop court "
+                "Maintenez le micro pendant que vous parlez. C'était trop court "
                 + "pour être transcrit.",
 
             // --- Mentions ---------------------------------------------------------------
@@ -1264,7 +1266,7 @@ enum ThreadStrings {
             "thread.noTemplates": "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
             "thread.nothingMatches": "Aucun résultat.",
             "thread.templateHint":
-                "Tapez / dans la zone de rédaction pour les ouvrir · partagées avec "
+                "Tapez / dans la zone de rédaction pour les ouvrir. Ils sont partagés avec "
                 + "l'équipe",
             "thread.searchTemplates": "Rechercher des modèles…",
             "thread.insert": "Insérer",
@@ -1374,7 +1376,7 @@ enum ThreadStrings {
             "thread.mergeOurNumber": "Le numéro auquel il répond",
             "thread.serverOnlyTokensNote":
                 "Le jour et l'heure se remplissent à l'envoi.",
-            "thread.mmsSegments": "MMS · envoyé en {count} parties",
+            "thread.mmsSegments": "MMS, envoyé en {count} parties",
             "thread.sentInOnePart": "Envoyé en 1 partie",
             "thread.sentInParts": "Envoyé en {count} parties",
             "thread.scheduledConfirm": "Envoi {when}.",
@@ -1491,7 +1493,7 @@ enum ThreadStrings {
                 "Impossible de joindre Loonext. Vérifiez votre connexion.",
             "thread.outboxStale":
                 "En file d'attente depuis plus d'une journée. La conversation a "
-                + "peut-être évolué — envoyez-le maintenant, ou supprimez-le.",
+                + "peut-être évolué. Envoyez-le maintenant, ou supprimez-le.",
             "thread.outboxCannotSave": "Impossible d’enregistrer ce message pour l’envoyer. Réessayez.",
             "thread.outboxMediaLost":
                 "La photo de ce message n'est plus sur cet appareil. Envoyez le "
@@ -1507,7 +1509,7 @@ enum ThreadStrings {
             "thread.makeTaskFromCall": "Créer une tâche à partir de cet appel",
             "thread.callTaskTitle": "Faire un suivi avec {name}",
             "thread.markedAsSpam": "Marquée comme pourriel.",
-            "thread.markedAsNotSpam": "Marquée comme non pourriel. Elle reste fermée.",
+            "thread.markedAsNotSpam": "N'est plus marquée comme pourriel. Elle reste fermée.",
             "thread.spamCleared": "Merci. Nous ne signalerons plus celui-ci.",
             "thread.snoozeWhenAt": "à {time}",
             "thread.snoozeWhenTomorrow": "demain, {time}",
@@ -1515,12 +1517,12 @@ enum ThreadStrings {
             "thread.snoozeWhenDate": "le {date}",
             "thread.snoozeLeadBack": "De retour {when}",
             "thread.snoozeLeadChase": "Relancer {when}",
-            "thread.snoozeLeadSnoozedToast": "Reportée — de retour {when}",
-            "thread.snoozeLeadRemindToast": "Je vous le rappellerai — de retour {when}",
+            "thread.snoozeLeadSnoozedToast": "Reportée, de retour {when}",
+            "thread.snoozeLeadRemindToast": "Je vous le rappellerai, de retour {when}",
             "thread.reminderCancelled": "Rappel annulé.",
             "thread.backInYourInbox": "De retour dans votre boîte de réception.",
             "thread.audioMessage": "Message audio",
-            "thread.audioUnavailable": "Audio indisponible · touchez pour réessayer",
+            "thread.audioUnavailable": "Audio indisponible. Touchez pour réessayer.",
             "thread.louPausedForBilling":
                 "Lou est en pause le temps de régler l'abonnement. Un propriétaire "
                 + "peut corriger cela dans Facturation.",
@@ -1543,8 +1545,8 @@ enum ThreadStrings {
                 "{by} a envoyé pendant les heures de silence de ce client",
             "thread.sysAppointmentConfirmed": "Le client a confirmé le rendez-vous",
             "thread.sysJobRated": "Le client a noté le travail {score} sur 5",
-            "thread.sysSpamMarked": "{by} a marqué ceci comme pourriel",
-            "thread.sysSpamUnmarked": "{by} a marqué ceci comme non pourriel",
+            "thread.sysSpamMarked": "{by} a marqué cette conversation comme pourriel",
+            "thread.sysSpamUnmarked": "{by} a retiré la marque de pourriel",
             "thread.sysMessageDone": "{by} a marqué un message comme fait",
             "thread.sysMessageUndone": "{by} a rouvert un message",
             "thread.sysTaskCreated": "{by} a créé une tâche",
@@ -1567,32 +1569,32 @@ enum ThreadStrings {
             "thread.sysPaymentRefundedGeneric": "L'argent lui a été remboursé",
             "thread.sysPaymentDisputed": "Sa banque a repris {amount}",
             "thread.sysPaymentDisputedGeneric": "Sa banque a repris ce paiement",
-            "thread.sysPaymentWithDescription": "{line} — {description}",
+            "thread.sysPaymentWithDescription": "{line} : {description}",
             "thread.sysMediaDownloadFailed": "Impossible de télécharger une pièce jointe. Demandez à la personne de la renvoyer.",
             "thread.sysMediaTooLarge":
-                "Un fichier envoyé par ce client était trop gros pour être conservé "
-                + "— demandez-lui d'en envoyer un plus petit",
+                "Un fichier envoyé par ce client était trop gros pour être conservé. "
+                + "Demandez-lui d'en envoyer un plus petit",
             "thread.sysMediaEmpty":
-                "Un fichier envoyé par ce client est arrivé vide — demandez-lui de "
+                "Un fichier envoyé par ce client est arrivé vide. Demandez-lui de "
                 + "l'envoyer de nouveau",
             "thread.sysMediaTypeMismatch":
                 "Un fichier envoyé par ce client n'était pas du type qu'il "
                 + "annonçait, alors il n'a pas été conservé",
             "thread.sysMediaUnsafe":
                 "Un fichier envoyé par ce client contenait quelque chose de "
-                + "dangereux, alors il n'a pas été conservé — demandez-lui une photo "
+                + "dangereux, alors il n'a pas été conservé. Demandez-lui une photo "
                 + "ou un PDF ordinaire",
             "thread.sysMediaUnreadable":
                 "Un fichier envoyé par ce client n'a pas pu être vérifié, alors il "
-                + "n'a pas été conservé — demandez-lui de l'envoyer de nouveau",
+                + "n'a pas été conservé. Demandez-lui de l'envoyer de nouveau",
             "thread.sysMediaTooManyKept":
-                "Ce message contenait plus de fichiers que nous pouvons conserver — "
-                + "les {kept} premiers ont été gardés",
+                "Ce message contenait plus de fichiers que nous pouvons conserver. "
+                + "Les {kept} premiers ont été gardés",
             "thread.sysMediaTooMany":
                 "Ce message contenait plus de fichiers que nous pouvons conserver",
             "thread.sysMediaUnsupported":
-                "Un fichier envoyé par ce client ne peut pas être affiché ici — "
-                + "demandez-lui d'envoyer une photo ou un PDF",
+                "Un fichier envoyé par ce client ne peut pas être affiché ici. "
+                + "Demandez-lui d'envoyer une photo ou un PDF",
             "thread.sysCalledNoAnswer": "Appel effectué, sans réponse",
             "thread.sysYouCalled": "Vous avez appelé",
             "thread.sysTransferredBy": "{from} a transféré l'appel à {to}",
@@ -1603,7 +1605,7 @@ enum ThreadStrings {
             "thread.sysMissedCall": "Appel manqué",
             "thread.sysAnsweredBy": "Appel répondu par {name}",
             "thread.sysAnswered": "Appel répondu",
-            "thread.sysWithDuration": "{line} · {duration}",
+            "thread.sysWithDuration": "{line}, {duration}",
             "domain.catchUpSectionAsked": "Ce que le client a demandé",
             "domain.catchUpSectionWeSaid": "Ce que votre équipe a répondu",
             "domain.catchUpSectionOpen": "Ce qui reste en suspens",
@@ -1611,10 +1613,10 @@ enum ThreadStrings {
                 "Lou a lu cette conversation. Touchez une ligne pour voir le "
                 + "message d'où elle vient.",
             "domain.catchUpDisabled":
-                "Les rattrapages sont désactivés pour cet espace de travail. "
+                "Les résumés sont désactivés pour cet espace de travail. "
                 + "Paramètres, Lou permet de les réactiver.",
             "domain.catchUpRateLimited":
-                "Cela fait beaucoup de rattrapages d'un coup. Réessayez dans un "
+                "Cela fait beaucoup de résumés d'un coup. Réessayez dans un "
                 + "moment.",
             "thread.somethingWentWrongStatus": "Une erreur s'est produite ({status}).",
             "thread.summaryOfferMessages": "{count} messages",
@@ -1622,12 +1624,12 @@ enum ThreadStrings {
             "thread.summaryOfferQuietDays": "silencieuse depuis {count} jours",
             "thread.summarySpam":
                 "Cette conversation est marquée comme pourriel, alors Lou la saute. "
-                + "Retirez la marque pour demander un rattrapage.",
+                + "Retirez la marque pour demander un résumé.",
             "thread.summaryTooShort":
-                "Il n'y a pas grand-chose ici encore — lire la conversation est "
-                + "plus rapide qu'un rattrapage.",
+                "Il n'y a pas grand-chose ici encore. Lire la conversation est "
+                + "plus rapide qu'un résumé.",
             "thread.summaryOverCap":
-                "Les rattrapages de ce mois-ci sont épuisés. Ils reprennent le mois "
+                "Les résumés de ce mois-ci sont épuisés. Ils reprennent le mois "
                 + "prochain. Lisez la conversation.",
             "thread.summaryUnreachable":
                 "Impossible de joindre Lou pour l'instant. Réessayez, ou lisez la "
@@ -1636,7 +1638,7 @@ enum ThreadStrings {
                 "Rien de ce que Lou a écrit ne concordait avec la conversation, "
                 + "alors il n'a rien dit. Lisez la conversation.",
             "thread.summaryForbidden":
-                "Votre rôle ne permet pas de demander un rattrapage — ils puisent "
+                "Votre rôle ne permet pas de demander un résumé. Ils puisent "
                 + "dans le budget d'IA partagé de l'espace de travail. Un "
                 + "propriétaire ou un administrateur peut modifier cela, et la "
                 + "conversation est entièrement ici.",
@@ -1646,10 +1648,10 @@ enum ThreadStrings {
                 "Impossible de joindre Loonext. Vérifiez votre connexion, puis "
                 + "réessayez.",
             "thread.summaryPaused":
-                "Les rattrapages sont en pause pour le moment. Réessayez sous peu, "
+                "Les résumés sont en pause pour le moment. Réessayez sous peu, "
                 + "ou lisez la conversation.",
             "thread.summaryNone":
-                "Aucun rattrapage cette fois-ci. Réessayez, ou lisez la "
+                "Aucun résumé cette fois-ci. Réessayez, ou lisez la "
                 + "conversation.",
             "thread.summaryStopNotice":
                 "Ce contact a texté STOP. Rien ne peut lui être envoyé, peu importe "
@@ -1669,8 +1671,8 @@ enum ThreadStrings {
                 "La dictée des comptes rendus est désactivée pour cet espace de "
                 + "travail. Paramètres, IA permet de la réactiver.",
             "thread.wrapUpFailOverCap":
-                "La dictée de ce mois-ci est épuisée. Elle reprend le mois prochain "
-                + "— tapez la note entre-temps.",
+                "La dictée de ce mois-ci est épuisée. Elle reprend le mois prochain. "
+                + "Tapez la note entre-temps.",
             "thread.wrapUpFailUnreachable":
                 "Impossible de joindre Lou pour l'instant. Réessayez, ou tapez la "
                 + "note.",

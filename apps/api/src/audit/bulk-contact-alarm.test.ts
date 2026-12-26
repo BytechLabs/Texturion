@@ -37,8 +37,16 @@ const MEMBER_ID = "2a3b4c5d-6e7f-4809-9a1b-2c3d4e5f6a7b";
 
 afterEach(() => vi.unstubAllGlobals());
 
-function world(ownerId = OWNER_ID) {
+const CLAIM = "/rest/v1/rpc/claim_bulk_contact_notice";
+
+/** `notice` is what the claim answers; by default nothing is being held back. */
+function world(ownerId = OWNER_ID, notice?: { send: boolean; count: number; actions: number }) {
   const sb = supabaseStub(env);
+  sb.on("POST", CLAIM, (call) => {
+    if (notice) return notice;
+    const p = call.body as { p_count: number; p_min_count: number };
+    return { send: p.p_count >= p.p_min_count, count: p.p_count, actions: 1 };
+  });
   sb.on("GET", "/rest/v1/companies", () => [
     { id: COMPANY_ID, name: "Acme Plumbing", owner_user_id: ownerId },
   ]);
@@ -70,6 +78,41 @@ function ctx(): {
     },
   };
 }
+
+describe("one email an hour", () => {
+  async function exportTen(notice: { send: boolean; count: number; actions: number }) {
+    const w = world(OWNER_ID, notice);
+    stubFetch(...w.routes);
+    const c = ctx();
+    alarmOnBulkContactAccess(c, env, getDb(env), {
+      companyId: COMPANY_ID,
+      actorUserId: MEMBER_ID,
+      event: "exported",
+      count: 10,
+    });
+    await c.settled();
+    return w;
+  }
+
+  it("asks before it sends, for this person and this kind of action", async () => {
+    const w = await exportTen({ send: false, count: 10, actions: 1 });
+    expect(w.emails).toHaveLength(0);
+    expect(w.sb.find("POST", CLAIM)[0].body).toEqual({
+      p_company_id: COMPANY_ID,
+      p_actor_user_id: MEMBER_ID,
+      p_event: "exported",
+      p_count: 10,
+      p_min_count: BULK_CONTACT_ALARM_MIN_ROWS,
+    });
+  });
+
+  it("says how much happened since the last email", async () => {
+    const w = await exportTen({ send: true, count: 340, actions: 12 });
+    const email = w.emails[0] as { subject: string; text: string };
+    expect(email.subject).toContain("340");
+    expect(email.text).toContain("downloaded 340 contacts (12 times since the last email)");
+  });
+});
 
 describe("who gets told", () => {
   it("emails the owner when somebody else takes the list", async () => {

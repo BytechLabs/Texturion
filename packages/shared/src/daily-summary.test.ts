@@ -7,7 +7,7 @@ describe(summaryLine, () => {
     // "12 texts came in" is a statistic; "3 people are still waiting on you"
     // is a to-do list, and only the second is worth opening the app for.
     expect(summaryLine({ waiting: 3, tasks: 2 }, "en")).toBe(
-      "3 people are waiting on you · 2 tasks are due.",
+      "3 people are waiting on you, 2 tasks are due.",
     );
   });
 
@@ -16,7 +16,7 @@ describe(summaryLine, () => {
     // waiting" in the one somebody reads every morning is the kind of thing
     // that makes the rest of it look careless.
     expect(summaryLine({ waiting: 1, tasks: 1 }, "en")).toBe(
-      "1 person is waiting on you · 1 task is due.",
+      "1 person is waiting on you, 1 task is due.",
     );
   });
 
@@ -40,10 +40,10 @@ describe(summaryLine, () => {
     // table that has a French row nothing ever reads — and the daily summary
     // is the notification somebody is most likely to read and nothing else.
     expect(summaryLine({ waiting: 3, tasks: 2 }, "fr-CA")).toBe(
-      "3 personnes attendent après vous · 2 tâches arrivent à échéance.",
+      "3 personnes attendent après vous, 2 tâches arrivent à échéance.",
     );
     expect(summaryLine({ waiting: 1, tasks: 1 }, "fr-CA")).toBe(
-      "1 personne attend après vous · 1 tâche arrive à échéance.",
+      "1 personne attend après vous, 1 tâche arrive à échéance.",
     );
   });
 

@@ -449,21 +449,25 @@ private struct ThisPhoneCard: View {
         let prefs = scope.graph.prefs
         SettingsCard(title: t("settings.devicesThisPhone")) {
             VStack(alignment: .leading, spacing: 8) {
-                LabeledToggleRow(
-                    label: t("settings.devicesAppLockLabel"),
-                    supporting: canLock
-                        ? t("settings.devicesAppLockHelp")
-                        : AppLock.cannotEnableNote(locale: appLocale),
-                    isOn: prefs.appLockEnabled && canLock,
-                    enabled: canLock,
-                    onChange: { prefs.appLockEnabled = $0 }
-                )
-                LabeledToggleRow(
-                    label: t(MeteredMedia.settingLabel),
-                    supporting: t(MeteredMedia.settingDescription),
-                    isOn: prefs.wifiOnlyOriginals,
-                    onChange: { prefs.wifiOnlyOriginals = $0 }
-                )
+                SettingsRowAnchor(anchor: "app-lock") {
+                    LabeledToggleRow(
+                        label: t("settings.devicesAppLockLabel"),
+                        supporting: canLock
+                            ? t("settings.devicesAppLockHelp")
+                            : AppLock.cannotEnableNote(locale: appLocale),
+                        isOn: prefs.appLockEnabled && canLock,
+                        enabled: canLock,
+                        onChange: { prefs.appLockEnabled = $0 }
+                    )
+                }
+                SettingsRowAnchor(anchor: "mobile-data") {
+                    LabeledToggleRow(
+                        label: t(MeteredMedia.settingLabel),
+                        supporting: t(MeteredMedia.settingDescription),
+                        isOn: prefs.wifiOnlyOriginals,
+                        onChange: { prefs.wifiOnlyOriginals = $0 }
+                    )
+                }
             }
         }
         .onAppear { canLock = deviceCanLock() }

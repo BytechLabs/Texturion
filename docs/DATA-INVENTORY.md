@@ -273,7 +273,7 @@ knowingly (`company_ai_settings`).
 Both forms ask, and both answers now exist:
 
 - **Account deletion, in-app** (Apple 5.1.1(v)): Settings → Account → Delete
-  your account, on web, iOS and Android (#346).
+  account, on web, iOS and Android (#346).
 - **Data-deletion URL** (Play): `https://loonext.com/legal/delete-my-data`.
   Stable path — it is filed with Google, so renaming it breaks the declaration.
 - **Export**: Settings → Workspace → Export your data (#227).

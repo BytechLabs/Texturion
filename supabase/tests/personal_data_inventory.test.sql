@@ -48,6 +48,8 @@ declare
     -- #245: exact task/calendar scheduling snapshots. Titles can name a
     -- person or address; descriptions participate by hash only.
     'task_calendar_links', 'calendar_outbox', 'calendar_reminder_replans', 'calendar_attention_notices',
+    -- D221: which booking became which calendar event.
+    'calendar_visit_events', 'calendar_visit_syncs',
     -- #689 E: what changed on a task (titles, notes, addresses) and what the
     -- crew said about it. Free text a member typed, so personal data.
     'task_events', 'task_comments',
@@ -102,6 +104,7 @@ declare
     'push_subscriptions', 'device_push_tokens', 'member_telephony_credentials',
     'notification_prefs', 'notification_reads', 'notification_read_items',
     'mfa_recovery_codes', 'mfa_recovery_attempts', 'audit_log',
+    'second_factor_notices',
     -- #293: a member's own deferral of a thread, and their own note about it.
     'conversation_snoozes',
     -- #694: which member muted or followed which thread.
@@ -139,6 +142,8 @@ declare
     'quotes',
     -- §4 prospect data
     'contact_messages', 'marketing_contacts',
+    -- The network behind each day's comparison requests, kept for that day.
+    'marketing_claim_days',
     -- #232/D124: a website visitor's mobile number and IP, plus a code HASH,
     -- kept 30 days for abuse forensics. Prospect data rather than contact
     -- data: at the moment the row is written the person is a stranger on
@@ -147,7 +152,7 @@ declare
     'widget_verifications',
     'calendar_feed_tokens',
     -- #245: a provider account identifier and encrypted bearer/PKCE material.
-    'calendar_connections', 'oauth_states',
+    'calendar_connections', 'oauth_states', 'calendar_grant_revocations',
     -- §5 operational data with an identifier attached
     'prepayments', 'referrals',
     'email_events', 'email_suppressions', 'email_ledger', 'public_link_access',
@@ -162,6 +167,8 @@ declare
     -- #243: the credentials themselves. No contact data, and said so in §5
     -- rather than left implied.
     'api_keys',
+    -- Counts and times of a member's large contact exports and deletions.
+    'bulk_contact_notices',
     'data_exports', 'usage_events', 'usage_alerts', 'egress_events',
     'company_ai_usage', 'call_records', 'provider_costs', 'billing_disputes',
     -- §6 no personal data

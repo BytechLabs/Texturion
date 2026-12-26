@@ -121,7 +121,7 @@ class InboxSnackbarLayoutTest {
                 }
                 compose.onNodeWithText("Cancel").performClick()
 
-                val confirmation = "Cancelled — that text will not go out."
+                val confirmation = "Cancelled. That text will not go out."
                 compose.waitUntil(timeoutMillis = 5000) {
                     compose.onAllNodesWithText(confirmation).fetchSemanticsNodes().isNotEmpty()
                 }

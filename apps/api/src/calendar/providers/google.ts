@@ -20,6 +20,7 @@ import type { AnnotateCalendarEventInput, CalendarChangeNotice, CalendarChangePa
 const GOOGLE_API = "https://www.googleapis.com/calendar/v3";
 const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
+const GOOGLE_REVOKE = "https://oauth2.googleapis.com/revoke";
 const SCRUBBED_EVENT_TITLE = "Loonext event removed";
 
 export const GOOGLE_CALENDAR_SCOPES = [
@@ -108,6 +109,7 @@ function writeBody(input: WriteCalendarEventInput): Record<string, unknown> {
   return {
     summary: normalizeCalendarText(input.schedule.title),
     description: withTaskLink(input.description, input.taskUrl),
+    ...(input.location === undefined ? {} : { location: input.location }),
     start: {
       dateTime: input.schedule.start,
       timeZone: input.schedule.timeZone,
@@ -132,6 +134,7 @@ function patchBody(input: PatchCalendarEventInput): Record<string, unknown> {
     ...(changes.description
       ? { description: withTaskLink(input.description, input.taskUrl) }
       : {}),
+    ...(input.location === undefined ? {} : { location: input.location }),
     ...(changes.timing
       ? {
           start: {
@@ -425,6 +428,29 @@ export async function refreshGoogleAccessToken(
   return oauthTokens(payload, refreshToken);
 }
 
+/** Ends the access behind this token. A token Google no longer knows counts as done. */
+export async function revokeGoogleGrant(
+  fetcher: CalendarFetch,
+  refreshToken: string,
+): Promise<void> {
+  const response = await fetcher(GOOGLE_REVOKE, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ token: refreshToken }),
+    signal: calendarProviderSignal(undefined),
+  });
+  if (response.ok) return;
+  const raw = await response.text();
+  if (response.status === 400 && raw.includes("invalid_token")) return;
+  throw new CalendarProviderError(
+    `google calendar revoke access failed (${response.status})`,
+    "google",
+    "response",
+    "revoke access",
+    response.status,
+  );
+}
+
 export class GoogleCalendarProvider implements CalendarProvider {
   private readonly fetcher: CalendarFetch;
   readonly name = "google" as const;
@@ -702,6 +728,7 @@ export class GoogleCalendarProvider implements CalendarProvider {
         body: JSON.stringify({
           summary: SCRUBBED_EVENT_TITLE,
           description: "",
+          location: "",
         }),
       },
       { provider: "google", operation: "scrub event" },

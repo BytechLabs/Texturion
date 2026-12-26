@@ -288,7 +288,7 @@ describe(payoutReadinessCopy, () => {
   it("offers NO action while Stripe is verifying, and says so", () => {
     const copy = payoutReadinessCopy("pending_verification");
     expect(copy.action).toBeNull();
-    expect(copy.detail).toContain("nothing for you to do");
+    expect(copy.detail).toContain("Nothing for you to do");
   });
 
   it("never promises the platform takes a cut", () => {

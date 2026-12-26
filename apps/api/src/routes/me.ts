@@ -536,7 +536,7 @@ meRoutes.get("/me", async (c) => {
     // components/shell/mfa-gate.tsx), and `company` is optional in every
     // client's model of this payload because a call without X-Company-Id has
     // always omitted it.
-    if (stepUp) return c.json(body);
+    if (stepUp || c.get("signedOutOf").includes(parsed.data)) return c.json(body);
 
     body.company = company;
     body.flags = flags;

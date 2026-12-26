@@ -65,7 +65,7 @@ export const numbersRoutes = new Hono<AppEnv>();
 const NUMBER_COLUMNS =
   "id,company_id,status,source,voice_enabled,provisioning_key," +
   "requested_area_code,country," +
-  "number_e164,telnyx_phone_number_id,telnyx_order_id,provision_attempts," +
+  "number_e164,requested_number_e164,telnyx_phone_number_id,telnyx_order_id,provision_attempts," +
   "last_provision_error,provision_failure_reason,updated_at,created_at," +
   "suspended_at,released_at";
 
@@ -114,7 +114,9 @@ function sanitizeNumber(row: NumberRowFull, role: MemberRole) {
     // renders keep-your-number rows differently from bought inventory.
     source: row.source,
     voice_enabled: row.voice_enabled ?? false,
-    number_e164: row.number_e164,
+    // Every client names the row by this, so a hosted number still waiting on
+    // its carrier shows the number that was asked for.
+    number_e164: row.number_e164 ?? row.requested_number_e164 ?? null,
     country: row.country,
     requested_area_code: row.requested_area_code,
     failure_reason: row.provision_failure_reason,
@@ -428,7 +430,7 @@ numbersRoutes.post("/provision", requireCapability("numbers.manage"), async (c) 
       c,
       "workspace_paused",
       "Your plan is paused, so you can't add a number right now. The numbers " +
-        "you already have are being held — resume your plan in billing and " +
+        "you already have are being held. Resume your plan in billing and " +
         "you can add another straight away.",
     );
   }
@@ -1514,6 +1516,21 @@ numbersRoutes.post("/:id/remediate", requireCapability("numbers.manage"), async 
   const country = (companyRows?.[0] as { country?: string } | undefined)?.country;
   if (country !== "US" && country !== "CA") {
     return errorResponse(c, "not_found", "No such company.");
+  }
+
+  // Each retry searches and may order at the carrier.
+  if (env.VERIFY_RATE_LIMITER) {
+    const { success } = await env.VERIFY_RATE_LIMITER.limit({
+      key: `number-remediate:${companyId}`,
+    });
+    if (!success) {
+      return errorResponse(
+        c,
+        "rate_limited",
+        "Too many tries. Wait a minute and try again.",
+        { key: "apiRefusals.tooManyTries" },
+      );
+    }
   }
 
   let chosen: string | null = null;

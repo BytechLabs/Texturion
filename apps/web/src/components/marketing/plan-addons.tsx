@@ -34,7 +34,7 @@ export const ADDON_CARDS: PlanModuleCard[] = PLAN_MODULE_CARDS;
  * enforces, stated before purchase rather than discovered after. No
  * em-dashes (Law 6). (#97/#103: there is no Picture-messages add-on anymore;
  * sending photos is included on every plan. #121: there is no Extra-storage
- * add-on anymore; storage is free with no caps. #134/D42: there is no
+ * add-on anymore; storage is free. #134/D42: there is no
  * Calling add-on anymore; calling is included on every plan.)
  */
 export const addonFinePrint = (

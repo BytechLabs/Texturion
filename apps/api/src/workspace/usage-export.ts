@@ -89,12 +89,12 @@ export function usageLines(args: {
         "picture message counts as three.",
     },
     {
-      label: "— of those, reported to Stripe",
+      label: "Of those, reported to Stripe",
       value: String(args.reportedSegments),
       note: "Already handed over, so already on an invoice or on its way to one.",
     },
     {
-      label: "— of those, not yet reported",
+      label: "Of those, not yet reported",
       value: String(args.unreportedSegments),
       note:
         args.unreportedSegments === 0
@@ -111,7 +111,7 @@ export function usageLines(args: {
       label: "Call minutes",
       value: String(Math.floor(args.voiceSeconds / 60)),
       note:
-        "Calls this workspace dialled — forwarded legs and outbound calls. " +
+        "Calls this workspace dialled: forwarded legs and outbound calls. " +
         "Someone ringing in is paid for by their own carrier, not by this " +
         "workspace.",
     },
@@ -222,7 +222,7 @@ export function renderUsageDocument(args: {
 }): string {
   const period =
     args.to === null
-      ? `From ${args.from} — this period has not finished yet`
+      ? `From ${args.from}. This period has not finished yet`
       : `${args.from} to ${args.to}`;
 
   const rows = args.lines
@@ -239,7 +239,7 @@ export function renderUsageDocument(args: {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Usage — ${escapeHtml(period)}</title>
+<title>Usage: ${escapeHtml(period)}</title>
 <style>
   body { font: 14px/1.5 system-ui, sans-serif; margin: 32px; color: #1a1a1a; }
   h1 { font-size: 18px; margin: 0 0 4px; }
@@ -258,9 +258,9 @@ export function renderUsageDocument(args: {
 </head>
 <body>
 <h1>Usage</h1>
-<p class="meta">${escapeHtml(period)} · produced ${escapeHtml(args.generatedAt)}</p>
+<p class="meta">${escapeHtml(period)}, produced ${escapeHtml(args.generatedAt)}</p>
 <p class="note-box">This is what we measured. It is not a copy of the Stripe
-invoice and the two are not expected to match line for line — see what is not
+invoice and the two are not expected to match line for line. See what is not
 on this document, below.</p>
 <table>
   <thead><tr><th>Measure</th><th>Count</th><th>What it does not mean</th></tr></thead>

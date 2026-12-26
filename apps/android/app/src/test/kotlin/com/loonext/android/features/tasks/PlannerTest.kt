@@ -1,6 +1,7 @@
 package com.loonext.android.features.tasks
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -83,6 +84,15 @@ class PlannerTest {
         ),
         bookings = listOf(booked),
     )
+    @Volatile private var laterWeek: PlannerWeek? = null
+    private val asked = CopyOnWriteArrayList<String>()
+    private val moveAsks = CopyOnWriteArrayList<Map<String, String?>>()
+    private val move = DayMove(
+        to = days.last(),
+        visits = listOf(MovedVisit("sink", "Inspect sink leak", days.last(), "13:00", "15:00", listOf("sam"))),
+        save = listOf(booked.copy(date = days.last())),
+        texts = listOf("sink"),
+    )
     @Volatile private var saveFails = false
     @Volatile private var correction: BookingCorrection? = null
     private val undo = BookingChange(
@@ -102,12 +112,20 @@ class PlannerTest {
         val body = request.body?.utf8().orEmpty()
         if (request.method != "GET") sent += call to body
         return when (call) {
-            "GET /v1/planner", "PUT /v1/planner/hours" -> MockResponse(body = json.encodeToString(week))
+            "GET /v1/planner" -> {
+                val day = request.url.queryParameter("day").orEmpty().also { asked += it }
+                MockResponse(body = json.encodeToString(laterWeek?.takeIf { it.days.first() == day } ?: week))
+            }
+            "GET /v1/planner/move" -> {
+                moveAsks += listOf("to", "person", "give_to").associateWith { request.url.queryParameter(it) }
+                MockResponse(body = json.encodeToString(move))
+            }
+            "PUT /v1/planner/hours" -> MockResponse(body = json.encodeToString(week))
             "PUT /v1/planner/bookings" -> {
                 if (saveFails) return MockResponse(code = 500, body = """{"error":"internal"}""")
                 val change = json.decodeFromString<BookingChange>(body)
                 week = week.applying(change)
-                MockResponse(body = json.encodeToString(SavedBookings(week, undo, correction)))
+                MockResponse(body = json.encodeToString(SavedBookings(week, undo, correction = correction)))
             }
             "POST /v1/tasks" -> {
                 week = week.copy(tasks = week.tasks + PlannerTask("gutter", "Fit gutter"))
@@ -173,6 +191,92 @@ class PlannerTest {
         compose.onNodeWithText("Undo").performClick()
         waitForSent(2)
         assertEquals(undo, change(1))
+    }
+
+    @Test
+    fun `another day or person takes the place of the one chosen`() {
+        show()
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Add a day or person")
+        val other = days.last()
+        compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(other), "en")).performScrollTo().performClick()
+        compose.onAllNodes(hasText("Dana"))[1].performScrollTo().performClick()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        waitForSent(1)
+        assertEquals(listOf(booked.copy(assignee_id = "dana", date = other)), change(0).save)
+        assertEquals(emptyList<String>(), change(0).remove)
+    }
+
+    @Test
+    fun `a day and a person can be added to a visit`() {
+        show()
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Add a day or person")
+        compose.onNodeWithText("Add a day or person").performScrollTo().performClick()
+        compose.onAllNodes(hasText("Dana"))[1].performScrollTo().performClick()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        waitForSent(1)
+        assertEquals(listOf("sam", "dana"), change(0).save.map { it.assignee_id })
+        assertEquals("b1", change(0).save.first().id)
+    }
+
+    @Test
+    fun `a crew moves together`() {
+        week = week.copy(bookings = listOf(booked, booked.copy(id = "b2", assignee_id = "dana")))
+        show()
+        compose.onAllNodes(hasText("Inspect sink leak"))[0].performClick()
+        waitFor("Add a day or person")
+        val other = days.last()
+        compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(other), "en")).performScrollTo().performClick()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        waitForSent(1)
+        assertEquals(setOf("b1" to other, "b2" to other), change(0).save.map { it.id to it.date }.toSet())
+    }
+
+    @Test
+    fun `a day moves in two presses, showing where its visits go`() {
+        show()
+        compose.onNodeWithText("Move day").performClick()
+        waitFor(TimestampFormat.weekdayDate(LocalDate.parse(days.last()), false, "en"))
+        compose.onNodeWithText("Move").performScrollTo().performClick()
+        waitFor("Moved to")
+        assertEquals(move.save, change(0).save)
+        assertEquals(listOf("sink"), change(0).texts)
+        assertEquals(null, change(0).reminders)
+    }
+
+    @Test
+    fun `somebody's day can be given to somebody else, without texting the customers`() {
+        show()
+        compose.onNodeWithText("Move day").performClick()
+        waitFor("Who goes")
+        compose.onAllNodes(hasText("Dana"))[1].performScrollTo().performClick()
+        waitFor("Give to Dana")
+        compose.waitUntil(10_000) { moveAsks.any { it["give_to"] == "dana" && it["person"] == "sam" } }
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Give to Dana").assertIsEnabled() }.isSuccess }
+        compose.onNodeWithText("Text the customers about the change").performScrollTo().assertIsOn().performClick()
+        compose.onNodeWithText("Give to Dana").performScrollTo().performClick()
+        waitFor("Dana has these visits now.")
+        assertEquals(listOf(TaskReminder("sink", on = false)), change(0).reminders)
+        assertEquals(null, change(0).texts)
+    }
+
+    @Test
+    fun `a task can be booked weeks ahead`() {
+        val later = days.map { LocalDate.parse(it).plusDays(14).toString() }
+        laterWeek = week.copy(days = later, bookings = emptyList(), people = week.people.map { it.copy(days = later.associateWith { open }) })
+        show()
+        compose.onNodeWithText("Paint the porch").performScrollTo().performClick()
+        waitFor("Who")
+        compose.onNodeWithContentDescription("Later days").performScrollTo().performClick()
+        val day = compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(later.last()), "en"))
+        day.performScrollTo().performClick()
+        compose.waitUntil(10_000) { asked.contains(later.first()) }
+        compose.onNodeWithText("Book").performScrollTo()
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Book").assertIsEnabled() }.isSuccess }
+        compose.onNodeWithText("Book").performClick()
+        waitForSent(1)
+        assertEquals(later.last(), change(0).save.maxOf { it.date })
     }
 
     @Test

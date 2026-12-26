@@ -24,6 +24,11 @@
  * row; a mail failure must not turn a successful download into a 500. Anything
  * that goes wrong here is logged for us and invisible to the customer.
  *
+ * ONE EMAIL AN HOUR for each person and kind of action. `claim_bulk_contact_notice`
+ * adds small actions up over a day, so ten exports of ten reach the threshold the
+ * same as one of a hundred, and carries what happened inside the hour into the next
+ * email.
+ *
  * COUNTS, NEVER CONTENT. The email says how many rows moved and who moved them.
  * It cannot say which customers, because this is the one email in the product
  * most likely to be forwarded outside the workspace.
@@ -99,20 +104,6 @@ async function deliver(
   alarm: BulkContactAlarm,
 ): Promise<void> {
   try {
-    // #497: the threshold is about telling a lookup from a theft, and a
-    // WORKSPACE export is never a lookup — it is every contact, message and
-    // call the business holds, by definition. Gating it on a contact count it
-    // does not have would silence the loudest signal in the product.
-    if (
-      alarm.event !== "workspace_exported" &&
-      // #304: built asynchronously, so there is no message count to compare —
-      // and one customer's whole history is not a lookup whatever its size.
-      alarm.event !== "history_exported" &&
-      alarm.count < BULK_CONTACT_ALARM_MIN_ROWS
-    ) {
-      return;
-    }
-
     const { data: companyRows, error: companyError } = await db
       .from("companies")
       .select("id,name,owner_user_id")
@@ -126,6 +117,25 @@ async function deliver(
 
     // The owner doing it themselves is not news.
     if (company.owner_user_id === alarm.actorUserId) return;
+
+    // #497: the threshold is about telling a lookup from a theft, and a
+    // WORKSPACE export is never a lookup — it is every contact, message and
+    // call the business holds, by definition. #304: one customer's whole history
+    // is not a lookup either, whatever its size.
+    const countsContacts = alarm.event === "exported" || alarm.event === "bulk_deleted";
+    const noticeKey = {
+      p_company_id: alarm.companyId,
+      p_actor_user_id: alarm.actorUserId,
+      p_event: alarm.event,
+    };
+    const claim = await db.rpc("claim_bulk_contact_notice", {
+      ...noticeKey,
+      p_count: alarm.count,
+      p_min_count: countsContacts ? BULK_CONTACT_ALARM_MIN_ROWS : 0,
+    });
+    if (claim.error) throw new Error(claim.error.message);
+    const notice = claim.data as { send: boolean; count: number; actions: number };
+    if (!notice.send) return;
 
     const [ownerResult, actorResult] = await Promise.all([
       db.auth.admin.getUserById(company.owner_user_id),
@@ -145,15 +155,18 @@ async function deliver(
     } else if (alarm.event === "history_exported") {
       what = "exported one customer's message history";
     } else if (alarm.event === "exported") {
-      what = `downloaded ${alarm.count} contacts`;
+      what = `downloaded ${notice.count} contacts`;
     } else {
-      what = `deleted ${alarm.count} contacts`;
+      what = `deleted ${notice.count} contacts`;
     }
+    if (notice.actions > 1) what += ` (${notice.actions} times since the last email)`;
     const text =
       `${actor} just ${what} in ${company.name}.\n\n` +
       `If that was expected, nothing needs doing. If it was not, the full ` +
-      `record — who, when, and from where — is at ` +
+      `record (who, when, and from where) is at ` +
       `${env.APP_ORIGIN}/settings/audit-log.\n\n` +
+      `If they do it again in the next hour, it goes in that record without ` +
+      `another email.\n\n` +
       `You are getting this because you own this workspace. It is sent for ` +
       `bulk actions only, and never for your own.`;
 
@@ -164,7 +177,7 @@ async function deliver(
           ? `${actor} requested a full export of ${company.name}`
           : (alarm.event === "history_exported"
             ? `${actor} exported a customer's message history from ${company.name}`
-            : `${actor} ${alarm.event === "exported" ? "exported" : "deleted"} ${alarm.count} contacts`),
+            : `${actor} ${alarm.event === "exported" ? "exported" : "deleted"} ${notice.count} contacts`),
       text,
       html: renderEmailHtml(text),
     });

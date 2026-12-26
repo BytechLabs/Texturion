@@ -395,6 +395,10 @@ data class RegistrationPair(
     val completion_step: String? = null,
 )
 
+/** Something a number waits on: [kind] names it, [number] is null when it is about all of them. */
+@Serializable
+data class NumberNeed(val kind: String, val number: String? = null)
+
 @Serializable
 data class DayHours(val open: String, val close: String)
 
@@ -711,6 +715,8 @@ data class CompanyView(
     val numbers: List<PhoneNumberSummary> = emptyList(),
     val enabled_modules: List<String> = emptyList(),
     val registration: RegistrationPair = RegistrationPair(),
+    /** What its texting waits on, for somebody who can do it. Null from an older API. */
+    val needs_you: NumberNeed? = null,
     /**
      * #722: what this member may do to the subscription and workspace now
      * (subscribe, update_payment_method, resubscribe, pause, resume, close);

@@ -72,11 +72,40 @@
  * tag (somebody outside the repository steering our pipeline), same scan, so it
  * is asked here rather than left to a guard nobody wrote. It would read better as
  * its own `check-workflow-trust.mjs`; splitting it is a rename, not a rethink.
+ *
+ * ---------------------------------------------------------------------------
+ * AND THE THIRD: WHAT A STEP DOWNLOADS.
+ *
+ * A pinned action beside `npx some-cli` pins nothing: npx fetches whatever the
+ * registry serves that minute, with whatever the package's own installer fetches
+ * after it. So a program comes from pnpm-lock.yaml or from
+ * .github/scripts/install-tool.sh, which holds a checksum for each one, and the
+ * commands that fetch anything else are refused in the workflows and in the
+ * scripts beside them. Every checkout also says `persist-credentials: false`, so
+ * no later step finds the job's token in .git/config.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 const WORKFLOW_DIR = ".github/workflows";
+const SCRIPT_DIR = ".github/scripts";
+
+/** The one script that may download a program, because it checks what it got. */
+const INSTALLER = "install-tool.sh";
+
+/** Commands that run or install something neither the lockfile nor a checksum fixes. */
+const UNPINNED_COMMANDS = [
+  [/\bnpx\s/, "npx"],
+  [/\bbunx\s/, "bunx"],
+  [/\b(?:pnpm|yarn)\b[^|;&]*\sdlx\s/, "dlx"],
+  [/\bnpm\s+(?:[^|;&]*\s)?(?:i|install|add|ci|exec|x)\b/, "npm install"],
+  [/\b(?:pnpm|yarn)\s+(?:[^|;&]*\s)?(?:add|(?:i|install)\s[^|;&]*(?:-g|--global))\b/, "a global or added package"],
+  [/\bbrew\s+(?:[^|;&]*\s)?(?:re)?install\b/, "brew install"],
+  [/\bpipx?3?\s+(?:[^|;&]*\s)?install\b/, "pip install"],
+  [/\b(?:cargo|gem|go)\s+install\b/, "a source install"],
+  [/\bgh\s+release\s+download\b/, "gh release download"],
+  [/\bwget\s/, "wget"],
+];
 
 /**
  * Strict no matter what their permissions say.
@@ -129,6 +158,10 @@ const FORK_TEST = new RegExp(
   String.raw`github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository` +
     String.raw`|github\.repository\s*==\s*github\.event\.pull_request\.head\.repo\.full_name`,
 );
+
+/** Who opened the pull request, and who pushed what it checks. A branch name says neither. */
+const OPENED_BY_WORKFLOW = /github\.event\.pull_request\.user\.login\s*==\s*'github-actions\[bot\]'/;
+const PUSHED_BY_WORKFLOW = /github\.actor\s*==\s*'github-actions\[bot\]'/;
 
 /**
  * Every `write` this file hands out, at workflow OR job level.
@@ -280,7 +313,16 @@ function checkTrust(file, source) {
 
   for (const { line, text } of conditions) {
     if (!SUBMITTER_CHOSEN.test(text)) continue;
-    if (FORK_TEST.test(text)) continue;
+    if (FORK_TEST.test(text)) {
+      if (OPENED_BY_WORKFLOW.test(text) && PUSHED_BY_WORKFLOW.test(text)) continue;
+      problems.push(
+        `${file}:${line}: this condition skips a branch of ours by name alone, whoever pushed to it. ` +
+          "Ask as well that\n      release-please did the work:\n" +
+          "        github.event.pull_request.user.login == 'github-actions[bot]' &&\n" +
+          "        github.actor == 'github-actions[bot]'",
+      );
+      continue;
+    }
     problems.push(
       `${file}:${line}: this condition decides whether the job runs from the ` +
         "HEAD BRANCH NAME:\n" +
@@ -294,6 +336,76 @@ function checkTrust(file, source) {
   }
 
   return { problems, conditions: conditions.length };
+}
+
+/** The commands of a workflow or script: comments dropped, `\\` continuations joined. */
+function commandLines(source) {
+  const found = [];
+  let open = null;
+  for (const [index, raw] of source.split(/\r?\n/).entries()) {
+    const text = raw.replace(/(^|\s)#.*$/, "$1");
+    open = open ? { ...open, text: `${open.text} ${text.trim()}` } : { line: index + 1, text: text.trim() };
+    if (open.text.endsWith("\\")) {
+      open.text = open.text.slice(0, -1);
+      continue;
+    }
+    if (open.text !== "") found.push(open);
+    open = null;
+  }
+  if (open) found.push(open);
+  return found;
+}
+
+/** What a `curl` does with the body: null when it is only read as an answer. */
+function curlDownload(command) {
+  for (const call of command.matchAll(/\bcurl\s([^;&]*)/g)) {
+    const [request, ...pipes] = call[1].split("|");
+    if (pipes.some((next) => /^\s*(?:sudo\s+)?(?:ba|z|da)?sh\b|^\s*(?:sudo\s+)?(?:tar|node|python3?|unzip|gunzip)\b/.test(next))) {
+      return "a download piped into a program";
+    }
+    if (/\s-[a-zA-Z]*O\b|\s--remote-name/.test(` ${request}`)) return "a download saved to a file";
+    const saved = /\s(?:-[a-zA-Z]*o\s*|--output[=\s]\s*|>\s*)(\S+)/.exec(` ${request}`)?.[1];
+    if (saved && saved !== "/dev/null") return "a download saved to a file";
+  }
+  return null;
+}
+
+function checkDownloads(file, source) {
+  const problems = [];
+  for (const { line, text } of commandLines(source)) {
+    if (/^(?:- )?name:/.test(text)) continue;
+    const named = UNPINNED_COMMANDS.find(([pattern]) => pattern.test(`${text} `))?.[1] ?? curlDownload(text);
+    if (!named) continue;
+    problems.push(
+      `${file}:${line}: ${named} runs a program nothing here pins:\n        ${text}\n` +
+        `      Lock it in pnpm-lock.yaml and call it with \`pnpm exec\`, or give it a checksum in ${SCRIPT_DIR}/${INSTALLER}.`,
+    );
+  }
+  return problems;
+}
+
+/** Every checkout step must say `persist-credentials: false`. */
+function checkCheckouts(file, source) {
+  const lines = source.split(/\r?\n/);
+  const problems = [];
+  for (const [index, line] of lines.entries()) {
+    const step = /^(\s*)(- )?uses:\s*actions\/checkout@/.exec(line);
+    if (!step) continue;
+    const indent = step[1].length + (step[2]?.length ?? 0);
+    let off = false;
+    for (const next of lines.slice(index + 1)) {
+      if (next.trim() === "") continue;
+      if (/^\s*/.exec(next)[0].length < indent) break;
+      if (/^\s*persist-credentials:\s*false\s*(?:#.*)?$/.test(next)) off = true;
+    }
+    if (!off) {
+      problems.push(
+        `${file}:${index + 1}: this checkout leaves the job's token in .git/config for every later step.\n` +
+          "      Add `persist-credentials: false` under its `with:`.",
+      );
+    }
+  }
+  return problems;
 }
 
 // Overridable so the failure paths can be exercised against a fixture. A guard
@@ -317,10 +429,18 @@ for (const file of files) {
   const tier = tierFor(basename(file), source);
   const pins = checkRefs(file, source, tier.strict);
   const trust = checkTrust(file, source);
-  problems.push(...pins.problems, ...trust.problems);
+  problems.push(...pins.problems, ...trust.problems, ...checkDownloads(file, source), ...checkCheckouts(file, source));
   refs += pins.refs;
   conditions += trust.conditions;
   (tier.strict ? strictFiles : lenientFiles).push(`${basename(file)} (${tier.why})`);
+}
+
+if (!only) {
+  for (const name of readdirSync(SCRIPT_DIR).toSorted()) {
+    if (name === INSTALLER) continue;
+    const file = join(SCRIPT_DIR, name);
+    problems.push(...checkDownloads(file, readFileSync(file, "utf8")));
+  }
 }
 
 // A guard that matches nothing passes forever, so every way this could see

@@ -125,6 +125,8 @@ data class Contact(
     val created_at: String,
     val updated_at: String,
     val opted_out: Boolean = false,
+    /** False when this member may not allow texts again: they cannot text the customer. */
+    val can_opt_in: Boolean? = null,
     /**
      * Which kind of opt-out this is, because only some of them can be undone
      * from inside the app. "stop_keyword" and "carrier" are both CARRIER

@@ -54,7 +54,6 @@ export const WEB_SECTION_ROUTES: Record<
   payments: "route",
   history: "route",
   notifications: "route",
-  profile: "route",
   account: "route",
   devices: "route",
   help: "route",

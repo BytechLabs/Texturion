@@ -271,9 +271,20 @@ teamRoutes.patch("/members/:id", requireCapability("team.manage"), async (c) => 
       .update({ role: body.role })
       .eq("company_id", companyId)
       .eq("id", id)
+      // Still the role read above: a handover finishing in between makes this
+      // member the owner, and the owner's role is not changed here.
+      .eq("role", target.role)
       .select(MEMBER_COLUMNS),
     "member role update",
   );
+  if (updated.length === 0) {
+    return errorResponse(
+      c,
+      "conflict",
+      "This person's role just changed. Refresh and try again.",
+      { key: "apiRefusals.teamRoleJustChanged" },
+    );
+  }
   /**
    * #581 — a role change that takes away the phone has to take the phone away.
    *
@@ -1383,8 +1394,8 @@ async function promptForBackupOwner(
       `${name} has more than one person on it now, which is a good moment to ` +
       "name a backup owner.\n\n" +
       "You are the only person who can change billing, lift the spending cap, " +
-      "or manage your numbers. If you ever cannot get in — you lose access to " +
-      "your email, or worse — nobody else can do any of it, and sorting that " +
+      "or manage your numbers. If you ever cannot get in (you lose access to " +
+      "your email, or worse), nobody else can do any of it, and sorting that " +
       "out takes us weeks of verification.\n\n" +
       "Naming a backup takes ten seconds and changes nothing today. If you " +
       "are ever unreachable, that one person can ask to take over; you get a " +

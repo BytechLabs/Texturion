@@ -269,7 +269,7 @@ export function ContactFieldsCard() {
                 {t("settings.contactFieldsSave")}
               </Button>
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 onClick={() => setDraft(query.data?.data ?? [])}
               >

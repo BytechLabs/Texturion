@@ -271,6 +271,8 @@ data class TaskAttachmentItem(
     val note_id: String? = null,
     val work_phase: String? = null,
     val added_by_user_id: String? = null,
+    /** Who added the file itself: they may delete it. Null for a customer's own media. */
+    val uploaded_by_user_id: String? = null,
 ) : JobPhotoLike {
     override val noteId: String? get() = note_id
     override val workPhase: String? get() = work_phase

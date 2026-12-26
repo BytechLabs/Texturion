@@ -15,6 +15,7 @@ import { formatPhone } from "@/lib/format/phone";
 
 import { useNow } from "@/lib/use-now";
 
+import { needsYouWords } from "./needs-you";
 import { provisioningWaitCopy, REGISTRATION_COPY } from "./copy";
 import { deriveRegistrationUiState } from './registration-ui-state';
 import type { RegistrationUiState } from './registration-ui-state';
@@ -76,9 +77,15 @@ export function WorkspaceStatusBanner() {
     // it to this one.
   }, [kind, previousKind, t]);
 
+  // The server's own answer for somebody who can act on it. The code prompt keeps
+  // its fuller line, which names the phone the code went to.
+  const needsYou = company.data?.needs_you && !completionStep && kind !== "otp_pending"
+    ? needsYouWords(company.data.needs_you, t)
+    : null;
+
   // Loading and errors stay silent — this is an ambient status strip; the
   // screens it links to carry the full states.
-  if (!state || state.kind === "none" || state.kind === "approved") {
+  if (!state || (!needsYou && (state.kind === "none" || state.kind === "approved"))) {
     return null;
   }
 
@@ -88,7 +95,9 @@ export function WorkspaceStatusBanner() {
   const otpPhone = typeof brandData?.mobilePhone === "string" ? brandData.mobilePhone : null;
 
   let message;
-  if (completionStep) {
+  if (needsYou) {
+    ({ message } = needsYou);
+  } else if (completionStep) {
     message = t(completionStep === "business" ? "shell.regBusinessDetailsNeeded" : "shell.regTextingDetailsNeeded");
   } else if (state.kind === "setup_unfinished_member") {
     message = t("shell.regSetupUnfinishedMember");
@@ -111,6 +120,8 @@ export function WorkspaceStatusBanner() {
       state.reason ?? t("shell.regBannerReasonUnknown"),
       t,
     );
+  } else if (state.kind === "suspended") {
+    message = t("shell.needsYouRegistrationSuspended");
   } else {
     message = t("shell.regPending");
   }
@@ -124,7 +135,9 @@ export function WorkspaceStatusBanner() {
   const billing = "/settings/billing";
   const numbers = "/settings/numbers";
   let rawAction: { href: string; label: string } | null;
-  if (completionStep) {
+  if (needsYou) {
+    rawAction = { href: numbers, label: needsYou.action };
+  } else if (completionStep) {
     rawAction = canOpen("numbers")
       ? { href: `/onboarding/${completionStep}`, label: t("shell.regFinishRegistration") }
       : null;

@@ -31,6 +31,29 @@ afterEach(() => {
 });
 
 describe("POST /v1/device-push-tokens", () => {
+  it("waits for the second sign-in step, then registers", async () => {
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/user_has_verified_mfa", () => true);
+    sb.on("POST", "/rest/v1/device_push_tokens", () => [
+      { id: ROW_ID, platform: "android", created_at: "2026-07-15T12:00:00+00:00" },
+    ]);
+    sb.on("GET", "/rest/v1/device_push_tokens", () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+    const register = async (aal: "aal1" | "aal2") =>
+      apiRequest(app, env, await auth.token({ aal }), "/v1/device-push-tokens", {
+        method: "POST",
+        companyId: null,
+        body: { platform: "android", token: TOKEN },
+      });
+
+    const early = await register("aal1");
+    expect(early.status).toBe(403);
+    await expect(early.json()).resolves.toMatchObject({ error: { code: "mfa_challenge_required" } });
+    expect(sb.find("POST", "/rest/v1/device_push_tokens")).toHaveLength(0);
+
+    expect((await register("aal2")).status).toBe(201);
+  });
+
   it("upserts on (user_id, token) Bearer-only — no X-Company-Id, no membership probe", async () => {
     const sb = supabaseStub(env);
     sb.on("POST", "/rest/v1/device_push_tokens", () =>
