@@ -336,19 +336,22 @@ object DomainStrings : AppStrings.Section {
 
         // ── Who is holding the phone tonight (#244) ──────────────────────────
         "domain.onCallPresetTonight" to "Tonight",
-        "domain.onCallPresetTonightDetail" to "6pm until 8am tomorrow",
+        "domain.onCallPresetTonightDetail" to "6 PM until 8 AM tomorrow",
         "domain.onCallPresetWeekend" to "This weekend",
-        "domain.onCallPresetWeekendDetail" to "Friday 6pm until Monday 8am",
+        "domain.onCallPresetWeekendDetail" to "Friday 6 PM until Monday 8 AM",
         "domain.onCallPresetWeek" to "The next 7 days",
         "domain.onCallPresetWeekDetail" to "Starting now",
         // States the CONSEQUENCE, which is the decision.
-        "domain.onCallNobody" to
-            "Nobody is on call, so an after-hours call wakes everyone who can see the number.",
+        "domain.onCallNobody" to "Nobody is on call.",
+        "domain.onCallNobodyRings" to
+            "Nobody is on call, so after-hours calls ring everyone who can see the number.",
+        "domain.onCallNobodyVoicemail" to "Nobody is on call, so after-hours calls go to voicemail.",
+        "domain.onCallAlone" to "It's only you here, so every call comes to you.",
+        "domain.onCallAloneVoicemail" to "It's only you here, and after-hours calls go to voicemail.",
         "domain.onCallUntil" to "on call until",
         "domain.onCallLine" to "{name} is on call until {until}",
         "domain.onCallEscalation" to
-            "One person takes after-hours calls. If they miss one, everyone else is told a few " +
-            "minutes later.",
+            "After-hours alerts go to them first. If they miss one, everyone else is told a few minutes later.",
         "domain.onCallReadOnly" to "Only an owner or admin can change who is on call.",
         "domain.onCallBannerWaiting" to "Nobody has picked this up yet",
         "domain.onCallBannerClaim" to "I have this",
@@ -402,7 +405,7 @@ object DomainStrings : AppStrings.Section {
             "A text written before their reply waits for you to send it, so it never talks over them.",
         "domain.autoTextsHoldScheduled" to "Hold texts I scheduled",
         "domain.autoTextsHoldReminders" to "Hold appointment reminders",
-        "domain.autoTextsHoldRating" to "Hold the rating question",
+        "domain.autoTextsHoldRating" to "Hold asking how it went",
         "domain.autoTextsHoldUnverified" to "Hold reminders until the calendar is checked",
         "domain.autoTextsHoldUnverifiedCaption" to
             "A reminder repeats a time from your calendar, so it waits until that calendar was checked recently.",
@@ -410,14 +413,14 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsRatingEnabled" to "Ask how it went after a task",
         "domain.autoTextsRatingPreview" to "What the customer gets",
         "domain.autoTextsRatingDelay" to "Wait before asking",
-        "domain.autoTextsRatingExpiry" to "Stop trying to ask for a rating after",
+        "domain.autoTextsRatingExpiry" to "Stop trying to ask how it went after",
         "domain.autoTextsRatingCooldown" to "Ask the same customer again after",
         "domain.autoTextsWaitTitle" to "How long texts wait",
         "domain.autoTextsScheduledExpiry" to "A held text I scheduled expires after",
         "domain.autoTextsReminderExpiry" to "A held reminder expires after the appointment by",
         "domain.autoTextsReplyCooldown" to "Away and missed-call replies: at most one every",
         "domain.autoTextsFixedRules" to
-            "Somebody who texts STOP gets none of these. Reminders and the rating question never go out at night.",
+            "Somebody who texts STOP gets none of these. At night we never send reminders or ask how it went.",
         "domain.autoTextsRightAway" to "Right away",
         "domain.autoTextsMinute" to "{count} minute",
         "domain.autoTextsMinutes" to "{count} minutes",
@@ -938,14 +941,18 @@ object DomainStrings : AppStrings.Section {
         "domain.onCallPresetWeekendDetail" to "Du vendredi 18 h au lundi 8 h",
         "domain.onCallPresetWeek" to "Les 7 prochains jours",
         "domain.onCallPresetWeekDetail" to "À partir de maintenant",
-        "domain.onCallNobody" to
-            "Personne n'est de garde, alors un appel en dehors des heures réveille toutes les " +
-            "personnes qui voient le numéro.",
+        "domain.onCallNobody" to "Personne n'est de garde.",
+        "domain.onCallNobodyRings" to
+            "Personne n'est de garde, alors les appels en dehors des heures font sonner toutes les personnes qui voient le numéro.",
+        "domain.onCallNobodyVoicemail" to
+            "Personne n'est de garde, alors les appels en dehors des heures vont à la messagerie vocale.",
+        "domain.onCallAlone" to "Il n'y a que vous ici, alors tous les appels vous parviennent.",
+        "domain.onCallAloneVoicemail" to
+            "Il n'y a que vous ici, et les appels en dehors des heures vont à la messagerie vocale.",
         "domain.onCallUntil" to "de garde jusqu'à",
         "domain.onCallLine" to "{name} est de garde jusqu'à {until}",
         "domain.onCallEscalation" to
-            "Une seule personne prend les appels hors des heures. Si elle en manque un, tout " +
-            "le monde est prévenu quelques minutes plus tard.",
+            "Les alertes en dehors des heures vont d'abord à cette personne. Si elle en manque une, tout le monde est prévenu quelques minutes plus tard.",
         "domain.onCallReadOnly" to
             "Seul un propriétaire ou un administrateur peut changer qui est de garde.",
         "domain.onCallBannerWaiting" to "Personne ne s'en est encore occupé",
@@ -1002,7 +1009,7 @@ object DomainStrings : AppStrings.Section {
             "Un texto rédigé avant sa réponse attend que vous l'envoyiez, pour ne jamais lui couper la parole.",
         "domain.autoTextsHoldScheduled" to "Retenir les textos que j'ai planifiés",
         "domain.autoTextsHoldReminders" to "Retenir les rappels de rendez-vous",
-        "domain.autoTextsHoldRating" to "Retenir la question de satisfaction",
+        "domain.autoTextsHoldRating" to "Retenir la question « Comment ça s'est passé ? »",
         "domain.autoTextsHoldUnverified" to "Retenir les rappels jusqu'à la vérification du calendrier",
         "domain.autoTextsHoldUnverifiedCaption" to
             "Un rappel répète une heure de votre calendrier : il attend que ce calendrier ait été vérifié récemment.",
@@ -1010,14 +1017,14 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsRatingEnabled" to "Demander comment ça s'est passé après une tâche",
         "domain.autoTextsRatingPreview" to "Ce que le client reçoit",
         "domain.autoTextsRatingDelay" to "Attendre avant de demander",
-        "domain.autoTextsRatingExpiry" to "Cesser de demander une évaluation après",
+        "domain.autoTextsRatingExpiry" to "Cesser de demander comment ça s'est passé après",
         "domain.autoTextsRatingCooldown" to "Redemander au même client après",
         "domain.autoTextsWaitTitle" to "Combien de temps les textos attendent",
         "domain.autoTextsScheduledExpiry" to "Un texto planifié retenu expire après",
         "domain.autoTextsReminderExpiry" to "Un rappel retenu expire après le rendez-vous de",
         "domain.autoTextsReplyCooldown" to "Réponses d'absence et d'appel manqué : au plus une toutes les",
         "domain.autoTextsFixedRules" to
-            "Un client qui envoie STOP n'en reçoit plus aucun. Les rappels et la question de satisfaction ne partent jamais la nuit.",
+            "Un client qui envoie STOP n'en reçoit plus aucun. La nuit, nous n'envoyons pas de rappel et ne demandons pas comment ça s'est passé.",
         "domain.autoTextsRightAway" to "Tout de suite",
         "domain.autoTextsMinute" to "{count} minute",
         "domain.autoTextsMinutes" to "{count} minutes",

@@ -65,7 +65,11 @@ export function useSaveReminderRules() {
           })),
         },
       }),
-    onSuccess: () => {
+    onSuccess: ({ rules }) => {
+      queryClient.setQueryData<ReminderRulesResponse>(
+        reminderKey(companyId),
+        (current) => current && { ...current, rules },
+      );
       void queryClient.invalidateQueries({ queryKey: reminderKey(companyId) });
     },
   });

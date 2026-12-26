@@ -27,7 +27,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import com.loonext.android.core.model.CompanyMfaSetup
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.TeamMfaProgress
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.NumberNeed
 import com.loonext.android.core.model.SettingChoice
@@ -40,6 +42,7 @@ import com.loonext.android.features.settings.OnCallCard
 import com.loonext.android.features.settings.RegistrationDetail
 import com.loonext.android.features.settings.RegistrationDetailPair
 import com.loonext.android.features.settings.RegistrationSteps
+import com.loonext.android.features.settings.RequireTwoFactorCard
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.SettingsScope
 import com.loonext.android.features.settings.TeamSection
@@ -904,15 +907,21 @@ class IssueEvidenceScreenshotTest {
     fun `greetings-full light`() = fullGreetings(dark = false)
 
     @Test @Config(qualifiers = "w390dp-h1600dp-xhdpi")
+    fun `greeting-pressed light`() = fullGreetings("greeting-pressed", dark = false) {
+        compose.onNodeWithText("Greeting 5").performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1600dp-xhdpi")
     fun `greetings-full dark`() = fullGreetings(dark = true)
 
-    private fun fullGreetings(dark: Boolean) {
+    private fun fullGreetings(name: String = "greetings-full", dark: Boolean, then: () -> Unit = {}) {
         val names = listOf("Main greeting", "After hours") + (3..25).map { "Greeting $it" }
         val rows = names.mapIndexed { index, name ->
             """{"id":"g$index","name":"$name","duration_ms":${6000 + index * 700},"in_use":${index < 2}}"""
         }
         extraJson["/v1/voicemail-greetings"] = """{"data":$rows}"""
-        shoot("greetings-full", dark, heightDp = 1600, settle = true, afterShow = {
+        shoot(name, dark, heightDp = 1600, settle = true, afterShow = {
             val button = hasText("Record another") and hasClickAction()
             compose.waitUntil(timeoutMillis = 10_000) {
                 compose.waitForIdle()
@@ -920,6 +929,7 @@ class IssueEvidenceScreenshotTest {
             }
             compose.onAllNodes(button)[0].performScrollTo().performClick()
             compose.waitForIdle()
+            then()
         }) { callingChoiceNote() }
     }
 
@@ -1496,7 +1506,7 @@ class IssueEvidenceScreenshotTest {
     private fun onCall() {
         membersJson = TEAM_MEMBERS_JSON
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
-            OnCallCard(settingsScope())
+            OnCallCard(settingsScope(), automaticTextsCompany())
         }
     }
 
@@ -1507,11 +1517,21 @@ class IssueEvidenceScreenshotTest {
     @Test fun `on-call-put dark`() = shootOnCall("on-call-put", dark = true) { pressText("Put somebody on call") }
 
     private fun shootOnCall(name: String, dark: Boolean, isBusy: Boolean = false, then: () -> Unit = {}) {
-        if (isBusy) extraJson["/v1/on-call"] = ON_CALL_JSON
+        if (isBusy) extraJson["/v1/on-call"] = onCallJson()
         shoot(name, dark, settle = true, afterShow = {
             waitForText("Put somebody on call")
             then()
         }) { onCall() }
+    }
+
+    /** One shift until 8 AM tomorrow, and one from 6 PM three days out. */
+    private fun onCallJson(): String {
+        val today = java.time.ZonedDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.DAYS)
+        fun at(days: Long, hour: Int) = today.plusDays(days).withHour(hour).toInstant()
+        return """{"data":[
+          {"id":"s-1","user_id":"usr_3","starts_at":"2020-01-01T00:00:00Z","ends_at":"${at(1, 8)}"},
+          {"id":"s-2","user_id":"usr_2","starts_at":"${at(3, 18)}","ends_at":"${at(5, 8)}"}
+        ]}"""
     }
 
     private fun pressText(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
@@ -1538,14 +1558,20 @@ class IssueEvidenceScreenshotTest {
     @Test @Config(qualifiers = "w390dp-h2400dp-xhdpi")
     fun `automatic-texts-off light`() = shootAutomaticTexts("automatic-texts-off", dark = false, isOn = false)
 
+    @Test @Config(qualifiers = "w390dp-h2400dp-xhdpi")
+    fun `automatic-texts-more light`() = shootAutomaticTexts("automatic-texts-more", dark = false, isOn = false) {
+        pressText("More options")
+    }
+
     private fun shootAutomaticTexts(
         name: String,
         dark: Boolean,
         isOn: Boolean = true,
         locale: String = MessageLocale.EN,
+        press: (() -> Unit)? = null,
     ) {
         extraJson["/v1/appointment-reminders"] = REMINDERS_JSON
-        shoot(name, dark, heightDp = if (isOn) 2400 else 1200, widthDp = if (locale == MessageLocale.EN) 390 else 360, settle = true) {
+        shoot(name, dark, heightDp = if (isOn || press != null) 2400 else 1200, widthDp = if (locale == MessageLocale.EN) 390 else 360, settle = true, afterShow = { press?.invoke() }) {
             CompositionLocalProvider(LocalAppLocale provides locale) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
                     AutomaticTextsSection(settingsScope(), automaticTextsCompany(isOn), onCompanyUpdated = {}, onOpenHours = {})
@@ -1562,6 +1588,13 @@ class IssueEvidenceScreenshotTest {
         emergency_effective_keywords = listOf("URGENT", "EMERGENCY", "911", "SOS"),
         rating_ask_enabled = isOn,
     )
+
+    @Test fun `two-factor light`() = shoot("two-factor", dark = false) {
+        val company = previewCompany().copy(
+            mfa_setup = CompanyMfaSetup(enrolled = true, team = TeamMfaProgress(enrolled = 2, total = 5)),
+        )
+        Column(Modifier.padding(top = 12.dp)) { RequireTwoFactorCard(settingsScope(), company, onChanged = {}) }
+    }
 
     // --- 19. calling-choice-note (#749) -----------------------------------------------------------
 
@@ -1796,11 +1829,6 @@ class IssueEvidenceScreenshotTest {
           {"id":"r-1","offset_minutes":1440,"enabled":true,"body":"Hi {first_name}, reminder that {business_name} is booked for {job_day} at {job_time}. Reply C to confirm, or let us know if you need a different time."},
           {"id":"r-2","offset_minutes":120,"enabled":false,"body":"{business_name} here - we're on track for {job_time} today. Reply C to confirm."}
         ],"suggested":[],"cap":2}"""
-
-        const val ON_CALL_JSON = """{"data":[
-          {"id":"s-1","user_id":"usr_3","starts_at":"2020-01-01T00:00:00Z","ends_at":"2099-01-01T13:00:00Z"},
-          {"id":"s-2","user_id":"usr_2","starts_at":"2099-01-02T23:00:00Z","ends_at":"2099-01-05T13:00:00Z"}
-        ]}"""
 
         const val TEAM_MEMBERS_JSON = """{"data":[
           {"id":"mem_1","user_id":"usr_1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Jordan Lee"},

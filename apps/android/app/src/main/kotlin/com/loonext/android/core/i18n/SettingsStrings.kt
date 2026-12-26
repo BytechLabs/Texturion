@@ -421,7 +421,7 @@ private val DEVICES_FR = mapOf(
 // ---------------------------------------------------------------------------
 
 private val HOURS_EN = mapOf(
-    "settings.hoursIntro" to "Time zone: {timezone}.",
+    "settings.hoursIntro" to "Time zone: {timezone}",
     "settings.hoursNotSet" to "No hours are set, so you count as open at any time.",
     "settings.hoursUsualWeek" to
         "Here is a usual week to start from. Change what differs, then save.",
@@ -445,7 +445,7 @@ private val HOURS_EN = mapOf(
 )
 
 private val HOURS_FR = mapOf(
-    "settings.hoursIntro" to "Fuseau horaire : {timezone}.",
+    "settings.hoursIntro" to "Fuseau horaire : {timezone}",
     "settings.hoursNotSet" to
         "Aucune heure n'est définie : vous êtes considéré comme ouvert en tout temps.",
     "settings.hoursUsualWeek" to

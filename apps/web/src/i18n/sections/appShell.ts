@@ -184,7 +184,7 @@ export const appShellEn = {
 
   // ── Settings › Business hours, and the away reply ─────────────────────────
   hoursLoading: "Loading business hours",
-  hoursDescription: "Time zone: {timezone}.",
+  hoursDescription: "Time zone: {timezone}",
   hoursUsualWeek: "Here is a usual week to start from. Change what differs, then save.",
   hoursSaveAction: "Save hours",
   hoursSaved: "Business hours saved.",
@@ -637,7 +637,7 @@ export const appShellEn = {
   workspaceSignPreview: "Adds “{suffix}”. A long text can then count as two.",
   workspaceNightLabel: "Ask before texting at night",
   workspaceNightBody:
-    "From 8pm to 8am the customer's time, you confirm before it sends. " +
+    "From 8 PM to 8 AM the customer's time, you confirm before it sends. " +
     "Replies are never held up.",
   workspaceNightOff:
     "Your texts go out at any hour. Automatic texts still wait for the " +
@@ -803,7 +803,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Heures d'ouverture, et la réponse d'absence ──────────────
   hoursLoading: "Chargement des heures d'ouverture",
-  hoursDescription: "Fuseau horaire : {timezone}.",
+  hoursDescription: "Fuseau horaire : {timezone}",
   hoursUsualWeek:
     "Voici une semaine courante pour commencer. Changez ce qui diffère, puis " +
     "enregistrez.",

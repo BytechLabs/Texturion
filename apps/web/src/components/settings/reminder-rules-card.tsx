@@ -13,38 +13,24 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useReminderRules, useSaveReminderRules } from '@/lib/api/appointment-reminders';
 import type { ReminderRule } from '@/lib/api/appointment-reminders';
 
 /**
- * #237 — the text that stops a no-show.
+ * #237: the text that stops a no-show.
  *
- * Design notes, and the principles behind them:
- *
- * - **OFF is the honest starting state, and it says so.** No workspace gets
- *   reminders until somebody here turns them on. The empty card is therefore
- *   not a failure to configure — it is the current, correct answer — so it
- *   reads as an offer ("Set up reminders") rather than as an empty form
- *   waiting to be filled. *Applying: Smart Defaults, without applying them.*
- * - **Two offsets at most.** The day before, so the customer
- *   can still move it, and a couple of hours out, so somebody is home. A crew
- *   that texts five times is a crew whose customers stop reading.
- * - **The wording is one textarea per rule, not a builder.** These are two
- *   sentences a trade writes once. A template picker, merge-field chips and a
- *   preview pane would be more product than the decision has.
- * - **A reminder is there or it isn't.** There is no switch beside Remove. One
- *   that was switched off before stays off until somebody turns it on.
- * - **Ethical friction on the destructive edge only.** Removing a rule is one
- *   click — it is undoable by adding it back, and nothing has been sent. The
- *   friction is that nothing saves until Save: an owner editing the wording of
- *   a text that goes to every customer should be able to change their mind by
- *   navigating away.
- *
- * The offsets are fixed choices rather than a free number field. "Every N
- * minutes before" is a question nobody in a van wants to answer, and the two
- * that matter are already the industry's.
+ * - No workspace sends reminders until somebody switches one on. Until then the
+ *   suggested ones are here, off.
+ * - A switch saves when it is pressed, like every other automatic text. Changed
+ *   words or times wait for Save, because saving them moves reminders that are
+ *   already planned. A switch pressed in between waits for that same Save.
+ * - One that is off is its row and nothing more, and keeps its words. Only then
+ *   can it be removed, to make room for another.
+ * - Two at most, at fixed times: the day before, so the customer can still move
+ *   it, and a couple of hours out, so somebody is home.
  */
 
 /** The offsets an owner may pick between, in the order they fire. */
@@ -56,6 +42,23 @@ interface DraftRule extends ReminderRule {
 
 function draftRules(rules: ReminderRule[]): DraftRule[] {
   return rules.map((rule) => ({ ...rule, draftId: rule.id ?? String(rule.offset_minutes) }));
+}
+
+/** What the card starts from: the saved reminders, or the suggested ones, off. */
+function startingRules(data: {
+  rules: ReminderRule[];
+  suggested: Omit<ReminderRule, "enabled">[];
+}): DraftRule[] {
+  return draftRules(
+    data.rules.length > 0
+      ? data.rules
+      : data.suggested.map((rule) => ({ ...rule, enabled: false })),
+  );
+}
+
+/** What is sent, and what counts as a change. */
+function contentOf(rules: DraftRule[]): ReminderRule[] {
+  return rules.map(({ offset_minutes, body, enabled }) => ({ offset_minutes, body, enabled }));
 }
 
 export function ReminderRulesCard({
@@ -70,14 +73,12 @@ export function ReminderRulesCard({
   const query = useReminderRules();
   const save = useSaveReminderRules();
   const [draft, setDraft] = useState<DraftRule[] | null>(
-    () => query.data ? draftRules(query.data.rules) : null,
+    () => query.data ? startingRules(query.data) : null,
   );
 
-  // Seeded once the server answers, and re-seeded whenever it does. Keeping a
-  // draft rather than editing the query cache means navigating away discards
-  // an unsaved edit, which is the whole of this card's friction model.
+  // Seeded once the server answers, and re-seeded whenever it does.
   useEffect(() => {
-    if (query.data) setDraft(draftRules(query.data.rules));
+    if (query.data) setDraft(startingRules(query.data));
   }, [query.data]);
 
   if (draft === null) {
@@ -97,9 +98,10 @@ export function ReminderRulesCard({
 
   const suggested = query.data?.suggested ?? [];
   const cap = query.data?.cap ?? REMINDER_RULES_CAP;
-  const dirty =
-    JSON.stringify(draft.map(({ draftId: _draftId, ...rule }) => rule)) !==
-    JSON.stringify(query.data?.rules ?? []);
+  const saved = query.data ? startingRules(query.data) : [];
+  const dirty = JSON.stringify(contentOf(draft)) !== JSON.stringify(contentOf(saved));
+  const disabled = !canEdit || save.isPending;
+  const canRemove = canEdit && draft.length > 1 && (query.data?.rules.length ?? 0) > 0;
 
   function update(index: number, patch: Partial<ReminderRule>) {
     setDraft((current) =>
@@ -109,9 +111,18 @@ export function ReminderRulesCard({
     );
   }
 
-  async function commit(rules: ReminderRule[]) {
+  function toggle(index: number, enabled: boolean) {
+    const next = (draft ?? []).map((rule, i) => (i === index ? { ...rule, enabled } : rule));
+    setDraft(next);
+    if (dirty) return;
+    void commit(next).then((isSaved) => {
+      if (!isSaved) setDraft(saved);
+    });
+  }
+
+  async function commit(rules: DraftRule[]): Promise<boolean> {
     try {
-      const result = await save.mutateAsync(rules);
+      const result = await save.mutateAsync(contentOf(rules));
       const count = result.replanned_jobs ?? 0;
       if (!result.rules.some((rule) => rule.enabled)) {
         toast.success(t("settingsMore.remindersAllOff"));
@@ -121,12 +132,14 @@ export function ReminderRulesCard({
       } else {
         toast.success(t("settingsMore.remindersSaved"));
       }
+      return true;
     } catch (error) {
       toast.error(
         error instanceof ApiError
           ? error.message
           : t("settingsMore.saveFailedGenericRetry"),
       );
+      return false;
     }
   }
 
@@ -135,130 +148,96 @@ export function ReminderRulesCard({
       title={t("settingsMore.remindersTitle")}
       description={t("settingsMore.remindersDescription")}
     >
-      {draft.length === 0 ? (
-        <div className="space-y-3">
-          {/* The honest empty state: off is a state, not a gap. */}
-          <p className="text-[13px] text-app-muted">
-            {t(dirty ? "settingsMore.remindersRemovedUnsaved" : "settingsMore.remindersOffBody")}
-          </p>
-          {canEdit && !dirty && suggested.length > 0 && (
-            <Button
-              variant="outline"
-              onClick={() =>
-                setDraft(
-                  draftRules(suggested.map((rule) => ({ ...rule, enabled: true }))),
-                )
-              }
-            >
-              {t("settingsMore.remindersSetUp")}
-            </Button>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-5">
-          {draft.map((rule, index) => (
+      <div className="space-y-5">
+        {draft.map((rule, index) => {
+          const when = reminderOffsetLabel(rule.offset_minutes, t);
+          return (
             <div key={rule.draftId} className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Label className="sr-only" htmlFor={`offset-${index}`}>
-                    {t("settingsMore.remindersOffsetLabel")}
-                  </Label>
-                  <SimpleSelect
-                    id={`offset-${index}`}
-                    value={String(rule.offset_minutes)}
-                    disabled={!canEdit}
-                    onValueChange={(next) =>
-                      update(index, { offset_minutes: Number(next) })
-                    }
-                    options={OFFSET_CHOICES.map((minutes) => ({
-                      value: String(minutes),
-                      label: reminderOffsetLabel(minutes, t),
-                    }))}
-                    className="w-48"
-                  />
-                  {!rule.enabled && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!canEdit}
-                      onClick={() => update(index, { enabled: true })}
+              <div className="flex items-center gap-2">
+                <Label className="sr-only" htmlFor={`offset-${index}`}>
+                  {t("settingsMore.remindersOffsetLabel")}
+                </Label>
+                <SimpleSelect
+                  id={`offset-${index}`}
+                  value={String(rule.offset_minutes)}
+                  disabled={disabled}
+                  onValueChange={(next) => update(index, { offset_minutes: Number(next) })}
+                  options={OFFSET_CHOICES.map((minutes) => ({
+                    value: String(minutes),
+                    label: reminderOffsetLabel(minutes, t),
+                  }))}
+                  className="w-48"
+                />
+                <div className="ml-auto flex items-center gap-3">
+                  {canRemove && !rule.enabled && (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      aria-label={t("settingsMore.remindersRemoveAria", {
+                        when: when.toLowerCase(),
+                      })}
+                      onClick={() => setDraft(draft.filter((_, i) => i !== index))}
+                      className="tap-target rounded-app-ctrl p-1 text-app-muted transition-colors duration-150 hover:bg-app-line-soft hover:text-app-ink"
                     >
-                      {t("settingsMore.remindersTurnOn")}
-                    </Button>
+                      <X className="size-4" strokeWidth={1.75} aria-hidden />
+                    </button>
                   )}
+                  <Switch
+                    aria-label={when}
+                    checked={rule.enabled}
+                    disabled={disabled}
+                    onCheckedChange={(enabled) => toggle(index, enabled)}
+                  />
                 </div>
-                {canEdit && (
-                  <button
-                    type="button"
-                    aria-label={t("settingsMore.remindersRemoveAria", {
-                      when: reminderOffsetLabel(
-                        rule.offset_minutes,
-                        t,
-                      ).toLowerCase(),
-                    })}
-                    onClick={() =>
-                      setDraft((current) =>
-                        (current ?? []).filter((_, i) => i !== index),
-                      )
-                    }
-                    className="tap-target rounded-app-ctrl px-2 py-1 text-[12px] text-app-muted transition-colors duration-150 hover:bg-app-line-soft hover:text-app-ink"
-                  >
-                    <X className="size-3.5" strokeWidth={1.75} />
-                  </button>
-                )}
               </div>
-              <MessageBox
-                value={rule.body}
-                words={words}
-                disabled={!canEdit || !rule.enabled}
-                rows={3}
-                aria-label={t("settingsMore.remindersBodyAria", {
-                  when: reminderOffsetLabel(rule.offset_minutes, t).toLowerCase(),
-                })}
-                onChange={(body) => update(index, { body })}
-              />
+              {rule.enabled && (
+                <MessageBox
+                  value={rule.body}
+                  words={words}
+                  disabled={disabled}
+                  rows={3}
+                  aria-label={t("settingsMore.remindersBodyAria", { when: when.toLowerCase() })}
+                  onChange={(body) => update(index, { body })}
+                />
+              )}
             </div>
-          ))}
+          );
+        })}
 
-          {canEdit && draft.length < cap && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const draftId = crypto.randomUUID();
-                setDraft((current) => [
-                  ...(current ?? []),
-                  {
-                    offset_minutes:
-                      OFFSET_CHOICES.find(
-                        (minutes) =>
-                          !(current ?? []).some(
-                            (rule) => rule.offset_minutes === minutes,
-                          ),
-                      ) ?? 120,
-                    body: suggested[1]?.body ?? "",
-                    enabled: true,
-                    draftId,
-                  },
-                ]);
-              }}
-            >
-              <Plus className="size-3.5" strokeWidth={1.75} />
-              {t("settingsMore.remindersAddAnother")}
-            </Button>
-          )}
-        </div>
-      )}
-      {/* Removing the last reminder is a change to save too: it turns them off. */}
-      {canEdit && dirty && (
-        <div className="mt-5 flex items-center gap-2">
-          <Button disabled={save.isPending} onClick={() => void commit(draft)}>
-            {t("settingsMore.remindersSaveAction")}
-          </Button>
+        {canEdit && draft.length < cap && (
           <Button
             variant="outline"
-            onClick={() => setDraft(draftRules(query.data?.rules ?? []))}
+            size="sm"
+            onClick={() => {
+              const draftId = crypto.randomUUID();
+              setDraft((current) => [
+                ...(current ?? []),
+                {
+                  offset_minutes:
+                    OFFSET_CHOICES.find(
+                      (minutes) =>
+                        !(current ?? []).some(
+                          (rule) => rule.offset_minutes === minutes,
+                        ),
+                    ) ?? 120,
+                  body: suggested[1]?.body ?? "",
+                  enabled: true,
+                  draftId,
+                },
+              ]);
+            }}
           >
+            <Plus className="size-3.5" strokeWidth={1.75} />
+            {t("settingsMore.remindersAddAnother")}
+          </Button>
+        )}
+      </div>
+      {canEdit && dirty && !save.isPending && (
+        <div className="mt-5 flex items-center gap-2">
+          <Button onClick={() => void commit(draft)}>
+            {t("settingsMore.remindersSaveAction")}
+          </Button>
+          <Button variant="outline" onClick={() => setDraft(saved)}>
             {t("settingsMore.discard")}
           </Button>
         </div>

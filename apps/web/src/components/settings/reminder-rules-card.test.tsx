@@ -10,7 +10,7 @@ import type { ReminderRule } from "@/lib/api/appointment-reminders";
 import { ReminderRulesCard } from "./reminder-rules-card";
 
 const query: {
-  data: { rules: ReminderRule[]; suggested: []; cap: number } | undefined;
+  data: { rules: ReminderRule[]; suggested: ReminderRule[]; cap: number } | undefined;
   isError: boolean;
 } = { data: undefined, isError: false };
 const save = vi.fn();
@@ -23,10 +23,15 @@ vi.mock("@/lib/api/appointment-reminders", () => ({
 }));
 
 
+const SUGGESTED: ReminderRule[] = [
+  { offset_minutes: 1440, body: "See you {job_day}", enabled: true },
+  { offset_minutes: 120, body: "On our way", enabled: true },
+];
+
 function rules(body: string, enabled = true) {
   return {
     rules: [{ id: "r-1", offset_minutes: 1440, body, enabled }],
-    suggested: [] as [],
+    suggested: SUGGESTED,
     cap: 3,
   };
 }
@@ -60,52 +65,91 @@ describe("ReminderRulesCard first paint", () => {
   });
 });
 
-describe("turning reminders off", () => {
+describe("switching a reminder on or off", () => {
+  const dayBefore = { name: "The day before" };
   const removeName = /^Remove reminder/;
+  const saveName = { name: t("settingsMore.remindersSaveAction") };
+  const TWO: ReminderRule[] = [
+    { id: "r-1", offset_minutes: 1440, body: "See you {job_day}", enabled: true },
+    { id: "r-2", offset_minutes: 120, body: "On our way", enabled: true },
+  ];
+  const card = () => render(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
 
-  it("offers Save after the last reminder is removed, and sends an empty list", async () => {
-    query.data = rules("See you tomorrow");
-    save.mockResolvedValue({ rules: [], replanned_jobs: 0 });
-    render(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
+  it("saves at once, folds to its row and keeps its words", async () => {
+    query.data = { rules: TWO, suggested: SUGGESTED, cap: 2 };
+    save.mockResolvedValue({ rules: TWO, replanned_jobs: 0 });
+    const view = card();
+    expect(screen.queryByRole("button", { name: removeName })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: removeName }));
-    expect(screen.queryByText(t("settingsMore.remindersRemovedUnsaved"))).not.toBeNull();
-    expect(screen.queryByText(t("settingsMore.remindersOffBody"))).toBeNull();
+    fireEvent.click(screen.getByRole("switch", dayBefore));
 
-    fireEvent.click(screen.getByRole("button", { name: t("settingsMore.remindersSaveAction") }));
-    await waitFor(() => expect(save).toHaveBeenCalledWith([]));
-  });
-
-  it("brings the reminder back on Discard", () => {
-    query.data = rules("See you tomorrow");
-    const view = render(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
-    fireEvent.click(screen.getByRole("button", { name: removeName }));
-    fireEvent.click(screen.getByRole("button", { name: t("settingsMore.discard") }));
-    expect(view.container.querySelector("textarea")?.value).toBe("See you tomorrow");
-  });
-
-  it("keeps a reminder that was switched off until somebody turns it on", async () => {
-    query.data = rules("See you {job_day}", false);
-    save.mockResolvedValue({ rules: [], replanned_jobs: 0 });
-    const view = render(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
-    expect(screen.queryByRole("switch")).toBeNull();
-    expect(view.container.querySelector("textarea")?.disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: t("settingsMore.remindersSaveAction") })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: t("settingsMore.remindersTurnOn") }));
-    fireEvent.click(screen.getByRole("button", { name: t("settingsMore.remindersSaveAction") }));
     await waitFor(() =>
       expect(save).toHaveBeenCalledWith([
-        expect.objectContaining({ body: "See you {job_day}", enabled: true }),
+        { offset_minutes: 1440, body: "See you {job_day}", enabled: false },
+        { offset_minutes: 120, body: "On our way", enabled: true },
+      ]),
+    );
+    expect([...view.container.querySelectorAll("textarea")].map((box) => box.value)).toEqual([
+      "On our way",
+    ]);
+  });
+
+  it("goes back when the save fails", async () => {
+    query.data = { rules: TWO, suggested: SUGGESTED, cap: 2 };
+    save.mockRejectedValue(new Error("offline"));
+    card();
+    fireEvent.click(screen.getByRole("switch", dayBefore));
+    await waitFor(() =>
+      expect(screen.getByRole("switch", dayBefore).getAttribute("aria-checked")).toBe("true"),
+    );
+  });
+
+  it("waits for Save when words are being changed", () => {
+    query.data = { rules: TWO, suggested: SUGGESTED, cap: 2 };
+    const view = card();
+    fireEvent.change(view.container.querySelector("textarea")!, { target: { value: "Edited" } });
+    fireEvent.click(screen.getByRole("switch", { name: "2 hours before" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", saveName)).not.toBeNull();
+  });
+
+  it("offers to remove only one that is off, and sends it on Save", async () => {
+    query.data = { rules: [{ ...TWO[0], enabled: false }, TWO[1]], suggested: SUGGESTED, cap: 2 };
+    save.mockResolvedValue({ rules: [TWO[1]], replanned_jobs: 0 });
+    card();
+    fireEvent.click(screen.getByRole("button", { name: "Remove reminder: the day before" }));
+    expect(screen.queryByRole("button", { name: t("settingsMore.remindersAddAnother") })).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", saveName));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith([
+        { offset_minutes: 120, body: "On our way", enabled: true },
       ]),
     );
   });
 
-  it("shows no Save when reminders are already off", () => {
-    query.data = { rules: [], suggested: [], cap: 2 };
-    render(<ReminderRulesCard businessName="Ace Plumbing" canEdit />);
-    expect(screen.queryByText(t("settingsMore.remindersOffBody"))).not.toBeNull();
-    expect(screen.queryByRole("button", { name: t("settingsMore.remindersSaveAction") })).toBeNull();
+  it("starts with the suggested ones, off, and nothing to save", async () => {
+    query.data = { rules: [], suggested: SUGGESTED, cap: 2 };
+    save.mockResolvedValue({ rules: [], replanned_jobs: 0 });
+    const view = card();
+    expect(screen.getAllByRole("switch").map((node) => node.getAttribute("aria-checked"))).toEqual([
+      "false",
+      "false",
+    ]);
+    expect(view.container.querySelector("textarea")).toBeNull();
+    expect(screen.queryByRole("button", { name: removeName })).toBeNull();
+    expect(screen.queryByRole("button", saveName)).toBeNull();
+
+    fireEvent.click(screen.getByRole("switch", dayBefore));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith([SUGGESTED[0], { ...SUGGESTED[1], enabled: false }]),
+    );
+  });
+
+  it("can't be pressed by somebody who may not change it", () => {
+    query.data = rules("See you tomorrow", false);
+    render(<ReminderRulesCard businessName="Ace Plumbing" canEdit={false} />);
+    expect(screen.getByRole<HTMLButtonElement>("switch").disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: removeName })).toBeNull();
   });
 });
 

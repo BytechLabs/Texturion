@@ -103,10 +103,8 @@ function FullGreetings({
       <Dialog open={open && deleting === null} onOpenChange={(next) => !next && onClose()}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t("settingsMore.greetingDeleteOne")}</DialogTitle>
-            <DialogDescription>
-              {t("settingsMore.greetingsFull", { count: recordings.length })}
-            </DialogDescription>
+            <DialogTitle>{t("settingsMore.greetingsFull", { count: recordings.length })}</DialogTitle>
+            <DialogDescription>{t("settingsMore.greetingDeleteOne")}</DialogDescription>
           </DialogHeader>
           <div className="divide-y divide-border-subtle">
             {rows.map((row) => (

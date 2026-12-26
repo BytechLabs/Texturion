@@ -58,8 +58,21 @@ object OnCall {
         Preset("week", say(PRESET_WEEK_KEY, locale), say(PRESET_WEEK_DETAIL_KEY, locale)),
     )
 
-    /** Nobody holding it — states the CONSEQUENCE, which is the decision. */
-    const val NOBODY_KEY = "domain.onCallNobody"
+    /**
+     * What happens to a call after hours while nobody is on call, under the
+     * workspace's own setting. With no hours set there is no "after hours".
+     * Mirrors `nobodyOnCallKey` in shared.
+     */
+    fun nobodyKey(isAlone: Boolean, hasHours: Boolean, afterHoursCalls: String): String {
+        val goesToVoicemail = hasHours && afterHoursCalls == "voicemail"
+        return when {
+            isAlone && goesToVoicemail -> "domain.onCallAloneVoicemail"
+            isAlone -> "domain.onCallAlone"
+            !hasHours -> "domain.onCallNobody"
+            goesToVoicemail -> "domain.onCallNobodyVoicemail"
+            else -> "domain.onCallNobodyRings"
+        }
+    }
 
     const val UNTIL_KEY = "domain.onCallUntil"
     val UNTIL: String get() = say(UNTIL_KEY)

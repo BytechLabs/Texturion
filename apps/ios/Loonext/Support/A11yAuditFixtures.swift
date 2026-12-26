@@ -720,7 +720,9 @@ struct A11ySettingsSurface: View {
         case .calendar:
             CalendarFeedCard(scope: scope)
         case .onCall:
-            OnCallCard(scope: scope)
+            if let company {
+                OnCallCard(scope: scope, company: company)
+            }
         case .team:
             if let company {
                 TeamSectionView(scope: scope, company: company, onRefreshCompany: {}, onOpenPlans: {})

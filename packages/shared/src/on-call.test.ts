@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ALERT_BANNER_COPY,
   alertTakenLine,
+  nobodyOnCallKey,
   ON_CALL_COPY,
   ON_CALL_PRESETS,
   onCallLine,
@@ -143,10 +144,20 @@ describe("#228 the on-call copy reads in both languages", () => {
     expect(alertTakenLine("Sam", sayFr)).not.toBe(alertTakenLine("Sam", say));
   });
 
-  it("still says nobody is on call as a consequence, not a status", () => {
-    // "Nobody is on call" alone is a fact. The sentence exists to say what it
-    // COSTS — everyone gets woken — because that is the decision being made.
-    expect(say(ON_CALL_COPY.nobody)).toMatch(/wakes everyone/i);
-    expect(sayFr(ON_CALL_COPY.nobody)).toMatch(/réveille|tout le monde/i);
+  it("says what an after-hours call does while nobody is on call", () => {
+    const line = (input: Partial<Parameters<typeof nobodyOnCallKey>[0]>) =>
+      nobodyOnCallKey({
+        isAlone: false,
+        hasHours: true,
+        afterHoursCalls: "ring_everyone",
+        ...input,
+      });
+    expect(say(line({}))).toMatch(/ring everyone/);
+    expect(line({ afterHoursCalls: "on_call_only" })).toBe(line({}));
+    expect(say(line({ afterHoursCalls: "voicemail" }))).toMatch(/go to voicemail/);
+    expect(say(line({ isAlone: true }))).toMatch(/every call comes to you/);
+    expect(say(line({ isAlone: true, afterHoursCalls: "voicemail" }))).toMatch(/go to voicemail/);
+    // Without hours nothing is after hours, whatever the setting says.
+    expect(say(line({ hasHours: false, afterHoursCalls: "voicemail" }))).toBe("Nobody is on call.");
   });
 });

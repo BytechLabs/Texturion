@@ -371,8 +371,8 @@ private struct DeleteGreetingSheet: View {
             )
         } else {
             SettingSheet(
-                title: t("settingsMore.greetingDeleteOne"),
-                message: t("settingsMore.greetingsFull", ["count": String(recordings.count)])
+                title: t("settingsMore.greetingsFull", ["count": String(recordings.count)]),
+                message: t("settingsMore.greetingDeleteOne")
             ) {
                 ForEach(rows) { recording in
                     if recording.id != rows.first?.id { RowDivider() }

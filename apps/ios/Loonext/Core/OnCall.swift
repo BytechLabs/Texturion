@@ -72,9 +72,15 @@ enum OnCall {
     /// The English, for the card that has not been handed a reader yet.
     static var presets: [Preset] { localisedPresets() }
 
-    /// Nobody holding it — states the CONSEQUENCE, which is the decision.
-    static let nobodyKey = "domain.onCallNobody"
-    static var nobody: String { say(nobodyKey) }
+    /// What happens to a call after hours while nobody is on call, under the
+    /// workspace's own setting. With no hours set there is no "after hours".
+    /// Mirrors `nobodyOnCallKey` in shared.
+    static func nobodyKey(isAlone: Bool, hasHours: Bool, afterHoursCalls: String) -> String {
+        let goesToVoicemail = hasHours && afterHoursCalls == "voicemail"
+        if isAlone { return goesToVoicemail ? "domain.onCallAloneVoicemail" : "domain.onCallAlone" }
+        if !hasHours { return "domain.onCallNobody" }
+        return goesToVoicemail ? "domain.onCallNobodyVoicemail" : "domain.onCallNobodyRings"
+    }
 
     static let untilKey = "domain.onCallUntil"
     static var until: String { say(untilKey) }

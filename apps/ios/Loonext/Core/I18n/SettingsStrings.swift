@@ -482,7 +482,7 @@ private let settingsDevicesFr: [String: String] = [
 // ---------------------------------------------------------------------------
 
 private let settingsHoursEn: [String: String] = [
-    "settings.hoursIntro": "Time zone: {timezone}.",
+    "settings.hoursIntro": "Time zone: {timezone}",
     "settings.hoursNotSet": "No hours are set, so you count as open at any time.",
     "settings.hoursUsualWeek":
         "Here is a usual week to start from. Change what differs, then save.",
@@ -506,7 +506,7 @@ private let settingsHoursEn: [String: String] = [
 ]
 
 private let settingsHoursFr: [String: String] = [
-    "settings.hoursIntro": "Fuseau horaire : {timezone}.",
+    "settings.hoursIntro": "Fuseau horaire : {timezone}",
     "settings.hoursNotSet":
         "Aucune heure n'est définie : vous êtes considéré comme ouvert en tout temps.",
     "settings.hoursUsualWeek":
@@ -1497,7 +1497,7 @@ private let settingsCoreEn: [String: String] = [
             + "it.",
     "settingsMore.nearCapTitle": "Approaching your spending cap",
     "settingsMore.nightTextDesc":
-        "From 8pm to 8am the customer's time, you confirm before it sends. "
+        "From 8 PM to 8 AM the customer's time, you confirm before it sends. "
         + "Replies are never held up.",
     "settingsMore.nightTextOff":
         "Your texts go out at any hour. Automatic texts still wait for the "

@@ -137,11 +137,11 @@ function EmergencyWords({ company, canEdit }: { company: CompanyView; canEdit: b
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium">{t("settings.emergencyWordsLabel")}</p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-x-2 gap-y-3 md:gap-2">
         {words.map((word) => (
           <span
             key={word}
-            className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-sm"
+            className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-sm"
           >
             {word}
             {canEdit && (
@@ -150,7 +150,7 @@ function EmergencyWords({ company, canEdit }: { company: CompanyView; canEdit: b
                 onClick={() => remove(word)}
                 disabled={update.isPending}
                 aria-label={t("settings.emergencyWordRemoveAria", { word })}
-                className="inline-grid size-11 place-items-center rounded-md text-muted-foreground hover:text-foreground md:size-4"
+                className="tap-target rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-3.5" aria-hidden />
               </button>

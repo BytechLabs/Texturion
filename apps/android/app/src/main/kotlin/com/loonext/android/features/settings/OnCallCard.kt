@@ -3,6 +3,7 @@ package com.loonext.android.features.settings
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,10 +13,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.OnCallShift
 import com.loonext.android.core.model.OnCallShiftBody
@@ -41,28 +45,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * #244 — who is holding the phone tonight.
+ * #244: who is holding the phone tonight. Mirrors the web card.
  *
- * Design notes, and the principles behind them:
- *
- * - **The empty state is the default, and it states the CONSEQUENCE.** Every
- *   existing workspace has no rota, so a blank card would read as a gap
- *   somebody forgot to fill. What an owner needs to know is what "nobody on
- *   call" costs them — everyone gets woken. *Applying: Loss Aversion — frame
- *   the choice around what the crew is currently losing, their nights.*
- * - **Three presets, not a datetime builder.** The real decision is "Dana has
- *   tonight". *Applying: Chunking & Smart Defaults.*
- * - **The escalation promise is where somebody is chosen.** Putting one person
- *   on call is only a good decision if the owner knows what happens when that
- *   person sleeps through it.
- * - **A shift is a row, and pressing it ends it.** The question only says which
- *   shift: ending one FAILS SAFE, because with nobody on call the alert goes to
- *   everyone.
- *
- * Mirrors the web card; `OnCallCopyTest` keeps the sentences identical.
+ * - With nobody on call, the card says what that means under the workspace's own
+ *   after-hours setting.
+ * - Three presets instead of start and end times. "Dana has tonight" is the
+ *   decision, and a form does not get filled in from a van.
+ * - What happens when that person sleeps through it is said where they are chosen.
+ * - A shift is a row, and pressing it ends it. The question only says which one:
+ *   ending one fails safe. Shifts that have not started are under "Coming up".
  */
 @Composable
-fun OnCallCard(scope: SettingsScope) {
+fun OnCallCard(scope: SettingsScope, company: CompanyView) {
     val canEdit = SettingsRoleGate.canEditWorkspace(scope.role)
     // Read here because the failures below are written from a coroutine.
     val locale = LocalAppLocale.current
@@ -105,11 +99,11 @@ fun OnCallCard(scope: SettingsScope) {
     fun lineOf(shift: OnCallShift): String {
         val name = members.firstOrNull { it.user_id == shift.user_id }?.display_name
             ?: AppStrings.translate(locale, "settingsMore.someone")
-        if (isLive(shift)) return OnCall.line(name, until(shift.ends_at), locale)
+        if (isLive(shift)) return OnCall.line(name, shiftTime(shift.ends_at), locale)
         return AppStrings.translate(
             locale,
             "settingsMore.onCallUpcoming",
-            mapOf("name" to name, "start" to until(shift.starts_at), "end" to until(shift.ends_at)),
+            mapOf("name" to name, "start" to shiftTime(shift.starts_at), "end" to shiftTime(shift.ends_at)),
         )
     }
 
@@ -149,13 +143,20 @@ fun OnCallCard(scope: SettingsScope) {
             return@SettingsCard
         }
 
-        // Not "no shifts". The sentence says what the current state costs.
-        if (shifts.none(::isLive)) {
-            ReadOnlyLine(t(if (alone) "settingsMore.onCallAlone" else OnCall.NOBODY_KEY))
+        val (live, later) = shifts.partition(::isLive)
+        if (live.isEmpty()) {
+            val hasHours = hasBusinessHours(company.business_hours)
+            ReadOnlyLine(t(OnCall.nobodyKey(alone, hasHours, company.after_hours_calls)))
         }
-        shifts.forEachIndexed { index, shift ->
-            if (index > 0) RowDivider()
-            ItemRow(lineOf(shift), onOpen = if (canEdit) ({ ending = shift }) else null)
+        ShiftRows(live, ::lineOf, onOpen = if (canEdit) ({ ending = it }) else null)
+        if (later.isNotEmpty()) {
+            Text(
+                t("settingsMore.onCallLater"),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp).semantics { heading() },
+            )
+            ShiftRows(later, ::lineOf, onOpen = if (canEdit) ({ ending = it }) else null)
         }
 
         if (!canEdit) {
@@ -183,6 +184,18 @@ fun OnCallCard(scope: SettingsScope) {
                 endError = null
             },
         )
+    }
+}
+
+@Composable
+private fun ShiftRows(
+    shifts: List<OnCallShift>,
+    lineOf: (OnCallShift) -> String,
+    onOpen: ((OnCallShift) -> Unit)?,
+) {
+    shifts.forEachIndexed { index, shift ->
+        if (index > 0) RowDivider()
+        ItemRow(lineOf(shift), onOpen = onOpen?.let { { it(shift) } })
     }
 }
 
@@ -276,6 +289,6 @@ private fun parseIso(value: String): Long =
         }.parse(value.substring(0, 19))?.time ?: 0L
     }.getOrDefault(0L)
 
-/** "Sat 8:00 AM" — the crew's own clock, because that is when they wake up. */
-private fun until(iso: String): String =
-    TimestampFormat.label(iso, TimestampFormat.Style.LONG)
+/** "Sat 8 AM", on the crew's own clock, because that is when they wake up. */
+private fun shiftTime(iso: String): String =
+    TimestampFormat.label(iso, TimestampFormat.Style.SCHEDULE)

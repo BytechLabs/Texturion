@@ -26,15 +26,19 @@ const SOURCES: Record<string, string> = {
 
 /** The sentences a crew reads. */
 const FRAGMENTS: readonly string[] = [
-  "Nobody is on call, so an after-hours call wakes everyone who can see ",
-  "One person takes after-hours calls. ",
+  "Nobody is on call.",
+  "Nobody is on call, so after-hours calls ring everyone who can see the number.",
+  "Nobody is on call, so after-hours calls go to voicemail.",
+  "It's only you here, so every call comes to you.",
+  "It's only you here, and after-hours calls go to voicemail.",
+  "After-hours alerts go to them first. ",
   "on call until",
   "If they miss one, everyone else is told a few minutes later.",
   "Only an owner or admin can change who is on call.",
   "Tonight",
-  "6pm until 8am tomorrow",
+  "6 PM until 8 AM tomorrow",
   "This weekend",
-  "Friday 6pm until Monday 8am",
+  "Friday 6 PM until Monday 8 AM",
   "The next 7 days",
   "Starting now",
   // #244's banner. The claim label is first person on every client because
