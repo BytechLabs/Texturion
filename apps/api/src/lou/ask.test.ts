@@ -36,7 +36,7 @@ function ask(answers: unknown[], read: LouRead, options: { question?: string; re
     return { choices: [{ message: { content: typeof next === "string" ? next : JSON.stringify(next) } }] };
   });
   const { db, rpc } = database(options.reserved);
-  const answer = askLou({ ...completeEnv(), AI: { run } } as never, db, {
+  const answer = askLou({ ...completeEnv(), AI: { run } }, db, {
     companyId: "company-1", settings: DEFAULT_AI_SETTINGS, timezone: "America/Toronto",
     now: Date.parse("2026-01-05T15:00:00Z"),
     asker: { userId: ME, people: [

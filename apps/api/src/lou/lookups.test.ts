@@ -63,7 +63,7 @@ describe("the rows behind an answer", () => {
   it("leaves the day out when the whole list is one day", () => {
     const visit = (at: string) => ({ ...row("task", "Clean the gutter", at), at, all_day: false });
     const hours = (...days: string[]) =>
-      rowsUnder("Two visits.", days.map((at) => visit(at)), dayOf).map((entry) => Boolean(entry.hour_only));
+      rowsUnder("Two visits.", days.map((at) => visit(at)), dayOf).map((entry) => entry.hour_only || false);
     expect(hours("2026-01-06T14:00:00Z", "2026-01-06T16:00:00Z")).toEqual([true, true]);
     expect(hours("2026-01-06T14:00:00Z", "2026-01-07T16:00:00Z")).toEqual([false, false]);
     expect(hours("2026-01-06T14:00:00Z")).toEqual([false]);

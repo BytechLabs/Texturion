@@ -333,8 +333,8 @@ async function customerText(reading: Reading, row: ContactRow): Promise<string> 
     part("Their tasks:", tasks?.data, (task) => taskLine(reading, task, who), "No tasks for them."),
     part("Their calls:", calls?.data, (call) => callLine(reading, call), "No calls with them."),
     ...(thread ? [
-      part("Quotes:", quotes && quotes.data.slice(0, 8), (quote) => quoteLine(reading, quote, who), "No quotes for them."),
-      part("Payments:", payments && payments.payment_requests.slice(0, 8),
+      part("Quotes:", quotes?.data.slice(0, 8), (quote) => quoteLine(reading, quote, who), "No quotes for them."),
+      part("Payments:", payments?.payment_requests.slice(0, 8),
         (payment) => paymentLine(reading, payment, who), "No payments asked of them."),
     ] : ["No quotes or payments for them."]),
   ].join("\n");
@@ -402,7 +402,7 @@ async function lookAtTexts(reading: Reading, look: Extract<Look, { tool: "texts"
       last_message_at: string; last_message: Snippet | null;
     }[];
     next_cursor: string | null;
-  }>(`/conversations?${query}`);
+  }>(`/conversations?${query.toString()}`);
   if (!page) return CANT_SEE;
   const rows = page.data.filter((row) => within(records, row.last_message_at, look.from, look.to));
   const lines = rows.slice(0, 40).map((row) => {
@@ -413,9 +413,9 @@ async function lookAtTexts(reading: Reading, look: Extract<Look, { tool: "texts"
       conversation_id: row.id, at: row.last_message_at,
     });
     const by = last?.direction === "inbound" ? "they wrote last" : "we wrote last";
-    return `[${mark}] ${who}, ${records.time(row.last_message_at)}, ${row.status}, ` +
-      `${row.assigned_user_id ? `with ${personName(reading, row.assigned_user_id)}` : "nobody has taken it"}` +
-      `${last ? `, ${by}: "${clip(last.body, 160)}"` : ""}`;
+    const holder = row.assigned_user_id ? `with ${personName(reading, row.assigned_user_id)}` : "nobody has taken it";
+    const newest = last ? `, ${by}: "${clip(last.body, 160)}"` : "";
+    return `[${mark}] ${who}, ${records.time(row.last_message_at)}, ${row.status}, ${holder}${newest}`;
   });
   const more = page.next_cursor !== null && rows.length === page.data.length;
   return listed(`${more ? "The newest " : ""}${rows.length} conversations:`, lines, "No conversations match.");
@@ -451,7 +451,7 @@ async function lookAtTasks(reading: Reading, look: Extract<Look, { tool: "tasks"
     if (!person) return noSuchPerson(look.person);
     query.set("assigned_user_id", person.user_id);
   }
-  const page = await reading.read<{ data: TaskRow[]; total_count?: number }>(`/tasks?${query}`);
+  const page = await reading.read<{ data: TaskRow[]; total_count?: number }>(`/tasks?${query.toString()}`);
   if (!page) return CANT_SEE;
   const total = page.total_count ?? page.data.length;
   return listed(`${total} tasks match${total > page.data.length ? `, the first ${page.data.length} are` : ""}:`,
@@ -577,14 +577,14 @@ async function lookAtWorkspace({ read, records, asker }: Reading): Promise<strin
   ]);
   const hours = company?.business_hours && Object.entries(company.business_hours)
     .map(([on, open]) => `${on} ${open ? `${open.open} to ${open.close}` : "closed"}`).join(", ");
+  const minutes = usage?.voice ? `, ${usage.voice.used_minutes} of ${usage.voice.included_minutes} calling minutes used` : "";
+  const ends = usage?.period_end ? `, ends ${records.time(usage.period_end)}` : "";
   return [
     company && `Workspace ${company.name}, ${company.plan ?? "no"} plan, times in ${records.timezone}.`,
     hours && `Business hours: ${hours}.`,
     `Team: ${asker.people.filter((person) => !person.deactivated_at).map((person) => `${person.display_name} (${person.role})`).join(", ")}.`,
     numbers && `Phone numbers: ${numbers.data.map((row) =>
       `${nameOf({ phone_e164: row.number_e164 })}, ${row.status}`).join("; ") || "none"}.`,
-    usage && `This billing period: ${usage.used_segments} of ${usage.included_segments} included texts sent` +
-      `${usage.voice ? `, ${usage.voice.used_minutes} of ${usage.voice.included_minutes} calling minutes used` : ""}` +
-      `${usage.period_end ? `, ends ${records.time(usage.period_end)}` : ""}.`,
+    usage && `This billing period: ${usage.used_segments} of ${usage.included_segments} included texts sent${minutes}${ends}.`,
   ].filter(Boolean).join("\n");
 }
