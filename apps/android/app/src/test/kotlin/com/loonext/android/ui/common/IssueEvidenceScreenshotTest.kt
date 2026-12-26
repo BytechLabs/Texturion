@@ -957,7 +957,6 @@ class IssueEvidenceScreenshotTest {
     }
 
     private fun showDayOff() {
-        compose.onNodeWithText("Time off").performScrollTo()
         compose.onNodeWithTag("planner-days").performTouchInput { swipeUp() }
     }
 
@@ -989,7 +988,7 @@ class IssueEvidenceScreenshotTest {
 
     private fun openHours() {
         openTimeOff()
-        compose.onNodeWithText("Weekly hours").performScrollTo().performClick()
+        compose.onNodeWithText("Weekly hours").performClick()
         waitForText("Use company hours")
     }
 
