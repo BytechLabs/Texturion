@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { SCHEDULED_BODY_MAX, scheduledHoldText } from "@loonext/shared";
 
+import { dayInZone, formatClock, formatWhen } from "@/components/tasks/task-when";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -19,12 +20,11 @@ import {
   scheduledMediaLabel,
   scheduledQuietHour,
   useCancelScheduledMessage,
-  useScheduledMessages,
   useUpdateScheduledMessage,
 } from "@/lib/api/scheduled-messages";
 import type { ScheduledMessage, ScheduledTextPatch } from "@/lib/api/scheduled-messages";
 import type { DestinationClock } from "@/lib/api/types";
-import { twoClockLabel } from "@/lib/format/time";
+import { zonedWallClock } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 import { QuietHoursConfirm, SendLaterDialog } from "./send-later-menu";
 
@@ -39,24 +39,21 @@ const FOLDS_FROM = 3;
  * A held one says why in the words the shared module chose, in amber, with the
  * way out beside it (docs/DECISIONS.md: a text never disappears in silence).
  */
-export function ScheduledStrip({ conversationId, clock }: {
-  conversationId: string;
+export function ScheduledStrip({ rows, clock }: {
+  rows: readonly ScheduledMessage[];
   clock: DestinationClock | null;
 }) {
   const t = useT();
-  const scheduled = useScheduledMessages(conversationId);
   const cancel = useCancelScheduledMessage();
   const [all, setAll] = useState(false);
 
-  const rows = scheduled.data ?? [];
-  if (rows.length === 0) return null;
   const next = rows.find((row) => row.status !== "held");
   const folded = !all && rows.length >= FOLDS_FROM;
   // One that is stuck is never folded away.
   const shown = folded ? rows.filter((row) => row === next || row.status === "held") : rows;
 
   return (
-    <ul className="flex max-h-[min(16rem,30dvh)] w-full shrink-0 flex-col items-end gap-2 overflow-y-auto overscroll-contain px-4 pb-2 md:px-6">
+    <ul className="mx-auto flex w-full max-w-[42rem] flex-col items-end gap-2 pt-2">
       {shown.map((row) => (
         <ScheduledText
           key={row.id}
@@ -202,30 +199,25 @@ function ScheduledText({
 }
 
 /**
- * "Tue 8:00 AM" in the DESTINATION's zone — and the reader's own, when they
- * differ.
- *
- * The zone is the one stored on the row, not the reader's: a dispatcher in
- * Toronto looking at a send scheduled for a customer in Vancouver must see the
- * time that customer will experience, because that is the time the sender chose.
- *
- * #539: AND IT HAS TO SAY SO. This used to render the destination's clock with
- * nothing marking it, so the Toronto dispatcher above read "8:00 AM" as their own
- * eight o'clock and was three hours out — the string was correct and the reader
- * was wrong, which is the worst kind of label because there is nothing on screen
- * to argue with. The shared rule adds "their time · yours" only when the two
- * clocks actually read differently, so a crew whose customers are all in town
- * still sees one plain time.
+ * "tomorrow 8 AM" on the customer's clock, which is the one its sender chose, and on the
+ * reader's too when they differ (#539): a dispatcher in Toronto read "8 AM" as their own
+ * and was three hours out. Worded to go inside a sentence.
  */
 export function sendAtLabel(
-  row: {
-    send_at: string;
-    clock_timezone: string;
-  },
+  row: Pick<ScheduledMessage, "send_at" | "clock_timezone">,
   t: Translate,
+  { now = new Date(), readerZone }: { now?: Date; readerZone?: string } = {},
 ): string {
-  return (
-    twoClockLabel(row.send_at, row.clock_timezone, undefined, t.locale) ||
-    t("thread.scheduledFallback")
-  );
+  const at = new Date(row.send_at);
+  if (Number.isNaN(at.getTime())) return t("thread.scheduledFallback");
+  const on = (timeZone?: string) =>
+    formatWhen({ day: dayInZone(at, timeZone), at: row.send_at, booked: false }, now, t, { timeZone });
+  // A zone this browser doesn't know says one plain time instead of guessing at a second.
+  const theirZone = zonedWallClock(row.send_at, row.clock_timezone) ? row.clock_timezone : readerZone;
+  const there = on(theirZone);
+  const here = on(readerZone);
+  if (there === here) return there;
+  // The day is said once when it is the same day for both.
+  const sameDay = dayInZone(at, theirZone) === dayInZone(at, readerZone);
+  return t("domain.twoClocksLine", { there, here: sameDay ? formatClock(at, t, readerZone) : here });
 }

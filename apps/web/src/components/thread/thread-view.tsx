@@ -30,6 +30,7 @@ import { ApiError } from "@/lib/api/error";
 import { useAttachmentGallery } from "@/lib/api/gallery";
 import { flattenPages } from "@/lib/api/pagination";
 import { useMessages } from "@/lib/api/messages";
+import { useScheduledMessages } from "@/lib/api/scheduled-messages";
 import type {
   ConversationDetail,
   ConversationListItem,
@@ -423,10 +424,10 @@ function ThreadLoaded({
   };
   const work = useWork({ conversation, money, contactLocale, canText, onShowNote: jumpTo });
   const files = useAttachmentGallery({ conversationId });
+  const waiting = useScheduledMessages(conversationId).data ?? [];
 
   const threadNotices = (
     <>
-      <ScheduledStrip conversationId={conversationId} clock={conversation.destination_clock} />
       {!banner && conversation.viewer_level === "text" && (
         <TheirTime
           clock={conversation.destination_clock}
@@ -550,6 +551,7 @@ function ThreadLoaded({
           }
           callSessionId={callSessionId}
           findHit={findHit}
+          waiting={waiting.length > 0 && <ScheduledStrip rows={waiting} clock={conversation.destination_clock} />}
           onJumpToLatest={jumpToLatest}
           onSelectPhone={canLinkPhones ? setMessagePhone : undefined}
           allowFailureActions={canText}

@@ -11695,6 +11695,7 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **An opt-out is said once, in the header.** There is no call button then, and one the crew wrote down is taken back from the menu.
 - **A text's own menu is where it is marked done or made a task** (D173): tap it on Android, hold it on iPhone, point at it on a computer. No text carries a control. One that has a task says so in a few grey words until the task is done.
 - **What happened keeps one line for each thing**, with its latest state. Something done and taken back leaves no line.
+- **A text that goes out later stands at the end of the conversation**, outlined, with "Goes out" and the time under it. Pressing it sends it now, changes it or stops it. One that is held back says why and has "Send now". From three, only the next one and any held one show, and one line opens the rest.
 - A note is written in the same box, which turns yellow so it is never sent to the customer by mistake.
 - **A new task is started from the plus beside Tasks**, not from a second place in the menu.
 - A customer who opted out has no "Report this": there is nothing wrong to report.

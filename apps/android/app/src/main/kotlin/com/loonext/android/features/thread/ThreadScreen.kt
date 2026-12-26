@@ -579,6 +579,13 @@ private fun ThreadLoaded(
         )
     }
 
+    // They come after the newest text, so a window that stops short of it has none.
+    val waiting = if (controller.awayFromNewest) emptyList() else controller.scheduled
+    LaunchedEffect(waiting.map { it.id }) {
+        // The list holds on to the row it was at, which would leave a new one below the edge.
+        if (waiting.isNotEmpty() && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+    }
+
     // Scroll-back pagination: reverseLayout means the LAST index is the oldest.
     LaunchedEffect(listState, controller) {
         snapshotFlow {
@@ -707,7 +714,7 @@ private fun ThreadLoaded(
         val target = jumpToMessageId ?: return@LaunchedEffect
         val index = timeline.indexOfFirst { it.key == "m:$target" }
         if (index >= 0) {
-            listState.animateScrollToItem(index)
+            listState.animateScrollToItem(if (waiting.isEmpty()) index else index + 1)
             jumpToMessageId = null
         }
     }
@@ -956,7 +963,7 @@ private fun ThreadLoaded(
                 )
 
                 Box(Modifier.weight(1f)) {
-                    if (timeline.isEmpty()) {
+                    if (timeline.isEmpty() && waiting.isEmpty()) {
                         EmptyState(
                             title = t("thread.noMessages"),
                             icon = Icons.Outlined.ChatBubbleOutline,
@@ -968,6 +975,17 @@ private fun ThreadLoaded(
                             contentPadding = PaddingValues(vertical = 12.dp),
                             modifier = Modifier.fillMaxSize(),
                         ) {
+                            // #233: what is about to be said, at the end of what was.
+                            if (waiting.isNotEmpty()) {
+                                item(key = "waiting-texts") {
+                                    ScheduledStrip(
+                                        rows = waiting,
+                                        clock = detail.destination_clock,
+                                        onUpdate = controller::updateScheduled,
+                                        onCancel = { controller.cancelScheduled(it) },
+                                    )
+                                }
+                            }
                             items(timeline, key = { it.key }) { item ->
                                 val flashed = item is TimelineItem.MessageItem &&
                                     flashMessageId == item.message.id
@@ -1231,15 +1249,7 @@ private fun ThreadLoaded(
                 }
 
                 ThreadActionCards {
-                    // #233: what this thread is about to say. Above the composer and below
-                    // the transcript, because a scheduled message is not a message — it has
-                    // no delivery status and may never become one, and putting it in the
-                    // history would mean a reader has to check a badge before believing
-                    // anything above the fold actually went. Rendered here rather than
-                    // inside the banner branch's `else` so a HELD text still says why:
-                    // a banner means something is wrong with sending, which is exactly when
-                    // a queued text is stuck and most needs saying out loud.
-                    // #244: above the scheduled strip, because this is the only thing on
+                    // #244: right above the message box, because this is the only thing on
                     // the screen with a clock running on it — somebody is waiting for a
                     // callback, and if nobody claims it the alert widens to the whole crew.
                     AlertBanner(
@@ -1247,14 +1257,6 @@ private fun ThreadLoaded(
                         viewerId = me.user_id,
                         onClaim = { controller.acknowledgeAlert(it) },
                         modifier = Modifier.padding(bottom = 6.dp),
-                    )
-
-                    ScheduledStrip(
-                        rows = controller.scheduled,
-                        clock = detail.destination_clock,
-                        onUpdate = controller::updateScheduled,
-                        onCancel = { controller.cancelScheduled(it) },
-                        modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
 

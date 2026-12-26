@@ -758,22 +758,12 @@ private struct ThreadBody: View {
 
             presenceStrip(detail: detail)
             ThreadActionCards {
-                // #244: above the scheduled strip, because this is the only thing on the
+                // #244: right above the message box, because this is the only thing on the
                 // screen with a clock running on it — somebody is waiting for a callback,
                 // and if nobody claims it the alert widens to the whole crew.
                 AlertBanner(alert: detail.open_alert, viewerId: me.user_id) { id in
                     controller.acknowledgeAlert(id)
                 }
-                // #233: what this thread is about to say. Below the transcript, because a
-                // scheduled message is not a message: it has no delivery status and may
-                // never become one. Shown whatever banner is up, because a HELD text has
-                // to say why.
-                ScheduledStrip(
-                    rows: controller.scheduled,
-                    clock: detail.destination_clock,
-                    onUpdate: controller.updateScheduled,
-                    onCancel: controller.cancelScheduled
-                )
             }
 
             // #716: Lou's catch-up offer, one line beside the input. Answering it (Recap
@@ -1045,8 +1035,10 @@ private struct ThreadBody: View {
             tasks: Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
             theirZone: theirZone(detail)
         )
+        // They come after the newest text, so a window that stops short of it has none.
+        let waiting = controller.awayFromNewest ? [] : controller.scheduled
         return ZStack(alignment: .bottom) {
-            if timeline.isEmpty {
+            if timeline.isEmpty, waiting.isEmpty {
                 Text(AppStrings.translate(appLocale, "thread.noMessages"))
                     .font(.golos(16))
                     .foregroundStyle(.secondary)
@@ -1055,6 +1047,14 @@ private struct ThreadBody: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 0) {
+                            // #233: what is about to be said, at the end of what was.
+                            ScheduledStrip(
+                                rows: waiting,
+                                clock: detail.destination_clock,
+                                onUpdate: controller.updateScheduled,
+                                onCancel: controller.cancelScheduled
+                            )
+                            .scaleEffect(x: 1, y: -1)
                             ForEach(Array(timeline.enumerated()), id: \.element.key) { index, item in
                                 let flashed = isFlashed(item)
                                 itemView(item, look)

@@ -7,14 +7,12 @@ import type * as Scheduled from "@/lib/api/scheduled-messages";
 import { ScheduledStrip } from "./scheduled-strip";
 
 const world = vi.hoisted(() => ({
-  rows: [] as unknown[],
   update: vi.fn(),
   cancel: vi.fn(),
 }));
 
 vi.mock("@/lib/api/scheduled-messages", async (original) => ({
   ...(await original<typeof Scheduled>()),
-  useScheduledMessages: () => ({ data: world.rows }),
   useUpdateScheduledMessage: () => ({ mutateAsync: world.update, isPending: false }),
   useCancelScheduledMessage: () => ({ mutate: world.cancel, isPending: false }),
 }));
@@ -32,8 +30,7 @@ const waiting = (id: string, extra: Partial<Scheduled.ScheduledMessage> = {}) =>
 });
 
 const show = (...rows: unknown[]) => {
-  world.rows = rows;
-  render(<ScheduledStrip conversationId="c-1" clock={null} />);
+  render(<ScheduledStrip rows={rows as Scheduled.ScheduledMessage[]} clock={null} />);
 };
 const open = (name: string) => fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
 

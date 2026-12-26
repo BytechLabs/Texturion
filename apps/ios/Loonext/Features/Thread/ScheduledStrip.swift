@@ -232,7 +232,7 @@ func scheduledWords(_ row: ScheduledMessage, locale: String, now: Date = Date())
         return AppStrings.translate(locale, "thread.scheduledWaiting")
     }
     if at <= now { return AppStrings.translate(locale, "thread.scheduledGoingOut") }
-    return AppStrings.translate(locale, "thread.scheduledGoesOut", ["when": sendAtOf(row, locale: locale)])
+    return AppStrings.translate(locale, "thread.scheduledGoesOut", ["when": sendAtOf(row, locale: locale, inSentence: true)])
 }
 
 /// "2 photos", or nil when the text is only words.
@@ -249,25 +249,19 @@ func scheduledMediaLabel(_ row: ScheduledMessage) -> String? {
 /// #228: `locale` is LAST and DEFAULTED, so `SendLaterTests` keeps calling this
 /// with one argument and keeps reading the English, while the row that knows its
 /// reader passes `appLocale`.
-func sendAtOf(_ row: ScheduledMessage, locale: String? = nil) -> String {
-    // `parseSnoozeInstant` rather than a formatter written here: PostgREST
-    // renders timestamptz with a fractional part only sometimes, and a single
-    // ISO8601DateFormatter silently returns nil for the other shape. That
-    // helper already carries both, and a scheduled row falling back to
-    // "Scheduled" because of a missing `.SSS` would hide the one fact this
-    // strip exists to show.
+func sendAtOf(_ row: ScheduledMessage, locale: String? = nil, inSentence: Bool = false) -> String {
+    // A single ISO8601DateFormatter reads only one of the two shapes PostgREST sends.
     guard let at = parseSnoozeInstant(row.send_at) else { return "Scheduled" }
     let zone = TimeZone(identifier: row.clock_timezone) ?? .current
-    let there = sendAtLabel(at, in: zone)
-    let mine = sendAtLabel(at, in: .current)
-    if TwoClocks.sameClock(there, mine) { return there }
+    func said(_ timeZone: TimeZone) -> String {
+        guard inSentence else { return sendAtLabel(at, in: timeZone) }
+        let when = TaskWhen(day: dayKey(at, in: timeZone), at: at, booked: false)
+        return formatWhen(when, now: Date(), underHeading: false, locale: locale, timeZone: timeZone)
+    }
+    let there = said(zone)
+    if TwoClocks.sameClock(there, said(.current)) { return there }
     // The day is said once when it is the same day for both.
-    let sameDay = localDateKey(at, in: zone) == localDateKey(at, in: .current)
-    return TwoClocks.bothClocks(there, sameDay ? clockOf(at, in: .current) : mine, locale: locale)
-}
-
-private func localDateKey(_ at: Date, in zone: TimeZone) -> DateComponents {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = zone
-    return calendar.dateComponents([.year, .month, .day], from: at)
+    let sameDay = dayKey(at, in: zone) == dayKey(at, in: .current)
+    let clock = inSentence ? TimestampFormat.briefClock(at, locale: locale) : clockOf(at, in: .current)
+    return TwoClocks.bothClocks(there, sameDay ? clock : said(.current), locale: locale)
 }

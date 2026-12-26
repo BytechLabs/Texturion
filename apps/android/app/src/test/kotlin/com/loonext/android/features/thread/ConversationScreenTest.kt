@@ -339,6 +339,21 @@ class ConversationScreenTest {
         shoot("thread-history-light")
     }
 
+    @Test fun `picture of a text that goes out later, and one that is stuck`() {
+        fun waiting(id: String, body: String, extra: String) =
+            """{"id":"$id","conversation_id":"c1","body":"$body","send_at":"${at(-1, "08:00")}","clock_timezone":"${ZoneId.systemDefault().id}",
+                "allowed_actions":["edit","cancel"],$extra}"""
+        server.answer(
+            "GET /v1/scheduled-messages",
+            """{"scheduled_messages":[
+                ${waiting("w1", "Morning Maria. Sam is on the way with the new heater.", """"status":"pending"""")},
+                ${waiting("w2", "Still good for Thursday?", """"status":"held","held_reason_key":"domain.scheduledHoldCustomerReplied"""")}]}""",
+        )
+        show(full())
+        waitFor("They wrote back first")
+        shoot("thread-later")
+    }
+
     @Test fun `picture of a customer who owes twice`() {
         val given = full()
         show(Given(given.texts, given.events, listOf(owed(), owed("p2", days = 1, cents = 18_500, about = "Drain clearing")), given.quotes, given.tasks))

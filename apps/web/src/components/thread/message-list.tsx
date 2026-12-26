@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { ReactNode } from "react";
 
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -115,6 +116,7 @@ export function MessageList({
   onSelectPhone,
   findHit,
   allowFailureActions = false,
+  waiting,
 }: {
   conversationId: string;
   contact: { name: string | null; phone_e164: string };
@@ -136,6 +138,8 @@ export function MessageList({
     newestMessageId: string | undefined;
     onDismiss: () => void;
   };
+  /** The texts that go out later, at the end of what was said. */
+  waiting?: ReactNode;
 }) {
   const t = useT();
   const wide = useHasPanelBeside();
@@ -476,7 +480,9 @@ export function MessageList({
   }, [totalSize, items, isAt, virtualizer]);
 
   // The space under the list grows and shrinks with what is above the message
-  // box, and the newest message stays in view through that too.
+  // box, texts that go out later come and go at its end, and the end stays in
+  // view through both.
+  const waitingRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || listPending) return;
@@ -484,6 +490,7 @@ export function MessageList({
       if (didInitialScroll.current && atBottomRef.current && !prependAnchor.current) el.scrollTop = el.scrollHeight;
     });
     watcher.observe(el);
+    if (waitingRef.current) watcher.observe(waitingRef.current);
     return () => watcher.disconnect();
   }, [listPending]);
 
@@ -608,7 +615,7 @@ export function MessageList({
             {t("thread.loadingEarlier")}
           </p>
         )}
-        {items.length === 0 ? (
+        {items.length === 0 ? !waiting && (
           <div className="flex h-full items-center justify-center">
             <p className="text-sm text-muted-foreground">
               {t("thread.emptyAll")}
@@ -694,6 +701,7 @@ export function MessageList({
             {t("thread.loadingNewer")}
           </p>
         )}
+        <div ref={waitingRef}>{!hasNewer && waiting}</div>
       </div>
 
       {hasNewer && onJumpToLatest && (

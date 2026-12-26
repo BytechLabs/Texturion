@@ -37,6 +37,7 @@ import com.loonext.android.core.model.DestinationClock
 import com.loonext.android.core.model.ScheduledMessage
 import com.loonext.android.core.model.allows
 import com.loonext.android.core.scheduled.ScheduledSend
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.compose.QuietHoursScheduleDialog
@@ -47,6 +48,8 @@ import com.loonext.android.features.compose.clockOf
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.compose.sendAtLabel
 import com.loonext.android.features.compose.sharedMmsKind
+import com.loonext.android.features.tasks.TaskWhen
+import com.loonext.android.features.tasks.formatWhen
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.ConfirmDialog
@@ -56,6 +59,7 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.launch
 
 /** What to change about a waiting text. [sendNow] goes by the server's clock. */
@@ -267,7 +271,7 @@ private fun scheduledWords(row: ScheduledMessage, locale: String): String {
     }
     val at = parseServerTime(row.send_at) ?: return t("thread.scheduledWaiting")
     if (!at.isAfter(Instant.now())) return t("thread.scheduledGoingOut")
-    return t("thread.scheduledGoesOut", "when" to sendAtOf(row, locale))
+    return t("thread.scheduledGoesOut", "when" to sendAtOf(row, locale, inSentence = true))
 }
 
 /** "2 photos", or null when the text is only words. */
@@ -294,14 +298,22 @@ internal fun scheduledMediaLabel(row: ScheduledMessage): String? =
  * the label stays quiet — rather than inventing a third clock and announcing a
  * difference about nothing.
  */
-internal fun sendAtOf(row: ScheduledMessage, locale: String): String {
+internal fun sendAtOf(row: ScheduledMessage, locale: String, inSentence: Boolean = false): String {
     val at = parseServerTime(row.send_at) ?: return "Scheduled"
     val here = ZoneId.systemDefault()
     val zone = runCatching { ZoneId.of(row.clock_timezone) }.getOrElse { here }
-    val there = sendAtLabel(at, zone)
-    val mine = sendAtLabel(at, here)
-    if (TwoClocks.sameClock(there, mine)) return there
+    fun said(on: ZonedDateTime) =
+        if (inSentence) formatWhen(TaskWhen(on.toLocalDate(), on, booked = false), ZonedDateTime.now(on.zone), locale)
+        else sendAtLabel(at, on.zone)
+    val theirs = at.atZone(zone)
+    val ours = at.atZone(here)
+    val there = said(theirs)
+    if (TwoClocks.sameClock(there, said(ours))) return there
     // The day is said once when it is the same day for both.
-    val sameDay = at.atZone(zone).toLocalDate() == at.atZone(here).toLocalDate()
-    return TwoClocks.bothClocks(there, if (sameDay) clockOf(at, here) else mine, locale)
+    val mine = when {
+        theirs.toLocalDate() != ours.toLocalDate() -> said(ours)
+        inSentence -> TimestampFormat.shortClock(ours, locale)
+        else -> clockOf(at, here)
+    }
+    return TwoClocks.bothClocks(there, mine, locale)
 }

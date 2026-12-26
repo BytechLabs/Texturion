@@ -144,6 +144,7 @@ vi.mock(import("./work-panel"), async (importOriginal) => ({
   ),
 }));
 vi.mock("./history", () => ({ History: () => <div data-testid="history" /> }));
+vi.mock("@/lib/api/scheduled-messages", () => ({ useScheduledMessages: () => ({ data: [] }) }));
 vi.mock("@/lib/api/gallery", () => ({ useAttachmentGallery: () => ({ data: undefined }) }));
 
 

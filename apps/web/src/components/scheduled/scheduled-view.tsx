@@ -257,7 +257,7 @@ function ScheduledListRow({
           </div>
           <span
             className={cn(
-              "shrink-0 text-[12px] tabular-nums",
+              "shrink-0 text-[12px] tabular-nums first-letter:uppercase",
               held ? "text-app-amber" : "text-app-muted",
             )}
           >
