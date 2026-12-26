@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -364,6 +365,13 @@ class ForYouPageTest {
         press("Quotes with no answer")
         press("Recent calls")
         shoot("for-you-opened")
+    }
+
+    @Test
+    fun `picture of the figures opened`() {
+        open(dayWithMissedCall())
+        listOf("Quotes won", "Where your customers come from").forEach { compose.onNodeWithText(it).performScrollTo().performClick() }
+        shoot("for-you-figures")
     }
 
     @Test

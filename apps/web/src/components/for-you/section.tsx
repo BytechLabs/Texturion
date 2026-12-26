@@ -57,10 +57,13 @@ export function Section({
   const body = padded ? "p-4" : "divide-y divide-app-line";
 
   // Low on a phone the rows open behind the bar, and it looks as if nothing happened.
+  // The page grows a moment after the panel does, and can't scroll past its old end until then.
   useEffect(() => {
-    if (asLine && open && !startsOpen) {
+    if (!asLine || !open || startsOpen) return;
+    const timer = window.setTimeout(() => {
       section.current?.scrollIntoView({ behavior: reducedMotionScrollBehavior(), block: "nearest" });
-    }
+    }, 100);
+    return () => window.clearTimeout(timer);
   }, [asLine, open, startsOpen]);
 
   if (asLine) {

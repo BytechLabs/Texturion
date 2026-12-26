@@ -7,6 +7,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PipelineCard } from "./pipeline-card";
 import { ResponseTimeCard } from "./response-time-card";
 import { SatisfactionCard } from "./satisfaction-card";
 
@@ -19,6 +20,7 @@ interface Query {
 const query: Query = { isPending: false, isError: false };
 
 vi.mock("@/lib/api/reports", () => ({
+  usePipelineReport: () => query,
   useResponseTime: () => ({ ...query, refetch: vi.fn() }),
   useSatisfaction: () => ({ ...query, refetch: vi.fn() }),
 }));
@@ -60,5 +62,29 @@ describe.each(CARDS)("$name", ({ Card, empty }) => {
     query.data = empty;
     rerender(<Card />);
     expect(screen.getByRole("radio", { name: /7/ })).toBeInstanceOf(Element);
+  });
+});
+
+describe("quotes won", () => {
+  const report = (openItems: object[]) => ({
+    current: { quoted: 4, won: 1, lost: 0, open: 3, open_items: openItems, median_days_to_win: null },
+    win_rate: null,
+    previous_win_rate: null,
+    insight: null,
+  });
+  const sent = { id: "quote-1", conversation_id: "conv-1", label: "Paint the hallway", amount_cents: 64_000, currency: "usd" };
+  const marked = { id: "conv-2", conversation_id: "conv-2", label: "Sam Ortiz", amount_cents: null, currency: null };
+
+  it("names who was only marked as quoted, since a sent quote is in a list of its own", () => {
+    query.data = report([sent, marked]);
+    render(<PipelineCard />);
+    expect(screen.queryByText("Paint the hallway")).toBeNull();
+    expect(screen.getByRole("link", { name: "Sam Ortiz" }).getAttribute("href")).toBe("/inbox/conv-2");
+  });
+
+  it("asks nobody to follow up when every quote was sent from here", () => {
+    query.data = report([sent]);
+    render(<PipelineCard />);
+    expect(screen.queryByText("Waiting for follow-up")).toBeNull();
   });
 });

@@ -325,28 +325,20 @@ object InboxStrings : AppStrings.Section {
 
         // --- Where the customers came from (#301) -------------------------------------
         "inbox.leadSourcesTitle" to "Where your customers come from",
-        "inbox.leadSourcesBreakdown" to "New customers: {new}. Returning customers: {returning}. Your outreach: {outreach}.",
         "inbox.leadSourcesNoneSetUp" to
             "Add the places you advertise to see how many customers each one brings.",
         // #540: the door out of the paragraph above. Web has always had it;
         // both phones printed the instruction and offered no way to follow it.
         "inbox.leadSourcesSetOneUp" to "Set one up",
-        "inbox.leadSourcesLeading" to
-            "Most of the work you can account for came from {name}, " +
-            "{count} of {total}.",
         "inbox.leadSourcesMore" to "{count} more",
         "inbox.leadSourcesWebsite" to "Your website",
-        "inbox.leadSourcesWebsiteInline" to "your website",
         "inbox.leadSourcesUnknown" to "Don't know",
-        "inbox.leadSourcesFooterOne" to "Last 30 days, {count} conversation",
-        "inbox.leadSourcesFooterMany" to "Last 30 days, {count} conversations",
+        "inbox.leadSourcesCover" to "Say where each number is advertised",
 
         // --- The quote pipeline (#354) --------------------------------------------------
         "inbox.pipelineTitle" to "Quotes won",
         "inbox.pipelineWindow" to "last 30 days",
         "inbox.pipelineWonOf" to "{won} of {quoted}",
-        "inbox.pipelineTooEarlyOne" to "{count} quote sent. Too early to call a win rate.",
-        "inbox.pipelineTooEarlyMany" to "{count} quotes sent. Too early to call a win rate.",
         /*
          * #228 — ONE open quote and MANY are separate keys, like the two
          * lines above: French agrees the noun, the article and the verb with
@@ -362,7 +354,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.pipelineQuoted" to "Quoted",
         "inbox.pipelineWon" to "Won",
         "inbox.pipelineStillOut" to "Still out",
-        "inbox.pipelineChase" to "Waiting for follow-up ({count})",
+        "inbox.pipelineChase" to "Waiting for follow-up",
         "inbox.pipelineOpenConversation" to "Open conversation",
         "inbox.pipelineShareAria" to "Of {quoted} quoted, {won} won and {open} still out",
 
@@ -729,28 +721,18 @@ object InboxStrings : AppStrings.Section {
 
         // --- Where the customers came from -------------------------------------------------------
         "inbox.leadSourcesTitle" to "D'où viennent vos clients",
-        "inbox.leadSourcesBreakdown" to "Nouveaux clients : {new}. Clients de retour : {returning}. Vos prises de contact : {outreach}.",
         "inbox.leadSourcesNoneSetUp" to
             "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
         "inbox.leadSourcesSetOneUp" to "En configurer une",
-        "inbox.leadSourcesLeading" to
-            "La majorité du travail que vous pouvez attribuer vient de {name}, " +
-            "{count} sur {total}.",
         "inbox.leadSourcesMore" to "{count} de plus",
         "inbox.leadSourcesWebsite" to "Votre site web",
-        "inbox.leadSourcesWebsiteInline" to "votre site web",
         "inbox.leadSourcesUnknown" to "Inconnue",
-        "inbox.leadSourcesFooterOne" to "30 derniers jours, {count} conversation",
-        "inbox.leadSourcesFooterMany" to "30 derniers jours, {count} conversations",
+        "inbox.leadSourcesCover" to "Dites où chaque numéro est annoncé",
 
         // --- The quote pipeline ---------------------------------------------------------------------
         "inbox.pipelineTitle" to "Devis acceptés",
         "inbox.pipelineWindow" to "30 derniers jours",
         "inbox.pipelineWonOf" to "{won} sur {quoted}",
-        "inbox.pipelineTooEarlyOne" to
-            "{count} devis envoyé. Trop tôt pour parler d'un taux de réussite.",
-        "inbox.pipelineTooEarlyMany" to
-            "{count} devis envoyés. Trop tôt pour parler d'un taux de réussite.",
         "inbox.pipelineWinRate" to
             "Vous gagnez {rate} % des devis qui obtiennent une réponse.",
         "inbox.pipelineWinRateOneOpen" to
@@ -761,7 +743,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.pipelineQuoted" to "Envoyés",
         "inbox.pipelineWon" to "Gagnés",
         "inbox.pipelineStillOut" to "En attente",
-        "inbox.pipelineChase" to "En attente de suivi ({count})",
+        "inbox.pipelineChase" to "En attente de suivi",
         "inbox.pipelineOpenConversation" to "Ouvrir la conversation",
         "inbox.pipelineShareAria" to
             "Sur {quoted} devis envoyés, {won} gagnés et {open} en attente",

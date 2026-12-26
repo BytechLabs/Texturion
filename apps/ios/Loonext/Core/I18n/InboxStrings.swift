@@ -316,30 +316,20 @@ enum InboxStrings {
 
             // --- Where customers come from (#301 LeadSourcesCard.swift) -----------------------
             "inbox.leadSourcesTitle": "Where your customers come from",
-            "inbox.leadSourcesBreakdown": "New customers: {new}. Returning customers: {returning}. Your outreach: {outreach}.",
             "inbox.leadSourcesNoneSetUp":
                 "Add the places you advertise to see how many customers each one brings.",
             // #540: the door out of the paragraph above. Web has always had it;
             // both phones printed the instruction and offered no way to follow it.
             "inbox.leadSourcesSetOneUp": "Set one up",
-            "inbox.leadSourcesLeading":
-                "Most of the work you can account for came from {name}, "
-                + "{count} of {total}.",
             "inbox.leadSourcesMore": "{count} more",
             "inbox.leadSourcesWebsite": "Your website",
-            "inbox.leadSourcesWebsiteInline": "your website",
             "inbox.leadSourcesUnknown": "Don't know",
-            "inbox.leadSourcesFooterOne": "Last 30 days, {count} conversation",
-            "inbox.leadSourcesFooterMany": "Last 30 days, {count} conversations",
+            "inbox.leadSourcesCover": "Say where each number is advertised",
 
             // --- Quotes (#354 PipelineCard.swift) ----------------------------------------------
             "inbox.pipelineTitle": "Quotes won",
             "inbox.pipelineWindow": "last 30 days",
             "inbox.pipelineWonOf": "{won} of {quoted}",
-            "inbox.pipelineTooEarlyOne":
-                "{count} quote sent. Too early to call a win rate.",
-            "inbox.pipelineTooEarlyMany":
-                "{count} quotes sent. Too early to call a win rate.",
             // #228 — ONE open quote and MANY are separate keys, like the two
             // lines above: French agrees the noun, the article and the verb
             // with the count.
@@ -354,7 +344,7 @@ enum InboxStrings {
             "inbox.pipelineQuoted": "Quoted",
             "inbox.pipelineWon": "Won",
             "inbox.pipelineStillOut": "Still out",
-            "inbox.pipelineChase": "Waiting for follow-up ({count})",
+            "inbox.pipelineChase": "Waiting for follow-up",
             "inbox.pipelineOpenConversation": "Open conversation",
             "inbox.pipelineShareAria":
                 "Of {quoted} quoted, {won} won and {open} still out",
@@ -762,28 +752,18 @@ enum InboxStrings {
 
             // --- Where customers come from (#301 LeadSourcesCard.swift) -----------------------
             "inbox.leadSourcesTitle": "D'où viennent vos clients",
-            "inbox.leadSourcesBreakdown": "Nouveaux clients : {new}. Clients de retour : {returning}. Vos prises de contact : {outreach}.",
             "inbox.leadSourcesNoneSetUp":
                 "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
             "inbox.leadSourcesSetOneUp": "En configurer une",
-            "inbox.leadSourcesLeading":
-                "La majorité du travail que vous pouvez attribuer vient de {name}, "
-                + "{count} sur {total}.",
             "inbox.leadSourcesMore": "{count} de plus",
             "inbox.leadSourcesWebsite": "Votre site web",
-            "inbox.leadSourcesWebsiteInline": "votre site web",
             "inbox.leadSourcesUnknown": "Inconnue",
-            "inbox.leadSourcesFooterOne": "30 derniers jours, {count} conversation",
-            "inbox.leadSourcesFooterMany": "30 derniers jours, {count} conversations",
+            "inbox.leadSourcesCover": "Dites où chaque numéro est annoncé",
 
             // --- Quotes (#354 PipelineCard.swift) ----------------------------------------------
             "inbox.pipelineTitle": "Devis acceptés",
             "inbox.pipelineWindow": "30 derniers jours",
             "inbox.pipelineWonOf": "{won} sur {quoted}",
-            "inbox.pipelineTooEarlyOne":
-                "{count} devis envoyé. Trop tôt pour parler d'un taux de réussite.",
-            "inbox.pipelineTooEarlyMany":
-                "{count} devis envoyés. Trop tôt pour parler d'un taux de réussite.",
             "inbox.pipelineWinRate":
                 "Vous gagnez {rate} % des devis qui obtiennent une réponse.",
             "inbox.pipelineWinRateOneOpen":
@@ -795,7 +775,7 @@ enum InboxStrings {
             "inbox.pipelineQuoted": "Envoyés",
             "inbox.pipelineWon": "Gagnés",
             "inbox.pipelineStillOut": "En attente",
-            "inbox.pipelineChase": "En attente de suivi ({count})",
+            "inbox.pipelineChase": "En attente de suivi",
             "inbox.pipelineOpenConversation": "Ouvrir la conversation",
             "inbox.pipelineShareAria":
                 "Sur {quoted} devis envoyés, {won} gagnés et {open} en attente",

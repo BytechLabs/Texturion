@@ -33,11 +33,10 @@
  */
 import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
-import { billingCurrencyOf, formatMoney } from "@loonext/shared";
 
 import { Section } from "@/components/for-you/section";
 import { ShareBar } from "@/components/ui/share-bar";
-import { useLocale } from "@/i18n/provider";
+import { useT } from "@/i18n/provider";
 import { usePipelineReport } from "@/lib/api/reports";
 import { cn } from "@/lib/utils";
 
@@ -74,7 +73,7 @@ export function rateDelta(
 }
 
 export function PipelineCard() {
-  const { locale, t } = useLocale();
+  const t = useT();
   const report = usePipelineReport(30);
 
   if (!report.data) return null;
@@ -95,7 +94,12 @@ export function PipelineCard() {
   if (current.quoted === 0) return null;
 
   const delta = rateDelta(rate, previous);
-  const openItems = current.open_items ?? [];
+  // #228: the key first. `insight` is English the server composed, for a page
+  // older than the key.
+  const said = insightKey ? t(insightKey, insightVars ?? {}) : insight;
+  // A quote sent from here is in "Quotes with no answer", with what can be done
+  // about it. This is for the customers somebody only marked as quoted.
+  const marked = (current.open_items ?? []).filter((item) => item.id === item.conversation_id);
 
   return (
     // #540: the SAME header treatment as its three neighbours: a small
@@ -116,63 +120,37 @@ export function PipelineCard() {
       }
       padded
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          {/* The sentence leads, not the figure. It is the part somebody
-              repeats, and the part they can act on. */}
-          <p className="mt-1 text-[15px] font-medium text-app-ink">
-            {/*
-              #228: the KEY first, the sentence second.
-              `insight` is English the server composed, and it is still on the
-              wire for app builds that predate the key. This client can
-              translate, so it prefers the key and falls back to the sentence
-              only if it is talking to an older server.
-            */}
-            {(insightKey ? t(insightKey, insightVars ?? {}) : insight) ??
-              t(
-                current.quoted === 1
-                  ? "inbox.pipelineTooEarlyOne"
-                  : "inbox.pipelineTooEarlyMany",
-                { count: current.quoted },
+      {/* Below five decided quotes there is no sentence and no rate: the three
+          figures say all there is to say. */}
+      {said && (
+        <div className="mb-4 flex items-start justify-between gap-3 border-b border-border pb-3">
+          <p className="min-w-0 text-[15px] font-medium text-app-ink">{said}</p>
+          {rate !== null && (
+            <div className="shrink-0 text-right">
+              <div className="text-2xl font-semibold tabular-nums text-app-ink">{rate}%</div>
+              {delta !== null && delta !== 0 && (
+                <div
+                  className={cn(
+                    "flex items-center justify-end gap-1 text-xs tabular-nums",
+                    delta > 0 ? "text-emerald-600" : "text-muted-foreground",
+                  )}
+                >
+                  {delta > 0 ? (
+                    <TrendingUp className="size-3" strokeWidth={1.75} aria-hidden />
+                  ) : (
+                    <TrendingDown className="size-3" strokeWidth={1.75} aria-hidden />
+                  )}
+                  {t("inbox.pipelineDeltaPoints", {
+                    delta: delta > 0 ? `+${delta}` : String(delta),
+                  })}
+                </div>
               )}
-          </p>
-        </div>
-        {/* #540: the figure rides with its SENTENCE, not with the arithmetic.
-            `pipelineInsight` deliberately says nothing below five decided jobs
-            — "a 100% win rate off two quotes is noise presented as an
-            achievement, and an owner who acts on it has been misled by us" —
-            and this card then printed that very rate in the largest type on it,
-            beside the words "too early to call a win rate". The panel
-            contradicted itself. `insight` is the server's own answer to whether
-            the number is callable, so reading it here needs no second rule for
-            three clients to drift apart on. */}
-        {showsRate(rate, insight) && (
-          <div className="shrink-0 text-right">
-            <div className="text-2xl font-semibold tabular-nums text-app-ink">
-              {rate}%
             </div>
-            {delta !== null && delta !== 0 && (
-              <div
-                className={cn(
-                  "flex items-center justify-end gap-1 text-xs tabular-nums",
-                  delta > 0 ? "text-emerald-600" : "text-muted-foreground",
-                )}
-              >
-                {delta > 0 ? (
-                  <TrendingUp className="size-3" strokeWidth={1.75} aria-hidden />
-                ) : (
-                  <TrendingDown className="size-3" strokeWidth={1.75} aria-hidden />
-                )}
-                {t("inbox.pipelineDeltaPoints", {
-                  delta: delta > 0 ? `+${delta}` : String(delta),
-                })}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
-      <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-3">
+      <dl className="grid grid-cols-3 gap-3">
         {(
           [
             ["quoted", t("inbox.pipelineQuoted"), current.quoted],
@@ -219,29 +197,25 @@ export function PipelineCard() {
         })}
       />
 
-      {openItems.length > 0 && (
+      {marked.length > 0 && (
         <div className="mt-3 border-t border-app-line pt-3">
           <p className="text-xs text-app-muted-2">
-            {t("inbox.pipelineChase", { count: current.open_items_total ?? openItems.length })}
+            {t("inbox.pipelineChase")}
           </p>
           <ul className="mt-1 space-y-1">
-            {openItems.map((item) => {
-              const currency = billingCurrencyOf(item.currency);
-              return (
-                <li key={item.id}>
-                  <Link
-                    href={`/inbox/${item.conversation_id}`}
-                    className="flex items-center gap-2 py-1 text-sm text-primary hover:underline"
-                  >
-                    <span className="min-w-0 flex-1 truncate">
-                      {item.label || t("inbox.pipelineOpenConversation")}
-                    </span>
-                    {item.amount_cents !== null && formatMoney(item.amount_cents, currency, currency, locale)}
-                    <ArrowRight className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
-                  </Link>
-                </li>
-              );
-            })}
+            {marked.map((item) => (
+              <li key={item.id}>
+                <Link
+                  href={`/inbox/${item.conversation_id}`}
+                  className="flex items-center gap-2 py-1 text-sm text-primary hover:underline"
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    {item.label || t("inbox.pipelineOpenConversation")}
+                  </span>
+                  <ArrowRight className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+                </Link>
+              </li>
+            ))}
           </ul>
         </div>
       )}

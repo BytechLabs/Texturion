@@ -18,9 +18,6 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.PipelineReportResponse
-import com.loonext.android.features.settings.BillingCurrency
-import com.loonext.android.features.settings.formatMoney
-import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.ShareBar
 import com.loonext.android.ui.common.ShareSegment
 import com.loonext.android.ui.common.plainText
@@ -80,39 +77,24 @@ fun PipelineCard(report: PipelineReportResponse, onOpenConversation: (String) ->
         },
     ) {
         Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        // #228: the KEY first, the sentence second. `insight`
-                        // is English the server composed and is still sent for
-                        // builds that cannot translate; this one can, so it
-                        // falls back to the sentence only against an older
-                        // server.
-                        pipelineHeadline(report, locale),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-                if (showsRate) {
-                    Spacer(Modifier.width(12.dp))
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            "$rate%",
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                        // Silent when there is no previous window: "unchanged"
-                        // and "we do not know yet" are different facts and only
-                        // one of them is reassuring.
-                        if (delta != null && delta != 0) {
-                            Text(
-                                (if (delta > 0) "+" else "") + "$delta pts",
-                                style = MaterialTheme.typography.labelSmall,
-                            )
+            // Below five decided quotes there is no sentence and no rate: the
+            // three figures say all there is to say.
+            pipelineHeadline(report, locale)?.let { said ->
+                Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.Top) {
+                    Text(said, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    if (rate != null) {
+                        Spacer(Modifier.width(12.dp))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("$rate%", style = MaterialTheme.typography.headlineSmall)
+                            // Silent when there is no previous window: "unchanged" and "we do
+                            // not know yet" are different facts and only one is reassuring.
+                            if (delta != null && delta != 0) {
+                                Text((if (delta > 0) "+" else "") + "$delta pts", style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 }
             }
-
-            Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PipelineFigure(
                     t("inbox.pipelineQuoted"),
@@ -156,28 +138,19 @@ fun PipelineCard(report: PipelineReportResponse, onOpenConversation: (String) ->
                     "open" to report.current.open.toString(),
                 ),
             )
-            val items = report.current.open_items
-            if (items.isNotEmpty()) {
-                Text(
-                    t(
-                        "inbox.pipelineChase",
-                        "count" to (report.current.open_items_total ?: items.size).toString(),
-                    ),
-                    modifier = Modifier.padding(top = 12.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                items.forEach { item ->
-                    SecondaryButton(onClick = { onOpenConversation(item.conversation_id) }, compact = true) {
-                        Text(item.label?.takeIf { it.isNotBlank() } ?: t("inbox.pipelineOpenConversation"))
-                        item.amount_cents?.let { amount ->
-                            val currency = if (item.currency.equals("cad", ignoreCase = true)) {
-                                BillingCurrency.CAD
-                            } else {
-                                BillingCurrency.USD
-                            }
-                            Text(formatMoney(amount, currency, locale = locale), modifier = Modifier.padding(start = 8.dp))
-                        }
-                    }
+        }
+        // A quote sent from here is in "Quotes with no answer", with what can be done
+        // about it. These are the customers somebody only marked as quoted.
+        val marked = report.current.open_items.filter { it.id == it.conversation_id }
+        if (marked.isNotEmpty()) {
+            Text(
+                t("inbox.pipelineChase"),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            marked.forEach { item ->
+                SeeAllRow(item.label?.takeIf { it.isNotBlank() } ?: t("inbox.pipelineOpenConversation")) {
+                    onOpenConversation(item.conversation_id)
                 }
             }
         }
@@ -185,44 +158,12 @@ fun PipelineCard(report: PipelineReportResponse, onOpenConversation: (String) ->
 }
 
 /**
- * The honest line for a workspace with quotes but nothing decided yet.
- *
- * #228: the locale is a PARAMETER rather than a default, and that is the same
- * rule the navigation callbacks on this screen follow — a defaulted one turns
- * "nobody passed it" into an English sentence on a French phone rather than into
- * a compile error.
+ * The sentence this card leads with, or null while too little is decided to say
+ * anything honest. `insight_key` comes first, because the reader's own language
+ * answers it (#228). `insight` is English the server composed, for an older server.
  */
-internal fun tooEarly(quoted: Int, locale: String): String = AppStrings.translate(
-    locale,
-    if (quoted == 1) "inbox.pipelineTooEarlyOne" else "inbox.pipelineTooEarlyMany",
-    mapOf("count" to quoted.toString()),
-)
-
-/**
- * The sentence this card leads with, in the reader's language when it can be.
- *
- * #228: three answers in priority order, and the order is the whole point.
- *
- *  1. `insight_key` — the server named the sentence and this client's own
- *     catalogue says it. The only branch that produces French.
- *  2. `insight` — the ENGLISH the server composed. Still on the wire because
- *     app builds that only understand a sentence live on real phones for
- *     months; reading it keeps this card correct against an older server
- *     rather than blank.
- *  3. Neither — not enough decided work to say anything honest, so the card
- *     says how many quotes have gone out instead.
- *
- * The locale is a PARAMETER for the same reason it is on [tooEarly] above: a
- * default turns "nobody passed it" into an English sentence on a French phone
- * rather than into a compile error.
- */
-internal fun pipelineHeadline(report: PipelineReportResponse, locale: String): String {
-    val key = report.insight_key
-    if (key != null) {
-        return AppStrings.translate(locale, key, report.insight_vars ?: emptyMap())
-    }
-    return report.insight ?: tooEarly(report.current.quoted, locale)
-}
+internal fun pipelineHeadline(report: PipelineReportResponse, locale: String): String? =
+    report.insight_key?.let { AppStrings.translate(locale, it, report.insight_vars ?: emptyMap()) } ?: report.insight
 
 @Composable
 private fun PipelineFigure(label: String, value: Int, modifier: Modifier = Modifier) {

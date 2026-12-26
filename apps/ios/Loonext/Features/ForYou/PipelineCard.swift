@@ -96,23 +96,12 @@ struct PipelineCard: View {
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var textSize
 
-    private var headline: String {
-        // #228: the KEY first, the sentence second. `insight` is English the
-        // server composed and is still sent for builds that cannot translate;
-        // this one can, so it falls back to the sentence only against an older
-        // server.
-        if let namedKey = report.insight_key {
-            return AppStrings.translate(appLocale, namedKey, report.insight_vars ?? [:])
-        }
-        if let insight = report.insight { return insight }
-        let quoted: Int = report.current.quoted
-        // One sentence per number, not a noun spliced into a shared frame: a
-        // language whose plural changes more than the noun cannot be served by
-        // swapping one word.
-        let key: String = quoted == 1
-            ? "inbox.pipelineTooEarlyOne"
-            : "inbox.pipelineTooEarlyMany"
-        return AppStrings.translate(appLocale, key, ["count": String(quoted)])
+    /// Nil while too little is decided to say anything honest. The key comes first,
+    /// because the reader's own language answers it (#228). `insight` is English the
+    /// server composed, for an older server.
+    private var headline: String? {
+        guard let key = report.insight_key else { return report.insight }
+        return AppStrings.translate(appLocale, key, report.insight_vars ?? [:])
     }
 
     /// How the rate moved, or nil when there is nothing to compare against.
@@ -163,27 +152,9 @@ struct PipelineCard: View {
             }
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(headline)
-                            .font(.golos(15, weight: .medium))
-                            .foregroundStyle(BrandColor.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 0)
-                    if let rate = callableRate {
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text("\(rate)%")
-                                .font(.golos(24, weight: .semibold))
-                                .foregroundStyle(BrandColor.ink)
-                            if delta != nil {
-                                Text(deltaLabel)
-                                    .font(.golos(11, weight: .medium))
-                                    .foregroundStyle(BrandColor.muted700)
-                            }
-                        }
-                    }
-                }
+                // Below five decided quotes there is no sentence and no rate: the
+                // three figures say all there is to say.
+                if let headline { said(headline) }
                 let figuresLayout = textSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
@@ -236,36 +207,56 @@ struct PipelineCard: View {
                         ]
                     )
                 )
-                openItems(report.current)
             }
             .padding(16)
+            markedAsQuoted
         }
     }
 
-    @ViewBuilder
-    private func openItems(_ report: PipelineReport) -> some View {
-        if !report.open_items.isEmpty {
-            Text(AppStrings.translate(appLocale, "inbox.pipelineChase", [
-                "count": String(report.open_items_total ?? report.open_items.count),
-            ]))
-            .font(.golos(13))
-            .foregroundStyle(.secondary)
-            ForEach(report.open_items) { item in
-                Button {
-                    onOpenConversation(item.conversation_id)
-                } label: {
-                    HStack {
-                        Text(item.label ?? AppStrings.translate(appLocale, "inbox.pipelineOpenConversation"))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if let amount = item.amount_cents {
-                            let currency = BillingCurrency(rawValue: item.currency?.lowercased() ?? "") ?? .usd
-                            Text(formatMoneyIn(amount, currency, audience: currency, locale: appLocale))
-                                .monospacedDigit()
-                        }
+    private func said(_ headline: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(headline)
+                .font(.golos(15, weight: .medium))
+                .foregroundStyle(BrandColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if let rate = callableRate {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(rate)%")
+                        .font(.golos(24, weight: .semibold))
+                        .foregroundStyle(BrandColor.ink)
+                    if delta != nil {
+                        Text(deltaLabel)
+                            .font(.golos(11, weight: .medium))
+                            .foregroundStyle(BrandColor.muted700)
                     }
                 }
             }
         }
+    }
+
+    /// A quote sent from here is in "Quotes with no answer", with what can be done
+    /// about it. These are the customers somebody only marked as quoted.
+    private var marked: [PipelineOpenItem] {
+        report.current.open_items.filter { $0.id == $0.conversation_id }
+    }
+
+    @ViewBuilder
+    private var markedAsQuoted: some View {
+        if !marked.isEmpty {
+            Text(AppStrings.translate(appLocale, "inbox.pipelineChase"))
+                .font(.golos(13))
+                .foregroundStyle(BrandColor.muted600)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+            ForEach(marked) { item in
+                SeeAllRow(label: name(item), onPress: { onOpenConversation(item.conversation_id) })
+            }
+        }
+    }
+
+    private func name(_ item: PipelineOpenItem) -> String {
+        item.label ?? AppStrings.translate(appLocale, "inbox.pipelineOpenConversation")
     }
 
     private func pipelineFigure(_ label: String, _ value: Int) -> some View {

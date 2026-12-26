@@ -4,6 +4,7 @@ import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.PipelineReport
 import com.loonext.android.core.model.PipelineReportResponse
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,9 +34,11 @@ class PipelineHeadlineTest {
         insight_vars = vars,
     )
 
+    private fun said(report: PipelineReportResponse, locale: String): String = pipelineHeadline(report, locale).orEmpty()
+
     @Test
     fun `a named sentence is read in the reader's own language`() {
-        val french = pipelineHeadline(
+        val french = said(
             response(
                 insight = "You win 75% of the quotes that get an answer.",
                 key = "inbox.pipelineWinRate",
@@ -55,11 +58,11 @@ class PipelineHeadlineTest {
     fun `one open quote and many read differently in French`() {
         // The reason this is three keys and not one: French agrees the noun,
         // the article and the verb with the count.
-        val one = pipelineHeadline(
+        val one = said(
             response(key = "inbox.pipelineWinRateOneOpen", vars = mapOf("rate" to "75")),
             MessageLocale.FR_CA,
         )
-        val many = pipelineHeadline(
+        val many = said(
             response(
                 key = "inbox.pipelineWinRateManyOpen",
                 vars = mapOf("rate" to "75", "open" to "4"),
@@ -79,7 +82,7 @@ class PipelineHeadlineTest {
         // like from here. Blank would be worse than English.
         assertEquals(
             "You win 75% of the quotes that get an answer.",
-            pipelineHeadline(
+            said(
                 response(insight = "You win 75% of the quotes that get an answer."),
                 MessageLocale.FR_CA,
             ),
@@ -87,15 +90,8 @@ class PipelineHeadlineTest {
     }
 
     @Test
-    fun `with nothing decided it counts the quotes instead, in French`() {
-        // Not a fallback for a missing translation — a different fact. Below
-        // five decided jobs the shared rule refuses to state a win rate at all.
-        val text = pipelineHeadline(response(quoted = 1), MessageLocale.FR_CA)
-        assertTrue(text, text.contains("devis envoyé"))
-        assertTrue(text, !text.contains("inbox."))
-
-        val many = pipelineHeadline(response(quoted = 6), MessageLocale.FR_CA)
-        assertTrue(many, many.contains("devis envoyés"))
+    fun `with too little decided it says nothing, and leaves it to the figures`() {
+        assertNull(pipelineHeadline(response(quoted = 6), MessageLocale.FR_CA))
     }
 
     @Test
@@ -112,7 +108,7 @@ class PipelineHeadlineTest {
             "inbox.pipelineWinRateManyOpen",
         )) {
             for (locale in listOf(MessageLocale.EN, MessageLocale.FR_CA)) {
-                val text = pipelineHeadline(
+                val text = said(
                     response(key = key, vars = mapOf("rate" to "75", "open" to "4")),
                     locale,
                 )

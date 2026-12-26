@@ -374,27 +374,19 @@ export const inboxEn = {
 
   // --- Where the customers came from (lead-sources-card.tsx) ----------------
   leadSourcesTitle: "Where your customers come from",
-  leadSourcesBreakdown: "New customers: {new}. Returning customers: {returning}. Your outreach: {outreach}.",
-  leadSourcesLeading:
-    "Most of the work you can account for came from {name}, {count} of {total}.",
   leadSourcesMore: "{count} more",
   leadSourcesNoneSetUp:
     "Add the places you advertise to see how many customers each one brings.",
   leadSourcesSetOneUp: "Set one up",
   /** #232: the widget on the workspace's own site, ranked with the rest. */
   leadSourcesWebsite: "Your website",
-  /** The same channel INSIDE the headline sentence, where a capital reads wrong. */
-  leadSourcesWebsiteInline: "your website",
   leadSourcesUnknown: "Don't know",
-  leadSourcesFooterOne: "Last 30 days, {count} conversation",
-  leadSourcesFooterMany: "Last 30 days, {count} conversations",
+  leadSourcesCover: "Say where each number is advertised",
 
   // --- The quote pipeline (pipeline-card.tsx) -------------------------------
   pipelineTitle: "Quotes won",
   pipelineWindow: "last 30 days",
   pipelineWonOf: "{won} of {quoted}",
-  pipelineTooEarlyOne: "{count} quote sent. Too early to call a win rate.",
-  pipelineTooEarlyMany: "{count} quotes sent. Too early to call a win rate.",
   /* #228 — the insight the report card leads with. ONE open quote and MANY
      are separate keys: French agrees the noun, the article and the verb
      with the count, so "quote is"/"quotes are" cannot be substituted. */
@@ -407,7 +399,7 @@ export const inboxEn = {
   pipelineWon: "Won",
   pipelineStillOut: "Still out",
   pipelineShareAria: "Of {quoted} quoted, {won} won and {open} still out",
-  pipelineChase: "Waiting for follow-up ({count})",
+  pipelineChase: "Waiting for follow-up",
   pipelineOpenConversation: "Open conversation",
 
   // --- Response time (response-time-card.tsx) -------------------------------
@@ -871,28 +863,18 @@ export const inboxFr: Translated<typeof inboxEn> = {
 
   // --- Where the customers came from -----------------------------------------
   leadSourcesTitle: "D'où viennent vos clients",
-  leadSourcesBreakdown: "Nouveaux clients : {new}. Clients de retour : {returning}. Vos prises de contact : {outreach}.",
-  leadSourcesLeading:
-    "La majorité du travail que vous pouvez attribuer vient de {name}, " +
-    "{count} sur {total}.",
   leadSourcesMore: "{count} de plus",
   leadSourcesNoneSetUp:
     "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
   leadSourcesSetOneUp: "En configurer une",
   leadSourcesWebsite: "Votre site web",
-  leadSourcesWebsiteInline: "votre site web",
   leadSourcesUnknown: "Inconnue",
-  leadSourcesFooterOne: "30 derniers jours, {count} conversation",
-  leadSourcesFooterMany: "30 derniers jours, {count} conversations",
+  leadSourcesCover: "Dites où chaque numéro est annoncé",
 
   // --- The quote pipeline ----------------------------------------------------
   pipelineTitle: "Devis acceptés",
   pipelineWindow: "30 derniers jours",
   pipelineWonOf: "{won} sur {quoted}",
-  pipelineTooEarlyOne:
-    "{count} devis envoyé. Trop tôt pour parler d'un taux de réussite.",
-  pipelineTooEarlyMany:
-    "{count} devis envoyés. Trop tôt pour parler d'un taux de réussite.",
   pipelineWinRate: "Vous gagnez {rate} % des devis qui obtiennent une réponse.",
   pipelineWinRateOneOpen: "Vous gagnez {rate} % des devis qui obtiennent une réponse. 1 devis attend encore la sienne.",
   pipelineWinRateManyOpen: "Vous gagnez {rate} % des devis qui obtiennent une réponse. {open} devis attendent encore la leur.",
@@ -903,7 +885,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   pipelineStillOut: "En attente",
   pipelineShareAria:
     "Sur {quoted} devis envoyés, {won} gagnés et {open} en attente",
-  pipelineChase: "En attente de suivi ({count})",
+  pipelineChase: "En attente de suivi",
   pipelineOpenConversation: "Ouvrir la conversation",
 
   // --- Response time ---------------------------------------------------------
