@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { TaskAttachments } from "@/components/attachments/task-attachments";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { undoableToast } from "@/components/ui/optimistic-undo";
 import { LoadError } from "@/components/ui/load-error";
 import { RecordHeader } from "@/components/ui/record-header";
 import { RecordOverflowMenu } from "@/components/ui/record-menu";
@@ -55,10 +56,11 @@ import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
 import { showBookingCorrection } from "./task-correction-toast";
 import { taskDeleteContent, taskDeleteSummary } from "./task-delete";
 import { dueRequest, dueText, taskDue } from "./task-due";
-import { TaskFeed } from "./task-feed";
 import { TaskFields } from "./task-fields";
 import { isOverdue, taskCallerName, taskThreadId } from "./task-format";
 import { TaskLinkPicker, TaskLinksSection } from "./task-links-section";
+import { TaskLog } from "./task-log";
+import { TaskNotes } from "./task-notes";
 import { draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planning";
 import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
@@ -205,13 +207,26 @@ function TaskDetailLoaded({
       ),
     );
 
-  const saveCustomer = async (contact: Contact | null) => {
+  const saveCustomer = async (contact: Contact) => {
     try {
-      const threadId = contact && (await findConversation(companyId, contact));
-      await update.mutateAsync({ taskId: task.id, contact_id: contact?.id ?? null, conversation_id: threadId ?? null });
+      const threadId = await findConversation(companyId, contact);
+      await update.mutateAsync({ taskId: task.id, contact_id: contact.id, conversation_id: threadId ?? null });
     } catch {
       toast.error(t("tasks.updateFailed"));
     }
+  };
+  const canRemoveCustomer = !noAccess && !fromSource && task.contact !== null;
+  const removeCustomer = () => {
+    const was = { contact_id: task.contact?.id, conversation_id: task.conversation_id };
+    const onError = failed("tasks.updateFailed");
+    update.mutate({ taskId: task.id, contact_id: null, conversation_id: null }, {
+      onError,
+      onSuccess: () => undoableToast({
+        message: t("tasks.customerRemoved"),
+        undoLabel: t("thread.undo"),
+        onUndo: () => update.mutate({ taskId: task.id, ...was }, { onError }),
+      }),
+    });
   };
 
   const names = useMemo(
@@ -304,6 +319,7 @@ function TaskDetailLoaded({
     following: noAccess
       ? undefined
       : { on: task.subscribed, disabled: follow.isPending, toggle: () => follow.mutate(!task.subscribed) },
+    onRemoveCustomer: canRemoveCustomer ? removeCustomer : undefined,
     onLink: noAccess
       ? undefined
       : (relation) => {
@@ -402,8 +418,8 @@ function TaskDetailLoaded({
             assigneeIds={taskAssigneeIds(task)}
             onAssignees={(ids) => save({ assignee_ids: ids }, "tasks.reassignFailed")}
             customer={taskCustomer(task, t)}
-            onCustomer={noAccess || fromSource ? undefined : (contact) => void saveCustomer(contact)}
-            threadLink={task.conversation_id && !fromSource ? threadHref(task.conversation_id, { taskId: task.id }) : undefined}
+            onCustomer={noAccess || fromSource || task.contact ? undefined : (contact) => { if (contact) void saveCustomer(contact); }}
+            threadLink={task.conversation_id && !noAccess ? threadHref(task.conversation_id, { taskId: task.id }) : undefined}
             reminder={<CustomerReminder task={task} conversationId={conversationId} />}
             address={taskAddressLine(task)}
             onAddress={(line) => {
@@ -439,6 +455,8 @@ function TaskDetailLoaded({
           {!noAccess && <ReferenceChips text={task.description} className="pl-10" />}
         </div>
 
+        {!noAccess && <TaskLinksSection taskId={task.id} />}
+
         {hasChecklist && <TaskChecklist task={task} readOnly={noAccess} />}
 
         {!noAccess && (
@@ -459,17 +477,14 @@ function TaskDetailLoaded({
                 )}
               </section>
             )}
-            <TaskLinksSection taskId={task.id} />
-            <section className="space-y-1">
-              <h2 className="text-sm font-semibold text-app-ink">{t("tasks.activity")}</h2>
-              <TaskFeed
-                taskId={task.id}
-                userId={me.data?.user_id}
-                canModerate={role === "owner" || role === "admin"}
-                postedId={postedId}
-                taskFileIds={taskFileIds}
-              />
-            </section>
+            <TaskNotes
+              taskId={task.id}
+              userId={me.data?.user_id}
+              canModerate={role === "owner" || role === "admin"}
+              postedId={postedId}
+              taskFileIds={taskFileIds}
+            />
+            <TaskLog taskId={task.id} />
           </>
         )}
       </div>

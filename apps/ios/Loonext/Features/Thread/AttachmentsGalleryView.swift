@@ -374,14 +374,7 @@ struct GalleryFileRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if saver.saving {
-                ProgressView()
-                    .accessibilityLabel(AppStrings.translate(appLocale, "thread.savingAttachment"))
-            } else if saver.failed {
-                Button(AppStrings.translate(appLocale, "thread.mediaSaveFailed")) { save() }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-            }
+            SaveProgress(saver: saver, onRetry: save)
         }
         .contextMenu {
             Button { save() } label: {

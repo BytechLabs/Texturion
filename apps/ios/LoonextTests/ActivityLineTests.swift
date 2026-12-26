@@ -211,25 +211,20 @@ final class ActivityLineTests: XCTestCase {
         XCTAssertEqual(activityValue("address", address), "14 Birch Lane, Napa, CA 94559")
     }
 
-    @MainActor
-    func testAPageReadsOldestFirstWithWhatPeopleWroteInItsPlace() {
+    func testTheNewestIsFirstAndBeingCreatedLast() {
         func event(_ kind: String, _ id: String, _ iso: String) -> ActivityItem {
             ActivityItem(
                 id: id, kind: kind, category: "change", occurred_at: iso,
                 actor: ActivityActor(type: "system"), payload: [:]
             )
         }
-        let written = ActivityExtra(id: "c1", occurredAt: "2026-11-10T09:00:00Z", view: AnyView(EmptyView()))
         // The server sends the newest first, and puts the person on the task in the same moment it is made.
-        let entries = activityInOrder(
-            [
-                event("completed", "a3", "2026-11-10T10:00:00Z"),
-                event("created", "a1", "2026-11-10T08:00:00Z"),
-                event("edited", "a2", "2026-11-10T08:00:00Z"),
-            ],
-            extras: [written]
-        )
-        XCTAssertEqual(entries.map(\.id), ["event a1", "event a2", "extra c1", "event a3"])
+        let rows = newestFirst([
+            event("completed", "a3", "2026-11-10T10:00:00Z"),
+            event("created", "a1", "2026-11-10T08:00:00Z"),
+            event("edited", "a2", "2026-11-10T08:00:00Z"),
+        ])
+        XCTAssertEqual(rows.map(\.id), ["a3", "a2", "a1"])
     }
 
     func testSpeaksFrenchForEveryKindItKnows() {

@@ -35,48 +35,16 @@ struct ActivityService: Sendable {
     }
 }
 
-/// A row that belongs in a record's story but isn't part of its history, like a comment on a task.
-struct ActivityExtra: Identifiable {
-    let id: String
-    let occurredAt: String
-    let view: AnyView
-}
-
-enum ActivityEntry: Identifiable {
-    case event(ActivityItem)
-    case extra(ActivityExtra)
-
-    var id: String {
-        switch self {
-        case .event(let item): return "event " + item.id
-        case .extra(let extra): return "extra " + extra.id
-        }
+/// "Created" comes before anything else of the same moment, so it stands last.
+func newestFirst(_ items: [ActivityItem]) -> [ActivityItem] {
+    let dated = items.enumerated().map { (at: parseWireTimestamp($1.occurred_at) ?? .distantPast, order: $0, item: $1) }
+    return dated.sorted { one, other in
+        if one.at != other.at { return one.at > other.at }
+        let isMade = one.item.kind == "created"
+        if isMade != (other.item.kind == "created") { return !isMade }
+        return one.order < other.order
     }
-
-    fileprivate var occurredAt: Date {
-        switch self {
-        case .event(let item): return parseWireTimestamp(item.occurred_at) ?? .distantPast
-        case .extra(let extra): return parseWireTimestamp(extra.occurredAt) ?? .distantPast
-        }
-    }
-
-    fileprivate var isCreation: Bool {
-        if case .event(let item) = self { return item.kind == "created" }
-        return false
-    }
-}
-
-/// Oldest first. Whoever makes a task is put on it in the same moment, and "Created" comes before that.
-func activityInOrder(_ items: [ActivityItem], extras: [ActivityExtra]) -> [ActivityEntry] {
-    let entries: [ActivityEntry] = items.reversed().map { ActivityEntry.event($0) } + extras.map { ActivityEntry.extra($0) }
-    return entries.enumerated().sorted { one, other in
-        if one.element.occurredAt != other.element.occurredAt {
-            return one.element.occurredAt < other.element.occurredAt
-        }
-        if one.element.isCreation != other.element.isCreation { return one.element.isCreation }
-        return one.offset < other.offset
-    }
-    .map { $0.element }
+    .map { $0.item }
 }
 
 /// What the timeline holds once a page has loaded.
@@ -110,11 +78,10 @@ struct ActivityTimelineView: View {
     var onOpenContact: (@MainActor (_ contactId: String) -> Void)? = nil
     /// Bumped by a surface that changed the record and wants the timeline to catch up.
     var reloadKey: Int = 0
-    /// Part of a longer page: oldest first, with no cards and no day headings.
+    /// Behind a row on another page: no cards, no filters and no day headings.
     var isCompact = false
-    var extras: [ActivityExtra] = []
-    /// Set while there are earlier extras to load.
-    var onEarlierExtras: (@MainActor () -> Void)? = nil
+    /// The first page is in, so the list has its height.
+    var onLoaded: (@MainActor () -> Void)? = nil
 
     @State private var category: ActivityCategory? = nil
     @State private var state: LoadState<ActivityLoaded> = .loading
@@ -139,7 +106,7 @@ struct ActivityTimelineView: View {
             if !isOnlyTheCall {
                 if recordType == .call { SectionHeader(label: t("activity.heading")) }
                 // A customer's page lists their conversations and calls beside this one.
-                if isLong, recordType != .contact { filters }
+                if isLong, !isCompact, recordType != .contact { filters }
                 content
             }
         }
@@ -179,7 +146,7 @@ struct ActivityTimelineView: View {
     private var isLong: Bool {
         guard category == nil else { return true }
         guard case .ready(let loaded) = state else { return false }
-        return loaded.nextCursor != nil || loaded.items.count + extras.count > longListRows
+        return loaded.nextCursor != nil || loaded.items.count > longListRows
     }
 
     private var filters: some View {
@@ -222,10 +189,10 @@ struct ActivityTimelineView: View {
         case .failed:
             failedView
         case .ready(let loaded):
-            if isCompact {
-                compactList(loaded)
-            } else if loaded.items.isEmpty {
+            if loaded.items.isEmpty {
                 emptyView
+            } else if isCompact {
+                compactList(loaded)
             } else {
                 list(loaded)
             }
@@ -282,38 +249,20 @@ struct ActivityTimelineView: View {
         }
     }
 
-    @ViewBuilder
     private func compactList(_ loaded: ActivityLoaded) -> some View {
-        let showsExtras = category == nil || category == .change
-        let entries = activityInOrder(loaded.items, extras: showsExtras ? extras : [])
-        if entries.isEmpty {
-            emptyView
-        } else {
-            let earlierExtras = showsExtras ? onEarlierExtras : nil
-            VStack(alignment: .leading, spacing: 0) {
-                if loaded.nextCursor != nil || earlierExtras != nil {
-                    showEarlier(loaded.nextCursor, extras: earlierExtras)
-                }
-                ForEach(entries) { entry in
-                    switch entry {
-                    case .event(let item): row(item)
-                    case .extra(let extra): extra.view
-                    }
-                }
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(newestFirst(loaded.items)) { row($0) }
+            if let cursor = loaded.nextCursor { showEarlier(cursor) }
         }
     }
 
-    private func showEarlier(_ cursor: String?, extras: (@MainActor () -> Void)? = nil) -> some View {
+    private func showEarlier(_ cursor: String) -> some View {
         HStack {
             Spacer()
             if loadingMore {
                 ProgressView().controlSize(.small)
             } else {
-                Button(t("activity.showEarlier")) {
-                    if let cursor { loadMore(from: cursor) }
-                    extras?()
-                }
+                Button(t("activity.showEarlier")) { loadMore(from: cursor) }
                     .buttonStyle(.secondary)
                     .controlSize(.small)
                     .frame(minHeight: 44)
@@ -379,7 +328,10 @@ struct ActivityTimelineView: View {
                 category: category,
                 cursor: nil
             )
+            var isFirst = true
+            if case .ready = state { isFirst = false }
             state = .ready(ActivityLoaded(items: page.data, nextCursor: page.next_cursor))
+            if isFirst { onLoaded?() }
         } catch {
             // A failed background revalidate must NOT throw away a history the
             // reader is looking at. Only a first load with nothing on screen
@@ -460,7 +412,9 @@ private struct ActivityRowContent: View {
         case .person: return "person"
         case .link: return "link"
         case .stop: return "nosign"
+        case .add: return "plus"
         case .check: return "checkmark.circle"
+        case .reopen: return "arrow.counterclockwise"
         case .merge: return "arrow.triangle.merge"
         case .trash: return "trash"
         case .mention: return "at"

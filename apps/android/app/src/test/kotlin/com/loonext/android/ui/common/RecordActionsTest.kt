@@ -286,14 +286,14 @@ class RecordActionsTest {
     fun `a task's own screen adds confirmed, a link and following, and leaves the due date to its row`() {
         val open = TaskActionsInput(
             done = false, hasAccess = true, canDelete = true, canOpen = false, canCopyLink = true,
-            canMoveDue = false, confirmed = false, following = true, canLink = true,
+            canMoveDue = false, confirmed = false, following = true, canLink = true, canRemoveCustomer = true,
         )
         assertEquals(
-            listOf("copy-link", "done", "confirmed", "link", "following", "delete"),
+            listOf("copy-link", "done", "confirmed", "link", "remove-customer", "following", "delete"),
             taskActions(open).visibleIds(),
         )
         assertEquals(listOf("following"), taskActions(open).visible().filter { it.checked == true }.map { it.id })
-        val hidden = open.copy(hasAccess = false, confirmed = null, following = null, canLink = false)
+        val hidden = open.copy(hasAccess = false, confirmed = null, following = null, canLink = false, canRemoveCustomer = false)
         assertEquals(listOf("copy-link", "delete"), taskActions(hidden).visibleIds())
     }
 
@@ -369,7 +369,7 @@ class RecordActionsTest {
             messageActions(message(direction = MessageDirection.NOTE, status = null), viewer(MemberRole.OWNER), "usr_1") +
             callActions(CallActionsInput(true, true, "+1", true, true, canBlock = true)) +
             callActions(CallActionsInput(true, true, "+1", true, true, canBlock = true, blocked = true)) +
-            taskActions(TaskActionsInput(false, true, true, true, true, hasDue = true, confirmed = false, following = false, canLink = true)) +
+            taskActions(TaskActionsInput(false, true, true, true, true, hasDue = true, confirmed = false, following = false, canLink = true, canRemoveCustomer = true)) +
             contactActions(ContactActionsInput(true, false, false, false, true, true, canExport = true)) +
             scheduledActions()
         val keys = everything.map { it.labelKey } +

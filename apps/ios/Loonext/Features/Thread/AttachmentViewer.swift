@@ -331,6 +331,26 @@ private struct SharesFile: ViewModifier {
     }
 }
 
+/// How a save chosen from a menu is going, since there is no button to say it.
+@MainActor
+struct SaveProgress: View {
+    let saver: AttachmentSaver
+    let onRetry: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        if saver.saving {
+            ProgressView()
+                .accessibilityLabel(AppStrings.translate(appLocale, "thread.savingAttachment"))
+        } else if saver.failed {
+            Button(AppStrings.translate(appLocale, "thread.mediaSaveFailed")) { onRetry() }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+        }
+    }
+}
+
 @MainActor
 struct AttachmentSaveButton: View {
     let fileName: String

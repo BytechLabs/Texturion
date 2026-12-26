@@ -75,9 +75,6 @@ import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.features.activity.ActivityPages
-import com.loonext.android.features.activity.ActivityRecordType
-import com.loonext.android.features.activity.rememberActivityPages
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailPlayerRow
 import com.loonext.android.features.thread.LeadTone
@@ -182,7 +179,6 @@ internal fun TaskDetailScreen(
     }.valueOrNull()
     var writes by remember(taskId) { mutableIntStateOf(0) }
     val freshness = writes + task?.updated_at.hashCode()
-    val changes = rememberActivityPages(graph, companyId, ActivityRecordType.TASK, taskId, reloadKey = freshness)
     val notes = remember(taskId) { TaskNotes(mutations, companyId, taskId) }
     LaunchedEffect(notes, freshness) { notes.load() }
     val references = rememberReferenceSource(graph, companyId) { target ->
@@ -226,7 +222,7 @@ internal fun TaskDetailScreen(
         return
     }
     TaskDetailContent(
-        graph, mutations, companyId, me, shown, editor, members, changes, notes, links, references,
+        graph, mutations, companyId, me, shown, editor, members, notes, links, references, freshness,
         onChanged = { writes++ },
         onBack = onBack,
         onOpenConversation = onOpenConversation,
@@ -246,10 +242,11 @@ private fun TaskDetailContent(
     task: TaskDetail,
     editor: TaskEditor,
     members: List<Member>?,
-    changes: ActivityPages,
     notes: TaskNotes,
     links: List<TaskLink>,
     references: ReferenceSource,
+    /** Moves on when the task, or anything written about it, changes. */
+    freshness: Int,
     /** Something that is not on the task itself was written: a note, a comment or a link. */
     onChanged: () -> Unit,
     onBack: () -> Unit,
@@ -479,6 +476,16 @@ private fun TaskDetailContent(
                     onAddChecklist = { startsChecklist = true }.takeUnless { noAccess || hasChecklist },
                 )
             }
+            if (!noAccess) {
+                TaskLinksSection(
+                    links = links,
+                    onOpenTask = onOpenTask,
+                    onRemove = { link ->
+                        changeLinks { references.repo.removeLink(companyId, task.id, link.task_id, link.relation) }
+                    },
+                    modifier = Modifier.padding(start = TASK_SIDE, end = TASK_SIDE, top = 20.dp),
+                )
+            }
             if (hasChecklist) {
                 TaskChecklist(task.checklist, readOnly = noAccess, editor = editor, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
             }
@@ -505,23 +512,19 @@ private fun TaskDetailContent(
                         },
                         canDeleteFile = { canDeleteFile(role, me.user_id, it.uploaded_by_user_id) },
                     )
-                    TaskLinksSection(
-                        links = links,
-                        onOpenTask = onOpenTask,
-                        onRemove = { link ->
-                            changeLinks { references.repo.removeLink(companyId, task.id, link.task_id, link.relation) }
-                        },
-                        modifier = Modifier.padding(horizontal = TASK_SIDE),
-                    )
                     val taskFileIds = remember(task.attachments) { task.attachments.map { it.id }.toSet() }
-                    TaskActivity(
-                        taskId = task.id,
-                        changes = changes,
+                    TaskNotesSection(
                         notes = notes,
-                        nameOf = nameOf,
-                        onOpenConversation = onOpenConversation,
-                        onOpenTask = onOpenTask,
-                        onOpenContact = onOpenContact,
+                        waiting = waitingNotes,
+                        waitingNote = { row ->
+                            WaitingTaskNote(
+                                nameOf(me.user_id) ?: me.display_name.ifBlank { t("contactsTasks.you") },
+                                me.user_id,
+                                row.asWaitingNote(),
+                                onRetry = { graph.appScope.launch { graph.outbox.retry(row.localId) } },
+                                onDelete = { graph.appScope.launch { graph.outbox.store.remove(row.localId) } },
+                            )
+                        },
                     ) { note ->
                         val mine = note.author?.user_id == me.user_id
                         TaskNote(
@@ -542,17 +545,16 @@ private fun TaskDetailContent(
                             taskFileIds = taskFileIds,
                         )
                     }
-                    waitingNotes.forEach { row ->
-                        key(row.localId) {
-                            WaitingTaskNote(
-                                nameOf(me.user_id) ?: me.display_name.ifBlank { t("contactsTasks.you") },
-                                me.user_id,
-                                row.asWaitingNote(),
-                                onRetry = { graph.appScope.launch { graph.outbox.retry(row.localId) } },
-                                onDelete = { graph.appScope.launch { graph.outbox.store.remove(row.localId) } },
-                            )
-                        }
-                    }
+                    TaskLog(
+                        graph = graph,
+                        companyId = companyId,
+                        taskId = task.id,
+                        reloadKey = freshness,
+                        nameOf = nameOf,
+                        onOpenConversation = onOpenConversation,
+                        onOpenTask = onOpenTask,
+                        onOpenContact = onOpenContact,
+                    )
                 }
             }
         }
@@ -651,6 +653,7 @@ private fun TaskDetailMenu(
             confirmed = if (canConfirm) task.confirmed_at != null else null,
             following = if (noAccess) null else task.subscribed,
             canLink = !noAccess,
+            canRemoveCustomer = !noAccess && task.contact != null && !task.isFromSource(),
         ),
     )
     Box {
@@ -672,6 +675,7 @@ private fun TaskDetailMenu(
                     TaskActionId.DONE -> onToggleDone()
                     TaskActionId.CONFIRMED -> editor.toggleConfirmed()
                     TaskActionId.LINK -> choice?.let(onLink)
+                    TaskActionId.REMOVE_CUSTOMER -> editor.removeCustomer()
                     TaskActionId.FOLLOWING -> editor.toggleFollowing()
                     TaskActionId.DELETE -> onDelete()
                 }
@@ -719,6 +723,9 @@ private fun TaskTitle(task: TaskDetail, noAccess: Boolean, editor: TaskEditor, o
     )
 }
 
+/** The text or call it was made from decides who the customer is. */
+private fun TaskDetail.isFromSource() = message_id != null || source_call != null || source != null
+
 @Composable
 private fun TaskDetailFields(
     task: TaskDetail,
@@ -742,7 +749,6 @@ private fun TaskDetailFields(
             Text(t("contactsTasks.bookAgain"))
         }
     }
-    val fromSource = task.message_id != null || task.source_call != null || task.source != null
     val marks: (@Composable () -> Unit)? = if (task.calendar_hold || task.confirmed_at != null) {
         {
             Row(
@@ -773,7 +779,7 @@ private fun TaskDetailFields(
         edits = TaskFieldEdits(
             onDue = editor::setDue,
             onAssignees = editor::setAssignees,
-            onCustomer = if (noAccess || fromSource) null else editor::setCustomer,
+            onCustomer = if (noAccess || task.contact != null || task.isFromSource()) null else ({ it?.let(editor::setCustomer) }),
             onAddress = editor::setAddress,
             onNotes = editor::setNotes,
             onPriority = editor::setPriority,
@@ -807,7 +813,7 @@ private fun TaskDetailFields(
         bookedDay = bookedAt?.atZone(now.zone)?.toLocalDate(),
         dueMarks = marks.takeIf { bookedAt == null },
         onOpenCustomer = task.contact?.let { contact -> onOpenContact?.let { open -> { open(contact.id) } } },
-        onOpenConversation = task.conversation_id?.takeUnless { fromSource || noAccess }
+        onOpenConversation = task.conversation_id?.takeUnless { noAccess }
             ?.let { id -> onOpenConversation?.let { open -> { open(id, null) } } },
         reminder = { CustomerReminder(task, due, now, onChange = editor::setReminders) },
         references = references.takeUnless { noAccess },

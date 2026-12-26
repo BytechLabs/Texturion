@@ -216,7 +216,7 @@ private fun NewConversationLoaded(
     // #183 part 3: a Connected-Apps "Text with Loonext" tap seeds the recipient
     // with the tapped number, formatted; the user can still edit it. Seeded once.
     var recipientInput by remember {
-        mutableStateOf(prefillRecipient.orEmpty())
+        mutableStateOf(formatPhone(prefillRecipient))
     }
     var contactMatches by remember { mutableStateOf<List<Contact>>(emptyList()) }
     var fromNumberId by remember(numbers) {
@@ -476,7 +476,8 @@ private fun NewConversationLoaded(
                             rawE164 != null && contactMatches.isEmpty() ->
                                 t("thread.noContactMatch")
 
-                            rawE164 != null ->
+                            // Written that way in the field, the line would only say it twice.
+                            rawE164 != null && recipientInput.trim() != formatPhone(rawE164) ->
                                 t("thread.willText", "number" to formatPhone(rawE164))
 
                             else -> null

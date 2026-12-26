@@ -13,6 +13,7 @@ import {
 import { CallButton } from "@/components/calls/call-button";
 import { ReferenceText } from "@/components/tasks/reference-text";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
+import { Button } from "@/components/ui/button";
 import { otherClock } from "@/components/ui/timestamp";
 import type { Elsewhere } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
@@ -85,27 +86,14 @@ export function DeliveryState({
           />
         )}
         {sendAgain && (
-          <button
-            type="button"
-            className="tap-target ml-1.5 rounded-sm font-medium underline-offset-2 hover:underline"
-            onClick={() => requestSendAgain(conversationId, message.body)}
-          >
+          <Button type="button" variant="outline" size="sm" className="ml-1.5 text-app-ink" onClick={() => requestSendAgain(conversationId, message.body)}>
             {t("thread.sendAgain")}
-          </button>
+          </Button>
         )}
         {retryable && (
-          <>
-            {". "}
-            <button
-              type="button"
-              onClick={() => retry.mutate(message.id)}
-              disabled={retry.isPending}
-              // tap-target: ≥44px hit area on mobile (G11) without visual bloat.
-              className="tap-target rounded-sm font-medium underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
-              {retry.isPending ? t("thread.retrying") : t("thread.retry")}
-            </button>
-          </>
+          <Button type="button" variant="outline" size="sm" className="ml-1.5 text-app-ink" onClick={() => retry.mutate(message.id)} disabled={retry.isPending}>
+            {retry.isPending ? t("thread.retrying") : t("thread.retry")}
+          </Button>
         )}
       </span>
     );

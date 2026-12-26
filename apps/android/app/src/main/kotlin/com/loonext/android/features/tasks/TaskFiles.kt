@@ -48,9 +48,12 @@ import com.loonext.android.core.model.TaskAttachmentItem
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.thread.AttachmentFileChip
+import com.loonext.android.features.thread.AttachmentMenu
 import com.loonext.android.features.thread.AttachmentViewer
 import com.loonext.android.features.thread.DeleteFileDialog
+import com.loonext.android.features.thread.SaveInWords
 import com.loonext.android.features.thread.attachmentFileName
+import com.loonext.android.features.thread.rememberAttachmentSaver
 import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
@@ -183,24 +186,31 @@ private fun AttachmentCell(
         PhotoCell(file, { mutations.attachmentUrl(companyId, file.id).url }, original, onDelete, modifier, about, phase, onLabel)
         return
     }
-    AttachmentFileChip(
-        attachment = file,
-        onInk = true,
-        onOpen = {
-            scope.launch {
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, original().toUri()))
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (cause: Exception) {
-                    onError(cause.userMessage(locale))
+    val saver = rememberAttachmentSaver(file.content_type, attachmentFileName(file), original)
+    var menuOpen by remember(file.id) { mutableStateOf(false) }
+    Column(modifier) {
+        AttachmentFileChip(
+            attachment = file,
+            onInk = true,
+            onOpen = {
+                scope.launch {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, original().toUri()))
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (cause: Exception) {
+                        onError(cause.userMessage(locale))
+                    }
                 }
-            }
-        },
-        mintOriginal = original,
-        onDelete = onDelete,
-        modifier = modifier,
-    )
+            },
+            mintOriginal = original,
+            onDelete = onDelete,
+            onLongPress = { menuOpen = true },
+            offersSave = false,
+        )
+        if (saver.saving || saver.failed) SaveInWords(saver)
+        AttachmentMenu(saver, menuOpen, onDismiss = { menuOpen = false }, onDelete = onDelete)
+    }
 }
 
 @Composable

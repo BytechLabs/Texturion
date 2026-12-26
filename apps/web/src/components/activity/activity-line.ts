@@ -24,7 +24,9 @@ export type ActivityIcon =
   | "person"
   | "link"
   | "stop"
+  | "add"
   | "check"
+  | "reopen"
   | "merge"
   | "trash"
   | "mention"
@@ -328,7 +330,7 @@ export function activityLine(
     }
     case "created": {
       // On the task's own page its title is already at the top.
-      return line(title && ctx.recordType !== "task" ? t("activity.createdNamed", { title }) : t("activity.created"), "check");
+      return line(title && ctx.recordType !== "task" ? t("activity.createdNamed", { title }) : t("activity.created"), "add");
     }
     case "edited": {
       return line(editSentence(item, t), "edit");
@@ -392,7 +394,7 @@ export function activityLine(
     case "task_created": {
       return line(
         title ? t("activity.taskCreated", { title }) : t("activity.taskCreatedBare"),
-        "check",
+        "add",
       );
     }
     case "task_completed": {
@@ -405,7 +407,7 @@ export function activityLine(
       return line(t("activity.completed"), "check");
     }
     case "reopened": {
-      return line(t("activity.reopened"), "check");
+      return line(t("activity.reopened"), "reopen");
     }
     default: {
       return line(t("activity.unknownKind"), "edit");

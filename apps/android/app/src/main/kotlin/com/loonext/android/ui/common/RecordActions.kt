@@ -432,6 +432,7 @@ object TaskActionId {
     const val DUE = "due"
     const val CONFIRMED = "confirmed"
     const val LINK = "link"
+    const val REMOVE_CUSTOMER = "remove-customer"
     const val FOLLOWING = "following"
     const val DELETE = "delete"
 }
@@ -474,6 +475,8 @@ data class TaskActionsInput(
     /** Whether this member hears of changes. Null where that can't be changed. */
     val following: Boolean? = null,
     val canLink: Boolean = false,
+    /** False where there is no customer, or the text or call it came from decides who it is. */
+    val canRemoveCustomer: Boolean = false,
 )
 
 fun taskActions(input: TaskActionsInput): List<RecordAction> = listOf(
@@ -499,6 +502,10 @@ fun taskActions(input: TaskActionsInput): List<RecordAction> = listOf(
     RecordAction(
         TaskActionId.LINK, "contactsTasks.linkTask", ActionGroup.STATE,
         allowed = input.canLink, submenu = TASK_LINKS,
+    ),
+    RecordAction(
+        TaskActionId.REMOVE_CUSTOMER, "contactsTasks.removeCustomer", ActionGroup.STATE,
+        allowed = input.canRemoveCustomer,
     ),
     RecordAction(
         TaskActionId.FOLLOWING, "contactsTasks.tellMeOfChanges", ActionGroup.ALERTS,

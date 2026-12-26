@@ -271,6 +271,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.correctionEdit" to "Edit text",
         "contactsTasks.correctionCancel" to "Don't send",
         "contactsTasks.removeCustomer" to "Remove customer",
+        "contactsTasks.customerRemoved" to "Customer removed",
         "contactsTasks.repeatTextCustomer" to "Text {name} before each visit",
         "contactsTasks.repeatTextEveryVisit" to "Text the customer before each visit",
 
@@ -1174,6 +1175,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.correctionEdit" to "Modifier le texto",
         "contactsTasks.correctionCancel" to "Ne pas envoyer",
         "contactsTasks.removeCustomer" to "Retirer le client",
+        "contactsTasks.customerRemoved" to "Client retiré",
         "contactsTasks.repeatTextCustomer" to "Envoyer un texto à {name} avant chaque visite",
         "contactsTasks.repeatTextEveryVisit" to "Envoyer un texto au client avant chaque visite",
 

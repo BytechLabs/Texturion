@@ -152,9 +152,9 @@ describe(groupByDay, () => {
   it("keeps the order given and groups by local calendar day", () => {
     const groups = groupByDay(
       [
-        { type: "extra", at: "2026-11-10T20:00:00", key: "a", extra: { id: "a", occurred_at: "", node: null } },
-        { type: "extra", at: "2026-11-10T08:00:00", key: "b", extra: { id: "b", occurred_at: "", node: null } },
-        { type: "extra", at: "2026-11-09T08:00:00", key: "c", extra: { id: "c", occurred_at: "", node: null } },
+        item({ kind: "edited", occurred_at: "2026-11-10T20:00:00" }),
+        item({ kind: "edited", occurred_at: "2026-11-10T08:00:00" }),
+        item({ kind: "edited", occurred_at: "2026-11-09T08:00:00" }),
       ],
       "en",
     );
@@ -241,29 +241,18 @@ describe("ActivityTimeline (#714)", () => {
     }
   });
 
-  it("folds a surface's own rows in by time, oldest first when asked", () => {
+  it("is a plain list behind a row on another page, with Created last", () => {
+    const at = "2026-11-10T10:00:00.000Z";
     hook.mockReturnValue({
       ...base,
-      data: {
-        pages: [
-          {
-            data: [item({ kind: "created", occurred_at: "2026-11-10T10:00:00.000Z" })],
-            next_cursor: null,
-          },
-        ],
-      },
+      hasNextPage: true,
+      data: { pages: [{ data: [item({ kind: "created", occurred_at: at }), item({ kind: "assigned", occurred_at: at })], next_cursor: null }] },
     });
-    const html = renderToStaticMarkup(
-      <ActivityTimeline
-        recordType="task"
-        recordId="t1"
-        oldestFirst
-        extraItems={[
-          { id: "k1", occurred_at: "2026-11-10T12:00:00.000Z", node: <p>A comment</p> },
-        ]}
-      />,
-    );
-    expect(html.indexOf("Created")).toBeLessThan(html.indexOf("A comment"));
+    const html = renderToStaticMarkup(<ActivityTimeline recordType="task" recordId="t1" compact hideHeading />);
+    expect(html.indexOf("Assigned")).toBeLessThan(html.indexOf("Created"));
+    expect(html).not.toContain("data-timeline-day");
+    expect(html).not.toContain('role="group"');
+    expect(html).toContain("Show earlier");
   });
 
   it("says so when there is nothing yet", () => {

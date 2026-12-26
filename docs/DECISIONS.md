@@ -11710,6 +11710,7 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A quote is "Said yes" or "Said no"** wherever the crew reads it, in the words of the line. The customer's own page still says "Accept".
 - A note is written in the same box, which turns yellow so it is never sent to the customer by mistake.
 - **A new task is started from the plus beside Tasks**, not from a second place in the menu.
+- **A task's page follows the same rule.** The crew's notes stand on their own, oldest first above the box they are written in, and what happened is one closed line under them, newest first. A task held up by another says so right under its day and people. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
 
 ## D247 - For you is one short list, and everything else is a line (amends D23, D183, D209, D248, D243)

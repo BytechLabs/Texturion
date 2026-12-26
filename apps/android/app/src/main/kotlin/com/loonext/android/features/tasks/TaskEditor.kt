@@ -138,18 +138,33 @@ internal class TaskEditor(
         apply(before, mutations.setRepeat(companyId, taskId, repeat?.toRepeat(from?.day), firstDay = firstDue?.dueOn))
     }
 
-    fun setCustomer(customer: Contact?) = change(
+    fun setCustomer(customer: Contact) = change(
         shown = {
-            it.copy(
-                contact_id = customer?.id,
-                contact = customer?.let { picked -> TaskContact(picked.id, picked.name) },
-                conversation_id = null,
-            )
+            it.copy(contact_id = customer.id, contact = TaskContact(customer.id, customer.name), conversation_id = null)
         },
     ) { _, _ ->
-        val conversationId = customer?.let { findConversation(graph.api, companyId, it.id, it.phone_e164) }
-        mutations.setCustomer(companyId, taskId, customer?.id, conversationId)
+        val conversationId = findConversation(graph.api, companyId, customer.id, customer.phone_e164)
+        mutations.setCustomer(companyId, taskId, customer.id, conversationId)
         refresh()
+    }
+
+    fun removeCustomer() = change(
+        shown = { it.copy(contact_id = null, contact = null, conversation_id = null) },
+    ) { before, _ ->
+        mutations.setCustomer(companyId, taskId, contactId = null, conversationId = null)
+        refresh()
+        graph.taskNotices.tryEmit(
+            TaskNotice(AppStrings.translate(locale, "contactsTasks.customerRemoved")) {
+                change(
+                    shown = {
+                        it.copy(contact_id = before.contact_id, contact = before.contact, conversation_id = before.conversation_id)
+                    },
+                ) { _, _ ->
+                    mutations.setCustomer(companyId, taskId, before.contact?.id, before.conversation_id)
+                    refresh()
+                }
+            },
+        )
     }
 
     fun toggleDone() = change(shown = { it.copy(done = !it.done) }) { before, _ ->

@@ -94,11 +94,8 @@ function LinkRow({ row, onRemove }: { row: TaskLink; onRemove: () => void }) {
     <li className="flex items-center gap-2 rounded-app-ctrl px-1 py-0.5 hover:bg-app-inset">
       <Link
         href={`/tasks?task=${row.task_id}`}
-        className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-app-ink"
+        className="flex min-w-0 flex-1 items-center gap-2 py-1 text-[14px] text-app-ink"
       >
-        <span className="shrink-0 tabular-nums text-xs text-app-muted">
-          {taskNumberLabel(row.number)}
-        </span>
         <span className={cn("truncate", row.done && "text-app-muted line-through")}>
           {row.title}
         </span>

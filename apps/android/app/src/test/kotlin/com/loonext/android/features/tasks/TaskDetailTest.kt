@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.ui.common.pictureOfAllWindows
@@ -167,7 +169,7 @@ class TaskDetailTest {
     fun `a task on a number you can't see says so and offers nothing of its conversation`() {
         show(""""viewer_level":"none","conversation_id":"c1","message_id":"m1"""")
         compose.onNodeWithText("Its messages and notes are hidden because you don't have access to its number.").assertExists()
-        for (hidden in listOf("Book a time", "Add a customer", "Activity", "Add a note")) assertTrue(hidden, !shows(hidden))
+        for (hidden in listOf("Book a time", "Add a customer", "Notes", "What happened", "Add a note")) assertTrue(hidden, !shows(hidden))
     }
 
     @Test
@@ -180,7 +182,8 @@ class TaskDetailTest {
         press("The sink is leaking again")
         compose.onNode(hasText("Maria Alvarez") and hasClickAction()).performClick()
         assertEquals(listOf("conversation c1 m1", "customer p1"), opened)
-        compose.onAllNodesWithContentDescription("Remove customer").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Task actions").performClick()
+        assertTrue(!shows("Remove customer"))
     }
 
     // What is saved
@@ -343,6 +346,36 @@ class TaskDetailTest {
     // The menu
 
     @Test
+    fun `a customer comes off in the menu, and Undo puts back their conversation too`() {
+        show(""""conversation_id":"c1","contact":{"id":"p1","name":"Maria Alvarez"},"contact_id":"p1"""")
+        menu("Remove customer")
+        waitForText("Customer removed")
+        press("Undo")
+        waitForSent(2)
+        assertEquals(
+            listOf(
+                """PATCH /v1/tasks/t1 {"contact_id":null,"conversation_id":null}""",
+                """PATCH /v1/tasks/t1 {"contact_id":"p1","conversation_id":"c1"}""",
+            ),
+            server.sent.toList(),
+        )
+    }
+
+    @Test
+    fun `what changed is one closed row, read only when it's opened`() {
+        server.answer(
+            "GET /v1/tasks/t1/record-activity",
+            """{"data":[{"id":"a1","kind":"created","category":"change","occurred_at":"2026-12-21T10:00:00Z","actor":{"type":"member","user_id":"usr_2","display_name":"Sam Okafor"},"payload":{},"source":null}],"next_cursor":null}""",
+        )
+        show()
+        assertTrue(!shows("Created"))
+        press("What happened")
+        waitForText("Created")
+        press("What happened")
+        waitUntil { !shows("Created") }
+    }
+
+    @Test
     fun `following and confirming are in the menu`() {
         show(""""due_on":"${LocalDate.now().plusDays(2)}"""")
         menu("Notify me of changes")
@@ -395,17 +428,26 @@ class TaskDetailTest {
         waitFor = waitFor,
     )
 
+    private fun hold(file: String) = compose.onNodeWithText(file).performScrollTo().performTouchInput { longClick() }
+
     private fun pressDeleteFile() {
-        compose.onNodeWithContentDescription("Actions for permit.pdf").performScrollTo().performClick()
+        hold("permit.pdf")
         press("Delete file")
         waitForText("Delete this file?")
         press("Delete file")
     }
 
     @Test
-    fun `a file someone added can be deleted, and one a customer texted can't`() {
+    fun `a file a customer texted can be saved, and not deleted`() {
         showFiles(waitFor = "contract.pdf")
-        compose.onAllNodesWithContentDescription("Actions for contract.pdf").assertCountEquals(0)
+        hold("contract.pdf")
+        waitForText("Save")
+        assertTrue(!shows("Delete file"))
+    }
+
+    @Test
+    fun `a file someone added can be deleted`() {
+        showFiles(waitFor = "permit.pdf")
         pressDeleteFile()
         waitForSent()
         assertEquals("DELETE /v1/attachments/f1", server.sent.single())

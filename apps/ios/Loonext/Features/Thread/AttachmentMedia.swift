@@ -191,6 +191,8 @@ struct AttachmentFileChip: View {
     let mintUrl: @MainActor (String, String) async throws -> String
     let onOpen: @MainActor () -> Void
     var onDelete: (@MainActor () -> Void)?
+    /// False where holding it opens a menu with that.
+    var offersSave = true
 
     @Environment(\.appLocale) private var appLocale
     @State private var openVideo = false
@@ -206,7 +208,7 @@ struct AttachmentFileChip: View {
     var body: some View {
         HStack(spacing: 0) {
             openButton
-            if kind != .video {
+            if kind != .video, offersSave {
                 AttachmentSaveButton(
                     fileName: attachmentFileName(attachment),
                     mintOriginal: mintOriginal,

@@ -333,9 +333,11 @@ extension FoldButton {
 }
 
 /// A list that opens where it stands, and how many are in it.
-private struct FoldRow: View {
+struct FoldRow: View {
     let label: String
-    let count: Int
+    var count: Int?
+    var font = Font.golos(15)
+    var inset: CGFloat = 16
     @Binding var isOpen: Bool
 
     var body: some View {
@@ -343,14 +345,14 @@ private struct FoldRow: View {
             HStack(spacing: 8) {
                 Text(label).foregroundStyle(BrandColor.ink)
                 Spacer(minLength: 8)
-                CountPill(count)
+                if let count { CountPill(count) }
                 Image(systemName: isOpen ? "chevron.up" : "chevron.down")
                     .font(.scaled(IconSize.small, weight: .medium))
                     .foregroundStyle(BrandColor.muted500)
                     .accessibilityHidden(true)
             }
-            .font(.golos(15))
-            .padding(.horizontal, 16)
+            .font(font)
+            .padding(.horizontal, inset)
             .padding(.vertical, 8)
             .frame(minHeight: 48)
             .contentShape(Rectangle())

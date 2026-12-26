@@ -11,17 +11,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -29,25 +34,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.TaskAttachmentItem
 import com.loonext.android.core.model.TaskFeedFile
 import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.features.activity.ActivityCategory
-import com.loonext.android.features.activity.ActivityEmpty
 import com.loonext.android.features.activity.ActivityFailed
-import com.loonext.android.features.activity.ActivityFilters
 import com.loonext.android.features.activity.ActivityItem
-import com.loonext.android.features.activity.ActivityPages
 import com.loonext.android.features.activity.ActivityRecordType
 import com.loonext.android.features.activity.ActivityRow
-import com.loonext.android.features.activity.LONG_LIST_ROWS
 import com.loonext.android.features.activity.ShowEarlier
+import com.loonext.android.features.activity.rememberActivityPages
+import com.loonext.android.features.thread.FoldRow
+import com.loonext.android.features.thread.QueuedSend
 import com.loonext.android.features.thread.WaitingNote
 import com.loonext.android.features.thread.WaitingNoteText
 import com.loonext.android.ui.common.ActionGroup
+import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.SecondaryButton
@@ -105,98 +111,101 @@ internal class TaskNotes(
     }
 }
 
-internal sealed interface TaskActivityRow {
-    val at: String
-
-    data class Change(val item: ActivityItem) : TaskActivityRow {
-        override val at get() = item.occurred_at
-    }
-
-    data class Note(val item: TaskFeedItem) : TaskActivityRow {
-        override val at get() = item.created_at
-    }
-}
-
-/** One list, oldest first. "Created" comes before anything else of the same moment. */
-internal fun taskActivityRows(changes: List<ActivityItem>, notes: List<TaskFeedItem>): List<TaskActivityRow> =
-    (changes.asReversed().map { TaskActivityRow.Change(it) } + notes.map { TaskActivityRow.Note(it) })
-        .sortedWith(
-            compareBy<TaskActivityRow> { parseInstant(it.at) }
-                .thenBy { it !is TaskActivityRow.Change || it.item.kind != "created" },
-        )
-
-/** What was written on a task and what changed, in one list, so the newest sits above the note box. */
+/** What the crew wrote about a task, oldest first, so the newest sits above the note box. Nothing until somebody writes. */
 @Composable
-internal fun TaskActivity(
-    taskId: String,
-    changes: ActivityPages,
+internal fun TaskNotesSection(
     notes: TaskNotes,
-    nameOf: (String?) -> String?,
-    onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
-    onOpenTask: ((taskId: String) -> Unit)?,
-    onOpenContact: ((contactId: String) -> Unit)?,
+    waiting: List<QueuedSend>,
     modifier: Modifier = Modifier,
+    waitingNote: @Composable (QueuedSend) -> Unit,
     note: @Composable (TaskFeedItem) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
-    val filter = changes.category
-    val showsNotes = filter == null || filter == ActivityCategory.CHANGE
-    val changeItems = changes.items
-    val noteItems = notes.items
-    val rows = remember(changeItems, noteItems, showsNotes) {
-        taskActivityRows(changeItems.orEmpty(), if (showsNotes) noteItems.orEmpty() else emptyList())
-    }
-    val loading = (changeItems == null && !changes.failed) || (noteItems == null && !notes.failed)
-    val hasEarlier = changes.hasEarlier || (showsNotes && notes.hasEarlier)
-
+    val items = notes.items.orEmpty()
+    if (items.isEmpty() && waiting.isEmpty() && !notes.failed && !notes.hasEarlier) return
     Column(modifier.fillMaxWidth()) {
-        TaskSectionHeading(t("contactsTasks.activity"), Modifier.padding(horizontal = TASK_SIDE))
-        if (filter != null || changes.hasEarlier || rows.size > LONG_LIST_ROWS) {
-            ActivityFilters(filter, onChoose = changes::choose, modifier = Modifier.padding(horizontal = TASK_SIDE))
-        }
-        if (loading) {
-            SkeletonList(rows = 3, avatarSize = TASK_CIRCLE, rowPadding = PaddingValues(horizontal = TASK_SIDE, vertical = 10.dp))
-            return@Column
-        }
-        if (changes.failed || notes.failed) {
-            ActivityFailed(
-                onRetry = {
-                    scope.launch { changes.load() }
-                    scope.launch { notes.load() }
-                },
+        TaskSectionHeading(t("thread.workNotes"), Modifier.padding(horizontal = TASK_SIDE))
+        if (notes.failed) {
+            LoadError(
+                onRetry = { scope.launch { notes.load() } },
                 modifier = Modifier.padding(horizontal = TASK_SIDE),
-            )
-        } else if (rows.isEmpty()) {
-            ActivityEmpty(filtered = filter != null)
-        }
-        if (hasEarlier) {
-            ShowEarlier(
-                loading = changes.loadingEarlier,
-                onClick = {
-                    haptics.tap()
-                    scope.launch { changes.loadEarlier() }
-                    if (showsNotes) scope.launch { notes.loadEarlier() }
-                },
+                variant = LoadErrorVariant.Inline,
             )
         }
-        rows.forEach { row ->
-            when (row) {
-                is TaskActivityRow.Change -> key(row.item.id) {
-                    ActivityRow(
-                        item = row.item,
-                        recordType = ActivityRecordType.TASK,
-                        recordId = taskId,
-                        nameOf = nameOf,
-                        onOpenConversation = onOpenConversation,
-                        onOpenTask = onOpenTask,
-                        onOpenContact = onOpenContact,
-                        modifier = Modifier.padding(start = TASK_ROW_START, end = TASK_SIDE, top = 8.dp, bottom = 8.dp),
-                        iconColumn = TASK_TOUCH,
-                    )
-                }
-                is TaskActivityRow.Note -> key(row.item.id) { note(row.item) }
+        if (notes.hasEarlier) {
+            ShowEarlier(loading = false, onClick = {
+                haptics.tap()
+                scope.launch { notes.loadEarlier() }
+            })
+        }
+        items.forEach { key(it.id) { note(it) } }
+        waiting.forEach { key(it.localId) { waitingNote(it) } }
+    }
+}
+
+/** "Created" comes before anything else of the same moment. */
+internal fun newestFirst(changes: List<ActivityItem>): List<ActivityItem> =
+    changes.sortedWith(compareByDescending<ActivityItem> { parseInstant(it.occurred_at) }.thenBy { it.kind == "created" })
+
+/**
+ * What changed on a task, and the texts and calls about it. Few people need it, so it
+ * is one closed row until somebody asks (D245), and only then is it read.
+ */
+@Composable
+internal fun TaskLog(
+    graph: AppGraph,
+    companyId: String,
+    taskId: String,
+    /** Moves on when the task is changed. */
+    reloadKey: Int,
+    nameOf: (String?) -> String?,
+    onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
+    onOpenTask: ((taskId: String) -> Unit)?,
+    onOpenContact: ((contactId: String) -> Unit)?,
+) {
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    var open by rememberSaveable(taskId) { mutableStateOf(false) }
+    val place = remember { BringIntoViewRequester() }
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(place)) {
+        FoldRow(t("thread.whatHappened"), open, style = MaterialTheme.typography.titleSmall, side = TASK_SIDE) {
+            haptics.tap()
+            open = !open
+        }
+        if (!open) return@Column
+        val changes = rememberActivityPages(graph, companyId, ActivityRecordType.TASK, taskId, reloadKey)
+        val items = changes.items
+        // The row is the last thing on the page, so what it opens would be below the edge.
+        LaunchedEffect(items == null) {
+            withFrameNanos {}
+            place.bringIntoView()
+        }
+        if (changes.failed) {
+            ActivityFailed(onRetry = { scope.launch { changes.load() } }, modifier = Modifier.padding(horizontal = TASK_SIDE))
+        } else if (items == null) {
+            SkeletonList(rows = 3, avatarSize = TASK_CIRCLE, rowPadding = PaddingValues(horizontal = TASK_SIDE, vertical = 10.dp))
+        }
+        remember(items) { newestFirst(items.orEmpty()) }.forEach { item ->
+            key(item.id) {
+                ActivityRow(
+                    item = item,
+                    recordType = ActivityRecordType.TASK,
+                    recordId = taskId,
+                    nameOf = nameOf,
+                    onOpenConversation = onOpenConversation,
+                    onOpenTask = onOpenTask,
+                    onOpenContact = onOpenContact,
+                    modifier = Modifier.padding(start = TASK_ROW_START, end = TASK_SIDE, top = 8.dp, bottom = 8.dp),
+                    iconColumn = TASK_TOUCH,
+                )
             }
+        }
+        if (changes.hasEarlier) {
+            ShowEarlier(loading = changes.loadingEarlier, onClick = {
+                haptics.tap()
+                scope.launch { changes.loadEarlier() }
+            })
         }
     }
 }

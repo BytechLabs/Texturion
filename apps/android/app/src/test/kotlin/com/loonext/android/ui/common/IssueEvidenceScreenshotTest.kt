@@ -576,6 +576,13 @@ class IssueEvidenceScreenshotTest {
         waitForText("Customer confirmed")
     }
 
+    @Test fun `task-log light`() = task("task-log", dark = false, fields = finishedTask()) {
+        press("What happened", then = "Created")
+    }
+
+    @Test fun `task-done light`() = task("task-done", dark = false, fields = finishedTask())
+    @Test fun `task-done dark`() = task("task-done", dark = true, fields = finishedTask())
+
     private fun task(
         name: String,
         dark: Boolean,
@@ -637,6 +644,13 @@ class IssueEvidenceScreenshotTest {
         """"assignee_ids":["usr_1","usr_3"],"contact":{"id":"p1","name":"Maria Alvarez"},"confirmed_at":"2026-12-20T15:00:00Z"""",
         """"addr_street":"14 Birch Lane","addr_city":"Napa","addr_state":"CA","addr_postal_code":"94559"""",
     )
+
+    private fun finishedTask(): List<String> {
+        fullTask()
+        extraJson["/v1/tasks/t1/links"] = EMPTY_PAGE_JSON
+        val yesterday = ZonedDateTime.now().minusDays(1).withHour(9).withMinute(0).toInstant()
+        return listOf(""""scheduled_at":"$yesterday","done":true,"status":"done","conversation_id":"c1"""") + bookedTask().drop(1)
+    }
 
     /** Late, from a text, with every field used, files, a link, notes and history. */
     private fun fullTask(): List<String> {

@@ -156,12 +156,13 @@ private struct NewConversationLoaded: View {
     }
 
     private var recipientHint: String? {
-        if let rawE164 {
-            return contactMatches.isEmpty
-                ? t("thread.noContactMatch")
-                : t("thread.willText", ["number": formatPhone(rawE164)])
-        }
         let raw = recipientInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let rawE164 {
+            if contactMatches.isEmpty { return t("thread.noContactMatch") }
+            // Written that way in the field, the line would only say it twice.
+            let number = formatPhone(rawE164)
+            return raw == number ? nil : t("thread.willText", ["number": number])
+        }
         return rawDigits.count >= 10 || raw.hasPrefix("+") ? t("apiRefusals.outboundDestination") : nil
     }
 
@@ -202,7 +203,7 @@ private struct NewConversationLoaded: View {
             // and correct what they dialed.
             if let prefillPhone, !prefillApplied {
                 prefillApplied = true
-                recipientInput = prefillPhone
+                recipientInput = formatPhone(prefillPhone)
             }
             if composer == nil {
                 composer = ComposerState(

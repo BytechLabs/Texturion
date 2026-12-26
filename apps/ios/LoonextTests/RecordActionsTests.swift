@@ -333,10 +333,10 @@ final class RecordActionsTests: XCTestCase {
         let actions = taskActions(
             TaskActionsInput(
                 done: false, hasAccess: true, canDelete: true, canOpen: false, canCopyLink: false,
-                movesDue: false, isConfirmed: true, isFollowing: false, canLink: true
+                movesDue: false, isConfirmed: true, isFollowing: false, canLink: true, canRemoveCustomer: true
             )
         )
-        XCTAssertEqual(actions.visibleIds, ["done", "confirmed", "link", "following", "delete"])
+        XCTAssertEqual(actions.visibleIds, ["done", "confirmed", "link", "remove-customer", "following", "delete"])
         XCTAssertEqual(actions.first { $0.id == TaskActionId.confirmed }?.checked, true)
         XCTAssertEqual(actions.first { $0.id == TaskActionId.following }?.checked, false)
         XCTAssertEqual(
@@ -457,7 +457,7 @@ final class RecordActionsTests: XCTestCase {
             + taskActions(
                 TaskActionsInput(
                     done: false, hasAccess: true, canDelete: true, canOpen: true, canCopyLink: true,
-                    hasDue: true, isConfirmed: true, isFollowing: true, canLink: true
+                    hasDue: true, isConfirmed: true, isFollowing: true, canLink: true, canRemoveCustomer: true
                 )
             )
             + contactActions(

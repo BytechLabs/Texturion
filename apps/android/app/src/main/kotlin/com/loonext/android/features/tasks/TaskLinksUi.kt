@@ -211,7 +211,7 @@ internal fun TaskLinksSection(
             group.forEach { link ->
                 val label = taskLinkLabel(link.number, link.title)
                 TaskLinkRow(
-                    label = label,
+                    label = link.title,
                     done = link.done,
                     caption = null,
                     onOpen = onOpenTask?.let { open -> { open(link.task_id) } },

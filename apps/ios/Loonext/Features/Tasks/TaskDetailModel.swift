@@ -41,6 +41,8 @@ final class TaskDetailModel {
     /// What people wrote about the task.
     private(set) var notes: [TaskFeedItem] = []
     private(set) var earlierNotes: String?
+    /// None of them could be read, so the task can't say it has none.
+    private(set) var notesFailed = false
     private(set) var links: [TaskLink] = []
     /// Goes up when the task should be read again.
     private(set) var refreshes = 0
@@ -152,7 +154,11 @@ final class TaskDetailModel {
 
     func loadNotes() async {
         guard let task, !task.isHidden else { return }
-        guard let page = try? await mutations.activity(companyId: companyId, taskId: taskId) else { return }
+        guard let page = try? await mutations.activity(companyId: companyId, taskId: taskId) else {
+            notesFailed = !hasReadNotes && !Task.isCancelled
+            return
+        }
+        notesFailed = false
         notes = page.data.filter(\.isWritten)
         earlierNotes = page.next_cursor
         hasReadNotes = true
@@ -328,14 +334,36 @@ final class TaskDetailModel {
         save { [self] in try await update(body) }
     }
 
-    func setCustomer(_ customer: Contact?) {
+    func setCustomer(_ customer: Contact) {
         save { [self] in
-            var conversationId: String?
-            if let customer {
-                conversationId = await findBookingConversation(graph: graph, companyId: companyId, contact: customer)
-            }
+            let conversationId = await findBookingConversation(graph: graph, companyId: companyId, contact: customer)
             try await mutations.setCustomer(
-                companyId: companyId, taskId: taskId, contactId: customer?.id, conversationId: conversationId
+                companyId: companyId, taskId: taskId, contactId: customer.id, conversationId: conversationId
+            )
+        }
+    }
+
+    func removeCustomer() {
+        guard let contactId = task?.contact?.id else { return }
+        let conversationId = task?.conversation_id
+        save { [self] in
+            try await mutations.setCustomer(
+                companyId: companyId, taskId: taskId, contactId: nil, conversationId: nil
+            )
+            AppRouter.shared.notice = Toast.undoable(
+                id: AppRouter.newNoticeId(),
+                text: text("contactsTasks.customerRemoved"),
+                locale: UiLocaleStore.shared.resolved
+            ) {
+                self.putBack(contactId, conversationId)
+            }
+        }
+    }
+
+    private func putBack(_ contactId: String, _ conversationId: String?) {
+        save { [self] in
+            try await mutations.setCustomer(
+                companyId: companyId, taskId: taskId, contactId: contactId, conversationId: conversationId
             )
         }
     }

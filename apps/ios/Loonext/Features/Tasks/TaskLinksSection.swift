@@ -90,11 +90,10 @@ struct TaskLinksSection: View {
 
     private func linkRow(_ row: TaskLink) -> some View {
         HStack(spacing: 10) {
-            DoneMark(done: row.done)
             Button {
                 AppRouter.shared.openTaskId = row.task_id
             } label: {
-                Text("\(taskNumberLabel(row.number)) \(row.title)")
+                Text(row.title)
                     .font(.golos(15))
                     .foregroundStyle(row.done ? BrandColor.muted600 : BrandColor.ink)
                     .strikethrough(row.done)
@@ -103,6 +102,8 @@ struct TaskLinksSection: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // The line through it can't be heard.
+            .accessibilityValue(row.done ? AppStrings.translate(appLocale, "taskRefs.stateDone") : "")
             TaskRowIconButton(
                 title: AppStrings.translate(
                     appLocale,

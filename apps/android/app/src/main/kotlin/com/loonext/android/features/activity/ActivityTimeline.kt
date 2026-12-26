@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MergeType
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Voicemail
@@ -185,7 +187,7 @@ internal fun rememberActivityPages(
 }
 
 /** A shorter list is read faster than it is filtered. */
-internal const val LONG_LIST_ROWS = 12
+private const val LONG_LIST_ROWS = 12
 
 /**
  * #714: the ONE timeline every record uses (a customer, a job, a thread, a
@@ -294,7 +296,7 @@ fun ActivityTimeline(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ActivityFilters(
+private fun ActivityFilters(
     chosen: ActivityCategory?,
     onChoose: (ActivityCategory?) -> Unit,
     modifier: Modifier = Modifier,
@@ -329,7 +331,7 @@ internal fun ActivityFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) 
 }
 
 @Composable
-internal fun ActivityEmpty(filtered: Boolean) {
+private fun ActivityEmpty(filtered: Boolean) {
     EmptyState(
         title = t(if (filtered) "activity.emptyFiltered" else "activity.empty"),
         description = if (filtered) null else t("activity.emptyDetail"),
@@ -359,7 +361,9 @@ private fun iconFor(icon: ActivityIcon): ImageVector = when (icon) {
     ActivityIcon.PERSON -> Icons.Outlined.Person
     ActivityIcon.LINK -> Icons.Outlined.Link
     ActivityIcon.STOP -> Icons.Outlined.Block
+    ActivityIcon.ADD -> Icons.Outlined.Add
     ActivityIcon.CHECK -> Icons.Outlined.CheckCircle
+    ActivityIcon.REOPEN -> Icons.Outlined.Replay
     ActivityIcon.MERGE -> Icons.Outlined.MergeType
     ActivityIcon.TRASH -> Icons.Outlined.Delete
     ActivityIcon.MENTION -> Icons.Outlined.AlternateEmail

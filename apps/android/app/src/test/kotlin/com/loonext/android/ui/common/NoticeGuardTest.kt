@@ -61,8 +61,8 @@ class NoticeGuardTest {
         undoable("features/tasks/Planner.kt", 2),
         undoable("features/thread/ThreadController.kt", 3),
         GuardException(
-            "features/tasks/TaskEditor.kt", deleteRule, 2,
-            "TaskDetailScreen asks before a task with notes or files goes, and a line taken off a checklist carries Undo",
+            "features/tasks/TaskEditor.kt", deleteRule, 3,
+            "TaskDetailScreen asks before a task with notes or files goes, and a checklist line or a customer taken off carries Undo",
         ),
         GuardException(
             "features/foryou/LayoutEditor.kt", deleteRule, 1,

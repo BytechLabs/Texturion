@@ -1,55 +1,113 @@
 import SwiftUI
 
-/// What happened to a task and what people wrote about it, as one list.
-struct TaskActivitySection: View {
+/// What the crew wrote about a task, oldest first, so the newest sits above the note box.
+/// Nothing until somebody writes.
+struct TaskNotesSection: View {
     let model: TaskDetailModel
     let me: Me
-    let onOpenConversation: (@MainActor (String, String?) -> Void)?
+    /// Notes this phone has kept and the server does not have yet. They stand where the saved ones will.
+    let waiting: [QueuedSend]
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            TaskSectionTitle(text: AppStrings.translate(appLocale, "contactsTasks.activity"))
-            ActivityTimelineView(
-                graph: model.graph,
-                companyId: model.companyId,
-                recordType: .task,
-                recordId: model.taskId,
-                onOpenConversation: onOpenConversation,
-                onOpenTask: { AppRouter.shared.openTaskId = $0 },
-                onOpenContact: { AppRouter.shared.openContactId = $0 },
-                reloadKey: model.refreshes,
-                isCompact: true,
-                extras: model.notes.map { extra($0) },
-                onEarlierExtras: earlierNotes
-            )
+        if !model.notes.isEmpty || !waiting.isEmpty || model.notesFailed || model.earlierNotes != nil {
+            VStack(alignment: .leading, spacing: 6) {
+                TaskSectionTitle(text: AppStrings.translate(appLocale, "thread.workNotes"))
+                if model.notesFailed {
+                    LoadError(
+                        message: AppStrings.translate(appLocale, "common.loadFailed"), variant: .inline
+                    ) { model.refresh() }
+                }
+                if model.earlierNotes != nil { earlier }
+                ForEach(model.notes, id: \.id) { saved($0) }
+                ForEach(waiting) { kept($0) }
+            }
         }
     }
 
-    private var earlierNotes: (@MainActor () -> Void)? {
-        guard model.earlierNotes != nil else { return nil }
-        return { model.loadEarlierNotes() }
+    private var earlier: some View {
+        Button(AppStrings.translate(appLocale, "activity.showEarlier")) { model.loadEarlierNotes() }
+            .buttonStyle(.secondary)
+            .controlSize(.small)
+            .frame(maxWidth: .infinity, minHeight: 44)
     }
 
-    private func extra(_ note: TaskFeedItem) -> ActivityExtra {
+    private func saved(_ note: TaskFeedItem) -> some View {
         let isMine = note.author?.user_id == me.user_id
         let role = me.memberships.first { $0.company_id == model.companyId }?.role
         let mayWrite = note.kind == "comment" || RecordViewer(role: role).canWrite
-        let row = TaskNoteRow(
+        return TaskNoteRow(
             note: note,
             author: author(of: note),
             canEdit: mayWrite && isMine,
             canDelete: mayWrite && (isMine || MemberRole.atLeast(role, required: MemberRole.admin)),
             model: model
         )
-        return ActivityExtra(id: note.id, occurredAt: note.created_at, view: AnyView(row))
+    }
+
+    private func kept(_ row: QueuedSend) -> some View {
+        let author = model.name(of: me.user_id) ?? me.display_name
+        let outbox = model.graph.outbox
+        return HStack(alignment: .top, spacing: 12) {
+            InitialsAvatar(name: author, size: 22, memberId: me.user_id)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(author)
+                    .font(.golos(14, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                WaitingNoteText(
+                    note: WaitingNote(row),
+                    onRetry: { outbox.retry(row.localId) },
+                    onDelete: { outbox.store.remove(row.localId) }
+                )
+            }
+        }
+        .padding(.vertical, 8)
     }
 
     private func author(of note: TaskFeedItem) -> String {
         if let name = note.author?.display_name, !name.isBlank { return name }
         return model.name(of: note.author?.user_id)
             ?? AppStrings.translate(appLocale, "contactsTasks.teammate")
+    }
+}
+
+/// What changed on a task, and the texts and calls about it. Few people need it, so it is
+/// one closed row until somebody asks (D245), and only then is it read.
+struct TaskLog: View {
+    let model: TaskDetailModel
+    let onOpenConversation: (@MainActor (String, String?) -> Void)?
+    /// It is the last thing on the page, so what it opens would be below the edge.
+    let onOpened: @MainActor () -> Void
+
+    @State private var isOpen = false
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            FoldRow(
+                label: AppStrings.translate(appLocale, "thread.whatHappened"),
+                font: .golos(17, weight: .semibold), inset: 0, isOpen: $isOpen
+            )
+            .accessibilityAddTraits(.isHeader)
+            if isOpen { log }
+        }
+    }
+
+    private var log: some View {
+        ActivityTimelineView(
+            graph: model.graph,
+            companyId: model.companyId,
+            recordType: .task,
+            recordId: model.taskId,
+            onOpenConversation: onOpenConversation,
+            onOpenTask: { AppRouter.shared.openTaskId = $0 },
+            onOpenContact: { AppRouter.shared.openContactId = $0 },
+            reloadKey: model.refreshes,
+            isCompact: true,
+            onLoaded: onOpened
+        )
     }
 }
 

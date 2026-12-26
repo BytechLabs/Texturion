@@ -56,7 +56,7 @@ export interface TaskFieldsProps {
   assigneeIds: readonly string[];
   onAssignees: (ids: string[]) => void;
   customer: { name: string; href?: string } | null;
-  /** Left out when the text or call a task came from decides its customer. */
+  /** Left out when the text or call a task came from decides its customer, and once a saved task has one. */
   onCustomer?: (contact: Contact | null) => void;
   /** The conversation to open from the customer. */
   threadLink?: string;

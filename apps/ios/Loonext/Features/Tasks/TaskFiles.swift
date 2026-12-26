@@ -112,6 +112,8 @@ struct TaskFileCell: View {
     @State private var url: URL?
     @State private var failed = false
     @State private var isOpen = false
+    @State private var asksDelete = false
+    @State private var saver = AttachmentSaver()
     @Environment(\.openURL) private var openURL
     @Environment(\.appLocale) private var appLocale
 
@@ -119,8 +121,36 @@ struct TaskFileCell: View {
         if item.kind == "image" {
             photo
         } else {
-            AttachmentFileChip(attachment: summary, mintUrl: address, onOpen: openFile, onDelete: onDelete)
+            file
         }
+    }
+
+    private var file: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            AttachmentFileChip(
+                attachment: summary, mintUrl: address, onOpen: openFile, onDelete: onDelete, offersSave: false
+            )
+            .contextMenu { fileMenu }
+            SaveProgress(saver: saver, onRetry: save)
+        }
+        .sharesFile(of: saver)
+        .deleteFileDialog(isPresented: $asksDelete, fileName: attachmentFileName(summary)) { onDelete?() }
+    }
+
+    @ViewBuilder
+    private var fileMenu: some View {
+        Button(action: save) {
+            Label(AppStrings.translate(appLocale, "thread.saveAttachment"), systemImage: "square.and.arrow.down")
+        }
+        if onDelete != nil {
+            Button(role: .destructive) { asksDelete = true } label: {
+                Label(AppStrings.translate(appLocale, "thread.deleteFile"), systemImage: "trash")
+            }
+        }
+    }
+
+    private func save() {
+        saver.start(attachmentFileName(summary)) { try await address(item.id, "original") }
     }
 
     private var photoName: String {

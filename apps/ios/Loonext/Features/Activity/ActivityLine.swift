@@ -78,7 +78,9 @@ enum ActivityIcon: Sendable, Equatable {
     case person
     case link
     case stop
+    case add
     case check
+    case reopen
     case merge
     case trash
     case mention
@@ -431,9 +433,9 @@ func activityLine(
     case "created":
         // On the task's own page its title is already at the top.
         if let title, recordType != .task {
-            return line(activitySay(locale, "activity.createdNamed", ["title": title]), .check)
+            return line(activitySay(locale, "activity.createdNamed", ["title": title]), .add)
         }
-        return line(activitySay(locale, "activity.created"), .check)
+        return line(activitySay(locale, "activity.created"), .add)
     case "edited":
         return line(activityEditSentence(item, locale), .edit)
     case "tagged":
@@ -473,9 +475,9 @@ func activityLine(
         return line(activitySay(locale, "activity.unblocked"), .stop)
     case "task_created":
         if let title {
-            return line(activitySay(locale, "activity.taskCreated", ["title": title]), .check)
+            return line(activitySay(locale, "activity.taskCreated", ["title": title]), .add)
         }
-        return line(activitySay(locale, "activity.taskCreatedBare"), .check)
+        return line(activitySay(locale, "activity.taskCreatedBare"), .add)
     case "task_completed":
         if let title {
             return line(activitySay(locale, "activity.taskCompleted", ["title": title]), .check)
@@ -484,7 +486,7 @@ func activityLine(
     case "completed":
         return line(activitySay(locale, "activity.completed"), .check)
     case "reopened":
-        return line(activitySay(locale, "activity.reopened"), .check)
+        return line(activitySay(locale, "activity.reopened"), .reopen)
     default:
         return line(activitySay(locale, "activity.unknownKind"), .edit)
     }

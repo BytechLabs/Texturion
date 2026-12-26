@@ -73,7 +73,7 @@ internal data class TaskFieldValues(
 internal class TaskFieldEdits(
     val onDue: (TaskDue?) -> Unit,
     val onAssignees: (List<String>) -> Unit,
-    /** Null when the text or call a task came from decides its customer. */
+    /** Null when the text or call a task came from decides its customer, and once a saved task has one. */
     val onCustomer: ((Contact?) -> Unit)?,
     val onAddress: (String) -> Unit,
     val onNotes: (String) -> Unit,

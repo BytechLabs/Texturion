@@ -333,6 +333,11 @@ describe("#712 task", () => {
     ["done", "due", "delete"],
   );
   expectOneList(
+    "a task somebody gave a customer",
+    buildTaskActions({ ...base, hasAccess: true, canDelete: true, canCopyLink: false, onRemoveCustomer: vi.fn() }),
+    ["done", "due", "remove-customer", "delete"],
+  );
+  expectOneList(
     "member without access in the detail panel: nothing, so no menu (#713)",
     buildTaskActions({ ...base, hasAccess: false, canDelete: false, canCopyLink: false }),
     [],

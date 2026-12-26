@@ -707,6 +707,8 @@ fun AttachmentFileChip(
     modifier: Modifier = Modifier,
     onDelete: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
+    /** False where [onLongPress] opens a menu with it. */
+    offersSave: Boolean = true,
 ) {
     val kind = mmsKindOf(attachment.content_type)
     val video = kind == MmsKind.Video
@@ -730,6 +732,7 @@ fun AttachmentFileChip(
                     indication = LocalIndication.current,
                     role = Role.Button,
                     onLongClick = onLongPress,
+                    onLongClickLabel = if (offersSave) null else t("thread.fileActions", "name" to label),
                     onClick = { if (video) open = true else onOpen() },
                 )
                 .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -760,13 +763,8 @@ fun AttachmentFileChip(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (!video) {
-            AttachmentSaveButton(
-                attachment.content_type,
-                attachmentFileName(attachment),
-                mintOriginal,
-                onDelete = onDelete,
-            )
+        if (!video && offersSave) {
+            AttachmentSaveButton(attachment.content_type, attachmentFileName(attachment), mintOriginal, onDelete = onDelete)
         }
     }
     if (open) {

@@ -41,9 +41,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Contact
@@ -138,7 +140,7 @@ internal fun WorkPanel(
         val noteCount = work.notes.size + (if (memo == null) 0 else 1)
         if (noteCount > 0) {
             var showsNotes by rememberSaveable { mutableStateOf(false) }
-            FoldRow(t("thread.workNotes"), noteCount, showsNotes) { showsNotes = !showsNotes }
+            FoldRow(t("thread.workNotes"), showsNotes, count = noteCount) { showsNotes = !showsNotes }
             if (showsNotes) {
                 memo?.let { MemoLine(it, onOpenDetails) }
                 work.notes.forEach { note ->
@@ -309,7 +311,14 @@ private fun NoteLine(note: Message, author: String, onOpen: () -> Unit) {
 
 /** A list that opens where it stands, and how many are in it. */
 @Composable
-private fun FoldRow(label: String, count: Int, open: Boolean, onClick: () -> Unit) {
+internal fun FoldRow(
+    label: String,
+    open: Boolean,
+    count: Int? = null,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    side: Dp = 16.dp,
+    onClick: () -> Unit,
+) {
     val toggle = { onClick(); true }
     Row(
         Modifier
@@ -317,12 +326,12 @@ private fun FoldRow(label: String, count: Int, open: Boolean, onClick: () -> Uni
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { if (open) collapse(action = toggle) else expand(action = toggle) }
             .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = side, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        CountPill(count)
+        Text(label, Modifier.weight(1f), style = style)
+        if (count != null) CountPill(count)
         Icon(
             if (open) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
             contentDescription = null,

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A task: a short list of what it says, each changed by pressing it, then where it came
-/// from, its photos, its links, and what has happened, with the note box always in view.
+/// from, its photos, its notes, and what has happened behind one row, with the note box always in view.
 struct TaskDetailView: View {
     private let graph: AppGraph
     private let companyId: String
@@ -141,8 +141,13 @@ struct TaskDetailView: View {
                             ReferenceChipRow(text: task.description).padding(.leading, 34)
                         }
                     }
+                    if !task.isHidden { links }
                     checklist(task)
-                    if !task.isHidden { story(task) }
+                    if !task.isHidden {
+                        story(task)
+                        TaskLog(model: model, onOpenConversation: onOpenConversation) { show(Self.log, proxy) }
+                            .id(Self.log)
+                    }
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 4)
@@ -158,6 +163,16 @@ struct TaskDetailView: View {
             .onChange(of: waitingNotes.count) { before, now in
                 if now > before { withAnimation { proxy.scrollTo(taskId, anchor: .bottom) } }
             }
+        }
+    }
+
+    private static let log = "log"
+
+    /// Once what it opened has been drawn, which it hasn't been yet when it's asked.
+    private func show(_ id: String, _ proxy: ScrollViewProxy) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
+            withAnimation { proxy.scrollTo(id, anchor: .top) }
         }
     }
 
@@ -254,10 +269,13 @@ struct TaskDetailView: View {
                 actions.bookAgain = { planner = PlannerOpening(day: nil) }
             }
         }
-        guard !task.isFromSource else { return actions }
-        actions.setCustomer = { model.setCustomer($0) }
         if let conversationId = task.conversation_id, let onOpenConversation {
             actions.openConversation = { onOpenConversation(conversationId, nil) }
+        }
+        // Once it has one, the task's menu takes them off.
+        guard !task.isFromSource, task.contact == nil else { return actions }
+        actions.setCustomer = { picked in
+            if let picked { model.setCustomer(picked) }
         }
         return actions
     }
@@ -296,33 +314,14 @@ struct TaskDetailView: View {
                 canDelete: mayDeleteFile
             )
         }
+        TaskNotesSection(model: model, me: me, waiting: waitingNotes)
+    }
+
+    @ViewBuilder
+    private var links: some View {
         if !linksToShow(model.links).isEmpty {
             TaskLinksSection(links: linksToShow(model.links), onRemove: { model.unlink($0) })
         }
-        TaskActivitySection(model: model, me: me, onOpenConversation: onOpenConversation)
-        ForEach(waitingNotes) { row in
-            waitingNote(row)
-        }
-    }
-
-    /// It stands where the saved note will.
-    private func waitingNote(_ row: QueuedSend) -> some View {
-        let author = model.name(of: me.user_id) ?? me.display_name
-        return HStack(alignment: .top, spacing: 12) {
-            InitialsAvatar(name: author, size: 22, memberId: me.user_id)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(author)
-                    .font(.golos(14, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                WaitingNoteText(
-                    note: WaitingNote(row),
-                    onRetry: { graph.outbox.retry(row.localId) },
-                    onDelete: { graph.outbox.store.remove(row.localId) }
-                )
-            }
-        }
-        .padding(.vertical, 8)
     }
 
     /// Notes on this task that this phone has kept and the server does not have yet.
@@ -388,6 +387,7 @@ struct TaskDetailView: View {
                 isConfirmed: !task.isHidden && canConfirm ? task.confirmed_at != nil : nil,
                 isFollowing: task.isHidden ? nil : task.subscribed == true,
                 canLink: !task.isHidden,
+                canRemoveCustomer: !task.isHidden && !task.isFromSource && task.contact != nil,
                 allowedActions: task.allowed_actions
             )
         )
@@ -410,6 +410,8 @@ struct TaskDetailView: View {
             model.toggleDone()
         case TaskActionId.confirmed:
             model.toggleConfirmed()
+        case TaskActionId.removeCustomer:
+            model.removeCustomer()
         case TaskActionId.following:
             model.toggleFollowing()
         case TaskActionId.link:

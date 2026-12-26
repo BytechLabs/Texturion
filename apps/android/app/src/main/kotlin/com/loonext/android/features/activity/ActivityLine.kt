@@ -78,7 +78,7 @@ data class ActivityItem(
 )
 
 enum class ActivityIcon {
-    TEXT, CALL, VOICEMAIL, EDIT, TAG, PERSON, LINK, STOP, CHECK, MERGE, TRASH, MENTION, CLOCK
+    TEXT, CALL, VOICEMAIL, EDIT, TAG, PERSON, LINK, STOP, ADD, CHECK, REOPEN, MERGE, TRASH, MENTION, CLOCK
 }
 
 /** Where a row goes when tapped. */
@@ -378,7 +378,7 @@ fun activityLine(
             } else {
                 say(locale, "activity.created")
             },
-            ActivityIcon.CHECK,
+            ActivityIcon.ADD,
         )
         "edited" -> line(editSentence(item, locale), ActivityIcon.EDIT)
         "tagged" -> line(say(locale, "activity.tagged", "name" to payload.text("name").orEmpty()), ActivityIcon.TAG)
@@ -423,7 +423,7 @@ fun activityLine(
         "task_created" -> line(
             if (title != null) say(locale, "activity.taskCreated", "title" to title)
             else say(locale, "activity.taskCreatedBare"),
-            ActivityIcon.CHECK,
+            ActivityIcon.ADD,
         )
         "task_completed" -> line(
             if (title != null) say(locale, "activity.taskCompleted", "title" to title)
@@ -431,7 +431,7 @@ fun activityLine(
             ActivityIcon.CHECK,
         )
         "completed" -> line(say(locale, "activity.completed"), ActivityIcon.CHECK)
-        "reopened" -> line(say(locale, "activity.reopened"), ActivityIcon.CHECK)
+        "reopened" -> line(say(locale, "activity.reopened"), ActivityIcon.REOPEN)
         else -> line(say(locale, "activity.unknownKind"), ActivityIcon.EDIT)
     }
 }
