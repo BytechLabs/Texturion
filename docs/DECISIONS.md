@@ -11425,3 +11425,19 @@ Each new feature was drawn well by itself and pictured with one or two items. Pu
 - **The answers go in the pull request under "Design review".** A check fails when screen files changed and they are missing or one is "no". It can see that a review was written down, not that it was a good one.
 - **The review is ours and in the repository (`.claude/skills/design-review`).** Its last question is about deslop-ui, a public skill with rules for sparse, literal screens. Ours win where the two differ.
 - **deslop-ui is fetched, never committed.** It has no licence and this repository is public. `scripts/fetch-deslop-ui.mjs` gets the one version that was read, when a session starts or by hand.
+
+## D240 - the product's pages run only the scripts they came with
+
+Every page of the app is sent with a policy that names its own scripts, and a browser runs nothing else on it.
+
+- **The web Worker adds the policy as a page goes out**, with a new value for each visit, so pages are still built ahead of time and cached.
+- **The marketing site only reports.** Its pages are cached whole and its tag manager's scripts change outside this repository, so stopping them would break pages we can't test first.
+- **CI loads the built Worker under the policy**, because `next start` doesn't send it.
+- **`SCRIPT_POLICY=report-only` on the web Worker turns stopping off** without a release, should a page break.
+
+## D241 - a sign-in link never swaps accounts by itself
+
+An email link for one account, opened where another is signed in, used to replace the person without a word.
+
+- **It asks first**, with both addresses, and one press does it. "Stay signed in" leaves everything as it was.
+- **Nobody signed in, or the same person, sees no extra step.**
