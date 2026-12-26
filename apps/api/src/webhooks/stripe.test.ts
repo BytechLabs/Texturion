@@ -33,6 +33,7 @@ import {
   suspendCompanyNumbers,
 } from "../test/telnyx-doubles/provisioning";
 import { submitRegistration } from "../test/telnyx-doubles/registration";
+import { resendAnswer, sentTogether } from "../test/resend-support";
 
 vi.mock(import("../observability/capture"), async () =>
   (await import("../test/capture-mock")).captureModuleMock(),
@@ -298,7 +299,7 @@ function recipientEndpoints(profiles: { user_id: string; locale: string }[] = []
       id: "22222222-2222-4222-8222-222222222222",
       email: "admin@example.com",
     })),
-    endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "email_1" })),
+    endpoint("POST", /api\.resend\.com\/emails/, (call) => resendAnswer(call.json())),
     // #252: the grace warning now reaches the phone too, because losing a
     // business number is too consequential to depend on email alone. Nobody is
     // subscribed in the billing suites, so it is a quiet no-op — the push has
@@ -592,7 +593,7 @@ describe("§9 event → state table", () => {
 
     const emails = harness.callsTo("POST", /api\.resend\.com\/emails/);
     expect(emails).toHaveLength(1);
-    const email = emails[0].json() as { subject: string; text: string };
+    const email = sentTogether(emails[0].json() as { to: string[]; subject: string; text: string });
     expect(email.subject).toBe("One of your numbers is on hold");
     // It names the number, says the plan's figure, and never says "released" —
     // because nothing was.
@@ -628,8 +629,8 @@ describe("§9 event → state table", () => {
       endpoint(
         "POST",
         /api\.resend\.com\/emails/,
-        () => resendAvailable
-          ? { id: "email_1" }
+        (call) => resendAvailable
+          ? resendAnswer(call.json())
           : new Response("service unavailable", { status: 503 }),
       ),
       endpoint("DELETE", /\/rest\/v1\/email_ledger/, () => []),
@@ -1239,7 +1240,7 @@ describe("§9 event → state table", () => {
         id: OWNER_ID,
         email: "owner@acme.test",
       })),
-      endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "email_1" })),
+      endpoint("POST", /api\.resend\.com\/emails/, (call) => resendAnswer(call.json())),
     ]);
     await deliver(
       // The event body still claims no pending cancellation; the re-fetch wins.
@@ -1355,7 +1356,7 @@ describe("§9 event → state table", () => {
     ]);
     const emails = harness.callsTo("POST", /api\.resend\.com/);
     expect(emails).toHaveLength(1);
-    expect(emails[0].json()).toMatchObject({
+    expect(sentTogether(emails[0].json() as { to: string[] })).toMatchObject({
       from: env.RESEND_FROM,
       to: ["owner@example.com", "admin@example.com"],
     });
@@ -1475,7 +1476,7 @@ describe("§9 event → state table", () => {
     });
     const emails = harness.callsTo("POST", /api\.resend\.com/);
     expect(emails).toHaveLength(1);
-    const email = emails[0].json() as { subject: string; text: string };
+    const email = sentTogether(emails[0].json() as { to: string[]; subject: string; text: string });
     expect(email.subject).toContain("payment failed");
     expect(email.text).toContain("https://invoice.stripe.test/i/in_1");
   });
@@ -1702,7 +1703,7 @@ describe("§9 event → state table", () => {
         const french = call.headers.get("idempotency-key")?.endsWith(":fr-CA");
         return french && !frenchDeliveryAvailable
           ? new Response("service unavailable", { status: 503 })
-          : { id: "email_1" };
+          : resendAnswer(call.json());
       }),
       ...ledgerEndpoints(),
       endpoint("GET", /api\.stripe\.com\/v1\/invoices\/in_1/, () => ({

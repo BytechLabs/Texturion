@@ -12,6 +12,7 @@ import { schemaViolationResponse } from "../test/schema-columns";
 import { postgrestScalarText } from "../test/support";
 import type { FetchRoute } from "../test/support";
 import type { Env } from "../env";
+import { resendAnswer, sentTogether } from "../test/resend-support";
 
 type Row = Record<string, unknown>;
 
@@ -608,9 +609,9 @@ export interface SentEmailCapture {
 
 export function resendRoute(sent: SentEmailCapture[]): FetchRoute {
   return async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    const body = await request.clone().json<SentEmailCapture>();
-    sent.push(body);
-    return Response.json({ id: `email_${sent.length}` });
+    if (!url.href.startsWith("https://api.resend.com/emails")) return undefined;
+    const body = await request.clone().json<SentEmailCapture | SentEmailCapture[]>();
+    sent.push(sentTogether(body));
+    return Response.json(resendAnswer(body, `email_${sent.length}`));
   };
 }

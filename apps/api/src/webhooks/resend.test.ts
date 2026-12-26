@@ -189,10 +189,8 @@ describe(processResendEvent, () => {
     expect(JSON.stringify(captured)).not.toContain("dead@example.com");
   });
 
-  it("records one event per recipient of a fan-out", async () => {
-    // The inbound-text notification goes to the whole crew in one Resend call,
-    // so one bounce event can name several addresses. Recording only the first
-    // would leave the rest quietly unsuppressed.
+  it("suppresses nobody when an event does not say which recipient it is about", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const w = world();
     stubFetch(w.sb.route);
 
@@ -201,13 +199,9 @@ describe(processResendEvent, () => {
       data: { email_id: "re_2", to: ["a@example.com", "b@example.com"] },
     });
 
-    expect(w.recorded.map((row) => row.p_email)).toEqual([
-      "a@example.com",
-      "b@example.com",
-    ]);
-    expect(eventsCaptured("email_bounced").map((event) => event.properties)).toEqual([
-      { kind: "complaint" },
-    ]);
+    expect(w.recorded).toEqual([]);
+    expect(eventsCaptured("email_bounced")).toEqual([]);
+    warn.mockRestore();
   });
 
   it("ignores the events that change no decision", async () => {

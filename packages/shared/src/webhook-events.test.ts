@@ -127,7 +127,7 @@ describe("the retry schedule", () => {
 describe("where a webhook may point", () => {
   it("accepts an ordinary public https endpoint", () => {
     expect(webhookUrlRejection("https://hooks.example.com/loonext")).toBeNull();
-    expect(isDeliverableWebhookUrl("https://example.co.uk:8443/a/b?c=d")).toBe(true);
+    expect(isDeliverableWebhookUrl("https://example.co.uk:443/a/b?c=d")).toBe(true);
     // Names that merely START like an IPv6 private range are ordinary names.
     expect(webhookUrlRejection("https://fda-updates.example.com/hook")).toBeNull();
     expect(webhookUrlRejection("https://fcbank.com/hook")).toBeNull();
@@ -142,6 +142,11 @@ describe("where a webhook may point", () => {
     expect(webhookUrlRejection("ftp://hooks.example.com/x")).toBe("not-https");
     // oxlint-disable-next-line eslint/no-script-url -- The validator must reject this scheme.
     expect(webhookUrlRejection("javascript:alert(1)")).toBe("not-https");
+  });
+
+  it("refuses any port but the standard one", () => {
+    expect(webhookUrlRejection("https://hooks.example.com:8443/x")).toBe("other-port");
+    expect(webhookUrlRejection("https://hooks.example.com:80/x")).toBe("other-port");
   });
 
   it("refuses loopback in every spelling it arrives in", () => {
@@ -173,6 +178,12 @@ describe("where a webhook may point", () => {
   it("refuses an endpoint aimed back at us", () => {
     expect(webhookUrlRejection("https://api.loonext.com/v1/messages")).toBe("our-own-host");
     expect(webhookUrlRejection("https://loonext.com/x")).toBe("our-own-host");
+    expect(webhookUrlRejection("https://edge.app.LOONEXT.com./x")).toBe("our-own-host");
+    expect(webhookUrlRejection("https://loonext-api.example.workers.dev/x")).toBe("our-own-host");
+    // Somebody else's name that only looks like ours.
+    expect(webhookUrlRejection("https://notloonext.com/x")).toBeNull();
+    expect(webhookUrlRejection("https://loonext.com.example.org/x")).toBeNull();
+    expect(webhookUrlRejection("https://hooks.example.workers.dev/x")).toBeNull();
   });
 
   it("refuses credentials in the URL and absurd lengths", () => {
@@ -185,6 +196,7 @@ describe("where a webhook may point", () => {
     const reasons = [
       "not-a-url",
       "not-https",
+      "other-port",
       "private-host",
       "loopback-host",
       "our-own-host",

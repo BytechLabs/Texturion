@@ -6003,7 +6003,10 @@ protects nobody. Both signals together (`/JS` **and** `/OpenAction`), or
 neither.
 
 **Unscannable is held, never waved through.** "Too big to check", a corrupt
-container, a Zip64 archive — all resolve to refused-with-a-reason. Resolving
+container, a Zip64 archive, a PDF that asks for a password — all resolve to
+refused-with-a-reason. A PDF that is only restricted, and opens without a
+password, is opened and read like any other, because plenty of quotes and
+statements are saved that way. Resolving
 them to delivered would wave through exactly the files nobody looked at.
 
 **Refused at ingest rather than quarantined after.** For an upload the person is
