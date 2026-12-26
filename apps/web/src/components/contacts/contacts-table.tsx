@@ -441,6 +441,8 @@ export function ContactsTable({
         </div>
       )}
       <ContactActiveFilters
+        sort={nobodyYet ? "name" : sort}
+        onSort={writeSort}
         field={fieldFilter}
         onField={writeField}
         tag={tagFilter}

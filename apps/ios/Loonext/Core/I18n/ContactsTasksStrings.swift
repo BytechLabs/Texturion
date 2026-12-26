@@ -365,6 +365,7 @@ enum ContactsTasksStrings {
             "contactsTasks.sortName": "Name",
             "contactsTasks.sortRecent": "Recent activity",
             "contactsTasks.sortAdded": "Recently added",
+            "contactsTasks.sortRemoveAria": "Stop sorting by {label}",
             "contactsTasks.noMatchesFor": "No matches for \"{query}\".",
             "contactsTasks.contactsEmpty": "Everyone who texts your number is added here.",
             "contactsTasks.contactUpdated": "Updated {name}",
@@ -620,8 +621,8 @@ enum ContactsTasksStrings {
 
             // Duplicates and merging (#246)
             "contactsTasks.merge": "Merge",
-            "contactsTasks.isHereTwice": "{name} is here twice",
-            "contactsTasks.twoLookLikeOne": "Two contacts look like one person",
+            "contactsTasks.isHereTwice": "{name} may be here twice",
+            "contactsTasks.twoLookLikeOne": "Two contacts may be one person",
             "contactsTasks.twoNumbers": "{first} and {second}",
             "contactsTasks.showMorePairs": "Show {count} more",
             "contactsTasks.mergeKeepWhich": "Which one do you want to keep?",
@@ -1198,6 +1199,7 @@ enum ContactsTasksStrings {
             "contactsTasks.sortName": "Nom",
             "contactsTasks.sortRecent": "Activité récente",
             "contactsTasks.sortAdded": "Ajouts récents",
+            "contactsTasks.sortRemoveAria": "Ne plus trier par {label}",
             "contactsTasks.noMatchesFor": "Aucun résultat pour « {query} ».",
             "contactsTasks.contactsEmpty": "Toute personne qui texte votre numéro est ajoutée ici.",
             "contactsTasks.contactUpdated": "Fiche mise à jour : {name}",
@@ -1448,8 +1450,8 @@ enum ContactsTasksStrings {
 
             // Doublons et fusion (#246)
             "contactsTasks.merge": "Fusionner",
-            "contactsTasks.isHereTwice": "{name} est là deux fois",
-            "contactsTasks.twoLookLikeOne": "Deux clients semblent être la même personne",
+            "contactsTasks.isHereTwice": "{name} est peut-être là deux fois",
+            "contactsTasks.twoLookLikeOne": "Deux clients sont peut-être la même personne",
             "contactsTasks.twoNumbers": "{first} et {second}",
             "contactsTasks.showMorePairs": "Afficher {count} de plus",
             "contactsTasks.mergeKeepWhich": "Lequel voulez-vous garder ?",

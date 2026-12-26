@@ -56,6 +56,7 @@ export function NewContactDialog({
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
+  const [isPhoneLeft, setIsPhoneLeft] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Re-seed when the dialog opens with a different number: the component
@@ -66,12 +67,14 @@ export function NewContactDialog({
   }, [open, prefillPhone]);
 
   const normalized = normalizeNanpPhone(phone);
-  const phoneLooksWrong = phone.trim() !== "" && normalized === null;
+  // Not while it is being typed: half a number isn't a mistake.
+  const phoneLooksWrong = isPhoneLeft && phone.trim() !== "" && normalized === null;
 
   const close = (next: boolean) => {
     if (create.isPending) return;
     if (!next) {
       setPhone("");
+      setIsPhoneLeft(false);
       setName("");
       setAddress("");
       setNotes("");
@@ -138,8 +141,10 @@ export function NewContactDialog({
               value={phone}
               onChange={(event) => {
                 setPhone(event.target.value);
+                setIsPhoneLeft(false);
                 setError(null);
               }}
+              onBlur={() => setIsPhoneLeft(true)}
             />
             {phoneLooksWrong && (
               <p className="text-xs text-destructive">

@@ -471,23 +471,45 @@ struct ContactImportStartSheet: View {
     @State private var isChoosing = false
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dismiss) private var dismiss
+
+    private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     var body: some View {
-        SettingSheet(
-            title: AppStrings.translate(appLocale, "contactsTasks.importContacts"),
-            message: ContactImport.limitsLine(appLocale)
-        ) {
-            Button(AppStrings.translate(appLocale, "contactsTasks.importChooseFile")) { isChoosing = true }
-                .buttonStyle(.filled)
-                .padding(.top, 8)
-                .fileImporter(
-                    isPresented: $isChoosing,
-                    // Files mislabels both kinds as plain text often enough.
-                    allowedContentTypes: [.commaSeparatedText, .vCard, .plainText, .text]
-                ) { result in
-                    if case .success(let url) = result { onPick(url) }
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text(ContactImport.limitsLine(appLocale))
+                        .font(.golos(15))
+                        .foregroundStyle(BrandColor.muted600)
+                        .fixedSize(horizontal: false, vertical: true)
+                    chooseButton
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+            }
+            .navigationTitle(t("contactsTasks.importContacts"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                SheetDismissAction {
+                    Button(t("common.cancel")) { dismiss() }
+                }
+            }
         }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var chooseButton: some View {
+        Button(t("contactsTasks.importChooseFile")) { isChoosing = true }
+            .buttonStyle(.filled)
+            .fileImporter(
+                isPresented: $isChoosing,
+                // Files mislabels both kinds as plain text often enough.
+                allowedContentTypes: [.commaSeparatedText, .vCard, .plainText, .text]
+            ) { result in
+                if case .success(let url) = result { onPick(url) }
+            }
     }
 }
 
@@ -758,11 +780,14 @@ struct ContactImportConsentSheet: View {
         }
     }
 
+    /// A sign on every row would say nothing.
+    private var isAnyRecognised: Bool { candidate.columns.contains { $0.guess != nil } }
+
     private func columnRow(_ column: ContactImportColumn) -> some View {
         let answer = columnAnswers[column.index]
         return ImportFieldRow(
             title: column.localizedTitle(appLocale),
-            isUnknown: column.guess == nil && answer == nil,
+            isUnknown: isAnyRecognised && column.guess == nil && answer == nil,
             total: column.total,
             line: { column.line(showingAll: $0, locale: appLocale) },
             note: answer == .field(.optedOut) ? t("contactsTasks.importDoNotTextNote") : nil
@@ -914,7 +939,7 @@ struct ContactImportConsentSheet: View {
     private func gateLine(_ reason: String) -> some View {
         Text(reason)
             .font(.golos(13))
-            .foregroundStyle(BrandColor.overdueAmber)
+            .foregroundStyle(BrandColor.muted600)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 15)
     }

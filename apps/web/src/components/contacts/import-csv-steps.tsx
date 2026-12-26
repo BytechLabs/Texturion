@@ -102,6 +102,8 @@ export function ImportCsvSteps({
   const [columns, setColumns] = useState<ImportColumn[]>(() =>
     found.toSorted((a, b) => Number(a.answer !== null) - Number(b.answer !== null)),
   );
+  // A sign on every row would say nothing.
+  const isAnyRecognised = found.some((column) => column.answer !== null);
   const decision = useMemo(
     () => decideColumns(columns.toSorted((a, b) => a.index - b.index)),
     [columns],
@@ -141,7 +143,8 @@ export function ImportCsvSteps({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{t("contacts.csvColumnsTitle")}</DialogTitle>
+        {/* Keeps the longer French title off the close button. */}
+        <DialogTitle className="max-sm:px-5">{t("contacts.csvColumnsTitle")}</DialogTitle>
       </DialogHeader>
       <ul className="divide-y divide-border">
         {columns.map((column) => (
@@ -156,6 +159,7 @@ export function ImportCsvSteps({
             total={column.total}
             question={t("contacts.columnQuestion", { column: columnLabel(column, t) })}
             answer={column.answer}
+            isMarked={isAnyRecognised}
             options={ANSWERS.map((value) => ({
               value,
               label: t(ANSWER_LABEL_KEYS[value]),

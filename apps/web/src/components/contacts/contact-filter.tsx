@@ -131,13 +131,20 @@ export function ContactListFilter({
   );
 }
 
-/** #711: the applied contact filters as removable chips, only while any is on. */
+/**
+ * #711: what is applied to the list as removable chips. An order other than by name is
+ * one too: nothing else on the screen says why the names aren't in order.
+ */
 export function ContactActiveFilters({
+  sort,
+  onSort,
   field,
   onField,
   tag,
   onTag,
 }: {
+  sort: ContactSort;
+  onSort: (next: ContactSort) => void;
   field?: ContactFieldFilter;
   onField: (next: ContactFieldFilter | undefined) => void;
   tag?: string;
@@ -146,7 +153,8 @@ export function ContactActiveFilters({
   const t = useT();
   const filterable = useFilterableFields();
   const tags = useTags().data?.data ?? [];
-  if (!field && !tag) return null;
+  const order = sort === "name" ? undefined : SORTS.find(([value]) => value === sort)?.[1];
+  if (!field && !tag && !order) return null;
 
   const definition = field ? filterable.find((row) => row.key === field.key) : undefined;
   const answer =
@@ -157,6 +165,13 @@ export function ContactActiveFilters({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
+      {order && (
+        <Chip
+          label={t(order)}
+          removeLabel={t("contacts.sortRemoveAria", { label: t(order) })}
+          onRemove={() => onSort("name")}
+        />
+      )}
       {tag && (
         <Chip
           label={tagName ?? t("contacts.tagFilterLabel")}
@@ -172,6 +187,7 @@ export function ContactActiveFilters({
       <button
         type="button"
         onClick={() => {
+          onSort("name");
           onField(undefined);
           onTag(undefined);
         }}
@@ -183,7 +199,16 @@ export function ContactActiveFilters({
   );
 }
 
-function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
+function Chip({
+  label,
+  removeLabel,
+  onRemove,
+}: {
+  label: string;
+  /** For a chip that isn't a filter. */
+  removeLabel?: string;
+  onRemove: () => void;
+}) {
   const t = useT();
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-secondary py-0.5 pl-2 pr-1 text-[11px] font-medium text-secondary-foreground">
@@ -191,7 +216,7 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
       <button
         type="button"
         onClick={onRemove}
-        aria-label={t("inbox.removeFilterAria", { label })}
+        aria-label={removeLabel ?? t("inbox.removeFilterAria", { label })}
         className="tap-target rounded-full p-0.5 text-muted-foreground transition-colors duration-150 ease-out hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X className="size-3" strokeWidth={1.75} />

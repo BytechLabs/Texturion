@@ -122,6 +122,23 @@ let contactSorts: [(value: String, label: String)] = [
     ("added", "contactsTasks.sortAdded"),
 ]
 
+/// Says the order of the list when it isn't by name, because nothing else on the page does.
+@MainActor
+func contactSortChip(
+    _ sort: String, locale: String, onRemove: @escaping @MainActor () -> Void
+) -> ActiveFilterChip? {
+    guard sort != ContactsApi.defaultSort, let order = contactSorts.first(where: { $0.value == sort }) else {
+        return nil
+    }
+    let label = AppStrings.translate(locale, order.label)
+    return ActiveFilterChip(
+        id: "sort",
+        label: label,
+        removeLabel: AppStrings.translate(locale, "contactsTasks.sortRemoveAria", ["label": label]),
+        onRemove: onRemove
+    )
+}
+
 /// The fields a customer list can be narrowed by: a dropdown or a yes/no.
 func contactFilterableFields(_ defs: [ContactFieldDef]) -> [ContactFieldDef] {
     defs.filter { $0.kind == "select" || $0.kind == "checkbox" }

@@ -126,7 +126,7 @@ function FeedRow({
         <span
           title={what}
           className={cn(
-            "block truncate text-sm",
+            "line-clamp-2 text-sm break-words",
             unread ? "font-medium text-foreground" : "text-muted-foreground",
           )}
         >

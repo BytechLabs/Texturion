@@ -772,12 +772,18 @@ private fun ContactListScreen(
             val tagChipLabel = tagFilter?.let { id ->
                 workspaceTags.firstOrNull { it.id == id }?.name ?: t("settingsMore.tagsTitle")
             }
+            // Nothing else on the screen says why the names aren't in order.
+            val sortChip = CONTACT_SORTS.find { (value, _) -> value == sort && value != "name" }
+                ?.let { (_, key) -> t(key) }
+                ?.let { ActiveFilterChip(it, removeLabel = t("contactsTasks.sortRemoveAria", "label" to it)) { sort = "name" } }
             ActiveFilterChips(
                 chips = listOfNotNull(
+                    sortChip.takeIf { !nobodyYet },
                     tagChipLabel?.let { ActiveFilterChip(it) { tagFilter = null } },
                     fieldChipLabel?.let { ActiveFilterChip(it) { fieldFilter = null } },
                 ),
                 onClearAll = {
+                    sort = "name"
                     fieldFilter = null
                     tagFilter = null
                 },
@@ -1467,8 +1473,15 @@ internal fun CreateContactSheet(
     val locale = LocalAppLocale.current
 
     val normalized = Nanp.normalize(phone)
+    // Red only once somebody has left a number unfinished, not while they are typing it.
+    var wasOnPhone by remember { mutableStateOf(false) }
+    var hasLeftPhone by remember { mutableStateOf(false) }
 
-    AppSheet(onDismissRequest = onDismiss) {
+    AppSheet(
+        onDismissRequest = onDismiss,
+        // Half open, the buttons would be under the edge of the screen.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
         // Keyboard: AppSheet's pinned contentWindowInsets already ime-pad the
         // sheet (#199) - a local imePadding here would be a consumed no-op
         // and is forbidden by ImeContractLintTest.
@@ -1489,7 +1502,7 @@ internal fun CreateContactSheet(
                 label = { Text(t("contactsTasks.phoneField")) },
                 placeholder = { Text("(416) 555-0123") },
                 singleLine = true,
-                isError = phone.isNotEmpty() && normalized == null,
+                isError = hasLeftPhone && phone.isNotEmpty() && normalized == null,
                 supportingText = {
                     if (phone.isNotEmpty() && normalized == null) {
                         Text(t("contactsTasks.nanpHint"))
@@ -1497,6 +1510,7 @@ internal fun CreateContactSheet(
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth().onFocusChanged {
+                    if (it.isFocused) wasOnPhone = true else hasLeftPhone = wasOnPhone
                     if (!it.isFocused) Nanp.normalize(phone)?.let { number -> phone = formatPhone(number) }
                 },
             )
@@ -1718,13 +1732,15 @@ internal fun ImportColumnsSheet(
         ?.key
     val complete = answered == columns.size && duplicated == null
     val locale = LocalAppLocale.current
+    // A sign on every row would say nothing.
+    val isAnyRecognised = columns.any { it.guess != null }
 
     ImportSheet(t(ContactImport.Columns.TITLE), onDismiss) {
         for (column in ImportColumns.sheetRows(columns)) {
             val action = answers[column.index]
             ImportFieldRow(
                 name = ContactImport.Columns.headerLabel(column.index, column.header, locale),
-                isUnknown = column.guess == null && action == null,
+                isUnknown = isAnyRecognised && column.guess == null && action == null,
                 values = column.values,
                 total = column.total,
                 options = ImportColumns.ACTIONS.map {
@@ -1741,10 +1757,12 @@ internal fun ImportColumnsSheet(
         }
         CheckRow(t("contactsTasks.replaceExistingDetails"), replaceDetails, onCheck = { replaceDetails = it })
         if (!complete) {
-            // The button below is off, and this says which of the two things is missing.
-            ImportProblem(
+            // The button below is off, and this says which of the two things is missing. Only two
+            // answers alike is a mistake.
+            ImportHint(
                 duplicated?.let { ContactImport.Columns.duplicateHint(it, locale) }
                     ?: t(ContactImport.Columns.UNANSWERED_HINT),
+                isProblem = duplicated != null,
             )
         }
         SheetButtons(onDismiss) {
@@ -1881,10 +1899,10 @@ private fun SkipTheRest(unanswered: Int, onSkip: () -> Unit) {
 }
 
 @Composable
-private fun ImportProblem(text: String) = Text(
+private fun ImportHint(text: String, isProblem: Boolean = false) = Text(
     text,
     style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.error,
+    color = if (isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     modifier = Modifier.padding(top = 8.dp).announcesChanges(),
 )
 
@@ -1929,7 +1947,7 @@ internal fun ImportPropertiesSheet(
             answers = ImportColumns.skipTheRest(properties.map { it.name }, answers)
         }
         CheckRow(t("contactsTasks.replaceExistingDetails"), replaceDetails, onCheck = { replaceDetails = it })
-        if (!complete) ImportProblem(t(ContactImport.Properties.UNANSWERED_HINT))
+        if (!complete) ImportHint(t(ContactImport.Properties.UNANSWERED_HINT))
         SheetButtons(onDismiss) {
             Button(
                 enabled = complete,

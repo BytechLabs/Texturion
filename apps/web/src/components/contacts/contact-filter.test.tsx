@@ -116,6 +116,8 @@ describe("#291 the contacts filter", () => {
     // for a customer who is not missing, they are excluded.
     render(
       <ContactActiveFilters
+        sort="name"
+        onSort={onSort}
         field={{ key: "system_type", value: "Combi" }}
         onField={onField}
         onTag={onTag}
@@ -126,8 +128,29 @@ describe("#291 the contacts filter", () => {
     expect(onField).toHaveBeenCalledWith(undefined);
   });
 
-  it("CTF-8: nothing applied, nothing shown", () => {
-    const { container } = render(<ContactActiveFilters onField={onField} onTag={onTag} />);
+  it("CTF-8: nothing applied and sorted by name, nothing shown", () => {
+    const { container } = render(
+      <ContactActiveFilters sort="name" onSort={onSort} onField={onField} onTag={onTag} />,
+    );
     expect(container.innerHTML).toBe("");
+  });
+
+  it("CTF-10: another order shows as a chip that goes back to the names", () => {
+    render(<ContactActiveFilters sort="added" onSort={onSort} onField={onField} onTag={onTag} />);
+    expect(screen.getByText("Recently added")).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: "Stop sorting by Recently added" }));
+    expect(onSort).toHaveBeenCalledWith("name");
+    expect(onTag).not.toHaveBeenCalled();
+  });
+
+  it("CTF-11: Clear all clears the order too", () => {
+    tagRows.current = [{ id: "t1", name: "Warranty" }];
+    render(
+      <ContactActiveFilters sort="recent" onSort={onSort} tag="t1" onField={onField} onTag={onTag} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(onSort).toHaveBeenCalledWith("name");
+    expect(onTag).toHaveBeenCalledWith(undefined);
+    expect(onField).toHaveBeenCalledWith(undefined);
   });
 });

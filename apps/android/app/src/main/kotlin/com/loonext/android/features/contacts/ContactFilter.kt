@@ -106,7 +106,7 @@ private fun FilterGroup(title: String, choices: @Composable () -> Unit) {
 }
 
 /** What the server sorts by, and its words. */
-private val CONTACT_SORTS = listOf(
+internal val CONTACT_SORTS = listOf(
     "name" to "contactsTasks.sortName",
     "recent" to "contactsTasks.sortRecent",
     "added" to "contactsTasks.sortAdded",

@@ -30,6 +30,7 @@ export function ImportAnswerRow({
   answer,
   options,
   onAnswer,
+  isMarked = false,
   children,
 }: {
   name: string;
@@ -40,6 +41,8 @@ export function ImportAnswerRow({
   answer: string | null;
   options: readonly SimpleSelectOption[];
   onAnswer: (answer: string) => void;
+  /** Says so while there is no answer. For a file where other rows were recognised. */
+  isMarked?: boolean;
   /** What the answer means, or why it can't be used. */
   children?: React.ReactNode;
 }) {
@@ -50,7 +53,7 @@ export function ImportAnswerRow({
       <div className="min-w-0 grow-[999] basis-28 space-y-0.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="min-w-0 text-sm font-medium break-words">{name}</p>
-          {answer === null && <WarnBadge>{t("contacts.notRecognised")}</WarnBadge>}
+          {isMarked && answer === null && <WarnBadge>{t("contacts.notRecognised")}</WarnBadge>}
         </div>
         <p className="text-xs break-words text-muted-foreground">
           {total === 0 && t("contacts.columnAllBlank")}

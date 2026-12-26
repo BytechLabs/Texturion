@@ -45,6 +45,26 @@ final class ContactsListTests: XCTestCase {
         try await keepPictures("contacts with a tag", height: 500) { _ in
             contactsListFixture(tag: "Repeat customer")
         }
+        try await keepPictures("contacts by activity", height: 844) { _ in
+            contactsListFixture(sort: "recent")
+        }
+    }
+
+    func testAnOrderOtherThanByNameIsSaidAndCanBeTakenAway() throws {
+        XCTAssertNil(contactSortChip(ContactsApi.defaultSort, locale: MessageLocale.en) {})
+        XCTAssertNil(contactSortChip("something else", locale: MessageLocale.en) {})
+        var isRemoved = false
+        let chip = try XCTUnwrap(contactSortChip("added", locale: MessageLocale.en) { isRemoved = true })
+        XCTAssertEqual(chip.label, "Recently added")
+        XCTAssertEqual(chip.removeLabel, "Stop sorting by Recently added")
+        chip.onRemove()
+        XCTAssertTrue(isRemoved)
+    }
+
+    func testANewContactInBothThemes() async throws {
+        try await keepPictures("new contact", height: 844) { server in
+            CreateContactSheet(mutations: self.mutations(server), companyId: "c1", prefillPhone: "") { _ in }
+        }
     }
 
     func testPickingInBothThemes() async throws {

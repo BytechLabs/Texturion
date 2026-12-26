@@ -116,8 +116,9 @@ function SelectButton({ onSelect, disabled }: { onSelect: () => void; disabled: 
         focusSelectionBar(event.nativeEvent);
       }}
     >
-      <ListChecks strokeWidth={1.75} aria-hidden />
-      <span className="sr-only sm:not-sr-only">{label}</span>
+      {/* The French word doesn't fit beside "Nouveau client" on the smallest phones. */}
+      <ListChecks className="min-[375px]:hidden" strokeWidth={1.75} aria-hidden />
+      <span className="max-[374px]:sr-only">{label}</span>
     </Button>
   );
 }

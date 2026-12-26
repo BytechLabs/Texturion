@@ -176,6 +176,7 @@ export const contactsEn = {
   sortName: "Name",
   sortRecent: "Recent activity",
   sortAdded: "Recently added",
+  sortRemoveAria: "Stop sorting by {label}",
   searchLabel: "Search contacts",
   loadingContacts: "Loading contacts",
   noMatchesFor: "No matches for \"{query}\"",
@@ -204,8 +205,8 @@ export const contactsEn = {
 
   // ── Duplicates, and merging them ────────────────────────────────────────
   merge: "Merge",
-  isHereTwice: "{name} is here twice",
-  twoLookLikeOne: "Two contacts look like one person",
+  isHereTwice: "{name} may be here twice",
+  twoLookLikeOne: "Two contacts may be one person",
   twoNumbers: "{first} and {second}",
   showMorePairs: "Show {count} more",
   mergeKeepWhich: "Which one do you want to keep?",
@@ -303,10 +304,6 @@ export const contactsEn = {
   // ── The question every bulk-import door has to ask ──────────────────────
   consentLabelFile: "Everyone in this file agreed to be texted by this business.",
   consentLabelPicked: "Everyone I pick agreed to be texted by this business.",
-  consentFactNoTexts: "Importing texts nobody.",
-  consentFactStop: "Anyone who has replied STOP stays blocked.",
-  consentFactExisting:
-    "Contacts who already have a consent record keep the one they have.",
 
   // ── The rows an import brought in but could not attest for ──────────────
   staysOptedOutOne: "1 stays opted out",
@@ -566,6 +563,7 @@ export const contactsFr: Translated<typeof contactsEn> = {
   sortName: "Nom",
   sortRecent: "Activité récente",
   sortAdded: "Ajouts récents",
+  sortRemoveAria: "Ne plus trier par {label}",
   searchLabel: "Chercher des clients",
   loadingContacts: "Chargement des clients",
   noMatchesFor: "Aucun résultat pour « {query} »",
@@ -594,8 +592,8 @@ export const contactsFr: Translated<typeof contactsEn> = {
 
   // ── Les doublons, et leur fusion ────────────────────────────────────────
   merge: "Fusionner",
-  isHereTwice: "{name} est là deux fois",
-  twoLookLikeOne: "Deux clients semblent être la même personne",
+  isHereTwice: "{name} est peut-être là deux fois",
+  twoLookLikeOne: "Deux clients sont peut-être la même personne",
   twoNumbers: "{first} et {second}",
   showMorePairs: "Afficher {count} de plus",
   mergeKeepWhich: "Lequel voulez-vous garder ?",
@@ -702,10 +700,6 @@ export const contactsFr: Translated<typeof contactsEn> = {
   consentLabelPicked:
     "Toutes les personnes que je choisis ont accepté de recevoir des textos de " +
     "cette entreprise.",
-  consentFactNoTexts: "L'importation n'envoie aucun texto.",
-  consentFactStop: "Toute personne ayant répondu STOP reste bloquée.",
-  consentFactExisting:
-    "Les clients qui ont déjà un consentement au dossier conservent celui-ci.",
 
   // ── Les lignes importées sans consentement enregistré ───────────────────
   staysOptedOutOne: "1 reste désabonné",

@@ -55,24 +55,24 @@ describe(DuplicateContacts, () => {
 
   it("names the person who is there twice, and the two numbers", () => {
     show([pair({ name_b: " dana reyes " })]);
-    expect(screen.getByText("Dana Reyes is here twice")).toBeDefined();
+    expect(screen.getByText("Dana Reyes may be here twice")).toBeDefined();
     expect(screen.getByText("(415) 555-0104 and (415) 555-0105")).toBeDefined();
   });
 
   it("names nobody when the two don't share a name", () => {
     show([pair({ name_b: "D. Reyes" })]);
-    expect(screen.getByText("Two contacts look like one person")).toBeDefined();
+    expect(screen.getByText("Two contacts may be one person")).toBeDefined();
     cleanup();
     show([pair({ name_a: null, name_b: null })]);
-    expect(screen.getByText("Two contacts look like one person")).toBeDefined();
+    expect(screen.getByText("Two contacts may be one person")).toBeDefined();
   });
 
   it("shows the first of several pairs, and the rest on request", () => {
     const other = pair({ contact_a: "c", contact_b: "d", name_a: "Ana", name_b: "Ana" });
     show([pair(), other]);
-    expect(screen.queryByText("Ana is here twice")).toBeNull();
+    expect(screen.queryByText("Ana may be here twice")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show 1 more" }));
-    expect(screen.getByText("Ana is here twice")).toBeDefined();
+    expect(screen.getByText("Ana may be here twice")).toBeDefined();
     expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull();
   });
 });
@@ -80,7 +80,7 @@ describe(DuplicateContacts, () => {
 describe("choosing which one to keep", () => {
   it("shows a name with its number under it, and merges into the one picked", () => {
     show([pair()]);
-    fireEvent.click(screen.getByRole("button", { name: /here twice/ }));
+    fireEvent.click(screen.getByRole("button", { name: /may be here twice/ }));
     expect(screen.getByRole("dialog").textContent).not.toContain("((");
 
     const [first, second] = screen.getAllByRole("radio");
@@ -99,7 +99,7 @@ describe("choosing which one to keep", () => {
 
   it("says a number once for a contact without a name", () => {
     show([pair({ name_a: null })]);
-    fireEvent.click(screen.getByRole("button", { name: /look like one person/ }));
+    fireEvent.click(screen.getByRole("button", { name: /may be one person/ }));
     expect(screen.getAllByRole("radio")[0].textContent).toBe(
       "(415) 555-0104Last active Mar 10, 2024",
     );

@@ -150,7 +150,7 @@ function OpenMergeDialog({ pair, onClose }: { pair: DuplicatePair; onClose: () =
         )}
 
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             {t("common.cancel")}
           </Button>
           <Button

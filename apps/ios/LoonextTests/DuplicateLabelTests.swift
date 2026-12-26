@@ -17,11 +17,11 @@ final class DuplicateLabelTests: XCTestCase {
 
     func testAPairIsCalledByTheNameBothHave() {
         XCTAssertEqual(
-            duplicateTitle(pair("Dana Reyes", "dana reyes "), locale: MessageLocale.en), "Dana Reyes is here twice"
+            duplicateTitle(pair("Dana Reyes", "dana reyes "), locale: MessageLocale.en), "Dana Reyes may be here twice"
         )
         for (first, second) in [("Dana Reyes", "Dana R"), ("Dana", nil), (nil, nil), (" ", " ")] {
             XCTAssertEqual(
-                duplicateTitle(pair(first, second), locale: MessageLocale.en), "Two contacts look like one person"
+                duplicateTitle(pair(first, second), locale: MessageLocale.en), "Two contacts may be one person"
             )
         }
     }

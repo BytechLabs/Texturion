@@ -336,6 +336,18 @@ describe("the columns we couldn't work out", () => {
     expect(names()).toEqual(before);
   });
 
+  it("carry no sign when nothing in the file was recognised", async () => {
+    await openWith([
+      ["Job #", "Crew"],
+      ["J-1", "North"],
+    ]);
+    expect(names()).toHaveLength(2);
+    expect(screen.queryByText("Not recognised")).toBeNull();
+    // A sign doesn't turn up on the other row once this one has an answer.
+    answer("Job #", CONTACT_IMPORT_IGNORE);
+    expect(screen.queryByText("Not recognised")).toBeNull();
+  });
+
   it("only explains Do not text to somebody who has such a column", async () => {
     await openWith(MIXED);
     expect(screen.queryByText(/are never texted/)).toBeNull();

@@ -69,7 +69,9 @@ enum ImportNames {
                   !parsed.params.contains(where: { $0.name == "ENCODING" })
             else { continue }
             let name = (parsed.value ?? "")
-                .replacingOccurrences(of: #"\\([,;\\])"#, with: "$1", options: .regularExpression)
+                .replacingOccurrences(of: #"\,"#, with: ",")
+                .replacingOccurrences(of: #"\;"#, with: ";")
+                .replacingOccurrences(of: #"\\"#, with: #"\"#)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if !name.isEmpty { names[card] = name }
         }

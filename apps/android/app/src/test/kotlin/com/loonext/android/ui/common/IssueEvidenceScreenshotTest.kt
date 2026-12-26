@@ -1368,17 +1368,17 @@ class IssueEvidenceScreenshotTest {
         CompositionLocalProvider(LocalAppLocale provides MessageLocale.FR_CA) { contacts() }
     }
     @Test fun `contacts menu`() = shoot("contacts-menu", dark = false, afterShow = {
-        waitForText("Dana Reyes is here twice")
+        waitForText("Dana Reyes may be here twice")
         compose.onNodeWithContentDescription("More").performClick()
     }) { contacts() }
     @Test fun `contacts filter`() = shoot("contacts-filter", dark = false, afterShow = {
-        waitForText("Dana Reyes is here twice")
+        waitForText("Dana Reyes may be here twice")
         compose.onNodeWithContentDescription("Filter").performClick()
         waitForText("Sort by")
     }) { contacts() }
     @Test fun `contacts sorted`() = shoot("contacts-sorted", dark = false, afterShow = {
         extraJson["/v1/contacts"] = page(contactRows().sortedBy { it.phone_e164 })
-        waitForText("Dana Reyes is here twice")
+        waitForText("Dana Reyes may be here twice")
         compose.onNodeWithContentDescription("Filter").performClick()
         choose("Recently added")
     }) { contacts() }
@@ -1386,7 +1386,7 @@ class IssueEvidenceScreenshotTest {
         extraJson["/v1/contacts"] = page(
             contactRows().filter { it.id in listOf("p3", "p12") }.map { it.copy(tags = listOf(ContactTag("tg2", "Landlord"))) },
         )
-        waitForText("Dana Reyes is here twice")
+        waitForText("Dana Reyes may be here twice")
         compose.onNodeWithContentDescription("Filter").performClick()
         choose("Landlord")
     }) { contacts() }
@@ -1404,17 +1404,29 @@ class IssueEvidenceScreenshotTest {
         }
     }
     @Test fun `contacts from this phone`() = shoot("contacts-from-phone", dark = false, afterShow = {
-        waitForText("Dana Reyes is here twice")
+        waitForText("Dana Reyes may be here twice")
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Show contacts from this phone"))
     }) { contacts() }
-    @Test fun `contacts picking`() = shoot("contacts-picking", dark = false, afterShow = {
-        compose.onNodeWithText("Priya Nair").performTouchInput { longClick(topCenter + Offset(0f, 8f)) }
-        compose.onNodeWithText("Marcus Bell").performClick()
+    private fun pickTwo() {
+        waitForText("Dana Reyes may be here twice")
+        compose.onNodeWithText("Birch Lane Dental").performTouchInput { longClick(topCenter + Offset(0f, 8f)) }
+        compose.onNodeWithText("Kofi Mensah").performClick()
         waitForText("2 selected")
+    }
+    @Test fun `contacts picking menu`() = shoot("contacts-picking-menu", dark = false, afterShow = {
+        pickTwo()
+        compose.onNodeWithContentDescription("More actions").performClick()
+    }) { contacts() }
+    @Test fun `contacts new`() = shoot("contacts-new", dark = false, afterShow = {
+        compose.onNodeWithContentDescription("New contact").performClick()
+        waitForText("Address")
+    }) { contacts() }
+    @Test fun `contacts picking`() = shoot("contacts-picking", dark = false, afterShow = {
+        pickTwo()
     }) { contacts() }
     @Test fun `contacts merge`() = shoot("contacts-merge", dark = false, afterShow = {
-        waitForText("Dana Reyes is here twice")
-        press("Dana Reyes is here twice", "Which one do you want to keep?")
+        waitForText("Dana Reyes may be here twice")
+        press("Dana Reyes may be here twice", "Which one do you want to keep?")
     }) { contacts() }
     @Test fun `contacts empty`() {
         extraJson["/v1/contacts"] = EMPTY_PAGE_JSON
@@ -1534,7 +1546,7 @@ class IssueEvidenceScreenshotTest {
         extraJson["/v1/contacts/duplicates"] = """{"data":[{"contact_a":"p1","name_a":"Dana Reyes",
             "phone_a":"+14155550104","contact_b":"p7","name_b":"Dana Reyes","phone_b":"+14155550105","reason":"same_name"}]}"""
         graph.storeCache.flowOf<ContactsSnapshot>(CacheKeys.contacts("co_1")).value =
-            ContactsSnapshot(contactRows(), null)
+            ContactsSnapshot(contactRows().sortedWith(compareBy(nullsLast()) { it.name }), null)
         ContactsTab(graph = graph, companyId = "co_1", me = previewMe(), onOpenBlockedNumbers = {})
     }
 

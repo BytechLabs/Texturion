@@ -231,6 +231,7 @@ struct ContactsTab: View {
                 ContactsSearchRow(query: $query, filterCount: contactFilterCount) { filterSheetOpen = true }
                     .sheet(isPresented: $filterSheetOpen) { filterSheet }
                 ActiveFilterChips(chips: contactFilterChips) {
+                    sort = ContactsApi.defaultSort
                     fieldFilter = nil
                     tagFilter = nil
                 }
@@ -461,6 +462,9 @@ struct ContactsTab: View {
 
     private var contactFilterChips: [ActiveFilterChip] {
         var chips: [ActiveFilterChip] = []
+        if let order = contactSortChip(sort, locale: appLocale, onRemove: { sort = ContactsApi.defaultSort }) {
+            chips.append(order)
+        }
         if let id = tagFilter {
             let name = workspaceTags.first(where: { $0.id == id })?.name ?? ""
             chips.append(ActiveFilterChip(
@@ -1164,7 +1168,8 @@ struct CreateContactSheet: View {
                     if !phone.isEmpty && normalized == nil {
                         Text(t("contactsTasks.nanpHint"))
                             .font(.golos(12))
-                            .foregroundStyle(BrandColor.destructive)
+                            // Not a mistake while it is still being typed.
+                            .foregroundStyle(phoneFocused ? BrandColor.muted600 : BrandColor.destructive)
                     }
                 } header: {
                     Text(t("contactsTasks.phoneField"))
@@ -1490,8 +1495,10 @@ private struct ContactsSearchRow: View {
 /// audit and the #733 screenshots: the real header, search row and rows, and the New
 /// contact button. No network, no controller.
 @MainActor
-func contactsListFixture(picked: Set<String>? = nil, tag: String? = nil) -> some View {
-    ContactsAuditScreen(picked: picked, tag: tag)
+func contactsListFixture(
+    picked: Set<String>? = nil, tag: String? = nil, sort: String = ContactsApi.defaultSort
+) -> some View {
+    ContactsAuditScreen(picked: picked, tag: tag, sort: sort)
 }
 
 /// Fourteen people: three with tags, one opted out, one without a name, one here twice.
@@ -1508,8 +1515,8 @@ func contactsForPicturesFixture() -> [Contact] {
         ("Grace Lindqvist", "0108", [], 21),
         ("Hugo Marchand", "0109", [], nil),
         ("Ines Caldwell", "0110", ["VIP"], 33),
-        ("Marcus Bell", "0111", [], 47),
-        ("Priya Nair", "0112", [], 60),
+        ("Marcus Bell", "0111", [], 0.5),
+        ("Priya Nair", "0112", [], 4),
         ("Theo Lambert", "0113", [], 90),
         (nil, "0114", [], 120),
     ]
@@ -1534,21 +1541,33 @@ private struct ContactsAuditScreen: View {
     let picked: Set<String>?
     /// The tag the list is narrowed to.
     let tag: String?
+    let sort: String
 
     @Environment(\.appLocale) private var appLocale
 
-    var body: some View {
-        let contacts = contactsForPicturesFixture().filter { contact in
+    private var contacts: [Contact] {
+        let shown = contactsForPicturesFixture().filter { contact in
             tag == nil || contact.tags?.contains { $0.name == tag } == true
         }
+        guard sort == "recent" else { return shown }
+        return shown.sorted { ($0.last_activity_at ?? "") > ($1.last_activity_at ?? "") }
+    }
+
+    private var chips: [ActiveFilterChip] {
+        [
+            contactSortChip(sort, locale: appLocale) {},
+            tag.map { ActiveFilterChip(id: "tag", label: $0) {} },
+        ].compactMap { $0 }
+    }
+
+    var body: some View {
+        let contacts = contacts
         VStack(spacing: 0) {
             ContactsHeaderBar(
                 isPicking: picked != nil, onSelect: {}, onImport: {}, onExport: {}, onBlockedNumbers: {}
             )
             ContactsSearchRow(query: .constant(""), filterCount: tag == nil ? 0 : 1, onFilter: {})
-            ActiveFilterChips(
-                chips: tag.map { [ActiveFilterChip(id: "tag", label: $0) {}] } ?? [], onClearAll: {}
-            )
+            ActiveFilterChips(chips: chips, onClearAll: {})
             ScrollView {
                 if tag == nil { duplicates }
                 PaperCard {
