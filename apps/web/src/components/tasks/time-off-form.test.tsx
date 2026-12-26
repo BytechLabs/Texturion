@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Dialog } from "@/components/ui/dialog";
+import { chooseOption } from "@/test/simple-select-driver";
 
 import type { PlannerWeek } from "./planner-data";
 import { TimeOffForm } from "./time-off-form";
@@ -22,12 +23,12 @@ const week: PlannerWeek = {
   }],
 };
 
-function open(onHours?: () => void) {
+function open(onHours?: () => void, people = week.people) {
   const onSave = vi.fn();
   const onRemove = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Dialog open><TimeOffForm week={week} personId="sam" saving={false} onSave={onSave} onRemove={onRemove} onHours={onHours} /></Dialog>
+      <Dialog open><TimeOffForm week={week} people={people} startWith="sam" saving={false} onSave={onSave} onRemove={onRemove} onHours={onHours} /></Dialog>
     </QueryClientProvider>,
   );
   return { onSave, onRemove };
@@ -42,7 +43,7 @@ describe("days off", () => {
     const { onSave } = open();
     press(/December 10/);
     press("Take Thu, Dec 10 off");
-    expect(onSave).toHaveBeenCalledWith("2026-12-10", "2026-12-10");
+    expect(onSave).toHaveBeenCalledWith(week.people[0], "2026-12-10", "2026-12-10");
   });
 
   it("takes every day between the first and the last, and starts again on the next press", () => {
@@ -53,7 +54,7 @@ describe("days off", () => {
     press(/December 9/);
     press(/December 11/);
     press(/^Take .* off$/);
-    expect(onSave).toHaveBeenCalledWith("2026-12-09", "2026-12-11");
+    expect(onSave).toHaveBeenCalledWith(week.people[0], "2026-12-09", "2026-12-11");
   });
 
   it("can't take a day that has passed, or save nothing", () => {
@@ -62,10 +63,28 @@ describe("days off", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
   });
 
+  it("asks whose days off only when there is a choice", () => {
+    open();
+    expect(screen.queryByLabelText("Who")).toBeNull();
+    cleanup();
+    const mia = { ...week.people[0], id: "mia", name: "Mia", time_off: [] };
+    const { onSave } = open(undefined, [...week.people, mia]);
+    chooseOption(screen.getByLabelText("Who"), "mia");
+    expect(screen.queryByRole("list", { name: "Time off" })).toBeNull();
+    press(/December 10/);
+    press("Take Thu, Dec 10 off");
+    expect(onSave).toHaveBeenCalledWith(mia, "2026-12-10", "2026-12-10");
+  });
+
+  it("leaves out days off that are over", () => {
+    open(undefined, [{ ...week.people[0], time_off: [{ id: "old", from: "2026-12-07", to: "2026-12-07" }] }]);
+    expect(screen.queryByRole("list", { name: "Time off" })).toBeNull();
+  });
+
   it("removes days, and offers weekly hours only to somebody who can set them", () => {
     const { onRemove } = open();
     press(/^Remove /);
-    expect(onRemove).toHaveBeenCalledWith(booked);
+    expect(onRemove).toHaveBeenCalledWith(week.people[0], booked);
     expect(screen.queryByRole("button", { name: "Weekly hours" })).toBeNull();
     cleanup();
     open(vi.fn());

@@ -239,10 +239,19 @@ final class AccessibilityAuditUITests: XCTestCase {
     private func evidencePlanner(_ theme: String) {
         let app = launchEvidence("planner", theme)
         defer { app.terminate() }
-        let hours = app.buttons["Time off for Sam Rivera"].firstMatch
-        XCTAssertTrue(hours.waitForExistence(timeout: 30))
+        let timeOff = app.buttons["Time off"].firstMatch
+        XCTAssertTrue(timeOff.waitForExistence(timeout: 30))
         attach(app, "planner day", theme)
-        hours.tap()
+        app.buttons["2 tasks to book"].firstMatch.tap()
+        attach(app, "planner to book", theme)
+        app.buttons["2 tasks to book"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Install sink'")).firstMatch.tap()
+        let more = app.buttons["More actions"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        attach(app, "planner visit", theme)
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(timeOff.waitForExistence(timeout: 10))
+        timeOff.tap()
         let weekly = app.buttons["Weekly hours"].firstMatch
         XCTAssertTrue(weekly.waitForExistence(timeout: 10))
         attach(app, "planner time off", theme)

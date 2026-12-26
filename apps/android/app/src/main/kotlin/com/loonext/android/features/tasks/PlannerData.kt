@@ -58,7 +58,7 @@ internal data class PlannerPerson(
     val name: String? = null,
     val hours: Map<String, DayHours?> = emptyMap(),
     val own_hours: Boolean = false,
-    /** Days they are away, from today on. */
+    /** Days they are away, from today or the first day loaded on. */
     val time_off: List<TimeOff> = emptyList(),
     val days: Map<String, PlannerDay> = emptyMap(),
 )
@@ -341,6 +341,13 @@ internal fun PlannerWeek.bookingsOn(personId: String?, date: String): List<Plann
 /** Visits that can still move off this day. */
 internal fun PlannerWeek.movableOn(date: String): List<PlannerBooking> =
     if (date < today) emptyList() else bookings.filter { it.date == date && task(it.task_id)?.done == false }
+
+/** The days off this one is part of. A weekday they never work isn't one. */
+internal fun PlannerPerson.awayOn(date: String): TimeOff? = time_off.firstOrNull { date in it.from..it.to }
+
+/** Whether something booked that day still needs somebody, or a problem looked at. */
+internal fun PlannerWeek.needsLook(date: String): Boolean =
+    movableOn(date).any { it.warning != null || it.assignee_id == null }
 
 /** Open tasks nobody is booked on, the ones due first at the top. */
 internal fun PlannerWeek.toBook(): List<PlannerTask> =

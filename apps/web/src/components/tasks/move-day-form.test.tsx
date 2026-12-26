@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Dialog } from "@/components/ui/dialog";
+import { chooseOption } from "@/test/simple-select-driver";
 
 import { MoveDayForm } from "./move-day-form";
 import type { PlannerWeek } from "./planner-data";
@@ -49,9 +50,20 @@ describe("moving a day", () => {
   });
   afterEach(cleanup);
 
+  it("names the days only when the visits land on more than one, with the changed times first", async () => {
+    apiFetch.mockResolvedValue({
+      to: "2026-12-09", save, remove: [], texts: [],
+      visits: [visit, { ...visit, task_id: "sink", title: "Fix the sink", start: "13:00", end: "15:00" }, { ...visit, title: "Paint again", date: "2026-12-10" }],
+    });
+    open();
+    await expect(screen.findByText("Was 9 – 11 AM")).resolves.toBeDefined();
+    expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Wed, Dec 9", "Thu, Dec 10"]);
+    expect(screen.getAllByRole("listitem").map((row) => row.querySelector("p")?.textContent)).toEqual(["Fix the sink", "Paint the hall", "Paint again"]);
+  });
+
   it("shows where the visits go, then moves them in one press", async () => {
     const onMove = open();
-    await expect(screen.findByText("Wed, Dec 9, 9 – 11 AM")).resolves.toBeDefined();
+    await expect(screen.findByText("9 – 11 AM, Sam")).resolves.toBeDefined();
     expect(button(/December 9/).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(button("Move"));
     expect(onMove).toHaveBeenCalledWith({ save, remove: [], texts: ["paint"] }, "Moved to Wed, Dec 9.");
@@ -77,12 +89,24 @@ describe("moving a day", () => {
   it("gives one person's day to somebody else", async () => {
     const onMove = open();
     await screen.findByText("Paint the hall");
-    fireEvent.click(button("Sam"));
-    fireEvent.click(screen.getAllByRole("button", { name: "Mia" })[1]);
+    chooseOption(screen.getByLabelText("Whose visits"), "sam");
+    chooseOption(screen.getByLabelText("Who goes"), "mia");
     await waitFor(() => expect(asked()).toMatchObject({ person: "sam", give_to: "mia" }));
     await waitFor(() => expect(button("Give to Mia").hasAttribute("disabled")).toBe(false));
     fireEvent.click(button("Give to Mia"));
     expect(onMove).toHaveBeenCalledWith(expect.anything(), "Mia has these visits now.");
+  });
+
+  it("puts the visits whose time changes first, and says what it was", async () => {
+    apiFetch.mockResolvedValue({
+      to: "2026-12-09", save, remove: [], texts: [],
+      visits: [visit, { ...visit, task_id: "sink", title: "Fix the sink", start: "13:00", end: "15:00", assignee_ids: ["mia"] }],
+    });
+    open();
+    await screen.findByText("Fix the sink");
+    const rows = screen.getByRole("list", { name: "New times" }).textContent ?? "";
+    expect(rows.indexOf("Fix the sink")).toBeLessThan(rows.indexOf("Paint the hall"));
+    expect(screen.getAllByText("Was 9 – 11 AM")).toHaveLength(1);
   });
 
   it("says so when it can't be worked out, and tries again", async () => {

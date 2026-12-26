@@ -21,15 +21,16 @@ import type { BusinessHours } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { browserTimezone, formatScheduleDay, formatWallDays } from "@/lib/format/time";
 import { replaceSearch } from "@/lib/url/search-state";
+import { cn } from "@/lib/utils";
 
 import { BookingForm } from "./booking-form";
 import type { BookingStart } from "./booking-form";
 import { dayKey, mondayOf, shiftDay, todayInZone, WEEK_DAYS } from "./day-keys";
 import { FillWeekForm } from "./fill-week-form";
 import { MoveDayForm } from "./move-day-form";
-import { changeFor, usePlannerWeek, useSaveBookings, useSaveHours, useTimeOff, usualTimes, visitOf } from "./planner-data";
-import type { BookingChoice, PlannerBooking, PlannerPerson, PlannerWeek, TimeOff } from "./planner-data";
-import { DayList, ToBook, WeekGrid } from "./planner-views";
+import { changeFor, tasksToBook, usePlannerWeek, useSaveBookings, useSaveHours, useTimeOff, usualTimes, visitOf } from "./planner-data";
+import type { BookingChoice, PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek, TimeOff } from "./planner-data";
+import { DayList, ToBook, ToBookLine, WeekGrid } from "./planner-views";
 import { NO_CONVERSATION } from "./task-format";
 import { TimeOffForm } from "./time-off-form";
 import { useTaskDrawer } from "./use-task-drawer";
@@ -60,7 +61,8 @@ export function Planner() {
   const [form, setForm] = useState<BookingStart | null>(() => (askedTask ? { taskId: askedTask } : null));
   const [filling, setFilling] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
-  const [offFor, setOffFor] = useState<string | null>(null);
+  /** Whose days off are open. Undefined is nobody chosen yet. */
+  const [offFor, setOffFor] = useState<{ personId?: string } | null>(null);
   const [hoursFor, setHoursFor] = useState<PlannerPerson | null>(null);
   const week = query.data;
 
@@ -87,6 +89,7 @@ export function Planner() {
     }
     save(changeFor(days, { ...choice, taskId }, form?.booking && visitOf(days, form.booking)), bookedMessage(choice.assigneeIds, choice.dates));
     setForm(null);
+    goTo(choice.dates[0]);
   }
 
   function dropTask(taskId: string, personId: string | null, day: string) {
@@ -138,13 +141,21 @@ export function Planner() {
     });
   }
 
+  const canSetOff = (person: PlannerPerson) => canSetHours || person.id === me.data?.user_id;
+  const canSetAnyOff = week?.people.some(canSetOff) ?? false;
+  const toBook = week && {
+    week, canBook, onBookAll: () => setFilling(true),
+    onPick: (task: PlannerTask) => (canBook ? setForm({ taskId: task.id, from: date < today ? today : date }) : openTask(task.id)),
+  };
+  const hasWaiting = week !== undefined && tasksToBook(week).length > 0;
+
   const actions = {
     canBook,
     onBook: (assigneeId: string | null, day: string) => setForm({ assigneeId, date: day }),
     onOpen: (booking: PlannerBooking) => (canBook ? setForm({ booking }) : openTask(booking.task_id)),
     onMoveDay: setMoving,
-    canSetOff: (person: PlannerPerson) => canSetHours || person.id === me.data?.user_id,
-    onTimeOff: (person: PlannerPerson) => setOffFor(person.id),
+    canSetOff,
+    onTimeOff: (person?: PlannerPerson) => setOffFor({ personId: person?.id }),
   };
 
   return (
@@ -161,23 +172,26 @@ export function Planner() {
             <Button variant="ghost" size="icon" aria-label={t("tasks.planNextWeek")} onClick={() => goTo(shiftDay(date, WEEK_DAYS))}>
               <ChevronRight strokeWidth={1.75} aria-hidden />
             </Button>
-            <Button variant="ghost" size="sm" disabled={date === today} onClick={() => goTo(today)}>{t("tasks.today")}</Button>
+            {date !== today && <Button variant="ghost" size="sm" onClick={() => goTo(today)}>{t("tasks.today")}</Button>}
           </div>
         }
+        secondary={canSetAnyOff && <Button variant="outline" size="sm" className="hidden lg:inline-flex" onClick={() => setOffFor({})}>
+          {t("tasks.planTimeOff")}
+        </Button>}
         primary={canBook && <Button size="sm" disabled={!week} onClick={() => setForm({ from: date < today ? today : date })}>
           <Plus strokeWidth={1.75} aria-hidden />{t("tasks.planBookTask")}
         </Button>}
       />
       {query.isError && !week && <LoadError message={t("tasks.planLoadFailed")} onRetry={() => void query.refetch()} />}
       {!week && !query.isError && <ListSkeleton rows={6} />}
-      {week && (
-        <div className="grid items-start gap-6 xl:grid-cols-[14rem_minmax(0,1fr)] xl:gap-4">
-          <div className="hidden lg:block xl:order-2">
+      {week && toBook && (
+        <div data-planner className={cn("grid items-start gap-4", hasWaiting && "xl:grid-cols-[14rem_minmax(0,1fr)]")}>
+          <div className="xl:hidden"><ToBookLine {...toBook} /></div>
+          {hasWaiting && <div className="hidden xl:block"><ToBook {...toBook} /></div>}
+          <div className="hidden min-w-0 lg:block">
             <WeekGrid week={week} {...actions} onDropTask={dropTask} onMove={move} />
           </div>
-          <div className="lg:hidden"><DayList week={week} date={date} {...actions} onDate={goTo} /></div>
-          <div className="xl:order-1"><ToBook week={week} canBook={canBook} onBookAll={() => setFilling(true)}
-            onPick={(task) => (canBook ? setForm({ taskId: task.id, from: date < today ? today : date }) : openTask(task.id))} /></div>
+          <div className="min-w-0 lg:hidden"><DayList week={week} date={date} {...actions} onDate={goTo} /></div>
         </div>
       )}
       <Dialog open={form !== null && week !== undefined} onOpenChange={(open) => { if (!open) setForm(null); }}>
@@ -198,11 +212,12 @@ export function Planner() {
         }} />}
       </Dialog>
       <Dialog open={offFor !== null && week !== undefined} onOpenChange={(open) => { if (!open) setOffFor(null); }}>
-        {offFor && week && <TimeOffForm key={offFor} week={week} personId={offFor} saving={timeOff.saving}
-          onSave={(from, to) => void saveTimeOff(offFor, from, to).catch(() => {})}
-          onRemove={(off) => void removeTimeOff(offFor, off).catch(() => {})}
-          onHours={canSetHours ? () => {
-            setHoursFor(week.people.find((person) => person.id === offFor) ?? null);
+        {offFor && week && <TimeOffForm week={week} people={week.people.filter(canSetOff)}
+          startWith={offFor.personId ?? me.data?.user_id} saving={timeOff.saving}
+          onSave={(person, from, to) => void saveTimeOff(person.id, from, to).catch(() => {})}
+          onRemove={(person, off) => void removeTimeOff(person.id, off).catch(() => {})}
+          onHours={canSetHours ? (person) => {
+            setHoursFor(person);
             setOffFor(null);
           } : undefined} />}
       </Dialog>

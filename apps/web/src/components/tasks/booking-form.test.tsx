@@ -39,6 +39,11 @@ function open(start: BookingStart, customer_text: PlannerTask["customer_text"] =
 }
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+/** Something in the visit's own menu. */
+function pick(name: string) {
+  fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name }));
+}
 
 afterEach(cleanup);
 
@@ -85,7 +90,7 @@ describe("booking a task", () => {
 
   it("adds a day or person to a visit when asked to", () => {
     const { onBook } = open({ booking: week.bookings[0] });
-    press("Add a day or person");
+    pick("Add a day or person");
     press(/December 29/);
     press("Mia");
     press("Save");
@@ -158,9 +163,9 @@ describe("booking a task", () => {
 
   it("removes one booking or all of them", () => {
     const { onRemove } = open({ booking: week.bookings[0] });
-    press("Remove");
+    pick("Remove this visit");
     expect(onRemove).toHaveBeenLastCalledWith([week.bookings[0]], false);
-    press("Remove all 2");
+    pick("Remove all 2 visits");
     expect(onRemove).toHaveBeenLastCalledWith(week.bookings, false);
   });
 
@@ -186,7 +191,10 @@ describe("booking a task", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Change the later visits too" }));
     press("Save");
     expect(onBook).toHaveBeenLastCalledWith(expect.objectContaining({ later: true }), expect.anything());
-    press("Remove");
+    // Removing says which it means, whatever is ticked for saving.
+    pick("Remove this visit");
+    expect(onRemove).toHaveBeenLastCalledWith([week.bookings[0]], false);
+    pick("Remove this and later visits");
     expect(onRemove).toHaveBeenLastCalledWith([week.bookings[0]], true);
   });
 });

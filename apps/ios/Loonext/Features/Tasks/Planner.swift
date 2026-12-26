@@ -88,13 +88,14 @@ struct Planner: View {
                 }
                 VStack(spacing: 8) {
                     weekBar
+                    if let shown {
+                        ToBookLine(week: shown, onBookAll: canBook ? bookAll : nil, onPick: pick)
+                    }
                     dayStrip
                 }
                 if let shown {
                     dayHeading(shown)
-                    nobodySection(shown)
-                    ForEach(shown.people) { person in personSection(person, in: shown) }
-                    toBookSection(shown)
+                    dayCard(shown)
                 } else if let failure {
                     LoadError(message: failure, variant: .card) { refreshKey += 1 }
                 } else {
@@ -168,22 +169,19 @@ struct Planner: View {
         if let week {
             TimeOffSheet(
                 opened: week,
-                person: person,
+                people: week.people.filter(canSetOff),
+                startWith: person.id,
                 loadWeek: loadWeek,
-                onSave: { from, to in await saveTimeOff(from, to, for: person) },
-                onRemove: { off in await removeTimeOff(off, for: person) },
-                onHours: openingHours(of: person)
+                onSave: { person, from, to in await saveTimeOff(from, to, for: person) },
+                onRemove: { person, off in await removeTimeOff(off, for: person) },
+                onHours: canSetHours ? openHours : nil
             )
         }
     }
 
-    /// Nil for somebody who can't change people's hours.
-    private func openingHours(of person: PlannerPerson) -> (@MainActor () -> Void)? {
-        guard canSetHours else { return nil }
-        return {
-            waitingHours = person
-            offFor = nil
-        }
+    private func openHours(of person: PlannerPerson) {
+        waitingHours = person
+        offFor = nil
     }
 
     private func text(_ key: String, _ vars: [String: String] = [:]) -> String {
@@ -244,7 +242,8 @@ struct Planner: View {
 
     private func dayButton(_ day: String) -> some View {
         let chosen = day == date
-        let booked = shown?.bookings.contains { $0.date == day } ?? false
+        let needsLook = shown?.needsLook(on: day) ?? false
+        let isAway = !chosen && isEverybodyAway(on: day)
         return Button { date = day } label: {
             VStack(spacing: 3) {
                 Text(TimestampFormat.shortWeekday(PlannerClock.day(day), locale: appLocale, timeZone: .gmt))
@@ -254,22 +253,47 @@ struct Planner: View {
                     .minimumScaleFactor(0.6)
                 Text(PlannerClock.dayNumber(day))
                     .font(.golos(16, weight: .semibold))
-                    .foregroundStyle(chosen ? BrandColor.paper : BrandColor.ink)
+                    .foregroundStyle(chosen ? BrandColor.paper : (isEverybodyOff(on: day) ? BrandColor.muted600 : BrandColor.ink))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                Circle()
-                    .fill(chosen ? BrandColor.paper : BrandColor.accentMark)
-                    .frame(width: 5, height: 5)
-                    .opacity(booked ? 1 : 0)
+                dayMark(day, chosen: chosen, needsLook: needsLook)
             }
             .frame(maxWidth: .infinity, minHeight: 60)
-            .background(chosen ? BrandColor.ink : Color.clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background {
+                if isAway { AwayStripes() } else if chosen { BrandColor.ink }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(dayName(day))
+        .accessibilityLabel(needsLook ? "\(dayName(day)), \(text("contactsTasks.planNeedsLook"))" : dayName(day))
         .accessibilityAddTraits(chosen ? [.isSelected] : [])
+    }
+
+    /// A dot for a day with something booked, a sign when one of its visits needs a look.
+    private func dayMark(_ day: String, chosen: Bool, needsLook: Bool) -> some View {
+        let booked = shown?.bookings.contains { $0.date == day } ?? false
+        return ZStack {
+            if needsLook {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.scaled(10, weight: .bold))
+                    .foregroundStyle(chosen ? BrandColor.paper : BrandColor.overdueAmber)
+            } else if booked {
+                Circle()
+                    .fill(chosen ? BrandColor.paper : BrandColor.accentMark)
+                    .frame(width: 5, height: 5)
+            }
+        }
+        .frame(height: 12)
+    }
+
+    private func isEverybodyOff(on day: String) -> Bool {
+        shown?.people.allSatisfy { $0.days[day]?.off == true } ?? false
+    }
+
+    private func isEverybodyAway(on day: String) -> Bool {
+        isEverybodyOff(on: day) && shown?.people.contains { $0.away(on: day) != nil } == true
     }
 
     private func dayHeading(_ week: PlannerWeek) -> some View {
@@ -290,156 +314,35 @@ struct Planner: View {
 
     // MARK: - People
 
-    /// The visits of the day that nobody is going to yet.
-    @ViewBuilder
-    private func nobodySection(_ week: PlannerWeek) -> some View {
-        let bookings = week.bookings(for: nil, on: date)
-        if !bookings.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(text("contactsTasks.planNobody"))
-                    .font(.golos(15, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                    .frame(minHeight: 44)
-                    .accessibilityAddTraits(.isHeader)
-                bookingCards(bookings, in: week)
-            }
-        }
+    private func dayCard(_ week: PlannerWeek) -> some View {
+        PlannerDayCard(
+            week: week,
+            date: date,
+            onBook: canBook ? bookPerson : nil,
+            canSetOff: canSetOff,
+            onTimeOff: openTimeOff,
+            onOpen: open
+        )
     }
 
-    private func personSection(_ person: PlannerPerson, in week: PlannerWeek) -> some View {
-        let name = person.shownName(locale: appLocale)
-        let bookings = week.bookings(for: person.id, on: date)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                InitialsAvatar(name: person.name, size: 32, memberId: person.id)
-                    .accessibilityHidden(true)
-                Text(name)
-                    .font(.golos(15, weight: .semibold))
-                    .foregroundStyle(BrandColor.ink)
-                if canSetHours || person.id == me.user_id {
-                    Button(text("contactsTasks.planTimeOff")) { offFor = person }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .frame(minHeight: 44)
-                        .accessibilityLabel(text("contactsTasks.planTimeOffTitle", ["name": name]))
-                }
-                Spacer(minLength: 0)
-                if canBook {
-                    Button { form = BookingStart(assigneeId: person.id, date: date) } label: {
-                        Image(systemName: "plus")
-                            .font(.scaled(IconSize.standard, weight: .semibold))
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(text("contactsTasks.planBookOn", ["name": name, "day": dayName(date)]))
-                }
-            }
-            if bookings.isEmpty {
-                note(person.days[date]?.off == true ? "contactsTasks.planOff" : "contactsTasks.planNothing")
-            }
-            bookingCards(bookings, in: week)
-        }
+    private func bookPerson(_ person: PlannerPerson) {
+        form = BookingStart(assigneeId: person.id, date: date)
     }
 
-    private func bookingCards(_ bookings: [PlannerBooking], in week: PlannerWeek) -> some View {
-        ForEach(bookings) { booking in
-            if let task = week.task(booking.task_id) { bookingCard(booking, task) }
-        }
+    private func open(_ booking: PlannerBooking) {
+        if canBook { form = BookingStart(booking: booking) } else { openTask(booking.task_id) }
     }
 
-    private func bookingCard(_ booking: PlannerBooking, _ task: PlannerTask) -> some View {
-        Button {
-            if canBook {
-                form = BookingStart(booking: booking)
-            } else {
-                openTask(task.id)
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(TimestampFormat.clockRange(
-                    wallClockDate(booking.start), wallClockDate(booking.end), locale: appLocale, timeZone: .gmt
-                ))
-                .font(.golos(13))
-                .monospacedDigit()
-                Text(task.title)
-                    .font(.golos(15, weight: .medium))
-                    .strikethrough(task.done)
-                    .multilineTextAlignment(.leading)
-                if let warning = booking.warning?.text(locale: appLocale) {
-                    PlannerWarningRow(text: warning)
-                }
-            }
-            .foregroundStyle(BrandColor.ink)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(BrandColor.limeChip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+    private func pick(_ task: PlannerTask) {
+        if canBook { form = BookingStart(taskId: task.id, from: max(date, today)) } else { openTask(task.id) }
     }
 
-    private func note(_ key: String) -> some View {
-        Text(text(key))
-            .font(.golos(14))
-            .foregroundStyle(BrandColor.muted600)
-    }
+    private func bookAll() { filling = true }
 
-    // MARK: - To book
+    private func canSetOff(_ person: PlannerPerson) -> Bool { canSetHours || person.id == me.user_id }
 
-    private func toBookSection(_ week: PlannerWeek) -> some View {
-        let tasks = week.toBook
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                SectionLabel(text("contactsTasks.planToBook"))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                if canBook, tasks.count > 1 {
-                    Button(text("contactsTasks.planBookAll")) { filling = true }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .frame(minHeight: 44)
-                }
-            }
-            if tasks.isEmpty {
-                note("contactsTasks.planAllBooked")
-            } else {
-                PaperCard {
-                    ForEach(tasks) { task in
-                        if task.id != tasks.first?.id { RowDivider() }
-                        toBookRow(task, overdue: task.due.map { $0 < week.today } ?? false)
-                    }
-                }
-            }
-            if week.more_tasks { note("contactsTasks.planMoreTasks") }
-        }
-    }
-
-    private func toBookRow(_ task: PlannerTask, overdue: Bool) -> some View {
-        Button {
-            if canBook {
-                form = BookingStart(taskId: task.id, from: max(date, today))
-            } else {
-                openTask(task.id)
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(task.title)
-                    .font(.golos(15, weight: .medium))
-                    .foregroundStyle(BrandColor.ink)
-                    .multilineTextAlignment(.leading)
-                if let due = task.due {
-                    Text(text("contactsTasks.planDue", ["day": shortDay(due)]))
-                        .font(.golos(13))
-                        .foregroundStyle(overdue ? BrandColor.overdueAmber : BrandColor.muted600)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.horizontal, 15)
-            .padding(.vertical, 8)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+    private func openTimeOff(_ person: PlannerPerson?) {
+        offFor = person ?? week?.person(me.user_id) ?? week?.people.first(where: canSetOff)
     }
 
     // MARK: - Loading and saving
@@ -499,6 +402,7 @@ struct Planner: View {
         }
         guard let week else { return nil }
         form = nil
+        if let first = choice.dates.min() { date = first }
         save(days.change(for: choice, editing: editing.map(days.visit) ?? []), in: week.days[0], message: bookedMessage(choice, in: week))
         return nil
     }
@@ -540,9 +444,8 @@ struct Planner: View {
                 show(saved.week)
                 correction = saved.correction
                 if let message {
-                    let warning = saved.warning?.text(locale: appLocale).map { "\($0)." }
                     let everyTime = saved.repeated == true ? text("contactsTasks.planEveryTime") : nil
-                    let news = [message, everyTime, warning, saved.text?.news(locale: appLocale)]
+                    let news = [message, everyTime, saved.text?.news(locale: appLocale)]
                     let undoable = Toast.undoable(
                         id: nextNotice(),
                         text: news.compactMap { $0 }.joined(separator: " "),

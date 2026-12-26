@@ -11576,12 +11576,12 @@ The first 30 days can be refunded in full, and we say so when somebody picks a p
 
 A task that waits for a day took a sheet of its own: open it, look at the day and the people, book. Ten tasks on a Sunday evening was ten rounds of that, and most of the choices were the ones the Planner already offered.
 
-- **"Book all" beside "To book"** shows a day, a time and somebody for every task that waits. One press books them, and one Undo takes them all back. The button is there from two tasks up.
+- **"Book all" beside "4 tasks to book"** shows a day, a time and somebody for every task that waits. One press books them, and one Undo takes them all back. The button is there from two tasks up.
 - **Nothing is booked before it is seen.** Each visit can be unticked, so an old task nobody means to do stays where it is.
 - Whoever is on a task goes. Tasks nobody is on are shared between the people who went on visits in the last or next two weeks, whoever has the least first. Who those are can be changed in the sheet.
 - A task goes on the day it is due, at its time when the crew is free. Failing that, on the closest day before, then after. Late tasks and those without a day go as early as there is room.
 - It keeps to hours, days off, closed days and the drive between visits. A workspace that never set hours gets 8 to 5, and a visit without a length two hours.
-- What has no room in the two weeks shown is counted, not squeezed in.
+- What has no room in the two weeks shown is named, not squeezed in.
 - Customers whose texts are on are told, as when one visit is booked, and that can be switched off for all of them.
 
 ## D242 - a task is made to repeat where it is booked
@@ -11628,3 +11628,17 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **What happened keeps one line for each thing**, with its latest state. Something done and taken back leaves no line.
 - A note is written in the same box, which turns yellow so it is never sent to the customer by mistake.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
+
+## D246 - the Planner says who is off, who is free and what waits before anything is pressed (amends D180, D227, D241)
+
+A day off and an empty day looked the same: two grey words. Every name had its own "Time off" button, every free person a row that said so, and the tasks that wait sat under the whole crew, where a phone doesn't reach.
+
+- **A day off is striped, with a crossed-out calendar and how long it lasts.** The same stripes mark the day in every grid of days, and in the week when the whole crew is away. "Nothing booked" is a few quiet words under the name. The two never differ by shade alone.
+- **What waits is one line at the top**: "4 tasks to book", with "Book all" beside it. Pressing it opens the list. It isn't there when nothing waits. A computer has room for the list at the side.
+- **The week shows where to look.** A dot is a day with something booked. A triangle is a day with a visit nobody is going to, or one with a problem.
+- **Everybody's day is one card**: visits nobody is going to first, then each person. Pressing a name books them. People who never work that weekday are one line, "Not working: Ada, Tom".
+- **"Time off" is one row under the crew, or one button on a computer**, and the sheet asks who. Pressing somebody's day off opens theirs.
+- A visit that repeats carries the repeat sign.
+- **What else can be done with a visit is behind one menu** beside its title: add a day or a person, open the task, remove this visit, or this and the later ones.
+- **Moving a day shows the visits whose time changes first**, each with the time it had.
+- Once something is booked, the Planner goes to that day.

@@ -9,7 +9,7 @@ import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTit
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { LoadError } from "@/components/ui/load-error";
 import { useT } from "@/i18n/provider";
-import { formatScheduleDay, formatWallTimes } from "@/lib/format/time";
+import { formatScheduleDay, formatWallDay, formatWallTimes } from "@/lib/format/time";
 
 import { tasksToBook, useFilledWeek } from "./planner-data";
 import type { BookingChange, PlannerWeek } from "./planner-data";
@@ -30,6 +30,11 @@ export function FillWeekForm({ week, from, saving, onBook }: {
   const isBooked = (taskId: string) => !skipped.includes(taskId);
   const visits = filled?.visits.filter((visit) => isBooked(visit.task_id)) ?? [];
   const texts = filled?.texts.filter(isBooked) ?? [];
+  const days = [...new Set(filled?.visits.map((visit) => visit.date))].toSorted();
+  /** Still waiting when the rest are booked, by name, so somebody can make room. */
+  const noRoom = filled && filled.left > 0
+    ? tasksToBook(week).filter((task) => filled.visits.every((visit) => visit.task_id !== task.id))
+    : [];
   const nameOf = (id: string) => week.people.find((person) => person.id === id)?.name ?? t("tasks.teammate");
   const chosen = people ?? filled?.people ?? [];
 
@@ -65,29 +70,40 @@ export function FillWeekForm({ week, from, saving, onBook }: {
         )}
         {isError && <LoadError variant="inline" onRetry={() => void refetch()} />}
         {!filled && !isError && <ListSkeleton rows={Math.min(tasksToBook(week).length, 6)} />}
-        {filled && !isError && filled.visits.length > 0 && (
-          <ul aria-label={t("tasks.planBookAllVisits")} aria-busy={isPlaceholderData} className="space-y-1.5">
-            {filled.visits.map((visit) => (
-              <li key={visit.task_id}>
-                <label className="flex items-start gap-2.5 rounded-md bg-app-tint px-3 py-2.5 text-app-ink">
-                  <Checkbox className="mt-0.5" checked={isBooked(visit.task_id)} onCheckedChange={(checked) =>
-                    setSkipped(checked === true ? skipped.filter((id) => id !== visit.task_id) : [...skipped, visit.task_id])} />
-                  <span className="min-w-0">
-                    <span className="block text-[13px] text-app-muted tabular-nums">
-                      {[formatScheduleDay(visit.date, t.locale), formatWallTimes(visit.start, visit.end, t.locale)].join(", ")}
-                    </span>
-                    <span className="block break-words text-sm font-medium">{visit.title}</span>
-                    {week.people.length > 1 && (
-                      <span className="block text-[13px] text-app-muted">{visit.assignee_ids.map(nameOf).join(", ")}</span>
-                    )}
-                  </span>
-                </label>
-              </li>
+        {filled && !isError && (
+          <div className="space-y-4" aria-busy={isPlaceholderData}>
+            {days.map((date) => (
+              <section key={date} className="space-y-1.5" aria-label={formatWallDay(date, t.locale)}>
+                <h3 className="text-sm font-medium first-letter:uppercase">{formatScheduleDay(date, t.locale)}</h3>
+                <ul className="space-y-1.5">
+                  {filled.visits.filter((visit) => visit.date === date).map((visit) => (
+                    <li key={visit.task_id}>
+                      <label htmlFor={`fill-${visit.task_id}`} className="flex items-start gap-2.5 rounded-md bg-app-tint px-3 py-2.5 text-app-ink">
+                        <Checkbox id={`fill-${visit.task_id}`} className="mt-0.5" checked={isBooked(visit.task_id)} onCheckedChange={(checked) =>
+                          setSkipped(checked === true ? skipped.filter((id) => id !== visit.task_id) : [...skipped, visit.task_id])} />
+                        <span className="min-w-0">
+                          <span className="block break-words text-sm font-medium">{visit.title}</span>
+                          <span className="block text-[13px] text-app-muted tabular-nums">
+                            {[formatWallTimes(visit.start, visit.end, t.locale), ...(week.people.length > 1 ? visit.assignee_ids.map(nameOf) : [])].join(", ")}
+                          </span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
-        )}
-        {filled && !isError && filled.left > 0 && (
-          <p className="text-sm text-app-muted">{t(filled.left === 1 ? "tasks.planNoRoomOne" : "tasks.planNoRoomMany", { count: filled.left })}</p>
+            {noRoom.length > 0 && (
+              <section className="space-y-1.5" aria-label={t("tasks.planNoRoom")}>
+                <h3 className="text-sm font-medium">{t("tasks.planNoRoom")}</h3>
+                <ul className="space-y-1.5">
+                  {noRoom.map((task) => (
+                    <li key={task.id} className="rounded-md bg-app-inset px-3 py-2.5 text-sm break-words text-app-muted">{task.title}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
         )}
         {texts.length > 0 && (
           <label className="flex min-h-9 items-center gap-2 text-sm">

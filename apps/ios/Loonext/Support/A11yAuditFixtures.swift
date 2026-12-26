@@ -426,10 +426,15 @@ enum A11yFixtureData {
         for day in days {
             working[day] = ["off": false, "start": "08:30", "end": "16:30", "free": "08:30"] as [String: Any]
         }
+        var away = working
+        away[today] = ["off": true, "start": "08:30", "end": "16:30", "free": "08:30"] as [String: Any]
         let crew: [[String: Any]] = [
             ["id": "u1", "name": "Sam Rivera", "hours": hours, "own_hours": true, "days": working,
              "time_off": [["id": "off-1", "from": days[8], "to": days[10]]]],
             ["id": "u2", "name": "Dana Whitcomb", "hours": hours, "own_hours": false, "days": working],
+            ["id": "u3", "name": "Lee Brennan", "hours": hours, "own_hours": false, "days": away,
+             "time_off": [["id": "off-2", "from": today, "to": PlannerClock.shift(today, by: 2)]]],
+            ["id": "u4", "name": "Ada Moss", "hours": hours, "own_hours": true, "days": away],
         ]
         let overlap = ["reason": "overlap", "title": "Replace faucet"]
         return [
@@ -437,7 +442,12 @@ enum A11yFixtureData {
             "days": days,
             "people": crew,
             "tasks": [
-                ["id": "sink", "title": "Install sink", "done": false, "booked": true, "assignee_ids": ["u1"]] as [String: Any],
+                ["id": "sink", "title": "Install sink", "done": false, "booked": true, "assignee_ids": ["u1"],
+                 "repeats": true] as [String: Any],
+                ["id": "fence", "title": "Mend fence", "done": false, "booked": true,
+                 "assignee_ids": [String]()] as [String: Any],
+                ["id": "vent", "title": "Clean vent", "done": false, "booked": false,
+                 "assignee_ids": [String]()] as [String: Any],
                 ["id": "faucet", "title": "Replace faucet", "done": false, "booked": true, "assignee_ids": ["u1"]] as [String: Any],
                 ["id": "gate", "title": "Repair gate", "due": PlannerClock.shift(today, by: -1),
                  "done": false, "booked": false, "assignee_ids": [String]()] as [String: Any],
@@ -447,6 +457,7 @@ enum A11yFixtureData {
                  "start": "09:00", "end": "11:00"] as [String: Any],
                 ["id": "faucet-today", "task_id": "faucet", "assignee_id": "u1", "date": today,
                  "start": "10:30", "end": "12:00", "warning": overlap] as [String: Any],
+                ["id": "fence-today", "task_id": "fence", "date": today, "start": "13:00", "end": "14:30"] as [String: Any],
             ],
             "more_tasks": false,
         ]

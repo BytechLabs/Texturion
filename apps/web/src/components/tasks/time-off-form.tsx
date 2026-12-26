@@ -5,28 +5,34 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import { useT } from "@/i18n/provider";
 import { formatScheduleDay, formatWallDays } from "@/lib/format/time";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { daysPicked, useBookingDays } from "./planner-data";
-import type { PlannerWeek, TimeOff } from "./planner-data";
+import { awayOn, daysPicked, useBookingDays } from "./planner-data";
+import type { PlannerPerson, PlannerWeek, TimeOff } from "./planner-data";
 
 /** The days somebody is away: press one, or the first and the last. */
-export function TimeOffForm({ week, personId, saving, onSave, onRemove, onHours }: {
+export function TimeOffForm({ week, people, startWith, saving, onSave, onRemove, onHours }: {
   week: PlannerWeek;
-  personId: string;
+  /** Whose days off can be changed here: everybody's, or only one's own. */
+  people: PlannerPerson[];
+  startWith: string | undefined;
   saving: boolean;
-  onSave: (from: string, to: string) => void;
-  onRemove: (off: TimeOff) => void;
+  onSave: (person: PlannerPerson, from: string, to: string) => void;
+  onRemove: (person: PlannerPerson, off: TimeOff) => void;
   /** Absent for somebody who can't change people's hours. */
-  onHours?: () => void;
+  onHours?: (person: PlannerPerson) => void;
 }) {
   const t = useT();
   const shown = useBookingDays(week);
   const [picked, setPicked] = useState<string[]>([]);
-  const person = week.people.find(({ id }) => id === personId);
-  const days = shown.all.people.find(({ id }) => id === personId)?.days ?? {};
+  const [chosen, setChosen] = useState(startWith);
+  const person = people.find(({ id }) => id === chosen) ?? people[0];
+  const { days } = shown.all.people.find(({ id }) => id === person.id) ?? person;
+  const coming = person.time_off.filter((off) => off.to >= week.today);
   const label = ({ from, to }: Pick<TimeOff, "from" | "to">) =>
     (from === to ? formatScheduleDay(from, t.locale) : formatWallDays(from, to, t.locale));
   const [from] = picked;
@@ -35,30 +41,37 @@ export function TimeOffForm({ week, personId, saving, onSave, onRemove, onHours 
   return (
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
       <DialogHeader>
-        <DialogTitle>{t("tasks.planTimeOffTitle", { name: person?.name ?? t("tasks.teammate") })}</DialogTitle>
+        <DialogTitle>{t("tasks.planTimeOff")}</DialogTitle>
         <DialogDescription>{t("tasks.planTimeOffHint")}</DialogDescription>
       </DialogHeader>
+      {people.length > 1 && (
+        <div className="space-y-1.5">
+          <Label htmlFor="time-off-who">{t("tasks.planWho")}</Label>
+          <SimpleSelect id="time-off-who" value={person.id} onValueChange={(id) => { setChosen(id); setPicked([]); }}
+            options={people.map(({ id, name }) => ({ value: id, label: name ?? t("tasks.teammate") }))} />
+        </div>
+      )}
       <div className="space-y-1.5">
         <BookingDaysGrid shown={shown} chosen={picked} today={week.today}
           onPick={(day) => setPicked((current) => daysPicked(current, day))}
-          isFaded={(day) => days[day]?.off ?? false} isDisabled={(day) => day < week.today} />
+          isFaded={(day) => days[day]?.off ?? false} isAway={(day) => awayOn(person, day) !== undefined} isDisabled={(day) => day < week.today} />
       </div>
-      {person && person.time_off.length > 0 && (
+      {coming.length > 0 && (
         <ul aria-label={t("tasks.planTimeOff")} className="space-y-1">
-          {person.time_off.map((off) => (
-            <li key={off.id} className="flex items-center justify-between gap-2 rounded-md bg-app-tint pl-3 text-sm text-app-ink">
-              <span className="tabular-nums">{label(off)}</span>
+          {coming.map((off) => (
+            <li key={off.id} className="app-hatch flex items-center justify-between gap-2 rounded-md pl-1.5 text-sm text-app-ink">
+              <span className="rounded-md bg-app-inset px-1.5 py-1 tabular-nums">{label(off)}</span>
               <Button variant="ghost" size="icon" disabled={saving} aria-label={t("tasks.planTimeOffRemove", { days: label(off) })}
-                onClick={() => onRemove(off)}><X strokeWidth={1.75} aria-hidden /></Button>
+                onClick={() => onRemove(person, off)}><X strokeWidth={1.75} aria-hidden /></Button>
             </li>
           ))}
         </ul>
       )}
       <DialogFooter className="gap-2 sm:justify-between">
         {onHours
-          ? <Button variant="ghost" size="sm" disabled={saving} onClick={onHours}>{t("tasks.planWeeklyHours")}</Button>
+          ? <Button variant="ghost" size="sm" disabled={saving} onClick={() => onHours(person)}>{t("tasks.planWeeklyHours")}</Button>
           : <span />}
-        <Button size="sm" disabled={saving || !from || !to} onClick={() => { if (from && to) onSave(from, to); }}>
+        <Button size="sm" disabled={saving || !from || !to} onClick={() => { if (from && to) onSave(person, from, to); }}>
           {from && to ? t("tasks.planTimeOffSave", { days: label({ from, to }) }) : t("common.save")}
         </Button>
       </DialogFooter>

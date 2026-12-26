@@ -102,6 +102,6 @@ begin
         'time_off', coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'from', o.starts_on, 'to', o.ends_on)
             order by o.starts_on, o.ends_on, o.id)
           from public.member_time_off o where o.company_id = w.id and o.user_id = cm.user_id
-            and o.ends_on >= (now() at time zone w.timezone)::date), '[]'::jsonb),$new$);
+            and o.ends_on >= least((now() at time zone w.timezone)::date, p_day)), '[]'::jsonb),$new$);
 end;
 $$;

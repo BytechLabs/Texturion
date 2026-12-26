@@ -94,6 +94,7 @@ struct BookingDays: View {
         let open = isOpen(date)
         let counted = people.isEmpty ? week.people.map(\.id) : people
         let everyoneOff = counted.allSatisfy { week.person($0)?.days[date]?.off ?? false }
+        let isAway = !chosen && counted.contains { week.person($0)?.away(on: date) != nil }
         let ink = everyoneOff ? BrandColor.muted600 : BrandColor.ink
         return Button { onPick(date) } label: {
             Text(PlannerClock.dayNumber(date))
@@ -103,18 +104,21 @@ struct BookingDays: View {
                 .minimumScaleFactor(0.6)
                 .foregroundStyle(chosen ? BrandColor.paper : ink)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(
-                    chosen ? BrandColor.ink : BrandColor.paper,
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                )
+                .background {
+                    if isAway { AwayStripes() } else if chosen { BrandColor.ink } else { BrandColor.paper }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!open)
         .opacity(open ? 1 : 0.35)
-        .accessibilityLabel(
-            TimestampFormat.weekdayAndDay(PlannerClock.day(date), locale: appLocale, timeZone: .gmt)
-        )
+        .accessibilityLabel(spoken(date, isAway: isAway))
         .accessibilityAddTraits(chosen ? [.isSelected] : [])
+    }
+
+    private func spoken(_ date: String, isAway: Bool) -> String {
+        let day = TimestampFormat.weekdayAndDay(PlannerClock.day(date), locale: appLocale, timeZone: .gmt)
+        return isAway ? "\(day), \(AppStrings.translate(appLocale, "contactsTasks.planOff"))" : day
     }
 }

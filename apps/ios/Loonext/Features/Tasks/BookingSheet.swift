@@ -79,7 +79,7 @@ struct BookingSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    if choosesTask { taskSection }
+                    if choosesTask { taskSection } else { titleRow }
                     if taskId != nil {
                         if week.people.count > 1 { whoSection }
                         daysSection
@@ -88,7 +88,9 @@ struct BookingSheet: View {
                         if let customer { customerToggle(customer) }
                         if start.booking != nil, alreadyRepeats { laterToggle }
                         InlineError(failure)
-                        links
+                        if start.booking == nil, let task {
+                            linkButton(text("contactsTasks.planOpenTask")) { onOpenTask(task.id) }
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -97,7 +99,7 @@ struct BookingSheet: View {
             .background(BrandColor.canvas.ignoresSafeArea())
             .tint(BrandColor.olive)
             .disabled(saving)
-            .navigationTitle(choosesTask ? text("contactsTasks.planBookTask") : task?.title ?? "")
+            .navigationTitle(choosesTask ? text("contactsTasks.planBookTask") : "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 SheetDismissAction {
@@ -126,6 +128,42 @@ struct BookingSheet: View {
             FieldLabel(text(key))
             content()
         }
+    }
+
+    // MARK: - The task's name, and what else can be done with the visit
+
+    /// In full here, where the bar above has no room for it.
+    private var titleRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(task?.title ?? "")
+                .font(.golos(20, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if let booking = start.booking, let task { visitMenu(booking, task) }
+        }
+    }
+
+    private func visitMenu(_ booking: PlannerBooking, _ task: PlannerTask) -> some View {
+        let all = week.bookings.filter { $0.task_id == booking.task_id }
+        let addKey = week.people.count > 1 ? "contactsTasks.planAddDayOrPerson" : "contactsTasks.planAddDay"
+        return Menu {
+            if !adding { Button(text(addKey)) { adding = true } }
+            Button(text("contactsTasks.planOpenTask")) { onOpenTask(task.id) }
+            Button(text("contactsTasks.planRemove")) { onRemove(visit, false) }
+            if alreadyRepeats {
+                Button(text("contactsTasks.planRemoveLater")) { onRemove(visit, true) }
+            } else if all.count > visit.count {
+                Button(text("contactsTasks.planRemoveAll", ["count": String(all.count)])) { onRemove(all, false) }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.scaled(IconSize.standard, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(text("recordMenu.moreActions"))
     }
 
     // MARK: - Task
@@ -216,20 +254,14 @@ struct BookingSheet: View {
     // MARK: - Days
 
     private var daysSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            BookingDays(
-                opened: opened,
-                more: $more,
-                loadWeek: loadWeek,
-                people: people,
-                dates: dates,
-                isOpen: { $0 >= week.today || dates.contains($0) || $0 == start.date }
-            ) { date in dates = adding ? toggled(dates, date) : [date] }
-            if !adding {
-                linkButton(text(week.people.count > 1
-                        ? "contactsTasks.planAddDayOrPerson" : "contactsTasks.planAddDay")) { adding = true }
-            }
-        }
+        BookingDays(
+            opened: opened,
+            more: $more,
+            loadWeek: loadWeek,
+            people: people,
+            dates: dates,
+            isOpen: { $0 >= week.today || dates.contains($0) || $0 == start.date }
+        ) { date in dates = adding ? toggled(dates, date) : [date] }
     }
 
     // MARK: - Times
@@ -307,21 +339,6 @@ struct BookingSheet: View {
     }
 
     // MARK: - Actions
-
-    private var links: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let task {
-                linkButton(text("contactsTasks.planOpenTask")) { onOpenTask(task.id) }
-            }
-            if let booking = start.booking {
-                let all = week.bookings.filter { $0.task_id == booking.task_id }
-                linkButton(text("contactsTasks.planRemove")) { onRemove(visit, changesLater) }
-                if all.count > visit.count {
-                    linkButton(text("contactsTasks.planRemoveAll", ["count": String(all.count)])) { onRemove(all, changesLater) }
-                }
-            }
-        }
-    }
 
     private func linkButton(_ title: String, action: @escaping @MainActor () -> Void) -> some View {
         Button(title, action: action)

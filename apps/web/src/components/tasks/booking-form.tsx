@@ -1,12 +1,13 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceChip } from "@/components/ui/choice-chip";
 import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchablePicker } from "@/components/ui/searchable-picker";
@@ -14,7 +15,7 @@ import { SimpleSelect } from "@/components/ui/simple-select";
 import { useT } from "@/i18n/provider";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { addMinutes, customerToText, minutesBetween, nextWorkingDay, useBookingDays, usualTimes, visitOf } from "./planner-data";
+import { addMinutes, awayOn, customerToText, minutesBetween, nextWorkingDay, useBookingDays, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 import { USUAL_REPEATS } from "./task-planning";
 
@@ -126,14 +127,9 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
             today={week.today}
             onPick={(date) => setDates(adding ? toggled(dates, date) : [date])}
             isFaded={(date) => (chosen.length > 0 ? chosen : week.people).every((person) => person.days[date]?.off ?? false)}
+            isAway={(date) => chosen.some((person) => awayOn(person, date))}
             isDisabled={(date) => date < week.today && !dates.includes(date) && date !== start.date}
           />
-          {!adding && (
-            <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>
-              <Plus strokeWidth={1.75} aria-hidden />
-              {t(week.people.length > 1 ? "tasks.planAddDayOrPerson" : "tasks.planAddDay")}
-            </Button>
-          )}
         </fieldset>
         <div className="grid gap-3 min-[360px]:grid-cols-2">
           <div className="space-y-1.5">
@@ -172,16 +168,28 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
             {t("tasks.planLaterToo")}
           </label>
         )}
-        <DialogFooter className="gap-2 sm:justify-between">
-          <div className="flex flex-wrap gap-1">
-            {task && <Button type="button" variant="ghost" size="sm" onClick={() => onOpenTask(task.id)}>{t("tasks.planOpenTask")}</Button>}
-            {editing && <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => onRemove(visit, later)}>
-              {t("tasks.planRemove")}
-            </Button>}
-            {editing && everyBooking.length > visit.length && <Button type="button" variant="ghost" size="sm" disabled={saving}
-              onClick={() => onRemove(everyBooking, later)}>{t("tasks.planRemoveAll", { count: everyBooking.length })}</Button>}
-          </div>
-          <Button type="submit" size="sm" disabled={!ready || saving}>{editing ? t("common.save") : t("tasks.planBook")}</Button>
+        <DialogFooter className="flex-row items-center gap-2 sm:justify-between">
+          {editing && task ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" disabled={saving} aria-label={t("thread.moreActions")}>
+                  <MoreHorizontal strokeWidth={1.75} aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {!adding && <DropdownMenuItem onSelect={() => setAdding(true)}>
+                  {t(week.people.length > 1 ? "tasks.planAddDayOrPerson" : "tasks.planAddDay")}
+                </DropdownMenuItem>}
+                <DropdownMenuItem onSelect={() => onOpenTask(task.id)}>{t("tasks.planOpenTask")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onRemove(visit, false)}>{t("tasks.planRemove")}</DropdownMenuItem>
+                {task.repeats && <DropdownMenuItem onSelect={() => onRemove(visit, true)}>{t("tasks.planRemoveLater")}</DropdownMenuItem>}
+                {!task.repeats && everyBooking.length > visit.length && <DropdownMenuItem onSelect={() => onRemove(everyBooking, false)}>
+                  {t("tasks.planRemoveAll", { count: everyBooking.length })}
+                </DropdownMenuItem>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : task && <Button type="button" variant="ghost" size="sm" onClick={() => onOpenTask(task.id)}>{t("tasks.planOpenTask")}</Button>}
+          <Button type="submit" size="sm" className="flex-1 sm:flex-none" disabled={!ready || saving}>{editing ? t("common.save") : t("tasks.planBook")}</Button>
         </DialogFooter>
       </form>
     </DialogContent>

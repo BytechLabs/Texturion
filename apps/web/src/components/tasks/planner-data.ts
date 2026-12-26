@@ -51,7 +51,7 @@ export interface PlannerPerson {
   name: string | null;
   hours: BusinessHours;
   own_hours: boolean;
-  /** Days they are away, from today on. */
+  /** Days they are away, from today or the first day loaded on. */
   time_off: TimeOff[];
   days: Record<string, { off: boolean; start: string; end: string; free: string }>;
 }
@@ -246,6 +246,16 @@ export function warningText(warning: PlannerWarning, t: Translate): string {
   }
 }
 
+/** The days off this one is part of. A weekday they never work isn't one. */
+export function awayOn(person: PlannerPerson, date: string): TimeOff | undefined {
+  return person.time_off.find(({ from, to }) => from <= date && date <= to);
+}
+
+/** Whether something booked that day still needs somebody, or a problem looked at. */
+export function needsLook(week: PlannerWeek, date: string): boolean {
+  return bookedOn(week, date).some((booking) => booking.warning !== null || booking.assignee_id === null);
+}
+
 /** Tasks waiting for a day, the first ones due first. */
 export function tasksToBook(week: PlannerWeek): PlannerTask[] {
   return week.tasks.filter((task) => !task.done && !task.booked)
@@ -392,6 +402,8 @@ export function useSaveBookings(monday: string, task?: string) {
       client.setQueryData(queryKey, week);
       lastCorrection.current = correction?.id;
       if (correction) showBookingCorrection(correction);
+      // The page goes to the day that was booked, which may be in another week.
+      void client.invalidateQueries({ queryKey: keys.tasks.plannerWeeks(companyId) });
       void client.invalidateQueries({ queryKey: keys.tasks.lists(companyId) });
       void client.invalidateQueries({ queryKey: keys.tasks.details(companyId) });
     },
@@ -399,9 +411,10 @@ export function useSaveBookings(monday: string, task?: string) {
 
   function save(change: BookingChange, message: string) {
     mutation.mutate(change, {
-      onSuccess: ({ warning, text, repeated, undo }) => {
+      onSuccess: ({ text, repeated, undo }) => {
         undoableToast({
-          message: [message, repeated && t("tasks.planEveryTime"), warning && `${warningText(warning, t)}.`, text && textNews(text, t)].filter(Boolean).join(" "),
+          // A problem with it is said on the visit itself, which is now in view.
+          message: [message, repeated && t("tasks.planEveryTime"), text && textNews(text, t)].filter(Boolean).join(" "),
           undoLabel: t("thread.undo"),
           onUndo: () => mutation.mutate(undo),
         });

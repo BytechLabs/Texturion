@@ -13,6 +13,7 @@ export function DayGrid({
   today,
   onPick,
   isFaded,
+  isAway,
   isDisabled,
 }: {
   days: readonly string[];
@@ -20,6 +21,8 @@ export function DayGrid({
   today: string;
   onPick: (day: string) => void;
   isFaded: (day: string) => boolean;
+  /** Drawn like a day off in the planner. */
+  isAway?: (day: string) => boolean;
   isDisabled?: (day: string) => boolean;
 }) {
   const { locale } = useT();
@@ -43,6 +46,7 @@ export function DayGrid({
               "h-9 rounded-app-ctrl text-sm md:h-8 tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35",
               on ? "bg-primary text-primary-foreground" : "hover:bg-app-hover",
               !on && day === today && "bg-app-inset",
+              !on && isAway?.(day) && "app-hatch",
               !on && isFaded(day) && "text-app-muted",
             )}
           >

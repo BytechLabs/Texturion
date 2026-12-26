@@ -2,6 +2,7 @@ package com.loonext.android.features.tasks
 
 import android.icu.text.ListFormatter
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,18 +13,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -35,13 +39,23 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,17 +75,19 @@ import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.MainActionButton
+import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.ResyncOnResume
+import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.ScreenTitle
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.asToggleButton
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.userMessage
+import com.loonext.android.ui.theme.isDarkTheme
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
@@ -112,6 +128,7 @@ internal fun Planner(
     /** The day being moved. */
     var moving by remember { mutableStateOf<String?>(null) }
     var filling by remember { mutableStateOf(false) }
+    /** Whose days off are open first. */
     var offFor by remember { mutableStateOf<String?>(null) }
     var hoursFor by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -143,7 +160,8 @@ internal fun Planner(
     ResyncOnResume(companyId) { refresh++ }
 
     fun show(at: LocalDate, next: PlannerWeek) {
-        if (loaded?.first == at) loaded = at to next
+        // Another week may be on screen by now, and that one is loaded again.
+        if (loaded?.first == at) loaded = at to next else refresh++
     }
 
     fun nameOf(id: String) = week?.people?.firstOrNull { it.id == id }?.name
@@ -193,7 +211,6 @@ internal fun Planner(
         val news = listOfNotNull(
             message,
             AppStrings.translate(locale, "contactsTasks.planEveryTime").takeIf { saved.repeated },
-            saved.warning?.let { "${warningText(it, locale)}." },
             saved.text?.let { textNews(it, locale) },
         )
         snackbar.showUndo(
@@ -222,6 +239,7 @@ internal fun Planner(
                 }
             }
             booking = null
+            choice.dates.minOrNull()?.let { date = LocalDate.parse(it) }
             save(current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty()), bookedMessage(choice))
         }
     }
@@ -304,6 +322,13 @@ internal fun Planner(
         }
     }
 
+    fun canSetOff(person: PlannerPerson) = canSetHours || person.id == meUserId
+
+    fun openTimeOff(person: PlannerPerson?) {
+        sheetError = null
+        offFor = person?.id ?: meUserId
+    }
+
     fun open(start: BookingStart) {
         sheetError = null
         if (canBook) booking = start else start.taskId?.let(onOpenTask)
@@ -311,7 +336,7 @@ internal fun Planner(
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().testTag("planner-days"),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -326,6 +351,13 @@ internal fun Planner(
                     }
                     WeekSwitcher(monday, onToday = { date = today }.takeIf { date != today }) {
                         date = date.plusWeeks(it)
+                    }
+                    if (week != null) {
+                        ToBookLine(
+                            week,
+                            onBookAll = { filling = true }.takeIf { canBook },
+                            onPick = { open(BookingStart(taskId = it.id)) },
+                        )
                     }
                     DayStrip(monday, date, week) { date = it }
                 }
@@ -350,41 +382,18 @@ internal fun Planner(
                         }
                     }
                 }
-                val nobodyYet = week.bookingsOn(null, date.toString())
-                if (nobodyYet.isNotEmpty()) {
-                    item(key = "nobody") {
-                        NobodyDay(week, nobodyYet) { open(BookingStart(taskId = it.task_id, booking = it)) }
-                    }
-                }
-                items(week.people, key = { "person:${it.id}" }) { person ->
-                    PersonDay(
+                item(key = "people") {
+                    DayCard(
                         week = week,
-                        person = person,
                         date = date,
-                        onBook = { open(BookingStart(assigneeId = person.id, date = date.toString())) }.takeIf { canBook },
-                        onTimeOff = {
-                            sheetError = null
-                            offFor = person.id
-                        }.takeIf { canSetHours || person.id == meUserId },
+                        onBook = { person: PlannerPerson ->
+                            open(BookingStart(assigneeId = person.id, date = date.toString()))
+                        }.takeIf { canBook },
+                        canSetOff = ::canSetOff,
+                        onTimeOff = ::openTimeOff,
                         onOpen = { open(BookingStart(taskId = it.task_id, booking = it)) },
                     )
                 }
-                val waiting = week.toBook()
-                item(key = "to-book") {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 14.dp)) {
-                        SectionHeader(t("contactsTasks.planToBook"), Modifier.weight(1f))
-                        if (canBook && waiting.size > 1) {
-                            SecondaryButton(onClick = { filling = true }, compact = true) { Text(t("contactsTasks.planBookAll")) }
-                        }
-                    }
-                    if (waiting.isEmpty()) Muted(t("contactsTasks.planAllBooked"))
-                }
-                items(waiting, key = { "task:${it.id}" }) { task ->
-                    ToBookRow(task, overdue = task.due != null && task.due < week.today) {
-                        open(BookingStart(taskId = task.id))
-                    }
-                }
-                if (week.more_tasks) item(key = "more") { Muted(t("contactsTasks.planMoreTasks")) }
             }
         }
         if (canBook && week != null) {
@@ -446,17 +455,19 @@ internal fun Planner(
         )
     }
     correction?.let { BookingCorrectionSheet(it, graph.api, companyId, onClose = { correction = null }) }
-    week?.people?.firstOrNull { it.id == offFor }?.let { person ->
+    val off = offFor
+    if (off != null && week != null) {
         TimeOffSheet(
             opened = week,
-            person = person,
+            people = week.people.filter(::canSetOff),
+            startWith = off,
             busy = busy,
             error = sheetError,
             loadWeek = planner::week,
             onDismiss = { offFor = null },
-            onSave = { from, to -> saveTimeOff(person.id, from, to) },
-            onRemove = { removeTimeOff(person.id, it) },
-            onHours = {
+            onSave = { person, from, to -> saveTimeOff(person.id, from, to) },
+            onRemove = { person, days -> removeTimeOff(person.id, days) },
+            onHours = { person: PlannerPerson ->
                 offFor = null
                 hoursFor = person.id
             }.takeIf { canSetHours },
@@ -492,7 +503,7 @@ private fun WeekSwitcher(monday: LocalDate, onToday: (() -> Unit)?, onMove: (Lon
             t("contactsTasks.planNextWeek"),
             onClick = { onMove(1) },
         )
-        SecondaryButton(onClick = { onToday?.invoke() }, enabled = onToday != null, compact = true) { Text(t("contactsTasks.today")) }
+        if (onToday != null) SecondaryButton(onClick = onToday, compact = true) { Text(t("contactsTasks.today")) }
     }
 }
 
@@ -504,40 +515,109 @@ private fun DayStrip(monday: LocalDate, chosen: LocalDate, week: PlannerWeek?, o
             val day = monday.plusDays(offset)
             val on = day == chosen
             val booked = week?.bookings?.any { it.date == day.toString() } == true
-            val spoken = TimestampFormat.fullDay(day, locale)
+            val needsLook = week?.needsLook(day.toString()) == true
+            val everybodyOff = !on && week != null && week.people.all { it.days[day.toString()]?.off == true }
+            val away = everybodyOff && week.people.any { it.awayOn(day.toString()) != null }
+            val spoken = listOfNotNull(
+                TimestampFormat.fullDay(day, locale),
+                t("contactsTasks.planNeedsLook").takeIf { needsLook },
+            ).joinToString(", ")
             Surface(
                 onClick = { onPick(day) },
                 shape = MaterialTheme.shapes.medium,
                 color = if (on) MaterialTheme.colorScheme.primary else Color.Transparent,
-                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
+                contentColor = when {
+                    on -> MaterialTheme.colorScheme.onPrimary
+                    everybodyOff -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.onBackground
+                },
                 modifier = Modifier.weight(1f).semantics { contentDescription = spoken }.asToggleButton(on),
             ) {
                 Column(
-                    Modifier.heightIn(min = 60.dp).padding(vertical = 7.dp).clearAndSetSemantics {},
+                    Modifier.then(if (away) Modifier.awayStripes() else Modifier)
+                        .heightIn(min = 60.dp).padding(vertical = 7.dp).clearAndSetSemantics {},
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
                     Text(TimestampFormat.shortWeekday(day, locale), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                    val dot = if (!booked) Color.Transparent else if (on) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onBackground
-                    Box(Modifier.size(4.dp).background(dot, CircleShape))
+                    Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
+                        if (needsLook) {
+                            Icon(
+                                Icons.Outlined.WarningAmber,
+                                contentDescription = null,
+                                tint = if (on) MaterialTheme.colorScheme.onPrimary else warningInk(),
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else if (booked) {
+                            Box(Modifier.size(4.dp).background(LocalContentColor.current, CircleShape))
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** The visits of the day that nobody is going to yet. */
+/**
+ * Everybody's day: what is booked, a striped band for a day off, and "Nothing
+ * booked" for a free one. People who never work that weekday are one line.
+ */
 @Composable
-private fun NobodyDay(week: PlannerWeek, bookings: List<PlannerBooking>, onOpen: (PlannerBooking) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            t("contactsTasks.planNobody"),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight().asHeading(),
-        )
-        BookingCards(week, bookings, onOpen)
+private fun DayCard(
+    week: PlannerWeek,
+    date: LocalDate,
+    /** Null for somebody who can look but not book. */
+    onBook: ((PlannerPerson) -> Unit)?,
+    canSetOff: (PlannerPerson) -> Boolean,
+    /** Without a person, one's own. */
+    onTimeOff: (PlannerPerson?) -> Unit,
+    onOpen: (PlannerBooking) -> Unit,
+) {
+    val day = date.toString()
+    val isAlone = week.people.size == 1
+    val nobodyYet = week.bookingsOn(null, day)
+    val (idle, shown) = week.people.partition {
+        !isAlone && it.days[day]?.off == true && it.awayOn(day) == null && week.bookingsOn(it.id, day).isEmpty()
+    }
+    PaperCard(Modifier.fillMaxWidth()) {
+        if (nobodyYet.isNotEmpty()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = warningInk(), modifier = Modifier.size(IconSize.Default))
+                    Text(t("contactsTasks.planNobody"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.asHeading())
+                }
+                BookingCards(week, nobodyYet, onOpen)
+            }
+            RowDivider()
+        }
+        shown.forEachIndexed { index, person ->
+            if (index > 0) RowDivider()
+            PersonDay(week, person, date, isAlone, onBook, onTimeOff = onTimeOff.takeIf { canSetOff(person) }, onOpen)
+        }
+        if (idle.isNotEmpty()) {
+            if (shown.isNotEmpty()) RowDivider()
+            val teammate = t("contactsTasks.teammate")
+            Text(
+                t("contactsTasks.planNotWorking", "names" to idle.joinToString(", ") { it.name ?: teammate }),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            )
+        }
+        if (week.people.any(canSetOff)) {
+            RowDivider()
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { onTimeOff(null) }.heightIn(min = 52.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(Icons.Outlined.EventBusy, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Default))
+                Text(t("contactsTasks.planTimeOff"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Default))
+            }
+        }
     }
 }
 
@@ -546,37 +626,148 @@ private fun PersonDay(
     week: PlannerWeek,
     person: PlannerPerson,
     date: LocalDate,
-    onBook: (() -> Unit)?,
-    onTimeOff: (() -> Unit)?,
+    /** The only person there is doesn't need their own name. */
+    isAlone: Boolean,
+    onBook: ((PlannerPerson) -> Unit)?,
+    onTimeOff: ((PlannerPerson) -> Unit)?,
     onOpen: (PlannerBooking) -> Unit,
 ) {
-    val locale = LocalAppLocale.current
-    val name = person.name ?: t("contactsTasks.teammate")
     val bookings = week.bookingsOn(person.id, date.toString())
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
-            TaskAvatar(name, memberId = person.id)
-            Text(
-                name,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f).padding(start = 10.dp).asHeading(),
+    val off = person.awayOn(date.toString())
+    val isFree = bookings.isEmpty() && off == null
+    if (!isAlone || isFree) PersonHead(person, date, isAlone, isFree, onBook.takeIf { off == null })
+    if (!isFree) {
+        Column(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = if (isAlone) 16.dp else 0.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (off != null) AwayBand(person, off, date, onTimeOff)
+            BookingCards(week, bookings, onOpen)
+        }
+    }
+}
+
+/** A person's name over their day. Pressing it books them that day. */
+@Composable
+private fun PersonHead(person: PlannerPerson, date: LocalDate, isAlone: Boolean, isFree: Boolean, onBook: ((PlannerPerson) -> Unit)?) {
+    val name = person.name ?: t("contactsTasks.teammate")
+    val nothing = t("contactsTasks.planNothing")
+    val book = t("contactsTasks.planBookOn", "name" to name, "day" to TimestampFormat.fullDay(date, LocalAppLocale.current))
+    val pressable = if (onBook == null) Modifier else {
+        Modifier.clickable(role = Role.Button) { onBook(person) }
+            .semantics { contentDescription = if (isFree) "$book, $nothing" else book }
+    }
+    Row(
+        Modifier.fillMaxWidth().then(pressable).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (!isAlone) TaskAvatar(name, memberId = person.id)
+        Column(Modifier.weight(1f)) {
+            if (!isAlone) Text(name, style = MaterialTheme.typography.titleSmall)
+            if (isFree) Text(nothing, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (onBook != null) {
+            Icon(
+                Icons.Outlined.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(IconSize.Default),
             )
-            if (onTimeOff != null) {
-                val label = t("contactsTasks.planTimeOffTitle", "name" to name)
-                SecondaryButton(onClick = onTimeOff, modifier = Modifier.semantics { contentDescription = label }, compact = true) {
-                    Text(t("contactsTasks.planTimeOff"), Modifier.clearAndSetSemantics {})
+        }
+    }
+}
+
+/** Somebody's day off. Striped, so nobody takes it for a day with nothing booked. Pressing it changes it. */
+@Composable
+private fun AwayBand(person: PlannerPerson, off: TimeOff, date: LocalDate, onTimeOff: ((PlannerPerson) -> Unit)?) {
+    val last = LocalDate.parse(off.to)
+    val label = if (last <= date) t("contactsTasks.planOff")
+    else t("contactsTasks.planOffUntil", "day" to TimestampFormat.weekdayDate(last, false, LocalAppLocale.current))
+    val change = t("contactsTasks.planTimeOffTitle", "name" to (person.name ?: t("contactsTasks.teammate")))
+    val pressable = if (onTimeOff == null) Modifier else {
+        Modifier.clickable(role = Role.Button) { onTimeOff(person) }.semantics { contentDescription = "$change, $label" }
+    }
+    Box(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).awayStripes().then(pressable).heightIn(min = 48.dp).padding(6.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) { AwayWords(label, Icons.Outlined.EventBusy) }
+}
+
+/** The words on a striped band. They sit on a plain patch, so the stripes never run through them. */
+@Composable
+internal fun AwayWords(label: String, icon: ImageVector? = null) {
+    Row(
+        Modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(IconSize.Small))
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** A day somebody is off, everywhere the planner shows one. Its shade alone never has to say it. */
+@Composable
+internal fun Modifier.awayStripes(): Modifier {
+    val line = MaterialTheme.colorScheme.outline.copy(alpha = if (isDarkTheme()) 0.55f else 0.35f)
+    return background(MaterialTheme.colorScheme.surfaceContainerHigh).drawBehind {
+        val gap = 8.dp.toPx()
+        clipRect {
+            var x = -size.height
+            while (x < size.width) {
+                drawLine(line, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 1.5.dp.toPx())
+                x += gap
+            }
+        }
+    }
+}
+
+/** What is waiting for a day, one line until it is pressed. Not there when nothing waits. */
+@Composable
+private fun ToBookLine(week: PlannerWeek, onBookAll: (() -> Unit)?, onPick: (PlannerTask) -> Unit) {
+    val waiting = week.toBook()
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    if (waiting.isEmpty()) return
+    val toggle = { isOpen = !isOpen; true }
+    val one = waiting.singleOrNull()
+    PaperCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).clickable(role = Role.Button) { isOpen = !isOpen }
+                    .semantics { if (isOpen) collapse(action = toggle) else expand(action = toggle) }
+                    .heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(Icons.Outlined.Checklist, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Default))
+                Text(
+                    if (one != null) t("contactsTasks.planWaitingOne") else t("contactsTasks.planWaitingMany", "count" to waiting.size.toString()),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(
+                    if (isOpen) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                    contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Default),
+                )
+            }
+            if (onBookAll != null) {
+                SecondaryButton(onClick = { if (one != null) onPick(one) else onBookAll() }, compact = true) {
+                    Text(t(if (one != null) "contactsTasks.planBook" else "contactsTasks.planBookAll"))
                 }
             }
-            if (onBook != null) {
-                val label = t("contactsTasks.planBookOn", "name" to name, "day" to TimestampFormat.fullDay(date, locale))
-                IconButton(onClick = onBook) { Icon(Icons.Outlined.Add, contentDescription = label) }
+        }
+        if (isOpen) {
+            for (task in waiting) {
+                RowDivider()
+                ToBookRow(task, overdue = task.due != null && task.due < week.today) { onPick(task) }
+            }
+            if (week.more_tasks) {
+                RowDivider()
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { Muted(t("contactsTasks.planMoreTasks")) }
             }
         }
-        if (bookings.isEmpty()) {
-            val off = person.days[date.toString()]?.off == true
-            Muted(t(if (off) "contactsTasks.planOff" else "contactsTasks.planNothing"))
-        }
-        BookingCards(week, bookings, onOpen)
     }
 }
 
@@ -592,10 +783,15 @@ private fun BookingCards(week: PlannerWeek, bookings: List<PlannerBooking>, onOp
 private fun BookingCard(booking: PlannerBooking, task: PlannerTask, onOpen: () -> Unit) {
     val locale = LocalAppLocale.current
     PlannerCard(onOpen, tint = MaterialTheme.colorScheme.primaryContainer) {
-        Text(
-            TimestampFormat.timeRange(LocalTime.parse(booking.start), LocalTime.parse(booking.end), locale),
-            style = MaterialTheme.typography.bodySmall,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(
+                TimestampFormat.timeRange(LocalTime.parse(booking.start), LocalTime.parse(booking.end), locale),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (task.repeats) {
+                Icon(Icons.Outlined.Repeat, contentDescription = t("contactsTasks.repeats"), modifier = Modifier.size(IconSize.Small))
+            }
+        }
         Text(
             task.title,
             style = MaterialTheme.typography.bodyMedium,
@@ -608,7 +804,10 @@ private fun BookingCard(booking: PlannerBooking, task: PlannerTask, onOpen: () -
 
 @Composable
 private fun ToBookRow(task: PlannerTask, overdue: Boolean, onOpen: () -> Unit) {
-    PlannerCard(onOpen) {
+    Column(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    ) {
         Text(task.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         if (task.due != null) {
             val day = TimestampFormat.weekdayDate(LocalDate.parse(task.due), false, LocalAppLocale.current)
@@ -624,7 +823,7 @@ private fun ToBookRow(task: PlannerTask, overdue: Boolean, onOpen: () -> Unit) {
 @Composable
 private fun PlannerCard(
     onClick: () -> Unit,
-    tint: Color = MaterialTheme.colorScheme.surface,
+    tint: Color,
     content: @Composable () -> Unit,
 ) {
     Surface(

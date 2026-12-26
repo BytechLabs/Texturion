@@ -52,9 +52,9 @@ describe("booking everything that waits", () => {
 
   it("shows when each visit is and who goes, then books them in one press", async () => {
     const onBook = open();
-    await expect(screen.findAllByText("Tue, Dec 8, 9 – 11 AM")).resolves.toHaveLength(2);
+    await expect(screen.findByText("Tue, Dec 8")).resolves.toBeDefined();
     expect(asked()).toEqual({ from: "2026-12-07", people: undefined });
-    expect(screen.getByText("1 task has no room in these two weeks.").isConnected).toBe(true);
+    expect(screen.getByText("9 – 11 AM, Sam").isConnected).toBe(true);
     fireEvent.click(button("Book 2 visits"));
     expect(onBook).toHaveBeenCalledWith({ save: filled.save, remove: [], texts: ["paint", "sink"] }, "2 visits booked.");
   });
@@ -82,7 +82,15 @@ describe("booking everything that waits", () => {
     apiFetch.mockResolvedValue({ ...filled, people: null });
     open();
     await screen.findByText("Paint the hall");
-    expect(screen.queryByText("Who does the tasks nobody is on")).toBeNull();
+    expect(screen.queryByText("Share the tasks nobody is on between")).toBeNull();
+  });
+
+  it("names what has no room, with nothing to tick", async () => {
+    apiFetch.mockResolvedValue({ ...filled, visits: [filled.visits[0]] });
+    open();
+    await screen.findByText("No room in these two weeks");
+    expect(screen.getByRole("region", { name: "No room in these two weeks" }).textContent).toContain("sink");
+    expect(screen.queryByRole("checkbox", { name: /sink/ })).toBeNull();
   });
 
   it("says so when it can't be worked out, and tries again", async () => {

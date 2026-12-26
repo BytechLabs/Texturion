@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -35,6 +36,7 @@ import com.loonext.android.ui.common.FieldLabel
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.SkeletonList
+import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.userMessage
 import java.time.LocalDate
 import java.time.LocalTime
@@ -102,20 +104,26 @@ internal fun FillWeekSheet(
         when {
             error != null -> LoadError(error, onRetry = { attempt++ }, variant = LoadErrorVariant.Inline)
             shown == null -> SkeletonList(rows = week.toBook().size.coerceAtMost(6))
-            else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (visit in shown.visits) {
-                    VisitToBook(
-                        visit,
-                        names = visit.assignee_ids.map(::nameOf).takeIf { week.people.size > 1 }.orEmpty(),
-                        isBooked = visit.task_id !in skipped,
-                    ) { skipped = if (it) skipped - visit.task_id else skipped + visit.task_id }
+            else -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                for ((date, visits) in shown.visits.groupBy { it.date }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SheetHeading(TimestampFormat.weekdayDate(LocalDate.parse(date), false, locale).replaceFirstChar(Char::titlecase))
+                        for (visit in visits) {
+                            VisitToBook(
+                                visit,
+                                names = visit.assignee_ids.map(::nameOf).takeIf { week.people.size > 1 }.orEmpty(),
+                                isBooked = visit.task_id !in skipped,
+                            ) { skipped = if (it) skipped - visit.task_id else skipped + visit.task_id }
+                        }
+                    }
                 }
-                if (shown.left > 0) {
-                    Text(
-                        counted("contactsTasks.planNoRoomOne", "contactsTasks.planNoRoomMany", shown.left),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                val placed = shown.visits.map { it.task_id }.toSet()
+                val noRoom = if (shown.left > 0) week.toBook().filter { it.id !in placed } else emptyList()
+                if (noRoom.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SheetHeading(t("contactsTasks.planNoRoom"))
+                        for (task in noRoom) NoRoomRow(task.title)
+                    }
                 }
             }
         }
@@ -137,7 +145,6 @@ internal fun FillWeekSheet(
 @Composable
 private fun VisitToBook(visit: MovedVisit, names: List<String>, isBooked: Boolean, onChange: (Boolean) -> Unit) {
     val locale = LocalAppLocale.current
-    val day = TimestampFormat.weekdayDate(LocalDate.parse(visit.date), false, locale)
     val time = TimestampFormat.timeRange(LocalTime.parse(visit.start), LocalTime.parse(visit.end), locale)
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -153,11 +160,29 @@ private fun VisitToBook(visit: MovedVisit, names: List<String>, isBooked: Boolea
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("$day, $time", style = MaterialTheme.typography.bodySmall)
                 Text(visit.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                if (names.isNotEmpty()) Text(names.joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                Text((listOf(time) + names).joinToString(", "), style = MaterialTheme.typography.bodySmall)
             }
             Checkbox(checked = isBooked, onCheckedChange = null)
         }
     }
+}
+
+/** Over the visits of one day. */
+@Composable
+internal fun SheetHeading(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.asHeading())
+}
+
+/** A task that stays where it is. Nothing to tick. */
+@Composable
+private fun NoRoomRow(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    )
 }

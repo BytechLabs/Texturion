@@ -60,13 +60,16 @@ struct PlannerPerson: Decodable, Identifiable, Sendable {
     let hours: [String: DayHours?]
     let own_hours: Bool
     let days: [String: PlannerDay]
-    /// Days they are away, from today on.
+    /// Days they are away, from today or the first day loaded on.
     var time_off: [TimeOff]? = nil
 
     func shownName(locale: String?) -> String {
         guard let name, !name.isBlank else { return AppStrings.translate(locale, "contactsTasks.teammate") }
         return name
     }
+
+    /// The days off this one is part of. A weekday they never work isn't one.
+    func away(on date: String) -> TimeOff? { time_off?.first { $0.from <= date && date <= $0.to } }
 }
 
 /// Texting the customer about a visit. It has to start after `from` for them to hear about it in time.
@@ -445,6 +448,11 @@ extension PlannerWeek {
     /// Visits that can still move off this day.
     func movable(on date: String) -> [PlannerBooking] {
         date < today ? [] : bookings.filter { $0.date == date && task($0.task_id)?.done == false }
+    }
+
+    /// Whether something booked that day still needs somebody, or a problem looked at.
+    func needsLook(on date: String) -> Bool {
+        movable(on: date).contains { $0.warning != nil || $0.assignee_id == nil }
     }
 
     /// Open tasks nobody is booked on, the soonest due first.

@@ -101,16 +101,40 @@ struct FillWeekSheet: View {
         if let failure {
             LoadError(message: failure, variant: .inline) { ask.attempt += 1 }
         } else if let filled {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(filled.visits, id: \.task_id) { row($0) }
-                if filled.left > 0 {
-                    Text(counted("contactsTasks.planNoRoomOne", "contactsTasks.planNoRoomMany", filled.left))
-                        .font(.golos(14))
-                        .foregroundStyle(BrandColor.muted600)
+            VStack(alignment: .leading, spacing: 18) {
+                ForEach(days(of: filled), id: \.self) { day in
+                    VStack(alignment: .leading, spacing: 8) {
+                        PlannerSheetHeading(title: dayName(day))
+                        ForEach(filled.visits.filter { $0.date == day }, id: \.task_id) { row($0) }
+                    }
                 }
+                noRoom(filled)
             }
         } else {
             ListSkeleton(rows: min(week.toBook.count, 6), inset: 0)
+        }
+    }
+
+    private func days(of filled: FilledWeek) -> [String] { Set(filled.visits.map(\.date)).sorted() }
+
+    /// The tasks that stay where they are. Nothing to tick.
+    @ViewBuilder
+    private func noRoom(_ filled: FilledWeek) -> some View {
+        let placed = Set(filled.visits.map(\.task_id))
+        let left = filled.left > 0 ? week.toBook.filter { !placed.contains($0.id) } : []
+        if !left.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                PlannerSheetHeading(title: text("contactsTasks.planNoRoom"))
+                ForEach(left) { task in
+                    Text(task.title)
+                        .font(.golos(15))
+                        .foregroundStyle(BrandColor.muted600)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(BrandColor.insetDeep, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+            }
         }
     }
 
@@ -119,15 +143,11 @@ struct FillWeekSheet: View {
         return Button { toggle(visit.task_id) } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
+                    Text(visit.title)
+                        .font(.golos(15, weight: .medium))
                     Text(when(visit))
                         .font(.golos(13))
                         .monospacedDigit()
-                    Text(visit.title)
-                        .font(.golos(15, weight: .medium))
-                    if week.people.count > 1 {
-                        Text(visit.assignee_ids.map(name).joined(separator: ", "))
-                            .font(.golos(13))
-                    }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -146,14 +166,17 @@ struct FillWeekSheet: View {
         .accessibilityAddTraits(isBooked ? [.isSelected] : [])
     }
 
+    private func dayName(_ day: String) -> String {
+        TimestampFormat.weekdayDate(PlannerClock.day(day), includeYear: false, locale: appLocale, timeZone: .gmt)
+            .capitalizedFirst
+    }
+
+    /// The time and who goes, as in "8 – 10 AM, Dana".
     private func when(_ visit: MovedVisit) -> String {
-        let day = TimestampFormat.weekdayDate(
-            PlannerClock.day(visit.date), includeYear: false, locale: appLocale, timeZone: .gmt
-        )
         let time = TimestampFormat.clockRange(
             wallClockDate(visit.start), wallClockDate(visit.end), locale: appLocale, timeZone: .gmt
         )
-        return "\(day), \(time)"
+        return ([time] + (week.people.count > 1 ? visit.assignee_ids.map(name) : [])).joined(separator: ", ")
     }
 
     private func toggle(_ task: String) {
