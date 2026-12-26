@@ -148,6 +148,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             evidenceTeam(theme)
             evidenceCallingSettings(theme)
             evidenceWhatsNewMarker(theme)
+            evidenceTrash(theme)
         }
     }
 
@@ -407,6 +408,23 @@ final class AccessibilityAuditUITests: XCTestCase {
         )
         sleep(2)
         attach(onCall, "onCall", theme)
+    }
+
+    /// The Trash, one deleted message opened, and the question before it is erased.
+    private func evidenceTrash(_ theme: String) {
+        let app = launchEvidence("trash", theme)
+        defer { app.terminate() }
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "555-0188")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the Trash never appeared")
+        attach(app, "trash", theme)
+        row.tap()
+        XCTAssertTrue(element(app, labelContains: "Replace the tap").waitForExistence(timeout: 10))
+        sleep(1)
+        attach(app, "trash opened", theme)
+        app.buttons["Delete forever"].firstMatch.tap()
+        XCTAssertTrue(element(app, labelContains: "can't be brought back").waitForExistence(timeout: 10))
+        sleep(1)
+        attach(app, "trash delete forever", theme)
     }
 
     /// #749: after-hours calls on voicemail, with the note naming who chose it.

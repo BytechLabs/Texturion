@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Mic, PhoneOutgoing, Square } from "lucide-react";
 import { toast } from "sonner";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -15,8 +16,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ItemRow } from "@/components/ui/item-row";
 import { Label } from "@/components/ui/label";
-import { SimpleSelect } from "@/components/ui/simple-select";
 import { useT } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
@@ -68,45 +69,74 @@ export function freeGreetingName(base: string, recordings: { name: string }[]): 
 function FullGreetings({ recordings }: { recordings: VoicemailGreeting[] }) {
   const t = useT();
   const remove = useDeleteGreeting();
+  const [isChoosing, setIsChoosing] = useState(false);
   const [deleting, setDeleting] = useState<VoicemailGreeting | null>(null);
+  // The ones that can go without a caller noticing come first.
+  const rows = [
+    ...recordings.filter((row) => !row.in_use),
+    ...recordings.filter((row) => row.in_use),
+  ];
 
-  function deleteRecording(id: string) {
-    setDeleting(null);
-    remove.mutate(id, {
-      onSuccess: () => toast.success(t("settingsMore.greetingDeleted")),
-      onError: (cause) =>
-        toast.error(
-          cause instanceof ApiError ? cause.message : t("settingsMore.greetingDeleteFailed"),
-        ),
-    });
+  async function deleteRecording(id: string) {
+    try {
+      await remove.mutateAsync(id);
+      setDeleting(null);
+      setIsChoosing(false);
+      toast.success(t("settingsMore.greetingDeleted"));
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError ? error.message : t("settingsMore.greetingDeleteFailed"),
+      );
+    }
   }
 
   return (
     <div className="space-y-2">
       <p className="text-sm text-app-muted">
-        {t("apiRefusals.greetingLimit", { count: recordings.length })}
+        {t("settingsMore.greetingsFull", { count: recordings.length })}
       </p>
-      <SimpleSelect
-        className="w-full sm:w-80"
-        ariaLabel={t("settingsMore.greetingPickToDelete")}
-        placeholder={t("settingsMore.greetingPickToDelete")}
-        disabled={remove.isPending}
-        value=""
-        onValueChange={(id) => setDeleting(recordings.find((row) => row.id === id) ?? null)}
-        options={recordings.map((row) => ({
-          value: row.id,
-          label: `${row.name} (${formatDuration(row.duration_ms)})`,
-        }))}
-      />
+      <Button variant="outline" onClick={() => setIsChoosing(true)}>
+        {t("settingsMore.greetingDeleteOne")}
+      </Button>
+      {/* One dialog at a time. Keeping the picked one goes back to the list. */}
+      <Dialog open={isChoosing && deleting === null} onOpenChange={setIsChoosing}>
+        <DialogContent
+          className="max-h-[85vh] overflow-y-auto sm:max-w-md"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>{t("settingsMore.greetingDeleteOne")}</DialogTitle>
+          </DialogHeader>
+          <div className="divide-y divide-border-subtle">
+            {rows.map((row) => (
+              <ItemRow
+                key={row.id}
+                title={row.name}
+                state={
+                  row.in_use && (
+                    <Badge variant="secondary" className="font-normal">
+                      {t("settingsMore.greetingInUse")}
+                    </Badge>
+                  )
+                }
+                value={formatDuration(row.duration_ms)}
+                onOpen={() => setDeleting(row)}
+              />
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={t("settingsMore.greetingDeleteTitle", { name: deleting?.name ?? "" })}
-        description={t("settingsMore.greetingDeleteBody")}
+        description={
+          deleting?.in_use === false ? undefined : t("settingsMore.greetingDeleteBody")
+        }
         cancelLabel={t("settingsMore.greetingKeepIt")}
         confirmLabel={t("common.delete")}
         pending={remove.isPending}
-        onConfirm={() => deleting && deleteRecording(deleting.id)}
+        onConfirm={() => deleting && void deleteRecording(deleting.id)}
       />
     </div>
   );
@@ -144,6 +174,7 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
   const name = typedName ?? suggestedName;
   // One recording needs no name; a second one has to be told apart from it.
   const hasEarlier = (recordings?.length ?? 0) > 0;
+  const isFull = (recordings?.length ?? 0) >= MAX_GREETINGS;
 
   useEffect(
     () => () => {
@@ -257,7 +288,7 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
       {t(hasEarlier ? "settingsMore.greetingRecordAnother" : words.record)}
     </Button>
   );
-  if (recordings && recordings.length >= MAX_GREETINGS && !take && !recording) {
+  if (recordings && isFull && !take && !recording) {
     controls = <FullGreetings recordings={recordings} />;
   } else if (recording) {
     controls = (
@@ -311,12 +342,12 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
   return (
     <div className="space-y-2">
       {controls}
-      {micDenied && (
+      {micDenied && !isFull && (
         <p role="alert" className="text-sm text-destructive">
           {t("settingsMore.greetingMicDenied")}
         </p>
       )}
-      {(recording || micDenied) && (
+      {(recording || micDenied) && !isFull && (
         <Button variant="link" className="h-auto p-0" onClick={recordByPhone}>
           {t("settingsMore.greetingRecordByPhone")}
         </Button>

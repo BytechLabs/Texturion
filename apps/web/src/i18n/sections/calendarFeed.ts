@@ -51,12 +51,12 @@ export const calendarFeedEn = {
   rotateTitle: "Get a new link?",
   rotateBody:
     "The calendar you added with the old link stops updating. Add the new link the same way.",
-  revokeTitle: "Turn off your calendar?",
+  revokeTitle: "Turn off your calendar link?",
   revokeBody: "Your calendar stops getting your tasks. You can set it up again at any time.",
   failed: "That didn't go through. Try again.",
 
   twoWayDisclosure:
-    "Change a task's due date in either place, and move booked visits in Planner. Loonext never imports other events or invites customers. Connecting turns off your read-only link, so nothing shows twice.",
+    "Change a task's due date in either place, and move booked visits in Planner. Loonext never imports other events or invites customers. Connecting turns off your calendar link, so nothing shows twice.",
 
   googleProvider: "Google Calendar",
   microsoftProvider: "Microsoft 365",
@@ -65,12 +65,7 @@ export const calendarFeedEn = {
   connecting: "Opening calendar sign-in…",
   finishing: "Connecting your calendar…",
 
-  reauthRequired: "Reconnect required",
   disconnected: "Disconnected",
-  needsAttention: "Needs attention",
-  calendarNamed: "Calendar: {calendar}",
-  lastSynced: "Last synced {when}",
-  neverSynced: "Not synced yet",
   connectionError:
     "Loonext could not verify this calendar. Reconnect it to resume syncing.",
   connectionRetrying:
@@ -79,10 +74,7 @@ export const calendarFeedEn = {
     "Calendar sync has not been verified recently. Reminders stay paused until verification succeeds.",
   connectionCleanupFailed:
     "Loonext disconnected this calendar but could not confirm removal of old Loonext data at the provider. Review that calendar and its access.",
-  connectionDisconnecting:
-    "Loonext is removing its calendar watch and finishing linked-event cleanup. Reconnect is available after this finishes.",
-  conflictsOne: "One scheduling conflict needs your decision.",
-  conflictsMany: "{count} scheduling conflicts need your decision.",
+  connectionDisconnecting: "Disconnecting. You can connect again once this is done.",
 
   attentionTitle: "Schedule decisions",
   attentionDescription:
@@ -206,13 +198,13 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   rotateTitle: "Obtenir un nouveau lien ?",
   rotateBody:
     "Le calendrier ajouté avec l'ancien lien cesse de se mettre à jour. Ajoutez le nouveau lien de la même façon.",
-  revokeTitle: "Désactiver votre calendrier ?",
+  revokeTitle: "Désactiver votre lien de calendrier ?",
   revokeBody:
     "Votre calendrier ne reçoit plus vos tâches. Vous pouvez le configurer de nouveau à tout moment.",
   failed: "Ça n'a pas fonctionné. Réessayez.",
 
   twoWayDisclosure:
-    "Changez l'échéance d'une tâche d'un côté ou de l'autre, et déplacez les visites réservées dans le Planificateur. Loonext n'importe jamais d'autres événements et n'invite jamais de clients. La connexion désactive votre lien en lecture seule, pour que rien n'apparaisse deux fois.",
+    "Changez l'échéance d'une tâche d'un côté ou de l'autre, et déplacez les visites réservées dans le Planificateur. Loonext n'importe jamais d'autres événements et n'invite jamais de clients. La connexion désactive votre lien de calendrier, pour que rien n'apparaisse deux fois.",
 
   googleProvider: "Google Agenda",
   microsoftProvider: "Microsoft 365",
@@ -221,12 +213,7 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   connecting: "Ouverture de la connexion au calendrier…",
   finishing: "Connexion de votre calendrier…",
 
-  reauthRequired: "Reconnexion requise",
   disconnected: "Déconnecté",
-  needsAttention: "Nécessite votre attention",
-  calendarNamed: "Calendrier : {calendar}",
-  lastSynced: "Dernière synchronisation : {when}",
-  neverSynced: "Pas encore synchronisé",
   connectionError:
     "Loonext n'a pas pu vérifier ce calendrier. Reconnectez-le pour reprendre la synchronisation.",
   connectionRetrying:
@@ -236,9 +223,7 @@ export const calendarFeedFr: Translated<typeof calendarFeedEn> = {
   connectionCleanupFailed:
     "Loonext a déconnecté ce calendrier, mais n'a pas pu confirmer la suppression des anciennes données Loonext chez le fournisseur. Vérifiez ce calendrier et ses accès.",
   connectionDisconnecting:
-    "Loonext retire la surveillance du calendrier et termine le nettoyage des événements liés. La reconnexion sera disponible ensuite.",
-  conflictsOne: "Un conflit d'horaire attend votre décision.",
-  conflictsMany: "{count} conflits d'horaire attendent votre décision.",
+    "Déconnexion en cours. Vous pourrez connecter un calendrier de nouveau ensuite.",
 
   attentionTitle: "Décisions d'horaire",
   attentionDescription:

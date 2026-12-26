@@ -41,6 +41,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.ui.common.userMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -86,12 +87,14 @@ fun CallingSection(
         )
     }
     var recordings by remember { mutableStateOf(emptyList<VoicemailGreeting>()) }
-    LaunchedEffect(scope.companyId) {
-        recordings = try {
-            scope.repo.voicemailGreetings(scope.companyId)
+    // Choosing another greeting changes which ones are in use.
+    LaunchedEffect(scope.companyId, company.voicemail_greeting_id, company.after_hours_greeting_id) {
+        try {
+            recordings = scope.repo.voicemailGreetings(scope.companyId)
+        } catch (cause: CancellationException) {
+            throw cause
         } catch (_: Exception) {
             // Both cards still work without the list: they offer to record.
-            emptyList()
         }
     }
     // Recording or deleting one also changes which greeting the workspace plays.

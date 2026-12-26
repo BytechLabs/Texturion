@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freeGreetingName, GreetingRecorder } from "./greeting-recorder";
 import type * as VoicemailGreetings from "@/lib/api/voicemail-greetings";
@@ -12,7 +12,7 @@ const { recordMutate, captureMutate, deleteMutate, refetchCompany, rows, toastSu
     captureMutate: vi.fn(),
     deleteMutate: vi.fn(),
     refetchCompany: vi.fn(),
-    rows: { current: [] as { id: string; name: string; duration_ms?: number }[] },
+    rows: { current: [] as { id: string; name: string; duration_ms?: number; in_use?: boolean }[] },
     toastSuccess: vi.fn(),
     toastError: vi.fn(),
   }));
@@ -24,7 +24,7 @@ vi.mock("@/lib/api/voicemail-greetings", async () => ({
   ...(await vi.importActual<typeof VoicemailGreetings>("@/lib/api/voicemail-greetings")),
   useVoicemailGreetings: () => ({ data: { data: rows.current } }),
   useRecordGreeting: () => ({ isPending: false, mutateAsync: recordMutate }),
-  useDeleteGreeting: () => ({ isPending: false, mutate: deleteMutate }),
+  useDeleteGreeting: () => ({ isPending: false, mutateAsync: deleteMutate }),
   useGreetingCaptureCall: () => ({ isPending: false, mutateAsync: captureMutate }),
 }));
 vi.mock("sonner", () => ({
@@ -69,6 +69,7 @@ async function openPhoneForm() {
 beforeEach(() => {
   recordMutate.mockReset().mockResolvedValue({});
   captureMutate.mockReset().mockResolvedValue({});
+  deleteMutate.mockReset().mockResolvedValue(undefined);
   refetchCompany.mockReset();
   toastSuccess.mockReset();
   toastError.mockReset();
@@ -115,22 +116,86 @@ describe(GreetingRecorder, () => {
     expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Voicemail greeting 2");
   });
 
-  it("offers no new recording once the workspace has all it can keep", () => {
-    rows.current = Array.from({ length: 25 }, (_, index) => ({
-      id: `g${index}`,
-      name: `Greeting ${index}`,
-      duration_ms: 5000,
-    }));
-    render(<GreetingRecorder useFor="voicemail" />);
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.queryByText(/You have 25 greetings/)).not.toBeNull();
+  describe("once the workspace has all it can keep", () => {
+    beforeEach(() => {
+      rows.current = Array.from({ length: 25 }, (_, index) => ({
+        id: `g${index}`,
+        name: `Greeting ${index}`,
+        duration_ms: 5000,
+      }));
+    });
 
-    // Any of them can go, without callers hearing it first.
-    fireEvent.click(screen.getByRole("combobox", { name: "Choose one to delete" }));
-    fireEvent.click(screen.getByRole("option", { name: /^Greeting 7 / }));
-    expect(deleteMutate).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(deleteMutate).toHaveBeenCalledWith("g7", expect.anything());
+    it("offers no new recording, only a way to delete one", () => {
+      render(<GreetingRecorder useFor="voicemail" />);
+      expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+        "Delete a greeting",
+      ]);
+      expect(screen.getByText("You have 25 greetings, the most a workspace can keep.")).toBeInstanceOf(
+        Element,
+      );
+    });
+
+    it("deletes any of them after asking, without callers hearing it first", async () => {
+      render(<GreetingRecorder useFor="voicemail" />);
+      fireEvent.click(screen.getByRole("button", { name: "Delete a greeting" }));
+      fireEvent.click(screen.getByRole("button", { name: "Greeting 7 0:05" }));
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      expect(deleteMutate).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+      fireEvent.click(screen.getByRole("button", { name: "Greeting 8 0:05" }));
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      expect(deleteMutate).toHaveBeenCalledExactlyOnceWith("g8");
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Deleted."));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("shows which ones callers hear, last, and only their question says what changes", () => {
+      rows.current = rows.current.map((row, index) => ({ ...row, in_use: index === 0 || index === 3 }));
+      render(<GreetingRecorder useFor="voicemail" />);
+      fireEvent.click(screen.getByRole("button", { name: "Delete a greeting" }));
+      const list = within(screen.getByRole("dialog"))
+        .getAllByRole("button", { name: /^Greeting/ })
+        .map((button) => button.textContent);
+      expect(list[0]).toBe("Greeting 10:05");
+      expect(list.slice(-2)).toEqual(["Greeting 0In use0:05", "Greeting 3In use0:05"]);
+      expect(list.filter((row) => row.includes("In use"))).toHaveLength(2);
+
+      fireEvent.click(screen.getByRole("button", { name: "Greeting 1 0:05" }));
+      expect(screen.getByRole("dialog", { name: "Delete “Greeting 1”?" })).toBeInstanceOf(Element);
+      expect(screen.queryByText(/goes back to the written words/)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+      fireEvent.click(screen.getByRole("button", { name: "Greeting 3 In use 0:05" }));
+      expect(screen.getByText(/goes back to the written words/)).toBeInstanceOf(Element);
+    });
+
+    it("warns about every one when the server doesn't say which are heard", () => {
+      render(<GreetingRecorder useFor="voicemail" />);
+      fireEvent.click(screen.getByRole("button", { name: "Delete a greeting" }));
+      expect(screen.queryByText("In use")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Greeting 7 0:05" }));
+      expect(screen.getByText(/goes back to the written words/)).toBeInstanceOf(Element);
+    });
+
+    it("keeps the question open when it could not be deleted", async () => {
+      deleteMutate.mockRejectedValueOnce(new Error("nope"));
+      render(<GreetingRecorder useFor="voicemail" />);
+      fireEvent.click(screen.getByRole("button", { name: "Delete a greeting" }));
+      fireEvent.click(screen.getByRole("button", { name: "Greeting 7 0:05" }));
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      await waitFor(() => expect(toastError).toHaveBeenCalledWith("That could not be deleted."));
+      expect(screen.getByRole("dialog", { name: "Delete “Greeting 7”?" })).toBeInstanceOf(Element);
+    });
+  });
+
+  it("stops offering the phone when the last place is taken", async () => {
+    setMicrophone(false);
+    const view = render(<GreetingRecorder useFor="voicemail" />);
+    fireEvent.click(screen.getByRole("button", { name: "Record your own voice" }));
+    await screen.findByRole("button", { name: "Record by phone" });
+    rows.current = Array.from({ length: 25 }, (_, index) => ({ id: `g${index}`, name: `G${index}` }));
+    view.rerender(<GreetingRecorder useFor="voicemail" />);
+    expect(screen.queryByRole("button", { name: "Record by phone" })).toBeNull();
   });
 
   it("records an after-hours greeting for after hours only", async () => {

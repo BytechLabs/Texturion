@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Link } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -30,6 +30,10 @@ import type { FeedLinkCheck } from "@/lib/calendar/check-feed-link";
 import { formatTimestamp } from "@/lib/format/time";
 
 type View = "link" | "rotate" | "revoke";
+
+const LINK_ICON = (
+  <Link className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+);
 
 /** Your tasks as a calendar other apps can follow (#245): one row that opens the link. */
 export function CalendarFeedCard() {
@@ -69,7 +73,11 @@ export function CalendarFeedCard() {
   }
   if (!status.data) {
     return (
-      <ItemRow title={t("calendarFeed.linkTitle")} value={<Skeleton className="h-4 w-8" />} />
+      <ItemRow
+        leading={LINK_ICON}
+        title={t("calendarFeed.linkTitle")}
+        value={<Skeleton className="h-4 w-8" />}
+      />
     );
   }
 
@@ -89,6 +97,7 @@ export function CalendarFeedCard() {
   return (
     <>
       <ItemRow
+        leading={LINK_ICON}
         title={t("calendarFeed.linkTitle")}
         value={t(isOn ? "account.on" : "account.off")}
         onOpen={() => setView("link")}

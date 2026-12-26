@@ -11443,6 +11443,14 @@ Settings filled up one button at a time. Each feature put its action on the row 
 - **The form for a refused transfer shows only what was refused.** The rest is behind one line, and is sent as it was.
 - **The bar for picked rows is always one row**: leave, how many, one main action, and a menu with the rest. Delete is always in the menu. While somebody picks, the header's own buttons step aside.
 
+## D240 - what is about to be lost is named by what people know (amends D150)
+
+- **A deleted photo goes by its customer, and opening it shows it.** Nobody knows a photo by its file name. Only people who may delete records can open it, a photo on a number they can't see stays out of reach, and a reported photo is never shown.
+- **A task linked to something in the Trash goes by its title**, not its number (D150). It is shown only to people who could already see the number.
+- **A deleted text or note looks like one** when opened, in a bubble, and is in quotes in the list. A short text such as "Thursday" read as a label.
+- **The question before "Delete forever" is one sentence** about the thing itself.
+- **A greeting callers hear now is marked "In use"** and listed last when one has to go. The warning about numbers going back to the written words is only for those.
+
 ## D227 - days off go in the Planner, and the visits stay until somebody moves them
 
 A person had weekly hours and nothing else. Being away next Thursday meant changing every Thursday and remembering to change it back, and only the owner or an admin could do it. The crew had no way to say they were away.

@@ -1723,7 +1723,6 @@ private let settingsMoreIosTemplatesEn: [String: String] = [
     "settingsMore.deleteTemplateTitle": "Delete \"{name}\"?",
     "settingsMore.editTemplate": "Edit template",
     "settingsMore.keepIt": "Keep it",
-    "settingsMore.greetingPickToDelete": "Choose one to delete",
     "settingsMore.newTemplate": "New template",
     "settingsMore.noTemplatesYet":
         "No templates yet. Save a reply you send often, then insert it from "
@@ -1757,7 +1756,6 @@ private let settingsMoreIosTemplatesFr: [String: String] = [
     "settingsMore.deleteTemplateTitle": "Supprimer « {name} » ?",
     "settingsMore.editTemplate": "Modifier le modèle",
     "settingsMore.keepIt": "Le garder",
-    "settingsMore.greetingPickToDelete": "Choisissez celui à supprimer",
     "settingsMore.newTemplate": "Nouveau modèle",
     "settingsMore.noTemplatesYet":
         "Aucun modèle pour l'instant. Enregistrez une réponse que vous "
@@ -1797,7 +1795,10 @@ private let settingsMoreIosGreetingEn: [String: String] = [
     "settingsMore.deleteGreetingTitle": "Delete \"{name}\"?",
     "settingsMore.greetingDefaultName": "Voicemail greeting",
     "settingsMore.greetingDefaultNameAfterHours": "After-hours greeting",
+    "settingsMore.greetingDeleteOne": "Delete a greeting",
+    "settingsMore.greetingInUse": "In use",
     "settingsMore.greetingDeleted": "Deleted.",
+    "settingsMore.greetingsFull": "You have {count} greetings, the most a workspace can keep.",
     "settingsMore.greetingOnACall": "You are on a call. End it and try again.",
     "settingsMore.greetingSaved": "Callers now hear your recording.",
     "settingsMore.greetingSavedAfterHours": "Callers now hear your recording after hours.",
@@ -1834,7 +1835,11 @@ private let settingsMoreIosGreetingFr: [String: String] = [
     "settingsMore.deleteGreetingTitle": "Supprimer « {name} » ?",
     "settingsMore.greetingDefaultName": "Message d'accueil",
     "settingsMore.greetingDefaultNameAfterHours": "Message d'accueil hors des heures",
+    "settingsMore.greetingDeleteOne": "Supprimer un message d'accueil",
+    "settingsMore.greetingInUse": "Utilisé",
     "settingsMore.greetingDeleted": "Supprimé.",
+    "settingsMore.greetingsFull":
+        "Vous avez {count} messages d'accueil, le maximum par espace de travail.",
     "settingsMore.greetingOnACall": "Vous êtes en appel. Terminez-le et réessayez.",
     "settingsMore.greetingSaved": "Vos appelants entendent maintenant votre enregistrement.",
     "settingsMore.greetingSavedAfterHours":

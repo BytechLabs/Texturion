@@ -53,6 +53,7 @@ export const keys = {
   numberAccess: (companyId: string, numberId: string) =>
     [companyId, "numbers", "access", numberId] as const,
   /** #307: one line's identity, resolved with what it inherits. */
+  voicemailGreetings: (companyId: string) => ["voicemail-greetings", companyId] as const,
   numberIdentity: (companyId: string, numberId: string) =>
     [companyId, "numbers", numberId, "identity"] as const,
   registration: (companyId: string) => [companyId, "registration"] as const,

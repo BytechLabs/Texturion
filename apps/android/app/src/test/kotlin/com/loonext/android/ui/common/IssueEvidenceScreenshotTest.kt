@@ -76,7 +76,9 @@ import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.TrashCallDetail
 import com.loonext.android.core.model.TrashConversationDetail
+import com.loonext.android.core.model.TrashFileDetail
 import com.loonext.android.core.model.TrashItem
+import com.loonext.android.core.model.TrashLinkedTask
 import com.loonext.android.core.model.TrashMessageDetail
 import com.loonext.android.core.model.TrashVoicemailDetail
 import com.loonext.android.features.tasks.TaskPriority
@@ -118,6 +120,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -179,6 +182,9 @@ class IssueEvidenceScreenshotTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.url.encodedPath
                 extraJson[path]?.let { return MockResponse(body = it) }
+                if (path == "/photo.png") {
+                    return MockResponse.Builder().addHeader("Content-Type", "image/png").body(Buffer().write(samplePhoto())).build()
+                }
                 return when {
                     path == "/v1/contacts/p1/activity" -> MockResponse(body = ACTIVITY_JSON)
                     path == "/v1/members" -> MockResponse(body = membersJson)
@@ -786,6 +792,22 @@ class IssueEvidenceScreenshotTest {
 
     @Test fun `trash light`() = shoot("trash", dark = false, settle = true) { trash() }
     @Test fun `trash dark`() = shoot("trash", dark = true, settle = true) { trash() }
+    @Test fun `trash-open light`() =
+        shoot("trash-open", dark = false, settle = true, afterShow = { pressRow("555-0188") }) { trash() }
+
+    @Test fun `trash-photo light`() = trashedPhoto(dark = false)
+    @Test fun `trash-photo dark`() = trashedPhoto(dark = true)
+
+    private fun trashedPhoto(dark: Boolean) {
+        extraJson["/v1/trash/file/f1/url"] =
+            """{"url":"${server.url("/photo.png")}","expires_at":"2026-12-01T00:00:00Z"}"""
+        shoot("trash-photo", dark, settle = true, afterShow = { pressRow("Marta Reyes") }) { trash() }
+    }
+
+    private fun pressRow(text: String) {
+        compose.onNode(hasText(text, substring = true) and hasClickAction()).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
 
     @Composable
     private fun trash() {
@@ -805,7 +827,10 @@ class IssueEvidenceScreenshotTest {
                     it.copy(conversation = TrashConversationDetail("Dana Whitcomb", "+14165550134", 12))
                 },
                 row("message", "m1", 3) {
-                    it.copy(message = TrashMessageDetail(null, "+14165550188", "cv2", "outbound", "See you Tuesday at 9, bring the long ladder."))
+                    it.copy(message = TrashMessageDetail(null, "+14165550188", "cv2", "outbound", "See you Tuesday at 9, bring the long ladder.", listOf(TrashLinkedTask("t1", 7, trashed = true, title = "Replace the tap"))))
+                },
+                row("file", "f1", 5) {
+                    it.copy(file = TrashFileDetail("Marta Reyes", "+14165550123", "IMG_4021.jpg", "image/png"))
                 },
                 row("call", "call1", 9) {
                     it.copy(call = TrashCallDetail("Sam Okafor", null, "answered", now.toString(), true))
@@ -816,6 +841,31 @@ class IssueEvidenceScreenshotTest {
             ),
         )
         TrashScreen(graph = graph, companyId = "co_1", meUserId = "usr_1")
+    }
+
+    // --- a full list of greetings --------------------------------------------------------
+
+    @Test @Config(qualifiers = "w390dp-h1600dp-xhdpi")
+    fun `greetings-full light`() = fullGreetings(dark = false)
+
+    @Test @Config(qualifiers = "w390dp-h1600dp-xhdpi")
+    fun `greetings-full dark`() = fullGreetings(dark = true)
+
+    private fun fullGreetings(dark: Boolean) {
+        val names = listOf("Main greeting", "After hours") + (3..25).map { "Greeting $it" }
+        val rows = names.mapIndexed { index, name ->
+            """{"id":"g$index","name":"$name","duration_ms":${6000 + index * 700},"in_use":${index < 2}}"""
+        }
+        extraJson["/v1/voicemail-greetings"] = """{"data":$rows}"""
+        shoot("greetings-full", dark, heightDp = 1600, settle = true, afterShow = {
+            val button = hasText("Delete a greeting") and hasClickAction()
+            compose.waitUntil(timeoutMillis = 10_000) {
+                compose.waitForIdle()
+                compose.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onAllNodes(button)[0].performScrollTo().performClick()
+            compose.waitForIdle()
+        }) { callingChoiceNote() }
     }
 
     // --- 12. tasks ----------------------------------------------------------------------
@@ -1424,6 +1474,25 @@ class IssueEvidenceScreenshotTest {
         val dir = File("build/screenshots/evidence").apply { mkdirs() }
         File(dir, "$name-$mode.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("$name-$mode drew nothing", drewSomething(bitmap))
+    }
+
+    /** A made-up photo: a tap under a window. */
+    private fun samplePhoto(): ByteArray {
+        val picture = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(picture)
+        val paint = android.graphics.Paint()
+        fun block(color: Long, left: Int, top: Int, right: Int, bottom: Int) {
+            paint.color = color.toInt()
+            canvas.drawRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat(), paint)
+        }
+        block(0xFFD9CFC1, 0, 0, 640, 480)
+        block(0xFF9CC3DB, 210, 30, 430, 190)
+        block(0xFF6B4A32, 0, 360, 640, 480)
+        block(0xFF8A9096, 290, 230, 330, 360)
+        block(0xFF8A9096, 290, 230, 400, 262)
+        return java.io.ByteArrayOutputStream()
+            .also { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            .toByteArray()
     }
 
     private fun drewSomething(bitmap: Bitmap): Boolean {

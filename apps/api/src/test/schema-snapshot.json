@@ -748,6 +748,7 @@
     "api_trash_message": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_message_id","hasDefault":false},{"name":"p_hidden_number_ids","hasDefault":true},{"name":"p_include_tasks","hasDefault":true}]],
     "api_trash_object_paths": [[{"name":"p_kind","hasDefault":false},{"name":"p_id","hasDefault":false},{"name":"p_company_id","hasDefault":true},{"name":"p_hidden_number_ids","hasDefault":true}]],
     "api_trash_source_tasks_preview": [[{"name":"p_company_id","hasDefault":false},{"name":"p_kind","hasDefault":false},{"name":"p_id","hasDefault":false},{"name":"p_hidden_number_ids","hasDefault":false}]],
+    "api_trashed_photo": [[{"name":"p_company_id","hasDefault":false},{"name":"p_id","hasDefault":false},{"name":"p_hidden_number_ids","hasDefault":false}]],
     "api_undo_quote_acceptance": [[{"name":"p_company_id","hasDefault":false},{"name":"p_quote_id","hasDefault":false},{"name":"p_actor","hasDefault":false}]],
     "api_unmerge_contact": [[{"name":"p_company_id","hasDefault":false},{"name":"p_contact_id","hasDefault":false}]],
     "api_unread_conversation_count": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_hidden_number_ids","hasDefault":true}]],

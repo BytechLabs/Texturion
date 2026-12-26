@@ -99,6 +99,7 @@ declare
     'api_trash_message',
     'api_trash_object_paths',
     'api_trash_source_tasks_preview',
+    'api_trashed_photo',
     -- The file arms of the four above. No route calls them; NA-7 goes through the
     -- api_ functions, which hand a file over to these.
     'purge_trashed_file',
@@ -750,9 +751,9 @@ begin
     values (file_v, co, vvis, 'Visible files', usr), (file_h, co, vhid, 'Hidden files', usr);
     insert into public.attachments
       (id, company_id, owner_type, owner_id, conversation_id, storage_path, file_name,
-       size_bytes, deleted_at, trashed_at)
-    values (file_v, co, 'task', file_v, vvis, 'na7/vis.jpg', 'vis.jpg', 10, now(), now()),
-           (file_h, co, 'task', file_h, vhid, 'na7/hid.jpg', 'hid.jpg', 10, now(), now());
+       content_type, size_bytes, deleted_at, trashed_at)
+    values (file_v, co, 'task', file_v, vvis, 'na7/vis.jpg', 'vis.jpg', 'image/jpeg', 10, now(), now()),
+           (file_h, co, 'task', file_h, vhid, 'na7/hid.jpg', 'hid.jpg', 'image/jpeg', 10, now(), now());
     if (select array_agg(t ->> 'id') from public.api_list_trash(co, 50, null, null, hidden, true) t
          where t ->> 'kind' = 'file') is distinct from array[file_v::text] then
       raise exception 'NA-7 FAILED: the Trash list must show files on allowed numbers only';
@@ -760,6 +761,10 @@ begin
     if exists (select 1 from public.api_trash_object_paths('file', file_h, co, hidden))
        or not exists (select 1 from public.api_trash_object_paths('file', file_v, co, hidden)) then
       raise exception 'NA-7 FAILED: file paths must follow number access';
+    end if;
+    if exists (select 1 from public.api_trashed_photo(co, file_h, hidden))
+       or not exists (select 1 from public.api_trashed_photo(co, file_v, hidden)) then
+      raise exception 'NA-7 FAILED: a photo in the Trash must follow number access';
     end if;
     if public.api_restore_trash(co, usr, 'file', file_h, hidden) ->> 'outcome' is distinct from 'not_found'
        or public.api_purge_trash_item('file', file_h, usr, co, hidden) ->> 'outcome' is distinct from 'not_found'

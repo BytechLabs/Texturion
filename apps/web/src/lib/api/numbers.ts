@@ -288,6 +288,7 @@ export function useSetNumberIdentity(numberId: string) {
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData(keys.numberIdentity(companyId, numberId), saved);
+      void queryClient.invalidateQueries({ queryKey: keys.voicemailGreetings(companyId) });
       // The numbers list shows the line's name, so it is now stale.
       void queryClient.invalidateQueries({ queryKey: keys.numbers(companyId) });
     },
