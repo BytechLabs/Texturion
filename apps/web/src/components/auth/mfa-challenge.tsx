@@ -165,7 +165,6 @@ export function MfaChallenge({
             }}
             autoComplete="off"
             maxLength={20}
-            placeholder="ABCDE-FGHJK"
             aria-label={t("onboarding.mfaRecoveryAria")}
             aria-invalid={error ? true : undefined}
             disabled={busy}

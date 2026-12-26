@@ -2,6 +2,7 @@ package com.loonext.android.features.settings
 
 import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.model.TrashKind
+import com.loonext.android.core.model.TrashLinkedTask
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.formatPhone
 import java.time.Duration
@@ -31,7 +32,7 @@ internal fun trashDaysLeftLabel(purgeAfter: String, say: Say, now: Instant = Ins
         else -> say("trash.daysLeftMany", mapOf("count" to "$days"))
     }
 
-/** What the item is: Conversation, Message, Note, Call or Voicemail. */
+/** What the item is, in a word. */
 internal fun trashKindLabel(item: TrashItem, say: Say): String = when (item.kind) {
     TrashKind.CONVERSATION -> say("trash.kindConversation", emptyMap())
     TrashKind.MESSAGE ->
@@ -40,25 +41,64 @@ internal fun trashKindLabel(item: TrashItem, say: Say): String = when (item.kind
     TrashKind.CALL -> say("trash.kindCall", emptyMap())
     TrashKind.VOICEMAIL -> say("trash.kindVoicemail", emptyMap())
     TrashKind.CONTACT -> say("trash.kindContact", emptyMap())
-    TrashKind.FILE -> say("trash.kindFile", emptyMap())
+    TrashKind.FILE -> say(if (trashIsPhoto(item)) "trash.kindPhoto" else "trash.kindFile", emptyMap())
     else -> item.kind
 }
 
-/** The file's name, or the customer: a name when there is one, a number when there is not. */
-internal fun trashWhoLabel(item: TrashItem, say: Say): String {
-    if (item.kind == TrashKind.FILE) {
-        return item.file?.file_name?.trim()?.takeIf { it.isNotEmpty() } ?: say("trash.kindFile", emptyMap())
-    }
+internal fun trashIsPhoto(item: TrashItem): Boolean =
+    item.kind == TrashKind.FILE && item.file?.content_type?.startsWith("image/") == true
+
+/** The customer's name, or their number when there is no name. */
+private fun trashCustomerLabel(item: TrashItem): String? {
     val name = when (item.kind) {
         TrashKind.CONVERSATION -> item.conversation?.contact_name
         TrashKind.MESSAGE -> item.message?.contact_name
         TrashKind.CALL -> item.call?.contact_name
         TrashKind.CONTACT -> item.contact?.contact_name
+        TrashKind.FILE -> item.file?.contact_name
         else -> item.voicemail?.contact_name
     }
     return name?.trim()?.takeIf { it.isNotEmpty() }
         ?: trashContactPhone(item)?.let { formatPhone(it) }
-        ?: say("trash.unknownContact", emptyMap())
+}
+
+private fun trashFileName(item: TrashItem): String? =
+    item.file?.file_name?.trim()?.takeIf { it.isNotEmpty() }
+
+/** Whose it is. A file on a task without a customer goes by its own name. */
+internal fun trashWhoLabel(item: TrashItem, say: Say): String =
+    trashCustomerLabel(item)
+        ?: trashFileName(item)
+        ?: if (item.kind == TrashKind.FILE) trashKindLabel(item, say) else say("trash.unknownContact", emptyMap())
+
+/** The one sentence before something is erased for good. */
+internal fun trashPurgeLabel(item: TrashItem, say: Say): String {
+    if (trashIsPhoto(item)) return say("trash.purgePhoto", emptyMap())
+    trashFileName(item)?.let { return say("trash.purgeFile", mapOf("name" to it)) }
+    val key = when (item.kind) {
+        TrashKind.CONVERSATION -> "trash.purgeConversation"
+        TrashKind.MESSAGE -> when (item.message?.direction) {
+            "note" -> "trash.purgeNote"
+            "outbound" -> "trash.purgeMessageTo"
+            else -> "trash.purgeMessageFrom"
+        }
+        TrashKind.CALL -> "trash.purgeCall"
+        TrashKind.VOICEMAIL -> "trash.purgeVoicemail"
+        TrashKind.CONTACT -> "trash.purgeContact"
+        else -> null
+    }
+    val who = trashCustomerLabel(item)
+    return if (key == null || who == null) say("trash.purgeUnnamed", emptyMap()) else say(key, mapOf("who" to who))
+}
+
+/** A task by its title, or by its number when the API sends no title. */
+internal fun trashTaskLabel(task: TrashLinkedTask, say: Say): String {
+    val title = task.title?.trim()?.takeIf { it.isNotEmpty() }
+        ?: return say(
+            if (task.trashed) "trash.includesJob" else "trash.linkedJob",
+            mapOf("number" to task.number.toString()),
+        )
+    return say(if (task.trashed) "trash.includesTask" else "trash.linkedTask", mapOf("title" to title))
 }
 
 internal fun trashContactPhone(item: TrashItem): String? = when (item.kind) {
@@ -66,17 +106,26 @@ internal fun trashContactPhone(item: TrashItem): String? = when (item.kind) {
     TrashKind.MESSAGE -> item.message?.contact_phone
     TrashKind.CALL -> item.call?.contact_phone
     TrashKind.CONTACT -> item.contact?.contact_phone
+    TrashKind.FILE -> item.file?.contact_phone
     else -> item.voicemail?.contact_phone
 }
 
-/** The second line: what is inside, in a few words. */
+/** The customer's number, when it is what [label] says, so it can be copied. */
+internal fun trashNumberIn(label: String, item: TrashItem): String? =
+    trashContactPhone(item)?.takeIf { formatPhone(it) == label }
+
+/** The deleted text or note itself, or null when there are no words to show. */
+internal fun trashWords(item: TrashItem): String? =
+    item.message?.takeIf { item.kind == TrashKind.MESSAGE }?.snippet?.trim()?.takeIf { it.isNotEmpty() }
+
+/** The second line: what is inside, in a few words. A text is quoted, or a short one reads as a label. */
 internal fun trashDetailLabel(item: TrashItem, say: Say): String = when (item.kind) {
     TrashKind.CONVERSATION -> {
         val count = item.conversation?.message_count ?: 0
         say(if (count == 1) "trash.messageCountOne" else "trash.messageCountMany", mapOf("count" to "$count"))
     }
     TrashKind.MESSAGE ->
-        item.message?.snippet?.trim()?.takeIf { it.isNotEmpty() } ?: say("trash.noSnippet", emptyMap())
+        trashWords(item)?.let { say("trash.quoted", mapOf("text" to it)) } ?: say("trash.noSnippet", emptyMap())
     TrashKind.CALL -> {
         val outcome = item.call?.outcome
         val base = when (outcome) {
@@ -100,18 +149,28 @@ internal fun trashDetailLabel(item: TrashItem, say: Say): String = when (item.ki
         ?.contact_phone
         ?.let(::formatPhone)
         .orEmpty()
-    TrashKind.FILE -> item.file?.contact_name?.trim()?.takeIf { it.isNotEmpty() }
-        ?: item.file?.contact_phone?.let(::formatPhone).orEmpty()
+    // Under the customer: what it is, by name only when the name says more than "Photo".
+    TrashKind.FILE -> when {
+        trashCustomerLabel(item) != null ->
+            trashFileName(item).takeUnless { trashIsPhoto(item) } ?: trashKindLabel(item, say)
+        trashIsPhoto(item) && trashFileName(item) != null -> trashKindLabel(item, say)
+        else -> ""
+    }
     else -> ""
 }
 
-/** "Deleted 3:42 PM by you", or without the by-clause when somebody else deleted it. */
-internal fun trashDeletedLine(item: TrashItem, meUserId: String, deletedAt: String, say: Say): String =
-    if (item.deleted_by_user_id != null && item.deleted_by_user_id == meUserId) {
-        say("trash.deletedByLine", mapOf("when" to deletedAt, "who" to say("trash.you", emptyMap())))
-    } else {
-        say("trash.deletedByUnknown", mapOf("when" to deletedAt))
-    }
+/** "Deleted 3:42 PM by Dana Lee". Without the by-clause when the server doesn't know who. */
+internal fun trashDeletedLine(
+    item: TrashItem,
+    meUserId: String,
+    names: Map<String, String>,
+    deletedAt: String,
+    say: Say,
+): String {
+    val by = item.deleted_by_user_id ?: return say("trash.deletedByUnknown", mapOf("when" to deletedAt))
+    val who = if (by == meUserId) say("trash.you", emptyMap()) else names[by] ?: say("trash.someone", emptyMap())
+    return say("trash.deletedByLine", mapOf("when" to deletedAt, "who" to who))
+}
 
 /** A row's identity: a call and its voicemail share one id, so the kind is part of it. */
 internal fun trashKey(item: TrashItem): String = "${item.kind}:${item.id}"
