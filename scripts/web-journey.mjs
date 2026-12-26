@@ -187,9 +187,9 @@ async function checkShortThreadActions(inbox, api) {
     await waitingTexts.last().click({ trial: true });
     await waitingTexts.first().click({ trial: true });
     await money.click({ position: { x: 24, y: 24 } });
-    await payment.getByText("Draft, Draft quote 1", { exact: true }).waitFor();
+    await payment.getByText("Draft quote 1", { exact: true }).waitFor();
     await payment.getByRole("button", { name: "Send a quote or ask for a payment", exact: true }).click();
-    await payment.getByRole("menuitem", { name: "Ask for payment", exact: true }).click();
+    await payment.getByRole("menuitem", { name: "New payment", exact: true }).click();
     const amount = payment.getByLabel("Amount", { exact: true });
     await amount.fill("17.43");
     const amountBox = await amount.boundingBox();
@@ -345,14 +345,16 @@ async function checkJourney(page, web, api, telnyx) {
     ]);
     assert.equal(scheduled.status(), 201);
     const preview = inbox.getByRole("button", { name: new RegExp(scheduledText) });
-    const cancel = inbox.getByRole("button", { name: /^Cancel the message scheduled for/ });
     await preview.scrollIntoViewIfNeeded();
-    for (const [button, minHeight] of [[preview, 44], [cancel, 24]]) {
-      const box = await button.boundingBox();
-      assert.ok(box && box.width >= 24 && box.height >= minHeight && box.x >= 0 && box.x + box.width <= 320);
-    }
+    const fits = async (control) => {
+      await control.click({ trial: true });
+      const box = await control.boundingBox();
+      assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= 320);
+    };
+    await fits(preview);
     await preview.click();
-    assert.equal(await preview.getAttribute("aria-expanded"), "true");
+    const cancel = inbox.getByRole("menuitem", { name: "Don't send", exact: true });
+    await fits(cancel);
     await cancel.click();
     await preview.waitFor({ state: "hidden" });
 
@@ -381,13 +383,13 @@ async function checkJourney(page, web, api, telnyx) {
     // The draft is listed with the money, its next step under it and the rest behind a press.
     const row = inbox.getByRole("button", { name: new RegExp(`^More for .*${marker}`) });
     await row.click();
-    const remove = inbox.getByRole("menuitem", { name: "Delete draft", exact: true });
-    for (const item of [inbox.getByRole("menuitem", { name: "Edit draft", exact: true }), remove]) {
+    const remove = inbox.getByRole("menuitem", { name: "Delete quote", exact: true });
+    for (const item of [inbox.getByRole("menuitem", { name: "Change", exact: true }), remove]) {
       const box = await item.boundingBox();
       assert.ok(box && box.x >= 0 && box.x + box.width <= 320);
     }
     await remove.click();
-    await inbox.getByRole("dialog", { name: "Delete draft", exact: true }).getByRole("button", { name: "Delete draft", exact: true }).click();
+    await inbox.getByRole("dialog", { name: "Delete quote", exact: true }).getByRole("button", { name: "Delete quote", exact: true }).click();
     await row.waitFor({ state: "hidden" });
     await inbox.getByRole("button", { name: "Back", exact: true }).click();
     await checkShortThreadActions(inbox, api);
